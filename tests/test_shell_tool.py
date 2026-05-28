@@ -58,7 +58,7 @@ def test_run_starts_subprocess_and_produces_output(tool, ctx):
     tool.on_key(ctx, "DOWN")
     tool.on_key(ctx, "OK")   # trigger RUN
     time.sleep(0.3)
-    assert len(tool._output_screen.lines) > 0
+    assert len(tool._output_screens[0].lines) > 0
     tool.deinit(ctx)
 
 

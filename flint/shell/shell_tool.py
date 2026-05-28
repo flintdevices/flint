@@ -35,7 +35,8 @@ class ShellTool:
 
     def __init__(self) -> None:
         self._param_screen: ParamScreen | None = None
-        self._output_screen: OutputScreen | None = None
+        self._output_screens: list = []
+        self._screen_idx: int = 0
         self._active: str = "PARAMS"
         self._proc: subprocess.Popen | None = None
         self._worker: threading.Thread | None = None
@@ -79,7 +80,8 @@ class ShellTool:
             ))
 
         self._param_screen = ParamScreen(self.name, params, args_order=args_order, binary=binary)
-        self._output_screen = None
+        self._output_screens = []
+        self._screen_idx = 0
         self._active = "PARAMS"
 
     def deinit(self, ctx: "FlintContext") -> None:
@@ -98,9 +100,15 @@ class ShellTool:
             if result == "RUN":
                 self._start_run()
         elif self._active == "OUTPUT":
-            if self._output_screen is None:
+            if not self._output_screens:
                 return
-            result = self._output_screen.on_key(key)
+            if key in ("LEFT", "RIGHT"):
+                n = len(self._output_screens)
+                if n > 1:
+                    delta = 1 if key == "RIGHT" else -1
+                    self._screen_idx = (self._screen_idx + delta) % n
+                return
+            result = self._output_screens[self._screen_idx].on_key(key)
             if result == "BACK":
                 self._kill_proc()
                 self._active = "PARAMS"
@@ -108,13 +116,14 @@ class ShellTool:
     def render(self, draw: "ScaledDraw", img: "Image.Image") -> None:
         if self._active == "PARAMS" and self._param_screen is not None:
             self._param_screen.render(draw, img)
-        elif self._active == "OUTPUT" and self._output_screen is not None:
-            self._output_screen.render(draw, img)
+        elif self._active == "OUTPUT" and self._output_screens:
+            self._output_screens[self._screen_idx].render(draw, img)
 
     def _start_run(self) -> None:
         assert self._param_screen is not None
         argv = self._param_screen.build_argv()
-        self._output_screen = OutputScreen(self.name, display_parser=self.display_parser)
+        self._output_screens = [OutputScreen(self.name, display_parser=self.display_parser)]
+        self._screen_idx = 0
         self._active = "OUTPUT"
 
         def _run() -> None:
@@ -127,15 +136,19 @@ class ShellTool:
                 )
                 assert self._proc.stdout is not None
                 for line in iter(self._proc.stdout.readline, ""):
-                    if self._output_screen:
-                        self._output_screen.push_line(line)
+                    for screen in self._output_screens:
+                        if hasattr(screen, "push_line"):
+                            screen.push_line(line)
                 self._proc.wait()
-                if self._output_screen:
-                    self._output_screen.finish(self._proc.returncode)
+                for screen in self._output_screens:
+                    if hasattr(screen, "finish"):
+                        screen.finish(self._proc.returncode)
             except Exception as e:
-                if self._output_screen:
-                    self._output_screen.push_line(f"error: {e}")
-                    self._output_screen.finish(1)
+                for screen in self._output_screens:
+                    if hasattr(screen, "push_line"):
+                        screen.push_line(f"error: {e}")
+                    if hasattr(screen, "finish"):
+                        screen.finish(1)
 
         self._worker = threading.Thread(target=_run, daemon=True)
         self._worker.start()
