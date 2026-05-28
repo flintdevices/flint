@@ -1,10 +1,10 @@
 from PIL import Image
 from flint.display.base import Display
 from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
+from flint.config import EMULATOR_SCALE
 
-SCALE = 3
-WIN_W = DISPLAY_WIDTH  * SCALE
-WIN_H = DISPLAY_HEIGHT * SCALE
+WIN_W = DISPLAY_WIDTH  * EMULATOR_SCALE
+WIN_H = DISPLAY_HEIGHT * EMULATOR_SCALE
 
 
 class PygameDisplay(Display):
