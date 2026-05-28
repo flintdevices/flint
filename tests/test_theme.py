@@ -66,3 +66,47 @@ def test_status_bar_renders_with_battery():
     draw = ScaledDraw(img)
     theme = Theme()
     bar.render(draw, img, theme, time_str="23:59", battery=75, module_name="WiFi")
+
+
+from flint.display.theme import load_icon_font
+
+
+def test_load_icon_font_returns_font_object():
+    from PIL import ImageFont
+    font = load_icon_font(32)
+    assert font is not None
+    assert isinstance(font, (ImageFont.ImageFont, ImageFont.FreeTypeFont))
+
+
+def test_load_icon_font_different_sizes_return_distinct_fonts():
+    f1 = load_icon_font(16)
+    f2 = load_icon_font(80)
+    assert f1 is not f2
+
+
+def test_load_icon_font_uses_fa_solid_when_present(tmp_path, monkeypatch):
+    """load_icon_font picks up fa-solid-900.ttf from assets/fonts/ dir."""
+    import shutil, os
+    import flint.display.theme as theme_mod
+
+    real_ttf = os.path.join(
+        os.path.dirname(theme_mod.__file__), "..", "assets", "fonts", "fa-solid-900.ttf"
+    )
+    real_ttf = os.path.normpath(real_ttf)
+    dest = tmp_path / "fa-solid-900.ttf"
+    shutil.copy(real_ttf, dest)
+
+    monkeypatch.setattr(theme_mod, "_ICON_TTF_PATH", str(dest))
+    from PIL import ImageFont
+    font = theme_mod.load_icon_font(32)
+    assert isinstance(font, ImageFont.FreeTypeFont)
+
+
+def test_theme_font_icon_ttf_defaults_to_none():
+    t = Theme()
+    assert t.font_icon_ttf is None
+
+
+def test_theme_font_icon_ttf_can_be_set():
+    t = Theme(font_icon_ttf="/some/path/font.ttf")
+    assert t.font_icon_ttf == "/some/path/font.ttf"

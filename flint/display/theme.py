@@ -73,7 +73,8 @@ _ASSETS_FONT_DIR = os.path.normpath(_ASSETS_FONT_DIR)
 def _find_ttf() -> str | None:
     try:
         for name in sorted(os.listdir(_ASSETS_FONT_DIR)):
-            if name.lower().endswith(".ttf"):
+            low = name.lower()
+            if low.endswith(".ttf") and not low.startswith("fa-") and "icon" not in low:
                 return os.path.join(_ASSETS_FONT_DIR, name)
     except OSError:
         pass
@@ -87,6 +88,40 @@ _SYSTEM_FONTS = [
     "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
     "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
 ]
+
+
+def _find_icon_ttf() -> str | None:
+    """Find FA-style icon TTF in assets/fonts/. Prefers fa-*.ttf, then *icon*.ttf."""
+    try:
+        entries = sorted(os.listdir(_ASSETS_FONT_DIR))
+    except OSError:
+        return None
+    for name in entries:
+        low = name.lower()
+        if low.startswith("fa-") and low.endswith(".ttf"):
+            return os.path.join(_ASSETS_FONT_DIR, name)
+    for name in entries:
+        low = name.lower()
+        if "icon" in low and low.endswith(".ttf"):
+            return os.path.join(_ASSETS_FONT_DIR, name)
+    return None
+
+
+_ICON_TTF_PATH: str | None = _find_icon_ttf()
+
+
+def load_icon_font(px: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
+    """Return the icon font at *px* size.
+
+    Uses fa-solid-900.ttf (or any fa-*.ttf / *icon*.ttf) from assets/fonts/.
+    Falls back to the text font so rendering never crashes.
+    """
+    if _ICON_TTF_PATH:
+        try:
+            return ImageFont.truetype(_ICON_TTF_PATH, px)
+        except Exception:
+            pass
+    return _load_font_px(px)
 
 
 def load_font(size_key: str = "base") -> ImageFont.ImageFont | ImageFont.FreeTypeFont:

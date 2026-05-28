@@ -20,6 +20,7 @@ class Theme:
     font_size_md: int   = TEXT_SIZE["base"]
     font_size_lg: int   = TEXT_SIZE["lg"]
     font_size_icon: int = TEXT_SIZE["7xl"]
+    font_icon_ttf: str | None = None  # override icon font path; None = auto-discover
 
     # Spacing
     status_bar_h: int     = SPACE[4] + 2  # ~18px
