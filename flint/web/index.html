@@ -2,50 +2,213 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>flint-py</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLINT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@500&display=swap" rel="stylesheet">
 <style>
-  body { background: #0a0a1e; color: #ccc; font-family: monospace; margin: 0; padding: 16px; }
-  #screen { border: 1px solid #333; display: block; }
-  #tools { margin-top: 16px; }
-  h1 { color: #aaf; margin: 0 0 12px 0; }
+:root {
+  --color-void: #070810;
+  --color-bg-primary: #0D0D1A;
+  --color-bg-secondary: #13141F;
+  --color-bg-elevated: #1A1B28;
+  --color-stone-600: #252638;
+  --color-stone-400: #3A3C54;
+  --color-stone-200: #7880A0;
+  --color-stone-100: #A8AEBF;
+  --color-cyan-500: #00FFCC;
+  --color-cyan-600: #00CCA3;
+  --color-success: #00FF9D;
+  --glow-cyan-sm: 0 0 6px rgba(0,255,204,0.4);
+  --glow-cyan-md: 0 0 12px rgba(0,255,204,0.3);
+  --font-display: 'Orbitron', monospace;
+  --font-ui: 'JetBrains Mono', monospace;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --fast: 120ms;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--color-bg-primary);
+  color: var(--color-stone-100);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* ── Header ── */
+#header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--color-stone-600);
+  background: var(--color-bg-secondary);
+  flex-shrink: 0;
+}
+
+#header-title {
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--color-cyan-500);
+  letter-spacing: 0.15em;
+}
+
+#header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-stone-200);
+  font-size: 10px;
+}
+
+#conn-dot {
+  font-size: 8px;
+  color: var(--color-stone-400);
+  transition: color var(--fast);
+}
+#conn-dot.live { color: var(--color-success); }
+
+/* ── Main ── */
+#main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 24px 16px;
+}
+
+/* ── Canvas ── */
+#screen-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#screen {
+  display: block;
+  width: 640px;
+  height: 340px;
+  image-rendering: pixelated;
+  border: 1px solid var(--color-stone-600);
+  border-radius: var(--radius-sm);
+  background: var(--color-void);
+  transition: border-color var(--fast), box-shadow var(--fast);
+}
+#screen.live {
+  border-color: var(--color-cyan-500);
+  box-shadow: var(--glow-cyan-sm);
+}
+
+/* ── D-Pad ── */
+#controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+#dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
+  grid-template-rows: repeat(3, 36px);
+  gap: 2px;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: var(--color-bg-elevated);
+  color: var(--color-stone-100);
+  border: 1px solid var(--color-stone-600);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--fast), border-color var(--fast), box-shadow var(--fast);
+}
+.btn:hover { color: var(--color-cyan-500); border-color: var(--color-stone-400); }
+.btn:active { color: var(--color-cyan-500); box-shadow: var(--glow-cyan-sm); }
+.btn-empty { visibility: hidden; pointer-events: none; }
+
+#btn-back {
+  width: auto;
+  padding: 0 10px;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+
+/* ── Status Bar ── */
+#statusbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 28px;
+  padding: 0 16px;
+  border-top: 1px solid var(--color-stone-600);
+  background: var(--color-bg-secondary);
+  color: var(--color-stone-200);
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+#statusbar .sep { color: var(--color-stone-600); }
+#status-live { color: var(--color-stone-400); transition: color var(--fast); }
+#status-live.live { color: var(--color-success); }
 </style>
 </head>
 <body>
-<h1>flint-py</h1>
-<canvas id="screen" width="320" height="170"></canvas>
-<div id="tools"></div>
+
+<div id="header">
+  <span id="header-title">FLINT</span>
+  <div id="header-right">
+    <span id="conn-dot">○</span>
+    <span id="clock">--:--</span>
+  </div>
+</div>
+
+<div id="main">
+  <div id="screen-wrap">
+    <canvas id="screen" width="320" height="170"></canvas>
+  </div>
+
+  <div id="controls">
+    <div id="dpad">
+      <div class="btn-empty"></div>
+      <button class="btn" id="btn-up"   data-key="UP">▲</button>
+      <div class="btn-empty"></div>
+      <button class="btn" id="btn-left" data-key="LEFT">◄</button>
+      <button class="btn" id="btn-ok"   data-key="OK">OK</button>
+      <button class="btn" id="btn-right" data-key="RIGHT">►</button>
+      <div class="btn-empty"></div>
+      <button class="btn" id="btn-down" data-key="DOWN">▼</button>
+      <div class="btn-empty"></div>
+    </div>
+    <button class="btn" id="btn-back" data-key="BACK">BACK</button>
+  </div>
+</div>
+
+<div id="statusbar">
+  <span id="status-tools">-- tools</span>
+  <span class="sep">·</span>
+  <span id="status-uptime">uptime --:--:--</span>
+  <span class="sep">·</span>
+  <span id="status-live">○ ---</span>
+</div>
+
 <script>
-const ws = new WebSocket(`ws://${location.host}/ws/screen`);
-ws.binaryType = 'arraybuffer';
-ws.onmessage = (e) => {
-  const blob = new Blob([e.data], {type: 'image/jpeg'});
-  const url = URL.createObjectURL(blob);
-  const img = new Image();
-  img.onload = () => {
-    const ctx = document.getElementById('screen').getContext('2d');
-    ctx.drawImage(img, 0, 0);
-    URL.revokeObjectURL(url);
-  };
-  img.src = url;
-};
-ws.onopen = () => {
-  document.addEventListener('keydown', (e) => {
-    const map = {ArrowUp:'UP',ArrowDown:'DOWN',ArrowLeft:'LEFT',ArrowRight:'RIGHT',
-      Enter:'OK',Escape:'BACK',Backspace:'BACKSPACE','1':'KEY1','2':'KEY2','3':'KEY3','4':'KEY4'};
-    const key = map[e.key];
-    if (key) {
-      e.preventDefault();
-      ws.send(key);
-    } else if (e.key.length === 1) {
-      // Send printable characters directly
-      ws.send(e.key);
-    }
-  });
-};
-fetch('/api/tools').then(r=>r.json()).then(tools=>{
-  const el = document.getElementById('tools');
-  el.innerHTML = '<b>Tools:</b> ' + tools.map(t=>t.name).join(', ');
-});
 </script>
 </body>
 </html>
