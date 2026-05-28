@@ -2,7 +2,9 @@ from flint.shell.widgets.widget import Widget
 from flint.shell.widgets.stat_card import StatCard
 from flint.shell.widgets.sparkline import Sparkline
 from flint.shell.widgets.line_chart import LineChart
+from flint.shell.widgets.stats_grid import StatsGrid
 from flint.display.config import ScaledDraw
+from flint.display.theme import SUCCESS, WARNING, ERROR, TEXT_PRIMARY
 from PIL import Image
 
 
@@ -71,3 +73,24 @@ def test_line_chart_renders_single_point():
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     chart.render(draw, img, (0, 18, 320, 138))  # must not raise
+
+
+def test_stats_grid_renders_four_cards():
+    cards = [
+        StatCard(label="AVG",    value="12ms",  color=TEXT_PRIMARY),
+        StatCard(label="JITTER", value="4ms",   color=WARNING),
+        StatCard(label="LOSS",   value="3%",    color=ERROR),
+        StatCard(label="PKTS",   value="4/100", color=SUCCESS),
+    ]
+    grid = StatsGrid(cards=cards)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    grid.render(draw, img, (0, 18, 200, 138))
+
+
+def test_stats_grid_renders_partial_cards():
+    cards = [StatCard(label="AVG", value="12ms", color=(232, 234, 242))]
+    grid = StatsGrid(cards=cards)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    grid.render(draw, img, (0, 18, 200, 138))  # must not raise
