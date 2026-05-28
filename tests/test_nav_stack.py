@@ -1,7 +1,6 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import pytest
 from unittest.mock import MagicMock
 from PIL import Image
 from flint.display.config import ScaledDraw

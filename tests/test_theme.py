@@ -1,7 +1,12 @@
 import os
 os.environ.setdefault("FLINT_MOCK_HAL", "1")
 
+from PIL import Image
+from flint.display.config import ScaledDraw
 from flint.ui.theme import Theme
+from flint.ui.screen import Screen
+from flint.ui.status_bar import StatusBar
+
 
 def test_default_theme_has_expected_fields():
     t = Theme()
@@ -32,12 +37,6 @@ def test_theme_from_dict():
     assert t.accent == (0, 255, 0)
     assert t.fg == (220, 220, 220)  # unchanged default
 
-
-from PIL import Image
-from flint.display.config import ScaledDraw
-from flint.ui.status_bar import StatusBar
-from flint.ui.screen import Screen
-
 def test_screen_protocol_is_satisfied_by_compatible_class():
     class MyScreen:
         module_name = "test"
@@ -52,7 +51,6 @@ def test_screen_protocol_not_satisfied_without_module_name():
         def on_key(self, key): pass
 
     assert not isinstance(Bad(), Screen)
-
 
 def test_status_bar_renders_without_error():
     bar = StatusBar()
