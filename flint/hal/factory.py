@@ -31,6 +31,7 @@ class MockHAL(FlintHAL):
     def sys_exec(self, argv):                        return self._sys.exec(argv)
     def sys_memory_mb(self):                         return self._sys.memory_mb()
     def sys_cpu_percent(self):                       return self._sys.cpu_percent()
+    def sys_net_interfaces(self):                    return self._sys.net_interfaces()
 
 
 def get_hal() -> FlintHAL:
@@ -67,5 +68,6 @@ def get_hal() -> FlintHAL:
         def sys_exec(self, argv):                        return self._sys.exec(argv)
         def sys_memory_mb(self):                         return self._sys.memory_mb()
         def sys_cpu_percent(self):                       return self._sys.cpu_percent()
+        def sys_net_interfaces(self):                    return self._sys.net_interfaces()
 
     return RealHAL()

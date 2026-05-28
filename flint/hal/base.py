@@ -62,3 +62,8 @@ class FlintHAL(ABC):
 
     @abstractmethod
     def sys_cpu_percent(self) -> float: ...
+
+    @abstractmethod
+    def sys_net_interfaces(self) -> list[str]:
+        """Returns non-loopback network interface names (e.g. ['eth0', 'wlan0'])."""
+        ...

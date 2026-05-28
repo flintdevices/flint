@@ -19,3 +19,12 @@ class MockSysHAL:
 
     def cpu_percent(self) -> float:
         return round(random.uniform(5.0, 40.0), 1)
+
+    def net_interfaces(self) -> list[str]:
+        try:
+            with open("/proc/net/dev") as f:
+                lines = f.readlines()[2:]  # skip 2 header lines
+            names = [line.split(":")[0].strip() for line in lines if ":" in line]
+            return [n for n in names if n != "lo"]
+        except OSError:
+            return ["eth0", "wlan0", "wlan0mon"]

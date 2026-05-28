@@ -66,3 +66,13 @@ def test_sys_memory(hal):
 def test_sys_cpu(hal):
     pct = hal.sys_cpu_percent()
     assert 0.0 <= pct <= 100.0
+
+
+def test_sys_net_interfaces_returns_list(hal):
+    ifaces = hal.sys_net_interfaces()
+    assert isinstance(ifaces, list)
+    assert len(ifaces) > 0
+    assert "lo" not in ifaces
+    for name in ifaces:
+        assert isinstance(name, str)
+        assert len(name) > 0
