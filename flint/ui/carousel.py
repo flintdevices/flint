@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Callable, TYPE_CHECKING
 
 from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, ScaledDraw, _default_font
+from flint.display.theme import load_icon_font as _load_icon_font
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -68,7 +69,7 @@ class CarouselScreen:
         )
 
         icon_size = theme.font_size_icon
-        font_icon = _default_font(icon_size)
+        font_icon = _load_icon_font(icon_size)
         font_label = _default_font(theme.font_size_lg)
 
         if item.icon:

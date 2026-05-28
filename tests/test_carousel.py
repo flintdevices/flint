@@ -60,3 +60,13 @@ def test_render_with_icon():
 def test_carousel_item_defaults():
     item = CarouselItem(label="Test")
     assert item.icon is None
+
+
+def test_carousel_renders_fa_icon_without_crash():
+    """Icon that is a FA codepoint string renders without raising."""
+    items = [CarouselItem(label="WiFi", icon="")]  # FA wifi glyph
+    screen = CarouselScreen(items=items, on_select=lambda i: None, module_name="Test")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    theme = Theme()
+    screen.render(draw, img, theme)  # must not raise
