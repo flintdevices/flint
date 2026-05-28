@@ -76,3 +76,24 @@ def test_flint_tool_decorator():
 
     assert hasattr(MyTool, "_flint_registered")
     assert MyTool._flint_registered is True
+
+
+def test_ping_tool_registered():
+    reg = Registry()
+    reg.discover("tools")
+    ids = [t.id for t in reg.all()]
+    assert "ping" in ids
+
+
+def test_traceroute_tool_registered():
+    reg = Registry()
+    reg.discover("tools")
+    ids = [t.id for t in reg.all()]
+    assert "traceroute" in ids
+
+
+def test_ping_tool_has_network_category():
+    reg = Registry()
+    reg.discover("tools")
+    tool = next(t for t in reg.all() if t.id == "ping")
+    assert tool.category == "Network"

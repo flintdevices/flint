@@ -1,0 +1,25 @@
+name: Ping
+category: Network
+binary: ping
+args_order: ["-c", "count", "-W", "timeout", "host"]
+
+params:
+  host:
+    label: "Host"
+    type: string
+    default: "8.8.8.8"
+    required: true
+
+  count:
+    label: "Count"
+    type: int
+    default: 4
+    min: 1
+    max: 99
+
+  timeout:
+    label: "Timeout"
+    type: int
+    default: 2
+    min: 1
+    max: 30

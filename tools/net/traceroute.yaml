@@ -1,0 +1,25 @@
+name: Traceroute
+category: Network
+binary: traceroute
+args_order: ["-m", "max_hops", "-w", "timeout", "host"]
+
+params:
+  host:
+    label: "Host"
+    type: string
+    default: "8.8.8.8"
+    required: true
+
+  max_hops:
+    label: "Max Hops"
+    type: int
+    default: 30
+    min: 1
+    max: 64
+
+  timeout:
+    label: "Timeout"
+    type: int
+    default: 3
+    min: 1
+    max: 10

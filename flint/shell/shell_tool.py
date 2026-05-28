@@ -39,6 +39,14 @@ class ShellTool:
         self._active: str = "PARAMS"
         self._proc: subprocess.Popen | None = None
         self._worker: threading.Thread | None = None
+        # Eagerly load name/category so registry validation works before init()
+        if self.tool_yaml and not self.name:
+            try:
+                data = self._load_yaml()
+                self.name = data["name"]
+                self.category = data["category"]
+            except Exception:
+                pass
 
     def display_parser(self, line: str) -> str | None:
         return line
