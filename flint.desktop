@@ -1,5 +1,5 @@
 [Desktop Entry]
 Name=Flint
-Exec=/usr/share/flint/run.sh
+Exec=/usr/local/bin/flint
 Terminal=false
 Type=Application
