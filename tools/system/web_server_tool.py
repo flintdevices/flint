@@ -18,29 +18,44 @@ class WebServerTool:
         self._port = 8080
         self._thread: threading.Thread | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._srv = None
 
     def init(self, ctx) -> None:
         self._ctx = ctx
 
     def deinit(self, ctx) -> None:
-        self._stop_server()
+        pass
 
     def _stop_server(self) -> None:
         if self._loop and self._running:
             self._loop.call_soon_threadsafe(self._loop.stop)
             self._running = False
+        if self._ctx.screen_cast:
+            self._ctx.screen_cast.set_loop(None)
 
     def _run_server(self) -> None:
         from flint.web.server import FlintWebServer
-        from flint.input.remote_input import RemoteInput
         from flint.core.registry import Registry
-        reg = Registry()
-        reg.discover("tools")
-        remote = RemoteInput()
+        screen_cast = self._ctx.screen_cast
+        remote_input = self._ctx.remote_input
+
         self._loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self._loop)
-        srv = FlintWebServer(registry=reg, remote_input=remote, port=self._port)
+
+        if screen_cast is not None:
+            screen_cast.set_loop(self._loop)
+
+        reg = Registry()
+        reg.discover("tools")
+        srv = FlintWebServer(
+            registry=reg,
+            remote_input=remote_input,
+            port=self._port,
+            screen_cast=screen_cast,
+        )
+
         self._loop.run_until_complete(srv.start())
+        self._port = srv.port
         self._running = True
         self._loop.run_forever()
         self._loop.run_until_complete(srv.stop())
@@ -60,14 +75,13 @@ class WebServerTool:
             draw.text((t.padding_x, y_start), "STATUS: STOPPED", fill=TEXT_MUTED, font=font_base)
             draw.text((t.padding_x, y_start + 20), "PRESS [OK] TO START", fill=t.accent, font=font_base)
 
-        # Footer Actions
         back_text = "[OK] STOP" if self._running else "[OK] START"
         tw = draw._draw.textlength(back_text, font=font_mono)
         draw.text(
-            (DISPLAY_WIDTH - tw - t.padding_x, DISPLAY_HEIGHT - t.font_size_xs - 6), 
-            back_text, 
-            fill=t.accent, 
-            font=font_mono
+            (DISPLAY_WIDTH - tw - t.padding_x, DISPLAY_HEIGHT - t.font_size_xs - 6),
+            back_text,
+            fill=t.accent,
+            font=font_mono,
         )
 
     def on_key(self, ctx, key: str) -> None:

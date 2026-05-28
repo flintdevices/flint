@@ -1,4 +1,3 @@
-import os
 import signal
 import sys
 import threading
@@ -12,9 +11,9 @@ from flint.shell.shell import Shell
 from flint.web.screen_cast import ScreenCast
 
 
-def build_context() -> FlintContext:
+def build_context(screen_cast=None, remote_input=None) -> FlintContext:
     hal = get_hal()
-    return FlintContext(hal=hal)
+    return FlintContext(hal=hal, screen_cast=screen_cast, remote_input=remote_input)
 
 
 def _build_display():
@@ -41,43 +40,18 @@ def _build_inputs(remote_input):
     return inputs
 
 
-def _start_web_server(registry, remote_input, screen_cast, port=8080):
-    import asyncio
-    from flint.web.server import FlintWebServer
-
-    async def _run():
-        srv = FlintWebServer(
-            registry=registry,
-            remote_input=remote_input,
-            port=port,
-            screen_cast=screen_cast,
-        )
-        await srv.start()
-        print(f"[web] server running on http://0.0.0.0:{srv.port}")
-        await asyncio.Event().wait()
-
-    def _thread():
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        loop.run_until_complete(_run())
-
-    t = threading.Thread(target=_thread, daemon=True)
-    t.start()
-
 
 def main():
-    ctx      = build_context()
+    from flint.input.remote_input import RemoteInput
+    remote_input = RemoteInput()
+    screen_cast = ScreenCast()
+
+    ctx      = build_context(screen_cast=screen_cast, remote_input=remote_input)
     registry = Registry()
     registry.discover("tools")
     shell    = Shell(ctx, registry)
 
-    from flint.input.remote_input import RemoteInput
-    remote_input = RemoteInput()
     inputs = _build_inputs(remote_input)
-    screen_cast = ScreenCast()
-
-    web_port = int(os.environ.get("FLINT_WEB_PORT", 8080))
-    _start_web_server(registry, remote_input, screen_cast, port=web_port)
 
     display = _build_display()
     shutdown = threading.Event()
@@ -111,6 +85,7 @@ def main():
 
             img = shell.render()
             display.show(img)
+            screen_cast.broadcast_sync(img)
 
             elapsed = time.monotonic() - t0
             sleep   = frame_time - elapsed
