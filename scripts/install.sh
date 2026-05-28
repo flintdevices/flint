@@ -3,33 +3,43 @@
 # Usage:
 #   curl -sSL https://raw.githubusercontent.com/flintdevices/flint-py/main/scripts/install.sh | sudo bash
 #   sudo bash install.sh --minimal          # skip network tools
-#   sudo bash install.sh --dev              # include dev/test dependencies
-#   sudo bash install.sh --target=emulator  # launch in emulator mode
+#   sudo bash install.sh --dev              # install dev/test dependencies
+#   sudo bash install.sh --target=emulator  # set FLINT_TARGET in wrapper
+#   sudo bash install.sh --version=1.2.3    # pin a specific release
 set -euo pipefail
 
-REPO_URL="https://github.com/flintdevices/flint-py.git"
-INSTALL_DIR="/usr/share/flint"
-BIN_PATH="/usr/local/bin/flint"
-APPLAUNCH_DIR="/usr/share/APPLaunch/applications"
-
+GITHUB_REPO="flintdevices/flint-py"
 FLINT_TARGET="cardputer"
 INSTALL_NET_TOOLS=1
 INSTALL_DEV=0
+FLINT_VERSION=""
+DRY_RUN=0
+APPLAUNCH_DIR="/usr/share/APPLaunch/applications"
 
 for arg in "$@"; do
   case "$arg" in
     --minimal)       INSTALL_NET_TOOLS=0 ;;
     --dev)           INSTALL_DEV=1 ;;
     --target=*)      FLINT_TARGET="${arg#--target=}" ;;
+    --version=*)     FLINT_VERSION="${arg#--version=}" ;;
+    --dry-run)       DRY_RUN=1 ;;
     *) echo "Unknown option: $arg" >&2; exit 1 ;;
   esac
 done
 
-# ── helpers ──────────────────────────────────────────────────────────────────
+# ── helpers ───────────────────────────────────────────────────────────────────
 
 info()    { echo "[flint] $*"; }
 success() { echo "[flint] ✓ $*"; }
 die()     { echo "[flint] ERROR: $*" >&2; exit 1; }
+
+# ── dry-run short-circuit ─────────────────────────────────────────────────────
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  info "Dry run. Target=$FLINT_TARGET version=${FLINT_VERSION:-latest} minimal=$((1-INSTALL_NET_TOOLS)) dev=$INSTALL_DEV"
+  [ "$INSTALL_NET_TOOLS" -eq 0 ] && info "Skipping network tools (--minimal)"
+  exit 0
+fi
 
 # ── pre-flight ────────────────────────────────────────────────────────────────
 
@@ -40,7 +50,6 @@ if [ -f /etc/os-release ]; then
   case "${ID:-}" in
     debian|ubuntu|raspbian) : ;;
     *)
-      # ID_LIKE covers derivatives (e.g. kali, parrot, armbian)
       case "${ID_LIKE:-}" in
         *debian*|*ubuntu*) : ;;
         *) die "Unsupported distro: ${PRETTY_NAME:-$ID}. Requires Debian/Ubuntu/Raspbian." ;;
@@ -60,7 +69,7 @@ info "Updating package lists..."
 apt-get update -qq
 
 BASE_PKGS=(
-  git
+  dpkg
   python3
   python3-pip
   python3-venv
@@ -68,13 +77,13 @@ BASE_PKGS=(
   libfreetype6-dev
   libsdl2-dev
   libsdl2-image-dev
+  curl
 )
 
 NET_PKGS=(
   iputils-ping
   traceroute
   nmap
-  curl
   wget
   dnsutils
   mtr-tiny
@@ -92,63 +101,65 @@ NET_PKGS=(
 info "Installing base system packages..."
 apt-get install -y --no-install-recommends "${BASE_PKGS[@]}"
 
-if [ "$INSTALL_NET_TOOLS" -eq 1 ]; then
+if [ "$INSTALL_NET_TOOLS" -eq 0 ]; then
+  info "Skipping network tools (--minimal)"
+else
   info "Installing network tools..."
-  # Best-effort: some tools may not exist on all distro versions
   apt-get install -y --no-install-recommends "${NET_PKGS[@]}" || \
     info "Some optional network tools could not be installed — continuing."
 fi
 
-# ── fetch project ─────────────────────────────────────────────────────────────
+# ── resolve version ───────────────────────────────────────────────────────────
 
-if [ -d "$INSTALL_DIR/.git" ]; then
-  info "Updating existing installation at $INSTALL_DIR..."
-  git -C "$INSTALL_DIR" fetch --depth 1 origin HEAD
-  git -C "$INSTALL_DIR" reset --hard FETCH_HEAD
-else
-  info "Cloning flint-py to $INSTALL_DIR..."
-  git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
+if [ -z "$FLINT_VERSION" ]; then
+  info "Querying latest release from GitHub..."
+  FLINT_VERSION=$(curl -fsSL \
+    "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" \
+    | grep '"tag_name"' | sed 's/.*"v\([^"]*\)".*/\1/')
+  [ -n "$FLINT_VERSION" ] || die "Could not determine latest release version."
 fi
 
-# ── python environment ────────────────────────────────────────────────────────
+info "Installing flint v${FLINT_VERSION}..."
 
-VENV="$INSTALL_DIR/.venv"
-PYTHON="$VENV/bin/python"
-PIP="$VENV/bin/pip"
+# ── download .deb ─────────────────────────────────────────────────────────────
 
-info "Creating Python virtual environment..."
-python3 -m venv "$VENV"
-"$PIP" install --upgrade pip --quiet
+DEB_URL="https://github.com/${GITHUB_REPO}/releases/download/v${FLINT_VERSION}/flint_${FLINT_VERSION}_all.deb"
+DEB_TMP="/tmp/flint_${FLINT_VERSION}_all.deb"
+
+info "Downloading ${DEB_URL}..."
+curl -fsSL "$DEB_URL" -o "$DEB_TMP" || die "Download failed: ${DEB_URL}"
+
+# ── install .deb ──────────────────────────────────────────────────────────────
+
+info "Installing .deb package (pip install will run in postinst)..."
+dpkg -i "$DEB_TMP"
+rm -f "$DEB_TMP"
+
+# ── dev dependencies ──────────────────────────────────────────────────────────
 
 if [ "$INSTALL_DEV" -eq 1 ]; then
-  info "Installing flint-py with dev dependencies..."
-  "$PIP" install --quiet "$INSTALL_DIR[dev]"
-else
-  info "Installing flint-py..."
-  "$PIP" install --quiet "$INSTALL_DIR"
+  info "Installing dev dependencies..."
+  /opt/flint/.venv/bin/pip install --quiet "/opt/flint[dev]"
 fi
 
-# ── /usr/local/bin/flint wrapper ──────────────────────────────────────────────
+# ── set FLINT_TARGET in wrapper ───────────────────────────────────────────────
 
-info "Installing flint command to $BIN_PATH..."
-cat > "$BIN_PATH" <<EOF
-#!/usr/bin/env bash
-export FLINT_TARGET="${FLINT_TARGET}"
-exec "$PYTHON" -m flint "\$@"
-EOF
-chmod +x "$BIN_PATH"
+if [ "$FLINT_TARGET" != "cardputer" ]; then
+  info "Setting FLINT_TARGET=${FLINT_TARGET} in /usr/local/bin/flint..."
+  sed -i "s/FLINT_TARGET:-cardputer/FLINT_TARGET:-${FLINT_TARGET}/" /usr/local/bin/flint
+fi
 
 # ── APPLaunch registration ────────────────────────────────────────────────────
 
 if [ -d "/usr/share/APPLaunch" ]; then
   info "Registering with APPLaunch..."
   mkdir -p "$APPLAUNCH_DIR"
-  cp "$INSTALL_DIR/flint.desktop" "$APPLAUNCH_DIR/flint.desktop"
+  cp /opt/flint/flint.desktop "$APPLAUNCH_DIR/flint.desktop"
 fi
 
-# ── done ─────────────────────────────────────────────────────────────────────
+# ── done ──────────────────────────────────────────────────────────────────────
 
-success "flint-py installed successfully."
+success "flint v${FLINT_VERSION} installed successfully."
 echo
 echo "  Run:    flint"
 echo "  Update: curl -sSL https://raw.githubusercontent.com/flintdevices/flint-py/main/scripts/install.sh | sudo bash"
