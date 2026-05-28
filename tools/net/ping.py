@@ -65,6 +65,7 @@ class PingTool(ShellTool):
         host = argv[-1] if argv else "?"
         stats = PingStats(host=host)
         parser = PingParser(host=host)
+        parser.stats = stats
 
         self._output_screens = self._build_output_screens(stats)
         self._screen_idx = 0
