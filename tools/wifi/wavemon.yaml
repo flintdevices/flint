@@ -13,7 +13,7 @@ args_order:
 params:
   interface:
     label: Interface
-    type: string
+    type: iface
     default: ''
     flags:
     - -i

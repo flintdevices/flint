@@ -261,7 +261,7 @@ params:
     description: Number of packets per second
   iface_rx:
     label: Rx Interface
-    type: string
+    type: iface
     default: ''
     flags:
     - -i

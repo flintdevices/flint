@@ -65,7 +65,7 @@ params:
     description: Transmit rate in packets per second
   interface:
     label: Interface
-    type: string
+    type: iface
     default: ''
     flags:
     - --interface
