@@ -167,6 +167,21 @@ Use the `bug` label. If the bug is a security issue, do not open a public issue 
 
 ---
 
+## Releasing a new version
+
+See [releasing.md](releasing.md) for the full release workflow.
+
+**TL;DR:**
+
+```bash
+make release VERSION=1.2.3
+git push origin main v1.2.3
+```
+
+GitHub Actions builds and publishes the `.deb` automatically.
+
+---
+
 ## Developer tooling: `/port` command
 
 The `/port` slash command in Claude Code guides you through porting a feature from
