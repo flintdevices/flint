@@ -7,4 +7,5 @@ class AirodumpNgTool(ShellTool):
     id = "airodump_ng"
     name = "Airodump-ng"
     category = "WiFi"
+    icon = ""  # fa-wifi
     tool_yaml = "tools/wifi/airodump_ng.yaml"

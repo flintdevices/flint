@@ -7,4 +7,5 @@ class IwTool(ShellTool):
     id = "iw"
     name = "Iw"
     category = "WiFi"
+    icon = ""  # fa-wifi
     tool_yaml = "tools/wifi/iw.yaml"

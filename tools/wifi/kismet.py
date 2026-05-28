@@ -7,4 +7,5 @@ class KismetTool(ShellTool):
     id = "kismet"
     name = "Kismet"
     category = "WiFi"
+    icon = ""  # fa-wifi
     tool_yaml = "tools/wifi/kismet.yaml"

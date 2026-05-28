@@ -10,7 +10,7 @@ class WifiDeauth:
     id = "wifi_deauth"
     name = "Wi-Fi Deauth"
     category = "WiFi"
-    icon = None
+    icon = ""  # fa-bolt
 
     def __init__(self):
         self._error: str | None = None

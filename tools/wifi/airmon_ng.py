@@ -7,4 +7,5 @@ class AirmonNgTool(ShellTool):
     id = "airmon_ng"
     name = "Airmon-ng"
     category = "WiFi"
+    icon = ""  # fa-wifi
     tool_yaml = "tools/wifi/airmon_ng.yaml"

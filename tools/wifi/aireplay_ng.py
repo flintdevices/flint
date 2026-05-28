@@ -7,4 +7,5 @@ class AireplayNgTool(ShellTool):
     id = "aireplay_ng"
     name = "Aireplay-ng"
     category = "WiFi"
+    icon = ""  # fa-bolt
     tool_yaml = "tools/wifi/aireplay_ng.yaml"

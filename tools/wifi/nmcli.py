@@ -7,4 +7,5 @@ class NmcliTool(ShellTool):
     id = "nmcli"
     name = "Nmcli"
     category = "WiFi"
+    icon = ""  # fa-wifi
     tool_yaml = "tools/wifi/nmcli.yaml"

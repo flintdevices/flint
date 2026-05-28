@@ -7,4 +7,5 @@ class WavemonTool(ShellTool):
     id = "wavemon"
     name = "Wavemon"
     category = "WiFi"
+    icon = ""  # fa-wifi
     tool_yaml = "tools/wifi/wavemon.yaml"

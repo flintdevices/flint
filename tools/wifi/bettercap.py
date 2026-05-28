@@ -7,4 +7,5 @@ class BettercapTool(ShellTool):
     id = "bettercap"
     name = "Bettercap"
     category = "WiFi"
+    icon = ""  # fa-bolt
     tool_yaml = "tools/wifi/bettercap.yaml"
