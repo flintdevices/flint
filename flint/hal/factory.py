@@ -1,0 +1,71 @@
+import os
+from flint.hal.base import FlintHAL
+
+
+class MockHAL(FlintHAL):
+    def __init__(self):
+        from flint.hal.mock.wifi import MockWifiHAL
+        from flint.hal.mock.bt import MockBtHAL
+        from flint.hal.mock.ir import MockIrHAL
+        from flint.hal.mock.storage import MockStorageHAL
+        from flint.hal.mock.sys_ import MockSysHAL
+        self._wifi    = MockWifiHAL()
+        self._bt      = MockBtHAL()
+        self._ir      = MockIrHAL()
+        self._storage = MockStorageHAL()
+        self._sys     = MockSysHAL()
+
+    def wifi_scan(self):                             return self._wifi.scan()
+    def wifi_connect(self, ssid, password):          return self._wifi.connect(ssid, password)
+    def wifi_disconnect(self):                       return self._wifi.disconnect()
+    def wifi_monitor_mode(self, interface):          return self._wifi.monitor_mode(interface)
+    def wifi_disable_monitor_mode(self, interface):  return self._wifi.disable_monitor_mode(interface)
+    def bt_scan(self):                               return self._bt.scan()
+    def bt_advertise(self, name):                    return self._bt.advertise(name)
+    def bt_stop_advertise(self):                     return self._bt.stop_advertise()
+    def ir_send(self, pattern, freq_hz=38000):       return self._ir.send(pattern, freq_hz)
+    def ir_receive(self, timeout):                   return self._ir.receive(timeout)
+    def storage_get(self, ctx, tool_id, key):        return self._storage.get(ctx, tool_id, key)
+    def storage_set(self, ctx, tool_id, key, value): return self._storage.set(ctx, tool_id, key, value)
+    def storage_delete(self, ctx, tool_id, key):     return self._storage.delete(ctx, tool_id, key)
+    def sys_exec(self, argv):                        return self._sys.exec(argv)
+    def sys_memory_mb(self):                         return self._sys.memory_mb()
+    def sys_cpu_percent(self):                       return self._sys.cpu_percent()
+
+
+def get_hal() -> FlintHAL:
+    use_mock = os.environ.get("FLINT_MOCK_HAL", "0") == "1"
+    if use_mock:
+        return MockHAL()
+    from flint.hal.real.wifi import RealWifiHAL
+    from flint.hal.mock.bt import MockBtHAL
+    from flint.hal.mock.ir import MockIrHAL
+    from flint.hal.mock.storage import MockStorageHAL
+    from flint.hal.mock.sys_ import MockSysHAL
+
+    class RealHAL(FlintHAL):
+        def __init__(self):
+            self._wifi    = RealWifiHAL()
+            self._bt      = MockBtHAL()
+            self._ir      = MockIrHAL()
+            self._storage = MockStorageHAL()
+            self._sys     = MockSysHAL()
+
+        def wifi_scan(self):                             return self._wifi.scan()
+        def wifi_connect(self, ssid, password):          return self._wifi.connect(ssid, password)
+        def wifi_disconnect(self):                       return self._wifi.disconnect()
+        def wifi_monitor_mode(self, interface):          return self._wifi.monitor_mode(interface)
+        def wifi_disable_monitor_mode(self, interface):  return self._wifi.disable_monitor_mode(interface)
+        def bt_scan(self):                               return self._bt.scan()
+        def bt_advertise(self, name):                    return self._bt.advertise(name)
+        def bt_stop_advertise(self):                     return self._bt.stop_advertise()
+        def ir_send(self, pattern, freq_hz=38000):       return self._ir.send(pattern, freq_hz)
+        def ir_receive(self, timeout):                   return self._ir.receive(timeout)
+        def storage_get(self, ctx, tool_id, key):        return self._storage.get(ctx, tool_id, key)
+        def storage_set(self, ctx, tool_id, key, value): return self._storage.set(ctx, tool_id, key, value)
+        def storage_delete(self, ctx, tool_id, key):     return self._storage.delete(ctx, tool_id, key)
+        def sys_exec(self, argv):                        return self._sys.exec(argv)
+        def sys_memory_mb(self):                         return self._sys.memory_mb()
+        def sys_cpu_percent(self):                       return self._sys.cpu_percent()
+
+    return RealHAL()

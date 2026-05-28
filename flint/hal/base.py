@@ -1,0 +1,64 @@
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from flint.core.context import FlintContext
+
+
+class FlintHAL(ABC):
+    # Wi-Fi
+    @abstractmethod
+    def wifi_scan(self) -> list[dict]: ...
+
+    @abstractmethod
+    def wifi_connect(self, ssid: str, password: str) -> None: ...
+
+    @abstractmethod
+    def wifi_disconnect(self) -> None: ...
+
+    @abstractmethod
+    def wifi_monitor_mode(self, interface: str) -> None:
+        """Raises FlintHWLimitationError on hardware without monitor mode."""
+        ...
+
+    @abstractmethod
+    def wifi_disable_monitor_mode(self, interface: str) -> None: ...
+
+    # Bluetooth
+    @abstractmethod
+    def bt_scan(self) -> list[dict]: ...
+
+    @abstractmethod
+    def bt_advertise(self, name: str) -> None: ...
+
+    @abstractmethod
+    def bt_stop_advertise(self) -> None: ...
+
+    # IR
+    @abstractmethod
+    def ir_send(self, pattern: bytes, freq_hz: int = 38000) -> None: ...
+
+    @abstractmethod
+    def ir_receive(self, timeout: float) -> bytes: ...
+
+    # Storage — scoped by tool_id
+    @abstractmethod
+    def storage_get(self, ctx: "FlintContext | None", tool_id: str, key: str) -> str | None: ...
+
+    @abstractmethod
+    def storage_set(self, ctx: "FlintContext | None", tool_id: str, key: str, value: str) -> None: ...
+
+    @abstractmethod
+    def storage_delete(self, ctx: "FlintContext | None", tool_id: str, key: str) -> None: ...
+
+    # System
+    @abstractmethod
+    def sys_exec(self, argv: list[str]) -> tuple[int, str]:
+        """Never accepts a shell string. Always argv[]. No shell injection."""
+        ...
+
+    @abstractmethod
+    def sys_memory_mb(self) -> int: ...
+
+    @abstractmethod
+    def sys_cpu_percent(self) -> float: ...

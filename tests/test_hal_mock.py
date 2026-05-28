@@ -1,0 +1,68 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import pytest
+from flint.hal.factory import get_hal
+from flint.core.errors import FlintHWLimitationError
+
+
+@pytest.fixture
+def hal():
+    return get_hal()
+
+
+def test_wifi_scan_returns_list(hal):
+    results = hal.wifi_scan()
+    assert isinstance(results, list)
+    assert len(results) > 0
+    ap = results[0]
+    assert "ssid" in ap
+    assert "bssid" in ap
+    assert "rssi" in ap
+    assert "channel" in ap
+    assert "security" in ap
+
+
+def test_wifi_monitor_mode_raises(hal):
+    with pytest.raises(FlintHWLimitationError):
+        hal.wifi_monitor_mode("wlan0")
+
+
+def test_bt_scan_returns_list(hal):
+    devices = hal.bt_scan()
+    assert isinstance(devices, list)
+    assert len(devices) > 0
+    dev = devices[0]
+    assert "name" in dev
+    assert "addr" in dev
+    assert "rssi" in dev
+
+
+def test_storage_set_get(hal):
+    hal.storage_set(None, "wifi_scan", "test_key", "hello")
+    val = hal.storage_get(None, "wifi_scan", "test_key")
+    assert val == "hello"
+
+
+def test_storage_isolation(hal):
+    hal.storage_set(None, "tool_a", "key", "a_value")
+    hal.storage_set(None, "tool_b", "key", "b_value")
+    assert hal.storage_get(None, "tool_a", "key") == "a_value"
+    assert hal.storage_get(None, "tool_b", "key") == "b_value"
+
+
+def test_sys_exec_mock(hal):
+    code, out = hal.sys_exec(["echo", "hello"])
+    assert code == 0
+    assert "hello" in out
+
+
+def test_sys_memory(hal):
+    mb = hal.sys_memory_mb()
+    assert isinstance(mb, int)
+    assert mb > 0
+
+
+def test_sys_cpu(hal):
+    pct = hal.sys_cpu_percent()
+    assert 0.0 <= pct <= 100.0
