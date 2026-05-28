@@ -50,36 +50,35 @@ class CarouselScreen:
 
         item = self._items[self._index]
 
+        # Area Central boundaries
         top = theme.status_bar_h
-        bottom = DISPLAY_HEIGHT - theme.module_label_h
+        bottom = DISPLAY_HEIGHT - theme.padding_y
         area_h = bottom - top
         cx = DISPLAY_WIDTH // 2
 
-        arrow_y = top + area_h // 2
-        draw.text(
-            (theme.padding_x, arrow_y),
-            "<",
-            fill=theme.fg,
-            font=_default_font(theme.font_size_lg),
-        )
+        # Lateral navigation (minimalist)
+        arrow_y = top + area_h // 2 - theme.font_size_lg // 2
+        arrow_font = _default_font(theme.font_size_lg)
+        draw.text((theme.padding_x, arrow_y), "<", fill=theme.muted, font=arrow_font)
         draw.text(
             (DISPLAY_WIDTH - theme.carousel_arrow_w - theme.padding_x, arrow_y),
             ">",
-            fill=theme.fg,
-            font=_default_font(theme.font_size_lg),
+            fill=theme.muted,
+            font=arrow_font,
         )
 
-        icon_size = getattr(theme, "font_size_icon", theme.font_size_lg)
+        icon_size = theme.font_size_icon
         font_icon = _default_font(icon_size)
-        font_label = _default_font(theme.font_size_md)
+        font_label = _default_font(theme.font_size_lg)
 
         if item.icon:
-            total_h = icon_size + theme.padding_y + theme.font_size_md
+            # High hierarchy: Big icon, Cyan
+            total_h = icon_size + theme.padding_y + theme.font_size_lg
             icon_y = top + (area_h - total_h) // 2
             label_y = icon_y + icon_size + theme.padding_y
 
             icon_w = draw._draw.textlength(item.icon, font=font_icon)
-            label_w = draw._draw.textlength(item.label, font=font_label)
+            label_w = draw._draw.textlength(item.label.upper(), font=font_label)
 
             draw.text(
                 (cx - icon_w // 2, icon_y),
@@ -89,30 +88,32 @@ class CarouselScreen:
             )
             draw.text(
                 (cx - label_w // 2, label_y),
-                item.label,
+                item.label.upper(),
                 fill=theme.fg,
                 font=font_label,
             )
         else:
-            label_w = draw._draw.textlength(item.label, font=font_label)
-            label_y = top + area_h // 2 - theme.font_size_md // 2
+            label_w = draw._draw.textlength(item.label.upper(), font=font_label)
+            label_y = top + area_h // 2 - theme.font_size_lg // 2
             draw.text(
                 (cx - label_w // 2, label_y),
-                item.label,
+                item.label.upper(),
                 fill=theme.fg,
                 font=font_label,
             )
 
+        # Page indicators (discrete dots)
         if self._show_dots and len(self._items) > 1:
-            dot_y = bottom - theme.padding_y - theme.font_size_sm
-            dot_spacing = 10
+            dot_spacing = 8
             total_w = len(self._items) * dot_spacing
             dot_x_start = cx - total_w // 2
+            dot_y = bottom - theme.font_size_xs - theme.padding_y
+            
             for i in range(len(self._items)):
                 dot = "●" if i == self._index else "○"
                 draw.text(
                     (dot_x_start + i * dot_spacing, dot_y),
                     dot,
                     fill=theme.accent if i == self._index else theme.muted,
-                    font=_default_font(theme.font_size_sm),
+                    font=_default_font(theme.font_size_xs),
                 )

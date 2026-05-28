@@ -2,7 +2,8 @@ import asyncio
 import threading
 from PIL import Image
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
+from flint.display.config import ScaledDraw, _default_font, DISPLAY_WIDTH, DISPLAY_HEIGHT
+from flint.display.theme import THEME, SUCCESS, TEXT_MUTED
 
 
 @flint_tool
@@ -46,15 +47,28 @@ class WebServerTool:
         self._running = False
 
     def render(self, draw: ScaledDraw, img: Image.Image) -> None:
-        draw.rectangle([0, 0, img.width, img.height], fill=(5, 20, 5))
-        draw.text((4, 4), "Web Server", fill=(100, 255, 100))
+        t = THEME
+        y_start = t.status_bar_h + t.padding_y + 4
+        font_base = _default_font(t.font_size_sm)
+        font_mono = _default_font(t.font_size_xs)
+
         if self._running:
-            draw.text((4, 24), f"Running on port {self._port}", fill=(180, 255, 180))
-            draw.text((4, 44), "Open browser to access UI", fill=(200, 200, 200))
-            draw.text((4, 148), "OK=stop  BACK=exit", fill=(120, 120, 120))
+            draw.text((t.padding_x, y_start), f"STATUS: RUNNING", fill=SUCCESS, font=font_base)
+            draw.text((t.padding_x, y_start + 20), f"PORT: [{self._port}]", fill=t.fg, font=font_base)
+            draw.text((t.padding_x, y_start + 40), "REMOTE ACCESS ENABLED", fill=TEXT_MUTED, font=font_mono)
         else:
-            draw.text((4, 24), "Web server stopped", fill=(180, 180, 180))
-            draw.text((4, 148), "OK=start  BACK=exit", fill=(120, 120, 120))
+            draw.text((t.padding_x, y_start), "STATUS: STOPPED", fill=TEXT_MUTED, font=font_base)
+            draw.text((t.padding_x, y_start + 20), "PRESS [OK] TO START", fill=t.accent, font=font_base)
+
+        # Footer Actions
+        back_text = "[OK] STOP" if self._running else "[OK] START"
+        tw = draw._draw.textlength(back_text, font=font_mono)
+        draw.text(
+            (DISPLAY_WIDTH - tw - t.padding_x, DISPLAY_HEIGHT - t.font_size_xs - 6), 
+            back_text, 
+            fill=t.accent, 
+            font=font_mono
+        )
 
     def on_key(self, ctx, key: str) -> None:
         if key == "OK":

@@ -6,19 +6,20 @@ from flint.display.config import ScaledDraw
 from flint.ui.theme import Theme
 from flint.ui.screen import Screen
 from flint.ui.status_bar import StatusBar
+from flint.display.theme import BG_PRIMARY, TEXT_PRIMARY, CYAN_500, TEXT_MUTED, STONE_900
 
 
 def test_default_theme_has_expected_fields():
     t = Theme()
-    assert t.bg == (0, 0, 0)
-    assert t.fg == (220, 220, 220)
-    assert t.accent == (255, 255, 100)
-    assert t.muted == (120, 120, 120)
-    assert t.status_bg == (20, 20, 20)
+    assert t.bg == BG_PRIMARY
+    assert t.fg == TEXT_PRIMARY
+    assert t.accent == CYAN_500
+    assert t.muted == TEXT_MUTED
+    assert t.status_bg == STONE_900
     assert t.font_size_sm == 10
     assert t.font_size_md == 12
     assert t.font_size_lg == 16
-    assert t.status_bar_h == 14
+    assert t.status_bar_h == 18
     assert t.module_label_h == 18
     assert t.padding_x == 8
     assert t.padding_y == 4
@@ -28,14 +29,14 @@ def test_theme_can_be_overridden():
     t = Theme(bg=(10, 10, 10), font_size_md=14)
     assert t.bg == (10, 10, 10)
     assert t.font_size_md == 14
-    assert t.fg == (220, 220, 220)  # unchanged
+    assert t.fg == TEXT_PRIMARY  # unchanged
 
 def test_theme_from_dict():
     d = {"bg": (5, 5, 5), "accent": (0, 255, 0)}
     t = Theme(**d)
     assert t.bg == (5, 5, 5)
     assert t.accent == (0, 255, 0)
-    assert t.fg == (220, 220, 220)  # unchanged default
+    assert t.fg == TEXT_PRIMARY  # unchanged default
 
 def test_screen_protocol_is_satisfied_by_compatible_class():
     class MyScreen:

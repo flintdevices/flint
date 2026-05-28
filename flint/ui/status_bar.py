@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from flint.display.config import DISPLAY_WIDTH, ScaledDraw, _default_font
+from flint.display.theme import STONE_700
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -19,20 +20,29 @@ class StatusBar:
         battery: int | None,
         module_name: str,
     ) -> None:
+        # Fixed header background (discrete)
         draw.rectangle(
             [0, 0, DISPLAY_WIDTH, theme.status_bar_h],
             fill=theme.status_bg,
         )
+        # Subtle bottom border for the header
+        draw.line(
+            [0, theme.status_bar_h, DISPLAY_WIDTH, theme.status_bar_h],
+            fill=STONE_700,
+            width=1,
+        )
 
         font = _default_font(theme.font_size_sm)
 
+        # Module name (Title) on the left
         draw.text(
             (theme.padding_x, theme.padding_y),
-            module_name,
+            module_name.upper(),  # Technical/Firmware feel
             fill=theme.fg,
             font=font,
         )
 
+        # Time and Battery on the right
         right_parts = []
         if battery is not None:
             right_parts.append(f"{battery}%")

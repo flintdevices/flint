@@ -2,7 +2,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 from PIL import Image
-from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
+from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT, _default_font
+from flint.display.theme import STONE_700
 from flint.ui.theme import Theme
 
 
@@ -122,28 +123,65 @@ class ParamScreen:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme | None = None) -> None:
         t = theme or Theme()
-        draw.rectangle([0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT], fill=t.bg)
-        draw.text((t.padding_x, t.padding_y), self._title, fill=t.accent)
-        y = t.module_label_h + t.padding_y
+        # Area Central layout
+        y = t.status_bar_h + t.padding_y * 2
+        font = _default_font(t.font_size_sm)
+
+        # Labels aligned
+        label_x = t.padding_x
+        value_x = 110
 
         for i, p in enumerate(self._params):
             selected = (i == self._index) and not self.at_run_button
-            label_color = t.accent if selected else t.fg
-            prefix = "> " if selected else "  "
-            draw.text((t.padding_x, y), f"{prefix}{p.label}", fill=label_color)
+            
+            # Highlight selected row
+            if selected:
+                draw.rectangle(
+                    [0, y - 2, DISPLAY_WIDTH, y + t.font_size_sm + 2],
+                    fill=(*t.accent, 20),  # Subtle cyan glow
+                )
 
+            # Label
+            label_color = t.accent if selected else t.muted
+            draw.text((label_x, y), p.label.upper(), fill=label_color, font=font)
+
+            # Value in brackets
             if selected and self._editing:
                 val_str = "".join(self._edit_value)
                 cursor = self._edit_cursor
-                display = val_str[:cursor] + "|" + val_str[cursor:]
-                draw.text((120, y), f"[{display:<16}]", fill=t.accent)
+                display = val_str[:cursor] + "_" + val_str[cursor:] # Cursor
+                draw.text((value_x, y), f"[{display}]", fill=t.accent, font=font)
             else:
                 val_str = str(self.values[p.key])
-                draw.text((120, y), f"[{val_str:<16}]", fill=t.muted if not selected else t.fg)
-            y += 18
+                draw.text(
+                    (value_x, y), 
+                    f"[{val_str}]", 
+                    fill=t.fg if selected else t.muted, 
+                    font=font
+                )
+            
+            y += t.font_size_sm + t.padding_y + 4
 
+        # Footer Actions [OK] Run
         run_color = t.accent if self.at_run_button else t.muted
-        draw.text((DISPLAY_WIDTH - 70, DISPLAY_HEIGHT - 20), "[OK] Run", fill=run_color)
+        run_font = _default_font(t.font_size_sm)
+        run_text = "[OK] RUN"
+        tw = draw._draw.textlength(run_text, font=run_font)
+        
+        if self.at_run_button:
+             draw.rectangle(
+                [DISPLAY_WIDTH - tw - t.padding_x - 4, DISPLAY_HEIGHT - t.font_size_sm - 10, 
+                 DISPLAY_WIDTH - t.padding_x + 4, DISPLAY_HEIGHT - 6],
+                outline=t.accent,
+                width=1
+            )
+
+        draw.text(
+            (DISPLAY_WIDTH - tw - t.padding_x, DISPLAY_HEIGHT - t.font_size_sm - 8), 
+            run_text, 
+            fill=run_color, 
+            font=run_font
+        )
 
     @property
     def module_name(self) -> str:
