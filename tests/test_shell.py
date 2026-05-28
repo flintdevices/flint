@@ -72,3 +72,12 @@ def test_category_icons_known_categories_present():
         assert cat in CATEGORY_ICONS, f"Missing category icon: {cat}"
         assert isinstance(CATEGORY_ICONS[cat], str)
         assert len(CATEGORY_ICONS[cat]) == 1, f"Icon for {cat} should be a single char"
+
+
+def test_rich_ui_tool_ids_contains_expected_tools():
+    from flint.shell.shell import RICH_UI_TOOL_IDS
+    assert "ping" in RICH_UI_TOOL_IDS
+    assert "mtr" in RICH_UI_TOOL_IDS
+    assert "airodump_ng" in RICH_UI_TOOL_IDS
+    assert "nmap" in RICH_UI_TOOL_IDS
+    assert "arp_scan" in RICH_UI_TOOL_IDS

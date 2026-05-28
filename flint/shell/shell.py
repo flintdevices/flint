@@ -14,6 +14,10 @@ if TYPE_CHECKING:
     from flint.core.registry import Registry
     from PIL import Image
 
+RICH_UI_TOOL_IDS: frozenset[str] = frozenset({
+    "ping", "mtr", "airodump_ng", "nmap", "arp_scan",
+})
+
 
 def _category_icon(cat: str) -> str | None:
     return CATEGORY_ICONS.get(cat)
@@ -40,8 +44,16 @@ def _build_home_carousel(
             tool = tools[tool_index]
             stack.push(ToolScreen(tool, ctx))
 
+        def _rich_label(tool_id: str, name: str) -> str:
+            if tool_id in RICH_UI_TOOL_IDS:
+                return f"★ {name}"
+            return name
+
         items = [
-            CarouselItem(label=t.name, icon=_tool_icon(t.id, getattr(t, "icon", None), cat))
+            CarouselItem(
+                label=_rich_label(t.id, t.name),
+                icon=_tool_icon(t.id, getattr(t, "icon", None), cat),
+            )
             for t in tools
         ]
         stack.push(CarouselScreen(items=items, on_select=open_tool, module_name=cat))
