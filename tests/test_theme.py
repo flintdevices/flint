@@ -1,0 +1,30 @@
+from flint.ui.theme import Theme
+
+def test_default_theme_has_expected_fields():
+    t = Theme()
+    assert t.bg == (0, 0, 0)
+    assert t.fg == (220, 220, 220)
+    assert t.accent == (255, 255, 100)
+    assert t.muted == (120, 120, 120)
+    assert t.status_bg == (20, 20, 20)
+    assert t.font_size_sm == 10
+    assert t.font_size_md == 12
+    assert t.font_size_lg == 16
+    assert t.status_bar_h == 14
+    assert t.module_label_h == 18
+    assert t.padding_x == 8
+    assert t.padding_y == 4
+    assert t.carousel_arrow_w == 12
+
+def test_theme_can_be_overridden():
+    t = Theme(bg=(10, 10, 10), font_size_md=14)
+    assert t.bg == (10, 10, 10)
+    assert t.font_size_md == 14
+    assert t.fg == (220, 220, 220)  # unchanged
+
+def test_theme_from_dict():
+    d = {"bg": (5, 5, 5), "accent": (0, 255, 0)}
+    t = Theme(**d)
+    assert t.bg == (5, 5, 5)
+    assert t.accent == (0, 255, 0)
+    assert t.fg == (220, 220, 220)  # unchanged default
