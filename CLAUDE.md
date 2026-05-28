@@ -96,6 +96,10 @@ Format: `type(scope): description`
 - [docs/tool-development.md](docs/tool-development.md) — step-by-step tool guide
 - [docs/contributing.md](docs/contributing.md) — PR process, code style
 
+## Documentation language
+
+All documentation must be written in English. This applies to all files under `docs/`, inline comments, docstrings, commit messages, and any other written artifacts in the repository.
+
 ## Non-negotiable principles
 
 - Tools access hardware exclusively via the HAL (`flint_ctx` / `flint/hal/`). Never directly.

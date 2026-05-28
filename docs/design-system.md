@@ -2,86 +2,86 @@
 
 ## Overview
 
-FLINT é um design system para interfaces minimalistas inspiradas em:
+FLINT is a design system for minimalist interfaces inspired by:
 
-* firmware embarcado
-* ferramentas de segurança ofensiva
-* interfaces terminal/TUI
-* dispositivos hacker
-* sistemas low-level
-* consoles técnicos
+* embedded firmware
+* offensive security tools
+* terminal/TUI interfaces
+* hacker devices
+* low-level systems
+* technical consoles
 
-A UI deve parecer:
+The UI should feel:
 
-* compacta
-* técnica
-* objetiva
-* silenciosa visualmente
-* altamente consistente
+* compact
+* technical
+* objective
+* visually silent
+* highly consistent
 
-A interface NÃO deve parecer:
+The interface should NOT feel like:
 
-* dashboard SaaS comum
+* a generic SaaS dashboard
 * Bootstrap
 * Material UI
-* admin panel web tradicional
-* app corporativo genérico
+* a traditional web admin panel
+* a generic corporate app
 
 ---
 
 # Core Principles
 
-## 1. Minimalismo extremo
+## 1. Extreme Minimalism
 
-Cada tela deve conter apenas o necessário.
+Each screen should contain only what is necessary.
 
-Evitar:
+Avoid:
 
-* excesso de containers
-* excesso de bordas
-* excesso de labels
-* excesso de texto
-* excesso de ícones
+* excessive containers
+* excessive borders
+* excessive labels
+* excessive text
+* excessive icons
 
-Priorizar:
+Prioritize:
 
-* espaço negativo
-* alinhamento
-* contraste
-* foco visual
+* negative space
+* alignment
+* contrast
+* visual focus
 
 ---
 
 ## 2. Firmware-first UI
 
-A interface deve parecer parte de um dispositivo dedicado.
+The interface should feel like part of a dedicated device.
 
-Características:
+Characteristics:
 
-* elementos compactos
-* navegação simples
-* foco em teclado
-* feedback visual discreto
-* aparência operacional/tática
+* compact elements
+* simple navigation
+* keyboard-focused
+* subtle visual feedback
+* operational/tactical appearance
 
 ---
 
-## 3. Alto contraste
+## 3. High Contrast
 
-A hierarquia visual depende de:
+Visual hierarchy depends on:
 
-* brilho
-* contraste
-* tipografia
-* glow sutil
-* espaçamento
+* brightness
+* contrast
+* typography
+* subtle glow
+* spacing
 
-Não depende de:
+Not on:
 
-* gradientes
-* sombras pesadas
-* cards exagerados
-* decoração
+* gradients
+* heavy shadows
+* oversized cards
+* decoration
 
 ---
 
@@ -117,7 +117,7 @@ Não depende de:
 
 ## Cyan Accent
 
-Cor principal da marca.
+Primary brand color.
 
 | Token              | Value     |
 | ------------------ | --------- |
@@ -146,12 +146,12 @@ Cor principal da marca.
 
 ### Display Font
 
-Use para:
+Use for:
 
-* títulos
+* titles
 * branding
 * headers
-* identidade
+* identity
 
 ```css
 font-family: 'Orbitron', monospace;
@@ -161,9 +161,9 @@ font-family: 'Orbitron', monospace;
 
 ### UI / Code Font
 
-Use para:
+Use for:
 
-* corpo
+* body text
 * menus
 * inputs
 * terminal
@@ -216,9 +216,9 @@ Base unit = 4px
 
 # Borders
 
-Interface deve ser sharp.
+The interface must be sharp.
 
-Evitar bordas arredondadas excessivas.
+Avoid excessive rounded corners.
 
 | Token         | Value |
 | ------------- | ----- |
@@ -231,14 +231,14 @@ Evitar bordas arredondadas excessivas.
 
 # Glow & Shadows
 
-Glow cyan é usado para:
+Cyan glow is used for:
 
-* foco
-* item selecionado
-* estado ativo
-* ação principal
+* focus
+* selected item
+* active state
+* primary action
 
-Nunca exagerar.
+Never overdo it.
 
 ## Glow Tokens
 
@@ -252,12 +252,12 @@ Nunca exagerar.
 
 # Motion
 
-Animações devem ser:
+Animations must be:
 
-* rápidas
-* discretas
-* funcionais
-* sem efeitos cinematográficos
+* fast
+* subtle
+* functional
+* without cinematic effects
 
 ## Timing
 
@@ -274,14 +274,14 @@ Animações devem ser:
 
 ## Header
 
-Toda tela deve possuir:
+Every screen must have:
 
-* barra superior fina
-* título pequeno à esquerda
-* status/hora à direita
-* altura compacta
+* thin top bar
+* small title on the left
+* status/time on the right
+* compact height
 
-### Exemplo
+### Example
 
 ```text
 Ping                              07:26
@@ -291,24 +291,24 @@ Ping                              07:26
 
 ## Main Area
 
-A área central deve:
+The central area must:
 
-* ter muito espaço vazio
-* centralizar o conteúdo principal
-* evitar grids complexos
-* evitar múltiplos painéis
+* have plenty of empty space
+* center the main content
+* avoid complex grids
+* avoid multiple panels
 
 ---
 
 ## Footer Actions
 
-Ações importantes devem ficar:
+Important actions should be placed:
 
-* canto inferior direito
-* compactas
-* curtas
+* bottom-right corner
+* compact
+* short labels
 
-### Exemplos
+### Examples
 
 ```text
 [OK] Run
@@ -320,20 +320,20 @@ Ações importantes devem ficar:
 
 # Navigation
 
-## Regras
+## Rules
 
-* simples
-* discreta
-* baseada em seleção
-* sem sidebars pesadas
+* simple
+* subtle
+* selection-based
+* no heavy sidebars
 
-### Navegação lateral
+### Lateral navigation
 
 ```text
 <     ICON     >
 ```
 
-### Indicadores
+### Indicators
 
 ```text
 • ○ ○
@@ -343,15 +343,15 @@ Ações importantes devem ficar:
 
 # Inputs
 
-## Estilo
+## Style
 
-Inputs devem parecer:
+Inputs should feel like:
 
-* configuração embarcada
+* embedded configuration
 * shell terminal
 * firmware setup screen
 
-### Formato esperado
+### Expected format
 
 ```text
 Host       [8.8.8.8]
@@ -363,26 +363,26 @@ Count      [4]
 
 ## Focus State
 
-Quando selecionado:
+When selected:
 
-* glow cyan
-* texto brilhante
-* destaque claro
-* cursor evidente
+* cyan glow
+* bright text
+* clear highlight
+* visible cursor
 
 ---
 
 # Buttons
 
-## Regras
+## Rules
 
-Botões NÃO devem parecer HTML default.
+Buttons must NOT look like default HTML.
 
-Devem parecer:
+They should look like:
 
-* comandos
-* ações firmware
-* labels operacionais
+* commands
+* firmware actions
+* operational labels
 
 ---
 
@@ -391,60 +391,60 @@ Devem parecer:
 ### Primary
 
 * cyan
-* glow discreto
-* ação principal
+* subtle glow
+* primary action
 
 ### Outline
 
-* transparente
-* borda cyan
+* transparent
+* cyan border
 
 ### Ghost
 
-* mínimo visual
+* minimal visual
 
 ### Danger
 
-* vermelho
-* usado raramente
+* red
+* used sparingly
 
 ---
 
 # Cards
 
-Cards devem:
+Cards must be:
 
-* ser raros
-* discretos
-* baixos em contraste
-* compactos
+* rare
+* subtle
+* low contrast
+* compact
 
-Evitar:
+Avoid:
 
-* cards gigantes
-* sombras pesadas
-* excesso de padding
+* oversized cards
+* heavy shadows
+* excessive padding
 
 ---
 
 # Alerts
 
-Alertas devem:
+Alerts must be:
 
-* ser compactos
-* focados em status
-* sem excesso visual
+* compact
+* status-focused
+* without visual excess
 
 ---
 
 # Code Blocks
 
-Blocos de código devem:
+Code blocks must:
 
-* parecer terminal
-* usar JetBrains Mono
-* fundo escuro profundo
-* syntax highlight minimalista
+* look like a terminal
+* use JetBrains Mono
+* deep dark background
+* minimalist syntax highlight
 
 ---
 
@@ -452,48 +452,48 @@ Blocos de código devem:
 
 ## Hover
 
-Hover deve:
+Hover must:
 
-* alterar brilho
-* alterar contraste
-* nunca usar animações exageradas
+* change brightness
+* change contrast
+* never use exaggerated animations
 
 ---
 
 ## Active
 
-Estado ativo:
+Active state:
 
 * cyan
 * glow
-* destaque forte
+* strong highlight
 
 ---
 
 ## Disabled
 
-Estado desabilitado:
+Disabled state:
 
-* baixo contraste
-* aparência apagada
-* sem glow
+* low contrast
+* dimmed appearance
+* no glow
 
 ---
 
 # Responsiveness
 
-A UI deve funcionar em:
+The UI must work on:
 
 * desktop
-* displays pequenos
-* dispositivos embarcados
-* telas low-resolution
+* small displays
+* embedded devices
+* low-resolution screens
 
-Priorizar:
+Prioritize:
 
-* simplicidade
-* compactação
-* legibilidade
+* simplicity
+* compactness
+* readability
 
 ---
 
@@ -501,25 +501,25 @@ Priorizar:
 
 ## Required
 
-Criar:
+Create:
 
-* design tokens centralizados
+* centralized design tokens
 * theme provider
-* componentes reutilizáveis
-* sistema consistente de spacing
-* sistema consistente de tipografia
+* reusable components
+* consistent spacing system
+* consistent typography system
 
 ---
 
 ## Avoid
 
-Evitar:
+Avoid:
 
 * inline styles
-* valores hardcoded
-* múltiplas variações desnecessárias
-* estilos locais repetidos
-* componentes específicos demais
+* hardcoded values
+* unnecessary multiple variations
+* repeated local styles
+* overly specific components
 
 ---
 
@@ -527,7 +527,7 @@ Evitar:
 
 ## Screen Structure
 
-Todas as telas devem seguir:
+All screens must follow:
 
 ```text
 ┌────────────────────────────┐
@@ -547,33 +547,33 @@ Todas as telas devem seguir:
 
 # Visual Identity
 
-A interface deve transmitir:
+The interface must convey:
 
-* precisão
-* controle
-* engenharia
-* segurança ofensiva
-* ferramenta especializada
+* precision
+* control
+* engineering
+* offensive security
+* specialized tooling
 
-Nunca:
+Never:
 
 * casual
-* divertida
-* corporativa
-* “friendly SaaS”
+* fun
+* corporate
+* "friendly SaaS"
 
 ---
 
 # UI Tone
 
-A UI deve parecer:
+The UI must feel:
 
-* silenciosa
-* fria
-* técnica
-* eficiente
-* operacional
+* silent
+* cold
+* technical
+* efficient
+* operational
 
-Pouco texto.
-Pouca decoração.
-Muito controle visual.
+Little text.
+Little decoration.
+Maximum visual control.
