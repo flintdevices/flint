@@ -6,7 +6,7 @@ from flint.display.config import ScaledDraw
 from flint.ui.theme import Theme
 from flint.ui.screen import Screen
 from flint.ui.status_bar import StatusBar
-from flint.display.theme import BG_PRIMARY, TEXT_PRIMARY, CYAN_500, TEXT_MUTED, STONE_900
+from flint.display.theme import BG_PRIMARY, TEXT_PRIMARY, CYAN_500, TEXT_MUTED, STONE_900, load_icon_font
 
 
 def test_default_theme_has_expected_fields():
@@ -68,9 +68,6 @@ def test_status_bar_renders_with_battery():
     bar.render(draw, img, theme, time_str="23:59", battery=75, module_name="WiFi")
 
 
-from flint.display.theme import load_icon_font
-
-
 def test_load_icon_font_returns_font_object():
     from PIL import ImageFont
     font = load_icon_font(32)
@@ -86,7 +83,8 @@ def test_load_icon_font_different_sizes_return_distinct_fonts():
 
 def test_load_icon_font_uses_fa_solid_when_present(tmp_path, monkeypatch):
     """load_icon_font picks up fa-solid-900.ttf from assets/fonts/ dir."""
-    import shutil, os
+    import os
+    import shutil
     import flint.display.theme as theme_mod
 
     real_ttf = os.path.join(

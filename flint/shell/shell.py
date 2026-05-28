@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from flint.display.theme import THEME as _DEFAULT_THEME
+from flint.shell.categories import CATEGORY_ICONS
 from flint.ui.app_shell import AppShell
 from flint.ui.carousel import CarouselItem, CarouselScreen
 from flint.ui.nav_stack import NavStack
@@ -13,39 +14,15 @@ if TYPE_CHECKING:
     from flint.core.registry import Registry
     from PIL import Image
 
-_CATEGORY_ICONS: dict[str, str] = {
-    "WiFi":      "⚡",
-    "Bluetooth": "B",
-    "IR":        "✺",
-    "NFC":       "◎",
-    "System":    "⚙",
-    "Network":   "⌬",
-    "Recon":     "⚲",
-    "BLE":       "L",
-    "RF":        "∿",
-    "Files":     "☰",
-    "Utils":     "⚒",
-    "Dummy":     "⚗",
-}
-
-_TOOL_ICONS: dict[str, str] = {
-    "wifi_scan":    "⚲",
-    "wifi_deauth":  "⚡",
-    "web_server":   "⌬",
-    "dummy":        "⚗",
-}
-
 
 def _category_icon(cat: str) -> str | None:
-    return _CATEGORY_ICONS.get(cat)
+    return CATEGORY_ICONS.get(cat)
 
 
 def _tool_icon(tool_id: str, tool_icon: str | None, cat: str) -> str | None:
     if tool_icon:
         return tool_icon
-    if tool_id in _TOOL_ICONS:
-        return _TOOL_ICONS[tool_id]
-    return _CATEGORY_ICONS.get(cat)
+    return CATEGORY_ICONS.get(cat)
 
 
 def _build_home_carousel(
