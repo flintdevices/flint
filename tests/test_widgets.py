@@ -1,6 +1,7 @@
 from flint.shell.widgets.widget import Widget
 from flint.shell.widgets.stat_card import StatCard
 from flint.shell.widgets.sparkline import Sparkline
+from flint.shell.widgets.line_chart import LineChart
 from flint.display.config import ScaledDraw
 from PIL import Image
 
@@ -49,3 +50,24 @@ def test_sparkline_renders_single_sample():
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     spark.render(draw, img, (200, 20, 112, 100))  # must not raise
+
+
+def test_line_chart_renders_with_data():
+    chart = LineChart(samples=[10.0, 50.0, 30.0, 80.0], label="ms")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    chart.render(draw, img, (0, 18, 320, 138))
+
+
+def test_line_chart_renders_empty():
+    chart = LineChart(samples=[], label="ms")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    chart.render(draw, img, (0, 18, 320, 138))  # must not raise
+
+
+def test_line_chart_renders_single_point():
+    chart = LineChart(samples=[55.0], label="ms")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    chart.render(draw, img, (0, 18, 320, 138))  # must not raise
