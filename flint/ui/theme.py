@@ -19,7 +19,7 @@ class Theme:
     font_size_sm: int   = TEXT_SIZE["sm"]
     font_size_md: int   = TEXT_SIZE["base"]
     font_size_lg: int   = TEXT_SIZE["lg"]
-    font_size_icon: int = TEXT_SIZE["3xl"]
+    font_size_icon: int = TEXT_SIZE["7xl"]
 
     # Spacing
     status_bar_h: int     = SPACE[4] + 2  # ~18px

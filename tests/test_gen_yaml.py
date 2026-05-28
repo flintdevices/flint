@@ -1,4 +1,3 @@
-import pytest
 from tools.scripts.gen_yaml import parse_help, build_yaml
 
 

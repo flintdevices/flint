@@ -89,7 +89,7 @@ class ParamScreen:
         if key == "OK":
             self.values[p.key] = "".join(self._edit_value)
             self._editing = False
-        elif key == "KEY1":
+        elif key in ("KEY1", "KEY4", "BACKSPACE"):
             if self._edit_cursor > 0:
                 self._edit_value.pop(self._edit_cursor - 1)
                 self._edit_cursor -= 1
@@ -110,6 +110,9 @@ class ParamScreen:
                 c = self._edit_value[self._edit_cursor]
                 idx = CHARS.find(c)
                 self._edit_value[self._edit_cursor] = CHARS[(idx - 1) % len(CHARS)]
+        elif len(key) == 1:
+            self._edit_value.insert(self._edit_cursor, key)
+            self._edit_cursor += 1
         return None
 
     def build_argv(self) -> list[str]:
@@ -138,7 +141,7 @@ class ParamScreen:
             if selected:
                 draw.rectangle(
                     [0, y - 2, DISPLAY_WIDTH, y + t.font_size_sm + 2],
-                    fill=(*t.accent, 20),  # Subtle cyan glow
+                    fill=STONE_700,
                 )
 
             # Label

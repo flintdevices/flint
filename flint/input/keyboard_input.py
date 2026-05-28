@@ -11,7 +11,7 @@ try:
         pygame.K_1:         "KEY1",
         pygame.K_2:         "KEY2",
         pygame.K_3:         "KEY3",
-        pygame.K_BACKSPACE: "KEY4",
+        pygame.K_BACKSPACE: "BACKSPACE",
         pygame.K_ESCAPE:    "BACK",
     }
 except ImportError:
@@ -33,6 +33,8 @@ class KeyboardInput(Input):
             key = _PYGAME_KEY_MAP.get(event.key)
             if key:
                 self._pending.append(key)
+            elif event.unicode and event.unicode.isprintable():
+                self._pending.append(event.unicode)
         if self._pending:
             return self._pending.pop(0)
         return None

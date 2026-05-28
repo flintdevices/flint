@@ -1,7 +1,7 @@
 import threading
 from PIL import Image
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw, _default_font
+from flint.display.config import ScaledDraw, _default_font, DISPLAY_WIDTH
 from flint.display.theme import THEME, SUCCESS, WARNING, ERROR, TEXT_MUTED
 
 
@@ -83,6 +83,3 @@ class WifiScan:
             self._error = None
             t = threading.Thread(target=self._scan_worker, daemon=True)
             t.start()
-
-# For DISPLAY_WIDTH used in footer
-from flint.display.config import DISPLAY_WIDTH

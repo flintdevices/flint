@@ -1,4 +1,3 @@
-import pytest
 from flint.shell.param_screen import ParamScreen, ParamDef
 
 PARAMS = [
@@ -99,3 +98,24 @@ def test_build_argv_uses_current_values():
     screen.on_key("DOWN")   # select count
     screen.on_key("RIGHT")  # count = 5
     assert screen.build_argv() == ["ping", "-c", "5", "8.8.8.8"]
+
+
+def test_string_typing_works():
+    params = [ParamDef(key="host", label="Host", type="string", default="")]
+    screen = ParamScreen("Test", params)
+    screen.on_key("OK")  # Edit mode
+    screen.on_key("a")
+    screen.on_key("b")
+    assert "".join(screen._edit_value) == "ab"
+
+
+def test_string_backspace_keyboard_mapping():
+    params = [ParamDef(key="host", label="Host", type="string", default="abc")]
+    screen = ParamScreen("Test", params)
+    screen.on_key("OK")
+    screen.on_key("BACKSPACE")
+    assert len(screen._edit_value) == 2
+    screen.on_key("KEY4")
+    assert len(screen._edit_value) == 1
+    screen.on_key("KEY1")
+    assert len(screen._edit_value) == 0

@@ -53,7 +53,7 @@ class WebServerTool:
         font_mono = _default_font(t.font_size_xs)
 
         if self._running:
-            draw.text((t.padding_x, y_start), f"STATUS: RUNNING", fill=SUCCESS, font=font_base)
+            draw.text((t.padding_x, y_start), "STATUS: RUNNING", fill=SUCCESS, font=font_base)
             draw.text((t.padding_x, y_start + 20), f"PORT: [{self._port}]", fill=t.fg, font=font_base)
             draw.text((t.padding_x, y_start + 40), "REMOTE ACCESS ENABLED", fill=TEXT_MUTED, font=font_mono)
         else:

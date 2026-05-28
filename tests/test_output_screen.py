@@ -1,4 +1,3 @@
-import pytest
 from flint.shell.output_screen import OutputScreen
 
 
@@ -14,13 +13,13 @@ def test_push_line_appends_to_lines():
 
 
 def test_push_line_none_is_suppressed():
-    screen = OutputScreen("Ping", display_parser=lambda l: None)
+    screen = OutputScreen("Ping", display_parser=lambda line: None)
     screen.push_line("hello")
     assert screen.lines == []
 
 
 def test_push_line_through_display_parser():
-    screen = OutputScreen("Ping", display_parser=lambda l: l.upper())
+    screen = OutputScreen("Ping", display_parser=lambda line: line.upper())
     screen.push_line("hello")
     assert screen.lines[-1] == "HELLO"
 
