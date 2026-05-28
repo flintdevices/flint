@@ -5,7 +5,7 @@ PYTEST := $(VENV)/bin/pytest
 RUFF := $(VENV)/bin/ruff
 MYPY := $(VENV)/bin/mypy
 
-.PHONY: setup run run-real test lint clean deploy deb
+.PHONY: setup run run-real test lint clean deploy deb release
 
 setup:
 	python3 -m venv $(VENV)
@@ -38,6 +38,15 @@ clean:
 	find . -name '*.pyc' -delete 2>/dev/null || true
 
 DEB_VERSION ?= $(shell python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+
+release:
+	@test -n "$(VERSION)" || { echo "[ERROR] Usage: make release VERSION=1.2.3"; exit 1; }
+	@echo "Bumping version to $(VERSION)..."
+	sed -i 's/^version = ".*"/version = "$(VERSION)"/' pyproject.toml
+	git add pyproject.toml
+	git commit -m "chore(release): bump version to $(VERSION)"
+	git tag v$(VERSION)
+	@echo "Tagged v$(VERSION). Push with: git push origin main v$(VERSION)"
 
 deb:
 	rm -rf dist/deb
