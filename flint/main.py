@@ -1,3 +1,4 @@
+import os
 import signal
 import sys
 import threading
@@ -75,7 +76,8 @@ def main():
     inputs = _build_inputs(remote_input)
     screen_cast = ScreenCast()
 
-    _start_web_server(registry, remote_input, screen_cast)
+    web_port = int(os.environ.get("FLINT_WEB_PORT", 8080))
+    _start_web_server(registry, remote_input, screen_cast, port=web_port)
 
     display = _build_display()
     shutdown = threading.Event()

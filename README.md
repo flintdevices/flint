@@ -6,7 +6,7 @@ Pure Python stack with a pygame emulator for development and a framebuffer/evdev
 ## Quick start
 
 ```bash
-git clone https://github.com/your-org/flint-py
+git clone https://github.com/flintdevices/flint-py
 cd flint-py
 make setup
 make run        # opens pygame emulator window
@@ -20,6 +20,18 @@ make run        # opens pygame emulator window
 | CardputerZero | `make run-real` | framebuffer + evdev |
 | RPi 3B | `make run-real` | same as CardputerZero |
 | Deploy | `make deploy HOST=pi@<ip>` | rsync + systemctl restart |
+
+## APPLaunch integration
+
+To register flint-py in the APPLaunch launcher on the device, run the install script once:
+
+```bash
+sudo bash scripts/install.sh
+```
+
+This copies the project to `/usr/share/flint/`, installs Python dependencies, and places `flint.desktop` in `/usr/share/APPLaunch/applications/` so flint appears in the APPLaunch menu.
+
+The launcher calls `run.sh` with `FLINT_TARGET=cardputer`, which uses the framebuffer + evdev stack. The pygame emulator (`make run`) is for local development only and does not go through APPLaunch.
 
 ## Tools
 

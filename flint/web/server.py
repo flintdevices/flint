@@ -1,4 +1,5 @@
 import json
+import socket
 import time
 from pathlib import Path
 from typing import Optional
@@ -54,6 +55,7 @@ class FlintWebServer:
         self._server = await serve(
             self._ws_handler, "0.0.0.0", self._port,
             process_request=process_request,
+            reuse_address=True,
         )
         sockets = self._server.sockets or []
         if sockets:

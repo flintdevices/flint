@@ -1,21 +1,28 @@
 from flint.input.base import Input
 
-_PYGAME_KEY_MAP = {
-    273: "UP",      # K_UP
-    274: "DOWN",    # K_DOWN
-    276: "LEFT",    # K_LEFT
-    275: "RIGHT",   # K_RIGHT
-    13:  "OK",      # K_RETURN
-    49:  "KEY1",    # K_1
-    50:  "KEY2",    # K_2
-    51:  "KEY3",    # K_3
-    8:   "KEY4",    # K_BACKSPACE
-    27:  "BACK",    # K_ESCAPE
-}
+try:
+    import pygame
+    _PYGAME_KEY_MAP = {
+        pygame.K_UP:        "UP",
+        pygame.K_DOWN:      "DOWN",
+        pygame.K_LEFT:      "LEFT",
+        pygame.K_RIGHT:     "RIGHT",
+        pygame.K_RETURN:    "OK",
+        pygame.K_1:         "KEY1",
+        pygame.K_2:         "KEY2",
+        pygame.K_3:         "KEY3",
+        pygame.K_BACKSPACE: "KEY4",
+        pygame.K_ESCAPE:    "BACK",
+    }
+except ImportError:
+    _PYGAME_KEY_MAP = {}
 
 
 class KeyboardInput(Input):
     """Reads pygame keyboard events for emulator mode."""
+
+    def __init__(self):
+        self._pending: list[str] = []
 
     def get_key(self) -> str | None:
         try:
@@ -25,5 +32,7 @@ class KeyboardInput(Input):
         for event in pygame.event.get(pygame.KEYDOWN):
             key = _PYGAME_KEY_MAP.get(event.key)
             if key:
-                return key
+                self._pending.append(key)
+        if self._pending:
+            return self._pending.pop(0)
         return None
