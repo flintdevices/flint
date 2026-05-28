@@ -61,6 +61,8 @@ async def test_get_status(server):
             assert r.status == 200
             data = await r.json()
             assert "uptime" in data
+            assert "tool_count" in data
+            assert isinstance(data["tool_count"], int)
 
 
 @pytest.mark.asyncio
