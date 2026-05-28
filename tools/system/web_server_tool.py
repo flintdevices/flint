@@ -1,4 +1,5 @@
 import asyncio
+import socket
 import threading
 from PIL import Image
 from flint.core.tool import flint_tool
@@ -16,6 +17,7 @@ class WebServerTool:
     def __init__(self):
         self._running = False
         self._port = 8080
+        self._ip = ""
         self._thread: threading.Thread | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._srv = None
@@ -56,6 +58,12 @@ class WebServerTool:
 
         self._loop.run_until_complete(srv.start())
         self._port = srv.port
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect(("8.8.8.8", 80))
+                self._ip = s.getsockname()[0]
+        except OSError:
+            self._ip = "127.0.0.1"
         self._running = True
         self._loop.run_forever()
         self._loop.run_until_complete(srv.stop())
@@ -69,8 +77,9 @@ class WebServerTool:
 
         if self._running:
             draw.text((t.padding_x, y_start), "STATUS: RUNNING", fill=SUCCESS, font=font_base)
-            draw.text((t.padding_x, y_start + 20), f"PORT: [{self._port}]", fill=t.fg, font=font_base)
-            draw.text((t.padding_x, y_start + 40), "REMOTE ACCESS ENABLED", fill=TEXT_MUTED, font=font_mono)
+            draw.text((t.padding_x, y_start + 20), f"IP: {self._ip}", fill=t.fg, font=font_base)
+            draw.text((t.padding_x, y_start + 40), f"PORT: [{self._port}]", fill=t.fg, font=font_base)
+            draw.text((t.padding_x, y_start + 60), "REMOTE ACCESS ENABLED", fill=TEXT_MUTED, font=font_mono)
         else:
             draw.text((t.padding_x, y_start), "STATUS: STOPPED", fill=TEXT_MUTED, font=font_base)
             draw.text((t.padding_x, y_start + 20), "PRESS [OK] TO START", fill=t.accent, font=font_base)
