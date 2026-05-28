@@ -9,7 +9,8 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class Screen(Protocol):
-    module_name: str
+    @property
+    def module_name(self) -> str: ...
 
     def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme") -> None: ...
     def on_key(self, key: str) -> None: ...

@@ -69,12 +69,14 @@ class CarouselScreen:
             font=_default_font(theme.font_size_lg),
         )
 
-        font_icon = _default_font(theme.font_size_lg)
+        icon_size = getattr(theme, "font_size_icon", theme.font_size_lg)
+        font_icon = _default_font(icon_size)
         font_label = _default_font(theme.font_size_md)
 
         if item.icon:
-            icon_y = top + area_h // 2 - theme.font_size_lg
-            label_y = icon_y + theme.font_size_lg + theme.padding_y
+            total_h = icon_size + theme.padding_y + theme.font_size_md
+            icon_y = top + (area_h - total_h) // 2
+            label_y = icon_y + icon_size + theme.padding_y
 
             icon_w = draw._draw.textlength(item.icon, font=font_icon)
             label_w = draw._draw.textlength(item.label, font=font_label)

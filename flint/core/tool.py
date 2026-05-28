@@ -3,8 +3,8 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from PIL import Image
 
 if TYPE_CHECKING:
-    from PIL import ImageDraw
     from flint.core.context import FlintContext
+    from flint.display.config import ScaledDraw
 
 
 @runtime_checkable
@@ -22,7 +22,7 @@ class FlintTool(Protocol):
         """Idempotent. Release all resources."""
         ...
 
-    def render(self, draw: ImageDraw.ImageDraw, img: Image.Image) -> None:
+    def render(self, draw: "ScaledDraw", img: Image.Image) -> None:
         """Called in the display loop. Draw current tool state."""
         ...
 

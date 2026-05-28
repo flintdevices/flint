@@ -2,7 +2,6 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import re
-import pytest
 from flint.core.registry import Registry
 from flint.core.tool import flint_tool
 

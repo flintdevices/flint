@@ -2,7 +2,7 @@ from PIL import Image
 from flint.display.base import Display
 from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 
-SCALE = 2
+SCALE = 3
 WIN_W = DISPLAY_WIDTH  * SCALE
 WIN_H = DISPLAY_HEIGHT * SCALE
 
@@ -19,7 +19,7 @@ class PygameDisplay(Display):
     def show(self, img: Image.Image) -> None:
         if self._closed:
             return
-        scaled = img.resize((WIN_W, WIN_H), Image.NEAREST)
+        scaled = img.resize((WIN_W, WIN_H), Image.Resampling.NEAREST)
         raw = scaled.tobytes()
         surface = self._pygame.image.frombuffer(raw, (WIN_W, WIN_H), "RGB")
         self._screen.blit(surface, (0, 0))

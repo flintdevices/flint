@@ -1,4 +1,3 @@
-import os
 import importlib
 
 
@@ -12,7 +11,6 @@ def test_emulator_target(monkeypatch):
 
 
 def test_flipperone_raises():
-    from flint.core.errors import FlintHWUnavailableError
     import flint.config as cfg
     assert cfg.TARGET_FLIPPERONE == "flipperone"
 

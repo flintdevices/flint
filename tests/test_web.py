@@ -1,7 +1,6 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import asyncio
 import pytest
 import pytest_asyncio
 from flint.web.server import FlintWebServer

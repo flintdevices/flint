@@ -1,13 +1,17 @@
 import importlib
 import pkgutil
 import re
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from flint.core.tool import FlintTool
 
 _VALID_ID = re.compile(r"^[a-z0-9_]{1,32}$")
 
 
 class Registry:
     def __init__(self):
-        self._tools: dict[str, object] = {}
+        self._tools: dict[str, "FlintTool"] = {}
 
     def discover(self, package: str) -> None:
         """Walk package recursively, import every module, collect @flint_tool classes."""
@@ -28,7 +32,7 @@ class Registry:
                     and getattr(obj, "_flint_registered", False)
                 ):
                     try:
-                        instance = obj()
+                        instance: "FlintTool" = obj()
                         self._validate(instance)
                         self._tools[instance.id] = instance
                     except Exception:

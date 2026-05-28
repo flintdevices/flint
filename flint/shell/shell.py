@@ -12,6 +12,40 @@ if TYPE_CHECKING:
     from flint.core.registry import Registry
     from PIL import Image
 
+_CATEGORY_ICONS: dict[str, str] = {
+    "WiFi":      "📶",
+    "Bluetooth": "🔵",
+    "IR":        "🔴",
+    "NFC":       "📡",
+    "System":    "⚙️",
+    "Network":   "🌐",
+    "Recon":     "🔍",
+    "BLE":       "📘",
+    "RF":        "📻",
+    "Files":     "📂",
+    "Utils":     "🔧",
+    "Dummy":     "🧪",
+}
+
+_TOOL_ICONS: dict[str, str] = {
+    "wifi_scan":    "🔎",
+    "wifi_deauth":  "💥",
+    "web_server":   "🌐",
+    "dummy":        "🧪",
+}
+
+
+def _category_icon(cat: str) -> str | None:
+    return _CATEGORY_ICONS.get(cat)
+
+
+def _tool_icon(tool_id: str, tool_icon: str | None, cat: str) -> str | None:
+    if tool_icon:
+        return tool_icon
+    if tool_id in _TOOL_ICONS:
+        return _TOOL_ICONS[tool_id]
+    return _CATEGORY_ICONS.get(cat)
+
 
 def _build_home_carousel(
     registry: "Registry",
@@ -28,10 +62,13 @@ def _build_home_carousel(
             tool = tools[tool_index]
             stack.push(ToolScreen(tool, ctx))
 
-        items = [CarouselItem(label=t.name, icon=getattr(t, "icon", None)) for t in tools]
+        items = [
+            CarouselItem(label=t.name, icon=_tool_icon(t.id, getattr(t, "icon", None), cat))
+            for t in tools
+        ]
         stack.push(CarouselScreen(items=items, on_select=open_tool, module_name=cat))
 
-    items = [CarouselItem(label=cat, icon=None) for cat in categories]
+    items = [CarouselItem(label=cat, icon=_category_icon(cat)) for cat in categories]
     return CarouselScreen(items=items, on_select=open_category, module_name="Home")
 
 

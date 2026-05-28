@@ -14,6 +14,7 @@ class Theme:
     font_size_sm: int = 10
     font_size_md: int = 12
     font_size_lg: int = 16
+    font_size_icon: int = 36
 
     # Spacing
     status_bar_h: int     = 14

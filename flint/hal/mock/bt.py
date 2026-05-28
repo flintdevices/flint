@@ -1,8 +1,9 @@
 import random
 import time
+from typing import Any
 
 
-_MOCK_DEVICES = [
+_MOCK_DEVICES: list[dict[str, Any]] = [
     {"name": "AirPods Pro",        "addr": "11:22:33:44:55:01", "rssi": -52, "type": "BLE"},
     {"name": "Mi Band 7",          "addr": "11:22:33:44:55:02", "rssi": -63, "type": "BLE"},
     {"name": "Galaxy Buds2",       "addr": "11:22:33:44:55:03", "rssi": -70, "type": "BLE"},

@@ -2,7 +2,7 @@ import os
 os.environ["FLINT_TARGET"] = "emulator"
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-from PIL import Image, ImageDraw
+from PIL import Image
 from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
 
 

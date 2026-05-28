@@ -1,10 +1,9 @@
 import json
-import socket
 import time
 from pathlib import Path
 from typing import Optional
 
-from websockets.asyncio.server import serve
+from websockets.asyncio.server import serve, Server
 from websockets.http11 import Response
 from websockets.datastructures import Headers
 
@@ -28,7 +27,7 @@ class FlintWebServer:
         self._port        = port
         self._screen_cast = screen_cast or ScreenCast()
         self._start_time  = time.time()
-        self._server      = None
+        self._server: Optional[Server] = None
         self.port: int    = port
 
     async def start(self) -> None:
@@ -57,7 +56,7 @@ class FlintWebServer:
             process_request=process_request,
             reuse_address=True,
         )
-        sockets = self._server.sockets or []
+        sockets: list = list(self._server.sockets or [])
         if sockets:
             self.port = sockets[0].getsockname()[1]
 

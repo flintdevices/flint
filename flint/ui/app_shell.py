@@ -23,10 +23,12 @@ class AppShell:
     def on_key(self, key: str) -> None:
         if key == "BACK" and self._stack.depth() > 1:
             screen = self._stack.pop()
-            if hasattr(screen, "destroy"):
+            if screen is not None and hasattr(screen, "destroy"):
                 screen.destroy()
-        elif self._stack.top():
-            self._stack.top().on_key(key)
+        else:
+            top = self._stack.top()
+            if top is not None:
+                top.on_key(key)
 
     def render(self) -> Image.Image:
         theme = self._theme
