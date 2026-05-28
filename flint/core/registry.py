@@ -59,6 +59,8 @@ class Registry:
         seen: dict[str, bool] = {}
         result = []
         for t in self._tools.values():
+            if getattr(t, "hidden", False):
+                continue
             if t.category not in seen:
                 seen[t.category] = True
                 result.append(t.category)

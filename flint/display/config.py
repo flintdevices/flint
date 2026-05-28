@@ -1,16 +1,12 @@
-from PIL import ImageDraw, ImageFont, Image
+from PIL import ImageDraw, Image
+from flint.display.theme import _load_font_px
 
 DISPLAY_WIDTH  = 320
 DISPLAY_HEIGHT = 170
 
 
 def _default_font(size: int = 12):
-    try:
-        return ImageFont.truetype(
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", size
-        )
-    except Exception:
-        return ImageFont.load_default()
+    return _load_font_px(size)
 
 
 class ScaledDraw:

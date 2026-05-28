@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
+from flint.display.theme import THEME as _DEFAULT_THEME
 from flint.ui.app_shell import AppShell
 from flint.ui.carousel import CarouselItem, CarouselScreen
 from flint.ui.nav_stack import NavStack
@@ -56,7 +57,7 @@ def _build_home_carousel(
 
     def open_category(cat_index: int) -> None:
         cat = categories[cat_index]
-        tools = [t for t in registry.all() if t.category == cat]
+        tools = [t for t in registry.all() if t.category == cat and not getattr(t, "hidden", False)]
 
         def open_tool(tool_index: int) -> None:
             tool = tools[tool_index]
@@ -79,7 +80,7 @@ class Shell:
         registry: "Registry",
         theme: Theme | None = None,
     ) -> None:
-        theme = theme or Theme()
+        theme = theme or _DEFAULT_THEME
         stack = NavStack()
         stack.push(_build_home_carousel(registry, stack, ctx))
         self._app_shell = AppShell(stack, theme, ctx)

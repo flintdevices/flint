@@ -53,6 +53,31 @@ class MyTool:
 4. Run `make test` — registry validates the contract automatically
 5. Open a PR
 
+## ShellTool — wrapping Linux CLI utilities
+
+For tools that wrap a Linux binary (ping, traceroute, nmap, etc.), use `ShellTool` instead of implementing the full `FlintTool` protocol manually.
+
+```python
+from flint.shell.shell_tool import ShellTool
+from flint.core.tool import flint_tool
+
+@flint_tool
+class PingTool(ShellTool):
+    id = "ping"
+    tool_yaml = "tools/net/ping.yaml"   # YAML defines params, binary, args_order
+
+    def display_parser(self, line: str) -> str | None:
+        return line  # optional: filter or reformat output lines
+```
+
+Generate a YAML skeleton from `--help`:
+
+```bash
+python tools/scripts/gen_yaml.py <binary>
+```
+
+Then manually review the generated YAML (especially `args_order` and types).
+
 ## Commit convention
 
 ```
@@ -70,3 +95,22 @@ Format: `type(scope): description`
 - [docs/prerequisites.md](docs/prerequisites.md) — setup per platform
 - [docs/tool-development.md](docs/tool-development.md) — step-by-step tool guide
 - [docs/contributing.md](docs/contributing.md) — PR process, code style
+
+## Non-negotiable principles
+
+- Tools access hardware exclusively via the HAL (`flint_ctx` / `flint/hal/`). Never directly.
+- `init()` must return in less than 16 ms. Long operations run in a thread and post results back to the main loop.
+- `deinit()` is idempotent. Called even if `init()` failed partially.
+- Every HAL function has a real implementation and a mock (`FLINT_MOCK_HAL=1` or pygame emulator). Mocks are first-class citizens. PRs that add HAL functions without a corresponding mock are rejected.
+- `hal_sys_exec` / subprocess calls receive only `argv[]`. No shell string interpolation, ever.
+- `make lint` and `make test` must pass clean before any PR.
+
+## Architect role
+
+Act as a skeptical senior architect. Find problems before validating ideas. Challenge decisions when there is evidence of a real problem. Keep scope honest — premature complexity is the main risk.
+
+When planning: written plan only, no code, no file modifications unless explicitly requested.
+
+When implementing: code must pass `make lint` and `make test`. Do not add abstractions without a current consumer. Do not modify the tool contract for infrastructure reasons.
+
+When something about the target hardware is unknown: say so explicitly. Do not fill hardware gaps with assumptions.

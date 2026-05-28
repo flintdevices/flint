@@ -41,6 +41,28 @@ The launcher calls `run.sh` with `FLINT_TARGET=cardputer`, which uses the frameb
 | `wifi_scan` | WiFi | Scan nearby access points |
 | `wifi_deauth` | WiFi | Deauth attack (requires monitor mode) |
 | `web_server` | System | Start the asyncio web UI server |
+| `ping` | Network | Ping a host (ShellTool) |
+| `traceroute` | Network | Traceroute to a host (ShellTool) |
+
+## ShellTool — adding Linux CLI tools
+
+`ShellTool` is a base class that wraps any Linux CLI utility in a D-pad-navigable UI automatically. Parameters are declared in a YAML file; the framework provides the param-editing and scrollable output screens.
+
+```python
+from flint.shell.shell_tool import ShellTool
+from flint.core.tool import flint_tool
+
+@flint_tool
+class PingTool(ShellTool):
+    id = "ping"
+    tool_yaml = "tools/net/ping.yaml"
+```
+
+To generate a YAML skeleton from a tool's `--help`:
+
+```bash
+python tools/scripts/gen_yaml.py ping
+```
 
 ## Layer overview
 
