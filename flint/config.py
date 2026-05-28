@@ -2,7 +2,7 @@ import os
 
 TARGET_CARDPUTER = "cardputer"
 TARGET_EMULATOR  = "emulator"
-TARGET_FLIPPER1  = "flipper1"
+TARGET_FLIPPERONE  = "flipperone"
 
 FLINT_TARGET  = os.environ.get("FLINT_TARGET", TARGET_EMULATOR)
 USE_MOCK_HAL  = os.environ.get("FLINT_MOCK_HAL", "0") == "1"

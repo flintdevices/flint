@@ -1,7 +1,6 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import asyncio
 from flint.input.remote_input import RemoteInput
 
 

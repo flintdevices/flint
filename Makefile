@@ -5,8 +5,6 @@ PYTEST := $(VENV)/bin/pytest
 RUFF := $(VENV)/bin/ruff
 MYPY := $(VENV)/bin/mypy
 
-CZDEV := ../flint/vendor/CardputerZero-AppBuilder/target/release/czdev
-
 .PHONY: setup run run-real test lint clean deploy
 
 setup:
@@ -21,13 +19,6 @@ run:
 
 run-real:
 	FLINT_TARGET=cardputer $(PYTHON) -m flint
-
-run-applaunch:
-	@test -f $(CZDEV) || { \
-	  echo "[ERROR] czdev not found."; \
-	  echo "        Run: cd ../flint && make setup"; \
-	  echo "        Or use 'make run' for development without APPLaunch."; \
-	  exit 1; }
 
 test:
 	FLINT_MOCK_HAL=1 $(PYTEST) tests/ -v

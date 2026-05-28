@@ -1,5 +1,5 @@
 from PIL import Image
-from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
+from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 
 

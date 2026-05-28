@@ -1,5 +1,5 @@
 import threading
-from PIL import Image, ImageDraw
+from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 

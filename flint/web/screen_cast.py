@@ -1,5 +1,4 @@
 import io
-import asyncio
 from PIL import Image
 
 

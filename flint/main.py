@@ -1,10 +1,9 @@
-import os
 import signal
 import sys
 import threading
 import time
 
-from flint.config import FLINT_TARGET, USE_MOCK_HAL, TARGET_EMULATOR, TARGET_CARDPUTER, TARGET_FLIPPERONE
+from flint.config import FLINT_TARGET, TARGET_EMULATOR, TARGET_FLIPPERONE
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
@@ -88,11 +87,8 @@ def main():
     signal.signal(signal.SIGINT, _sigint)
     signal.signal(signal.SIGTERM, _sigint)
 
-    TARGET_FPS  = 30
-    CAST_FPS    = 10
-    frame_time  = 1.0 / TARGET_FPS
-    cast_every  = TARGET_FPS // CAST_FPS
-    frame_count = 0
+    TARGET_FPS = 30
+    frame_time = 1.0 / TARGET_FPS
 
     try:
         while not shutdown.is_set() and shell._running:
@@ -113,8 +109,6 @@ def main():
 
             img = shell.render()
             display.show(img)
-
-            frame_count += 1
 
             elapsed = time.monotonic() - t0
             sleep   = frame_time - elapsed

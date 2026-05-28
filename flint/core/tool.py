@@ -1,5 +1,10 @@
-from typing import Protocol, runtime_checkable
-from PIL import ImageDraw, Image
+from __future__ import annotations
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from PIL import Image
+
+if TYPE_CHECKING:
+    from PIL import ImageDraw
+    from flint.core.context import FlintContext
 
 
 @runtime_checkable
@@ -9,19 +14,19 @@ class FlintTool(Protocol):
     category: str
     icon: str | None
 
-    def init(self, ctx: "FlintContext") -> None:
+    def init(self, ctx: FlintContext) -> None:
         """Must return in < 16ms. No blocking I/O."""
         ...
 
-    def deinit(self, ctx: "FlintContext") -> None:
+    def deinit(self, ctx: FlintContext) -> None:
         """Idempotent. Release all resources."""
         ...
 
-    def render(self, draw: "ImageDraw.ImageDraw", img: Image.Image) -> None:
+    def render(self, draw: ImageDraw.ImageDraw, img: Image.Image) -> None:
         """Called in the display loop. Draw current tool state."""
         ...
 
-    def on_key(self, ctx: "FlintContext", key: str) -> None:
+    def on_key(self, ctx: FlintContext, key: str) -> None:
         """Optional. Keys: UP, DOWN, LEFT, RIGHT, OK, KEY1..KEY5, BACK"""
         ...
 

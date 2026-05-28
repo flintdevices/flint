@@ -11,10 +11,10 @@ def test_emulator_target(monkeypatch):
     assert cfg.DISPLAY_HEIGHT == 170
 
 
-def test_flipper1_raises():
+def test_flipperone_raises():
     from flint.core.errors import FlintHWUnavailableError
     import flint.config as cfg
-    assert cfg.TARGET_FLIPPER1 == "flipper1"
+    assert cfg.TARGET_FLIPPERONE == "flipperone"
 
 
 def test_mock_hal_env(monkeypatch):
