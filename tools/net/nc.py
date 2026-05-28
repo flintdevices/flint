@@ -7,4 +7,5 @@ class NetcatTool(ShellTool):
     id = "nc"
     name = "Netcat"
     category = "Network"
+    icon = ""  # fa-terminal
     tool_yaml = "tools/net/nc.yaml"

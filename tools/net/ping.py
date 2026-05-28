@@ -25,6 +25,7 @@ _CONTENT_H = 170 - _HEADER_H - _FOOTER_H  # 138px
 @flint_tool
 class PingTool(ShellTool):
     id = "ping"
+    icon = ""  # fa-route
     tool_yaml = "tools/net/ping.yaml"
 
     def _build_output_screens(self, stats: PingStats) -> list:

@@ -7,4 +7,5 @@ class WhoisTool(ShellTool):
     id = "whois"
     name = "Whois"
     category = "Network"
+    icon = ""  # fa-globe
     tool_yaml = "tools/net/whois.yaml"

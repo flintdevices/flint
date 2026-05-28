@@ -7,4 +7,5 @@ class MasscanTool(ShellTool):
     id = "masscan"
     name = "Masscan"
     category = "Network"
+    icon = ""  # fa-crosshairs
     tool_yaml = "tools/net/masscan.yaml"

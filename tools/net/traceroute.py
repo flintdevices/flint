@@ -5,4 +5,5 @@ from flint.core.tool import flint_tool
 @flint_tool
 class TracerouteTool(ShellTool):
     id = "traceroute"
+    icon = ""  # fa-route
     tool_yaml = "tools/net/traceroute.yaml"

@@ -7,4 +7,5 @@ class MtrTool(ShellTool):
     id = "mtr"
     name = "MTR"
     category = "Network"
+    icon = ""  # fa-route
     tool_yaml = "tools/net/mtr.yaml"

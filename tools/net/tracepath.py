@@ -7,4 +7,5 @@ class TracepathTool(ShellTool):
     id = "tracepath"
     name = "Tracepath"
     category = "Network"
+    icon = ""  # fa-route
     tool_yaml = "tools/net/tracepath.yaml"

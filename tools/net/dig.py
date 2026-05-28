@@ -7,4 +7,5 @@ class DigTool(ShellTool):
     id = "dig"
     name = "Dig"
     category = "Network"
+    icon = ""  # fa-globe
     tool_yaml = "tools/net/dig.yaml"

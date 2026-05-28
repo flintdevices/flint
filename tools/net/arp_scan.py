@@ -7,4 +7,5 @@ class ArpScanTool(ShellTool):
     id = "arp_scan"
     name = "ARP Scan"
     category = "Network"
+    icon = ""  # fa-crosshairs
     tool_yaml = "tools/net/arp_scan.yaml"
