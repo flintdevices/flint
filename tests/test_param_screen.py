@@ -114,8 +114,18 @@ def test_string_backspace_keyboard_mapping():
     screen = ParamScreen("Test", params)
     screen.on_key("OK")
     screen.on_key("BACKSPACE")
-    assert len(screen._edit_value) == 2
+    assert "".join(screen._edit_value) == "ab"
     screen.on_key("KEY4")
-    assert len(screen._edit_value) == 1
+    assert "".join(screen._edit_value) == "a"
+    # KEY1 should now add "1"
     screen.on_key("KEY1")
-    assert len(screen._edit_value) == 0
+    assert "".join(screen._edit_value) == "a1"
+
+def test_string_numeric_keys():
+    params = [ParamDef(key="host", label="Host", type="string", default="")]
+    screen = ParamScreen("Test", params)
+    screen.on_key("OK")
+    screen.on_key("KEY1")
+    screen.on_key("KEY2")
+    screen.on_key("KEY3")
+    assert "".join(screen._edit_value) == "123"

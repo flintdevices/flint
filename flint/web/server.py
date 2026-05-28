@@ -72,7 +72,8 @@ class FlintWebServer:
             try:
                 async for msg in ws:
                     if isinstance(msg, str):
-                        self._remote.push(msg.strip())
+                        payload = msg if len(msg) == 1 else msg.strip()
+                        self._remote.push(payload)
             except Exception:
                 pass
             finally:

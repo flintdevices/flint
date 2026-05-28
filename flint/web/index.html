@@ -33,7 +33,13 @@ ws.onopen = () => {
     const map = {ArrowUp:'UP',ArrowDown:'DOWN',ArrowLeft:'LEFT',ArrowRight:'RIGHT',
       Enter:'OK',Escape:'BACK','1':'KEY1','2':'KEY2','3':'KEY3',Backspace:'KEY4'};
     const key = map[e.key];
-    if (key) { e.preventDefault(); ws.send(key); }
+    if (key) {
+      e.preventDefault();
+      ws.send(key);
+    } else if (e.key.length === 1) {
+      // Send printable characters directly
+      ws.send(e.key);
+    }
   });
 };
 fetch('/api/tools').then(r=>r.json()).then(tools=>{
