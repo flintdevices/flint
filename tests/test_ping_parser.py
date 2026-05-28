@@ -1,4 +1,4 @@
-from tools.net.ping_parser import PingParser, PingStats
+from tools.net.ping_parser import PingParser
 
 
 def _make_parser(host: str = "8.8.8.8") -> PingParser:
