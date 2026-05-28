@@ -33,6 +33,9 @@ def test_theme_from_dict():
     assert t.fg == (220, 220, 220)  # unchanged default
 
 
+from PIL import Image
+from flint.display.config import ScaledDraw
+from flint.ui.status_bar import StatusBar
 from flint.ui.screen import Screen
 
 def test_screen_protocol_is_satisfied_by_compatible_class():
@@ -49,3 +52,18 @@ def test_screen_protocol_not_satisfied_without_module_name():
         def on_key(self, key): pass
 
     assert not isinstance(Bad(), Screen)
+
+
+def test_status_bar_renders_without_error():
+    bar = StatusBar()
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    theme = Theme()
+    bar.render(draw, img, theme, time_str="12:00", battery=None, module_name="Home")
+
+def test_status_bar_renders_with_battery():
+    bar = StatusBar()
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    theme = Theme()
+    bar.render(draw, img, theme, time_str="23:59", battery=75, module_name="WiFi")
