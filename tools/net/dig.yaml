@@ -64,7 +64,7 @@ params:
     flags:
     - -f
     section: General
-    description: Batch mode: read queries from file
+    description: "Batch mode: read queries from file"
   keyfile:
     label: Keyfile
     type: file
@@ -128,4 +128,4 @@ params:
     flags:
     - -y
     section: Security
-    description: Specify TSIG key (hmac:name:key)
+    description: "Specify TSIG key (hmac:name:key)"
