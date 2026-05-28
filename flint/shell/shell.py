@@ -1,72 +1,58 @@
-import enum
-from PIL import Image
-from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
-from flint.core.context import FlintContext
-from flint.core.registry import Registry
-from flint.shell.menu import MenuScreen
-from flint.shell.tool_screen import ToolScreen
+from __future__ import annotations
+from typing import TYPE_CHECKING
+
+from flint.ui.app_shell import AppShell
+from flint.ui.carousel import CarouselItem, CarouselScreen
+from flint.ui.nav_stack import NavStack
+from flint.ui.theme import Theme
+from flint.ui.tool_screen import ToolScreen
+
+if TYPE_CHECKING:
+    from flint.core.context import FlintContext
+    from flint.core.registry import Registry
+    from PIL import Image
 
 
-class ShellState(enum.Enum):
-    MENU = "menu"
-    TOOL = "tool"
+def _build_home_carousel(
+    registry: "Registry",
+    stack: NavStack,
+    ctx: "FlintContext",
+) -> CarouselScreen:
+    categories = registry.categories()
+
+    def open_category(cat_index: int) -> None:
+        cat = categories[cat_index]
+        tools = [t for t in registry.all() if t.category == cat]
+
+        def open_tool(tool_index: int) -> None:
+            tool = tools[tool_index]
+            stack.push(ToolScreen(tool, ctx))
+
+        items = [CarouselItem(label=t.name, icon=getattr(t, "icon", None)) for t in tools]
+        stack.push(CarouselScreen(items=items, on_select=open_tool, module_name=cat))
+
+    items = [CarouselItem(label=cat, icon=None) for cat in categories]
+    return CarouselScreen(items=items, on_select=open_category, module_name="Home")
 
 
 class Shell:
-    def __init__(self, ctx: FlintContext, registry: Registry):
-        self._ctx      = ctx
-        self._registry = registry
-        self._state    = ShellState.MENU
-        self._menu     = MenuScreen(registry)
-        self._tool_screen: ToolScreen | None = None
-        self._running  = True
-
-    @property
-    def state(self) -> ShellState:
-        return self._state
-
-    @property
-    def active_tool(self):
-        if self._tool_screen:
-            return self._tool_screen._tool
-        return None
-
-    def select_tool(self, tool_id: str) -> None:
-        tool = self._registry.get(tool_id)
-        if not tool:
-            return
-        self._tool_screen = ToolScreen(tool, self._ctx)
-        self._state = ShellState.TOOL
+    def __init__(
+        self,
+        ctx: "FlintContext",
+        registry: "Registry",
+        theme: Theme | None = None,
+    ) -> None:
+        theme = theme or Theme()
+        stack = NavStack()
+        stack.push(_build_home_carousel(registry, stack, ctx))
+        self._app_shell = AppShell(stack, theme, ctx)
+        self._running = True
 
     def on_key(self, key: str) -> None:
-        if self._state == ShellState.MENU:
-            tool_id = self._menu.on_key(key)
-            if tool_id:
-                self.select_tool(tool_id)
-        elif self._state == ShellState.TOOL:
-            if key == "BACK":
-                self.back()
-            else:
-                if self._tool_screen:
-                    self._tool_screen.on_key(key)
+        self._app_shell.on_key(key)
 
-    def back(self) -> None:
-        if self._tool_screen:
-            self._tool_screen.destroy()
-            self._tool_screen = None
-        self._state = ShellState.MENU
+    def render(self) -> "Image.Image":
+        return self._app_shell.render()
 
     def exit(self) -> None:
-        if self._tool_screen:
-            self._tool_screen.destroy()
-            self._tool_screen = None
         self._running = False
-
-    def render(self) -> Image.Image:
-        img  = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT), "black")
-        draw = ScaledDraw(img)
-        if self._state == ShellState.MENU:
-            self._menu.render(draw, img)
-        elif self._state == ShellState.TOOL and self._tool_screen:
-            self._tool_screen.render(draw, img)
-        return img
