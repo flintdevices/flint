@@ -6,7 +6,8 @@ from flint.core.registry import Registry
 class MenuScreen:
     def __init__(self, registry: Registry):
         self._registry = registry
-        self._categories = registry.categories()
+        visible = {t.category for t in registry.all() if not getattr(t, "hidden", False)}
+        self._categories = [c for c in registry.categories() if c in visible]
         self._cat_index = 0
         self._tool_index = 0
         self._in_category = False
@@ -38,7 +39,7 @@ class MenuScreen:
         if not self._categories:
             return []
         cat = self._categories[self._cat_index]
-        return [t for t in self._registry.all() if t.category == cat]
+        return [t for t in self._registry.all() if t.category == cat and not getattr(t, "hidden", False)]
 
     def render(self, draw: ScaledDraw, img: Image.Image) -> None:
         draw.rectangle([0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT], fill=(10, 10, 30))

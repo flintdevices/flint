@@ -8,6 +8,7 @@ class DummyTool:
     name = "Dummy"
     category = "System"
     icon = None
+    hidden = True
 
     def init(self, ctx) -> None:
         pass
