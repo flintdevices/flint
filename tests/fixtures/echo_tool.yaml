@@ -1,0 +1,11 @@
+name: Echo
+category: Test
+binary: echo
+args_order: ["message"]
+
+params:
+  message:
+    label: "Message"
+    type: string
+    default: "hello"
+    required: true

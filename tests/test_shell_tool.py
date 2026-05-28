@@ -1,0 +1,69 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import time
+import pytest
+from pathlib import Path
+from flint.shell.shell_tool import ShellTool
+from flint.core.tool import flint_tool
+from flint.core.context import FlintContext
+from flint.hal.factory import get_hal
+from PIL import Image
+
+
+ECHO_YAML = Path(__file__).parent / "fixtures" / "echo_tool.yaml"
+
+
+@flint_tool
+class EchoTool(ShellTool):
+    id = "echo_test"
+    tool_yaml = str(ECHO_YAML)
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+@pytest.fixture
+def tool():
+    return EchoTool()
+
+
+def test_name_and_category_loaded_from_yaml(tool, ctx):
+    tool.init(ctx)
+    assert tool.name == "Echo"
+    assert tool.category == "Test"
+    tool.deinit(ctx)
+
+
+def test_render_returns_without_error(tool, ctx):
+    tool.init(ctx)
+    img = Image.new("RGB", (320, 170))
+    from flint.display.config import ScaledDraw
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_on_key_back_before_run_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "BACK")
+    tool.deinit(ctx)
+
+
+def test_run_starts_subprocess_and_produces_output(tool, ctx):
+    tool.init(ctx)
+    # echo_tool.yaml has 1 param: message; navigate to Run button
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "OK")   # trigger RUN
+    time.sleep(0.3)
+    assert len(tool._output_screen.lines) > 0
+    tool.deinit(ctx)
+
+
+def test_deinit_while_running_does_not_hang(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "OK")
+    tool.deinit(ctx)  # must return within 2s
