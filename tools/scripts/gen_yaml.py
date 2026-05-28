@@ -61,16 +61,16 @@ LONG_ONLY_RE = re.compile(
 )
 
 # Matches short flag line: -x, -x/--long, -x,--long, -x/-y/-z ...
-# Stops the flags group at whitespace; desc picks up the rest (including leading ':')
+# The alias separator consumes optional '--' so "-F, --filename" is captured correctly.
 SHORT_FLAG_RE = re.compile(
     r"""
     ^
     \s*
     (?P<flags>
-        -\w                          # mandatory short flag start
-        [^\s,;]*                     # rest of first flag token (e.g. /sT/sA, <inline>)
+        -\w                               # mandatory short flag start
+        [^\s,;]*                          # rest of first flag token (e.g. /sT/sA, <inline>)
         (?:
-            (?:\s*[,/;]\s*|\s+--?)   # alias separator: comma, slash, semicolon, or ' --'
+            (?:\s*[,/;]\s*-?-?|\s+--?)   # alias separator: comma/slash/semicolon (consuming optional --), or ' --'
             [a-zA-Z0-9][\w\-]*
             (?:[= ]?[<\[][^>\]]*[>\]])?
         )*
@@ -87,8 +87,10 @@ PLACEHOLDER_RE = re.compile(r"[<\[]([^>\]]+)[>\]]")
 # Only expand when the bracket content looks like a value (not an optional flag cluster like /PA/PU)
 INLINE_VALUE_RE = re.compile(r"(-[a-zA-Z])(<[^>]+>|\[(?![A-Z/]{2})[^\]]+\])")
 
-# Space-separated value name: "-c count  description" (no angle brackets)
-SPACE_VALUE_RE = re.compile(r"^(-\w)\s+([a-z][a-z0-9_]+)\s", re.I)
+# Space-separated value name: "-c count  description" or "-F FILE  desc"
+# Requires at least 2 trailing spaces after the placeholder (separating it from the description).
+# This prevents "-4   use IPv4" from treating "use" as a placeholder.
+SPACE_VALUE_RE = re.compile(r"^(-\w)\s{1,4}([a-zA-Z][a-zA-Z0-9_]+)\s{2,}")
 
 # Range inside a placeholder or desc: 0-5, 0..5
 RANGE_RE = re.compile(r"(\d+)\s*[-–.]{1,2}\s*(\d+)")
@@ -217,6 +219,14 @@ def parse_line(
     # Placeholders in the raw flags cluster (e.g. -iL <file>)
     placeholders = PLACEHOLDER_RE.findall(raw_flags)
 
+    # Bare UPPERCASE word at start of rest: "-F, --filename FILE  desc" -> FILE
+    # rest is already stripped, so no leading whitespace to skip.
+    if not placeholders:
+        rest_upper = re.match(r"^([A-Z][A-Z0-9_]+)\s", rest)
+        if rest_upper:
+            placeholders = [rest_upper.group(1)]
+            desc = re.sub(r"^[A-Z][A-Z0-9_]+\s+", "", rest).strip().lstrip(":").strip()
+
     # Fallback: space-separated bare name after single short flag: "-c count  desc"
     if not placeholders and len(flags) == 1:
         space_m = SPACE_VALUE_RE.match(line.strip())
@@ -259,7 +269,24 @@ def _build_params(
     section: str,
 ) -> list[dict[str, Any]]:
     if not placeholders:
-        # Boolean flags — one entry per unique flag
+        # Boolean flags.
+        # If all flags on this line are aliases for the same option (mix of short + long),
+        # collapse them into one entry keyed by the long flag (or first flag).
+        # Exception: nmap-style scan-type groups like -sS/-sT/-sA have no long alias,
+        # each gets its own entry.
+        has_long = any(f.startswith("--") for f in flags)
+        if has_long or len(flags) == 1:
+            preferred = next((f for f in flags if f.startswith("--")), flags[0])
+            key = preferred.lstrip("-").replace("-", "_")
+            return [{
+                "key": key,
+                "flags": flags,
+                "type": "bool",
+                "default": False,
+                "section": section,
+                "description": desc,
+            }]
+        # Multiple short-only flags (e.g. -sS/-sT/-sA) — one entry per flag
         results = []
         for flag in flags:
             key = flag.lstrip("-").replace("-", "_")

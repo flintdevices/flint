@@ -1,0 +1,23 @@
+name: Iw
+category: Wifi
+binary: iw
+args_order:
+- --debug
+- --version
+params:
+  debug:
+    label: Debug
+    type: bool
+    default: false
+    flags:
+    - --debug
+    section: General
+    description: Enable debug output
+  version:
+    label: Version
+    type: bool
+    default: false
+    flags:
+    - --version
+    section: General
+    description: Show version information

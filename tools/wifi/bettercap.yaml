@@ -1,0 +1,125 @@
+name: Bettercap
+category: Wifi
+binary: bettercap
+args_order:
+- -iface
+- iface
+- -caplet
+- caplet
+- -script
+- script
+- -pcap-buf-size
+- pcap_buf_size
+- -cpu-profile
+- cpu_profile
+- -mem-profile
+- mem_profile
+- -silent
+- -no-history
+- -env
+- env_key
+- -eval
+- eval_cmds
+- -autostart
+- autostart
+- -gateway-override
+- gateway_override
+- -no-colors
+- -debug
+params:
+  iface:
+    label: Interface
+    type: string
+    default: ''
+    flags:
+    - -iface
+    section: General
+    description: Network interface to bind to
+  caplet:
+    label: Caplet
+    type: file
+    default: ''
+    flags:
+    - -caplet
+    section: General
+    description: Read commands from a caplet file
+  script:
+    label: Script
+    type: file
+    default: ''
+    flags:
+    - -script
+    section: General
+    description: Load a JavaScript script file
+  pcap_buf_size:
+    label: Pcap Buf Size
+    type: int
+    default: 0
+    flags:
+    - -pcap-buf-size
+    section: Performance
+    description: PCAP buffer size, 0 to use the default value
+  silent:
+    label: Silent
+    type: bool
+    default: false
+    flags:
+    - -silent
+    section: Output
+    description: Suppress all logs which are not errors
+  no_history:
+    label: No History
+    type: bool
+    default: false
+    flags:
+    - -no-history
+    section: General
+    description: Disable command history file
+  env_key:
+    label: Env
+    type: string
+    default: ''
+    flags:
+    - -env
+    section: General
+    description: Set an environment variable (NAME=VALUE)
+  eval_cmds:
+    label: Eval
+    type: string
+    default: ''
+    flags:
+    - -eval
+    section: General
+    description: Run one or more commands separated by ;
+  autostart:
+    label: Autostart
+    type: string
+    default: ''
+    flags:
+    - -autostart
+    section: General
+    description: Modules to auto start (comma separated)
+  gateway_override:
+    label: Gateway Override
+    type: host
+    default: ''
+    flags:
+    - -gateway-override
+    section: General
+    description: Override gateway address
+  no_colors:
+    label: No Colors
+    type: bool
+    default: false
+    flags:
+    - -no-colors
+    section: Output
+    description: Disable output colors
+  debug:
+    label: Debug
+    type: bool
+    default: false
+    flags:
+    - -debug
+    section: General
+    description: Enable debug messages

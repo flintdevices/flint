@@ -1,0 +1,10 @@
+from flint.shell.shell_tool import ShellTool
+from flint.core.tool import flint_tool
+
+
+@flint_tool
+class IwTool(ShellTool):
+    id = "iw"
+    name = "Iw"
+    category = "Wifi"
+    tool_yaml = "tools/wifi/iw.yaml"

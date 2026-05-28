@@ -1,0 +1,118 @@
+name: Avahi-browse
+category: Network
+binary: avahi-browse
+args_order:
+- -a
+- -t
+- -c
+- -D
+- -r
+- -f
+- --address
+- --ignore-local
+- -p
+- -v
+- -k
+- --no-fail
+- --cache
+- --no-db-lookup
+- --resolve-address
+- resolve_address
+params:
+  a:
+    label: All
+    type: bool
+    default: false
+    flags:
+    - -a
+    - --all
+    section: General
+    description: Browse for all service types
+  t:
+    label: Terminate
+    type: bool
+    default: false
+    flags:
+    - -t
+    - --terminate
+    section: General
+    description: Terminate after dumping a more or less complete list
+  c:
+    label: Cache
+    type: bool
+    default: false
+    flags:
+    - -c
+    - --cache
+    section: General
+    description: Terminate after dumping all entries from the cache
+  D:
+    label: Domains
+    type: bool
+    default: false
+    flags:
+    - -D
+    - --browse-domains
+    section: General
+    description: Browse for browsing domains instead of services
+  r:
+    label: Resolve
+    type: bool
+    default: false
+    flags:
+    - -r
+    - --resolve
+    section: General
+    description: Resolve services found
+  f:
+    label: No Fail
+    type: bool
+    default: false
+    flags:
+    - -f
+    - --no-fail
+    section: General
+    description: Don't fail if the daemon is not available
+  ignore_local:
+    label: Ignore Local
+    type: bool
+    default: false
+    flags:
+    - --ignore-local
+    section: General
+    description: Ignore local services
+  p:
+    label: Parsable
+    type: bool
+    default: false
+    flags:
+    - -p
+    - --parsable
+    section: Output
+    description: Output in parsable format
+  v:
+    label: Verbose
+    type: bool
+    default: false
+    flags:
+    - -v
+    - --verbose
+    section: General
+    description: Enable verbose mode
+  k:
+    label: No Db Lookup
+    type: bool
+    default: false
+    flags:
+    - -k
+    - --no-db-lookup
+    section: General
+    description: Don't lookup service types in service type database
+  resolve_address:
+    label: Resolve Address
+    type: host
+    default: ''
+    flags:
+    - --resolve-address
+    section: General
+    description: Resolve address to hostname

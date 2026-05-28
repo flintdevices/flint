@@ -1,0 +1,228 @@
+name: Airodump-ng
+category: Wifi
+binary: airodump-ng
+args_order:
+- -c
+- channel
+- --bssid
+- bssid
+- -d
+- filter_bssid
+- -e
+- essid
+- -L
+- -t
+- encrypt
+- --manufacturer
+- --uptime
+- --wps
+- --output-format
+- output_format
+- -w
+- write_prefix
+- --beacons
+- -u
+- update
+- --showack
+- -h
+- -f
+- cfdump
+- -r
+- read_file
+- -x
+- active_scan
+- -g
+- gpsd
+- -a
+- ivs_only
+- -i
+- ignore_negative
+- -s
+- sort_by
+params:
+  channel:
+    label: Channel
+    type: int
+    default: 0
+    flags:
+    - -c
+    - --channel
+    section: Capture
+    description: Channel to capture on
+  bssid:
+    label: Bssid
+    type: string
+    default: ''
+    flags:
+    - --bssid
+    - -d
+    section: Filter
+    description: Filter by AP BSSID
+  filter_bssid:
+    label: Filter Bssid
+    type: string
+    default: ''
+    flags:
+    - -d
+    section: Filter
+    description: Filter by AP BSSID
+  essid:
+    label: Essid
+    type: string
+    default: ''
+    flags:
+    - -e
+    - --essid
+    section: Filter
+    description: Filter by AP ESSID
+  L:
+    label: Manufacturer
+    type: bool
+    default: false
+    flags:
+    - -L
+    - --manufacturer
+    section: Output
+    description: Display manufacturer information
+  encrypt:
+    label: Encrypt
+    type: string
+    default: ''
+    flags:
+    - -t
+    - --encrypt
+    section: Filter
+    description: Filter by encryption type (OPN, WEP, WPA, WPA2)
+  manufacturer:
+    label: Manufacturer Info
+    type: bool
+    default: false
+    flags:
+    - --manufacturer
+    section: Output
+    description: Display manufacturer information from OUI
+  uptime:
+    label: Uptime
+    type: bool
+    default: false
+    flags:
+    - --uptime
+    section: Output
+    description: Display AP uptime
+  wps:
+    label: Wps
+    type: bool
+    default: false
+    flags:
+    - --wps
+    section: Output
+    description: Display WPS information
+  output_format:
+    label: Output Format
+    type: string
+    default: ''
+    flags:
+    - --output-format
+    section: Output
+    description: Output file format (csv, ivs, kismet, netxml, logcsv, pcap)
+  write_prefix:
+    label: Write Prefix
+    type: file
+    default: ''
+    flags:
+    - -w
+    - --write
+    section: Output
+    description: Output filename prefix
+  beacons:
+    label: Beacons
+    type: bool
+    default: false
+    flags:
+    - --beacons
+    section: Capture
+    description: Record all beacons in dump file
+  update:
+    label: Update
+    type: int
+    default: 100
+    flags:
+    - -u
+    - --update
+    section: Output
+    description: Display update delay in tenths of a second
+  showack:
+    label: Show Ack
+    type: bool
+    default: false
+    flags:
+    - --showack
+    section: Output
+    description: Print ack/cts/rts statistics
+  h:
+    label: Hopping
+    type: bool
+    default: false
+    flags:
+    - -h
+    section: Capture
+    description: Hides known stations for --showack
+  cfdump:
+    label: Cfdump
+    type: int
+    default: 0
+    flags:
+    - -f
+    section: Capture
+    description: Time in ms between hopping channels
+  read_file:
+    label: Read File
+    type: file
+    default: ''
+    flags:
+    - -r
+    section: General
+    description: Read from pcap file
+  active_scan:
+    label: Active Scan
+    type: int
+    default: 0
+    flags:
+    - -x
+    section: Capture
+    description: Active scan simulation with delay in ms
+  gpsd:
+    label: Gpsd
+    type: bool
+    default: false
+    flags:
+    - -g
+    - --gpsd
+    section: General
+    description: Use GPSd
+  ivs_only:
+    label: Ivs Only
+    type: bool
+    default: false
+    flags:
+    - -a
+    - --ivs
+    section: Capture
+    description: Save only captured IVs
+  ignore_negative:
+    label: Ignore Negative
+    type: bool
+    default: false
+    flags:
+    - -i
+    section: Output
+    description: Don't display negative SNR
+  sort_by:
+    label: Sort By
+    type: string
+    default: ''
+    flags:
+    - -s
+    - --sortby
+    section: Output
+    description: Sort by (bssid, first, last, beacon, data, ip, ch, mb, enc, auth, essid)

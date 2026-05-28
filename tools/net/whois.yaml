@@ -1,0 +1,244 @@
+name: Whois
+category: Network
+binary: whois
+args_order:
+- -h
+- -p
+- -I
+- -H
+- --verbose
+- --help
+- --version
+- -l
+- -L
+- -m
+- -M
+- -c
+- -x
+- -b
+- -B
+- -G
+- -d
+- -i
+- attr
+- -T
+- type
+- -K
+- -r
+- -R
+- -a
+- -s
+- source
+- -g
+- -q
+- version_sources_types
+params:
+  h:
+    label: H
+    type: bool
+    default: false
+    flags:
+    - -h
+    section: General
+    description: HOST, --host HOST   connect to server HOST
+  p:
+    label: P
+    type: bool
+    default: false
+    flags:
+    - -p
+    section: General
+    description: PORT, --port PORT   connect to PORT
+  I:
+    label: I
+    type: bool
+    default: false
+    flags:
+    - -I
+    section: General
+    description: query whois.iana.org and follow its referral
+  H:
+    label: H
+    type: bool
+    default: false
+    flags:
+    - -H
+    section: General
+    description: hide legal disclaimers
+  verbose:
+    label: Verbose
+    type: bool
+    default: false
+    flags:
+    - --verbose
+    section: General
+    description: explain what is being done
+  help:
+    label: Help
+    type: bool
+    default: false
+    flags:
+    - --help
+    section: General
+    description: display this help and exit
+  version:
+    label: Version
+    type: bool
+    default: false
+    flags:
+    - --version
+    section: General
+    description: output version information and exit
+  l:
+    label: L
+    type: bool
+    default: false
+    flags:
+    - -l
+    section: General
+    description: find the one level less specific match
+  L:
+    label: L
+    type: bool
+    default: false
+    flags:
+    - -L
+    section: General
+    description: find all levels less specific matches
+  m:
+    label: M
+    type: bool
+    default: false
+    flags:
+    - -m
+    section: General
+    description: find all one level more specific matches
+  M:
+    label: M
+    type: bool
+    default: false
+    flags:
+    - -M
+    section: General
+    description: find all levels of more specific matches
+  c:
+    label: C
+    type: bool
+    default: false
+    flags:
+    - -c
+    section: General
+    description: find the smallest match containing a mnt-irt attribute
+  x:
+    label: X
+    type: bool
+    default: false
+    flags:
+    - -x
+    section: General
+    description: exact match
+  b:
+    label: B
+    type: bool
+    default: false
+    flags:
+    - -b
+    section: General
+    description: return brief IP address ranges with abuse contact
+  B:
+    label: B
+    type: bool
+    default: false
+    flags:
+    - -B
+    section: General
+    description: turn off object filtering (show email addresses)
+  G:
+    label: G
+    type: bool
+    default: false
+    flags:
+    - -G
+    section: General
+    description: turn off grouping of associated objects
+  d:
+    label: D
+    type: bool
+    default: false
+    flags:
+    - -d
+    section: General
+    description: return DNS reverse delegation objects too
+  attr:
+    label: Attr
+    type: string
+    default: ''
+    flags:
+    - -i
+    section: General
+    description: ATTR...      do an inverse look-up for specified ATTRibutes
+  type:
+    label: Type
+    type: string
+    default: ''
+    flags:
+    - -T
+    section: General
+    description: TYPE...      only look for objects of TYPE
+  K:
+    label: K
+    type: bool
+    default: false
+    flags:
+    - -K
+    section: General
+    description: only primary keys are returned
+  r:
+    label: R
+    type: bool
+    default: false
+    flags:
+    - -r
+    section: General
+    description: turn off recursive look-ups for contact information
+  R:
+    label: R
+    type: bool
+    default: false
+    flags:
+    - -R
+    section: General
+    description: force to show local copy of the domain object even
+  a:
+    label: A
+    type: bool
+    default: false
+    flags:
+    - -a
+    section: General
+    description: also search all the mirrored databases
+  source:
+    label: Source
+    type: string
+    default: ''
+    flags:
+    - -s
+    section: General
+    description: SOURCE...  search the database mirrored from SOURCE
+  g:
+    label: G
+    type: bool
+    default: false
+    flags:
+    - -g
+    section: General
+    description: SOURCE:FIRST-LAST   find updates from SOURCE from serial FIRST to
+      LAST
+  version_sources_types:
+    label: Version Sources Types
+    type: string
+    default: ''
+    flags:
+    - -q
+    section: General
+    description: query specified server info

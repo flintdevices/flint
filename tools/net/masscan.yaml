@@ -1,0 +1,253 @@
+name: Masscan
+category: Network
+binary: masscan
+args_order:
+- -p
+- ports
+- --rate
+- rate
+- --interface
+- interface
+- --adapter-ip
+- adapter_ip
+- --adapter-mac
+- adapter_mac
+- --router-mac
+- router_mac
+- --banners
+- --exclude
+- exclude
+- --excludefile
+- excludefile
+- --includefile
+- includefile
+- -oX
+- output_xml
+- -oJ
+- output_json
+- -oL
+- output_list
+- -oG
+- output_grepable
+- --output-format
+- output_format
+- --output-filename
+- output_filename
+- --retries
+- retries
+- --wait
+- wait
+- -S
+- source_ip
+- --ttl
+- ttl
+- --nmap
+- --open
+- -v
+- --ping
+- -6
+params:
+  ports:
+    label: Ports
+    type: port_range
+    default: ''
+    flags:
+    - -p
+    section: Scan
+    description: Ports to scan (e.g. 80,443,8000-8100)
+  rate:
+    label: Rate
+    type: int
+    default: 100
+    flags:
+    - --rate
+    section: Performance
+    description: Transmit rate in packets per second
+  interface:
+    label: Interface
+    type: string
+    default: ''
+    flags:
+    - --interface
+    - -e
+    section: Adapter
+    description: Network adapter to use
+  adapter_ip:
+    label: Adapter Ip
+    type: host
+    default: ''
+    flags:
+    - --adapter-ip
+    section: Adapter
+    description: Source IP address to use in packets
+  adapter_mac:
+    label: Adapter Mac
+    type: string
+    default: ''
+    flags:
+    - --adapter-mac
+    section: Adapter
+    description: Source MAC address to use in packets
+  router_mac:
+    label: Router Mac
+    type: string
+    default: ''
+    flags:
+    - --router-mac
+    section: Adapter
+    description: Gateway MAC address
+  banners:
+    label: Banners
+    type: bool
+    default: false
+    flags:
+    - --banners
+    section: Scan
+    description: Grab banners from open ports
+  exclude:
+    label: Exclude
+    type: host
+    default: ''
+    flags:
+    - --exclude
+    section: Targets
+    description: Exclude IP addresses/ranges from scan
+  excludefile:
+    label: Exclude File
+    type: file
+    default: ''
+    flags:
+    - --excludefile
+    section: Targets
+    description: Exclude IP addresses listed in file
+  includefile:
+    label: Include File
+    type: file
+    default: ''
+    flags:
+    - --includefile
+    - -iL
+    section: Targets
+    description: Read target IP addresses from file
+  output_xml:
+    label: Output Xml
+    type: file
+    default: ''
+    flags:
+    - -oX
+    section: Output
+    description: Output scan results in XML format to file
+  output_json:
+    label: Output Json
+    type: file
+    default: ''
+    flags:
+    - -oJ
+    section: Output
+    description: Output scan results in JSON format to file
+  output_list:
+    label: Output List
+    type: file
+    default: ''
+    flags:
+    - -oL
+    section: Output
+    description: Output scan results in list format to file
+  output_grepable:
+    label: Output Grepable
+    type: file
+    default: ''
+    flags:
+    - -oG
+    section: Output
+    description: Output scan results in grepable format to file
+  output_format:
+    label: Output Format
+    type: string
+    default: ''
+    flags:
+    - --output-format
+    section: Output
+    description: Output format (xml, json, list, binary)
+  output_filename:
+    label: Output Filename
+    type: file
+    default: ''
+    flags:
+    - --output-filename
+    section: Output
+    description: Output filename
+  retries:
+    label: Retries
+    type: int
+    default: 1
+    flags:
+    - --retries
+    section: Performance
+    description: Number of times to resend packets
+  wait:
+    label: Wait
+    type: int
+    default: 10
+    flags:
+    - --wait
+    section: Performance
+    description: Seconds to wait after transmit is done
+  source_ip:
+    label: Source Ip
+    type: host
+    default: ''
+    flags:
+    - -S
+    - --source-ip
+    section: Adapter
+    description: Manually set source IP address
+  ttl:
+    label: Ttl
+    type: int
+    default: 128
+    flags:
+    - --ttl
+    section: Scan
+    description: Set TTL for outgoing packets
+  nmap:
+    label: Nmap
+    type: bool
+    default: false
+    flags:
+    - --nmap
+    section: Compatibility
+    description: Print nmap options that masscan understands
+  open:
+    label: Open
+    type: bool
+    default: false
+    flags:
+    - --open
+    - --open-only
+    section: Output
+    description: Only show open ports
+  v:
+    label: Verbose
+    type: bool
+    default: false
+    flags:
+    - -v
+    section: General
+    description: Show verbose status messages
+  ping:
+    label: Ping
+    type: bool
+    default: false
+    flags:
+    - --ping
+    section: Scan
+    description: Ping scan (ICMP echo)
+  '6':
+    label: Ipv6
+    type: bool
+    default: false
+    flags:
+    - '-6'
+    section: General
+    description: Enable IPv6 scanning

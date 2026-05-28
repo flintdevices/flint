@@ -1,0 +1,193 @@
+name: Arp-scan
+category: Network
+binary: arp-scan
+args_order:
+- --interface
+- interface
+- --localnet
+- --destaddr
+- destaddr
+- --arpspa
+- arpspa
+- --arptha
+- arptha
+- --retry
+- retry
+- --timeout
+- timeout
+- --interval
+- interval
+- --bandwidth
+- bandwidth
+- --ouifile
+- ouifile
+- --iabfile
+- iabfile
+- --macfile
+- macfile
+- -v
+- -q
+- --ignoredups
+- -x
+- -X
+- -V
+params:
+  interface:
+    label: Interface
+    type: string
+    default: ''
+    flags:
+    - --interface
+    - -I
+    section: General
+    description: Use network device INTERFACE
+  localnet:
+    label: Localnet
+    type: bool
+    default: false
+    flags:
+    - --localnet
+    - -l
+    section: General
+    description: Send packets to all hosts on the local network
+  destaddr:
+    label: Dest Addr
+    type: host
+    default: ''
+    flags:
+    - --destaddr
+    section: General
+    description: Send ARP packets to MAC address DESTADDR
+  arpspa:
+    label: Arp Spa
+    type: host
+    default: ''
+    flags:
+    - --arpspa
+    section: ARP
+    description: Use ARPSPA as the source IP in ARP packets
+  arptha:
+    label: Arp Tha
+    type: string
+    default: ''
+    flags:
+    - --arptha
+    section: ARP
+    description: Use ARPTHA as the target hardware address
+  retry:
+    label: Retry
+    type: int
+    default: 2
+    flags:
+    - --retry
+    - -r
+    section: General
+    description: Set total number of attempts per host to COUNT
+  timeout:
+    label: Timeout
+    type: int
+    default: 500
+    flags:
+    - --timeout
+    - -T
+    section: General
+    description: Set initial per host timeout to MILLISECONDS
+  interval:
+    label: Interval
+    type: int
+    default: 0
+    flags:
+    - --interval
+    - -i
+    section: General
+    description: Set minimum packet interval to MICROSECONDS
+  bandwidth:
+    label: Bandwidth
+    type: string
+    default: ''
+    flags:
+    - --bandwidth
+    - -B
+    section: General
+    description: Set desired outbound bandwidth to BPS
+  ouifile:
+    label: Oui File
+    type: file
+    default: ''
+    flags:
+    - --ouifile
+    - -O
+    section: General
+    description: Use FILE as the OUI file
+  iabfile:
+    label: Iab File
+    type: file
+    default: ''
+    flags:
+    - --iabfile
+    - -F
+    section: General
+    description: Use FILE as the IAB file
+  macfile:
+    label: Mac File
+    type: file
+    default: ''
+    flags:
+    - --macfile
+    - -m
+    section: General
+    description: Use FILE as the custom MAC/Vendor file
+  v:
+    label: Verbose
+    type: bool
+    default: false
+    flags:
+    - -v
+    - --verbose
+    section: General
+    description: Display verbose progress messages
+  q:
+    label: Quiet
+    type: bool
+    default: false
+    flags:
+    - -q
+    - --quiet
+    section: General
+    description: Only display the host/MAC/vendor
+  ignoredups:
+    label: Ignore Dups
+    type: bool
+    default: false
+    flags:
+    - --ignoredups
+    - -g
+    section: General
+    description: Don't display duplicate packets
+  x:
+    label: Plain
+    type: bool
+    default: false
+    flags:
+    - -x
+    - --plain
+    section: General
+    description: Don't print header and footer
+  X:
+    label: Raw
+    type: bool
+    default: false
+    flags:
+    - -X
+    - --raw
+    section: General
+    description: Display raw output
+  V:
+    label: Version
+    type: bool
+    default: false
+    flags:
+    - -V
+    - --version
+    section: General
+    description: Print version and exit

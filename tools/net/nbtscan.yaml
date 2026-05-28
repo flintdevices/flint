@@ -1,0 +1,100 @@
+name: Nbtscan
+category: Network
+binary: nbtscan
+args_order:
+- -r
+- -q
+- -s
+- separator
+- -h
+- -v
+- -d
+- -t
+- timeout
+- -b
+- bandwidth
+- -f
+- filename
+- -m
+- retransmits
+params:
+  r:
+    label: Range
+    type: bool
+    default: false
+    flags:
+    - -r
+    section: General
+    description: Use local port 137 for scans
+  q:
+    label: Quiet
+    type: bool
+    default: false
+    flags:
+    - -q
+    section: General
+    description: Suppress banners and error messages
+  separator:
+    label: Separator
+    type: string
+    default: ''
+    flags:
+    - -s
+    section: Output
+    description: Use separator as field separator
+  h:
+    label: Heuristic
+    type: bool
+    default: false
+    flags:
+    - -h
+    section: General
+    description: Use human-readable MAC addresses
+  v:
+    label: Verbose
+    type: bool
+    default: false
+    flags:
+    - -v
+    section: General
+    description: Verbose output
+  d:
+    label: Dump
+    type: bool
+    default: false
+    flags:
+    - -d
+    section: General
+    description: Dump packets (for debug)
+  timeout:
+    label: Timeout
+    type: int
+    default: 1000
+    flags:
+    - -t
+    section: Performance
+    description: Timeout in milliseconds
+  bandwidth:
+    label: Bandwidth
+    type: string
+    default: ''
+    flags:
+    - -b
+    section: Performance
+    description: Maximum bandwidth (bps)
+  filename:
+    label: Filename
+    type: file
+    default: ''
+    flags:
+    - -f
+    section: General
+    description: Read IP addresses from file
+  retransmits:
+    label: Retransmits
+    type: int
+    default: 1
+    flags:
+    - -m
+    section: Performance
+    description: Number of retransmits

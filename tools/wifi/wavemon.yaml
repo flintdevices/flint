@@ -1,0 +1,69 @@
+name: Wavemon
+category: Wifi
+binary: wavemon
+args_order:
+- -i
+- interface
+- -l
+- -s
+- -d
+- -g
+- -h
+- -v
+params:
+  interface:
+    label: Interface
+    type: string
+    default: ''
+    flags:
+    - -i
+    section: General
+    description: Wireless network interface to monitor
+  l:
+    label: List Interfaces
+    type: bool
+    default: false
+    flags:
+    - -l
+    section: General
+    description: List available wireless interfaces and exit
+  s:
+    label: Scan
+    type: bool
+    default: false
+    flags:
+    - -s
+    section: General
+    description: Start in scan mode
+  d:
+    label: Dump
+    type: bool
+    default: false
+    flags:
+    - -d
+    section: General
+    description: Dump interface parameters to stdout
+  g:
+    label: No Color
+    type: bool
+    default: false
+    flags:
+    - -g
+    section: General
+    description: Use old-style graph rendering
+  h:
+    label: Help
+    type: bool
+    default: false
+    flags:
+    - -h
+    section: General
+    description: Print help and exit
+  v:
+    label: Version
+    type: bool
+    default: false
+    flags:
+    - -v
+    section: General
+    description: Print version and exit

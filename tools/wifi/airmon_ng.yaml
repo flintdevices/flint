@@ -1,0 +1,23 @@
+name: Airmon-ng
+category: Wifi
+binary: airmon-ng
+args_order:
+- --verbose
+- --debug
+params:
+  verbose:
+    label: Verbose
+    type: bool
+    default: false
+    flags:
+    - --verbose
+    section: General
+    description: Verbose output
+  debug:
+    label: Debug
+    type: bool
+    default: false
+    flags:
+    - --debug
+    section: General
+    description: Debug output

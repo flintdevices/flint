@@ -1,0 +1,111 @@
+name: Nmcli
+category: Wifi
+binary: nmcli
+args_order:
+- -t
+- -m
+- mode
+- -c
+- colors
+- -f
+- fields
+- -g
+- get_values
+- -e
+- escape
+- -a
+- -w
+- timeout
+- -v
+- -h
+params:
+  t:
+    label: Terse
+    type: bool
+    default: false
+    flags:
+    - -t
+    - --terse
+    section: Output
+    description: Terse output mode
+  mode:
+    label: Mode
+    type: string
+    default: ''
+    flags:
+    - -m
+    - --mode
+    section: Output
+    description: Output mode (tabular, multiline)
+  colors:
+    label: Colors
+    type: string
+    default: ''
+    flags:
+    - -c
+    - --colors
+    section: Output
+    description: Whether to use colors (yes, no, auto)
+  fields:
+    label: Fields
+    type: string
+    default: ''
+    flags:
+    - -f
+    - --fields
+    section: Output
+    description: Specify fields to output
+  get_values:
+    label: Get Values
+    type: string
+    default: ''
+    flags:
+    - -g
+    - --get-values
+    section: Output
+    description: Shortcut for -m tabular -t -f
+  escape:
+    label: Escape
+    type: string
+    default: ''
+    flags:
+    - -e
+    - --escape
+    section: Output
+    description: Escape column separators in values (yes, no)
+  a:
+    label: Ask
+    type: bool
+    default: false
+    flags:
+    - -a
+    - --ask
+    section: General
+    description: Ask for missing parameters
+  timeout:
+    label: Timeout
+    type: int
+    default: 10
+    flags:
+    - -w
+    - --wait
+    section: Performance
+    description: Set timeout for waiting on operation completion
+  v:
+    label: Version
+    type: bool
+    default: false
+    flags:
+    - -v
+    - --version
+    section: General
+    description: Show nmcli version
+  h:
+    label: Help
+    type: bool
+    default: false
+    flags:
+    - -h
+    - --help
+    section: General
+    description: Print help

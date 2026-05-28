@@ -1,0 +1,136 @@
+name: Bleah
+category: Bluetooth
+binary: bleah
+args_order:
+- -t
+- target
+- -i
+- index
+- -s
+- string_value
+- -d
+- data_value
+- -a
+- address_value
+- -f
+- force_discover
+- -S
+- sync
+- -n
+- no_enumerate
+- -r
+- read_all
+- -c
+- char_uuid
+- -w
+- write_handle
+- --value
+- hex_value
+params:
+  target:
+    label: Target
+    type: string
+    default: ''
+    flags:
+    - -t
+    - --target
+    section: General
+    description: Target BLE device MAC address
+  index:
+    label: Index
+    type: int
+    default: 0
+    flags:
+    - -i
+    - --index
+    section: General
+    description: Bluetooth adapter index
+  string_value:
+    label: String Value
+    type: string
+    default: ''
+    flags:
+    - -s
+    - --string
+    section: Write
+    description: Write a string value to a characteristic
+  data_value:
+    label: Data Value
+    type: string
+    default: ''
+    flags:
+    - -d
+    - --data
+    section: Write
+    description: Write hex data to a characteristic
+  address_value:
+    label: Handle
+    type: string
+    default: ''
+    flags:
+    - -a
+    - --address
+    section: Write
+    description: Handle address of the characteristic to write
+  force_discover:
+    label: Force Discover
+    type: bool
+    default: false
+    flags:
+    - -f
+    - --force-discover
+    section: General
+    description: Force re-discovery ignoring cache
+  sync:
+    label: Sync
+    type: bool
+    default: false
+    flags:
+    - -S
+    - --sync
+    section: General
+    description: Read characteristics synchronously
+  no_enumerate:
+    label: No Enumerate
+    type: bool
+    default: false
+    flags:
+    - -n
+    - --no-enumerate
+    section: General
+    description: Do not enumerate services and characteristics
+  read_all:
+    label: Read All
+    type: bool
+    default: false
+    flags:
+    - -r
+    - --read-all
+    section: General
+    description: Read all readable characteristics
+  char_uuid:
+    label: Char Uuid
+    type: string
+    default: ''
+    flags:
+    - -c
+    - --char-uuid
+    section: General
+    description: Target characteristic UUID
+  write_handle:
+    label: Write Handle
+    type: string
+    default: ''
+    flags:
+    - -w
+    - --write-handle
+    section: Write
+    description: Handle to write to
+  hex_value:
+    label: Hex Value
+    type: string
+    default: ''
+    flags:
+    - --value
+    section: Write
+    description: Hex value to write

@@ -1,0 +1,160 @@
+name: Btmon
+category: Bluetooth
+binary: btmon
+args_order:
+- -r
+- read_file
+- -w
+- write_file
+- -a
+- analyze
+- -s
+- socket
+- -i
+- index
+- -d
+- count
+- -t
+- time_format
+- -T
+- -S
+- -J
+- jlink
+- -B
+- binary_format
+- --disable-decoding
+- --btsnoop
+- btsnoop_file
+- -v
+- -h
+params:
+  read_file:
+    label: Read File
+    type: file
+    default: ''
+    flags:
+    - -r
+    section: General
+    description: Read HCI events from file
+  write_file:
+    label: Write File
+    type: file
+    default: ''
+    flags:
+    - -w
+    section: General
+    description: Save HCI events to file
+  analyze:
+    label: Analyze
+    type: bool
+    default: false
+    flags:
+    - -a
+    - --analyze
+    section: General
+    description: Analyze and print existing file
+  socket:
+    label: Socket
+    type: string
+    default: ''
+    flags:
+    - -s
+    - --server
+    section: General
+    description: Load server from socket
+  index:
+    label: Index
+    type: int
+    default: 0
+    flags:
+    - -i
+    - --index
+    section: General
+    description: Specific Bluetooth device index
+  count:
+    label: Count
+    type: int
+    default: 0
+    flags:
+    - -d
+    - --count
+    section: General
+    description: Number of HCI events to capture
+  time_format:
+    label: Time Format
+    type: string
+    default: ''
+    flags:
+    - -t
+    - --time
+    section: Output
+    description: Show time (a=abs, r=rel, d=delta)
+  T:
+    label: Datetime
+    type: bool
+    default: false
+    flags:
+    - -T
+    section: Output
+    description: Show time and date information
+  S:
+    label: Sflow
+    type: bool
+    default: false
+    flags:
+    - -S
+    - --sflow
+    section: General
+    description: Enable SFlow sniffer
+  jlink:
+    label: Jlink
+    type: string
+    default: ''
+    flags:
+    - -J
+    - --jlink
+    section: General
+    description: J-Link serial port / channel
+  binary_format:
+    label: Binary Format
+    type: string
+    default: ''
+    flags:
+    - -B
+    - --binary
+    section: Output
+    description: Use binary format
+  disable_decoding:
+    label: Disable Decoding
+    type: bool
+    default: false
+    flags:
+    - --disable-decoding
+    section: Output
+    description: Disable packet decoding
+  btsnoop_file:
+    label: Btsnoop File
+    type: file
+    default: ''
+    flags:
+    - --btsnoop
+    section: Output
+    description: Save traces in btsnoop format to file
+  v:
+    label: Version
+    type: bool
+    default: false
+    flags:
+    - -v
+    - --version
+    section: General
+    description: Show version information
+  h:
+    label: Help
+    type: bool
+    default: false
+    flags:
+    - -h
+    - --help
+    section: General
+    description: Show help information

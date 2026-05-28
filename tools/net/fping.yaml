@@ -1,0 +1,282 @@
+name: Fping
+category: Network
+binary: fping
+args_order:
+- -a
+- -A
+- -b
+- bytes
+- -B
+- backoff
+- -c
+- count
+- -C
+- count_csv
+- -D
+- -e
+- -f
+- filename
+- -g
+- -H
+- ttl
+- -i
+- interval
+- -l
+- -m
+- -M
+- -n
+- -O
+- tos
+- -p
+- period
+- -q
+- -Q
+- quiet_interval
+- -r
+- retry
+- -R
+- -s
+- -S
+- source
+- -t
+- timeout
+- -T
+- alive_timeout
+- -u
+- -v
+- -x
+- max_reply
+params:
+  a:
+    label: Alive
+    type: bool
+    default: false
+    flags:
+    - -a
+    section: General
+    description: Show alive hosts only
+  A:
+    label: Address
+    type: bool
+    default: false
+    flags:
+    - -A
+    section: General
+    description: Display IP addresses instead of hostnames
+  bytes:
+    label: Bytes
+    type: int
+    default: 56
+    flags:
+    - -b
+    section: General
+    description: Number of bytes of ping data to send
+  backoff:
+    label: Backoff
+    type: string
+    default: ''
+    flags:
+    - -B
+    section: General
+    description: Set exponential backoff factor to N
+  count:
+    label: Count
+    type: int
+    default: 1
+    flags:
+    - -c
+    section: General
+    description: Number of request packets to send to each target
+  count_csv:
+    label: Count Csv
+    type: int
+    default: 0
+    flags:
+    - -C
+    section: General
+    description: Like -c but report in verbose format
+  D:
+    label: Timestamp
+    type: bool
+    default: false
+    flags:
+    - -D
+    section: General
+    description: Print timestamp before each output line
+  e:
+    label: Elapsed
+    type: bool
+    default: false
+    flags:
+    - -e
+    section: General
+    description: Show elapsed time on return packets
+  filename:
+    label: Filename
+    type: file
+    default: ''
+    flags:
+    - -f
+    section: General
+    description: Read list of targets from a file
+  g:
+    label: Generate
+    type: bool
+    default: false
+    flags:
+    - -g
+    section: General
+    description: Generate target list (IP range or CIDR)
+  ttl:
+    label: Ttl
+    type: int
+    default: 255
+    flags:
+    - -H
+    section: General
+    description: Set the IP TTL value
+  interval:
+    label: Interval
+    type: int
+    default: 25
+    flags:
+    - -i
+    section: Performance
+    description: Interval between sending ping packets (ms)
+  l:
+    label: Loop
+    type: bool
+    default: false
+    flags:
+    - -l
+    section: General
+    description: Loop sending pings forever
+  m:
+    label: Multi
+    type: bool
+    default: false
+    flags:
+    - -m
+    section: General
+    description: Send pings to each of the target's addresses
+  M:
+    label: Dont Fragment
+    type: bool
+    default: false
+    flags:
+    - -M
+    section: General
+    description: Set the DF (Don't Fragment) bit
+  n:
+    label: Nodns
+    type: bool
+    default: false
+    flags:
+    - -n
+    - -d
+    section: General
+    description: Convert IP addresses to hostnames
+  tos:
+    label: Tos
+    type: int
+    default: 0
+    flags:
+    - -O
+    section: General
+    description: Set the type of service (TOS) bits
+  period:
+    label: Period
+    type: int
+    default: 1000
+    flags:
+    - -p
+    section: Performance
+    description: Time in milliseconds between ping packets to one target
+  q:
+    label: Quiet
+    type: bool
+    default: false
+    flags:
+    - -q
+    section: General
+    description: Quiet mode (only summary output)
+  quiet_interval:
+    label: Quiet Interval
+    type: int
+    default: 0
+    flags:
+    - -Q
+    section: General
+    description: Like -q but show a summary every N seconds
+  retry:
+    label: Retry
+    type: int
+    default: 3
+    flags:
+    - -r
+    section: General
+    description: Number of retries
+  R:
+    label: Random
+    type: bool
+    default: false
+    flags:
+    - -R
+    section: General
+    description: Use random data for payload
+  s:
+    label: Stats
+    type: bool
+    default: false
+    flags:
+    - -s
+    section: General
+    description: Print final statistics
+  source:
+    label: Source
+    type: host
+    default: ''
+    flags:
+    - -S
+    section: General
+    description: Set source address
+  timeout:
+    label: Timeout
+    type: int
+    default: 500
+    flags:
+    - -t
+    section: Performance
+    description: Initial target timeout in milliseconds
+  alive_timeout:
+    label: Alive Timeout
+    type: int
+    default: 0
+    flags:
+    - -T
+    section: General
+    description: Set select timeout in seconds
+  u:
+    label: Unreach
+    type: bool
+    default: false
+    flags:
+    - -u
+    section: General
+    description: Show targets that are unreachable
+  v:
+    label: Verbose
+    type: bool
+    default: false
+    flags:
+    - -v
+    section: General
+    description: Verbose mode
+  max_reply:
+    label: Max Reply
+    type: int
+    default: 0
+    flags:
+    - -x
+    section: General
+    description: Exit after receiving max-reply replies per target

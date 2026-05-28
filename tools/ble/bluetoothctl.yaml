@@ -1,0 +1,66 @@
+name: Bluetoothctl
+category: Bluetooth
+binary: bluetoothctl
+args_order:
+- -a
+- agent
+- -e
+- --monitor
+- -t
+- timeout
+- -v
+- -h
+params:
+  agent:
+    label: Agent
+    type: string
+    default: ''
+    flags:
+    - -a
+    - --agent
+    section: General
+    description: Register agent handler (e.g. NoInputNoOutput, DisplayOnly)
+  e:
+    label: Endpoint
+    type: bool
+    default: false
+    flags:
+    - -e
+    - --endpoint
+    section: General
+    description: Register Media endpoint
+  monitor:
+    label: Monitor
+    type: bool
+    default: false
+    flags:
+    - --monitor
+    section: General
+    description: Enable monitor mode
+  timeout:
+    label: Timeout
+    type: int
+    default: 0
+    flags:
+    - -t
+    - --timeout
+    section: General
+    description: Timeout in seconds for non-interactive mode
+  v:
+    label: Version
+    type: bool
+    default: false
+    flags:
+    - -v
+    - --version
+    section: General
+    description: Print version
+  h:
+    label: Help
+    type: bool
+    default: false
+    flags:
+    - -h
+    - --help
+    section: General
+    description: Print help
