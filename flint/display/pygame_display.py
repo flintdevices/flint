@@ -1,0 +1,31 @@
+from PIL import Image
+from flint.display.base import Display
+from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
+
+SCALE = 2
+WIN_W = DISPLAY_WIDTH  * SCALE
+WIN_H = DISPLAY_HEIGHT * SCALE
+
+
+class PygameDisplay(Display):
+    def __init__(self):
+        import pygame
+        pygame.init()
+        self._screen = pygame.display.set_mode((WIN_W, WIN_H))
+        pygame.display.set_caption("flint-py emulator")
+        self._pygame = pygame
+        self._closed = False
+
+    def show(self, img: Image.Image) -> None:
+        if self._closed:
+            return
+        scaled = img.resize((WIN_W, WIN_H), Image.NEAREST)
+        raw = scaled.tobytes()
+        surface = self._pygame.image.frombuffer(raw, (WIN_W, WIN_H), "RGB")
+        self._screen.blit(surface, (0, 0))
+        self._pygame.display.flip()
+
+    def close(self) -> None:
+        if not self._closed:
+            self._closed = True
+            self._pygame.quit()
