@@ -50,18 +50,16 @@ class Registry:
                 raise ValueError(f"Tool {tool.id} missing method: {method}")
 
     def all(self) -> list:
-        return list(self._tools.values())
+        return sorted(self._tools.values(), key=lambda t: t.name.lower())
 
     def get(self, tool_id: str):
         return self._tools.get(tool_id)
 
     def categories(self) -> list[str]:
-        seen: dict[str, bool] = {}
-        result = []
+        cats: set[str] = set()
         for t in self._tools.values():
-            if getattr(t, "hidden", False):
-                continue
-            if t.category not in seen:
-                seen[t.category] = True
-                result.append(t.category)
-        return result
+            if not getattr(t, "hidden", False):
+                cats.add(t.category)
+        system = {c for c in cats if c.lower() == "system"}
+        others = sorted(cats - system)
+        return others + sorted(system)

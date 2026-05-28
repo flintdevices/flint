@@ -39,6 +39,11 @@ class FlintWebServer:
             ])
             return Response(200, "OK", hdrs, body)
 
+        def _is_ws_upgrade(request) -> bool:
+            connection = request.headers.get("Connection", "")
+            upgrade = request.headers.get("Upgrade", "")
+            return "upgrade" in connection.lower() and upgrade.lower() == "websocket"
+
         async def process_request(connection, request):
             path = request.path
             if path in ("/", "/index.html"):
@@ -49,6 +54,8 @@ class FlintWebServer:
                 return _resp("application/json", json.dumps(self._registry.categories()).encode())
             if path == "/api/status":
                 return _resp("application/json", json.dumps(self._status_json()).encode())
+            if path.startswith("/ws/") and not _is_ws_upgrade(request):
+                return _resp("text/plain; charset=utf-8", b"WebSocket endpoint")
             return None
 
         self._server = await serve(
