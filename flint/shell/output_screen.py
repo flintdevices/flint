@@ -21,11 +21,14 @@ class OutputScreen:
         self.auto_scroll: bool = True
         self.kill_requested: bool = False
 
-    def push_line(self, line: str) -> None:
+    def push_line(self, raw: str) -> None:
         if self._parser is not None:
-            line = self._parser(line)
-            if line is None:
+            parsed = self._parser(raw)
+            if parsed is None:
                 return
+            line = parsed
+        else:
+            line = raw
         self.lines.append(line.rstrip())
 
     def finish(self, returncode: int) -> None:
