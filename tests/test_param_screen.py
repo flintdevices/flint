@@ -126,3 +126,24 @@ def test_string_numeric_keys():
     screen.on_key("2")
     screen.on_key("3")
     assert "".join(screen._edit_value) == "123"
+
+
+def test_iface_type_cycles_like_enum():
+    params = [
+        ParamDef(key="iface", label="Interface", type="iface", default="eth0",
+                 choices=["eth0", "wlan0", "wlan0mon"])
+    ]
+    screen = ParamScreen("Test", params)
+    screen.values["iface"] = "eth0"
+
+    screen.on_key("RIGHT")
+    assert screen.values["iface"] == "wlan0"
+
+    screen.on_key("RIGHT")
+    assert screen.values["iface"] == "wlan0mon"
+
+    screen.on_key("RIGHT")
+    assert screen.values["iface"] == "eth0"  # wraps around
+
+    screen.on_key("LEFT")
+    assert screen.values["iface"] == "wlan0mon"

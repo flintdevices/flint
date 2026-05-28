@@ -18,6 +18,7 @@ class ParamDef:
     min: int | None = None
     max: int | None = None
     choices: list[str] = field(default_factory=list)
+    description: str = ""
 
 
 class ParamScreen:
@@ -83,7 +84,7 @@ class ParamScreen:
             self.values[p.key] = v
         elif p.type == "bool":
             self.values[p.key] = not self.values[p.key]
-        elif p.type == "enum" and p.choices:
+        elif p.type in ("enum", "iface") and p.choices:
             idx = p.choices.index(self.values[p.key]) if self.values[p.key] in p.choices else 0
             self.values[p.key] = p.choices[(idx + delta) % len(p.choices)]
 
@@ -142,9 +143,11 @@ class ParamScreen:
 
         row_h = t.font_size_sm + t.padding_y + 4
         content_top = t.status_bar_h + t.padding_y * 2
-        # Reserve bottom row for the RUN button
+        # Reserve bottom area: description line + RUN button
+        desc_h = t.font_size_sm + 4
         footer_h = t.font_size_sm + 10
-        content_h = DISPLAY_HEIGHT - content_top - footer_h
+        bottom_reserve = desc_h + footer_h
+        content_h = DISPLAY_HEIGHT - content_top - bottom_reserve
         visible_count = max(1, content_h // row_h)
 
         self._follow_selection(visible_count)
@@ -194,6 +197,14 @@ class ParamScreen:
             visible=visible_count,
             offset=self._scroll_offset,
         )
+
+        # Description of the currently selected param
+        desc_y = DISPLAY_HEIGHT - footer_h - desc_h
+        if not self.at_run_button and self._params:
+            sel = self._params[self._index]
+            if sel.description:
+                desc_font = _default_font(t.font_size_xs)
+                draw.text((t.padding_x, desc_y), sel.description, fill=t.muted, font=desc_font)
 
         # Footer: RUN button
         run_color = t.accent if self.at_run_button else t.muted
