@@ -1,7 +1,7 @@
 # flint-py
 
 Offensive security firmware for the M5Stack CardputerZero, written in Python.
-Port of the [flint C/LVGL project](https://github.com/your-org/flint). Same tool contract, same HAL abstraction, pure Python stack.
+Pure Python stack with a pygame emulator for development and a framebuffer/evdev runtime for hardware targets.
 
 ## Quick start
 
@@ -25,14 +25,43 @@ make run        # opens pygame emulator window
 
 | Tool | Category | Description |
 |------|----------|-------------|
-| `dummy` | System | Reference tool |
+| `dummy` | System | Reference tool skeleton |
 | `wifi_scan` | WiFi | Scan nearby access points |
 | `wifi_deauth` | WiFi | Deauth attack (requires monitor mode) |
-| `web_server` | System | Start the web UI |
+| `web_server` | System | Start the asyncio web UI server |
+
+## Layer overview
+
+| Layer | Module | Responsibility |
+|-------|--------|----------------|
+| Display | `flint/display/` | PIL Image → framebuffer or pygame |
+| Input | `flint/input/` | evdev TCA8418, pygame keyboard, WebSocket |
+| Shell | `flint/shell/` | menu↔tool state machine |
+| HAL | `flint/hal/` | Wi-Fi, BT, IR, storage, system |
+| Core | `flint/core/` | tool contract, registry, context |
+| Web | `flint/web/` | asyncio HTTP + WebSocket server |
+| Tools | `tools/` | one class per tool, discovered by registry |
 
 ## Adding tools
 
-See [docs/tool-development.md](docs/tool-development.md).
+```python
+from flint.core.tool import flint_tool
+from PIL import ImageDraw, Image
+
+@flint_tool
+class MyTool:
+    id = "my_tool"          # [a-z0-9_], max 32 chars
+    name = "My Tool"
+    category = "System"
+    icon = None
+
+    def init(self, ctx): pass
+    def deinit(self, ctx): pass
+    def render(self, draw, img): pass
+    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/KEY1-5/BACK
+```
+
+See [docs/tool-development.md](docs/tool-development.md) for the full guide.
 
 ## Docs
 
