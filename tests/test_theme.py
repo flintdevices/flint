@@ -1,3 +1,6 @@
+import os
+os.environ.setdefault("FLINT_MOCK_HAL", "1")
+
 from flint.ui.theme import Theme
 
 def test_default_theme_has_expected_fields():
@@ -28,3 +31,21 @@ def test_theme_from_dict():
     assert t.bg == (5, 5, 5)
     assert t.accent == (0, 255, 0)
     assert t.fg == (220, 220, 220)  # unchanged default
+
+
+from flint.ui.screen import Screen
+
+def test_screen_protocol_is_satisfied_by_compatible_class():
+    class MyScreen:
+        module_name = "test"
+        def render(self, draw, img, theme): pass
+        def on_key(self, key): pass
+
+    assert isinstance(MyScreen(), Screen)
+
+def test_screen_protocol_not_satisfied_without_module_name():
+    class Bad:
+        def render(self, draw, img, theme): pass
+        def on_key(self, key): pass
+
+    assert not isinstance(Bad(), Screen)
