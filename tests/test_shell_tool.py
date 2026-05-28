@@ -12,12 +12,19 @@ from PIL import Image
 
 
 ECHO_YAML = Path(__file__).parent / "fixtures" / "echo_tool.yaml"
+IFACE_YAML = Path(__file__).parent / "fixtures" / "iface_tool.yaml"
 
 
 @flint_tool
 class EchoTool(ShellTool):
     id = "echo_test"
     tool_yaml = str(ECHO_YAML)
+
+
+@flint_tool
+class IfaceTool(ShellTool):
+    id = "iface_test"
+    tool_yaml = str(IFACE_YAML)
 
 
 @pytest.fixture
@@ -67,3 +74,21 @@ def test_deinit_while_running_does_not_hang(tool, ctx):
     tool.on_key(ctx, "DOWN")
     tool.on_key(ctx, "OK")
     tool.deinit(ctx)  # must return within 2s
+
+
+def test_iface_param_choices_populated_from_hal(ctx):
+    tool = IfaceTool()
+    tool.init(ctx)
+    param = next(p for p in tool._param_screen._params if p.key == "interface")
+    assert param.type == "iface"
+    assert len(param.choices) > 0
+    assert "lo" not in param.choices
+    tool.deinit(ctx)
+
+
+def test_iface_param_default_set_to_first_interface(ctx):
+    tool = IfaceTool()
+    tool.init(ctx)
+    param = next(p for p in tool._param_screen._params if p.key == "interface")
+    assert tool._param_screen.values["interface"] == param.choices[0]
+    tool.deinit(ctx)

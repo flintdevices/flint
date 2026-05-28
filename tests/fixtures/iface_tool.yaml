@@ -1,0 +1,17 @@
+name: IfaceTest
+category: Test
+binary: echo
+args_order:
+- --interface
+- interface
+
+params:
+  interface:
+    label: Interface
+    type: iface
+    default: ''
+    flags:
+    - --interface
+    - -I
+    section: General
+    description: Network interface to use

@@ -77,7 +77,15 @@ class ShellTool:
                 min=meta.get("min"),
                 max=meta.get("max"),
                 choices=meta.get("choices", []),
+                description=meta.get("description", ""),
             ))
+
+        ifaces = ctx.hal.sys_net_interfaces()
+        for p in params:
+            if p.type == "iface":
+                p.choices = ifaces
+                if ifaces and p.default == "":
+                    p.default = ifaces[0]
 
         self._param_screen = ParamScreen(self.name, params, args_order=args_order, binary=binary)
         self._output_screens = []
