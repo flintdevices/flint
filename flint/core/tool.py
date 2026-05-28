@@ -1,0 +1,32 @@
+from typing import Protocol, runtime_checkable
+from PIL import ImageDraw, Image
+
+
+@runtime_checkable
+class FlintTool(Protocol):
+    id: str
+    name: str
+    category: str
+    icon: str | None
+
+    def init(self, ctx: "FlintContext") -> None:
+        """Must return in < 16ms. No blocking I/O."""
+        ...
+
+    def deinit(self, ctx: "FlintContext") -> None:
+        """Idempotent. Release all resources."""
+        ...
+
+    def render(self, draw: "ImageDraw.ImageDraw", img: Image.Image) -> None:
+        """Called in the display loop. Draw current tool state."""
+        ...
+
+    def on_key(self, ctx: "FlintContext", key: str) -> None:
+        """Optional. Keys: UP, DOWN, LEFT, RIGHT, OK, KEY1..KEY5, BACK"""
+        ...
+
+
+def flint_tool(cls):
+    """Marks a class as a registered Flint tool."""
+    cls._flint_registered = True
+    return cls
