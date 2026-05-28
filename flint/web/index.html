@@ -209,6 +209,114 @@ body {
 </div>
 
 <script>
+// ── Clock ──
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('clock').textContent = h + ':' + m;
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// ── WebSocket ──
+const screen   = document.getElementById('screen');
+const connDot  = document.getElementById('conn-dot');
+const statusLive = document.getElementById('status-live');
+
+let ws = null;
+let reconnectTimer = null;
+
+function setLive(live) {
+  if (live) {
+    screen.classList.add('live');
+    connDot.textContent = '●';
+    connDot.classList.add('live');
+    statusLive.textContent = '● LIVE';
+    statusLive.classList.add('live');
+  } else {
+    screen.classList.remove('live');
+    connDot.textContent = '○';
+    connDot.classList.remove('live');
+    statusLive.textContent = '○ ---';
+    statusLive.classList.remove('live');
+  }
+}
+
+function connect() {
+  if (ws) return;
+  ws = new WebSocket(`ws://${location.host}/ws/screen`);
+  ws.binaryType = 'arraybuffer';
+
+  ws.onopen = () => {
+    setLive(true);
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  };
+
+  ws.onmessage = (e) => {
+    const blob = new Blob([e.data], {type: 'image/jpeg'});
+    const url  = URL.createObjectURL(blob);
+    const img  = new Image();
+    img.onload = () => {
+      screen.getContext('2d').drawImage(img, 0, 0, screen.width, screen.height);
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  };
+
+  ws.onclose = () => { ws = null; setLive(false); scheduleReconnect(); };
+  ws.onerror = () => { ws = null; setLive(false); scheduleReconnect(); };
+}
+
+function scheduleReconnect() {
+  if (reconnectTimer) return;
+  reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, 3000);
+}
+
+connect();
+
+// ── Keyboard input ──
+document.addEventListener('keydown', (e) => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const map = {
+    ArrowUp:'UP', ArrowDown:'DOWN', ArrowLeft:'LEFT', ArrowRight:'RIGHT',
+    Enter:'OK', Escape:'BACK', Backspace:'BACKSPACE',
+    '1':'KEY1','2':'KEY2','3':'KEY3','4':'KEY4'
+  };
+  const key = map[e.key];
+  if (key) { e.preventDefault(); ws.send(key); }
+  else if (e.key.length === 1) { ws.send(e.key); }
+});
+
+// ── D-Pad buttons ──
+document.querySelectorAll('.btn[data-key]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(btn.dataset.key);
+    }
+  });
+});
+
+// ── Status bar ──
+function formatUptime(seconds) {
+  const h = String(Math.floor(seconds / 3600)).padStart(2,'0');
+  const m = String(Math.floor((seconds % 3600) / 60)).padStart(2,'0');
+  const s = String(seconds % 60).padStart(2,'0');
+  return h + ':' + m + ':' + s;
+}
+
+function fetchStatus() {
+  fetch('/api/status')
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('status-tools').textContent = data.tool_count + ' tools';
+      document.getElementById('status-uptime').textContent = 'uptime ' + formatUptime(data.uptime);
+    })
+    .catch(() => {});
+}
+
+fetchStatus();
+setInterval(fetchStatus, 5000);
 </script>
 </body>
 </html>
