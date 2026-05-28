@@ -1,5 +1,5 @@
 name: Iw
-category: Wifi
+category: WiFi
 binary: iw
 args_order:
 - --debug

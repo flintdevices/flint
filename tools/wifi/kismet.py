@@ -6,5 +6,5 @@ from flint.core.tool import flint_tool
 class KismetTool(ShellTool):
     id = "kismet"
     name = "Kismet"
-    category = "Wifi"
+    category = "WiFi"
     tool_yaml = "tools/wifi/kismet.yaml"

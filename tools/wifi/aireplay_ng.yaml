@@ -1,5 +1,5 @@
 name: Aireplay-ng
-category: Wifi
+category: WiFi
 binary: aireplay-ng
 args_order:
 - -0

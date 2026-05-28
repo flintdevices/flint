@@ -6,5 +6,5 @@ from flint.core.tool import flint_tool
 class AirodumpNgTool(ShellTool):
     id = "airodump_ng"
     name = "Airodump-ng"
-    category = "Wifi"
+    category = "WiFi"
     tool_yaml = "tools/wifi/airodump_ng.yaml"

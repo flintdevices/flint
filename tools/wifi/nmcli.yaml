@@ -1,5 +1,5 @@
 name: Nmcli
-category: Wifi
+category: WiFi
 binary: nmcli
 args_order:
 - -t

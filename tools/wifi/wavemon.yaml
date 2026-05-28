@@ -1,5 +1,5 @@
 name: Wavemon
-category: Wifi
+category: WiFi
 binary: wavemon
 args_order:
 - -i

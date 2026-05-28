@@ -1,5 +1,5 @@
 name: Kismet
-category: Wifi
+category: WiFi
 binary: kismet
 args_order:
 - -c

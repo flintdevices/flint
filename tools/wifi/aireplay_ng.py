@@ -6,5 +6,5 @@ from flint.core.tool import flint_tool
 class AireplayNgTool(ShellTool):
     id = "aireplay_ng"
     name = "Aireplay-ng"
-    category = "Wifi"
+    category = "WiFi"
     tool_yaml = "tools/wifi/aireplay_ng.yaml"

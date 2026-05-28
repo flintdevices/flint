@@ -6,5 +6,5 @@ from flint.core.tool import flint_tool
 class BettercapTool(ShellTool):
     id = "bettercap"
     name = "Bettercap"
-    category = "Wifi"
+    category = "WiFi"
     tool_yaml = "tools/wifi/bettercap.yaml"

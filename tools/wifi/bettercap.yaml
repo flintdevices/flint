@@ -1,5 +1,5 @@
 name: Bettercap
-category: Wifi
+category: WiFi
 binary: bettercap
 args_order:
 - -iface

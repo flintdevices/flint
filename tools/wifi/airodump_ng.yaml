@@ -1,5 +1,5 @@
 name: Airodump-ng
-category: Wifi
+category: WiFi
 binary: airodump-ng
 args_order:
 - -c

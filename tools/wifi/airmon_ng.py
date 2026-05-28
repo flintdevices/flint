@@ -6,5 +6,5 @@ from flint.core.tool import flint_tool
 class AirmonNgTool(ShellTool):
     id = "airmon_ng"
     name = "Airmon-ng"
-    category = "Wifi"
+    category = "WiFi"
     tool_yaml = "tools/wifi/airmon_ng.yaml"

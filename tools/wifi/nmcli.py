@@ -6,5 +6,5 @@ from flint.core.tool import flint_tool
 class NmcliTool(ShellTool):
     id = "nmcli"
     name = "Nmcli"
-    category = "Wifi"
+    category = "WiFi"
     tool_yaml = "tools/wifi/nmcli.yaml"

@@ -1,5 +1,5 @@
 name: Airmon-ng
-category: Wifi
+category: WiFi
 binary: airmon-ng
 args_order:
 - --verbose

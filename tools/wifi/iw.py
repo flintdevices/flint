@@ -6,5 +6,5 @@ from flint.core.tool import flint_tool
 class IwTool(ShellTool):
     id = "iw"
     name = "Iw"
-    category = "Wifi"
+    category = "WiFi"
     tool_yaml = "tools/wifi/iw.yaml"

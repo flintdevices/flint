@@ -6,5 +6,5 @@ from flint.core.tool import flint_tool
 class WavemonTool(ShellTool):
     id = "wavemon"
     name = "Wavemon"
-    category = "Wifi"
+    category = "WiFi"
     tool_yaml = "tools/wifi/wavemon.yaml"
