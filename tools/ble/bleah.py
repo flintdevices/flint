@@ -7,4 +7,5 @@ class BleahTool(ShellTool):
     id = "bleah"
     name = "Bleah"
     category = "Bluetooth"
+    icon = ""  # fa-bluetooth
     tool_yaml = "tools/ble/bleah.yaml"

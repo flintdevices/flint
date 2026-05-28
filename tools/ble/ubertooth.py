@@ -7,4 +7,5 @@ class UbertoothTool(ShellTool):
     id = "ubertooth"
     name = "Ubertooth"
     category = "Bluetooth"
+    icon = ""  # fa-bluetooth
     tool_yaml = "tools/ble/ubertooth.yaml"

@@ -7,4 +7,5 @@ class BluetoothctlTool(ShellTool):
     id = "bluetoothctl"
     name = "Bluetoothctl"
     category = "Bluetooth"
+    icon = ""  # fa-bluetooth
     tool_yaml = "tools/ble/bluetoothctl.yaml"

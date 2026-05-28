@@ -7,4 +7,5 @@ class GatttoolTool(ShellTool):
     id = "gatttool"
     name = "Gatttool"
     category = "Bluetooth"
+    icon = ""  # fa-bluetooth
     tool_yaml = "tools/ble/gatttool.yaml"

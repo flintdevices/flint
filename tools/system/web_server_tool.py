@@ -11,7 +11,7 @@ class WebServerTool:
     id = "web_server"
     name = "Web Server"
     category = "System"
-    icon = None
+    icon = ""  # fa-terminal
 
     def __init__(self):
         self._running = False

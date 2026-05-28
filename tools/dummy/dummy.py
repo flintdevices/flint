@@ -7,7 +7,7 @@ class DummyTool:
     id = "dummy"
     name = "Dummy"
     category = "System"
-    icon = None
+    icon = ""  # fa-flask
     hidden = True
 
     def init(self, ctx) -> None:

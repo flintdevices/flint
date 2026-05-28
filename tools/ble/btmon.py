@@ -7,4 +7,5 @@ class BtmonTool(ShellTool):
     id = "btmon"
     name = "Btmon"
     category = "Bluetooth"
+    icon = ""  # fa-bluetooth
     tool_yaml = "tools/ble/btmon.yaml"
