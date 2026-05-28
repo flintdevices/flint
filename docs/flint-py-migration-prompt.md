@@ -73,7 +73,7 @@ Criar `flint-py` como repositório Python independente que:
 
 - Display: 256×144 px (diferente do CardputerZero)
 - Launcher: FlipCTL (API não pública ainda)
-- `FLINT_TARGET=flipper1` — reservado, levanta `NotImplementedError`
+- `FLINT_TARGET=flipperone` — reservado, levanta `NotImplementedError`
 - A abstração de display **deve** suportar resolução configurável desde o início
 
 ---
@@ -280,7 +280,7 @@ Resolvido em `flint/display/config.py` baseado em `FLINT_TARGET`:
 |--------|-----------|---------|
 | `cardputer` | 320×170 | PIL → RGB565 → mmap `/dev/fb0` |
 | `emulator` | 320×170 | PIL → pygame window 640×340 (2× scale) |
-| `flipper1` | 256×144 | `NotImplementedError` (placeholder) |
+| `flipperone` | 256×144 | `NotImplementedError` (placeholder) |
 
 `ScaledDraw`: wrapper de `PIL.ImageDraw` com coordenadas em base **320×170**
 (não usar base 128 do Raspyjack — flint-py é CardputerZero-first).

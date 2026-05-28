@@ -1,6 +1,6 @@
 # flint-py Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Port the flint C/LVGL offensive security firmware to a Python project (`flint-py`) that runs on the M5Stack CardputerZero (and RPi 3B), with a pygame-based desktop emulator for development, preserving the same tool contract, HAL, shell, and web server architecture.
 
@@ -261,11 +261,11 @@ def test_emulator_target(monkeypatch):
     assert cfg.DISPLAY_WIDTH == 320
     assert cfg.DISPLAY_HEIGHT == 170
 
-def test_flipper1_raises():
+def test_flipperone_raises():
     from flint.core.errors import FlintHWUnavailableError
-    # placeholder: flipper1 target should exist as a constant but not crash on import
+    # placeholder: flipperone target should exist as a constant but not crash on import
     import flint.config as cfg
-    assert cfg.TARGET_FLIPPER1 == "flipper1"
+    assert cfg.TARGET_FLIPPERONE == "flipperone"
 
 def test_mock_hal_env(monkeypatch):
     monkeypatch.setenv("FLINT_MOCK_HAL", "1")
@@ -312,7 +312,7 @@ import os
 
 TARGET_CARDPUTER = "cardputer"
 TARGET_EMULATOR  = "emulator"
-TARGET_FLIPPER1  = "flipper1"
+TARGET_FLIPPERONE  = "flipperone"
 
 FLINT_TARGET  = os.environ.get("FLINT_TARGET", TARGET_EMULATOR)
 USE_MOCK_HAL  = os.environ.get("FLINT_MOCK_HAL", "0") == "1"
@@ -1809,7 +1809,7 @@ import threading
 import queue
 import time
 
-from flint.config import FLINT_TARGET, USE_MOCK_HAL, TARGET_EMULATOR, TARGET_CARDPUTER, TARGET_FLIPPER1
+from flint.config import FLINT_TARGET, USE_MOCK_HAL, TARGET_EMULATOR, TARGET_CARDPUTER, TARGET_FLIPPERONE
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
@@ -1822,7 +1822,7 @@ def build_context() -> FlintContext:
 
 
 def _build_display():
-    if FLINT_TARGET == TARGET_FLIPPER1:
+    if FLINT_TARGET == TARGET_FLIPPERONE:
         raise NotImplementedError("Flipper One target is not yet implemented")
     if FLINT_TARGET == TARGET_EMULATOR:
         from flint.display.pygame_display import PygameDisplay
@@ -2631,7 +2631,7 @@ import sys
 import threading
 import time
 
-from flint.config import FLINT_TARGET, USE_MOCK_HAL, TARGET_EMULATOR, TARGET_CARDPUTER, TARGET_FLIPPER1
+from flint.config import FLINT_TARGET, USE_MOCK_HAL, TARGET_EMULATOR, TARGET_CARDPUTER, TARGET_FLIPPERONE
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
@@ -2645,7 +2645,7 @@ def build_context() -> FlintContext:
 
 
 def _build_display():
-    if FLINT_TARGET == TARGET_FLIPPER1:
+    if FLINT_TARGET == TARGET_FLIPPERONE:
         raise NotImplementedError("Flipper One target is not yet implemented")
     if FLINT_TARGET == TARGET_EMULATOR:
         from flint.display.pygame_display import PygameDisplay
@@ -3002,7 +3002,7 @@ HAL calls from worker threads are safe (no global state). Display writes happen 
 3. **WebSocket screen cast** broadcasts PIL frames as JPEG. Main thread schedules casts at 10 FPS.
 4. **Mock HAL is first-class** — uses SQLite for storage, realistic simulated data. Not a test double.
 5. **No shell string to sys_exec** — always `argv: list[str]`. No shell injection by construction.
-6. **Flipper One is a placeholder** — `TARGET_FLIPPER1` constant exists, raises `NotImplementedError` on use.
+6. **Flipper One is a placeholder** — `TARGET_FLIPPERONE` constant exists, raises `NotImplementedError` on use.
 ```
 
 - [ ] **Step 4: Create remaining docs stubs and commit**
