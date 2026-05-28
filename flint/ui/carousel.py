@@ -1,0 +1,116 @@
+from __future__ import annotations
+from dataclasses import dataclass
+from typing import Callable, TYPE_CHECKING
+
+from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, ScaledDraw, _default_font
+
+if TYPE_CHECKING:
+    from PIL import Image
+    from flint.ui.theme import Theme
+
+
+@dataclass
+class CarouselItem:
+    label: str
+    icon: str | None = None
+
+
+class CarouselScreen:
+    def __init__(
+        self,
+        items: list[CarouselItem],
+        on_select: Callable[[int], None],
+        module_name: str = "",
+        show_dots: bool = True,
+    ) -> None:
+        self._items = items
+        self._on_select = on_select
+        self._module_name = module_name
+        self._show_dots = show_dots
+        self._index = 0
+
+    @property
+    def module_name(self) -> str:
+        return self._module_name
+
+    def on_key(self, key: str) -> None:
+        if not self._items:
+            return
+        n = len(self._items)
+        if key == "RIGHT":
+            self._index = (self._index + 1) % n
+        elif key == "LEFT":
+            self._index = (self._index - 1) % n
+        elif key in ("OK", "ENTER"):
+            self._on_select(self._index)
+
+    def render(self, draw: ScaledDraw, img: "Image.Image", theme: "Theme") -> None:
+        if not self._items:
+            return
+
+        item = self._items[self._index]
+
+        top = theme.status_bar_h
+        bottom = DISPLAY_HEIGHT - theme.module_label_h
+        area_h = bottom - top
+        cx = DISPLAY_WIDTH // 2
+
+        arrow_y = top + area_h // 2
+        draw.text(
+            (theme.padding_x, arrow_y),
+            "<",
+            fill=theme.fg,
+            font=_default_font(theme.font_size_lg),
+        )
+        draw.text(
+            (DISPLAY_WIDTH - theme.carousel_arrow_w - theme.padding_x, arrow_y),
+            ">",
+            fill=theme.fg,
+            font=_default_font(theme.font_size_lg),
+        )
+
+        font_icon = _default_font(theme.font_size_lg)
+        font_label = _default_font(theme.font_size_md)
+
+        if item.icon:
+            icon_y = top + area_h // 2 - theme.font_size_lg
+            label_y = icon_y + theme.font_size_lg + theme.padding_y
+
+            icon_w = draw._draw.textlength(item.icon, font=font_icon)
+            label_w = draw._draw.textlength(item.label, font=font_label)
+
+            draw.text(
+                (cx - icon_w // 2, icon_y),
+                item.icon,
+                fill=theme.accent,
+                font=font_icon,
+            )
+            draw.text(
+                (cx - label_w // 2, label_y),
+                item.label,
+                fill=theme.fg,
+                font=font_label,
+            )
+        else:
+            label_w = draw._draw.textlength(item.label, font=font_label)
+            label_y = top + area_h // 2 - theme.font_size_md // 2
+            draw.text(
+                (cx - label_w // 2, label_y),
+                item.label,
+                fill=theme.fg,
+                font=font_label,
+            )
+
+        if self._show_dots and len(self._items) > 1:
+            dot_y = bottom - theme.padding_y - theme.font_size_sm
+            dot_spacing = 10
+            total_w = len(self._items) * dot_spacing
+            dot_x_start = cx - total_w // 2
+            for i in range(len(self._items)):
+                dot = "●" if i == self._index else "○"
+                draw.text(
+                    (dot_x_start + i * dot_spacing, dot_y),
+                    dot,
+                    fill=theme.accent if i == self._index else theme.muted,
+                    font=_default_font(theme.font_size_sm),
+                )
