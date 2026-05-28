@@ -5,7 +5,31 @@ PYTEST := $(VENV)/bin/pytest
 RUFF := $(VENV)/bin/ruff
 MYPY := $(VENV)/bin/mypy
 
-.PHONY: setup run run-real test lint clean deploy deb release
+.PHONY: setup run run-real test lint clean deploy deb release check-tools
+
+# Binaries referenced by tools/**/*.yaml
+TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
+  bettercap bleah bluetoothctl btmon curl dig fping gatttool iw kismet \
+  masscan mtr nbtscan nc nmap nmcli nslookup ping socat tracepath \
+  traceroute ubertooth-btle wavemon wget whois
+
+check-tools:
+	@echo "Checking tool binaries declared in tools/**/*.yaml..."
+	@missing=""; \
+	for bin in $(TOOL_BINARIES); do \
+	  if command -v $$bin >/dev/null 2>&1; then \
+	    echo "  [OK]   $$bin"; \
+	  else \
+	    echo "  [MISS] $$bin"; \
+	    missing="$$missing $$bin"; \
+	  fi; \
+	done; \
+	if [ -n "$$missing" ]; then \
+	  echo ""; \
+	  echo "[WARN] Missing binaries (tools will not run on this host):$$missing"; \
+	else \
+	  echo "All tool binaries present."; \
+	fi
 
 setup:
 	python3 -m venv $(VENV)
@@ -13,6 +37,7 @@ setup:
 	$(PYTHON) -c "import pygame; pygame.init(); pygame.quit(); print('pygame OK')"
 	$(PYTHON) -c "import evdev; print('evdev OK')" 2>/dev/null \
 	  || echo "[WARN] evdev not available — physical input disabled (normal on macOS/WSL)"
+	@$(MAKE) check-tools
 
 run:
 	FLINT_TARGET=emulator FLINT_MOCK_HAL=1 $(PYTHON) -m flint
