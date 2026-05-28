@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>flint-py</title>
+<style>
+  body { background: #0a0a1e; color: #ccc; font-family: monospace; margin: 0; padding: 16px; }
+  #screen { border: 1px solid #333; display: block; }
+  #tools { margin-top: 16px; }
+  h1 { color: #aaf; margin: 0 0 12px 0; }
+</style>
+</head>
+<body>
+<h1>flint-py</h1>
+<canvas id="screen" width="320" height="170"></canvas>
+<div id="tools"></div>
+<script>
+const ws = new WebSocket(`ws://${location.host}/ws/screen`);
+ws.binaryType = 'arraybuffer';
+ws.onmessage = (e) => {
+  const blob = new Blob([e.data], {type: 'image/jpeg'});
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const ctx = document.getElementById('screen').getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+  };
+  img.src = url;
+};
+ws.onopen = () => {
+  document.addEventListener('keydown', (e) => {
+    const map = {ArrowUp:'UP',ArrowDown:'DOWN',ArrowLeft:'LEFT',ArrowRight:'RIGHT',
+      Enter:'OK',Escape:'BACK','1':'KEY1','2':'KEY2','3':'KEY3',Backspace:'KEY4'};
+    const key = map[e.key];
+    if (key) { e.preventDefault(); ws.send(key); }
+  });
+};
+fetch('/api/tools').then(r=>r.json()).then(tools=>{
+  const el = document.getElementById('tools');
+  el.innerHTML = '<b>Tools:</b> ' + tools.map(t=>t.name).join(', ');
+});
+</script>
+</body>
+</html>

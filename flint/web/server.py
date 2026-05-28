@@ -1,0 +1,101 @@
+import asyncio
+import json
+import time
+from pathlib import Path
+from typing import Optional
+
+from websockets.asyncio.server import serve
+from websockets.http11 import Response
+from websockets.datastructures import Headers
+
+from flint.core.registry import Registry
+from flint.input.remote_input import RemoteInput
+from flint.web.screen_cast import ScreenCast
+
+INDEX_HTML = Path(__file__).parent / "index.html"
+
+
+class FlintWebServer:
+    def __init__(
+        self,
+        registry: Registry,
+        remote_input: RemoteInput,
+        port: int = 8080,
+        screen_cast: Optional[ScreenCast] = None,
+    ):
+        self._registry    = registry
+        self._remote      = remote_input
+        self._port        = port
+        self._screen_cast = screen_cast or ScreenCast()
+        self._start_time  = time.time()
+        self._server      = None
+        self.port: int    = port
+
+    async def start(self) -> None:
+        def _resp(content_type: str, body: bytes) -> Response:
+            hdrs = Headers([
+                ("Content-Type", content_type),
+                ("Content-Length", str(len(body))),
+                ("Connection", "close"),
+            ])
+            return Response(200, "OK", hdrs, body)
+
+        async def process_request(connection, request):
+            path = request.path
+            if path in ("/", "/index.html"):
+                return _resp("text/html; charset=utf-8", INDEX_HTML.read_bytes())
+            if path == "/api/tools":
+                return _resp("application/json", json.dumps(self._tools_json()).encode())
+            if path == "/api/categories":
+                return _resp("application/json", json.dumps(self._registry.categories()).encode())
+            if path == "/api/status":
+                return _resp("application/json", json.dumps(self._status_json()).encode())
+            return None
+
+        self._server = await serve(
+            self._ws_handler, "0.0.0.0", self._port,
+            process_request=process_request,
+        )
+        sockets = self._server.sockets or []
+        if sockets:
+            self.port = sockets[0].getsockname()[1]
+
+    async def stop(self) -> None:
+        if self._server:
+            self._server.close()
+            await self._server.wait_closed()
+
+    async def _ws_handler(self, ws) -> None:
+        path = ws.request.path if hasattr(ws, "request") else "/"
+        if path == "/ws/screen":
+            self._screen_cast.register(ws)
+            try:
+                async for msg in ws:
+                    if isinstance(msg, str):
+                        self._remote.push(msg.strip())
+            except Exception:
+                pass
+            finally:
+                self._screen_cast.unregister(ws)
+        elif path == "/ws/events":
+            try:
+                async for _ in ws:
+                    pass
+            except Exception:
+                pass
+
+    def _tools_json(self) -> list[dict]:
+        return [
+            {"id": t.id, "name": t.name, "category": t.category}
+            for t in self._registry.all()
+        ]
+
+    def _status_json(self) -> dict:
+        return {
+            "uptime": int(time.time() - self._start_time),
+            "tool_count": len(self._registry.all()),
+        }
+
+    @property
+    def screen_cast(self) -> ScreenCast:
+        return self._screen_cast
