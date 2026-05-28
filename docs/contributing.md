@@ -164,3 +164,16 @@ If you found a bug but don't want to fix it yourself, open a GitHub issue with:
 ```
 
 Use the `bug` label. If the bug is a security issue, do not open a public issue — email the maintainers directly.
+
+---
+
+## Developer tooling: `/port` command
+
+The `/port` slash command in Claude Code guides you through porting a feature from
+ESP32Marauder, Bruce, or Raspyjack into Flint. It enforces architecture constraints,
+TDD gates, and the full four-phase workflow automatically.
+
+**Usage:** Type `/port` in Claude Code, then paste your roadmap row when prompted.
+
+The command lives at `.claude/commands/port.md` in this repository.
+The porting skill lives at `~/.claude/skills/port-to-flint/` (personal, not in repo).
