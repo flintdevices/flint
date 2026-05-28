@@ -14,25 +14,25 @@ if TYPE_CHECKING:
     from PIL import Image
 
 _CATEGORY_ICONS: dict[str, str] = {
-    "WiFi":      "📶",
-    "Bluetooth": "🔵",
-    "IR":        "🔴",
-    "NFC":       "📡",
-    "System":    "⚙️",
-    "Network":   "🌐",
-    "Recon":     "🔍",
-    "BLE":       "📘",
-    "RF":        "📻",
-    "Files":     "📂",
-    "Utils":     "🔧",
-    "Dummy":     "🧪",
+    "WiFi":      "⚡",
+    "Bluetooth": "B",
+    "IR":        "✺",
+    "NFC":       "◎",
+    "System":    "⚙",
+    "Network":   "⌬",
+    "Recon":     "⚲",
+    "BLE":       "L",
+    "RF":        "∿",
+    "Files":     "☰",
+    "Utils":     "⚒",
+    "Dummy":     "⚗",
 }
 
 _TOOL_ICONS: dict[str, str] = {
-    "wifi_scan":    "🔎",
-    "wifi_deauth":  "💥",
-    "web_server":   "🌐",
-    "dummy":        "🧪",
+    "wifi_scan":    "⚲",
+    "wifi_deauth":  "⚡",
+    "web_server":   "⌬",
+    "dummy":        "⚗",
 }
 
 

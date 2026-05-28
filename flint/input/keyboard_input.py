@@ -8,9 +8,6 @@ try:
         pygame.K_LEFT:      "LEFT",
         pygame.K_RIGHT:     "RIGHT",
         pygame.K_RETURN:    "OK",
-        pygame.K_1:         "KEY1",
-        pygame.K_2:         "KEY2",
-        pygame.K_3:         "KEY3",
         pygame.K_BACKSPACE: "BACKSPACE",
         pygame.K_ESCAPE:    "BACK",
     }

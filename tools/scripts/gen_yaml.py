@@ -1,86 +1,444 @@
-"""Offline helper: run `python tools/scripts/gen_yaml.py <binary>` to generate a YAML skeleton."""
+"""
+Advanced CLI help -> YAML generator
+
+Usage:
+    python tools/scripts/gen_yaml.py nmap
+
+Goals:
+- Parse complex help outputs (nmap, ffmpeg, tcpdump, etc.)
+- Detect:
+    - flags
+    - aliases
+    - value placeholders
+    - booleans
+    - enums/ranges
+    - repeatable flags
+    - categories/sections
+    - inline params (-T<0-5>)
+"""
+
 from __future__ import annotations
+
 import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import yaml
 
-_INT_HINTS = re.compile(r"\b(count|num|port|timeout|ttl|hops|size|limit|max|min|retry|time|wait|n)\b", re.I)
+# ---------------------------------------------------------
+# Heuristics
+# ---------------------------------------------------------
 
+INT_HINTS = re.compile(
+    r"\b("
+    r"count|num|port|timeout|ttl|hops|size|limit|max|min|retry|"
+    r"time|wait|rate|parallel|group|tries|mtu|level|intensity"
+    r")\b",
+    re.I,
+)
 
-def parse_help(help_text: str) -> list[dict]:
-    """Extract flag/param info from --help text. Returns list of param dicts."""
-    params = []
-    pattern = re.compile(
-        r"^\s*-\w(?:,\s*--\w[\w-]*)?\s+"
-        r"[<\[]?(\w+)[>\]]?"
-        r"\s+(.*)",
-        re.MULTILINE,
+TIME_HINTS = re.compile(
+    r"\b(time|timeout|delay|rtt|wait)\b",
+    re.I,
+)
+
+FILE_HINTS = re.compile(
+    r"\b(file|filename|path|dirname|output|input)\b",
+    re.I,
+)
+
+# ---------------------------------------------------------
+# Regex patterns
+# ---------------------------------------------------------
+
+SECTION_RE = re.compile(r"^([A-Z][A-Z0-9/\-\s]+):$")
+
+# Matches long-only options: --foo, --foo <val>, --foo=<val>
+LONG_ONLY_RE = re.compile(
+    r"^\s*(--[a-zA-Z0-9][\w\-]*)(?:[= ]([<\[][^>\]]+[>\]]))?(?:\s+(.*))?$"
+)
+
+# Matches short flag line: -x, -x/--long, -x,--long, -x/-y/-z ...
+# Stops the flags group at whitespace; desc picks up the rest (including leading ':')
+SHORT_FLAG_RE = re.compile(
+    r"""
+    ^
+    \s*
+    (?P<flags>
+        -\w                          # mandatory short flag start
+        [^\s,;]*                     # rest of first flag token (e.g. /sT/sA, <inline>)
+        (?:
+            (?:\s*[,/;]\s*|\s+--?)   # alias separator: comma, slash, semicolon, or ' --'
+            [a-zA-Z0-9][\w\-]*
+            (?:[= ]?[<\[][^>\]]*[>\]])?
+        )*
     )
-    seen: set[str] = set()
-    for m in pattern.finditer(help_text):
-        key = m.group(1).lower()
-        desc = m.group(2).strip()
-        if key in seen or key in ("help", "version"):
+    (?P<rest>[:\s].*)?
+    $
+    """,
+    re.VERBOSE,
+)
+
+PLACEHOLDER_RE = re.compile(r"[<\[]([^>\]]+)[>\]]")
+
+# Inline value attached to flag: -T<0-5>  ->  -T <0-5>
+# Only expand when the bracket content looks like a value (not an optional flag cluster like /PA/PU)
+INLINE_VALUE_RE = re.compile(r"(-[a-zA-Z])(<[^>]+>|\[(?![A-Z/]{2})[^\]]+\])")
+
+# Space-separated value name: "-c count  description" (no angle brackets)
+SPACE_VALUE_RE = re.compile(r"^(-\w)\s+([a-z][a-z0-9_]+)\s", re.I)
+
+# Range inside a placeholder or desc: 0-5, 0..5
+RANGE_RE = re.compile(r"(\d+)\s*[-–.]{1,2}\s*(\d+)")
+
+# ---------------------------------------------------------
+# Flag splitting
+# ---------------------------------------------------------
+
+def split_flags(raw: str) -> list[str]:
+    """
+    Split a raw flags string like '-sS/sT/sA' or '-g,--source-port' into
+    individual canonical flags, ensuring each short flag has its '-' prefix.
+    """
+    # Normalise semicolons to commas
+    raw = raw.replace(";", ",")
+    # Remove inline placeholders before splitting
+    raw = re.sub(r"[<\[][^>\]]*[>\]]", "", raw)
+    # Strip trailing colon (nmap uses "-sL: description" format)
+    raw = raw.rstrip(":")
+
+    parts = re.split(r"\s*,\s*|\s*/\s*", raw)
+
+    cleaned: list[str] = []
+    for p in parts:
+        p = p.strip().rstrip(":").rstrip("-")
+        if not p:
             continue
-        seen.add(key)
-        ptype = "int" if _INT_HINTS.search(key) else "string"
-        params.append({
-            "key": key,
-            "label": key.capitalize(),
-            "type": ptype,
-            "default": 1 if ptype == "int" else "",
-            "description": desc,
-        })
+        # Long flags already have '--'
+        if p.startswith("--"):
+            cleaned.append(p)
+            continue
+        # Single '-' prefix — keep only valid flag chars
+        if p.startswith("-"):
+            # Strip any trailing non-flag chars like brackets
+            p = re.sub(r"[\[\(].*", "", p).rstrip()
+            if p and p != "-":
+                cleaned.append(p)
+            continue
+        # Bare token that should be a short flag (came from a / split like sT from -sS/sT)
+        if re.match(r"^[a-zA-Z]\w*$", p):
+            cleaned.append(f"-{p}")
+
+    return cleaned
+
+# ---------------------------------------------------------
+# Type inference
+# ---------------------------------------------------------
+
+def infer_type(flags: list[str], placeholder: str, desc: str) -> str:
+    text = f"{' '.join(flags)} {placeholder} {desc}".lower()
+
+    if FILE_HINTS.search(text):
+        return "file"
+
+    if TIME_HINTS.search(text):
+        return "duration"
+
+    if INT_HINTS.search(text):
+        return "int"
+
+    if any(x in text for x in ["ip", "host", "target", "address", "decoy"]):
+        return "host"
+
+    if any(x in text for x in ["port", "ports", "portnum", "portlist"]):
+        return "port_range"
+
+    if any(x in text for x in ["url", "uri", "proxy"]):
+        return "url"
+
+    return "string"
+
+# ---------------------------------------------------------
+# Parse a single option line -> dict or None
+# ---------------------------------------------------------
+
+def parse_line(
+    line: str,
+    section: str,
+) -> list[dict[str, Any]]:
+    """
+    Returns a list of param dicts extracted from one help line.
+    Most lines produce one entry; multi-flag boolean lines (like -sS/sT/sA)
+    produce one entry per unique flag when there is no placeholder.
+    """
+    line = line.rstrip()
+
+    # ------------------------------------------------------------------
+    # Expand inline value: -T<0-5> -> -T <0-5>
+    # ------------------------------------------------------------------
+    line = INLINE_VALUE_RE.sub(lambda m: f"{m.group(1)} {m.group(2)}", line)
+
+    # ------------------------------------------------------------------
+    # Try long-only first: --foo, --foo <val>
+    # ------------------------------------------------------------------
+    lo = LONG_ONLY_RE.match(line)
+    if lo:
+        flag = lo.group(1)
+        inline_ph = lo.group(2)   # e.g. <val>
+        desc = (lo.group(3) or "").strip()
+
+        placeholders = []
+        if inline_ph:
+            placeholders = PLACEHOLDER_RE.findall(inline_ph)
+        if not placeholders:
+            placeholders = PLACEHOLDER_RE.findall(desc)
+
+        flags = [flag]
+        return _build_params(flags, placeholders, desc, section)
+
+    # ------------------------------------------------------------------
+    # Try short flag line
+    # ------------------------------------------------------------------
+    m = SHORT_FLAG_RE.match(line)
+    if not m:
+        return []
+
+    raw_flags = m.group("flags")
+    rest = (m.group("rest") or "").strip()
+    # Strip leading colon that nmap uses as flag/desc separator
+    desc = re.sub(r"^:\s*", "", rest).strip()
+
+    flags = split_flags(raw_flags)
+    if not flags:
+        return []
+
+    # Placeholders in the raw flags cluster (e.g. -iL <file>)
+    placeholders = PLACEHOLDER_RE.findall(raw_flags)
+
+    # Fallback: space-separated bare name after single short flag: "-c count  desc"
+    if not placeholders and len(flags) == 1:
+        space_m = SPACE_VALUE_RE.match(line.strip())
+        if space_m:
+            placeholders = [space_m.group(2)]
+
+    # Fallback: placeholders at the start of desc (e.g. "-b <FTP relay host>: desc")
+    if not placeholders:
+        ph_in_desc = PLACEHOLDER_RE.findall(desc)
+        if ph_in_desc:
+            placeholders = ph_in_desc
+            # Remove the placeholder(s) from the beginning of desc
+            desc = PLACEHOLDER_RE.sub("", desc, count=len(ph_in_desc)).strip().lstrip(":").strip()
+
+    return _build_params(flags, placeholders, desc, section)
+
+
+def _make_key(placeholder: str, flags: list[str]) -> str:
+    """Derive a stable key from the placeholder, fallback to longest flag."""
+    if placeholder:
+        key = placeholder.lower().replace(" ", "_").replace("-", "_")
+        # Sanitise: keep only word chars and underscores
+        key = re.sub(r"[^\w]", "_", key)
+        key = re.sub(r"_+", "_", key).strip("_")
+        # Keys must not start with a digit
+        if key and key[0].isdigit():
+            preferred = next((f for f in flags if f.startswith("--")), flags[0])
+            flag_key = preferred.lstrip("-").replace("-", "_")
+            return flag_key
+        return key
+    # Prefer long flag
+    preferred = next((f for f in flags if f.startswith("--")), flags[0])
+    return preferred.lstrip("-").replace("-", "_")
+
+
+def _build_params(
+    flags: list[str],
+    placeholders: list[str],
+    desc: str,
+    section: str,
+) -> list[dict[str, Any]]:
+    if not placeholders:
+        # Boolean flags — one entry per unique flag
+        results = []
+        for flag in flags:
+            key = flag.lstrip("-").replace("-", "_")
+            results.append({
+                "key": key,
+                "flags": [flag],
+                "type": "bool",
+                "default": False,
+                "section": section,
+                "description": desc,
+            })
+        return results
+
+    placeholder = placeholders[0]
+    key = _make_key(placeholder, flags)
+
+    ptype = infer_type(flags, placeholder, desc)
+
+    param: dict[str, Any] = {
+        "key": key,
+        "flags": flags,
+        "type": ptype,
+        "section": section,
+        "description": desc,
+    }
+
+    # Range detection — from placeholder or desc
+    range_src = f"{placeholder} {desc}"
+    rm = RANGE_RE.search(range_src)
+    if rm:
+        param["min"] = int(rm.group(1))
+        param["max"] = int(rm.group(2))
+        if ptype not in ("int", "duration"):
+            param["type"] = "int"
+            ptype = "int"
+
+    param["default"] = 0 if ptype == "int" else (False if ptype == "bool" else "")
+
+    return [param]
+
+# ---------------------------------------------------------
+# Parse full help text
+# ---------------------------------------------------------
+
+def parse_help(help_text: str) -> list[dict[str, Any]]:
+    params: list[dict[str, Any]] = []
+    current_section = "General"
+    seen: set[str] = set()
+
+    for line in help_text.splitlines():
+        # Section heading
+        sec = SECTION_RE.match(line)
+        if sec:
+            current_section = sec.group(1).title()
+            continue
+
+        entries = parse_line(line, current_section)
+        for entry in entries:
+            key = entry["key"]
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            params.append(entry)
+
     return params
 
+# ---------------------------------------------------------
+# YAML builder
+# ---------------------------------------------------------
 
-def build_yaml(binary: str, name: str, category: str, params: list[dict]) -> dict:
-    args_order = [p["key"] for p in params]
+def build_yaml(
+    binary: str,
+    name: str,
+    category: str,
+    params: list[dict[str, Any]],
+) -> dict[str, Any]:
+
+    args_order: list[str] = []
+    yaml_params: dict[str, Any] = {}
+
+    for p in params:
+        preferred = next(
+            (f for f in p["flags"] if f.startswith("--")),
+            p["flags"][0],
+        )
+
+        if p["type"] == "bool":
+            args_order.append(preferred)
+        else:
+            args_order.extend([preferred, p["key"]])
+
+        item: dict[str, Any] = {
+            "label": p["key"].replace("_", " ").title(),
+            "type": p["type"],
+            "default": p["default"],
+            "flags": p["flags"],
+            "section": p["section"],
+            "description": p["description"],
+        }
+
+        if "min" in p:
+            item["min"] = p["min"]
+        if "max" in p:
+            item["max"] = p["max"]
+
+        yaml_params[p["key"]] = item
+
     return {
         "name": name,
         "category": category,
         "binary": binary,
         "args_order": args_order,
-        "params": {
-            p["key"]: {
-                "label": p["label"],
-                "type": p["type"],
-                "default": p["default"],
-            }
-            for p in params
-        },
+        "params": yaml_params,
     }
+
+# ---------------------------------------------------------
+# Main
+# ---------------------------------------------------------
+
+def get_help(binary: str) -> str:
+    help_variants = [["--help"], ["-h"], ["help"]]
+
+    for variant in help_variants:
+        try:
+            result = subprocess.run(
+                [binary, *variant],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            output = result.stdout or result.stderr
+            if output:
+                return output
+        except Exception:
+            pass
+
+    raise RuntimeError(f"Unable to get help from {binary}")
 
 
 def main(binary: str) -> None:
     try:
-        result = subprocess.run([binary, "--help"], capture_output=True, text=True, timeout=5)
-        help_text = result.stdout or result.stderr
+        help_text = get_help(binary)
     except FileNotFoundError:
-        print(f"error: binary '{binary}' not found in PATH", file=sys.stderr)
+        print(f"Binary '{binary}' not found")
+        sys.exit(1)
+    except RuntimeError as e:
+        print(str(e))
         sys.exit(1)
 
-    name = binary.capitalize()
     params = parse_help(help_text)
+
     if not params:
-        print("warning: no flags detected in --help output", file=sys.stderr)
+        print("No params detected")
+        sys.exit(1)
 
-    data = build_yaml(binary, name, "Network", params)
+    data = build_yaml(
+        binary=binary,
+        name=binary.capitalize(),
+        category="Network",
+        params=params,
+    )
 
-    out_path = Path(f"tools/net/{binary}.yaml")
+    out_path = Path(f"tools/{binary}.yaml")
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    raw = yaml.dump(data, default_flow_style=False, sort_keys=False)
-    raw = raw.replace("args_order:", "args_order:  # TODO: review order and add flag prefixes")
-    out_path.write_text(raw)
-    print(f"written: {out_path}")
+    yaml_text = yaml.dump(
+        data,
+        sort_keys=False,
+        allow_unicode=True,
+        default_flow_style=False,
+    )
+
+    out_path.write_text(yaml_text)
+    print(f"Generated: {out_path}")
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print("usage: python tools/scripts/gen_yaml.py <binary>")
+        print("usage: python gen_yaml.py <binary>")
         sys.exit(1)
+
     main(sys.argv[1])

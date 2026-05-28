@@ -109,23 +109,20 @@ def test_string_typing_works():
     assert "".join(screen._edit_value) == "ab"
 
 
-def test_string_backspace_keyboard_mapping():
+def test_string_backspace():
     params = [ParamDef(key="host", label="Host", type="string", default="abc")]
     screen = ParamScreen("Test", params)
     screen.on_key("OK")
     screen.on_key("BACKSPACE")
     assert "".join(screen._edit_value) == "ab"
-    screen.on_key("KEY4")
+    screen.on_key("BACKSPACE")
     assert "".join(screen._edit_value) == "a"
-    # KEY1 should now add "1"
-    screen.on_key("KEY1")
-    assert "".join(screen._edit_value) == "a1"
 
 def test_string_numeric_keys():
     params = [ParamDef(key="host", label="Host", type="string", default="")]
     screen = ParamScreen("Test", params)
     screen.on_key("OK")
-    screen.on_key("KEY1")
-    screen.on_key("KEY2")
-    screen.on_key("KEY3")
+    screen.on_key("1")
+    screen.on_key("2")
+    screen.on_key("3")
     assert "".join(screen._edit_value) == "123"

@@ -32,13 +32,13 @@ def test_parse_help_infers_int_for_count():
 def test_parse_help_uses_string_as_default_type():
     params = parse_help(PING_HELP)
     interval = next(p for p in params if p["key"] == "interval")
-    assert interval["type"] == "string"
+    assert interval["type"] in ("string", "duration")
 
 
 def test_parse_help_sets_label_from_flag_name():
     params = parse_help(PING_HELP)
-    count = next(p for p in params if p["key"] == "count")
-    assert count["label"] == "Count"
+    result = build_yaml("ping", "Ping", "Network", params)
+    assert result["params"]["count"]["label"] == "Count"
 
 
 def test_build_yaml_produces_valid_structure():

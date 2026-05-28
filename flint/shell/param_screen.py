@@ -4,6 +4,7 @@ from typing import Any
 from PIL import Image
 from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT, _default_font
 from flint.display.theme import STONE_700
+from flint.shell.scrollbar import draw_scrollbar
 from flint.ui.theme import Theme
 
 
@@ -32,6 +33,7 @@ class ParamScreen:
         self._args_order = args_order or []
         self._binary = binary
         self._index = 0
+        self._scroll_offset = 0
         self._editing = False
         self._edit_cursor: int = 0
         self._edit_value: list[str] = []
@@ -52,8 +54,10 @@ class ParamScreen:
 
         if key == "DOWN":
             self._index = min(self._index + 1, len(self._params))
+            self._follow_selection()
         elif key == "UP":
             self._index = max(self._index - 1, 0)
+            self._follow_selection()
         elif key == "OK":
             if self.at_run_button:
                 return "RUN"
@@ -85,11 +89,11 @@ class ParamScreen:
 
     def _handle_string_edit(self, key: str) -> str | None:
         p = self._params[self._index]
-        CHARS = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_/"
+        CHARS = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_/:?@#%&*()=+[]{}<>,;\"'|\\^~`"
         if key == "OK":
             self.values[p.key] = "".join(self._edit_value)
             self._editing = False
-        elif key in ("KEY1", "KEY4", "BACKSPACE"):
+        elif key == "BACKSPACE":
             if self._edit_cursor > 0:
                 self._edit_value.pop(self._edit_cursor - 1)
                 self._edit_cursor -= 1
@@ -115,6 +119,15 @@ class ParamScreen:
             self._edit_cursor += 1
         return None
 
+    def _follow_selection(self, visible_count: int = 0) -> None:
+        """Keep _scroll_offset so the selected row stays in the viewport."""
+        if visible_count <= 0:
+            return
+        if self._index < self._scroll_offset:
+            self._scroll_offset = self._index
+        elif self._index >= self._scroll_offset + visible_count:
+            self._scroll_offset = self._index - visible_count + 1
+
     def build_argv(self) -> list[str]:
         argv = [self._binary] if self._binary else []
         for token in self._args_order:
@@ -126,64 +139,81 @@ class ParamScreen:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme | None = None) -> None:
         t = theme or Theme()
-        # Area Central layout
-        y = t.status_bar_h + t.padding_y * 2
-        font = _default_font(t.font_size_sm)
 
-        # Labels aligned
+        row_h = t.font_size_sm + t.padding_y + 4
+        content_top = t.status_bar_h + t.padding_y * 2
+        # Reserve bottom row for the RUN button
+        footer_h = t.font_size_sm + 10
+        content_h = DISPLAY_HEIGHT - content_top - footer_h
+        visible_count = max(1, content_h // row_h)
+
+        self._follow_selection(visible_count)
+
+        font = _default_font(t.font_size_sm)
         label_x = t.padding_x
         value_x = 110
+        scrollbar_x = DISPLAY_WIDTH - 4
 
-        for i, p in enumerate(self._params):
-            selected = (i == self._index) and not self.at_run_button
-            
-            # Highlight selected row
+        visible_params = self._params[self._scroll_offset: self._scroll_offset + visible_count]
+        y = content_top
+        for rel_i, p in enumerate(visible_params):
+            abs_i = self._scroll_offset + rel_i
+            selected = (abs_i == self._index) and not self.at_run_button
+
             if selected:
                 draw.rectangle(
                     [0, y - 2, DISPLAY_WIDTH, y + t.font_size_sm + 2],
                     fill=STONE_700,
                 )
 
-            # Label
             label_color = t.accent if selected else t.muted
             draw.text((label_x, y), p.label.upper(), fill=label_color, font=font)
 
-            # Value in brackets
             if selected and self._editing:
                 val_str = "".join(self._edit_value)
                 cursor = self._edit_cursor
-                display = val_str[:cursor] + "_" + val_str[cursor:] # Cursor
+                display = val_str[:cursor] + "_" + val_str[cursor:]
                 draw.text((value_x, y), f"[{display}]", fill=t.accent, font=font)
             else:
                 val_str = str(self.values[p.key])
                 draw.text(
-                    (value_x, y), 
-                    f"[{val_str}]", 
-                    fill=t.fg if selected else t.muted, 
-                    font=font
+                    (value_x, y),
+                    f"[{val_str}]",
+                    fill=t.fg if selected else t.muted,
+                    font=font,
                 )
-            
-            y += t.font_size_sm + t.padding_y + 4
 
-        # Footer Actions [OK] Run
+            y += row_h
+
+        draw_scrollbar(
+            draw,
+            x=scrollbar_x,
+            y_top=content_top,
+            height=content_h,
+            total=len(self._params),
+            visible=visible_count,
+            offset=self._scroll_offset,
+        )
+
+        # Footer: RUN button
         run_color = t.accent if self.at_run_button else t.muted
         run_font = _default_font(t.font_size_sm)
         run_text = "[OK] RUN"
         tw = draw._draw.textlength(run_text, font=run_font)
-        
+
         if self.at_run_button:
-             draw.rectangle(
-                [DISPLAY_WIDTH - tw - t.padding_x - 4, DISPLAY_HEIGHT - t.font_size_sm - 10, 
+            draw.rectangle(
+                [DISPLAY_WIDTH - tw - t.padding_x - 4, DISPLAY_HEIGHT - t.font_size_sm - 10,
                  DISPLAY_WIDTH - t.padding_x + 4, DISPLAY_HEIGHT - 6],
                 outline=t.accent,
-                width=1
+                width=1,
             )
 
         draw.text(
-            (DISPLAY_WIDTH - tw - t.padding_x, DISPLAY_HEIGHT - t.font_size_sm - 8), 
-            run_text, 
-            fill=run_color, 
-            font=run_font
+            (DISPLAY_WIDTH - tw - t.padding_x, DISPLAY_HEIGHT - t.font_size_sm - 8),
+            run_text,
+            fill=run_color,
+            font=run_font,
         )
 
     @property
