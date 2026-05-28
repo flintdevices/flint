@@ -2,7 +2,21 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import pytest
+from unittest.mock import MagicMock
+from PIL import Image
+from flint.display.config import ScaledDraw
 from flint.ui.nav_stack import NavStack
+from flint.ui.tool_screen import ToolScreen
+from flint.ui.theme import Theme
+from flint.core.context import FlintContext
+from flint.hal.factory import get_hal
+
+
+def _make_tool(name="DummyTool"):
+    tool = MagicMock()
+    tool.id = "dummy"
+    tool.name = name
+    return tool
 
 
 class FakeScreen:
@@ -54,3 +68,37 @@ def test_pop_single_item_leaves_empty():
     s.pop()
     assert s.depth() == 0
     assert s.top() is None
+
+
+def test_tool_screen_module_name():
+    tool = _make_tool("WiFi Scan")
+    ctx = FlintContext(hal=get_hal())
+    ts = ToolScreen(tool, ctx)
+    assert ts.module_name == "WiFi Scan"
+
+
+def test_tool_screen_render_calls_tool_render():
+    tool = _make_tool()
+    ctx = FlintContext(hal=get_hal())
+    ts = ToolScreen(tool, ctx)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    ts.render(draw, img, Theme())
+    tool.render.assert_called_once_with(draw, img)
+
+
+def test_tool_screen_on_key_delegates():
+    tool = _make_tool()
+    ctx = FlintContext(hal=get_hal())
+    ts = ToolScreen(tool, ctx)
+    ts.on_key("UP")
+    tool.on_key.assert_called_once_with(ctx, "UP")
+
+
+def test_tool_screen_destroy_calls_deinit():
+    tool = _make_tool()
+    ctx = FlintContext(hal=get_hal())
+    ts = ToolScreen(tool, ctx)
+    ts.destroy()
+    tool.deinit.assert_called_once_with(ctx)
+    assert ctx.tool_id == ""
