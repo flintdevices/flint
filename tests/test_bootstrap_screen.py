@@ -1,0 +1,161 @@
+from __future__ import annotations
+
+from PIL import Image
+
+from flint.core.dependency import Dependency
+from flint.display.config import ScaledDraw
+from flint.ui.screens.bootstrap_screen import BOOTSTRAP_DURATION, BootstrapScreen
+
+
+def _dep(name: str, required: bool = True) -> Dependency:
+    return Dependency(name=name, required=required)
+
+
+def _screen(**kwargs) -> BootstrapScreen:
+    return BootstrapScreen(
+        missing_required=kwargs.get("missing_required", []),
+        missing_optional=kwargs.get("missing_optional", []),
+    )
+
+
+def _render(screen: BootstrapScreen) -> None:
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    screen.render(draw, img)
+
+
+# ------------------------------------------------------------------
+# Initial state
+# ------------------------------------------------------------------
+
+def test_initial_state_not_done():
+    s = _screen()
+    assert not s.done
+    assert not s.aborted
+
+
+def test_splash_no_deps_advances_after_duration():
+    s = _screen()
+    s.tick(BOOTSTRAP_DURATION)
+    assert s.done
+    assert not s.aborted
+
+
+def test_splash_timer_partial_tick_not_done():
+    s = _screen()
+    s.tick(BOOTSTRAP_DURATION - 0.1)
+    assert not s.done
+
+
+# ------------------------------------------------------------------
+# State transitions
+# ------------------------------------------------------------------
+
+def test_splash_to_error_when_required_missing():
+    s = _screen(missing_required=[_dep("nmap")])
+    s.tick(BOOTSTRAP_DURATION)
+    assert not s.done
+    assert not s.aborted
+
+
+def test_splash_to_warn_when_only_optional_missing():
+    s = _screen(missing_optional=[_dep("aircrack-ng", required=False)])
+    s.tick(BOOTSTRAP_DURATION)
+    assert not s.done
+    assert not s.aborted
+
+
+def test_error_ok_continues_to_done_no_optional():
+    s = _screen(missing_required=[_dep("nmap")])
+    s.tick(BOOTSTRAP_DURATION)
+    s.on_key("OK")
+    assert s.done
+
+
+def test_error_ok_transitions_to_warn_when_optional_present():
+    s = _screen(missing_required=[_dep("nmap")], missing_optional=[_dep("hcxtools", False)])
+    s.tick(BOOTSTRAP_DURATION)
+    s.on_key("OK")
+    assert not s.done
+
+
+def test_warn_ok_sets_done():
+    s = _screen(missing_optional=[_dep("aircrack-ng", False)])
+    s.tick(BOOTSTRAP_DURATION)
+    s.on_key("OK")
+    assert s.done
+
+
+def test_back_sets_aborted_in_error():
+    s = _screen(missing_required=[_dep("nmap")])
+    s.tick(BOOTSTRAP_DURATION)
+    s.on_key("BACK")
+    assert s.aborted
+    assert not s.done
+
+
+def test_back_sets_aborted_in_warn():
+    s = _screen(missing_optional=[_dep("aircrack-ng", False)])
+    s.tick(BOOTSTRAP_DURATION)
+    s.on_key("BACK")
+    assert s.aborted
+
+
+def test_splash_ignores_keys():
+    s = _screen(missing_required=[_dep("nmap")])
+    s.on_key("OK")
+    s.on_key("BACK")
+    assert not s.done
+    assert not s.aborted
+
+
+# ------------------------------------------------------------------
+# Scroll
+# ------------------------------------------------------------------
+
+def test_scroll_down_up():
+    deps = [_dep(f"tool{i}") for i in range(20)]
+    s = _screen(missing_required=deps)
+    s.tick(BOOTSTRAP_DURATION)
+    assert s._scroll == 0
+    s.on_key("DOWN")
+    assert s._scroll == 1
+    s.on_key("UP")
+    assert s._scroll == 0
+
+
+def test_scroll_clamps_at_zero():
+    s = _screen(missing_required=[_dep("nmap")])
+    s.tick(BOOTSTRAP_DURATION)
+    s.on_key("UP")
+    assert s._scroll == 0
+
+
+# ------------------------------------------------------------------
+# Render smoke tests
+# ------------------------------------------------------------------
+
+def test_render_splash_no_crash():
+    s = _screen()
+    _render(s)
+
+
+def test_render_error_no_crash():
+    s = _screen(missing_required=[_dep("nmap"), _dep("masscan")])
+    s.tick(BOOTSTRAP_DURATION)
+    _render(s)
+
+
+def test_render_warn_no_crash():
+    s = _screen(missing_optional=[_dep("aircrack-ng", False)])
+    s.tick(BOOTSTRAP_DURATION)
+    _render(s)
+
+
+def test_render_after_scroll_no_crash():
+    deps = [_dep(f"tool{i}") for i in range(20)]
+    s = _screen(missing_required=deps)
+    s.tick(BOOTSTRAP_DURATION)
+    for _ in range(5):
+        s.on_key("DOWN")
+    _render(s)
