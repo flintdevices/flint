@@ -5,14 +5,14 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
+    VOID, BG_SECONDARY,
     CYAN_500, ERROR, SUCCESS, WARNING, INFO, TEXT_PRIMARY, TEXT_MUTED,
     TEXT_SIZE,
 )
-from flint.shell.param_screen import ParamScreen, ParamDef
+from flint.ui.screens.param_screen import ParamScreen, ParamDef
+from flint.ui.key_hints import render_key_hints
 
 _HEADER_H = 18
-_FOOTER_H = 14
 
 _WARN_LINES = [
     "LEGAL WARNING",
@@ -21,8 +21,6 @@ _WARN_LINES = [
     "Wi-Fi service for all nearby",
     "clients. Unauthorized use is",
     "illegal in most jurisdictions.",
-    "",
-    "[OK] I understand  [BACK] exit",
 ]
 
 
@@ -163,14 +161,6 @@ class WifiDeauth:
         draw.rectangle([0, 0, img.width, _HEADER_H], fill=BG_SECONDARY)
         draw.text((4, 3), title, fill=CYAN_500, font=font)
 
-    def _render_footer(self, draw: ScaledDraw, img: Image.Image, hint: str) -> None:
-        font = _default_font(TEXT_SIZE["xs"])
-        draw.line(
-            [(0, img.height - _FOOTER_H), (img.width, img.height - _FOOTER_H)],
-            fill=STONE_700, width=1,
-        )
-        draw.text((4, img.height - _FOOTER_H + 2), hint, fill=TEXT_MUTED, font=font)
-
     def _render_warn(self, draw: ScaledDraw, img: Image.Image) -> None:
         font_sm = _default_font(TEXT_SIZE["xs"])
         self._render_header(draw, img, "DEAUTH")
@@ -179,9 +169,10 @@ class WifiDeauth:
             if not line:
                 y += 8
                 continue
-            color = WARNING if i == 0 else (TEXT_MUTED if "[OK]" in line else TEXT_PRIMARY)
+            color = WARNING if i == 0 else TEXT_PRIMARY
             draw.text((4, y), line, fill=color, font=font_sm)
             y += 13
+        render_key_hints(draw, img, [("OK", "I understand"), ("BACK", "Exit")])
 
     def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
         self._render_header(draw, img, "DEAUTH")
@@ -217,5 +208,5 @@ class WifiDeauth:
         if self._error:
             draw.text((4, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font_sm)
 
-        hint = "[OK] stop" if self._running else "[OK] back"
-        self._render_footer(draw, img, hint)
+        hint = [("OK", "Stop")] if self._running else [("OK", "Back")]
+        render_key_hints(draw, img, hint)

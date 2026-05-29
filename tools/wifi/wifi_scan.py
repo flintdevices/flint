@@ -1,8 +1,9 @@
 import threading
 from PIL import Image
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw, _default_font, DISPLAY_WIDTH
+from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import THEME, SUCCESS, WARNING, ERROR, TEXT_MUTED
+from flint.ui.key_hints import render_key_hints
 
 
 @flint_tool
@@ -54,11 +55,11 @@ class WifiScan:
 
         if not self._aps:
             draw.text((t.padding_x, y_start), "NO NETWORKS FOUND.", fill=TEXT_MUTED, font=font_base)
-            draw.text((t.padding_x, y_start + 20), "PRESS [OK] TO RESCAN", fill=t.accent, font=font_base)
+            render_key_hints(draw, img, [("OK", "Rescan")])
             return
 
         draw.text((t.padding_x, y_start), f"FOUND {len(self._aps)} NETWORKS:", fill=SUCCESS, font=font_base)
-        
+
         y = y_start + 18
         for i, ap in enumerate(self._aps[:7]):
             ssid = ap.get("ssid", "?")[:16]
@@ -67,15 +68,7 @@ class WifiScan:
             draw.text((t.padding_x, y), f"{ssid:<16} {rssi:>4}dBm {sec}", fill=t.fg, font=font_mono)
             y += t.font_size_xs + 4
 
-        # Footer Actions
-        back_text = "[OK] RESCAN"
-        tw = draw._draw.textlength(back_text, font=font_mono)
-        draw.text(
-            (DISPLAY_WIDTH - tw - t.padding_x, img.height - t.font_size_xs - 6), 
-            back_text, 
-            fill=t.accent, 
-            font=font_mono
-        )
+        render_key_hints(draw, img, [("OK", "Rescan")])
 
     def on_key(self, ctx, key: str) -> None:
         if key == "OK" and not self._scanning:

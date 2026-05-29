@@ -1,0 +1,66 @@
+from __future__ import annotations
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from flint.display.config import _default_font
+from flint.display.theme import CYAN_500, STONE_600, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE
+
+if TYPE_CHECKING:
+    from PIL import Image
+    from flint.display.config import ScaledDraw
+
+
+@dataclass
+class SelectField:
+    """Cycle through a list of choices with LEFT/RIGHT.
+
+    Renders as: LABEL  ◄ value ►
+    """
+    label: str
+    choices: list[str] = field(default_factory=list)
+    value: str = ""
+
+    def __post_init__(self) -> None:
+        if self.choices and not self.value:
+            self.value = self.choices[0]
+
+    def on_key(self, key: str) -> bool:
+        """Returns True if the widget consumed the key."""
+        if not self.choices:
+            return False
+        if key == "RIGHT":
+            idx = self.choices.index(self.value) if self.value in self.choices else 0
+            self.value = self.choices[(idx + 1) % len(self.choices)]
+            return True
+        if key == "LEFT":
+            idx = self.choices.index(self.value) if self.value in self.choices else 0
+            self.value = self.choices[(idx - 1) % len(self.choices)]
+            return True
+        return False
+
+    def render(
+        self,
+        draw: "ScaledDraw",
+        img: "Image.Image",
+        rect: tuple[int, int, int, int],
+        focused: bool = False,
+    ) -> None:
+        x, y, w, h = rect
+        label_font = _default_font(TEXT_SIZE["xs"])
+        value_font = _default_font(TEXT_SIZE["sm"])
+
+        label_w = 80
+        field_x = x + label_w
+
+        label_color = CYAN_500 if focused else TEXT_MUTED
+        draw.text((x, y + 2), self.label.upper(), fill=label_color, font=label_font)
+
+        border_color = CYAN_500 if focused else STONE_600
+        draw.rectangle(
+            [field_x, y, x + w - 1, y + h - 1],
+            fill=None, outline=border_color, width=1,
+        )
+
+        value_color = TEXT_PRIMARY if focused else TEXT_MUTED
+        display = f"< {self.value} >" if focused and len(self.choices) > 1 else self.value
+        draw.text((field_x + 4, y + 2), display, fill=value_color, font=value_font)

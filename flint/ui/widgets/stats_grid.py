@@ -2,7 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from flint.shell.widgets.stat_card import StatCard
+from flint.ui.widgets.stat_card import StatCard
 
 if TYPE_CHECKING:
     from PIL import Image

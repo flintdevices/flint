@@ -68,13 +68,31 @@ python tools/scripts/gen_yaml.py ping
 
 | Layer | Module | Responsibility |
 |-------|--------|----------------|
-| Display | `flint/display/` | PIL Image → framebuffer or pygame |
+| Display | `flint/display/` | PIL Image → framebuffer or pygame; color/font tokens only |
 | Input | `flint/input/` | evdev TCA8418, pygame keyboard, WebSocket |
-| Shell | `flint/shell/` | menu↔tool state machine |
-| HAL | `flint/hal/` | Wi-Fi, BT, IR, storage, system |
+| UI | `flint/ui/` | widget library, screens, focus management, key hints |
+| Shell | `flint/shell/` | menu↔tool state machine (no UI components) |
+| HAL | `flint/hal/` | Wi-Fi, BT, IR, storage, system, device capabilities |
 | Core | `flint/core/` | tool contract, registry, context |
 | Web | `flint/web/` | asyncio HTTP + WebSocket server |
 | Tools | `tools/` | one class per tool, discovered by registry |
+
+## UI components
+
+Tools have access to a ready-made widget library under `flint/ui/`:
+
+| Component | Import | Description |
+|-----------|--------|-------------|
+| `render_key_hints` | `flint.ui.key_hints` | Consistent footer hint bar |
+| `FocusRing` | `flint.ui.focus` | Focus state for multi-element forms |
+| `Button` | `flint.ui.widgets` | Focusable activatable element |
+| `TextInput` | `flint.ui.widgets` | Labeled text field, keyboard-adaptive |
+| `SelectField` | `flint.ui.widgets` | LEFT/RIGHT enum picker |
+| `Modal` | `flint.ui.widgets` | Confirmation overlay |
+| `ParamScreen` | `flint.ui.screens` | Form with multiple fields and RUN button |
+| `OutputScreen` | `flint.ui.screens` | Scrollable subprocess output |
+
+Device capabilities (keyboard presence, screen size) are available via `ctx.capabilities`.
 
 ## Adding tools
 

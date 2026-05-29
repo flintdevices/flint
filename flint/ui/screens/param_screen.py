@@ -4,8 +4,8 @@ from typing import Any
 from PIL import Image
 from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT, _default_font
 from flint.display.theme import STONE_700
-from flint.shell.scrollbar import draw_scrollbar
-from flint.shell.string_editor import StringEditor
+from flint.ui.widgets.scrollbar import draw_scrollbar
+from flint.ui.widgets.string_editor import StringEditor
 from flint.ui.theme import Theme
 
 

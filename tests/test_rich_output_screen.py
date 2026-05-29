@@ -1,7 +1,7 @@
 from PIL import Image
 from flint.display.config import ScaledDraw
-from flint.shell.rich_output_screen import RichOutputScreen, WidgetLayout
-from flint.shell.widgets.stat_card import StatCard
+from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
+from flint.ui.widgets.stat_card import StatCard
 from flint.display.theme import TEXT_PRIMARY
 
 

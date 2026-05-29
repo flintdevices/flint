@@ -1,8 +1,8 @@
-from flint.shell.widgets.widget import Widget
-from flint.shell.widgets.stat_card import StatCard
-from flint.shell.widgets.sparkline import Sparkline
-from flint.shell.widgets.line_chart import LineChart
-from flint.shell.widgets.stats_grid import StatsGrid
+from flint.ui.widgets.widget import Widget
+from flint.ui.widgets.stat_card import StatCard
+from flint.ui.widgets.sparkline import Sparkline
+from flint.ui.widgets.line_chart import LineChart
+from flint.ui.widgets.stats_grid import StatsGrid
 from flint.display.config import ScaledDraw
 from flint.display.theme import SUCCESS, WARNING, ERROR, TEXT_PRIMARY
 from PIL import Image
