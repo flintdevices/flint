@@ -1,16 +1,135 @@
+from __future__ import annotations
+
+import re
+from typing import Callable
+
+from flint.core.errors import FlintHWUnavailableError
+
+ExecFn = Callable[[list[str]], tuple[int, str]]
+
+
 class RealWifiHAL:
+    def __init__(self, exec_fn: ExecFn) -> None:
+        self._exec = exec_fn
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    def _detect_interface(self) -> str:
+        code, out = self._exec(["iw", "dev"])
+        if code != 0:
+            raise FlintHWUnavailableError("iw dev failed — no wireless subsystem?")
+        for line in out.splitlines():
+            m = re.match(r"\s+Interface\s+(\S+)", line)
+            if m:
+                return m.group(1)
+        raise FlintHWUnavailableError("No wireless interface found via iw dev")
+
+    def _airmon_available(self) -> bool:
+        code, _ = self._exec(["which", "airmon-ng"])
+        return code == 0
+
+    # ------------------------------------------------------------------
+    # scan
+    # ------------------------------------------------------------------
+
     def scan(self) -> list[dict]:
-        # TODO: implement with scapy / iw
-        return []
+        iface = self._detect_interface()
+        code, out = self._exec(["iw", "dev", iface, "scan"])
+        if code != 0 and not out.strip():
+            return []
+        return _parse_iw_scan(out)
+
+    # ------------------------------------------------------------------
+    # connect / disconnect
+    # ------------------------------------------------------------------
 
     def connect(self, ssid: str, password: str) -> None:
-        pass
+        _, net_id_raw = self._exec(["wpa_cli", "add_network"])
+        net_id = net_id_raw.strip()
+        self._exec(["wpa_cli", "set_network", net_id, "ssid", f'"{ssid}"'])
+        self._exec(["wpa_cli", "set_network", net_id, "psk", f'"{password}"'])
+        self._exec(["wpa_cli", "enable_network", net_id])
+        self._exec(["wpa_cli", "select_network", net_id])
 
     def disconnect(self) -> None:
-        pass
+        self._exec(["wpa_cli", "disconnect"])
+
+    # ------------------------------------------------------------------
+    # monitor mode
+    # ------------------------------------------------------------------
 
     def monitor_mode(self, interface: str) -> None:
-        pass
+        if self._airmon_available():
+            self._exec(["airmon-ng", "start", interface])
+        else:
+            self._exec(["ip", "link", "set", interface, "down"])
+            self._exec(["iw", "dev", interface, "set", "type", "monitor"])
+            self._exec(["ip", "link", "set", interface, "up"])
 
     def disable_monitor_mode(self, interface: str) -> None:
-        pass
+        if self._airmon_available():
+            self._exec(["airmon-ng", "stop", interface])
+        else:
+            self._exec(["ip", "link", "set", interface, "down"])
+            self._exec(["iw", "dev", interface, "set", "type", "managed"])
+            self._exec(["ip", "link", "set", interface, "up"])
+
+
+# ---------------------------------------------------------------------------
+# Parser for `iw dev <iface> scan` output
+# ---------------------------------------------------------------------------
+
+def _parse_iw_scan(output: str) -> list[dict]:
+    aps: list[dict] = []
+    current: dict | None = None
+
+    for line in output.splitlines():
+        bss_m = re.match(r"^BSS\s+([0-9a-f:]{17})", line, re.IGNORECASE)
+        if bss_m:
+            if current is not None:
+                aps.append(_finalise(current))
+            current = {
+                "bssid": bss_m.group(1).lower(),
+                "ssid": "",
+                "rssi": 0,
+                "channel": 0,
+                "security": "OPEN",
+            }
+            continue
+
+        if current is None:
+            continue
+
+        ssid_m = re.match(r"^\s+SSID:\s*(.*)", line)
+        if ssid_m:
+            current["ssid"] = ssid_m.group(1).strip()
+            continue
+
+        sig_m = re.match(r"^\s+signal:\s*([-\d.]+)\s*dBm", line)
+        if sig_m:
+            current["rssi"] = int(float(sig_m.group(1)))
+            continue
+
+        ch_m = re.match(r"^\s+DS Parameter set: channel\s+(\d+)", line)
+        if ch_m:
+            current["channel"] = int(ch_m.group(1))
+            continue
+
+        if re.match(r"^\s+RSN:", line):
+            current["security"] = "WPA2"
+            continue
+
+        if re.match(r"^\s+WPA:", line) and current["security"] != "WPA2":
+            current["security"] = "WPA"
+            continue
+
+    if current is not None:
+        aps.append(_finalise(current))
+
+    return aps
+
+
+def _finalise(ap: dict) -> dict:
+    return ap

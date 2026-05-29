@@ -50,11 +50,11 @@ def get_hal() -> FlintHAL:
 
     class RealHAL(FlintHAL):
         def __init__(self):
-            self._wifi    = RealWifiHAL()
+            self._sys     = MockSysHAL()
+            self._wifi    = RealWifiHAL(exec_fn=self._sys.exec)
             self._bt      = MockBtHAL()
             self._ir      = MockIrHAL()
             self._storage = MockStorageHAL()
-            self._sys     = MockSysHAL()
             self._hid     = RealHidHAL()
 
         def wifi_scan(self):                             return self._wifi.scan()
