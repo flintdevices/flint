@@ -33,7 +33,6 @@ from flint.display.theme import (
     STONE_800,
     CYAN_500,
     TEXT_MUTED,
-    TEXT_ACCENT,
     TEXT_SIZE,
 )
 

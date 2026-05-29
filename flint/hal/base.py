@@ -51,6 +51,12 @@ class FlintHAL(ABC):
     @abstractmethod
     def storage_delete(self, ctx: "FlintContext | None", tool_id: str, key: str) -> None: ...
 
+    # HID
+    @abstractmethod
+    def hid_inject(self, script: str, layout: str = "us") -> None:
+        """Inject keystrokes via USB HID gadget. script uses Ducky Script syntax."""
+        ...
+
     # System
     @abstractmethod
     def sys_exec(self, argv: list[str]) -> tuple[int, str]:

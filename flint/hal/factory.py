@@ -9,11 +9,13 @@ class MockHAL(FlintHAL):
         from flint.hal.mock.ir import MockIrHAL
         from flint.hal.mock.storage import MockStorageHAL
         from flint.hal.mock.sys_ import MockSysHAL
+        from flint.hal.mock.hid import MockHidHAL
         self._wifi    = MockWifiHAL()
         self._bt      = MockBtHAL()
         self._ir      = MockIrHAL()
         self._storage = MockStorageHAL()
         self._sys     = MockSysHAL()
+        self._hid     = MockHidHAL()
 
     def wifi_scan(self):                             return self._wifi.scan()
     def wifi_connect(self, ssid, password):          return self._wifi.connect(ssid, password)
@@ -28,10 +30,11 @@ class MockHAL(FlintHAL):
     def storage_get(self, ctx, tool_id, key):        return self._storage.get(ctx, tool_id, key)
     def storage_set(self, ctx, tool_id, key, value): return self._storage.set(ctx, tool_id, key, value)
     def storage_delete(self, ctx, tool_id, key):     return self._storage.delete(ctx, tool_id, key)
-    def sys_exec(self, argv):                        return self._sys.exec(argv)
-    def sys_memory_mb(self):                         return self._sys.memory_mb()
-    def sys_cpu_percent(self):                       return self._sys.cpu_percent()
-    def sys_net_interfaces(self):                    return self._sys.net_interfaces()
+    def hid_inject(self, script, layout="us"):           return self._hid.inject(script, layout)
+    def sys_exec(self, argv):                            return self._sys.exec(argv)
+    def sys_memory_mb(self):                             return self._sys.memory_mb()
+    def sys_cpu_percent(self):                           return self._sys.cpu_percent()
+    def sys_net_interfaces(self):                        return self._sys.net_interfaces()
 
 
 def get_hal() -> FlintHAL:
@@ -39,6 +42,7 @@ def get_hal() -> FlintHAL:
     if use_mock:
         return MockHAL()
     from flint.hal.real.wifi import RealWifiHAL
+    from flint.hal.real.hid import RealHidHAL
     from flint.hal.mock.bt import MockBtHAL
     from flint.hal.mock.ir import MockIrHAL
     from flint.hal.mock.storage import MockStorageHAL
@@ -51,6 +55,7 @@ def get_hal() -> FlintHAL:
             self._ir      = MockIrHAL()
             self._storage = MockStorageHAL()
             self._sys     = MockSysHAL()
+            self._hid     = RealHidHAL()
 
         def wifi_scan(self):                             return self._wifi.scan()
         def wifi_connect(self, ssid, password):          return self._wifi.connect(ssid, password)
@@ -65,6 +70,7 @@ def get_hal() -> FlintHAL:
         def storage_get(self, ctx, tool_id, key):        return self._storage.get(ctx, tool_id, key)
         def storage_set(self, ctx, tool_id, key, value): return self._storage.set(ctx, tool_id, key, value)
         def storage_delete(self, ctx, tool_id, key):     return self._storage.delete(ctx, tool_id, key)
+        def hid_inject(self, script, layout="us"):       return self._hid.inject(script, layout)
         def sys_exec(self, argv):                        return self._sys.exec(argv)
         def sys_memory_mb(self):                         return self._sys.memory_mb()
         def sys_cpu_percent(self):                       return self._sys.cpu_percent()
