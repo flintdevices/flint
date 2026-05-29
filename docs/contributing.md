@@ -27,16 +27,27 @@ If no issue exists for the feature yet, open one first (see [Reporting a bug](#r
 
 ---
 
+## Branch model
+
+| Branch    | Purpose                                  |
+|-----------|------------------------------------------|
+| `main`    | Stable releases only — never push directly |
+| `develop` | Integration branch — all PRs target here  |
+| `feat/*`  | Feature branches cut from `develop`       |
+| `fix/*`   | Bug-fix branches cut from `develop`       |
+
 ## Contributor workflow
 
 1. Fork and clone
 2. `make setup` — create venv, install deps, verify pygame
 3. `make test` — all tests must be green before you start
 4. Claim the GitHub issue (comment "I'll work on this")
-5. Create a branch: `git checkout -b feat/my-feature`
+5. Create a branch from `develop`: `git checkout -b feat/my-feature origin/develop`
 6. Implement with TDD: write the test first, then the code
 7. `make test && make lint` — both must pass
-8. Open a PR referencing the issue (`Closes #123`)
+8. Open a PR **targeting `develop`** and referencing the issue (`Closes #123`)
+
+> `main` is protected. PRs that target `main` directly will be redirected to `develop`.
 
 ### Running the emulator
 
@@ -167,6 +178,21 @@ Use the `bug` label. If the bug is a security issue, do not open a public issue 
 
 ---
 
+## CI / Continuous Integration
+
+Every push to `main` and `develop`, and every PR targeting those branches,
+runs the CI pipeline automatically on GitHub Actions:
+
+| Job    | Command                          | Must pass |
+|--------|----------------------------------|-----------|
+| `lint` | `ruff check .` + `mypy flint/ tools/` | Yes |
+| `test` | `pytest tests/ -v`               | Yes       |
+
+CI runs with `FLINT_MOCK_HAL=1` and a headless SDL driver — no hardware
+or display required. A red CI means the PR will not be merged.
+
+---
+
 ## Releasing a new version
 
 See [releasing.md](releasing.md) for the full release workflow.
@@ -174,11 +200,15 @@ See [releasing.md](releasing.md) for the full release workflow.
 **TL;DR:**
 
 ```bash
+# on develop, after all features are merged
 make release VERSION=1.2.3
+git push origin develop
+# open a PR from develop → main, merge, then:
 git push origin main v1.2.3
 ```
 
-GitHub Actions builds and publishes the `.deb` automatically.
+GitHub Actions builds and publishes the `.deb` automatically when a `v*.*.*`
+tag is pushed to `main`.
 
 ---
 
