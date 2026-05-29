@@ -18,13 +18,75 @@ make deploy HOST=pi@<ip>  # rsync + restart
 
 | Layer    | Module               | Responsibility |
 |----------|---------------------|----------------|
-| Display  | `flint/display/`    | PIL Image → framebuffer or pygame |
+| Display  | `flint/display/`    | PIL Image → framebuffer or pygame; color/font/spacing tokens only |
 | Input    | `flint/input/`      | evdev TCA8418, pygame keyboard, WebSocket |
-| Shell    | `flint/shell/`      | menu↔tool state machine |
-| HAL      | `flint/hal/`        | Wi-Fi, BT, IR, storage, system |
+| Shell    | `flint/shell/`      | menu↔tool state machine (no UI components) |
+| UI       | `flint/ui/`         | navigation, screens, widget library, focus management |
+| HAL      | `flint/hal/`        | Wi-Fi, BT, IR, storage, system, device capabilities |
 | Core     | `flint/core/`       | tool contract, registry, context |
 | Web      | `flint/web/`        | asyncio HTTP + WebSocket server |
 | Tools    | `tools/`            | one class per tool, discovered by registry |
+
+## UI layer (`flint/ui/`)
+
+### Widget library — `flint/ui/widgets/`
+
+| Widget | Description |
+|--------|-------------|
+| `StatCard` | Label + value card |
+| `StatsGrid` | 2×2 grid of StatCards |
+| `Sparkline` | Minimal line mini-chart |
+| `LineChart` | Full line chart with axes |
+| `ScrollableTable` | Tabular data with scroll |
+| `StringEditor` | In-place string editor (directional or keyboard) |
+| `Button` | Focusable activatable element |
+| `TextInput` | Labeled text field, adapts to keyboard availability |
+| `SelectField` | LEFT/RIGHT enum picker |
+| `Modal` | Confirmation overlay (title + message + YES/NO) |
+
+All widgets follow the `Widget` protocol: `render(draw, img, rect)`.
+
+### Screens — `flint/ui/screens/`
+
+| Screen | Description |
+|--------|-------------|
+| `ParamScreen` | Form with multiple `ParamDef` fields and a RUN button |
+| `OutputScreen` | Scrollable text output from a subprocess |
+| `RichOutputScreen` | Multi-page widget layout for structured output |
+
+### Focus management — `flint/ui/focus.py`
+
+`FocusRing` tracks which item has focus in a multi-element form:
+```python
+ring = FocusRing(count=3)
+# in on_key:
+if ring.wrap(key):      # UP/DOWN consumed by ring
+    return
+ring.is_focused(0)      # True if item 0 has focus
+```
+
+### Drawing primitives — `flint/ui/primitives.py`
+
+`draw_button`, `draw_badge`, `draw_card`, `draw_alert` — semantic UI components.
+**Not in `flint/display/theme.py`** which holds only tokens (colors, `SPACE`, `TEXT_SIZE`) and font loading.
+
+### Key hints — `flint/ui/key_hints.py`
+
+```python
+render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Cancel")], has_keyboard=False)
+```
+Renders a consistent footer bar. Reserve `HINT_H = 13` px at the bottom of the content area.
+
+## Device capabilities
+
+```python
+ctx.capabilities.has_keyboard   # True on Cardputer / emulator; False on flipperone
+ctx.capabilities.display_width  # 320
+ctx.capabilities.display_height # 170
+```
+
+Provided by `ctx.hal.capabilities()` → `DeviceCapabilities` (frozen dataclass in `flint/hal/capabilities.py`).
+Widgets that need to adapt (e.g., `TextInput`) accept `has_keyboard: bool` as a render/on_key argument.
 
 ## Tool contract (minimal)
 

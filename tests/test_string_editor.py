@@ -1,5 +1,5 @@
 """Tests for the reusable StringEditor component."""
-from flint.shell.string_editor import StringEditor
+from flint.ui.widgets.string_editor import StringEditor
 
 
 def test_initial_value_is_set():

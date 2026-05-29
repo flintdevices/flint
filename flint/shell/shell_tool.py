@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 
 import yaml
 
-from flint.shell.param_screen import ParamScreen, ParamDef
-from flint.shell.output_screen import OutputScreen
+from flint.ui.screens.param_screen import ParamScreen, ParamDef
+from flint.ui.screens.output_screen import OutputScreen
 
 if TYPE_CHECKING:
     from PIL import Image

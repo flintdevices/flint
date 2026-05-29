@@ -1,0 +1,13 @@
+from __future__ import annotations
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class DeviceCapabilities:
+    """Static description of what the current device can do.
+
+    Obtained via ctx.capabilities or ctx.hal.capabilities().
+    """
+    has_keyboard: bool
+    display_width: int
+    display_height: int

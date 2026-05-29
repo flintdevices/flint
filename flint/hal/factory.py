@@ -1,5 +1,7 @@
 import os
 from flint.hal.base import FlintHAL
+from flint.hal.capabilities import DeviceCapabilities
+from flint.config import FLINT_TARGET, TARGET_FLIPPERONE, DISPLAY_WIDTH, DISPLAY_HEIGHT
 
 
 class MockHAL(FlintHAL):
@@ -35,6 +37,12 @@ class MockHAL(FlintHAL):
     def sys_memory_mb(self):                             return self._sys.memory_mb()
     def sys_cpu_percent(self):                           return self._sys.cpu_percent()
     def sys_net_interfaces(self):                        return self._sys.net_interfaces()
+    def capabilities(self) -> DeviceCapabilities:
+        return DeviceCapabilities(
+            has_keyboard=(FLINT_TARGET != TARGET_FLIPPERONE),
+            display_width=DISPLAY_WIDTH,
+            display_height=DISPLAY_HEIGHT,
+        )
 
 
 def get_hal() -> FlintHAL:
@@ -75,5 +83,11 @@ def get_hal() -> FlintHAL:
         def sys_memory_mb(self):                         return self._sys.memory_mb()
         def sys_cpu_percent(self):                       return self._sys.cpu_percent()
         def sys_net_interfaces(self):                    return self._sys.net_interfaces()
+        def capabilities(self) -> DeviceCapabilities:
+            return DeviceCapabilities(
+                has_keyboard=(FLINT_TARGET != TARGET_FLIPPERONE),
+                display_width=DISPLAY_WIDTH,
+                display_height=DISPLAY_HEIGHT,
+            )
 
     return RealHAL()

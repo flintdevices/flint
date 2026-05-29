@@ -4,12 +4,12 @@ import threading
 from typing import TYPE_CHECKING
 
 from flint.shell.shell_tool import ShellTool
-from flint.shell.output_screen import OutputScreen
-from flint.shell.rich_output_screen import RichOutputScreen, WidgetLayout
-from flint.shell.widgets.stats_grid import StatsGrid
-from flint.shell.widgets.stat_card import StatCard
-from flint.shell.widgets.sparkline import Sparkline
-from flint.shell.widgets.line_chart import LineChart
+from flint.ui.screens.output_screen import OutputScreen
+from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
+from flint.ui.widgets.stats_grid import StatsGrid
+from flint.ui.widgets.stat_card import StatCard
+from flint.ui.widgets.sparkline import Sparkline
+from flint.ui.widgets.line_chart import LineChart
 from flint.display.theme import TEXT_PRIMARY, WARNING, ERROR, SUCCESS
 from flint.core.tool import flint_tool
 from tools.net.ping_parser import PingParser, PingStats

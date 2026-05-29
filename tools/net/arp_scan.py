@@ -3,11 +3,11 @@ import subprocess
 import threading
 
 from flint.shell.shell_tool import ShellTool
-from flint.shell.output_screen import OutputScreen
-from flint.shell.rich_output_screen import RichOutputScreen, WidgetLayout
-from flint.shell.widgets.scrollable_table import ScrollableTable
-from flint.shell.widgets.stat_card import StatCard
-from flint.shell.widgets.stats_grid import StatsGrid
+from flint.ui.screens.output_screen import OutputScreen
+from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
+from flint.ui.widgets.scrollable_table import ScrollableTable
+from flint.ui.widgets.stat_card import StatCard
+from flint.ui.widgets.stats_grid import StatsGrid
 from flint.display.theme import TEXT_PRIMARY, SUCCESS, INFO, WARNING
 from flint.core.tool import flint_tool
 from tools.net.arp_scan_parser import ArpScanParser, ArpStats

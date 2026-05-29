@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
+    from flint.hal.capabilities import DeviceCapabilities
 
 
 class FlintHAL(ABC):
@@ -73,3 +74,8 @@ class FlintHAL(ABC):
     def sys_net_interfaces(self) -> list[str]:
         """Returns non-loopback network interface names (e.g. ['eth0', 'wlan0'])."""
         ...
+
+    @abstractmethod
+    def capabilities(self) -> "DeviceCapabilities": ...
+
+

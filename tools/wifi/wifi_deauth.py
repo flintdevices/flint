@@ -9,7 +9,7 @@ from flint.display.theme import (
     CYAN_500, ERROR, SUCCESS, WARNING, INFO, TEXT_PRIMARY, TEXT_MUTED,
     TEXT_SIZE,
 )
-from flint.shell.param_screen import ParamScreen, ParamDef
+from flint.ui.screens.param_screen import ParamScreen, ParamDef
 
 _HEADER_H = 18
 _FOOTER_H = 14

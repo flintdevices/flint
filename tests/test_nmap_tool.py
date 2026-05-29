@@ -1,6 +1,6 @@
 from tools.net.nmap import NmapTool
-from flint.shell.rich_output_screen import RichOutputScreen
-from flint.shell.output_screen import OutputScreen
+from flint.ui.screens.rich_output_screen import RichOutputScreen
+from flint.ui.screens.output_screen import OutputScreen
 from tools.net.nmap_parser import NmapStats
 
 

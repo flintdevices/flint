@@ -21,7 +21,7 @@ from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.shell.param_screen import ParamScreen, ParamDef
+from flint.ui.screens.param_screen import ParamScreen, ParamDef
 from flint.display.theme import (
     ERROR,
     SUCCESS,

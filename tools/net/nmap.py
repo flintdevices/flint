@@ -4,9 +4,9 @@ import threading
 from typing import TYPE_CHECKING
 
 from flint.shell.shell_tool import ShellTool
-from flint.shell.output_screen import OutputScreen
-from flint.shell.rich_output_screen import RichOutputScreen, WidgetLayout
-from flint.shell.widgets.scrollable_table import ScrollableTable
+from flint.ui.screens.output_screen import OutputScreen
+from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
+from flint.ui.widgets.scrollable_table import ScrollableTable
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
     TEXT_MUTED, TEXT_ACCENT, SUCCESS, TEXT_SIZE,
