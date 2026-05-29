@@ -21,7 +21,7 @@ from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.shell.string_editor import StringEditor
+from flint.shell.param_screen import ParamScreen, ParamDef
 from flint.display.theme import (
     ERROR,
     SUCCESS,
@@ -54,10 +54,6 @@ _SUCCESS_PAGE = """<!DOCTYPE html><html><head><meta charset="UTF-8">
 <title>Connected</title>
 <style>body{font-family:sans-serif;background:#fff;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;text-align:center}</style>
 </head><body><div><h2 style="color:#1a73e8">&#10003; Connected!</h2><p>You are now connected to the internet.</p></div></body></html>"""
-
-# Config fields: (key, label)
-_CONFIG_FIELDS = ["ssid", "template", "iface"]
-_FIELD_LABELS = {"ssid": "SSID", "template": "TEMPLATE", "iface": "IFACE"}
 
 _HEADER_H = 18
 _FOOTER_H = 14
@@ -119,17 +115,14 @@ class EvilPortalTool:
         self._ssid = "Free Wifi"
         self._template = "google"
         self._iface = "wlan0"
-        self._ifaces: list[str] = ["wlan0"]
         self._http_server: http.server.HTTPServer | None = None
         self._ctx: Any = None
         self._lock = threading.Lock()
 
-        # CONFIG screen state
         self._active = "CONFIG"  # "CONFIG" | "STATUS"
-        self._config_index = 0   # 0=ssid, 1=template, 2=iface, 3=RUN
+        self._param_screen: ParamScreen | None = None
         self._screen_idx = 0     # 0=status, 1=creds table
         self._creds_scroll = 0   # scroll offset for creds table
-        self._editor: StringEditor | None = None
 
     # ------------------------------------------------------------------
     # Tool contract
@@ -141,13 +134,22 @@ class EvilPortalTool:
         self._running = False
         self._credentials = []
         self._active = "CONFIG"
-        self._config_index = 0
         self._screen_idx = 0
         self._creds_scroll = 0
-        self._editor = None
-        self._ifaces = ctx.hal.sys_net_interfaces() or ["wlan0"]
-        if self._iface not in self._ifaces:
-            self._iface = self._ifaces[0]
+
+        ifaces = ctx.hal.sys_net_interfaces() or ["wlan0"]
+        default_iface = self._iface if self._iface in ifaces else ifaces[0]
+
+        self._param_screen = ParamScreen(
+            title="Evil Portal",
+            params=[
+                ParamDef(key="ssid", label="SSID", type="string", default=self._ssid),
+                ParamDef(key="template", label="Template", type="enum",
+                         default=self._template, choices=_TEMPLATE_KEYS),
+                ParamDef(key="iface", label="Iface", type="iface",
+                         default=default_iface, choices=ifaces),
+            ],
+        )
 
     def deinit(self, ctx: Any) -> None:
         self._stop_portal()
@@ -170,42 +172,19 @@ class EvilPortalTool:
     # ------------------------------------------------------------------
 
     def _on_key_config(self, ctx: Any, key: str) -> None:
-        _max_idx = len(_CONFIG_FIELDS)  # 0..2 = fields, 3 = RUN button
-
-        if self._editor is not None:
-            result = self._editor.on_key(key)
-            if result is True:
-                self._ssid = self._editor.value
-                self._editor = None
-            elif result is False:
-                self._editor = None
+        if self._param_screen is None:
             return
-
-        if key == "DOWN":
-            self._config_index = min(self._config_index + 1, _max_idx)
-        elif key == "UP":
-            self._config_index = max(self._config_index - 1, 0)
-        elif key in ("LEFT", "RIGHT"):
-            self._cycle_config_value(key)
-        elif key == "OK":
-            if self._config_index == 0:  # SSID field — enter string edit
-                self._editor = StringEditor(self._ssid)
-            elif self._config_index == _max_idx:  # RUN button
-                self._error = None
-                self._running = True
-                self._screen_idx = 0
-                self._active = "STATUS"
-                threading.Thread(target=self._start_portal, daemon=True).start()
-
-    def _cycle_config_value(self, direction: str) -> None:
-        delta = 1 if direction == "RIGHT" else -1
-        field = _CONFIG_FIELDS[self._config_index] if self._config_index < len(_CONFIG_FIELDS) else None
-        if field == "template":
-            idx = _TEMPLATE_KEYS.index(self._template) if self._template in _TEMPLATE_KEYS else 0
-            self._template = _TEMPLATE_KEYS[(idx + delta) % len(_TEMPLATE_KEYS)]
-        elif field == "iface":
-            idx = self._ifaces.index(self._iface) if self._iface in self._ifaces else 0
-            self._iface = self._ifaces[(idx + delta) % len(self._ifaces)]
+        result = self._param_screen.on_key(key)
+        if result == "RUN":
+            v = self._param_screen.values
+            self._ssid = str(v["ssid"])
+            self._template = str(v["template"])
+            self._iface = str(v["iface"])
+            self._error = None
+            self._running = True
+            self._screen_idx = 0
+            self._active = "STATUS"
+            threading.Thread(target=self._start_portal, daemon=True).start()
 
     # ------------------------------------------------------------------
     # STATUS screen key handling
@@ -257,50 +236,8 @@ class EvilPortalTool:
             self._render_footer_hint(draw, img, "[OK] retry  [BACK] exit")
             return
 
-        row_h = 16
-        y = _HEADER_H + 6
-
-        field_values = {
-            "ssid": self._ssid,
-            "template": self._template,
-            "iface": self._iface,
-        }
-
-        for i, field in enumerate(_CONFIG_FIELDS):
-            selected = (i == self._config_index)
-            if selected:
-                draw.rectangle([0, y - 2, img.width, y + row_h - 4], fill=STONE_700)
-            label_color = TEXT_ACCENT if selected else TEXT_MUTED
-            val_color = TEXT_PRIMARY if selected else STONE_400
-            draw.text((4, y), _FIELD_LABELS[field], fill=label_color, font=font_sm)
-
-            if selected and self._editor is not None and field == "ssid":
-                draw.text((90, y), f"[{self._editor.display}]", fill=CYAN_500, font=font_sm)
-            else:
-                draw.text((90, y), f"[{field_values[field]}]", fill=val_color, font=font_sm)
-            y += row_h
-
-        # RUN button
-        run_idx = len(_CONFIG_FIELDS)
-        at_run = self._config_index == run_idx
-        run_color = TEXT_ACCENT if at_run else STONE_400
-        run_text = "[OK] START"
-        if at_run:
-            tw = draw._draw.textlength(run_text, font=font_sm)
-            draw.rectangle(
-                [img.width - tw - 12, img.height - _FOOTER_H - row_h - 2,
-                 img.width - 4, img.height - _FOOTER_H + 2],
-                outline=TEXT_ACCENT, width=1,
-            )
-        tw = draw._draw.textlength(run_text, font=font_sm)
-        draw.text(
-            (img.width - tw - 8, img.height - _FOOTER_H - row_h + 2),
-            run_text, fill=run_color, font=font_sm,
-        )
-        if self._editor is not None:
-            self._render_footer_hint(draw, img, "[▲▼] char  [◄►] cursor  [OK] confirm")
-        else:
-            self._render_footer_hint(draw, img, "[▲▼] select  [◄►] change  [OK] edit")
+        if self._param_screen is not None:
+            self._param_screen.render(draw, img)
 
     def _render_status(self, draw: ScaledDraw, img: Image.Image) -> None:
         if self._screen_idx == 0:
