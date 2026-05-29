@@ -377,7 +377,7 @@ It serves as a basis for: creating tools (`tools/`), expanding the HAL (`flint/h
 
 | Field | Value |
 |-------|-------|
-| **Status** | 🔲 Planned |
+| **Status** | ✅ Implemented |
 | **Origin** | [M][B][R] |
 | **Description** | Starts a rogue AP with a captive portal that mimics login pages (ISPs, hotels, corporate networks). Captures submitted user/password. |
 | **Refs — Marauder** | `esp32_marauder/EvilPortal.cpp`, templates on SD |

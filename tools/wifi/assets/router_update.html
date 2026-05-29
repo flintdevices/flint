@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Router Update Required</title>
+<style>
+body{font-family:sans-serif;background:#d3d3d3;display:flex;justify-content:center;align-items:center;height:100vh;margin:0}
+.container{background:#fff;padding:30px;border-radius:10px;max-width:360px;width:100%;text-align:center}
+h1{color:#333;font-size:20px}p{color:#666;font-size:14px}
+input[type=password]{width:100%;padding:12px;margin:10px 0;border:1px solid #ccc;border-radius:4px;font-size:15px;box-sizing:border-box}
+button{width:100%;padding:12px;background:#007bff;color:#fff;border:none;border-radius:4px;font-size:15px;cursor:pointer}
+</style></head><body><div class="container">
+<h1>Router Update</h1>
+<p>Firmware update required. Enter your Wi-Fi password to continue.</p>
+<form method="POST" action="/post">
+<input type="password" name="password" placeholder="Wi-Fi network password" required>
+<button type="submit">Update</button>
+</form></div></body></html>
