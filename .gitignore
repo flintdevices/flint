@@ -147,4 +147,3 @@ cython_debug/
 .DS_Store
 Thumbs.db
 
-docs/superpowers/*
