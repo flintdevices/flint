@@ -16,6 +16,10 @@ _MOCK_APS: list[dict[str, Any]] = [
 
 
 class MockWifiHAL:
+    def __init__(self) -> None:
+        self._enabled: bool = True
+        self._connected_ssid: str | None = None
+
     def scan(self) -> list[dict]:
         time.sleep(0.1)
         aps = []
@@ -27,9 +31,25 @@ class MockWifiHAL:
 
     def connect(self, ssid: str, password: str) -> None:
         time.sleep(0.05)
+        self._connected_ssid = ssid
 
     def disconnect(self) -> None:
-        pass
+        self._connected_ssid = None
+
+    def enable(self) -> None:
+        self._enabled = True
+
+    def disable(self) -> None:
+        self._enabled = False
+        self._connected_ssid = None
+
+    def status(self) -> dict:
+        ip = "192.168.1.42" if self._connected_ssid else None
+        return {
+            "enabled": self._enabled,
+            "connected_ssid": self._connected_ssid,
+            "ip": ip,
+        }
 
     def monitor_mode(self, interface: str) -> None:
         from flint.core.errors import FlintHWLimitationError
