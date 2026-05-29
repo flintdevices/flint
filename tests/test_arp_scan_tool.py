@@ -1,6 +1,6 @@
 from tools.net.arp_scan import ArpScanTool
-from flint.shell.rich_output_screen import RichOutputScreen
-from flint.shell.output_screen import OutputScreen
+from flint.ui.screens.rich_output_screen import RichOutputScreen
+from flint.ui.screens.output_screen import OutputScreen
 from tools.net.arp_scan_parser import ArpStats
 
 

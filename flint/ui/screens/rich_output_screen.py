@@ -7,7 +7,7 @@ from flint.display.theme import (
     TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT, STONE_700,
     SUCCESS, ERROR, TEXT_SIZE,
 )
-from flint.shell.widgets.widget import Widget
+from flint.ui.widgets.widget import Widget
 
 if TYPE_CHECKING:
     from PIL import Image

@@ -22,6 +22,18 @@ All offensive security tools in `flint-py` live in this directory and must adher
 - Create a new directory if a new category is justified.
 - Follow the naming convention: `tools/<category>/<tool_id>.py`.
 
+## UI Rules (Non-Negotiable)
+
+These rules are enforced at review time. PRs that violate them are rejected.
+
+- **Key hints:** Always use `render_key_hints(draw, img, hints)` from `flint.ui.key_hints`. Never write `"[OK] ..."` strings directly in `render()`.
+- **Widgets:** Use `Button`, `TextInput`, `SelectField`, `Modal` from `flint.ui.widgets`. Do not implement these patterns inline.
+- **Focus:** Use `FocusRing` from `flint.ui.focus` for any screen with more than one interactive element.
+- **Device capabilities:** Check `ctx.capabilities.has_keyboard` before assuming keyboard input. Pass it to `TextInput.render()` and `TextInput.on_key()`.
+- **Drawing primitives:** Import `draw_button`, `draw_badge`, `draw_card`, `draw_alert` from `flint.ui.primitives`. Never from `flint.display.theme`.
+- **Color tokens:** Import colors and `TEXT_SIZE` from `flint.display.theme` only.
+- **Layer graph:** Tools import from `flint.ui.*`, `flint.display.*`, `flint.hal.*`, `flint.core.*`. Never import from `flint.shell.*` except `ShellTool`.
+
 ## Verification
 
 - Run `make test` to trigger the registry validation, which automatically checks if your tool adheres to the contract.

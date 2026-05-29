@@ -6,13 +6,13 @@ from typing import Optional
 
 logging.getLogger("websockets.server").setLevel(logging.CRITICAL)
 
-from websockets.asyncio.server import serve, Server
-from websockets.http11 import Response
-from websockets.datastructures import Headers
+from websockets.asyncio.server import serve, Server  # noqa: E402
+from websockets.http11 import Response  # noqa: E402
+from websockets.datastructures import Headers  # noqa: E402
 
-from flint.core.registry import Registry
-from flint.input.remote_input import RemoteInput
-from flint.web.screen_cast import ScreenCast
+from flint.core.registry import Registry  # noqa: E402
+from flint.input.remote_input import RemoteInput  # noqa: E402
+from flint.web.screen_cast import ScreenCast  # noqa: E402
 
 INDEX_HTML = Path(__file__).parent / "index.html"
 
