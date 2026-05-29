@@ -29,7 +29,7 @@ _WARN_LINES = [
 @flint_tool
 class WifiDeauth:
     id = "wifi_deauth"
-    name = "Wi-Fi Deauth"
+    name = "DEAUTH"
     category = "WiFi"
     icon = ""  # fa-bolt
 
@@ -79,7 +79,7 @@ class WifiDeauth:
         default_iface = ifaces[0] if ifaces else "wlan0mon"
 
         self._param_screen = ParamScreen(
-            title="Wi-Fi Deauth",
+            title="Deauth",
             params=[
                 ParamDef(
                     key="bssid", label="AP MAC", type="string", default="",
@@ -173,7 +173,7 @@ class WifiDeauth:
 
     def _render_warn(self, draw: ScaledDraw, img: Image.Image) -> None:
         font_sm = _default_font(TEXT_SIZE["xs"])
-        self._render_header(draw, img, "WI-FI DEAUTH")
+        self._render_header(draw, img, "DEAUTH")
         y = _HEADER_H + 6
         for i, line in enumerate(_WARN_LINES):
             if not line:
@@ -184,13 +184,13 @@ class WifiDeauth:
             y += 13
 
     def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
-        self._render_header(draw, img, "WI-FI DEAUTH")
+        self._render_header(draw, img, "DEAUTH")
         if self._param_screen is not None:
             self._param_screen.render(draw, img)
 
     def _render_status(self, draw: ScaledDraw, img: Image.Image) -> None:
         font_sm = _default_font(TEXT_SIZE["xs"])
-        self._render_header(draw, img, "WI-FI DEAUTH")
+        self._render_header(draw, img, "DEAUTH")
 
         y = _HEADER_H + 6
         status_color = INFO if self._running else TEXT_MUTED
