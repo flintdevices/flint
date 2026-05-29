@@ -3,8 +3,9 @@ import sys
 import threading
 import time
 
-from flint.config import FLINT_TARGET, TARGET_EMULATOR, TARGET_FLIPPERONE, WEB_AUTO, HEADLESS
+from flint.config import FLINT_TARGET, TARGET_EMULATOR, TARGET_FLIPPERONE, WEB_AUTO, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.context import FlintContext
+from flint.core.dependency import collect_deps
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
 from flint.shell.shell import Shell
@@ -44,6 +45,36 @@ def _build_inputs(remote_input):
 
 
 
+def _run_bootstrap(display, inputs, registry) -> bool:
+    from PIL import Image
+    from flint.display.config import ScaledDraw
+    from flint.ui.screens.bootstrap_screen import BootstrapScreen
+
+    missing_req, missing_opt = collect_deps(registry)
+    screen = BootstrapScreen(missing_required=missing_req, missing_optional=missing_opt)
+
+    TARGET_FPS = 30
+    frame_time = 1.0 / TARGET_FPS
+
+    while not screen.done and not screen.aborted:
+        t0 = time.monotonic()
+        for inp in inputs:
+            key = inp.get_key()
+            if key:
+                screen.on_key(key)
+        img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
+        draw = ScaledDraw(img)
+        screen.render(draw, img)
+        display.show(img)
+        screen.tick(frame_time)
+        elapsed = time.monotonic() - t0
+        sleep = frame_time - elapsed
+        if sleep > 0:
+            time.sleep(sleep)
+
+    return not screen.aborted
+
+
 def main():
     from flint.input.remote_input import RemoteInput
     remote_input = RemoteInput()
@@ -52,15 +83,20 @@ def main():
     ctx      = build_context(screen_cast=screen_cast, remote_input=remote_input)
     registry = Registry()
     registry.discover("tools")
+
+    display = _build_display()
+    inputs  = _build_inputs(remote_input)
+
+    if not _run_bootstrap(display, inputs, registry):
+        display.close()
+        sys.exit(0)
+
     shell    = Shell(ctx, registry)
 
     if WEB_AUTO:
         from flint.web.autostart import start as web_start
         web_start(registry, screen_cast, remote_input)
 
-    inputs = _build_inputs(remote_input)
-
-    display = _build_display()
     shutdown = threading.Event()
 
     def _sigint(sig, frame):

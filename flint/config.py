@@ -1,5 +1,7 @@
 import os
 
+VERSION = "0.1.0"
+
 TARGET_CARDPUTER = "cardputer"
 TARGET_EMULATOR  = "emulator"
 TARGET_FLIPPERONE  = "flipperone"
