@@ -2,7 +2,6 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
-from pathlib import Path
 import pytest
 from PIL import Image
 from flint.display.config import ScaledDraw

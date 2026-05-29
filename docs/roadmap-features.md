@@ -699,7 +699,7 @@ It serves as a basis for: creating tools (`tools/`), expanding the HAL (`flint/h
 
 | Field | Value |
 |-------|-------|
-| **Status** | 🔲 Planned |
+| **Status** | ✅ Implemented |
 | **Origin** | [B] |
 | **Description** | Sequentially transmits power-off codes for hundreds of TV, monitor and projector models. |
 | **Refs — Bruce** | `src/modules/ir/tvbgone.cpp` · code database in `sd_files/infrared/` |
@@ -1050,7 +1050,7 @@ It serves as a basis for: creating tools (`tools/`), expanding the HAL (`flint/h
 
 | Field | Value |
 |-------|-------|
-| **Status** | 🔲 Planned |
+| **Status** | ✅ Implemented |
 | **Origin** | [B][R] |
 | **Description** | New HAL method for HID injection — abstracts Raspberry Pi USB gadget. |
 | **Flint: where to fit** | `flint/hal/base.py` + `flint/hal/mock/hid.py` + `flint/hal/real/hid.py` |
