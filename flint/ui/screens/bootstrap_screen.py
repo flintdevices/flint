@@ -4,6 +4,7 @@ import os
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
+from flint.config import VERSION
 from flint.display.theme import (
     VOID,
     BG_SECONDARY,
@@ -18,9 +19,10 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints, HINT_H
 
 if TYPE_CHECKING:
-    from PIL import Image
     from flint.display.config import ScaledDraw
     from flint.core.dependency import Dependency
+
+from PIL import Image
 
 BOOTSTRAP_DURATION: float = 3.0
 
@@ -133,8 +135,8 @@ class BootstrapScreen:
             return self._missing_required
         return self._missing_optional
 
-    def _visible_rows(self) -> int:
-        content_h = 170 - _HEADER_H - _PAD_Y - HINT_H - _PAD_Y
+    def _visible_rows(self, canvas_h: int = 170) -> int:
+        content_h = canvas_h - _HEADER_H - _PAD_Y - HINT_H - _PAD_Y
         return max(1, content_h // _ROW_H)
 
     def _render_splash(self, draw: "ScaledDraw", img: "Image.Image", w: int, h: int) -> None:
@@ -159,7 +161,6 @@ class BootstrapScreen:
 
         # Mascot
         if self._mascot:
-            from PIL import Image
             mw, mh = self._mascot.size
             mx = (w - mw) // 2
             bg = Image.new("RGB", img.size, VOID)
@@ -168,7 +169,6 @@ class BootstrapScreen:
             y += mh + gap
 
         # Version
-        from flint.config import VERSION
         ver_text = f"v{VERSION}"
         try:
             vw = int(draw._draw.textlength(ver_text, font=font_xs))
@@ -194,7 +194,7 @@ class BootstrapScreen:
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
         y = content_top
-        visible = self._visible_rows()
+        visible = self._visible_rows(h)
 
         for dep in deps[self._scroll : self._scroll + visible]:
             if y + _ROW_H > content_bottom:
