@@ -1,0 +1,299 @@
+from __future__ import annotations
+
+import threading
+from typing import Any, Literal
+
+from PIL import Image
+
+from flint.core.tool import flint_tool
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import (
+    BG_ELEVATED, CYAN_500, ERROR, SUCCESS, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY, WARNING,
+)
+from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.widgets.modal import Modal
+from flint.ui.widgets.string_editor import StringEditor
+
+
+@flint_tool
+class WifiManagerTool:
+    id = "wifi_manager"
+    name = "WiFi Manager"
+    category = "WiFi"
+    icon = ""  # fa-wifi
+
+    def __init__(self) -> None:
+        self._view: Literal["status", "networks"] = "status"
+        self._status: dict = {"enabled": False, "connected_ssid": None, "ip": None}
+        self._aps: list[dict] = []
+        self._scanning: bool = False
+        self._connecting: bool = False
+        self._error: str | None = None
+        self._cursor: int = 0
+        self._editor: StringEditor | None = None
+        self._modal: Modal | None = None
+        self._pending_ap: dict | None = None
+        self._ctx: Any = None
+
+    # ------------------------------------------------------------------
+    # Lifecycle
+    # ------------------------------------------------------------------
+
+    def init(self, ctx) -> None:
+        self._ctx = ctx
+        self._scanning = True
+        threading.Thread(target=self._fetch_status, daemon=True).start()
+
+    def _fetch_status(self) -> None:
+        try:
+            self._status = self._ctx.hal.wifi_status()
+        except Exception as e:
+            self._error = str(e)
+        finally:
+            self._scanning = False
+
+    def deinit(self, ctx) -> None:
+        self._scanning = False
+        self._connecting = False
+        self._editor = None
+        self._modal = None
+
+    # ------------------------------------------------------------------
+    # Render
+    # ------------------------------------------------------------------
+
+    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+        from flint.display.theme import THEME
+        t = THEME
+        y = t.status_bar_h + t.padding_y
+
+        font_sm = _default_font(t.font_size_sm)
+        font_xs = _default_font(t.font_size_xs if hasattr(t, "font_size_xs") else t.font_size_sm - 2)
+
+        if self._view == "status":
+            self._render_status(draw, img, y, font_sm, font_xs)
+        else:
+            self._render_networks(draw, img, y, font_sm, font_xs)
+
+        if self._error:
+            draw.text(
+                (t.padding_x, img.height - HINT_H - 14),
+                self._error[:50],
+                fill=ERROR,
+                font=font_xs,
+            )
+
+        if self._modal and self._modal.active:
+            self._modal.render(draw, img)
+
+    def _render_status(self, draw, img, y, font_sm, font_xs) -> None:
+        from flint.display.theme import THEME
+        t = THEME
+        x = t.padding_x
+
+        radio_label = "ON " if self._status.get("enabled") else "OFF"
+        radio_color = SUCCESS if self._status.get("enabled") else ERROR
+        draw.text((x, y), "RADIO", fill=TEXT_SECONDARY, font=font_xs)
+        draw.text((x + 60, y), f"[ {radio_label} ]", fill=radio_color, font=font_xs)
+        y += 20
+
+        ssid = self._status.get("connected_ssid")
+        if ssid:
+            draw.text((x, y), "CONNECTED TO", fill=TEXT_SECONDARY, font=font_xs)
+            y += 14
+            draw.text((x, y), ssid, fill=SUCCESS, font=font_sm)
+            y += 18
+            ip = self._status.get("ip") or ""
+            draw.text((x, y), ip, fill=TEXT_MUTED, font=font_xs)
+        else:
+            draw.text((x, y), "NOT CONNECTED", fill=TEXT_MUTED, font=font_sm)
+
+        render_key_hints(draw, img, [("OK", "Toggle"), ("K1", "Networks"), ("BACK", "Back")])
+
+    def _render_networks(self, draw, img, y, font_sm, font_xs) -> None:
+        from flint.display.theme import THEME
+        t = THEME
+        x = t.padding_x
+
+        if not self._status.get("enabled"):
+            draw.text((x, y), "RADIO IS OFF", fill=WARNING, font=font_sm)
+            render_key_hints(draw, img, [("K1", "Status")])
+            return
+
+        if self._scanning:
+            draw.text((x, y), "SCANNING...", fill=WARNING, font=font_sm)
+            render_key_hints(draw, img, [("K1", "Status")])
+            return
+
+        if self._editor:
+            draw.text((x, y), "PASSWORD", fill=TEXT_SECONDARY, font=font_xs)
+            y += 14
+            ap = self._pending_ap
+            ssid = ap["ssid"] if ap else ""
+            draw.text((x, y), ssid, fill=TEXT_PRIMARY, font=font_sm)
+            y += 18
+            draw.text((x, y), self._editor.display, fill=TEXT_PRIMARY, font=font_sm)
+            return
+
+        aps = list(self._aps)
+        connected_ssid = self._status.get("connected_ssid")
+        if connected_ssid:
+            aps = sorted(aps, key=lambda a: (a.get("ssid") != connected_ssid))
+
+        row_h = 14
+        max_rows = max(1, (img.height - y - HINT_H - 4) // row_h)
+        visible = aps[:max_rows]
+
+        for i, ap in enumerate(visible):
+            ssid = ap.get("ssid", "?")[:16]
+            rssi = ap.get("rssi", 0)
+            sec = ap.get("security", "?")[:4]
+            is_conn = ap.get("ssid") == connected_ssid
+            is_selected = i == self._cursor
+
+            if is_selected:
+                draw.rectangle(
+                    [x - 2, y - 1, img.width - x + 2, y + row_h - 1],
+                    fill=BG_ELEVATED,
+                )
+                draw.text((x, y), "▶", fill=CYAN_500, font=font_xs)
+            color = SUCCESS if is_conn else TEXT_PRIMARY
+            badge = " [CONN]" if is_conn else f" {sec}"
+            draw.text((x + 10, y), f"{ssid:<16} {rssi:>4}dBm{badge}", fill=color, font=font_xs)
+            y += row_h
+
+        render_key_hints(draw, img, [("OK", "Connect"), ("K1", "Status"), ("K2", "Scan")])
+
+    # ------------------------------------------------------------------
+    # Input
+    # ------------------------------------------------------------------
+
+    def on_key(self, ctx, key: str) -> None:
+        if self._modal and self._modal.active:
+            self._modal.on_key(key)
+            return
+
+        if self._editor:
+            result = self._editor.on_key(key)
+            if result is True:
+                if self._pending_ap is not None:
+                    self._start_connect(ctx, self._pending_ap, self._editor.value)
+                self._editor = None
+                self._pending_ap = None
+            elif result is False:
+                self._editor = None
+                self._pending_ap = None
+            return
+
+        if self._view == "status":
+            self._on_key_status(ctx, key)
+        else:
+            self._on_key_networks(ctx, key)
+
+    def _on_key_status(self, ctx, key: str) -> None:
+        if key == "OK":
+            self._error = None
+            if self._status.get("enabled"):
+                threading.Thread(target=self._do_disable, args=(ctx,), daemon=True).start()
+            else:
+                threading.Thread(target=self._do_enable, args=(ctx,), daemon=True).start()
+        elif key == "KEY1":
+            self._view = "networks"
+
+    def _on_key_networks(self, ctx, key: str) -> None:
+        if key == "KEY1":
+            self._view = "status"
+            return
+        if key == "KEY2":
+            self._error = None
+            self._scanning = True
+            threading.Thread(target=self._do_scan, args=(ctx,), daemon=True).start()
+            return
+        if not self._aps or not self._status.get("enabled"):
+            return
+        if key == "UP":
+            self._cursor = max(0, self._cursor - 1)
+        elif key == "DOWN":
+            self._cursor = min(len(self._aps) - 1, self._cursor + 1)
+        elif key == "OK":
+            self._handle_ok_networks(ctx)
+
+    def _handle_ok_networks(self, ctx) -> None:
+        if not self._aps:
+            return
+        ap = self._aps[self._cursor]
+        connected_ssid = self._status.get("connected_ssid")
+        if ap.get("ssid") == connected_ssid:
+            self._modal = Modal(
+                "Disconnect?",
+                ap["ssid"],
+                on_result=lambda yes: self._on_disconnect_modal(ctx, yes),
+            )
+        elif ap.get("security", "OPEN") == "OPEN":
+            self._start_connect(ctx, ap, "")
+        else:
+            self._pending_ap = dict(ap)
+            self._editor = StringEditor(initial="")
+
+    def _on_disconnect_modal(self, ctx, yes: bool) -> None:
+        if yes:
+            threading.Thread(target=self._do_disconnect, args=(ctx,), daemon=True).start()
+
+    # ------------------------------------------------------------------
+    # Background workers
+    # ------------------------------------------------------------------
+
+    def _do_enable(self, ctx) -> None:
+        self._scanning = True
+        try:
+            ctx.hal.wifi_enable()
+            self._status = ctx.hal.wifi_status()
+        except Exception as e:
+            self._error = str(e)
+        finally:
+            self._scanning = False
+
+    def _do_disable(self, ctx) -> None:
+        self._scanning = True
+        try:
+            ctx.hal.wifi_disable()
+            self._status = ctx.hal.wifi_status()
+            self._aps = []
+        except Exception as e:
+            self._error = str(e)
+        finally:
+            self._scanning = False
+
+    def _do_scan(self, ctx) -> None:
+        try:
+            self._aps = ctx.hal.wifi_scan()
+            self._status = ctx.hal.wifi_status()
+        except Exception as e:
+            self._error = str(e)
+        finally:
+            self._scanning = False
+
+    def _do_disconnect(self, ctx) -> None:
+        try:
+            ctx.hal.wifi_disconnect()
+            self._status = ctx.hal.wifi_status()
+        except Exception as e:
+            self._error = str(e)
+
+    def _start_connect(self, ctx, ap: dict, password: str) -> None:
+        self._connecting = True
+        self._error = None
+        threading.Thread(
+            target=self._do_connect,
+            args=(ctx, ap["ssid"], password),
+            daemon=True,
+        ).start()
+
+    def _do_connect(self, ctx, ssid: str, password: str) -> None:
+        try:
+            ctx.hal.wifi_connect(ssid, password)
+            self._status = ctx.hal.wifi_status()
+        except Exception as e:
+            self._error = str(e)
+        finally:
+            self._connecting = False
