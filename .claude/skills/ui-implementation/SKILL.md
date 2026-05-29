@@ -1,11 +1,11 @@
 ---
 name: ui-implementation
-description: Use when implementing any new tool screen, render() method, or UI component in flint-py — before writing any drawing code. Ensures all screens are built following the FLINT design system from the start, not corrected after.
+description: Use when implementing any new tool screen, render() method, or UI component in flint — before writing any drawing code. Ensures all screens are built following the FLINT design system from the start, not corrected after.
 ---
 
 # UI Implementation
 
-Build flint-py screens correctly the first time. This skill is **rigid** — complete every section before writing any drawing code.
+Build flint screens correctly the first time. This skill is **rigid** — complete every section before writing any drawing code.
 
 ---
 

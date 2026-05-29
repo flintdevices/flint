@@ -1,4 +1,4 @@
-# flint-py
+# flint
 
 Offensive security firmware for the M5Stack CardputerZero, written in Python.
 Pure Python stack with a pygame emulator for development and a framebuffer/evdev runtime for hardware targets.
@@ -6,8 +6,8 @@ Pure Python stack with a pygame emulator for development and a framebuffer/evdev
 ## Quick start
 
 ```bash
-git clone https://github.com/flintdevices/flint-py
-cd flint-py
+git clone https://github.com/flintdevices/flint
+cd flint
 make setup
 make run        # opens pygame emulator window
 ```
@@ -23,7 +23,7 @@ make run        # opens pygame emulator window
 
 ## APPLaunch integration
 
-To register flint-py in the APPLaunch launcher on the device, run the install script once:
+To register flint in the APPLaunch launcher on the device, run the install script once:
 
 ```bash
 sudo bash scripts/install.sh

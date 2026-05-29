@@ -19,7 +19,7 @@ _PAD_X = 6
 _PAD_Y = 4
 
 _VERSION = "0.2.0"
-_REPO_URL = "github.com/flintdevices/flint-py"
+_REPO_URL = "github.com/flintdevices/flint"
 _LICENSE = "GPL-3.0"
 _DESCRIPTION = "Offensive security firmware"
 _PLATFORM = "M5Stack CardputerZero"

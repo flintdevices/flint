@@ -12,7 +12,7 @@ class PygameDisplay(Display):
         import pygame
         pygame.init()
         self._screen = pygame.display.set_mode((WIN_W, WIN_H))
-        pygame.display.set_caption("flint-py emulator")
+        pygame.display.set_caption("flint emulator")
         self._pygame = pygame
         self._closed = False
 
