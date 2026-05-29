@@ -7,7 +7,7 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700, STONE_400,
+    VOID, BG_SECONDARY, STONE_700,
     TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
     CYAN_500, CYAN_600,
     load_font, TEXT_SIZE,
@@ -83,7 +83,7 @@ class AboutTool:
         tab_x = (w - total_w) // 2
         for i, label in enumerate(_TABS):
             active = i == self._tab
-            color = CYAN_500 if active else STONE_400
+            color = CYAN_500 if active else TEXT_MUTED
             draw.text((tab_x + i * 40, 4), label, font=font_xs, fill=color)
             if active:
                 dot_cx = tab_x + i * 40 + 10
@@ -118,12 +118,11 @@ class AboutTool:
         if logo is not None:
             img.paste(logo, (logo_x, logo_y), logo)
 
-        text_x = logo_x + _LOGO_SIZE + _PAD_X + 2
+        text_x = logo_x + _LOGO_SIZE + _PAD_X + 4
         y = logo_y
 
-        font_title = load_font("md")
-        draw.text((text_x, y), "FLINT", font=font_title, fill=TEXT_ACCENT)
-        y += TEXT_SIZE["md"] + 2
+        draw.text((text_x, y), "FLINT", font=font_sm, fill=TEXT_ACCENT)
+        y += TEXT_SIZE["sm"] + 4
 
         draw.text((text_x, y), f"v{_VERSION}", font=font_sm, fill=TEXT_PRIMARY)
         y += TEXT_SIZE["sm"] + 4
@@ -140,7 +139,7 @@ class AboutTool:
             ("License", _LICENSE),
             ("Desc", _DESCRIPTION),
         ]
-        row_y = sep_y + _PAD_Y + 2
+        row_y = sep_y + _PAD_Y + 4
         row_h = 14
         for label, value in rows:
             draw.text((_PAD_X, row_y), label.upper(), font=font_xs, fill=TEXT_MUTED)

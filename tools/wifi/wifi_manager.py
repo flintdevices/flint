@@ -18,7 +18,7 @@ from flint.ui.widgets.string_editor import StringEditor
 @flint_tool
 class WifiManagerTool:
     id = "wifi_manager"
-    name = "WiFi Manager"
+    name = "Settings"
     category = "WiFi"
     icon = ""  # fa-wifi
 
@@ -108,7 +108,7 @@ class WifiManagerTool:
         else:
             draw.text((x, y), "NOT CONNECTED", fill=TEXT_MUTED, font=font_sm)
 
-        render_key_hints(draw, img, [("OK", "Toggle"), ("K1", "Networks"), ("BACK", "Back")])
+        render_key_hints(draw, img, [("OK", "Toggle"), ("▶", "Networks"), ("BACK", "Back")])
 
     def _render_networks(self, draw, img, y, font_sm, font_xs) -> None:
         from flint.display.theme import THEME
@@ -117,12 +117,12 @@ class WifiManagerTool:
 
         if not self._status.get("enabled"):
             draw.text((x, y), "RADIO IS OFF", fill=WARNING, font=font_sm)
-            render_key_hints(draw, img, [("K1", "Status")])
+            render_key_hints(draw, img, [("◀", "Status")])
             return
 
         if self._scanning:
             draw.text((x, y), "SCANNING...", fill=WARNING, font=font_sm)
-            render_key_hints(draw, img, [("K1", "Status")])
+            render_key_hints(draw, img, [("◀", "Status")])
             return
 
         if self._editor:
@@ -162,7 +162,7 @@ class WifiManagerTool:
             draw.text((x + 10, y), f"{ssid:<16} {rssi:>4}dBm{badge}", fill=color, font=font_xs)
             y += row_h
 
-        render_key_hints(draw, img, [("OK", "Connect"), ("K1", "Status"), ("K2", "Scan")])
+        render_key_hints(draw, img, [("OK", "Connect"), ("◀", "Status"), ("TAB", "Scan")])
 
     # ------------------------------------------------------------------
     # Input
@@ -197,14 +197,18 @@ class WifiManagerTool:
                 threading.Thread(target=self._do_disable, args=(ctx,), daemon=True).start()
             else:
                 threading.Thread(target=self._do_enable, args=(ctx,), daemon=True).start()
-        elif key == "KEY1":
+        elif key == "RIGHT":
             self._view = "networks"
+            if self._status.get("enabled") and not self._scanning:
+                self._error = None
+                self._scanning = True
+                threading.Thread(target=self._do_scan, args=(ctx,), daemon=True).start()
 
     def _on_key_networks(self, ctx, key: str) -> None:
-        if key == "KEY1":
+        if key == "LEFT":
             self._view = "status"
             return
-        if key == "KEY2":
+        if key == "TAB":
             self._error = None
             self._scanning = True
             threading.Thread(target=self._do_scan, args=(ctx,), daemon=True).start()

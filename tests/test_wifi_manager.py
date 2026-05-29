@@ -108,14 +108,21 @@ def test_render_networks_view_radio_off():
 def test_navigate_to_networks():
     tool, ctx = _make_tool()
     assert tool._view == "status"
-    tool.on_key(ctx, "KEY1")
+    tool.on_key(ctx, "RIGHT")
     assert tool._view == "networks"
+
+
+def test_navigate_to_networks_triggers_scan():
+    tool, ctx = _make_tool()
+    tool._status = {"enabled": True, "connected_ssid": None, "ip": None}
+    tool.on_key(ctx, "RIGHT")
+    assert tool._scanning is True
 
 
 def test_navigate_back_to_status():
     tool, ctx = _make_tool()
     tool._view = "networks"
-    tool.on_key(ctx, "KEY1")
+    tool.on_key(ctx, "LEFT")
     assert tool._view == "status"
 
 
