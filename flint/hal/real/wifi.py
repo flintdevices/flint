@@ -56,6 +56,32 @@ class RealWifiHAL:
     def disconnect(self) -> None:
         self._exec(["wpa_cli", "disconnect"])
 
+    def enable(self) -> None:
+        code, out = self._exec(["nmcli", "radio", "wifi", "on"])
+        if code != 0:
+            raise FlintHWUnavailableError(f"nmcli radio wifi on failed: {out.strip()}")
+
+    def disable(self) -> None:
+        code, out = self._exec(["nmcli", "radio", "wifi", "off"])
+        if code != 0:
+            raise FlintHWUnavailableError(f"nmcli radio wifi off failed: {out.strip()}")
+
+    def status(self) -> dict:
+        code, out = self._exec(["nmcli", "-t", "-f", "WIFI", "radio"])
+        enabled = code == 0 and "enabled" in out.lower()
+
+        connected_ssid: str | None = None
+        ip: str | None = None
+        _, conn_out = self._exec(["nmcli", "-t", "-f", "NAME,IP4.ADDRESS", "connection", "show", "--active"])
+        for line in conn_out.splitlines():
+            parts = line.split(":")
+            if len(parts) >= 2 and parts[0] and not parts[0].startswith("lo"):
+                connected_ssid = parts[0]
+            if len(parts) >= 2 and parts[1]:
+                ip = parts[1].split("/")[0]
+
+        return {"enabled": enabled, "connected_ssid": connected_ssid, "ip": ip}
+
     # ------------------------------------------------------------------
     # monitor mode
     # ------------------------------------------------------------------

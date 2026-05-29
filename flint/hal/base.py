@@ -18,6 +18,17 @@ class FlintHAL(ABC):
     def wifi_disconnect(self) -> None: ...
 
     @abstractmethod
+    def wifi_enable(self) -> None: ...
+
+    @abstractmethod
+    def wifi_disable(self) -> None: ...
+
+    @abstractmethod
+    def wifi_status(self) -> dict:
+        """Returns {"enabled": bool, "connected_ssid": str | None, "ip": str | None}"""
+        ...
+
+    @abstractmethod
     def wifi_monitor_mode(self, interface: str) -> None:
         """Raises FlintHWLimitationError on hardware without monitor mode."""
         ...
