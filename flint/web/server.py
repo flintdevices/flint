@@ -1,7 +1,10 @@
 import json
+import logging
 import time
 from pathlib import Path
 from typing import Optional
+
+logging.getLogger("websockets.server").setLevel(logging.CRITICAL)
 
 from websockets.asyncio.server import serve, Server
 from websockets.http11 import Response
@@ -56,6 +59,8 @@ class FlintWebServer:
                 return _resp("application/json", json.dumps(self._status_json()).encode())
             if path.startswith("/ws/") and not _is_ws_upgrade(request):
                 return _resp("text/plain; charset=utf-8", b"WebSocket endpoint")
+            if not path.startswith("/ws/"):
+                return _resp("text/plain; charset=utf-8", b"Not found")
             return None
 
         self._server = await serve(
@@ -72,10 +77,17 @@ class FlintWebServer:
             self._server.close()
             await self._server.wait_closed()
 
+    @staticmethod
+    def _parse_scale(path: str) -> int:
+        if "scale=2" in path:
+            return 2
+        return 1
+
     async def _ws_handler(self, ws) -> None:
         path = ws.request.path if hasattr(ws, "request") else "/"
-        if path == "/ws/screen":
-            self._screen_cast.register(ws)
+        if path.startswith("/ws/screen"):
+            scale = self._parse_scale(path)
+            self._screen_cast.register(ws, scale=scale)
             try:
                 async for msg in ws:
                     if isinstance(msg, str):

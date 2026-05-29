@@ -8,7 +8,7 @@ from flint.display.theme import THEME, SUCCESS, WARNING, ERROR, TEXT_MUTED
 @flint_tool
 class WifiScan:
     id = "wifi_scan"
-    name = "Wi-Fi Scan"
+    name = "Scan"
     category = "WiFi"
     icon = ""  # fa-wifi
 
