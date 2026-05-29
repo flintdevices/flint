@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import time
+
+from PIL import Image
+
+from flint.hal.mock.wifi import MockWifiHAL
+
+
+# ---------------------------------------------------------------------------
+# Minimal context stub
+# ---------------------------------------------------------------------------
+
+class _Caps:
+    has_keyboard = True
+    display_width = 320
+    display_height = 170
+
+
+class _HAL:
+    def __init__(self):
+        self._wifi = MockWifiHAL()
+
+    def wifi_status(self):                   return self._wifi.status()
+    def wifi_enable(self):                   return self._wifi.enable()
+    def wifi_disable(self):                  return self._wifi.disable()
+    def wifi_scan(self):                     return self._wifi.scan()
+    def wifi_connect(self, ssid, password):  return self._wifi.connect(ssid, password)
+    def wifi_disconnect(self):               return self._wifi.disconnect()
+    def capabilities(self):                  return _Caps()
+
+
+class _Ctx:
+    def __init__(self):
+        self.hal = _HAL()
+
+
+def _make_draw():
+    img = Image.new("RGB", (320, 170))
+    from flint.display.config import ScaledDraw
+    return ScaledDraw(img), img
+
+
+def _make_tool(ctx=None):
+    from tools.wifi.wifi_manager import WifiManagerTool
+    tool = WifiManagerTool()
+    if ctx is None:
+        ctx = _Ctx()
+    tool.init(ctx)
+    for _ in range(20):
+        if not tool._scanning:
+            break
+        time.sleep(0.05)
+    return tool, ctx
+
+
+# ---------------------------------------------------------------------------
+# Task 2: init / deinit / STATUS render
+# ---------------------------------------------------------------------------
+
+def test_init_fetches_status():
+    tool, ctx = _make_tool()
+    assert tool._status is not None
+    assert "enabled" in tool._status
+
+
+def test_render_status_view():
+    tool, ctx = _make_tool()
+    draw, img = _make_draw()
+    tool.render(draw, img)
+
+
+def test_deinit_is_idempotent():
+    tool, ctx = _make_tool()
+    ctx2 = _Ctx()
+    tool.deinit(ctx2)
+    tool.deinit(ctx2)
+
+
+# ---------------------------------------------------------------------------
+# Task 3: NETWORKS render
+# ---------------------------------------------------------------------------
+
+def test_render_networks_view():
+    tool, ctx = _make_tool()
+    tool._view = "networks"
+    tool._aps = [
+        {"ssid": "TestNet", "rssi": -50, "security": "WPA2"},
+        {"ssid": "OpenNet", "rssi": -60, "security": "OPEN"},
+    ]
+    draw, img = _make_draw()
+    tool.render(draw, img)
+
+
+def test_render_networks_view_radio_off():
+    tool, ctx = _make_tool()
+    ctx.hal._wifi.disable()
+    tool._status = ctx.hal.wifi_status()
+    tool._view = "networks"
+    draw, img = _make_draw()
+    tool.render(draw, img)
+
+
+# ---------------------------------------------------------------------------
+# Task 4: view switching + radio toggle
+# ---------------------------------------------------------------------------
+
+def test_navigate_to_networks():
+    tool, ctx = _make_tool()
+    assert tool._view == "status"
+    tool.on_key(ctx, "KEY1")
+    assert tool._view == "networks"
+
+
+def test_navigate_back_to_status():
+    tool, ctx = _make_tool()
+    tool._view = "networks"
+    tool.on_key(ctx, "KEY1")
+    assert tool._view == "status"
+
+
+def test_toggle_disables_radio():
+    tool, ctx = _make_tool()
+    ctx.hal._wifi._enabled = True
+    tool._status = ctx.hal.wifi_status()
+    tool.on_key(ctx, "OK")
+    for _ in range(20):
+        if not tool._scanning:
+            break
+        time.sleep(0.05)
+    assert not tool._status["enabled"]
+
+
+def test_toggle_enables_radio():
+    tool, ctx = _make_tool()
+    ctx.hal._wifi.disable()
+    tool._status = ctx.hal.wifi_status()
+    tool.on_key(ctx, "OK")
+    for _ in range(20):
+        if not tool._scanning:
+            break
+        time.sleep(0.05)
+    assert tool._status["enabled"]
+
+
+# ---------------------------------------------------------------------------
+# Task 5: connect / disconnect / scan / error
+# ---------------------------------------------------------------------------
+
+def test_connect_open_network():
+    tool, ctx = _make_tool()
+    tool._view = "networks"
+    tool._aps = [{"ssid": "OpenNet", "rssi": -60, "security": "OPEN"}]
+    tool._cursor = 0
+    tool.on_key(ctx, "OK")
+    for _ in range(20):
+        if not tool._connecting:
+            break
+        time.sleep(0.05)
+    assert tool._status.get("connected_ssid") == "OpenNet"
+
+
+def test_connect_secured_opens_editor():
+    tool, ctx = _make_tool()
+    tool._view = "networks"
+    tool._aps = [{"ssid": "SecureNet", "rssi": -60, "security": "WPA2"}]
+    tool._cursor = 0
+    tool.on_key(ctx, "OK")
+    assert tool._editor is not None
+    assert tool._pending_ap is not None
+
+
+def test_disconnect_opens_modal():
+    tool, ctx = _make_tool()
+    tool._view = "networks"
+    ctx.hal._wifi._connected_ssid = "FlintLab"
+    tool._status = ctx.hal.wifi_status()
+    tool._aps = [{"ssid": "FlintLab", "rssi": -45, "security": "WPA2"}]
+    tool._cursor = 0
+    tool.on_key(ctx, "OK")
+    assert tool._modal is not None
+    assert tool._modal.active
+
+
+def test_networks_view_radio_off():
+    tool, ctx = _make_tool()
+    tool._view = "networks"
+    ctx.hal._wifi.disable()
+    tool._status = ctx.hal.wifi_status()
+    tool.on_key(ctx, "OK")
+
+
+def test_error_displayed_on_connect_fail():
+    tool, ctx = _make_tool()
+
+    def bad_connect(ssid, password):
+        raise RuntimeError("auth failure")
+
+    ctx.hal.wifi_connect = bad_connect
+    tool._view = "networks"
+    tool._aps = [{"ssid": "BadNet", "rssi": -60, "security": "OPEN"}]
+    tool._cursor = 0
+    tool.on_key(ctx, "OK")
+    for _ in range(20):
+        if not tool._connecting:
+            break
+        time.sleep(0.05)
+    assert tool._error is not None
+    assert "auth failure" in tool._error
