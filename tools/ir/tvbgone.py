@@ -7,11 +7,11 @@ from typing import Any
 from PIL import Image
 
 from flint.core.tool import flint_tool
-from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, ScaledDraw, _default_font
+from flint.display.config import DISPLAY_WIDTH, ScaledDraw, _default_font
 from flint.display.theme import ERROR, TEXT_MUTED, THEME, WARNING, SUCCESS, STONE_700, TEXT_SIZE
+from flint.ui.key_hints import render_key_hints
 
 _HEADER_H = 18
-_FOOTER_H = 14
 
 _DATA_FILE = Path(__file__).parent / "data" / "tvbgone.ir"
 _GAP_S = 0.205  # 205 ms between codes, matching Bruce
@@ -283,13 +283,13 @@ class TvBGoneTool:
 
         if self._done:
             draw.text((t.padding_x, y), "ALL CODES SENT", fill=SUCCESS, font=font)
-            draw.text((t.padding_x, y + 16), "[OK] RUN AGAIN", fill=TEXT_MUTED, font=font_xs)
+            render_key_hints(draw, img, [("OK", "Run Again")])
             return
 
         if not self._running and not self._paused:
             draw.text((t.padding_x, y), "TV-B-GONE", fill=t.fg, font=font)
             draw.text((t.padding_x, y + 16), f"{self._total} CODES", fill=TEXT_MUTED, font=font_xs)
-            draw.text((t.padding_x, y + 32), "[OK] START", fill=t.accent, font=font_xs)
+            render_key_hints(draw, img, [("OK", "Start")])
             return
 
         pct = int((self._index / max(self._total, 1)) * 100)
@@ -308,9 +308,5 @@ class TvBGoneTool:
         draw.rectangle((bar_x, bar_y, bar_x + bar_w, bar_y + bar_h), fill=STONE_700)
         draw.rectangle((bar_x, bar_y, bar_x + int(bar_w * pct / 100), bar_y + bar_h), fill=t.accent)
 
-        # Footer
-        footer_y = DISPLAY_HEIGHT - _FOOTER_H
-        draw.line([(0, footer_y), (DISPLAY_WIDTH, footer_y)], fill=STONE_700, width=1)
-        hint_l = "[OK] PAUSE" if not self._paused else "[OK] RESUME"
-        draw.text((t.padding_x, footer_y + 2), hint_l, fill=TEXT_MUTED, font=font_xs)
-        draw.text((DISPLAY_WIDTH - 68, footer_y + 2), "[B] CANCEL", fill=TEXT_MUTED, font=font_xs)
+        pause_label = "Pause" if not self._paused else "Resume"
+        render_key_hints(draw, img, [("OK", pause_label), ("BACK", "Cancel")])

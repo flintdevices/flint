@@ -6,10 +6,55 @@ Flint is offensive security firmware for the M5Stack CardputerZero (and RPi 3B),
 The stack has a pygame emulator for development — no hardware needed to start contributing.
 
 ```
-Display → Input → Shell → HAL → Core → Web → Tools
+Display → Input → UI → Shell → HAL → Core → Web → Tools
 ```
 
 Tools live in `tools/` and are auto-discovered by the registry. Most contributions are new tools.
+
+---
+
+## Architecture decisions
+
+Understanding the layer graph is required before writing any code. Each layer has a single responsibility and may only import from layers below it.
+
+### Layer graph
+
+```
+tools/            — one @flint_tool class per file
+    ↓ imports
+flint/ui/         — widget library, screens, focus management, key hints
+    ↓ imports
+flint/display/    — PIL → framebuffer / pygame; color/spacing tokens; font loading
+flint/hal/        — Wi-Fi, BT, IR, storage, system, device capabilities
+flint/core/       — tool contract (@flint_tool), registry, FlintContext
+```
+
+`flint/shell/` sits beside `flint/ui/` and imports from it. It is the menu ↔ tool navigation state machine — not a UI component library.
+
+### Where to put things
+
+| What you're adding | Where it goes |
+|---|---|
+| New tool | `tools/<category>/<tool_id>.py` |
+| Reusable widget | `flint/ui/widgets/` |
+| Screen (param form, output view) | `flint/ui/screens/` |
+| Drawing primitive (shaped component) | `flint/ui/primitives.py` |
+| Color/spacing constant | `flint/display/theme.py` |
+| HAL capability (hardware call) | `flint/hal/` — real + mock both required |
+| Context property | `flint/core/context.py` |
+
+### Key architectural decisions
+
+| Decision | Rationale |
+|---|---|
+| `render_key_hints()` for all footer hints | Consistent placement, formatting, and keyboard-adaptive text across every tool |
+| `FocusRing` for multi-element screens | Decouples focus state from widget rendering; prevents focus logic being duplicated in every tool |
+| `ctx.capabilities.has_keyboard` | Cardputer has a full keyboard; other targets don't. Widgets must adapt — not assume |
+| Widgets from `flint.ui.widgets` only | Prevents divergent implementations of Button/Modal/TextInput across tools |
+| Drawing primitives in `flint.ui.primitives`, tokens in `flint.display.theme` | Display layer stays pure (tokens + PIL); UI layer owns semantic components |
+| `argv: list[str]` only in `sys_exec` | No shell string → no injection. Structural guarantee, not a lint rule |
+| Mock HAL first-class | Every HAL function must work with `FLINT_MOCK_HAL=1`. Tests run without hardware |
+| `init()` < 16 ms | The display loop cannot block; slow ops go in worker threads |
 
 ---
 
@@ -108,6 +153,15 @@ Full guide: [tool-development.md](tool-development.md)
 - Every new HAL function needs a real implementation **and** a mock (`FLINT_MOCK_HAL=1`). PRs without mocks are rejected.
 - Subprocess calls use `argv: list[str]` only. No shell string interpolation, ever.
 
+### UI rules (non-negotiable)
+
+- **Key hints** — use `render_key_hints()` from `flint.ui.key_hints` for all footer action hints. No hardcoded `"[OK] ..."` strings in tool render methods.
+- **Widgets** — use `Button`, `TextInput`, `SelectField`, `Modal` from `flint.ui.widgets`. Do not re-implement these inline.
+- **Focus** — use `FocusRing` from `flint.ui.focus` for any screen with more than one interactive element.
+- **Device capabilities** — check `ctx.capabilities.has_keyboard` before assuming keyboard input is available. Pass `has_keyboard` to widgets that adapt their behavior (`TextInput`).
+- **Layer boundaries** — drawing primitives (`draw_button`, `draw_badge`, etc.) come from `flint.ui.primitives`. Color/font tokens come from `flint.display.theme`. Never import drawing functions from `flint.display.theme`.
+- **No re-implementation** — if a widget already exists, use it. PRs that duplicate existing UI components are rejected.
+
 ---
 
 ## Commit convention
@@ -142,6 +196,9 @@ Format: `type(scope): description`
 - [ ] `deinit` is idempotent
 - [ ] No blocking calls in `init` (use worker threads)
 - [ ] New HAL functions have a corresponding mock
+- [ ] Key hints use `render_key_hints()` — no hardcoded hint strings
+- [ ] Keyboard availability checked via `ctx.capabilities.has_keyboard` if relevant
+- [ ] No UI components re-implemented inline (use `flint.ui.widgets`)
 - [ ] PR description references the issue (`Closes #123`)
 
 ---

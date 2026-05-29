@@ -3,8 +3,9 @@ import socket
 import threading
 from PIL import Image
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw, _default_font, DISPLAY_WIDTH, DISPLAY_HEIGHT
+from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import THEME, SUCCESS, TEXT_MUTED
+from flint.ui.key_hints import render_key_hints
 
 
 @flint_tool
@@ -84,14 +85,8 @@ class WebServerTool:
             draw.text((t.padding_x, y_start), "STATUS: STOPPED", fill=TEXT_MUTED, font=font_base)
             draw.text((t.padding_x, y_start + 20), "PRESS [OK] TO START", fill=t.accent, font=font_base)
 
-        back_text = "[OK] STOP" if self._running else "[OK] START"
-        tw = draw._draw.textlength(back_text, font=font_mono)
-        draw.text(
-            (DISPLAY_WIDTH - tw - t.padding_x, DISPLAY_HEIGHT - t.font_size_xs - 6),
-            back_text,
-            fill=t.accent,
-            font=font_mono,
-        )
+        hint = [("OK", "Stop")] if self._running else [("OK", "Start")]
+        render_key_hints(draw, img, hint)
 
     def on_key(self, ctx, key: str) -> None:
         if key == "OK":

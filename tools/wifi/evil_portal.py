@@ -22,6 +22,7 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.screens.param_screen import ParamScreen, ParamDef
+from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.display.theme import (
     ERROR,
     SUCCESS,
@@ -29,7 +30,6 @@ from flint.display.theme import (
     WARNING,
     STONE_400,
     STONE_600,
-    STONE_700,
     STONE_800,
     CYAN_500,
     TEXT_MUTED,
@@ -55,7 +55,6 @@ _SUCCESS_PAGE = """<!DOCTYPE html><html><head><meta charset="UTF-8">
 </head><body><div><h2 style="color:#1a73e8">&#10003; Connected!</h2><p>You are now connected to the internet.</p></div></body></html>"""
 
 _HEADER_H = 18
-_FOOTER_H = 14
 _ROW_H = 14
 
 
@@ -213,14 +212,6 @@ class EvilPortalTool:
         draw.rectangle([0, 0, img.width, _HEADER_H], fill=(19, 20, 31))
         draw.text((4, 3), title, fill=CYAN_500, font=font)
 
-    def _render_footer_hint(self, draw: ScaledDraw, img: Image.Image, hint: str) -> None:
-        font = _default_font(TEXT_SIZE["xs"])
-        draw.line(
-            [(0, img.height - _FOOTER_H), (img.width, img.height - _FOOTER_H)],
-            fill=STONE_700, width=1,
-        )
-        draw.text((4, img.height - _FOOTER_H + 2), hint, fill=STONE_400, font=font)
-
     def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
         font_sm = _default_font(TEXT_SIZE["xs"])
         self._render_header(draw, img, "EVIL PORTAL")
@@ -232,7 +223,7 @@ class EvilPortalTool:
             for chunk in [self._error[i:i+44] for i in range(0, min(len(self._error), 88), 44)]:
                 draw.text((4, y), chunk, fill=ERROR, font=font_sm)
                 y += 13
-            self._render_footer_hint(draw, img, "[OK] retry  [BACK] exit")
+            render_key_hints(draw, img, [("OK", "Retry"), ("BACK", "Exit")])
             return
 
         if self._param_screen is not None:
@@ -275,15 +266,15 @@ class EvilPortalTool:
             truncated = str(first_field[1])[:28]
             draw.text((4, y), f"{first_field[0]}: {truncated}", fill=WARNING, font=font_sm)
 
-        hint = "[◄►] screens  [OK] stop" if self._running else "[◄►] screens  [OK] back"
-        self._render_footer_hint(draw, img, hint)
+        action = "Stop" if self._running else "Back"
+        render_key_hints(draw, img, [("◄►", "Screens"), ("OK", action)])
 
     def _render_creds_table(self, draw: ScaledDraw, img: Image.Image) -> None:
         font_sm = _default_font(TEXT_SIZE["xs"])
         self._render_header(draw, img, "EVIL PORTAL ○●")
 
         content_y = _HEADER_H
-        content_h = img.height - _HEADER_H - _FOOTER_H
+        content_h = img.height - _HEADER_H - HINT_H
 
         # Table header
         draw.rectangle([0, content_y, img.width, content_y + _ROW_H], fill=STONE_800)
@@ -324,7 +315,7 @@ class EvilPortalTool:
         if not rows:
             draw.text((4, content_y + 6), "No credentials captured yet.", fill=STONE_400, font=font_sm)
 
-        self._render_footer_hint(draw, img, "[◄►] screens  [▲▼] scroll")
+        render_key_hints(draw, img, [("◄►", "Screens"), ("▲▼", "Scroll")])
 
     # ------------------------------------------------------------------
     # Credential capture (called from HTTP handler thread)
