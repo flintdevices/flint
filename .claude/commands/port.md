@@ -1,7 +1,7 @@
 # /port — Port a feature from a reference project to Flint
 
 You are guiding a developer through porting a feature from ESP32Marauder, Bruce, or Raspyjack
-into flint-py, enforcing all architecture constraints and TDD gates.
+into flint, enforcing all architecture constraints and TDD gates.
 
 ## CRITICAL CONSTRAINT
 

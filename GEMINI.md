@@ -1,6 +1,6 @@
-# flint-py: AI Engineering & Architecture Guidance
+# flint: AI Engineering & Architecture Guidance
 
-This file provides foundational mandates for AI-driven development within the `flint-py` project. It complements the general system instructions by providing repo-specific context.
+This file provides foundational mandates for AI-driven development within the `flint` project. It complements the general system instructions by providing repo-specific context.
 
 ## Core Development Commands
 

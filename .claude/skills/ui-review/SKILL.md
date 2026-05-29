@@ -5,7 +5,7 @@ description: Use when asked to review a tool screen or render() method for compl
 
 # UI Review
 
-Structured audit of a flint-py tool screen. Read → audit → fix, in that order.
+Structured audit of a flint tool screen. Read → audit → fix, in that order.
 This skill is **rigid** — complete every section before touching code.
 
 ---

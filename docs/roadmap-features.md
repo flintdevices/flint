@@ -1146,4 +1146,4 @@ def _worker(self):
 
 ---
 
-*Generated on: 2026-05-28 — Sources: ESP32Marauder · Bruce · Raspyjack · flint-py codebase*
+*Generated on: 2026-05-28 — Sources: ESP32Marauder · Bruce · Raspyjack · flint codebase*

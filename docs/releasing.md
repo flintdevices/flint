@@ -6,7 +6,7 @@ Flint uses a `.deb`-based distribution built by GitHub Actions. A single `make r
 
 ## Prerequisites
 
-- Write access to the `flintdevices/flint-py` repository
+- Write access to the `flintdevices/flint` repository
 - `git push` access (tag push triggers the build)
 
 ---
@@ -49,7 +49,7 @@ The [release workflow](.github/workflows/release.yml) runs automatically:
 3. Runs `make deb DEB_VERSION=1.2.3`
 4. Creates a GitHub Release and uploads `flint_1.2.3_all.deb` as an artifact
 
-Monitor progress at: `https://github.com/flintdevices/flint-py/actions`
+Monitor progress at: `https://github.com/flintdevices/flint/actions`
 
 ---
 
@@ -68,7 +68,7 @@ The `postinst` maintainer script runs `pip install /opt/flint` inside the venv a
 ## Installing a release
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/flintdevices/flint-py/main/scripts/install.sh | sudo bash
+curl -sSL https://raw.githubusercontent.com/flintdevices/flint/main/scripts/install.sh | sudo bash
 ```
 
 Options:

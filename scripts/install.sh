@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# flint-py installer — https://github.com/flintdevices/flint-py
+# flint installer — https://github.com/flintdevices/flint
 # Usage:
-#   curl -sSL https://raw.githubusercontent.com/flintdevices/flint-py/main/scripts/install.sh | sudo bash
+#   curl -sSL https://raw.githubusercontent.com/flintdevices/flint/main/scripts/install.sh | sudo bash
 #   sudo bash install.sh --minimal          # skip network tools
 #   sudo bash install.sh --dev              # install dev/test dependencies
 #   sudo bash install.sh --target=emulator  # set FLINT_TARGET in wrapper
 #   sudo bash install.sh --version=1.2.3    # pin a specific release
 set -euo pipefail
 
-GITHUB_REPO="flintdevices/flint-py"
+GITHUB_REPO="flintdevices/flint"
 FLINT_TARGET="cardputer"
 INSTALL_NET_TOOLS=1
 INSTALL_DEV=0
@@ -162,5 +162,5 @@ fi
 success "flint v${FLINT_VERSION} installed successfully."
 echo
 echo "  Run:    flint"
-echo "  Update: curl -sSL https://raw.githubusercontent.com/flintdevices/flint-py/main/scripts/install.sh | sudo bash"
+echo "  Update: curl -sSL https://raw.githubusercontent.com/flintdevices/flint/main/scripts/install.sh | sudo bash"
 echo

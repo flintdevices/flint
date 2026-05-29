@@ -1,6 +1,6 @@
 # Tool Development: Guidelines & Best Practices
 
-All offensive security tools in `flint-py` live in this directory and must adhere to the tool contract.
+All offensive security tools in `flint` live in this directory and must adhere to the tool contract.
 
 ## Mandatory Contract
 

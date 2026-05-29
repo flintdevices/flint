@@ -1,4 +1,4 @@
-# flint-py
+# flint
 
 Offensive security firmware for the M5Stack CardputerZero, written in Python.
 Port of the flint C/LVGL project. Same tool contract, same HAL abstraction, different stack.

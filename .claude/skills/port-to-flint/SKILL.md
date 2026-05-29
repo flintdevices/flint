@@ -1,6 +1,6 @@
 ---
 name: port-to-flint
-description: Use when porting a feature from ESP32Marauder, Bruce, or Raspyjack into flint-py. Drives the full workflow: understand → HAL → tool → verify, with strict TDD gates and architecture enforcement.
+description: Use when porting a feature from ESP32Marauder, Bruce, or Raspyjack into flint. Drives the full workflow: understand → HAL → tool → verify, with strict TDD gates and architecture enforcement.
 ---
 
 # Port-to-Flint
