@@ -6,6 +6,9 @@ TARGET_FLIPPERONE  = "flipperone"
 
 FLINT_TARGET  = os.environ.get("FLINT_TARGET", TARGET_EMULATOR)
 USE_MOCK_HAL  = os.environ.get("FLINT_MOCK_HAL", "0") == "1"
+HEADLESS      = os.environ.get("FLINT_HEADLESS", "0") == "1"
+WEB_AUTO      = os.environ.get("FLINT_WEB", "0") == "1"
+WEB_PORT      = int(os.environ.get("FLINT_WEB_PORT", "8080"))
 
 DISPLAY_WIDTH  = 320
 DISPLAY_HEIGHT = 170

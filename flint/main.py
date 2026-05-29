@@ -3,7 +3,7 @@ import sys
 import threading
 import time
 
-from flint.config import FLINT_TARGET, TARGET_EMULATOR, TARGET_FLIPPERONE
+from flint.config import FLINT_TARGET, TARGET_EMULATOR, TARGET_FLIPPERONE, WEB_AUTO, HEADLESS
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
@@ -17,6 +17,9 @@ def build_context(screen_cast=None, remote_input=None) -> FlintContext:
 
 
 def _build_display():
+    if HEADLESS:
+        from flint.display.null_display import NullDisplay
+        return NullDisplay()
     if FLINT_TARGET == TARGET_FLIPPERONE:
         raise NotImplementedError("Flipper One target is not yet implemented")
     if FLINT_TARGET == TARGET_EMULATOR:
@@ -28,10 +31,10 @@ def _build_display():
 
 def _build_inputs(remote_input):
     inputs = [remote_input]
-    if FLINT_TARGET == TARGET_EMULATOR:
+    if FLINT_TARGET == TARGET_EMULATOR and not HEADLESS:
         from flint.input.keyboard_input import KeyboardInput
         inputs.append(KeyboardInput())
-    else:
+    elif FLINT_TARGET != TARGET_EMULATOR:
         try:
             from flint.input.evdev_input import EvdevInput
             inputs.append(EvdevInput())
@@ -50,6 +53,10 @@ def main():
     registry = Registry()
     registry.discover("tools")
     shell    = Shell(ctx, registry)
+
+    if WEB_AUTO:
+        from flint.web.autostart import start as web_start
+        web_start(registry, screen_cast, remote_input)
 
     inputs = _build_inputs(remote_input)
 
@@ -75,7 +82,7 @@ def main():
                 if key:
                     shell.on_key(key)
 
-            if FLINT_TARGET == TARGET_EMULATOR:
+            if FLINT_TARGET == TARGET_EMULATOR and not HEADLESS:
                 try:
                     import pygame
                     for event in pygame.event.get(pygame.QUIT):

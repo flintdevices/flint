@@ -42,6 +42,9 @@ setup:
 run:
 	FLINT_TARGET=emulator FLINT_MOCK_HAL=1 $(PYTHON) -m flint
 
+run-web:
+	FLINT_TARGET=emulator FLINT_MOCK_HAL=1 FLINT_WEB=1 FLINT_HEADLESS=1 $(PYTHON) -m flint
+
 run-real:
 	FLINT_TARGET=cardputer $(PYTHON) -m flint
 
