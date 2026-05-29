@@ -78,30 +78,48 @@ def test_render_shows_idle_state_before_start(tool, ctx):
 def test_config_screen_exists_after_init(tool, ctx):
     tool.init(ctx)
     assert tool._active == "CONFIG"
+    assert tool._param_screen is not None
     tool.deinit(ctx)
 
 
 def test_on_key_down_moves_field_selection(tool, ctx):
     tool.init(ctx)
-    initial = tool._config_index
+    initial = tool._param_screen.selected_index
     tool.on_key(ctx, "DOWN")
-    assert tool._config_index == initial + 1
+    assert tool._param_screen.selected_index == initial + 1
     tool.deinit(ctx)
 
 
 def test_on_key_up_does_not_go_below_zero(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "UP")
-    assert tool._config_index == 0
+    assert tool._param_screen.selected_index == 0
     tool.deinit(ctx)
 
 
 def test_on_key_down_stops_at_run_button(tool, ctx):
     tool.init(ctx)
-    # 3 fields + 1 run button = index max is 3
+    # 3 fields + 1 run button
     for _ in range(10):
         tool.on_key(ctx, "DOWN")
-    assert tool._config_index <= 3
+    assert tool._param_screen.at_run_button
+    tool.deinit(ctx)
+
+
+def test_tab_jumps_to_run_button(tool, ctx):
+    tool.init(ctx)
+    assert not tool._param_screen.at_run_button
+    tool.on_key(ctx, "TAB")
+    assert tool._param_screen.at_run_button
+    tool.deinit(ctx)
+
+
+def test_tab_from_run_button_goes_to_first_field(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "TAB")  # go to RUN button
+    tool.on_key(ctx, "TAB")  # back to first field
+    assert tool._param_screen.selected_index == 0
+    assert not tool._param_screen.at_run_button
     tool.deinit(ctx)
 
 
@@ -109,11 +127,11 @@ def test_on_key_left_right_cycles_template(tool, ctx):
     tool.init(ctx)
     # Move to template field (index 1)
     tool.on_key(ctx, "DOWN")
-    initial = tool._template
+    initial = tool._param_screen.values["template"]
     tool.on_key(ctx, "RIGHT")
-    assert tool._template != initial
+    assert tool._param_screen.values["template"] != initial
     tool.on_key(ctx, "LEFT")
-    assert tool._template == initial
+    assert tool._param_screen.values["template"] == initial
     tool.deinit(ctx)
 
 
@@ -125,47 +143,46 @@ def test_on_key_left_right_cycles_iface(tool, ctx):
     ifaces = ctx.hal.sys_net_interfaces()
     if len(ifaces) < 2:
         pytest.skip("need ≥2 interfaces to test cycling")
-    initial = tool._iface
+    initial = tool._param_screen.values["iface"]
     tool.on_key(ctx, "RIGHT")
-    assert tool._iface != initial
+    assert tool._param_screen.values["iface"] != initial
     tool.deinit(ctx)
 
 
 def test_ok_on_ssid_field_enters_edit_mode(tool, ctx):
     tool.init(ctx)
-    assert tool._config_index == 0  # SSID is first field
+    assert tool._param_screen.selected_index == 0  # SSID is first field
     tool.on_key(ctx, "OK")
-    assert tool._editor is not None
+    assert tool._param_screen._editor is not None
     tool.deinit(ctx)
 
 
-def test_edit_mode_ok_commits_value(tool, ctx):
+def test_edit_mode_ok_commits_ssid(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")   # enter edit
-    assert tool._editor is not None
-    # type a character then commit
+    assert tool._param_screen._editor is not None
     tool.on_key(ctx, "a")
     tool.on_key(ctx, "OK")   # commit
-    assert tool._editor is None
-    assert "a" in tool._ssid
+    assert tool._param_screen._editor is None
+    assert "a" in tool._param_screen.values["ssid"]
     tool.deinit(ctx)
 
 
 def test_edit_mode_back_cancels_without_changing_ssid(tool, ctx):
     tool.init(ctx)
-    original = tool._ssid
+    original = tool._param_screen.values["ssid"]
     tool.on_key(ctx, "OK")  # enter edit
     tool.on_key(ctx, "x")
     tool.on_key(ctx, "BACK")  # cancel
-    assert tool._editor is None
-    assert tool._ssid == original
+    assert tool._param_screen._editor is None
+    assert tool._param_screen.values["ssid"] == original
     tool.deinit(ctx)
 
 
 def test_render_shows_cursor_in_edit_mode(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")  # enter edit
-    assert tool._editor is not None
+    assert tool._param_screen._editor is not None
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)  # must not raise
@@ -174,11 +191,33 @@ def test_render_shows_cursor_in_edit_mode(tool, ctx):
 
 def test_ok_on_run_button_starts_portal(tool, ctx):
     tool.init(ctx)
-    # Navigate to run button (index 3)
+    # Navigate to run button
+    for _ in range(4):
+        tool.on_key(ctx, "DOWN")
+    assert tool._param_screen.at_run_button
+    tool.on_key(ctx, "OK")
+    assert tool._running
+    tool.deinit(ctx)
+
+
+def test_ssid_used_from_param_screen_values_when_starting(tool, ctx):
+    tool.init(ctx)
+    tool._param_screen.values["ssid"] = "TestNet"
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
     tool.on_key(ctx, "OK")
-    assert tool._running
+    assert tool._ssid == "TestNet"
+    tool.deinit(ctx)
+
+
+def test_template_used_from_param_screen_values_when_starting(tool, ctx):
+    tool.init(ctx)
+    from tools.wifi.evil_portal import _TEMPLATE_KEYS
+    tool._param_screen.values["template"] = _TEMPLATE_KEYS[0]
+    for _ in range(4):
+        tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "OK")
+    assert tool._template == _TEMPLATE_KEYS[0]
     tool.deinit(ctx)
 
 
