@@ -244,7 +244,7 @@ It serves as a basis for: creating tools (`tools/`), expanding the HAL (`flint/h
 
 | Field | Value |
 |-------|-------|
-| **Status** | ⚠️ Partial |
+| **Status** | ✅ Implemented |
 | **Origin** | [M][B][R] |
 | **Description** | Sends 802.11 deauthentication frames to disconnect clients from an AP. Generic mode (broadcast) or targeted (specific MAC). |
 | **Refs — Marauder** | `esp32_marauder/WiFiScan.cpp` → `deauth()` |

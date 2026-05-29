@@ -1,8 +1,29 @@
 import threading
+from typing import Any
 from PIL import Image
+
 from flint.core.tool import flint_tool
-from flint.core.errors import FlintHWLimitationError
-from flint.display.config import ScaledDraw
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import (
+    VOID, BG_SECONDARY, STONE_700,
+    CYAN_500, ERROR, SUCCESS, WARNING, INFO, TEXT_PRIMARY, TEXT_MUTED,
+    TEXT_SIZE,
+)
+from flint.shell.param_screen import ParamScreen, ParamDef
+
+_HEADER_H = 18
+_FOOTER_H = 14
+
+_WARN_LINES = [
+    "LEGAL WARNING",
+    "",
+    "Sending deauth frames disrupts",
+    "Wi-Fi service for all nearby",
+    "clients. Unauthorized use is",
+    "illegal in most jurisdictions.",
+    "",
+    "[OK] I understand  [BACK] exit",
+]
 
 
 @flint_tool
@@ -12,66 +33,189 @@ class WifiDeauth:
     category = "WiFi"
     icon = ""  # fa-bolt
 
-    def __init__(self):
+    def __init__(self) -> None:
+        self._active = "WARN"   # "WARN" | "CONFIG" | "STATUS"
+        self._running = False
+        self._packets = 0
         self._error: str | None = None
-        self._running = False
-        self._packets = 0
-        self._bssid = ""
-        self._log: list[str] = []
+        self._param_screen: ParamScreen | None = None
+        self._ctx: Any = None
 
-    def init(self, ctx) -> None:
+    def init(self, ctx: Any) -> None:
         self._ctx = ctx
-        self._error = None
+        self._active = "WARN"
         self._running = False
         self._packets = 0
-        self._bssid = ""
-        self._log = []
-        try:
-            ctx.hal.wifi_monitor_mode("wlan0")
-        except FlintHWLimitationError as e:
-            self._error = str(e)
+        self._error = None
+        self._param_screen = None
 
-    def deinit(self, ctx) -> None:
+    def deinit(self, ctx: Any) -> None:
         self._running = False
-        try:
-            ctx.hal.wifi_disable_monitor_mode("wlan0")
-        except Exception:
-            pass
 
     def render(self, draw: ScaledDraw, img: Image.Image) -> None:
-        draw.rectangle([0, 0, img.width, img.height], fill=(20, 5, 5))
-        draw.text((4, 4), "Wi-Fi Deauth", fill=(255, 100, 100))
+        draw.rectangle([0, 0, img.width, img.height], fill=VOID)
+        if self._active == "WARN":
+            self._render_warn(draw, img)
+        elif self._active == "CONFIG":
+            self._render_config(draw, img)
+        else:
+            self._render_status(draw, img)
 
-        if self._error:
-            draw.text((4, 24), "Monitor mode unavailable:", fill=(255, 150, 50))
-            for i, chunk in enumerate([self._error[j:j+40] for j in range(0, len(self._error), 40)][:3]):
-                draw.text((4, 44 + i * 16), chunk, fill=(200, 120, 120))
+    def on_key(self, ctx: Any, key: str) -> None:
+        if self._active == "WARN":
+            if key == "OK":
+                self._enter_config(ctx)
+        elif self._active == "CONFIG":
+            self._on_key_config(ctx, key)
+        else:
+            self._on_key_status(ctx, key)
+
+    # ------------------------------------------------------------------
+    # Internal: state transitions
+    # ------------------------------------------------------------------
+
+    def _enter_config(self, ctx: Any) -> None:
+        ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
+        default_iface = ifaces[0] if ifaces else "wlan0mon"
+
+        self._param_screen = ParamScreen(
+            title="Wi-Fi Deauth",
+            params=[
+                ParamDef(
+                    key="bssid", label="AP MAC", type="string", default="",
+                    description="Target AP BSSID (empty = broadcast)",
+                ),
+                ParamDef(
+                    key="client", label="Client", type="string", default="",
+                    description="Client MAC for targeted deauth (empty = all)",
+                ),
+                ParamDef(
+                    key="count", label="Count", type="int", default=0,
+                    min=0, max=9999,
+                    description="Packets to send (0 = continuous)",
+                ),
+                ParamDef(
+                    key="iface", label="Iface", type="iface",
+                    default=default_iface, choices=ifaces,
+                    description="Monitor-mode interface",
+                ),
+            ],
+        )
+        self._active = "CONFIG"
+
+    def _on_key_config(self, ctx: Any, key: str) -> None:
+        if self._param_screen is None:
             return
+        result = self._param_screen.on_key(key)
+        if result == "RUN":
+            self._active = "STATUS"
+            self._running = True
+            self._packets = 0
+            self._error = None
+            threading.Thread(target=self._attack_worker, daemon=True).start()
 
-        draw.text((4, 24), f"BSSID: {self._bssid or '<not set>'}", fill=(200, 200, 200))
-        draw.text((4, 44), f"Packets: {self._packets}", fill=(180, 255, 180))
-        status = "RUNNING" if self._running else "STOPPED"
-        draw.text((4, 62), f"Status: {status}", fill=(255, 255, 100) if self._running else (180, 180, 180))
-        draw.text((4, 148), "OK=start/stop  BACK=exit", fill=(120, 120, 120))
-
-    def on_key(self, ctx, key: str) -> None:
-        if self._error:
-            return
+    def _on_key_status(self, ctx: Any, key: str) -> None:
         if key == "OK":
-            if self._running:
-                self._running = False
-            else:
-                self._running = True
-                t = threading.Thread(target=self._attack_worker, daemon=True)
-                t.start()
+            self._running = False
+
+    # ------------------------------------------------------------------
+    # argv construction (testable without running a thread)
+    # ------------------------------------------------------------------
+
+    def _build_argv(self) -> list[str]:
+        if self._param_screen is None:
+            return []
+        v = self._param_screen.values
+        bssid = str(v.get("bssid", "")).strip() or "FF:FF:FF:FF:FF:FF"
+        client = str(v.get("client", "")).strip()
+        count = str(v.get("count", 0))
+        iface = str(v.get("iface", "wlan0mon"))
+
+        argv = ["aireplay-ng", "--deauth", count, "-a", bssid]
+        if client:
+            argv += ["-c", client]
+        argv.append(iface)
+        return argv
+
+    # ------------------------------------------------------------------
+    # Worker thread
+    # ------------------------------------------------------------------
 
     def _attack_worker(self) -> None:
-        argv = ["aireplay-ng", "--deauth", "0", "-a", self._bssid or "FF:FF:FF:FF:FF:FF", "wlan0mon"]
+        argv = self._build_argv()
         try:
             while self._running:
                 code, out = self._ctx.hal.sys_exec(argv)
                 self._packets += out.count("DeAuth")
+                if code != 0:
+                    break
         except Exception as e:
-            self._log.append(str(e))
+            self._error = str(e)
         finally:
             self._running = False
+
+    # ------------------------------------------------------------------
+    # Rendering
+    # ------------------------------------------------------------------
+
+    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str) -> None:
+        font = _default_font(TEXT_SIZE["xs"])
+        draw.rectangle([0, 0, img.width, _HEADER_H], fill=BG_SECONDARY)
+        draw.text((4, 3), title, fill=CYAN_500, font=font)
+
+    def _render_footer(self, draw: ScaledDraw, img: Image.Image, hint: str) -> None:
+        font = _default_font(TEXT_SIZE["xs"])
+        draw.line(
+            [(0, img.height - _FOOTER_H), (img.width, img.height - _FOOTER_H)],
+            fill=STONE_700, width=1,
+        )
+        draw.text((4, img.height - _FOOTER_H + 2), hint, fill=TEXT_MUTED, font=font)
+
+    def _render_warn(self, draw: ScaledDraw, img: Image.Image) -> None:
+        font_sm = _default_font(TEXT_SIZE["xs"])
+        self._render_header(draw, img, "WI-FI DEAUTH")
+        y = _HEADER_H + 6
+        for i, line in enumerate(_WARN_LINES):
+            if not line:
+                y += 8
+                continue
+            color = WARNING if i == 0 else (TEXT_MUTED if "[OK]" in line else TEXT_PRIMARY)
+            draw.text((4, y), line, fill=color, font=font_sm)
+            y += 13
+
+    def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
+        self._render_header(draw, img, "WI-FI DEAUTH")
+        if self._param_screen is not None:
+            self._param_screen.render(draw, img)
+
+    def _render_status(self, draw: ScaledDraw, img: Image.Image) -> None:
+        font_sm = _default_font(TEXT_SIZE["xs"])
+        self._render_header(draw, img, "WI-FI DEAUTH")
+
+        y = _HEADER_H + 6
+        status_color = INFO if self._running else TEXT_MUTED
+        status_text = "RUNNING" if self._running else "STOPPED"
+        draw.text((4, y), f"Status: {status_text}", fill=status_color, font=font_sm)
+        y += 14
+
+        if self._param_screen:
+            v = self._param_screen.values
+            bssid = str(v.get("bssid", "")).strip() or "FF:FF:FF:FF:FF:FF"
+            client = str(v.get("client", "")).strip()
+            iface = str(v.get("iface", ""))
+            draw.text((4, y), f"AP:     {bssid}", fill=TEXT_PRIMARY, font=font_sm)
+            y += 13
+            if client:
+                draw.text((4, y), f"Client: {client}", fill=TEXT_PRIMARY, font=font_sm)
+                y += 13
+            draw.text((4, y), f"Iface:  {iface}", fill=TEXT_MUTED, font=font_sm)
+            y += 13
+
+        draw.text((4, y), f"Packets: {self._packets}", fill=SUCCESS, font=font_sm)
+        y += 13
+
+        if self._error:
+            draw.text((4, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font_sm)
+
+        hint = "[OK] stop" if self._running else "[OK] back"
+        self._render_footer(draw, img, hint)
