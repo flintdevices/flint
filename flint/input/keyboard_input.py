@@ -10,6 +10,7 @@ try:
         pygame.K_RETURN:    "OK",
         pygame.K_BACKSPACE: "BACKSPACE",
         pygame.K_ESCAPE:    "BACK",
+        pygame.K_TAB:       "TAB",
     }
 except ImportError:
     _PYGAME_KEY_MAP = {}

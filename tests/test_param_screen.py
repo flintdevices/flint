@@ -106,7 +106,8 @@ def test_string_typing_works():
     screen.on_key("OK")  # Edit mode
     screen.on_key("a")
     screen.on_key("b")
-    assert "".join(screen._edit_value) == "ab"
+    assert screen._editor is not None
+    assert screen._editor.value == "ab"
 
 
 def test_string_backspace():
@@ -114,9 +115,11 @@ def test_string_backspace():
     screen = ParamScreen("Test", params)
     screen.on_key("OK")
     screen.on_key("BACKSPACE")
-    assert "".join(screen._edit_value) == "ab"
+    assert screen._editor is not None
+    assert screen._editor.value == "ab"
     screen.on_key("BACKSPACE")
-    assert "".join(screen._edit_value) == "a"
+    assert screen._editor.value == "a"
+
 
 def test_string_numeric_keys():
     params = [ParamDef(key="host", label="Host", type="string", default="")]
@@ -125,7 +128,8 @@ def test_string_numeric_keys():
     screen.on_key("1")
     screen.on_key("2")
     screen.on_key("3")
-    assert "".join(screen._edit_value) == "123"
+    assert screen._editor is not None
+    assert screen._editor.value == "123"
 
 
 def test_iface_type_cycles_like_enum():

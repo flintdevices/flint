@@ -11,6 +11,7 @@ _EVDEV_KEY_MAP = {
     28:  "OK",
     1:   "BACK",
     14:  "BACKSPACE",
+    15:  "TAB",
     57:  " ",
     2:   "1",
     3:   "2",

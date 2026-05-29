@@ -5,6 +5,7 @@ from PIL import Image
 from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT, _default_font
 from flint.display.theme import STONE_700
 from flint.shell.scrollbar import draw_scrollbar
+from flint.shell.string_editor import StringEditor
 from flint.ui.theme import Theme
 
 
@@ -35,9 +36,7 @@ class ParamScreen:
         self._binary = binary
         self._index = 0
         self._scroll_offset = 0
-        self._editing = False
-        self._edit_cursor: int = 0
-        self._edit_value: list[str] = []
+        self._editor: StringEditor | None = None
         self.values: dict[str, Any] = {p.key: p.default for p in params}
 
     @property
@@ -50,8 +49,15 @@ class ParamScreen:
 
     def on_key(self, key: str) -> str | None:
         """Returns 'RUN' when user confirms run, else None."""
-        if self._editing:
-            return self._handle_string_edit(key)
+        if self._editor is not None:
+            result = self._editor.on_key(key)
+            if result is True:
+                p = self._params[self._index]
+                self.values[p.key] = self._editor.value
+                self._editor = None
+            elif result is False:
+                self._editor = None
+            return None
 
         if key == "DOWN":
             self._index = min(self._index + 1, len(self._params))
@@ -64,12 +70,16 @@ class ParamScreen:
                 return "RUN"
             p = self._params[self._index]
             if p.type == "string":
-                self._editing = True
-                self._edit_cursor = len(str(self.values[p.key]))
-                self._edit_value = list(str(self.values[p.key]))
+                self._editor = StringEditor(str(self.values[p.key]))
         elif key in ("LEFT", "RIGHT"):
             if not self.at_run_button:
                 self._adjust_value(key)
+        elif key == "TAB":
+            if self.at_run_button:
+                self._index = 0
+            else:
+                self._index = len(self._params)
+            self._follow_selection()
         return None
 
     def _adjust_value(self, key: str) -> None:
@@ -87,38 +97,6 @@ class ParamScreen:
         elif p.type in ("enum", "iface") and p.choices:
             idx = p.choices.index(self.values[p.key]) if self.values[p.key] in p.choices else 0
             self.values[p.key] = p.choices[(idx + delta) % len(p.choices)]
-
-    def _handle_string_edit(self, key: str) -> str | None:
-        p = self._params[self._index]
-        CHARS = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_/:?@#%&*()=+[]{}<>,;\"'|\\^~`"
-        if key == "OK":
-            self.values[p.key] = "".join(self._edit_value)
-            self._editing = False
-        elif key == "BACKSPACE":
-            if self._edit_cursor > 0:
-                self._edit_value.pop(self._edit_cursor - 1)
-                self._edit_cursor -= 1
-        elif key == "LEFT":
-            self._edit_cursor = max(0, self._edit_cursor - 1)
-        elif key == "RIGHT":
-            self._edit_cursor = min(len(self._edit_value), self._edit_cursor + 1)
-        elif key == "UP":
-            if self._edit_cursor < len(self._edit_value):
-                c = self._edit_value[self._edit_cursor]
-                idx = CHARS.find(c)
-                self._edit_value[self._edit_cursor] = CHARS[(idx + 1) % len(CHARS)]
-            else:
-                self._edit_value.append(CHARS[0])
-                self._edit_cursor += 1
-        elif key == "DOWN":
-            if self._edit_cursor < len(self._edit_value):
-                c = self._edit_value[self._edit_cursor]
-                idx = CHARS.find(c)
-                self._edit_value[self._edit_cursor] = CHARS[(idx - 1) % len(CHARS)]
-        elif len(key) == 1:
-            self._edit_value.insert(self._edit_cursor, key)
-            self._edit_cursor += 1
-        return None
 
     def _follow_selection(self, visible_count: int = 0) -> None:
         """Keep _scroll_offset so the selected row stays in the viewport."""
@@ -172,11 +150,8 @@ class ParamScreen:
             label_color = t.accent if selected else t.muted
             draw.text((label_x, y), p.label.upper(), fill=label_color, font=font)
 
-            if selected and self._editing:
-                val_str = "".join(self._edit_value)
-                cursor = self._edit_cursor
-                display = val_str[:cursor] + "_" + val_str[cursor:]
-                draw.text((value_x, y), f"[{display}]", fill=t.accent, font=font)
+            if selected and self._editor is not None:
+                draw.text((value_x, y), f"[{self._editor.display}]", fill=t.accent, font=font)
             else:
                 val_str = str(self.values[p.key])
                 draw.text(
