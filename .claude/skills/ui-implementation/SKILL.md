@@ -99,6 +99,51 @@ Rules:
 
 ---
 
+## Step 5b — Footer / Key Hints contract
+
+Every screen that accepts input **must** render a footer hint bar using `render_key_hints()`.
+
+### Rules
+
+1. **Always call `render_key_hints()`** — never draw a custom footer bar by hand.
+2. **Reserve space**: subtract `HINT_H` (13 px) from the content area bottom before drawing content.
+3. **Hint count**: 2–4 pairs maximum. The bar overflows at 320 px; `render_key_hints` silently drops extras — plan for the limit.
+4. **Key names**: use canonical HAL key names — `UP`, `DOWN`, `LEFT`, `RIGHT`, `OK`, `BACK`, `KEY1`…`KEY5` — or their Unicode arrow equivalents (`↑`, `↓`, `←`, `→`) when space is tight. **Never** use plain English words like `"left"`, `"right"`, `"up"`, `"down"` as the key label.
+5. **Descriptions**: verb, title-case, ≤ 10 chars each. Examples: `Run`, `Exit`, `Select`, `Scroll`, `Cancel`, `Save`, `Next`, `Prev`.
+6. **Ordering**: most important action first (usually `OK`), destructive/exit last (`BACK`).
+7. **`has_keyboard`**: pass `ctx.capabilities.has_keyboard` when the screen adapts to keyboard presence. Omit (defaults to `False`) when the screen is navigation-only.
+
+### What not to put in the footer
+
+- State labels ("Connected", "Scanning") → put in the header or a `StatCard`.
+- Mode indicators ("Page 2/3") → put in the header title.
+- Anything longer than 10 chars in the description.
+
+### Canonical patterns
+
+| Screen type | Hints |
+|-------------|-------|
+| Read-only / output | `[BACK] Exit` |
+| Scrollable content | `[UP/DOWN] Scroll`, `[BACK] Exit` |
+| Form / params | `[OK] Run`, `[BACK] Cancel` |
+| Confirmable action | `[OK] Confirm`, `[BACK] Cancel` |
+| Paginated (multi-page) | `[LEFT/RIGHT] Page`, `[BACK] Exit` |
+| Selectable list | `[OK] Select`, `[UP/DOWN] Move`, `[BACK] Exit` |
+
+```python
+# Reserve footer space in content layout
+content_bottom = img.height - HINT_H - _PAD_Y
+
+# Render — always the last draw call in render()
+render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Exit")])
+
+# With keyboard awareness
+render_key_hints(draw, img, hints=[("OK", "Save"), ("BACK", "Cancel")],
+                 has_keyboard=ctx.capabilities.has_keyboard)
+```
+
+---
+
 ## Step 6 — Layout constants
 
 Use these exact constants (shared across all tools):
@@ -186,6 +231,10 @@ Run the ui-review checklist mentally before `make lint && make test`:
 - [ ] Multi-page layout uses `RichOutputScreen`
 - [ ] No decoration (no gradients, no heavy shadows, radius ≤ 2px)
 - [ ] Labels are short, uppercase or title-case
+- [ ] Footer uses `render_key_hints()` — not a hand-drawn bar
+- [ ] Footer `HINT_H` space is subtracted from content bottom
+- [ ] Key labels use canonical HAL names or arrow chars (`↑↓←→`) — never plain words "left"/"right"/"up"/"down"
+- [ ] Hint descriptions are verb, title-case, ≤ 10 chars
 
 ---
 

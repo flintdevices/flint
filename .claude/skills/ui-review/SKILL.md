@@ -67,7 +67,10 @@ For each FAIL, write one line: what is wrong and the exact fix.
 | L3 | Footer height uses a constant consistent with other tools — not a magic number unique to this file | |
 | L4 | Content area starts at `header_h + padding_y` (or equivalent) — no unexplained Y offsets | |
 | L5 | Spacing between elements is a multiple of 4px (`SPACE` dict or explicit 4/8/12/16/20/24) | |
-| L6 | Footer action label is short (≤ 20 chars), bottom-right or bottom-left | |
+| L6 | Footer rendered via `render_key_hints()` — no hand-drawn custom footer | |
+| L7 | Footer hint count ≤ 4 pairs — bar overflows silently beyond 320 px | |
+| L8 | Key name is a canonical HAL key (`UP`, `DOWN`, `LEFT`, `RIGHT`, `OK`, `BACK`, `KEY1`…`KEY5`) or arrow character (`↑`, `↓`, `←`, `→`) — never a plain English word like "left" or "right" | |
+| L9 | Hint descriptions are verb, title-case, ≤ 10 chars (e.g. `Run`, `Exit`, `Scroll`, `Cancel`) | |
 
 ### 3D — Widget reuse
 

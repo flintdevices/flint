@@ -111,5 +111,5 @@ class ListMenuScreen:
 
         render_key_hints(
             draw, img,
-            hints=[("OK", "Open"), ("BACK", "Exit")],
+            hints=[("▲▼", "Scroll"), ("OK", "Open"), ("BACK", "Exit")],
         )
