@@ -60,6 +60,7 @@ class Registry:
         for t in self._tools.values():
             if not getattr(t, "hidden", False):
                 cats.add(t.category)
-        system = {c for c in cats if c.lower() == "system"}
-        others = sorted(cats - system)
-        return others + sorted(system)
+        _PINNED_LAST = ("settings", "system")
+        pinned = [c for p in _PINNED_LAST for c in sorted(cats) if c.lower() == p]
+        others = sorted(c for c in cats if c.lower() not in _PINNED_LAST)
+        return others + pinned

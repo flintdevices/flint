@@ -17,6 +17,14 @@ if TYPE_CHECKING:
 
 _SHELL_SUBMENU_ICON = ""  # fa-terminal
 
+_PINNED_LAST = ("settings", "system")
+
+
+def _sort_tools(tools: list) -> list:
+    pinned = [t for t in tools if t.name.lower() in _PINNED_LAST]
+    others = [t for t in tools if t.name.lower() not in _PINNED_LAST]
+    return others + pinned
+
 
 def _category_icon(cat: str) -> str | None:
     return CATEGORY_ICONS.get(cat)
@@ -39,7 +47,7 @@ def _build_home_carousel(
         cat = categories[cat_index]
         all_tools = [t for t in registry.all() if t.category == cat and not getattr(t, "hidden", False)]
         shell_tools = [t for t in all_tools if isinstance(t, ShellTool)]
-        regular_tools = [t for t in all_tools if not isinstance(t, ShellTool)]
+        regular_tools = _sort_tools([t for t in all_tools if not isinstance(t, ShellTool)])
 
         items: list[CarouselItem] = [
             CarouselItem(label=t.name, icon=_tool_icon(getattr(t, "icon", None), cat))
@@ -83,7 +91,7 @@ def _build_home_list(
         cat = categories[cat_index]
         all_tools = [t for t in registry.all() if t.category == cat and not getattr(t, "hidden", False)]
         shell_tools = [t for t in all_tools if isinstance(t, ShellTool)]
-        regular_tools = [t for t in all_tools if not isinstance(t, ShellTool)]
+        regular_tools = _sort_tools([t for t in all_tools if not isinstance(t, ShellTool)])
 
         items: list[ListMenuItem] = [
             ListMenuItem(label=t.name, icon=_tool_icon(getattr(t, "icon", None), cat))
