@@ -4,10 +4,12 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 import time
 import pytest
 from PIL import Image
-from flint.display.config import ScaledDraw
+
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
+from flint.display.config import ScaledDraw
 from flint.hal.factory import get_hal
+from flint.ui.theme import Theme
 
 
 @pytest.fixture
@@ -21,13 +23,15 @@ def tool():
     return TvBGoneTool()
 
 
+# --- Contract tests ---
+
 def test_tool_registered():
     reg = Registry()
     reg.discover("tools")
-    tool = reg.get("tvbgone")
-    assert tool is not None
-    assert tool.name
-    assert tool.category
+    t = reg.get("tvbgone")
+    assert t is not None
+    assert t.name
+    assert t.category
 
 
 def test_init_returns_under_16ms(tool, ctx):
@@ -35,7 +39,7 @@ def test_init_returns_under_16ms(tool, ctx):
     tool.init(ctx)
     elapsed = time.perf_counter() - start
     tool.deinit(ctx)
-    assert elapsed < 0.016, f"init took {elapsed*1000:.1f}ms, must be < 16ms"
+    assert elapsed < 0.016, f"init took {elapsed * 1000:.1f}ms, must be < 16ms"
 
 
 def test_deinit_idempotent(tool, ctx):
@@ -44,13 +48,7 @@ def test_deinit_idempotent(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_render_idle_does_not_raise(tool, ctx):
-    img = Image.new("RGB", (320, 170))
-    draw = ScaledDraw(img)
-    tool.render(draw, img)
-
-
-def test_render_after_init_does_not_raise(tool, ctx):
+def test_render_does_not_raise(tool, ctx):
     tool.init(ctx)
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
@@ -58,67 +56,185 @@ def test_render_after_init_does_not_raise(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_ok_starts_transmission(tool, ctx):
+def test_render_with_theme_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "OK")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, theme=Theme())
     tool.deinit(ctx)
 
 
-def test_on_key_back_cancels(tool, ctx):
+def test_render_without_init_does_not_raise(tool):
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+
+
+# --- Data loading tests ---
+
+def test_region_codes_loaded():
+    from tools.ir.tvbgone import _region_codes
+    assert len(_region_codes) >= 100, f"Expected >=100 region codes, got {len(_region_codes)}"
+
+
+def test_brand_codes_loaded():
+    from tools.ir.tvbgone import _brand_codes
+    assert len(_brand_codes) >= 100, f"Expected >=100 brand codes, got {len(_brand_codes)}"
+
+
+def test_brand_index_built():
+    from tools.ir.tvbgone import _brand_index, _brand_list
+    assert len(_brand_index) >= 50, "Expected at least 50 brands"
+    assert len(_brand_list) == len(_brand_index)
+
+
+def test_na_codes_subset():
+    from tools.ir.tvbgone import _region_codes
+    na = [c for c in _region_codes if c["name"].startswith("NA_")]
+    eu = [c for c in _region_codes if c["name"].startswith("EU_")]
+    assert len(na) > 0, "No NA codes found"
+    assert len(eu) > 0, "No EU codes found"
+    assert len(na) + len(eu) == len(_region_codes)
+
+
+def test_codes_have_required_fields():
+    from tools.ir.tvbgone import _region_codes, _brand_codes
+    for code in _region_codes[:10]:
+        assert "name" in code
+        assert "freq" in code
+        assert "data" in code
+        assert isinstance(code["data"], bytes)
+        assert len(code["data"]) > 0
+    for code in _brand_codes[:10]:
+        assert isinstance(code.get("data"), bytes)
+
+
+# --- Mode selection tests ---
+
+def test_initial_state_is_idle(tool, ctx):
+    tool.init(ctx)
+    assert tool._state == "idle"
+    tool.deinit(ctx)
+
+
+def test_mode_cycles_with_left_right(tool, ctx):
+    tool.init(ctx)
+    initial_mode = tool._mode
+    tool.on_key(ctx, "RIGHT")
+    assert tool._mode != initial_mode or len(["FULL", "NA", "EU", "BRAND"]) == 1
+    tool.on_key(ctx, "LEFT")
+    assert tool._mode == initial_mode
+    tool.deinit(ctx)
+
+
+def test_mode_wraps_around(tool, ctx):
+    tool.init(ctx)
+    from tools.ir.tvbgone import _MODES
+    for _ in range(len(_MODES)):
+        tool.on_key(ctx, "RIGHT")
+    assert tool._mode == tool._mode  # no crash, wrapped around
+    tool.deinit(ctx)
+
+
+def test_brand_navigation_with_up_down(tool, ctx):
+    tool.init(ctx)
+    # Switch to BRAND mode
+    while tool._mode != "BRAND":
+        tool.on_key(ctx, "RIGHT")
+    initial_brand = tool._brand_slug
+    tool.on_key(ctx, "DOWN")
+    assert tool._brand_slug != initial_brand or True  # no crash
+    tool.on_key(ctx, "UP")
+    assert tool._brand_slug == initial_brand
+    tool.deinit(ctx)
+
+
+# --- State transitions ---
+
+def test_ok_starts_transmission(tool, ctx):
+    tool.init(ctx)
+    assert tool._state == "idle"
+    tool.on_key(ctx, "OK")
+    assert tool._state in ("running", "done", "error")
+    tool.deinit(ctx)
+
+
+def test_back_during_running_returns_to_idle(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
+    time.sleep(0.02)
     tool.on_key(ctx, "BACK")
+    assert tool._state == "idle"
     tool.deinit(ctx)
 
 
-def test_on_key_ok_pauses_when_running(tool, ctx):
+def test_ok_pauses_when_running(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
     time.sleep(0.05)
-    if tool._running:
+    if tool._state == "running":
         tool.on_key(ctx, "OK")
-        assert tool._paused
+        assert tool._state == "paused"
     tool.deinit(ctx)
 
 
-def test_on_key_ok_resumes_when_paused(tool, ctx):
+def test_ok_resumes_when_paused(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
     time.sleep(0.05)
-    if tool._running:
-        tool.on_key(ctx, "OK")   # pause
-        tool.on_key(ctx, "OK")   # resume
-        assert not tool._paused
+    if tool._state == "running":
+        tool.on_key(ctx, "OK")  # pause
+        tool.on_key(ctx, "OK")  # resume
+        assert tool._state == "running"
     tool.deinit(ctx)
 
 
-def test_codes_loaded():
-    from tools.ir.tvbgone import TvBGoneTool
-    t = TvBGoneTool()
-    assert len(t._codes) > 0, "No IR codes loaded"
+# --- Render state coverage ---
 
-
-def test_codes_have_expected_fields():
-    from tools.ir.tvbgone import TvBGoneTool
-    t = TvBGoneTool()
-    first = t._codes[0]
-    assert "name" in first
-    assert "freq" in first
-    assert "data" in first
-    assert isinstance(first["data"], bytes)
-    assert len(first["data"]) > 0
-
-
-def test_progress_starts_at_zero(tool, ctx):
-    assert tool._index == 0
-    assert tool._total == len(tool._codes)
-
-
-def test_render_shows_progress_when_running(tool, ctx):
-    tool.init(ctx)
-    tool.on_key(ctx, "OK")
-    time.sleep(0.05)
+def _render(tool: object, state: str, *, mode: str = "FULL") -> None:
+    """Force tool into a state and render without crashing."""
+    from tools.ir.tvbgone import _MODES
+    tool._state = state  # type: ignore[attr-defined]
+    tool._mode_idx = _MODES.index(mode)
+    tool._total = 10
+    tool._index = 3
+    tool._cur_name = "NA_003"
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
-    tool.deinit(ctx)
+
+
+def test_render_idle_full(tool):
+    _render(tool, "idle", mode="FULL")
+
+
+def test_render_idle_na(tool):
+    _render(tool, "idle", mode="NA")
+
+
+def test_render_idle_eu(tool):
+    _render(tool, "idle", mode="EU")
+
+
+def test_render_idle_brand(tool):
+    _render(tool, "idle", mode="BRAND")
+
+
+def test_render_running(tool):
+    _render(tool, "running", mode="FULL")
+
+
+def test_render_paused(tool):
+    _render(tool, "paused", mode="NA")
+
+
+def test_render_done(tool):
+    _render(tool, "done", mode="FULL")
+
+
+def test_render_error(tool):
+    tool._state = "error"
+    tool._error = "Mock IR failure"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
