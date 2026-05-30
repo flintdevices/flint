@@ -51,7 +51,7 @@ It serves as a basis for: creating tools (`tools/`), expanding the HAL (`flint/h
 
 | Field | Value |
 |-------|-------|
-| **Status** | 🔲 Planned |
+| **Status** | ✅ Implemented |
 | **Origin** | [M][B][R] |
 | **Description** | Lists client devices associated with nearby APs — MAC, parent AP, last signal seen, vendor OUI. Useful as a prerequisite for targeted deauth. |
 | **Refs — Marauder** | `esp32_marauder/WiFiScan.cpp` → `sniffBeacon()`, `Station` struct |
@@ -71,7 +71,7 @@ It serves as a basis for: creating tools (`tools/`), expanding the HAL (`flint/h
 
 | Field | Value |
 |-------|-------|
-| **Status** | 🔲 Planned |
+| **Status** | ✅ Implemented |
 | **Origin** | [M][B] |
 | **Description** | Displays signal strength (RSSI) graph of a target AP over time — useful for physical device triangulation. |
 | **Refs — Marauder** | `esp32_marauder/WiFiScan.cpp` → `sigmon()` |
@@ -90,7 +90,7 @@ It serves as a basis for: creating tools (`tools/`), expanding the HAL (`flint/h
 
 | Field | Value |
 |-------|-------|
-| **Status** | 🔲 Planned |
+| **Status** | ✅ Implemented |
 | **Origin** | [M][B][R] |
 | **Description** | Captures Probe Request frames emitted by nearby devices searching for known networks. Reveals history of visited networks. Foundation for Karma Attack. |
 | **Refs — Marauder** | `esp32_marauder/WiFiScan.cpp` → `sniffProbe()` |
@@ -110,7 +110,7 @@ It serves as a basis for: creating tools (`tools/`), expanding the HAL (`flint/h
 
 | Field | Value |
 |-------|-------|
-| **Status** | 🔲 Planned |
+| **Status** | ✅ Implemented |
 | **Origin** | [M][B] |
 | **Description** | Captures and logs all 802.11 beacons — useful for passive inventory without sending any frames. |
 | **Refs — Marauder** | `esp32_marauder/WiFiScan.cpp` → `sniffBeacon()` |
@@ -128,7 +128,7 @@ It serves as a basis for: creating tools (`tools/`), expanding the HAL (`flint/h
 
 | Field | Value |
 |-------|-------|
-| **Status** | 🔲 Planned |
+| **Status** | ✅ Implemented |
 | **Origin** | [M][B][R] |
 | **Description** | Extracts PMKID from the first EAPOL frame without needing to capture the full handshake. Allows offline cracking (hashcat mode 22000). |
 | **Refs — Marauder** | `esp32_marauder/WiFiScan.cpp` → `sniffPMKID()` |
