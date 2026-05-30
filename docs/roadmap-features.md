@@ -264,7 +264,7 @@ It serves as a basis for: creating tools (`tools/`), expanding the HAL (`flint/h
 
 | Field | Value |
 |-------|-------|
-| **Status** | 🔲 Planned |
+| **Status** | ✅ Implemented |
 | **Origin** | [M][B][R] |
 | **Description** | Broadcasts hundreds of fake beacons creating ghost WiFi networks visible in scanners. Variants: custom list, funny SSIDs, rickroll. |
 | **Refs — Marauder** | `esp32_marauder/WiFiScan.cpp` → `beacon()`, `funnyBeacon()` · SSID list in `esp32_marauder/settings.h` |

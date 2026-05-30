@@ -1,0 +1,231 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import time
+import pytest
+from pathlib import Path
+from PIL import Image
+from flint.display.config import ScaledDraw
+from flint.core.context import FlintContext
+from flint.core.registry import Registry
+from flint.hal.factory import get_hal
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+@pytest.fixture
+def tool():
+    from tools.wifi.beacon_spam import BeaconSpam
+    return BeaconSpam()
+
+
+# ---------------------------------------------------------------------------
+# Registry / contract
+# ---------------------------------------------------------------------------
+
+def test_tool_registered():
+    reg = Registry()
+    reg.discover("tools")
+    t = reg.get("beacon_spam")
+    assert t is not None
+    assert t.name
+    assert t.category
+
+
+def test_init_returns_under_16ms(tool, ctx):
+    start = time.perf_counter()
+    tool.init(ctx)
+    elapsed = time.perf_counter() - start
+    tool.deinit(ctx)
+    assert elapsed < 0.016, f"init took {elapsed*1000:.1f}ms, must be < 16ms"
+
+
+def test_deinit_idempotent(tool, ctx):
+    tool.init(ctx)
+    tool.deinit(ctx)
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Initial state — legal warning
+# ---------------------------------------------------------------------------
+
+def test_active_is_warn_after_init(tool, ctx):
+    tool.init(ctx)
+    assert tool._active == "WARN"
+    tool.deinit(ctx)
+
+
+def test_ok_on_warn_transitions_to_config(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    assert tool._active == "CONFIG"
+    tool.deinit(ctx)
+
+
+def test_back_on_warn_stays_warn(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "BACK")
+    assert tool._active == "WARN"
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CONFIG screen — fields present
+# ---------------------------------------------------------------------------
+
+def test_config_has_mode_field(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    keys = [p.key for p in tool._param_screen._params]
+    assert "mode" in keys
+    tool.deinit(ctx)
+
+
+def test_config_has_iface_field(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    keys = [p.key for p in tool._param_screen._params]
+    assert "iface" in keys
+    tool.deinit(ctx)
+
+
+def test_config_has_channel_field(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    keys = [p.key for p in tool._param_screen._params]
+    assert "channel" in keys
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# argv construction
+# ---------------------------------------------------------------------------
+
+def test_build_argv_funny_mode(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    v = tool._param_screen.values
+    v["mode"] = "funny"
+    v["iface"] = "wlan0mon"
+    v["channel"] = 6
+    argv = tool._build_argv(iface="wlan0mon", channel=6, ssid_file="/tmp/ssids.txt")
+    assert argv[0] == "mdk4"
+    assert "wlan0mon" in argv
+    assert "b" in argv
+    assert "-f" in argv
+    assert "/tmp/ssids.txt" in argv
+    tool.deinit(ctx)
+
+
+def test_build_argv_includes_channel(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    argv = tool._build_argv(iface="wlan0mon", channel=11, ssid_file="/tmp/s.txt")
+    assert "-c" in argv
+    idx = argv.index("-c")
+    assert argv[idx + 1] == "11"
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Asset files present
+# ---------------------------------------------------------------------------
+
+def test_funny_ssid_asset_exists():
+    assets = Path("tools/wifi/assets")
+    assert (assets / "beacon_funny.txt").exists()
+
+
+def test_rickroll_ssid_asset_exists():
+    assets = Path("tools/wifi/assets")
+    assert (assets / "beacon_rickroll.txt").exists()
+
+
+def test_funny_ssid_asset_has_entries():
+    path = Path("tools/wifi/assets/beacon_funny.txt")
+    lines = [l.strip() for l in path.read_text().splitlines() if l.strip()]
+    assert len(lines) >= 10
+
+
+def test_rickroll_ssid_asset_has_entries():
+    path = Path("tools/wifi/assets/beacon_rickroll.txt")
+    lines = [l.strip() for l in path.read_text().splitlines() if l.strip()]
+    assert len(lines) >= 8
+
+
+# ---------------------------------------------------------------------------
+# Render — must never raise in any state
+# ---------------------------------------------------------------------------
+
+def _render(tool):
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+
+
+def test_render_warn_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    _render(tool)
+    tool.deinit(ctx)
+
+
+def test_render_config_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    _render(tool)
+    tool.deinit(ctx)
+
+
+def test_render_status_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    # force STATUS state without actually running mdk4
+    tool._active = "STATUS"
+    tool._running = False
+    tool._beacons = 0
+    _render(tool)
+    tool.deinit(ctx)
+
+
+def test_render_status_running_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    tool._active = "STATUS"
+    tool._running = True
+    tool._beacons = 42
+    _render(tool)
+    tool.deinit(ctx)
+
+
+def test_render_status_error_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    tool._active = "STATUS"
+    tool._running = False
+    tool._error = "mdk4 not found"
+    _render(tool)
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Key handling
+# ---------------------------------------------------------------------------
+
+def test_ok_on_status_stops_running(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    tool._active = "STATUS"
+    tool._running = True
+    tool.on_key(ctx, "OK")
+    assert not tool._running
+    tool.deinit(ctx)
+
+
+def test_on_key_back_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "BACK")
+    tool.deinit(ctx)
