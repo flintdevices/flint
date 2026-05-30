@@ -17,7 +17,7 @@ class Prefs:
         from flint.ui.theme import Theme
         from flint.display.theme import (
             BG_PRIMARY, TEXT_PRIMARY, CYAN_500, SUCCESS,
-            STONE_050, VOID, CYAN_700, TEXT_MUTED, STONE_900,
+            STONE_050, VOID, CYAN_700, TEXT_MUTED, STONE_900, STONE_300, STONE_100,
             FLIPPER_BG, FLIPPER_FG, FLIPPER_ACCENT, FLIPPER_MUTED, FLIPPER_STATUS,
         )
 
@@ -31,8 +31,8 @@ class Prefs:
                 muted=TEXT_MUTED, status_bg=STONE_900,
             ),
             "light": dict(
-                bg=STONE_050, fg=VOID, accent=CYAN_700,
-                muted=(100, 100, 120), status_bg=(190, 194, 210),
+                bg=STONE_050, fg=STONE_900, accent=CYAN_700,
+                muted=STONE_300, status_bg=STONE_100,
             ),
             "flipper": dict(
                 bg=FLIPPER_BG, fg=FLIPPER_FG, accent=FLIPPER_ACCENT,
