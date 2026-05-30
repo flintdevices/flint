@@ -23,10 +23,11 @@ class ToolScreen:
     def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme") -> None:
         self._tool.render(draw, img)
 
-    def on_key(self, key: str) -> None:
+    def on_key(self, key: str) -> str | None:
         on_key = getattr(self._tool, "on_key", None)
         if callable(on_key):
-            on_key(self._ctx, key)
+            return on_key(self._ctx, key)
+        return None
 
     def destroy(self) -> None:
         self._tool.deinit(self._ctx)

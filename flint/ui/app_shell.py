@@ -20,15 +20,22 @@ class AppShell:
         self._ctx = ctx
         self._status_bar = StatusBar()
 
-    def on_key(self, key: str) -> None:
+    def on_key(self, key: str) -> str | None:
         if key == "BACK" and self._stack.depth() > 1:
             screen = self._stack.pop()
             if screen is not None and hasattr(screen, "destroy"):
                 screen.destroy()
-        else:
-            top = self._stack.top()
-            if top is not None:
-                top.on_key(key)
+            return None
+        top = self._stack.top()
+        if top is not None:
+            result = top.on_key(key)
+            if result == "BACK" and self._stack.depth() > 1:
+                screen = self._stack.pop()
+                if screen is not None and hasattr(screen, "destroy"):
+                    screen.destroy()
+            elif result == "RELOAD":
+                return "RELOAD"
+        return None
 
     def render(self) -> Image.Image:
         theme = self._theme
