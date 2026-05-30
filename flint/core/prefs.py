@@ -1,0 +1,62 @@
+from __future__ import annotations
+import json
+from dataclasses import dataclass, asdict
+from pathlib import Path
+
+
+def _default_path() -> Path:
+    return Path.home() / ".flint" / "prefs.json"
+
+
+@dataclass
+class Prefs:
+    theme: str = "dark-cyan"
+    menu_mode: str = "carousel"
+
+    def resolve_theme(self):  # returns flint.ui.theme.Theme
+        from flint.ui.theme import Theme
+        from flint.display.theme import (
+            BG_PRIMARY, TEXT_PRIMARY, CYAN_500, SUCCESS,
+            STONE_050, VOID, CYAN_700, TEXT_MUTED, STONE_900,
+        )
+
+        palettes = {
+            "dark-cyan": dict(
+                bg=BG_PRIMARY, fg=TEXT_PRIMARY, accent=CYAN_500,
+                muted=TEXT_MUTED, status_bg=STONE_900,
+            ),
+            "dark-green": dict(
+                bg=BG_PRIMARY, fg=TEXT_PRIMARY, accent=SUCCESS,
+                muted=TEXT_MUTED, status_bg=STONE_900,
+            ),
+            "light": dict(
+                bg=STONE_050, fg=VOID, accent=CYAN_700,
+                muted=(100, 100, 120), status_bg=(190, 194, 210),
+            ),
+        }
+        palette = palettes.get(self.theme, palettes["dark-cyan"])
+        return Theme(**palette)
+
+
+class PrefsStore:
+    @staticmethod
+    def _path() -> Path:
+        return _default_path()
+
+    @staticmethod
+    def load() -> Prefs:
+        path = PrefsStore._path()
+        try:
+            data = json.loads(path.read_text())
+            return Prefs(
+                theme=data.get("theme", "dark-cyan"),
+                menu_mode=data.get("menu_mode", "carousel"),
+            )
+        except Exception:
+            return Prefs()
+
+    @staticmethod
+    def save(prefs: Prefs) -> None:
+        path = PrefsStore._path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(asdict(prefs), indent=2))
