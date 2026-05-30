@@ -19,6 +19,7 @@ from typing import Any
 
 from PIL import Image
 
+from flint.core.dependency import Dependency
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.screens.param_screen import ParamScreen, ParamDef
@@ -105,6 +106,10 @@ class EvilPortalTool:
     name = "Evil Portal"
     category = "WiFi"
     icon = ""  # fa-wifi
+    dependencies = [
+        Dependency(name="hostapd", required=True),
+        Dependency(name="dnsmasq", required=True),
+    ]
 
     def __init__(self) -> None:
         self._running = False

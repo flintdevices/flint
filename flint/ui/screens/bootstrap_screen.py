@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 from PIL import Image
 
-BOOTSTRAP_DURATION: float = 3.0
+BOOTSTRAP_DURATION: float = 2.0
 
 _HEADER_H = 18
 _PAD_X = 4

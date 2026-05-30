@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import yaml
 
+from flint.core.dependency import Dependency
 from flint.ui.screens.param_screen import ParamScreen, ParamDef
 from flint.ui.screens.output_screen import OutputScreen
 
@@ -40,12 +41,14 @@ class ShellTool:
         self._active: str = "PARAMS"
         self._proc: subprocess.Popen | None = None
         self._worker: threading.Thread | None = None
-        # Eagerly load name/category so registry validation works before init()
+        # Eagerly load name/category/dependencies so registry validation works before init()
         if self.tool_yaml and not self.name:
             try:
                 data = self._load_yaml()
                 self.name = data["name"]
                 self.category = data["category"]
+                if "binary" in data and not getattr(self.__class__, "dependencies", None):
+                    self.dependencies = [Dependency(name=data["binary"], required=True)]
             except Exception:
                 pass
 

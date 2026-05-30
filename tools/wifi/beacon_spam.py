@@ -7,6 +7,7 @@ from typing import Any
 
 from PIL import Image
 
+from flint.core.dependency import Dependency
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -36,6 +37,7 @@ class BeaconSpam:
     name = "BEACON SPAM"
     category = "WiFi"
     icon = ""  # fa-broadcast-tower
+    dependencies = [Dependency(name="mdk4", required=True)]
 
     def __init__(self) -> None:
         self._active = "WARN"   # "WARN" | "CONFIG" | "STATUS"
