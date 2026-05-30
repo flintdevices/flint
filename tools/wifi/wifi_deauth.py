@@ -2,6 +2,7 @@ import threading
 from typing import Any
 from PIL import Image
 
+from flint.core.dependency import Dependency
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -30,6 +31,7 @@ class WifiDeauth:
     name = "DEAUTH"
     category = "WiFi"
     icon = ""  # fa-bolt
+    dependencies = [Dependency(name="aireplay-ng", required=True)]
 
     def __init__(self) -> None:
         self._active = "WARN"   # "WARN" | "CONFIG" | "STATUS"
