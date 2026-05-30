@@ -195,6 +195,16 @@ def test_build_argv_empty_ports_omitted(tool, ctx):
     assert "-p" not in argv
 
 
+def test_build_argv_ports_strips_spaces(tool, ctx):
+    tool.init(ctx)
+    tool._param_screen.values["target"] = "10.0.0.0/24"
+    tool._param_screen.values["ports"] = "22, 80, 443"
+    argv = tool._build_nmap_argv()
+    assert "-p" in argv
+    idx = argv.index("-p")
+    assert argv[idx + 1] == "22,80,443"
+
+
 def test_build_argv_first_token_is_nmap(tool, ctx):
     tool.init(ctx)
     tool._param_screen.values["target"] = "10.0.0.0/24"

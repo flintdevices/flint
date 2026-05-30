@@ -79,7 +79,7 @@ class NmapTool(ShellTool):
         target = str(v.get("target", "")).strip()
         timing = int(v.get("timing", 4))
         scan_type = str(v.get("scan_type", "ping"))
-        ports = str(v.get("ports", "")).strip()
+        ports = str(v.get("ports", "")).strip().replace(" ", "")
         no_ping = bool(v.get("no_ping", False))
 
         argv = ["nmap", f"-T{timing}"]
