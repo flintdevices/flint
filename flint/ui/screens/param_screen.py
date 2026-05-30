@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from PIL import Image
 from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT, _default_font
-from flint.display.theme import STONE_700
+from flint.display.theme import CYAN_500, STONE_600, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE
 from flint.ui.widgets.scrollbar import draw_scrollbar
 from flint.ui.widgets.string_editor import StringEditor
 from flint.ui.theme import Theme
@@ -119,20 +119,23 @@ class ParamScreen:
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme | None = None) -> None:
         t = theme or Theme()
 
-        row_h = t.font_size_sm + t.padding_y + 4
+        row_h = TEXT_SIZE["sm"] + t.padding_y + 4
         content_top = t.status_bar_h + t.padding_y * 2
         # Reserve bottom area: description line + RUN button
-        desc_h = t.font_size_sm + 4
-        footer_h = t.font_size_sm + 10
+        desc_h = TEXT_SIZE["sm"] + 4
+        footer_h = TEXT_SIZE["sm"] + 10
         bottom_reserve = desc_h + footer_h
         content_h = DISPLAY_HEIGHT - content_top - bottom_reserve
         visible_count = max(1, content_h // row_h)
 
         self._follow_selection(visible_count)
 
-        font = _default_font(t.font_size_sm)
+        font = _default_font(TEXT_SIZE["sm"])
+        label_font = _default_font(TEXT_SIZE["xs"])
         label_x = t.padding_x
-        value_x = 110
+        label_w = 80
+        box_x = label_x + label_w
+        box_right = DISPLAY_WIDTH - 6
         scrollbar_x = DISPLAY_WIDTH - 4
 
         visible_params = self._params[self._scroll_offset: self._scroll_offset + visible_count]
@@ -141,25 +144,23 @@ class ParamScreen:
             abs_i = self._scroll_offset + rel_i
             selected = (abs_i == self._index) and not self.at_run_button
 
-            if selected:
-                draw.rectangle(
-                    [0, y - 2, DISPLAY_WIDTH, y + t.font_size_sm + 2],
-                    fill=STONE_700,
-                )
+            label_color = CYAN_500 if selected else TEXT_MUTED
+            draw.text((label_x, y + 2), p.label.upper(), fill=label_color, font=label_font)
 
-            label_color = t.accent if selected else t.muted
-            draw.text((label_x, y), p.label.upper(), fill=label_color, font=font)
+            border_color = CYAN_500 if selected else STONE_600
+            draw.rectangle(
+                [box_x, y, box_right, y + row_h - 3],
+                fill=None, outline=border_color, width=1,
+            )
 
             if selected and self._editor is not None:
-                draw.text((value_x, y), f"[{self._editor.display}]", fill=t.accent, font=font)
+                val_display = self._editor.display
+                val_color = CYAN_500
             else:
-                val_str = str(self.values[p.key])
-                draw.text(
-                    (value_x, y),
-                    f"[{val_str}]",
-                    fill=t.fg if selected else t.muted,
-                    font=font,
-                )
+                val_display = str(self.values[p.key])
+                val_color = TEXT_PRIMARY if selected else TEXT_MUTED
+
+            draw.text((box_x + 4, y + 2), val_display, fill=val_color, font=font)
 
             y += row_h
 
@@ -178,25 +179,25 @@ class ParamScreen:
         if not self.at_run_button and self._params:
             sel = self._params[self._index]
             if sel.description:
-                desc_font = _default_font(t.font_size_xs)
-                draw.text((t.padding_x, desc_y), sel.description, fill=t.muted, font=desc_font)
+                desc_font = _default_font(TEXT_SIZE["xs"])
+                draw.text((t.padding_x, desc_y), sel.description, fill=TEXT_MUTED, font=desc_font)
 
         # Footer: RUN button
-        run_color = t.accent if self.at_run_button else t.muted
-        run_font = _default_font(t.font_size_sm)
+        run_color = CYAN_500 if self.at_run_button else TEXT_MUTED
+        run_font = _default_font(TEXT_SIZE["sm"])
         run_text = "[OK] RUN"
         tw = draw._draw.textlength(run_text, font=run_font)
 
         if self.at_run_button:
             draw.rectangle(
-                [DISPLAY_WIDTH - tw - t.padding_x - 4, DISPLAY_HEIGHT - t.font_size_sm - 10,
+                [DISPLAY_WIDTH - tw - t.padding_x - 4, DISPLAY_HEIGHT - TEXT_SIZE["sm"] - 10,
                  DISPLAY_WIDTH - t.padding_x + 4, DISPLAY_HEIGHT - 6],
-                outline=t.accent,
+                outline=CYAN_500,
                 width=1,
             )
 
         draw.text(
-            (DISPLAY_WIDTH - tw - t.padding_x, DISPLAY_HEIGHT - t.font_size_sm - 8),
+            (DISPLAY_WIDTH - tw - t.padding_x, DISPLAY_HEIGHT - TEXT_SIZE["sm"] - 8),
             run_text,
             fill=run_color,
             font=run_font,

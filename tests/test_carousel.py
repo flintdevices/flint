@@ -3,7 +3,7 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 from PIL import Image
 from flint.display.config import ScaledDraw
-from flint.ui.carousel import CarouselItem, CarouselScreen
+from flint.ui.screens.carousel_screen import CarouselItem, CarouselScreen
 from flint.ui.theme import Theme
 
 

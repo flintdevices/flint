@@ -73,29 +73,3 @@ def test_category_icons_known_categories_present():
         assert cat in CATEGORY_ICONS, f"Missing category icon: {cat}"
         assert isinstance(CATEGORY_ICONS[cat], str)
         assert len(CATEGORY_ICONS[cat]) == 1, f"Icon for {cat} should be a single char"
-
-
-def test_shell_tool_list_label_includes_submenu_path():
-    from flint.shell.shell import _list_label
-    from flint.shell.shell_tool import ShellTool
-
-    class _FakeShellTool(ShellTool):
-        id = "fake"
-        name = "Fake"
-        category = "Network"
-
-    label = _list_label(_FakeShellTool(), "Network", "Fake")
-    assert "Shell Tools" in label
-    assert label == "Network / Shell Tools / Fake"
-
-
-def test_regular_tool_list_label_has_no_submenu_path():
-    from flint.shell.shell import _list_label
-
-    class _FakeTool:
-        id = "fake"
-        name = "Fake"
-
-    label = _list_label(_FakeTool(), "System", "Fake")
-    assert "Shell Tools" not in label
-    assert label == "System / Fake"

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Callable, TYPE_CHECKING
 
 from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, _default_font
-from flint.display.theme import STONE_700
+from flint.display.theme import STONE_700, load_icon_font as _load_icon_font
 from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.widgets.scrollbar import draw_scrollbar
@@ -73,7 +73,7 @@ class ListMenuScreen:
         self._follow_selection(visible)
 
         font = _default_font(theme.font_size_sm)
-        icon_font = _default_font(theme.font_size_sm)
+        icon_font = _load_icon_font(theme.font_size_sm)
 
         y = top
         for rel_i in range(visible):
@@ -93,7 +93,7 @@ class ListMenuScreen:
 
             draw.text(
                 (x, y),
-                item.label,
+                item.label.upper(),
                 fill=theme.fg if selected else theme.muted,
                 font=font,
             )

@@ -5,7 +5,7 @@ from PIL import Image
 from flint.core.prefs import Prefs, PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import STONE_700, TEXT_ACCENT
+from flint.display.theme import BG_PRIMARY, BG_SECONDARY, STONE_700, TEXT_ACCENT, TEXT_SIZE
 from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints
 from flint.ui.widgets.select_field import SelectField
@@ -65,14 +65,14 @@ class SettingsTool:
 
     def render(self, draw: ScaledDraw, img: Image.Image) -> None:
         w, h = img.width, img.height
-        font_sm = _default_font(10)
+        font_sm = _default_font(TEXT_SIZE["sm"])
 
-        draw.rectangle([(0, 0), (w, h)], fill=(13, 13, 26))
+        draw.rectangle([(0, 0), (w, h)], fill=BG_PRIMARY)
 
         # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=(19, 20, 31))
+        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
         draw.text((_PAD_X, 4), "SETTINGS", font=font_sm, fill=TEXT_ACCENT)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=(28, 29, 46), width=1)
+        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700, width=1)
 
         # Rows
         row_h = 22

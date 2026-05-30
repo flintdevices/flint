@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from typing import Callable, TYPE_CHECKING
 
 from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, ScaledDraw, _default_font
-from flint.display.theme import load_icon_font as _load_icon_font
+from flint.display.theme import load_icon_font as _load_icon_font, TEXT_SIZE
+from flint.ui.key_hints import render_key_hints, HINT_H
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -51,13 +52,12 @@ class CarouselScreen:
 
         item = self._items[self._index]
 
-        # Area Central boundaries
         top = theme.status_bar_h
-        bottom = DISPLAY_HEIGHT - theme.padding_y
+        bottom = DISPLAY_HEIGHT - HINT_H - theme.padding_y
         area_h = bottom - top
         cx = DISPLAY_WIDTH // 2
 
-        # Lateral navigation (minimalist)
+        # Left/right navigation arrows
         arrow_y = top + area_h // 2 - theme.font_size_lg // 2
         arrow_font = _default_font(theme.font_size_lg)
         draw.text((theme.padding_x, arrow_y), "<", fill=theme.muted, font=arrow_font)
@@ -68,12 +68,11 @@ class CarouselScreen:
             font=arrow_font,
         )
 
-        icon_size = theme.font_size_icon
+        icon_size = TEXT_SIZE["3xl"]
         font_icon = _load_icon_font(icon_size)
         font_label = _default_font(theme.font_size_lg)
 
         if item.icon:
-            # High hierarchy: Big icon, Cyan
             total_h = icon_size + theme.padding_y + theme.font_size_lg
             icon_y = top + (area_h - total_h) // 2
             label_y = icon_y + icon_size + theme.padding_y
@@ -103,13 +102,13 @@ class CarouselScreen:
                 font=font_label,
             )
 
-        # Page indicators (discrete dots)
+        # Page indicator dots
         if self._show_dots and len(self._items) > 1:
             dot_spacing = 8
             total_w = len(self._items) * dot_spacing
             dot_x_start = cx - total_w // 2
             dot_y = bottom - theme.font_size_xs - theme.padding_y
-            
+
             for i in range(len(self._items)):
                 dot = "●" if i == self._index else "○"
                 draw.text(
@@ -118,3 +117,8 @@ class CarouselScreen:
                     fill=theme.accent if i == self._index else theme.muted,
                     font=_default_font(theme.font_size_xs),
                 )
+
+        render_key_hints(
+            draw, img,
+            hints=[("◄►", "Navigate"), ("OK", "Select")],
+        )
