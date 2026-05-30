@@ -3,8 +3,6 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
 import pytest
-from PIL import Image
-from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal

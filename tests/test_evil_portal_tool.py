@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
+import unittest.mock
 import pytest
 from PIL import Image
 from flint.display.config import ScaledDraw
@@ -194,7 +195,8 @@ def test_ok_on_run_button_starts_portal(tool, ctx):
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
     assert tool._param_screen.at_run_button
-    tool.on_key(ctx, "OK")
+    with unittest.mock.patch.object(tool, "_start_portal"):
+        tool.on_key(ctx, "OK")
     assert tool._running
     tool.deinit(ctx)
 
@@ -268,7 +270,8 @@ def test_ok_in_status_stops_portal(tool, ctx):
     tool.init(ctx)
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    with unittest.mock.patch.object(tool, "_start_portal"):
+        tool.on_key(ctx, "OK")
     assert tool._running
     tool.on_key(ctx, "OK")
     assert not tool._running
