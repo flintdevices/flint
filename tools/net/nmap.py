@@ -21,6 +21,12 @@ _HEADER_H = 18
 _FOOTER_H = 14
 _CONTENT_H = 170 - _HEADER_H - _FOOTER_H
 
+_SCAN_FLAGS: dict[str, list[str]] = {
+    "ping":    ["-sn"],
+    "quick":   ["-F"],
+    "service": ["-sV"],
+}
+
 
 class _ProgressWidget:
     def __init__(self, stats: NmapStats) -> None:
@@ -66,6 +72,25 @@ class NmapTool(ShellTool):
     icon = ""
     tool_yaml = "tools/net/nmap.yaml"
 
+    def _build_nmap_argv(self) -> list[str]:
+        assert self._param_screen is not None
+        v = self._param_screen.values
+
+        target = str(v.get("target", "")).strip()
+        timing = int(v.get("timing", 4))
+        scan_type = str(v.get("scan_type", "ping"))
+        ports = str(v.get("ports", "")).strip()
+        no_ping = bool(v.get("no_ping", False))
+
+        argv = ["nmap", f"-T{timing}"]
+        argv.extend(_SCAN_FLAGS.get(scan_type, []))
+        if no_ping:
+            argv.append("-Pn")
+        if ports:
+            argv.extend(["-p", ports])
+        argv.append(target)
+        return argv
+
     def _build_output_screens(self, stats: NmapStats) -> list:
         progress_widget = _ProgressWidget(stats)
         progress_page = [WidgetLayout(widget=progress_widget, rect=(0, _HEADER_H, 320, _CONTENT_H))]
@@ -90,8 +115,7 @@ class NmapTool(ShellTool):
         return [rich0, rich1, text_screen]
 
     def _start_run(self) -> None:
-        assert self._param_screen is not None
-        argv = self._param_screen.build_argv()
+        argv = self._build_nmap_argv()
 
         stats = NmapStats()
         parser = NmapParser()
