@@ -1,0 +1,64 @@
+name: PMKID Capture
+category: WiFi
+binary: hcxdumptool
+args_order:
+  - -i
+  - interface
+  - -o
+  - output_file
+  - --enable_status
+  - status_flags
+  - --filterlist_ap
+  - filter_bssid
+  - --filtermode
+  - filter_mode
+  - --disable_client_attacks
+params:
+  interface:
+    label: Interface
+    type: iface
+    default: wlan0
+    flags:
+      - -i
+    section: Capture
+    description: Monitor mode WiFi interface (must support monitor mode)
+  output_file:
+    label: Output File
+    type: string
+    default: /tmp/pmkid_capture.pcapng
+    flags:
+      - -o
+    section: Output
+    description: Path for .pcapng output file (convert with hcxpcapngtool)
+  status_flags:
+    label: Status Output
+    type: int
+    default: 3
+    flags:
+      - --enable_status
+    section: Output
+    description: Status output verbosity (3 = PMKID + EAPOL events)
+  filter_bssid:
+    label: Filter BSSID File
+    type: string
+    default: ''
+    flags:
+      - --filterlist_ap
+    section: Filter
+    description: Path to file with target BSSIDs (one per line); leave empty to target all APs
+  filter_mode:
+    label: Filter Mode
+    type: int
+    default: 2
+    flags:
+      - --filtermode
+    section: Filter
+    description: "2 = use filterlist as allowlist; 1 = blocklist"
+  disable_client_attacks:
+    label: Disable Client Attacks
+    type: bool
+    default: true
+    flags:
+      - --disable_client_attacks
+    section: Capture
+    description: Focus only on AP-side PMKID (no deauth/client attacks)
