@@ -36,6 +36,11 @@ class FlintHAL(ABC):
     @abstractmethod
     def wifi_disable_monitor_mode(self, interface: str) -> None: ...
 
+    @abstractmethod
+    def wifi_rssi_poll(self, bssid: str) -> int | None:
+        """Return current RSSI (dBm) for the given BSSID, or None if not visible."""
+        ...
+
     # Bluetooth
     @abstractmethod
     def bt_scan(self) -> list[dict]: ...
