@@ -161,6 +161,73 @@ class RealWifiHAL:
             filter="type mgt subtype probe-req",
             stop_filter=lambda _: not self._sniff_running,
             store=0,
+
+    def rssi_poll(self, bssid: str) -> int | None:
+        code, out = self._exec(["iw", "dev"])
+        if code != 0:
+            return None
+        code, out = self._exec(["iw", "dev", "wlan0", "scan", "ap-force"])
+        if code != 0:
+            return None
+        for ap in _parse_iw_scan(out):
+            if ap.get("bssid", "").lower() == bssid.lower():
+                return ap.get("rssi")
+        return None
+
+    def sniff_beacons(
+        self,
+        interface: str,
+        on_beacon: Callable[[dict], None],
+        stop_flag: Callable[[], bool],
+    ) -> None:
+        try:
+            from scapy.all import sniff as scapy_sniff
+            from scapy.layers.dot11 import Dot11, Dot11Beacon, Dot11Elt, RadioTap
+        except ImportError:
+            return
+
+        seen: set[str] = set()
+
+        def _handle(pkt: object) -> None:
+            if stop_flag():
+                return
+            if not (pkt.haslayer(Dot11Beacon) and pkt.haslayer(Dot11)):  # type: ignore[attr-defined]
+                return
+            dot11 = pkt.getlayer(Dot11)  # type: ignore[attr-defined]
+            bssid = dot11.addr3 or ""
+            if bssid in seen:
+                return
+            seen.add(bssid)
+            ssid = ""
+            elt = pkt.getlayer(Dot11Elt)  # type: ignore[attr-defined]
+            while elt is not None:
+                if elt.ID == 0:
+                    try:
+                        ssid = elt.info.decode("utf-8", errors="replace")
+                    except Exception:
+                        ssid = ""
+                    break
+                elt = elt.payload.getlayer(Dot11Elt) if elt.payload else None
+            channel = 0
+            if pkt.haslayer(RadioTap):  # type: ignore[attr-defined]
+                try:
+                    channel = int(pkt[RadioTap].Channel) if hasattr(pkt[RadioTap], "Channel") else 0  # type: ignore[index]
+                except Exception:
+                    channel = 0
+            rssi = 0
+            if pkt.haslayer(RadioTap):  # type: ignore[attr-defined]
+                try:
+                    rssi = int(pkt[RadioTap].dBm_AntSignal)  # type: ignore[index]
+                except Exception:
+                    rssi = 0
+            on_beacon({"ssid": ssid, "bssid": bssid, "channel": channel, "rssi": rssi})
+
+        scapy_sniff(
+            iface=interface,
+            prn=_handle,
+            stop_filter=lambda _: stop_flag(),
+            store=False,
+
         )
 
 

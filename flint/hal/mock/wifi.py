@@ -84,3 +84,19 @@ class MockWifiHAL:
         for mac, ssid, rssi in _MOCK_PROBES:
             callback(mac, ssid, rssi)
             time.sleep(0.01)
+
+    def sniff_beacons(
+        self,
+        interface: str,
+        on_beacon: "Callable[[dict], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        for ap in _MOCK_APS:
+            if stop_flag():
+                return
+            on_beacon({
+                "ssid": ap["ssid"],
+                "bssid": ap["bssid"],
+                "channel": ap["channel"],
+                "rssi": ap["rssi"] + random.randint(-5, 5),
+            })

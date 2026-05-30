@@ -42,7 +42,7 @@ class FlintHAL(ABC):
 
         For each captured frame, invokes callback(mac, ssid, rssi).
         ssid is "" for wildcard probes. rssi is None if unavailable.
-        Blocking — call from a worker thread. Returns when the caller sets the
+        Blocking -- call from a worker thread. Returns when the caller sets the
         stop flag the callback checks, or when scapy raises.
         """
         ...
@@ -50,6 +50,20 @@ class FlintHAL(ABC):
     @abstractmethod
     def wifi_rssi_poll(self, bssid: str) -> int | None:
         """Return current RSSI (dBm) for the given BSSID, or None if not visible."""
+        ...
+
+    @abstractmethod
+    def wifi_sniff_beacons(
+        self,
+        interface: str,
+        on_beacon: "Callable[[dict], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        """Sniff 802.11 beacon frames on interface, calling on_beacon for each unique AP seen.
+
+        on_beacon receives: {"ssid": str, "bssid": str, "channel": int, "rssi": int}
+        Returns when stop_flag() returns True.
+        """
         ...
 
     # Bluetooth
@@ -69,7 +83,7 @@ class FlintHAL(ABC):
     @abstractmethod
     def ir_receive(self, timeout: float) -> bytes: ...
 
-    # Storage — scoped by tool_id
+    # Storage -- scoped by tool_id
     @abstractmethod
     def storage_get(self, ctx: "FlintContext | None", tool_id: str, key: str) -> str | None: ...
 
