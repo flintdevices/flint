@@ -1,12 +1,12 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from flint.display.theme import THEME as _DEFAULT_THEME
+from flint.core.prefs import PrefsStore
 from flint.shell.categories import CATEGORY_ICONS
 from flint.ui.app_shell import AppShell
 from flint.ui.carousel import CarouselItem, CarouselScreen
 from flint.ui.nav_stack import NavStack
-from flint.ui.theme import Theme
+from flint.ui.screens.list_menu_screen import ListMenuItem, ListMenuScreen
 from flint.ui.tool_screen import ToolScreen
 
 if TYPE_CHECKING:
@@ -29,6 +29,12 @@ def _tool_icon(tool_id: str, tool_icon: str | None, cat: str) -> str | None:
     return CATEGORY_ICONS.get(cat)
 
 
+def _rich_label(tool_id: str, name: str) -> str:
+    if tool_id in RICH_UI_TOOL_IDS:
+        return f"★ {name}"
+    return name
+
+
 def _build_home_carousel(
     registry: "Registry",
     stack: NavStack,
@@ -44,11 +50,6 @@ def _build_home_carousel(
             tool = tools[tool_index]
             stack.push(ToolScreen(tool, ctx))
 
-        def _rich_label(tool_id: str, name: str) -> str:
-            if tool_id in RICH_UI_TOOL_IDS:
-                return f"★ {name}"
-            return name
-
         items = [
             CarouselItem(
                 label=_rich_label(t.id, t.name),
@@ -62,21 +63,52 @@ def _build_home_carousel(
     return CarouselScreen(items=items, on_select=open_category, module_name="Home")
 
 
+def _build_home_list(
+    registry: "Registry",
+    stack: NavStack,
+    ctx: "FlintContext",
+) -> ListMenuScreen:
+    categories = registry.categories()
+    items: list[ListMenuItem] = []
+    tool_refs: list = []
+
+    for cat in categories:
+        tools = [t for t in registry.all() if t.category == cat and not getattr(t, "hidden", False)]
+        for t in tools:
+            items.append(ListMenuItem(label=f"{cat} / {t.name}", icon=getattr(t, "icon", None)))
+            tool_refs.append(t)
+
+    def open_tool(index: int) -> None:
+        stack.push(ToolScreen(tool_refs[index], ctx))
+
+    return ListMenuScreen(items=items, on_select=open_tool, module_name="Home")
+
+
 class Shell:
     def __init__(
         self,
         ctx: "FlintContext",
         registry: "Registry",
-        theme: Theme | None = None,
     ) -> None:
-        theme = theme or _DEFAULT_THEME
-        stack = NavStack()
-        stack.push(_build_home_carousel(registry, stack, ctx))
-        self._app_shell = AppShell(stack, theme, ctx)
+        self._ctx = ctx
+        self._registry = registry
+        self._app_shell = self._build(ctx, registry)
         self._running = True
 
+    def _build(self, ctx: "FlintContext", registry: "Registry") -> AppShell:
+        prefs = PrefsStore.load()
+        theme = prefs.resolve_theme()
+        stack = NavStack()
+        if prefs.menu_mode == "list":
+            stack.push(_build_home_list(registry, stack, ctx))
+        else:
+            stack.push(_build_home_carousel(registry, stack, ctx))
+        return AppShell(stack, theme, ctx)
+
     def on_key(self, key: str) -> None:
-        self._app_shell.on_key(key)
+        result = self._app_shell.on_key(key)
+        if result == "RELOAD":
+            self._app_shell = self._build(self._ctx, self._registry)
 
     def render(self) -> "Image.Image":
         return self._app_shell.render()
