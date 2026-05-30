@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -35,6 +35,17 @@ class FlintHAL(ABC):
 
     @abstractmethod
     def wifi_disable_monitor_mode(self, interface: str) -> None: ...
+
+    @abstractmethod
+    def wifi_sniff_probes(self, interface: str, callback: "Callable[[str, str, int | None], None]") -> None:
+        """Start sniffing Probe Request frames on *interface* (must be in monitor mode).
+
+        For each captured frame, invokes callback(mac, ssid, rssi).
+        ssid is "" for wildcard probes. rssi is None if unavailable.
+        Blocking — call from a worker thread. Returns when the caller sets the
+        stop flag the callback checks, or when scapy raises.
+        """
+        ...
 
     # Bluetooth
     @abstractmethod

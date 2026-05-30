@@ -102,6 +102,50 @@ class RealWifiHAL:
             self._exec(["iw", "dev", interface, "set", "type", "managed"])
             self._exec(["ip", "link", "set", interface, "up"])
 
+    def sniff_probes(
+        self,
+        interface: str,
+        callback: Callable[[str, str, "int | None"], None],
+    ) -> None:
+        """Sniff Probe Request frames on *interface* using scapy.
+
+        Blocking. Caller must run this in a thread and signal stop via the
+        callback raising StopIteration or by setting a flag checked inside
+        the stop_filter lambda.
+        """
+        try:
+            from scapy.all import Dot11, Dot11Elt, sniff as scapy_sniff
+        except ImportError as exc:
+            raise FlintHWUnavailableError("scapy is not installed") from exc
+
+        self._sniff_running = True
+
+        def _handler(pkt: object) -> None:
+            dot11 = getattr(pkt, "getlayer", lambda _: None)(Dot11)
+            if dot11 is None:
+                return
+            src = getattr(dot11, "addr2", None)
+            if not src or src == "ff:ff:ff:ff:ff:ff":
+                return
+            ssid = ""
+            if hasattr(pkt, "haslayer") and pkt.haslayer(Dot11Elt):  # type: ignore[union-attr]
+                try:
+                    raw = pkt[Dot11Elt].info  # type: ignore[index]
+                    if raw:
+                        ssid = raw.decode("utf-8", errors="ignore")
+                except Exception:
+                    pass
+            rssi: int | None = getattr(pkt, "dBm_AntSignal", None)
+            callback(src.upper(), ssid, rssi)
+
+        scapy_sniff(
+            iface=interface,
+            prn=_handler,
+            filter="type mgt subtype probe-req",
+            stop_filter=lambda _: not self._sniff_running,
+            store=0,
+        )
+
 
 # ---------------------------------------------------------------------------
 # Parser for `iw dev <iface> scan` output

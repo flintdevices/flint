@@ -1,6 +1,6 @@
 import random
 import time
-from typing import Any
+from typing import Any, Callable
 
 
 _MOCK_APS: list[dict[str, Any]] = [
@@ -59,3 +59,22 @@ class MockWifiHAL:
 
     def disable_monitor_mode(self, interface: str) -> None:
         pass
+
+    def sniff_probes(
+        self,
+        interface: str,
+        callback: Callable[[str, str, "int | None"], None],
+    ) -> None:
+        _MOCK_PROBES = [
+            ("AA:11:22:33:44:01", "HomeNetwork",       -52),
+            ("AA:11:22:33:44:02", "CoffeeShop_WiFi",   -68),
+            ("AA:11:22:33:44:03", "",                   -74),
+            ("AA:11:22:33:44:04", "Corp_SSID",         -61),
+            ("AA:11:22:33:44:05", "AndroidAP_7F3B",    -80),
+            ("AA:11:22:33:44:06", "HomeNetwork",        -55),
+            ("AA:11:22:33:44:07", "FBI_Surveillance",  -70),
+            ("AA:11:22:33:44:08", "",                   -85),
+        ]
+        for mac, ssid, rssi in _MOCK_PROBES:
+            callback(mac, ssid, rssi)
+            time.sleep(0.01)
