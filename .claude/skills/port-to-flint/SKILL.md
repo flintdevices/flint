@@ -16,6 +16,16 @@ This skill is **rigid** — do not skip phases or gates.
 - No `shell=True`, no string interpolation in `sys_exec` calls — always `argv[]`
 - Every new HAL method requires a mock before the tool is written
 - All hardware access via `ctx.hal.*` — never directly
+- **Layer isolation is strict and bidirectional** — an upper layer must never contain logic
+  that belongs to a lower layer, and a lower layer must never contain logic that belongs to
+  an upper layer. Concretely:
+  - HAL methods are hardware primitives only (mode switches, raw data capture, atomic
+    hardware operations). Session state, deduplication, filtering, and orchestration belong
+    in the tool layer.
+  - Tools must not replicate hardware details (parsing platform-specific output, issuing
+    raw `iw`/`nmcli` commands). That logic belongs in the HAL.
+  - When in doubt: if removing the logic from a layer would not break any hardware contract,
+    it does not belong there.
 - **Assets go in `tools/<category>/assets/`** — never embed file content (HTML, templates,
   wordlists, payloads, configs) as Python string literals or in-code constants.
   Exception: single-line defaults that never need to be edited (e.g. a default timeout value).
@@ -371,6 +381,8 @@ wifi_connect(ssid, password)
 wifi_disconnect()
 wifi_monitor_mode(interface)         # raises FlintHWLimitationError if unsupported
 wifi_disable_monitor_mode(interface)
+wifi_sniff_probes(interface, callback)   # callback(mac, ssid, rssi); blocking; tool manages dedup
+wifi_sniff_beacons(interface, on_beacon, stop_flag)  # emits every frame; tool manages dedup
 bt_scan() -> list[dict]              # keys: name, addr, rssi
 bt_advertise(name)
 bt_stop_advertise()

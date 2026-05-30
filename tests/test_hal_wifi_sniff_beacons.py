@@ -57,6 +57,26 @@ def test_mock_wifi_sniff_beacons_respects_stop_flag():
     assert len(received) == 0
 
 
+def test_mock_wifi_sniff_beacons_allows_repeated_bssid():
+    hal = get_hal()
+    received: list[dict] = []
+    calls = [0]
+
+    def on_beacon(ap: dict) -> None:
+        received.append(ap)
+
+    def stop_flag() -> bool:
+        calls[0] += 1
+        return calls[0] > 20
+
+    hal.wifi_sniff_beacons("wlan0mon", on_beacon, stop_flag)
+
+    bssids = [ap["bssid"] for ap in received]
+    assert any(bssids.count(b) > 1 for b in bssids), (
+        "HAL must not deduplicate beacons; deduplication is the tool's responsibility"
+    )
+
+
 def test_mock_wifi_sniff_beacons_is_thread_safe():
     hal = get_hal()
     results: list[list] = []
