@@ -152,68 +152,13 @@ template = (_ASSETS / "portal_default.html").read_text()
 Do not call `hal.storage_get/set` for bundled read-only assets — those HAL methods are for
 user runtime data only.
 
-### UI component reuse (check before writing render code)
+### UI — invoke sub-skill before writing any render code
 
-Before writing any `render()` method, scan the existing widget library:
+**REQUIRED SUB-SKILL: invoke `ui-implementation` now, before writing any `render()` method.**
 
-```
-flint/shell/widgets/          ← Widget protocol + ready-made components
-  widget.py                   ← Widget protocol (render takes rect)
-  stat_card.py                ← single labeled metric card
-  sparkline.py                ← scrolling mini line graph
-  line_chart.py               ← full line chart
-  stats_grid.py               ← 2×2 grid of StatCards
-flint/shell/rich_output_screen.py  ← paginated layout with header / widgets / footer
-```
-
-**Decision rules:**
-
-| Situation | Action |
-|-----------|--------|
-| The output is a dashboard of metrics | Use `RichOutputScreen` + `StatsGrid` / `StatCard` |
-| The output is a time-series / signal graph | Use `Sparkline` or `LineChart` |
-| A generic component covers the need | Use it — don't re-implement |
-| No existing component fits, but the pattern is reusable (list, progress bar, table, etc.) | Create a new `Widget` in `flint/shell/widgets/` and write tests for it |
-| The UI is truly tool-specific and unlikely to recur | Implement directly in `render()`, still following the design system |
-
-When creating a new generic widget:
-1. Place it in `flint/shell/widgets/<name>.py`
-2. Implement the `Widget` protocol (`render(draw, img, rect)`)
-3. Export it from `flint/shell/widgets/__init__.py`
-4. Write a test in `tests/test_widget_<name>.py` that renders without raising
-
-### Design system compliance
-
-**Before writing any `render()` method, re-read `docs/design-system.md`.**
-
-All visual output must comply with the FLINT design system:
-
-- **Colors**: use only THEME tokens — `t.fg`, `t.bg`, `t.accent`, `t.border`, `SUCCESS`,
-  `WARNING`, `ERROR`, `TEXT_MUTED`. Never hardcode RGB tuples.
-- **Typography**: use `_default_font(size)` with sizes from the type scale (10/12/14/16/18/22px).
-  Never pass a bare integer directly to PIL unless it came from a THEME token.
-- **Screen structure**: every tool screen must follow the header / content / footer layout
-  defined in the design system:
-  ```
-  ┌────────────────────────────┐
-  │ TITLE                07:26 │  ← thin status bar, t.status_bar_h
-  ├────────────────────────────┤
-  │         CONTENT            │  ← plenty of negative space
-  ├────────────────────────────┤
-  │                    [OK]Run │  ← compact footer action, bottom-right
-  └────────────────────────────┘
-  ```
-- **No decoration**: no gradients, no heavy shadows, no rounded corners beyond `radius-sm` (2px).
-- **Spacing**: use multiples of 4px (4/8/12/16/20/24px). Reference `t.padding_x`, `t.padding_y`.
-- **Glow**: cyan glow only for focus/selected/active state. Never overdo it.
-- **Tone**: cold, silent, technical. Short labels. Avoid verbose status messages.
-
-Checklist before committing any render changes:
-- [ ] No hardcoded color tuples
-- [ ] No inline font sizes outside THEME scale
-- [ ] Status bar present (use existing shell rendering if available)
-- [ ] Footer action label is short and bottom-right
-- [ ] Negative space is preserved — content is not cramped
+The `ui-implementation` skill drives widget selection, color/typography contracts, layout
+constants, the implementation template, and the self-audit checklist. Do not duplicate that
+workflow here — follow it in full via the skill.
 
 ### If ShellTool
 
