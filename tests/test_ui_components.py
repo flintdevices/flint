@@ -128,6 +128,39 @@ def test_select_field_cycles():
     assert sel.value == "11"
 
 
+def test_select_field_letter_jump_first_match():
+    from flint.ui.widgets.select_field import SelectField
+    sel = SelectField(label="Region", choices=["Asia", "Europe", "America"], value="Asia")
+    consumed = sel.on_key("e")
+    assert consumed is True
+    assert sel.value == "Europe"
+
+
+def test_select_field_letter_jump_case_insensitive():
+    from flint.ui.widgets.select_field import SelectField
+    sel = SelectField(label="Region", choices=["Asia", "Europe", "America"], value="Asia")
+    sel.on_key("E")
+    assert sel.value == "Europe"
+
+
+def test_select_field_letter_jump_no_match_unchanged():
+    from flint.ui.widgets.select_field import SelectField
+    sel = SelectField(label="Region", choices=["Asia", "Europe", "America"], value="Europe")
+    consumed = sel.on_key("z")
+    assert consumed is False
+    assert sel.value == "Europe"
+
+
+def test_select_field_letter_jump_multiple_matches_wraps():
+    from flint.ui.widgets.select_field import SelectField
+    # Two choices start with 'a': Asia, America
+    sel = SelectField(label="Region", choices=["Asia", "Europe", "America"], value="Asia")
+    sel.on_key("a")
+    assert sel.value == "America"
+    sel.on_key("a")
+    assert sel.value == "Asia"  # wraps back
+
+
 # ---------------------------------------------------------------------------
 # Modal
 # ---------------------------------------------------------------------------

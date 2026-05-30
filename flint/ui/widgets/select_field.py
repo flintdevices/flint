@@ -36,6 +36,16 @@ class SelectField:
             idx = self.choices.index(self.value) if self.value in self.choices else 0
             self.value = self.choices[(idx - 1) % len(self.choices)]
             return True
+        if len(key) == 1:
+            letter = key.lower()
+            matches = [c for c in self.choices if c.lower().startswith(letter)]
+            if not matches:
+                return False
+            cur_idx = self.choices.index(self.value) if self.value in self.choices else -1
+            # find the next match after the current position
+            forward = [c for c in self.choices[cur_idx + 1:] + self.choices[:cur_idx + 1] if c.lower().startswith(letter)]
+            self.value = forward[0]
+            return True
         return False
 
     def render(

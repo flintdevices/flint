@@ -117,34 +117,34 @@ def test_initial_state_is_idle(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_mode_cycles_with_left_right(tool, ctx):
+def test_region_cycles_with_left_right(tool, ctx):
     tool.init(ctx)
-    initial_mode = tool._mode
+    from tools.ir.tvbgone import _REGIONS
+    initial = tool._region_sel.value
     tool.on_key(ctx, "RIGHT")
-    assert tool._mode != initial_mode or len(["FULL", "NA", "EU", "BRAND"]) == 1
+    assert tool._region_sel.value != initial or len(_REGIONS) == 1
     tool.on_key(ctx, "LEFT")
-    assert tool._mode == initial_mode
+    assert tool._region_sel.value == initial
     tool.deinit(ctx)
 
 
-def test_mode_wraps_around(tool, ctx):
+def test_region_wraps_around(tool, ctx):
     tool.init(ctx)
-    from tools.ir.tvbgone import _MODES
-    for _ in range(len(_MODES)):
+    from tools.ir.tvbgone import _REGIONS
+    for _ in range(len(_REGIONS)):
         tool.on_key(ctx, "RIGHT")
-    assert tool._mode == tool._mode  # no crash, wrapped around
+    # no crash, wrapped around
     tool.deinit(ctx)
 
 
-def test_brand_navigation_with_up_down(tool, ctx):
+def test_brand_navigation_with_focus(tool, ctx):
     tool.init(ctx)
-    # Switch to BRAND mode
-    while tool._mode != "BRAND":
-        tool.on_key(ctx, "RIGHT")
-    initial_brand = tool._brand_slug
+    # Move focus to brand row
     tool.on_key(ctx, "DOWN")
+    initial_brand = tool._brand_slug
+    tool.on_key(ctx, "RIGHT")
     assert tool._brand_slug != initial_brand or True  # no crash
-    tool.on_key(ctx, "UP")
+    tool.on_key(ctx, "LEFT")
     assert tool._brand_slug == initial_brand
     tool.deinit(ctx)
 
@@ -191,11 +191,12 @@ def test_ok_resumes_when_paused(tool, ctx):
 
 # --- Render state coverage ---
 
-def _render(tool: object, state: str, *, mode: str = "FULL") -> None:
+def _render(tool: object, state: str, *, region: str = "ALL", brand: bool = False) -> None:
     """Force tool into a state and render without crashing."""
-    from tools.ir.tvbgone import _MODES
+    from tools.ir.tvbgone import _FOCUS_BRAND, _FOCUS_REGION
     tool._state = state  # type: ignore[attr-defined]
-    tool._mode_idx = _MODES.index(mode)
+    tool._region_sel.value = region  # type: ignore[attr-defined]
+    tool._focus.select(_FOCUS_BRAND if brand else _FOCUS_REGION)  # type: ignore[attr-defined]
     tool._total = 10
     tool._index = 3
     tool._cur_name = "NA_003"
@@ -205,31 +206,31 @@ def _render(tool: object, state: str, *, mode: str = "FULL") -> None:
 
 
 def test_render_idle_full(tool):
-    _render(tool, "idle", mode="FULL")
+    _render(tool, "idle", region="ALL")
 
 
 def test_render_idle_na(tool):
-    _render(tool, "idle", mode="NA")
+    _render(tool, "idle", region="NA")
 
 
 def test_render_idle_eu(tool):
-    _render(tool, "idle", mode="EU")
+    _render(tool, "idle", region="EU")
 
 
 def test_render_idle_brand(tool):
-    _render(tool, "idle", mode="BRAND")
+    _render(tool, "idle", brand=True)
 
 
 def test_render_running(tool):
-    _render(tool, "running", mode="FULL")
+    _render(tool, "running", region="ALL")
 
 
 def test_render_paused(tool):
-    _render(tool, "paused", mode="NA")
+    _render(tool, "paused", region="NA")
 
 
 def test_render_done(tool):
-    _render(tool, "done", mode="FULL")
+    _render(tool, "done", region="ALL")
 
 
 def test_render_error(tool):
