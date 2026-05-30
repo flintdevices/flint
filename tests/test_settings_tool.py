@@ -29,8 +29,14 @@ def test_right_cycles_theme():
     assert tool._prefs.theme == "dark-green"
 
 
-def test_right_cycles_theme_wraps():
+def test_right_cycles_through_flipper():
     tool = _tool(theme="light")
+    tool.on_key(MagicMock(), "RIGHT")
+    assert tool._prefs.theme == "flipper"
+
+
+def test_right_cycles_theme_wraps():
+    tool = _tool(theme="flipper")
     tool.on_key(MagicMock(), "RIGHT")
     assert tool._prefs.theme == "dark-cyan"
 
@@ -38,7 +44,7 @@ def test_right_cycles_theme_wraps():
 def test_left_cycles_theme_back():
     tool = _tool(theme="dark-cyan")
     tool.on_key(MagicMock(), "LEFT")
-    assert tool._prefs.theme == "light"
+    assert tool._prefs.theme == "flipper"
 
 
 def test_right_on_menu_row_cycles_mode():

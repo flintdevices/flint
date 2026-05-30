@@ -14,7 +14,7 @@ _HEADER_H = 18
 _PAD_X = 6
 _PAD_Y = 4
 
-_THEME_CHOICES = ["dark-cyan", "dark-green", "light"]
+_THEME_CHOICES = ["dark-cyan", "dark-green", "light", "flipper"]
 _MENU_CHOICES = ["carousel", "list"]
 
 _ROWS = ["THEME", "MENU"]
