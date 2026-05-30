@@ -100,7 +100,7 @@ def test_ctx_has_theme_field(ctx):
 def test_app_shell_sets_ctx_theme_on_init(ctx, theme):
     stack = NavStack()
     stack.push(FakeScreen())
-    shell = AppShell(stack, theme, ctx)
+    AppShell(stack, theme, ctx)
     assert ctx.theme is theme
 
 
@@ -108,7 +108,6 @@ def test_tool_screen_passes_theme_to_tool_render(ctx, theme):
     from flint.ui.tool_screen import ToolScreen
     from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
     from PIL import Image
-    from unittest.mock import MagicMock
     from flint.core.tool import flint_tool
 
     received = {}

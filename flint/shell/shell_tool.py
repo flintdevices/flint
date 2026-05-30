@@ -13,6 +13,7 @@ from flint.ui.screens.output_screen import OutputScreen
 if TYPE_CHECKING:
     from PIL import Image
     from flint.display.config import ScaledDraw
+    from flint.ui.theme import Theme
     from flint.core.context import FlintContext
 
 
@@ -124,7 +125,7 @@ class ShellTool:
                 self._kill_proc()
                 self._active = "PARAMS"
 
-    def render(self, draw: "ScaledDraw", img: "Image.Image") -> None:
+    def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme | None" = None) -> None:
         if self._active == "PARAMS" and self._param_screen is not None:
             self._param_screen.render(draw, img)
         elif self._active == "OUTPUT" and self._output_screens:
