@@ -5,7 +5,7 @@ from PIL import Image
 from flint.core.prefs import Prefs, PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import BG_PRIMARY, BG_SECONDARY, STONE_700, TEXT_ACCENT, TEXT_SIZE
+from flint.display.theme import TEXT_SIZE
 from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints
 from flint.ui.widgets.select_field import SelectField
@@ -63,16 +63,18 @@ class SettingsTool:
         )
         return None
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+        from flint.ui.theme import Theme as _Theme
+        t = theme or _Theme()
         w, h = img.width, img.height
         font_sm = _default_font(TEXT_SIZE["sm"])
 
-        draw.rectangle([(0, 0), (w, h)], fill=BG_PRIMARY)
+        draw.rectangle([(0, 0), (w, h)], fill=t.bg)
 
         # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 4), "SETTINGS", font=font_sm, fill=TEXT_ACCENT)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700, width=1)
+        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=t.status_bg)
+        draw.text((_PAD_X, 4), "SETTINGS", font=font_sm, fill=t.accent)
+        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=t.muted, width=1)
 
         # Rows
         row_h = 22
@@ -80,7 +82,7 @@ class SettingsTool:
         for i, field in enumerate(self._fields):
             focused = self._focus.is_focused(i)
             if focused:
-                draw.rectangle([0, y - 2, w, y + row_h - 4], fill=STONE_700)
+                draw.rectangle([0, y - 2, w, y + row_h - 4], fill=t.muted)
             field.render(draw, img, rect=(_PAD_X, y, w - _PAD_X * 2, row_h - 4), focused=focused)
             y += row_h
 
