@@ -48,20 +48,16 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
-    def wifi_rssi_poll(self, bssid: str) -> int | None:
-        """Return current RSSI (dBm) for the given BSSID, or None if not visible."""
-        ...
-
-    @abstractmethod
     def wifi_sniff_beacons(
         self,
         interface: str,
         on_beacon: "Callable[[dict], None]",
         stop_flag: "Callable[[], bool]",
     ) -> None:
-        """Sniff 802.11 beacon frames on interface, calling on_beacon for each unique AP seen.
+        """Sniff 802.11 beacon frames on interface, calling on_beacon for each beacon frame received.
 
         on_beacon receives: {"ssid": str, "bssid": str, "channel": int, "rssi": int}
+        Deduplication is the caller's responsibility.
         Returns when stop_flag() returns True.
         """
         ...

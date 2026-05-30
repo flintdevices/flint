@@ -94,23 +94,6 @@ class RealWifiHAL:
             self._exec(["iw", "dev", interface, "set", "type", "monitor"])
             self._exec(["ip", "link", "set", interface, "up"])
 
-    def rssi_poll(self, bssid: str) -> int | None:
-        iface = self._detect_interface()
-        code, out = self._exec(["iw", "dev", iface, "scan"])
-        if code != 0:
-            return None
-        current_bssid: str | None = None
-        for line in out.splitlines():
-            bss_m = re.match(r"^BSS\s+([0-9a-f:]{17})", line, re.IGNORECASE)
-            if bss_m:
-                current_bssid = bss_m.group(1).lower()
-                continue
-            if current_bssid and current_bssid == bssid.lower():
-                sig_m = re.match(r"^\s+signal:\s*([-\d.]+)\s*dBm", line)
-                if sig_m:
-                    return int(float(sig_m.group(1)))
-        return None
-
     def disable_monitor_mode(self, interface: str) -> None:
         if self._airmon_available():
             self._exec(["airmon-ng", "stop", interface])
@@ -175,8 +158,6 @@ class RealWifiHAL:
         except ImportError:
             return
 
-        seen: set[str] = set()
-
         def _handle(pkt: object) -> None:
             if stop_flag():
                 return
@@ -184,9 +165,6 @@ class RealWifiHAL:
                 return
             dot11 = pkt.getlayer(Dot11)  # type: ignore[attr-defined]
             bssid = dot11.addr3 or ""
-            if bssid in seen:
-                return
-            seen.add(bssid)
             ssid = ""
             elt = pkt.getlayer(Dot11Elt)  # type: ignore[attr-defined]
             while elt is not None:

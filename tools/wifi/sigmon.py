@@ -68,7 +68,11 @@ class SigMon:
         # Poll RSSI every second until deinit
         while self._running:
             try:
-                rssi = self._ctx.hal.wifi_rssi_poll(self._bssid)
+                aps = self._ctx.hal.wifi_scan()
+                rssi = next(
+                    (a["rssi"] for a in aps if a.get("bssid", "").lower() == self._bssid.lower()),
+                    None,
+                )
                 if rssi is not None:
                     self._samples.append(float(rssi))
             except Exception:
