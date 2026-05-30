@@ -95,3 +95,10 @@ def test_ctx_has_theme_field(ctx):
     from flint.ui.theme import Theme
     assert hasattr(ctx, "theme")
     assert isinstance(ctx.theme, Theme)
+
+
+def test_app_shell_sets_ctx_theme_on_init(ctx, theme):
+    stack = NavStack()
+    stack.push(FakeScreen())
+    shell = AppShell(stack, theme, ctx)
+    assert ctx.theme is theme

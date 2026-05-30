@@ -18,6 +18,7 @@ class AppShell:
         self._stack = stack
         self._theme = theme
         self._ctx = ctx
+        ctx.theme = theme
         self._status_bar = StatusBar()
 
     def on_key(self, key: str) -> str | None:
