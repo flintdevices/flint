@@ -83,7 +83,8 @@ def test_tool_screen_render_calls_tool_render():
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     ts.render(draw, img, Theme())
-    tool.render.assert_called_once_with(draw, img)
+    theme = Theme()
+    tool.render.assert_called_once_with(draw, img, theme)
 
 
 def test_tool_screen_on_key_delegates():
