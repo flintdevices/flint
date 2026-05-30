@@ -74,10 +74,23 @@ def test_category_icons_known_categories_present():
         assert len(CATEGORY_ICONS[cat]) == 1, f"Icon for {cat} should be a single char"
 
 
-def test_rich_ui_tool_ids_contains_expected_tools():
-    from flint.shell.shell import RICH_UI_TOOL_IDS
-    assert "ping" in RICH_UI_TOOL_IDS
-    assert "mtr" in RICH_UI_TOOL_IDS
-    assert "airodump_ng" in RICH_UI_TOOL_IDS
-    assert "nmap" in RICH_UI_TOOL_IDS
-    assert "arp_scan" in RICH_UI_TOOL_IDS
+def test_shell_tool_label_has_badge():
+    from flint.shell.shell import _tool_label, _SHELL_BADGE
+    from flint.shell.shell_tool import ShellTool
+
+    class _FakeTool(ShellTool):
+        id = "fake"
+        name = "Fake"
+        category = "Net"
+
+    assert _tool_label(_FakeTool(), "Fake").startswith(_SHELL_BADGE)
+
+
+def test_non_shell_tool_label_has_no_badge():
+    from flint.shell.shell import _tool_label, _SHELL_BADGE
+
+    class _FakeTool:
+        id = "fake"
+        name = "Fake"
+
+    assert not _tool_label(_FakeTool(), "Fake").startswith(_SHELL_BADGE)

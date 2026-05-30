@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from flint.core.prefs import PrefsStore
 from flint.shell.categories import CATEGORY_ICONS
+from flint.shell.shell_tool import ShellTool
 from flint.ui.app_shell import AppShell
 from flint.ui.carousel import CarouselItem, CarouselScreen
 from flint.ui.nav_stack import NavStack
@@ -14,24 +15,22 @@ if TYPE_CHECKING:
     from flint.core.registry import Registry
     from PIL import Image
 
-RICH_UI_TOOL_IDS: frozenset[str] = frozenset({
-    "ping", "mtr", "airodump_ng", "nmap", "arp_scan",
-})
+_SHELL_BADGE = ">_"
 
 
 def _category_icon(cat: str) -> str | None:
     return CATEGORY_ICONS.get(cat)
 
 
-def _tool_icon(tool_id: str, tool_icon: str | None, cat: str) -> str | None:
+def _tool_icon(tool_icon: str | None, cat: str) -> str | None:
     if tool_icon:
         return tool_icon
     return CATEGORY_ICONS.get(cat)
 
 
-def _rich_label(tool_id: str, name: str) -> str:
-    if tool_id in RICH_UI_TOOL_IDS:
-        return f"★ {name}"
+def _tool_label(tool: object, name: str) -> str:
+    if isinstance(tool, ShellTool):
+        return f"{_SHELL_BADGE} {name}"
     return name
 
 
@@ -52,8 +51,8 @@ def _build_home_carousel(
 
         items = [
             CarouselItem(
-                label=_rich_label(t.id, t.name),
-                icon=_tool_icon(t.id, getattr(t, "icon", None), cat),
+                label=_tool_label(t, t.name),
+                icon=_tool_icon(getattr(t, "icon", None), cat),
             )
             for t in tools
         ]
@@ -75,7 +74,8 @@ def _build_home_list(
     for cat in categories:
         tools = [t for t in registry.all() if t.category == cat and not getattr(t, "hidden", False)]
         for t in tools:
-            items.append(ListMenuItem(label=f"{cat} / {t.name}", icon=getattr(t, "icon", None)))
+            prefix = f"{_SHELL_BADGE} " if isinstance(t, ShellTool) else ""
+            items.append(ListMenuItem(label=f"{prefix}{cat} / {t.name}", icon=getattr(t, "icon", None)))
             tool_refs.append(t)
 
     def open_tool(index: int) -> None:
