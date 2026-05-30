@@ -1,0 +1,256 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import threading
+import time
+import pytest
+from PIL import Image
+from flint.display.config import ScaledDraw
+from flint.core.context import FlintContext
+from flint.core.registry import Registry
+from flint.hal.factory import get_hal
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+@pytest.fixture
+def tool():
+    from tools.wifi.karma import KarmaTool
+    return KarmaTool()
+
+
+# ---------------------------------------------------------------------------
+# Registry / contract
+# ---------------------------------------------------------------------------
+
+def test_tool_registered():
+    reg = Registry()
+    reg.discover("tools")
+    t = reg.get("karma")
+    assert t is not None
+    assert t.name
+    assert t.category
+
+
+def test_init_returns_under_16ms(tool, ctx):
+    start = time.perf_counter()
+    tool.init(ctx)
+    elapsed = time.perf_counter() - start
+    tool.deinit(ctx)
+    assert elapsed < 0.016, f"init took {elapsed*1000:.1f}ms, must be < 16ms"
+
+
+def test_deinit_idempotent(tool, ctx):
+    tool.init(ctx)
+    tool.deinit(ctx)
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Render — must never raise in any state
+# ---------------------------------------------------------------------------
+
+def test_render_config_screen_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_probes_screen_empty_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._active = "PROBES"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_probes_screen_with_data_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._active = "PROBES"
+    tool._probes["HomeNetwork"] = 5
+    tool._probes["CoffeeShop"] = 2
+    tool._probes["iPhone_XYZ"] = 1
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_attack_screen_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._active = "ATTACK"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_attack_screen_with_credentials_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._active = "ATTACK"
+    tool._credentials.append({"ip": "10.0.0.1", "fields": {"email": "a@b.com", "password": "secret"}})
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_creds_tab_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._active = "ATTACK"
+    tool._attack_tab = 1
+    tool._credentials.append({"ip": "10.0.0.1", "fields": {"email": "a@b.com", "password": "x"}})
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# on_key — must not raise in any state
+# ---------------------------------------------------------------------------
+
+def test_on_key_back_from_config_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "BACK")
+    tool.deinit(ctx)
+
+
+def test_on_key_key1_toggles_monitoring_flag(tool, ctx):
+    import unittest.mock
+    tool.init(ctx)
+    tool._active = "PROBES"
+    assert tool._monitoring is False
+    # Patch both monitor_mode (raises in mock) and sniff_probes so the worker
+    # thread blocks long enough for us to assert the intermediate state.
+    barrier = threading.Event()
+    def _noop_monitor(iface):
+        pass
+    def _blocking_sniff(iface, cb):
+        barrier.wait(timeout=2)
+    with unittest.mock.patch.object(ctx.hal, "wifi_monitor_mode", _noop_monitor), \
+         unittest.mock.patch.object(ctx.hal, "wifi_sniff_probes", _blocking_sniff):
+        tool.on_key(ctx, "KEY1")
+        time.sleep(0.02)  # let thread reach the barrier
+        assert tool._monitoring is True
+        tool.on_key(ctx, "KEY1")
+        assert tool._monitoring is False
+    barrier.set()
+    tool.deinit(ctx)
+
+
+def test_on_key_up_down_scroll_probes(tool, ctx):
+    tool.init(ctx)
+    tool._active = "PROBES"
+    tool._probes["A"] = 3
+    tool._probes["B"] = 2
+    tool._probes["C"] = 1
+    tool.on_key(ctx, "DOWN")
+    assert tool._selected_idx == 1
+    tool.on_key(ctx, "UP")
+    assert tool._selected_idx == 0
+    tool.deinit(ctx)
+
+
+def test_on_key_up_does_not_go_below_zero(tool, ctx):
+    tool.init(ctx)
+    tool._active = "PROBES"
+    tool.on_key(ctx, "UP")
+    assert tool._selected_idx == 0
+    tool.deinit(ctx)
+
+
+def test_on_key_ok_in_attack_stops_ap(tool, ctx):
+    tool.init(ctx)
+    tool._active = "ATTACK"
+    tool._ap_running = True
+    tool.on_key(ctx, "OK")
+    assert tool._ap_running is False
+    tool.deinit(ctx)
+
+
+def test_on_key_left_right_cycles_attack_tab(tool, ctx):
+    tool.init(ctx)
+    tool._active = "ATTACK"
+    assert tool._attack_tab == 0
+    tool.on_key(ctx, "RIGHT")
+    assert tool._attack_tab == 1
+    tool.on_key(ctx, "LEFT")
+    assert tool._attack_tab == 0
+    tool.deinit(ctx)
+
+
+def test_on_key_back_from_attack_returns_to_probes(tool, ctx):
+    tool.init(ctx)
+    tool._active = "ATTACK"
+    tool.on_key(ctx, "BACK")
+    assert tool._active == "PROBES"
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Probe recording
+# ---------------------------------------------------------------------------
+
+def test_on_probe_records_ssid_count(tool, ctx):
+    tool.init(ctx)
+    tool._on_probe("aa:bb:cc:dd:ee:ff", "TestNet", -70)
+    tool._on_probe("aa:bb:cc:dd:ee:ff", "TestNet", -68)
+    assert tool._probes.get("TestNet", 0) >= 2
+    tool.deinit(ctx)
+
+
+def test_on_probe_ignores_empty_ssid(tool, ctx):
+    tool.init(ctx)
+    tool._on_probe("aa:bb:cc:dd:ee:ff", "", -70)
+    assert "" not in tool._probes
+    tool.deinit(ctx)
+
+
+def test_on_probe_ignores_broadcast(tool, ctx):
+    tool.init(ctx)
+    tool._on_probe("aa:bb:cc:dd:ee:ff", "Broadcast", -70)
+    assert "Broadcast" not in tool._probes
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Assets
+# ---------------------------------------------------------------------------
+
+def test_portal_templates_loaded_from_assets():
+    from tools.wifi.karma import _TEMPLATES, _ASSETS_DIR
+    assert _ASSETS_DIR.is_dir(), f"assets dir missing: {_ASSETS_DIR}"
+    assert len(_TEMPLATES) >= 1
+
+
+def test_portal_template_keys_match_html_files():
+    from tools.wifi.karma import _TEMPLATES, _ASSETS_DIR
+    on_disk = {p.stem for p in _ASSETS_DIR.glob("*.html")}
+    assert set(_TEMPLATES.keys()) == on_disk
+
+
+# ---------------------------------------------------------------------------
+# Credential capture
+# ---------------------------------------------------------------------------
+
+def test_capture_credential_appends_entry(tool, ctx):
+    tool.init(ctx)
+    tool._capture_credential("1.2.3.4", {"password": "hunter2"})
+    assert len(tool._credentials) == 1
+    assert tool._credentials[0]["ip"] == "1.2.3.4"
+    assert tool._credentials[0]["fields"]["password"] == "hunter2"
+    tool.deinit(ctx)
+
+
+def test_capture_credential_stores_timestamp(tool, ctx):
+    tool.init(ctx)
+    tool._capture_credential("1.2.3.4", {"email": "x@y.com"})
+    assert "timestamp" in tool._credentials[0]
+    tool.deinit(ctx)
