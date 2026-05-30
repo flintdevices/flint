@@ -161,6 +161,7 @@ class RealWifiHAL:
             filter="type mgt subtype probe-req",
             stop_filter=lambda _: not self._sniff_running,
             store=0,
+        )
 
     def rssi_poll(self, bssid: str) -> int | None:
         code, out = self._exec(["iw", "dev"])
