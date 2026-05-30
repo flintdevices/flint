@@ -53,9 +53,10 @@ def test_navigate_into_category_and_back(shell):
 
 def test_navigate_into_tool_and_back(shell):
     shell.on_key("OK")   # enter first category
-    shell.on_key("OK")   # open first tool
-    shell.on_key("BACK") # back to category
-    shell.on_key("BACK") # back to home
+    shell.on_key("OK")   # enter first item (direct tool or Shell Tools submenu)
+    shell.on_key("BACK") # back one level
+    shell.on_key("BACK") # back one level
+    shell.on_key("BACK") # back to home (no-op if already there)
     img = shell.render()
     assert img.size == (320, 170)
 
@@ -74,23 +75,27 @@ def test_category_icons_known_categories_present():
         assert len(CATEGORY_ICONS[cat]) == 1, f"Icon for {cat} should be a single char"
 
 
-def test_shell_tool_label_has_badge():
-    from flint.shell.shell import _tool_label, _SHELL_BADGE
+def test_shell_tool_list_label_includes_submenu_path():
+    from flint.shell.shell import _list_label
     from flint.shell.shell_tool import ShellTool
 
-    class _FakeTool(ShellTool):
+    class _FakeShellTool(ShellTool):
         id = "fake"
         name = "Fake"
-        category = "Net"
+        category = "Network"
 
-    assert _tool_label(_FakeTool(), "Fake").startswith(_SHELL_BADGE)
+    label = _list_label(_FakeShellTool(), "Network", "Fake")
+    assert "Shell Tools" in label
+    assert label == "Network / Shell Tools / Fake"
 
 
-def test_non_shell_tool_label_has_no_badge():
-    from flint.shell.shell import _tool_label, _SHELL_BADGE
+def test_regular_tool_list_label_has_no_submenu_path():
+    from flint.shell.shell import _list_label
 
     class _FakeTool:
         id = "fake"
         name = "Fake"
 
-    assert not _tool_label(_FakeTool(), "Fake").startswith(_SHELL_BADGE)
+    label = _list_label(_FakeTool(), "System", "Fake")
+    assert "Shell Tools" not in label
+    assert label == "System / Fake"

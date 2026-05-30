@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from flint.core.registry import Registry
     from PIL import Image
 
-_SHELL_BADGE = ">_"
+_SHELL_SUBMENU_ICON = ""  # fa-terminal
 
 
 def _category_icon(cat: str) -> str | None:
@@ -28,10 +28,10 @@ def _tool_icon(tool_icon: str | None, cat: str) -> str | None:
     return CATEGORY_ICONS.get(cat)
 
 
-def _tool_label(tool: object, name: str) -> str:
+def _list_label(tool: object, cat: str, name: str) -> str:
     if isinstance(tool, ShellTool):
-        return f"{_SHELL_BADGE} {name}"
-    return name
+        return f"{cat} / Shell Tools / {name}"
+    return f"{cat} / {name}"
 
 
 def _build_home_carousel(
@@ -43,20 +43,36 @@ def _build_home_carousel(
 
     def open_category(cat_index: int) -> None:
         cat = categories[cat_index]
-        tools = [t for t in registry.all() if t.category == cat and not getattr(t, "hidden", False)]
+        all_tools = [t for t in registry.all() if t.category == cat and not getattr(t, "hidden", False)]
+        shell_tools = [t for t in all_tools if isinstance(t, ShellTool)]
+        regular_tools = [t for t in all_tools if not isinstance(t, ShellTool)]
 
-        def open_tool(tool_index: int) -> None:
-            tool = tools[tool_index]
-            stack.push(ToolScreen(tool, ctx))
-
-        items = [
-            CarouselItem(
-                label=_tool_label(t, t.name),
-                icon=_tool_icon(getattr(t, "icon", None), cat),
-            )
-            for t in tools
+        items: list[CarouselItem] = [
+            CarouselItem(label=t.name, icon=_tool_icon(getattr(t, "icon", None), cat))
+            for t in regular_tools
         ]
-        stack.push(CarouselScreen(items=items, on_select=open_tool, module_name=cat))
+        # None sentinel marks the Shell Tools submenu slot
+        selectors: list = list(regular_tools)
+
+        if shell_tools:
+            items.append(CarouselItem(label="Shell Tools", icon=_SHELL_SUBMENU_ICON))
+            selectors.append(None)
+
+        def open_item(idx: int) -> None:
+            if selectors[idx] is None:
+                sub_items = [
+                    CarouselItem(label=t.name, icon=_tool_icon(getattr(t, "icon", None), cat))
+                    for t in shell_tools
+                ]
+
+                def open_shell_tool(st_idx: int) -> None:
+                    stack.push(ToolScreen(shell_tools[st_idx], ctx))
+
+                stack.push(CarouselScreen(items=sub_items, on_select=open_shell_tool, module_name="Shell Tools"))
+            else:
+                stack.push(ToolScreen(selectors[idx], ctx))
+
+        stack.push(CarouselScreen(items=items, on_select=open_item, module_name=cat))
 
     items = [CarouselItem(label=cat, icon=_category_icon(cat)) for cat in categories]
     return CarouselScreen(items=items, on_select=open_category, module_name="Home")
@@ -72,10 +88,16 @@ def _build_home_list(
     tool_refs: list = []
 
     for cat in categories:
-        tools = [t for t in registry.all() if t.category == cat and not getattr(t, "hidden", False)]
-        for t in tools:
-            prefix = f"{_SHELL_BADGE} " if isinstance(t, ShellTool) else ""
-            items.append(ListMenuItem(label=f"{prefix}{cat} / {t.name}", icon=getattr(t, "icon", None)))
+        all_tools = [t for t in registry.all() if t.category == cat and not getattr(t, "hidden", False)]
+        regular_tools = [t for t in all_tools if not isinstance(t, ShellTool)]
+        shell_tools = [t for t in all_tools if isinstance(t, ShellTool)]
+
+        for t in regular_tools:
+            items.append(ListMenuItem(label=_list_label(t, cat, t.name), icon=getattr(t, "icon", None)))
+            tool_refs.append(t)
+
+        for t in shell_tools:
+            items.append(ListMenuItem(label=_list_label(t, cat, t.name), icon=getattr(t, "icon", None)))
             tool_refs.append(t)
 
     def open_tool(index: int) -> None:
