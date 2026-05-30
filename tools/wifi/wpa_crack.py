@@ -1,0 +1,596 @@
+import re
+import signal
+import threading
+from pathlib import Path
+from typing import Any
+
+from PIL import Image
+
+from flint.core.tool import flint_tool
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import (
+    VOID, BG_SECONDARY, STONE_700,
+    TEXT_PRIMARY, TEXT_MUTED,
+    CYAN_500, SUCCESS, WARNING, ERROR, INFO,
+    TEXT_SIZE,
+)
+from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.widgets.scrollable_table import ScrollableTable
+
+_HEADER_H = 18
+_PAD_X = 4
+_PAD_Y = 2
+
+_LOOT_DIR = Path("/root/loot/CrackedWPA")
+_HANDSHAKE_DIRS: list[Path] = [
+    Path("/root/loot/Handshakes"),
+    Path("/root/loot/Pwnagotchi/handshakes"),
+]
+
+# aircrack-ng output patterns
+_RE_PROGRESS = re.compile(
+    r"\[\d+:\d+:\d+\]\s+([\d,]+)(?:/[\d,]+)?\s+keys?\s+tested\s+\(([^\)]+)\)"
+)
+_RE_KEY_FOUND = re.compile(r"KEY FOUND!\s*\[\s*(.+?)\s*\]")
+_RE_ANSI = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
+_RE_NET = re.compile(
+    r"^\s*\d+\s+([0-9A-Fa-f:]{17})\s+(.+?)\s+(WPA|WEP|OPN)\s+\((\d+)\s+handshake"
+)
+
+
+def _fmt_elapsed(secs: int) -> str:
+    m, s = divmod(secs, 60)
+    return f"{m:02d}:{s:02d}"
+
+
+def _fmt_keys(count: int) -> str:
+    if count >= 1_000_000:
+        return f"{count / 1_000_000:.1f}M"
+    if count >= 1_000:
+        return f"{count / 1_000:.1f}K"
+    return str(count)
+
+
+@flint_tool
+class WpaCrack:
+    id = "wpa_crack"
+    name = "WPA Crack"
+    category = "WiFi"
+    icon = ""  # fa-key
+
+    def __init__(self) -> None:
+        self._phase = "files"  # files | network_select | wordlist | cracking | results
+        self._ctx: Any = None
+
+        # file list state
+        self._targets: list[dict] = []  # [{path, name, size_kb}]
+        self._wordlists: list[Path] = []
+        self._selected_idx = 0
+        self._scroll_offset = 0
+
+        # selected target + crack config
+        self._target_path: str | None = None
+        self._bssid: str | None = None
+        self._wordlist_path: str | None = None
+        self._networks: list[dict] = []  # [{bssid, essid, hs_count}]
+
+        # cracking live state (written by worker thread, read by render)
+        self._lock = threading.Lock()
+        self._running = False
+        self._crack_proc: Any = None
+        self._keys_tested = 0
+        self._speed = ""
+        self._elapsed = 0
+        self._found_key = ""
+        self._status = ""
+        self._error: str | None = None
+
+        self._file_table: ScrollableTable | None = None
+        self._wl_table: ScrollableTable | None = None
+        self._net_table: ScrollableTable | None = None
+
+    # ------------------------------------------------------------------
+    # Tool contract
+    # ------------------------------------------------------------------
+
+    def init(self, ctx: Any) -> None:
+        self._ctx = ctx
+        self._phase = "files"
+        self._selected_idx = 0
+        self._scroll_offset = 0
+        self._running = False
+        self._error = None
+        self._found_key = ""
+        self._status = "Scanning..."
+        self._crack_proc = None
+        self._targets = self._scan_targets()
+        self._wordlists = self._find_wordlists()
+        self._file_table = self._build_file_table()
+        self._status = f"{len(self._targets)} target(s) found" if self._targets else "No .cap files found"
+
+    def deinit(self, ctx: Any) -> None:
+        self._running = False
+        self._kill_proc()
+
+    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+        draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
+        if self._phase == "files":
+            self._render_files(draw, img)
+        elif self._phase == "network_select":
+            self._render_network_select(draw, img)
+        elif self._phase == "wordlist":
+            self._render_wordlist(draw, img)
+        elif self._phase == "cracking":
+            self._render_cracking(draw, img)
+        else:  # results
+            self._render_results(draw, img)
+
+    def on_key(self, ctx: Any, key: str) -> None:
+        if self._phase == "files":
+            self._on_key_files(ctx, key)
+        elif self._phase == "network_select":
+            self._on_key_network_select(ctx, key)
+        elif self._phase == "wordlist":
+            self._on_key_wordlist(ctx, key)
+        elif self._phase == "cracking":
+            self._on_key_cracking(ctx, key)
+        else:  # results
+            self._on_key_results(ctx, key)
+
+    # ------------------------------------------------------------------
+    # Public parse helpers (tested directly)
+    # ------------------------------------------------------------------
+
+    def _build_crack_argv(self, cap: str, wordlist: str, bssid: str | None) -> list[str]:
+        argv = ["aircrack-ng", "-w", wordlist]
+        if bssid:
+            argv += ["-b", bssid]
+        argv.append(cap)
+        return argv
+
+    def _parse_progress(self, line: str) -> tuple[int, str]:
+        m = _RE_PROGRESS.search(line)
+        if not m:
+            return 0, ""
+        keys = int(m.group(1).replace(",", ""))
+        speed = m.group(2).strip()
+        return keys, speed
+
+    def _parse_key_found(self, line: str) -> str | None:
+        m = _RE_KEY_FOUND.search(line)
+        return m.group(1) if m else None
+
+    # ------------------------------------------------------------------
+    # Discovery
+    # ------------------------------------------------------------------
+
+    def _scan_targets(self) -> list[dict]:
+        found = []
+        seen: set[str] = set()
+        for hs_dir in _HANDSHAKE_DIRS:
+            try:
+                is_dir = hs_dir.is_dir()
+            except PermissionError:
+                continue
+            if not is_dir:
+                continue
+            for fpath in sorted(hs_dir.iterdir()):
+                if not fpath.is_file():
+                    continue
+                if fpath.suffix.lower() not in (".cap", ".pcap"):
+                    continue
+                if str(fpath) in seen:
+                    continue
+                try:
+                    size = fpath.stat().st_size
+                except Exception:
+                    size = 0
+                if size <= 24:
+                    continue
+                seen.add(str(fpath))
+                found.append({
+                    "path": str(fpath),
+                    "name": fpath.name,
+                    "size_kb": size // 1024,
+                })
+        return found
+
+    def _find_wordlists(self) -> list[Path]:
+        candidates = [
+            Path("/usr/share/wordlists/rockyou.txt"),
+            Path("/usr/share/wordlists/rockyou.txt.gz"),
+            Path("/usr/share/john/password.lst"),
+            Path("/root/loot/wordlists"),
+        ]
+        found = []
+        for p in candidates:
+            try:
+                if p.is_dir():
+                    found.extend(sorted(p.glob("*.txt")) + sorted(p.glob("*.lst")))
+                elif p.is_file():
+                    found.append(p)
+            except (PermissionError, OSError):
+                continue
+        return found
+
+    def _list_networks(self, cap: str) -> list[dict]:
+        try:
+            rc, out = self._ctx.hal.sys_exec(["aircrack-ng", cap])
+            clean = _RE_ANSI.sub("", out)
+            nets = []
+            for line in clean.splitlines():
+                m = _RE_NET.match(line)
+                if m and int(m.group(4)) > 0:
+                    nets.append({
+                        "bssid": m.group(1),
+                        "essid": m.group(2).strip(),
+                        "enc": m.group(3),
+                        "hs_count": int(m.group(4)),
+                    })
+            return nets
+        except Exception:
+            return []
+
+    # ------------------------------------------------------------------
+    # Table builders
+    # ------------------------------------------------------------------
+
+    def _build_file_table(self) -> ScrollableTable:
+        tbl = ScrollableTable(
+            columns=["File", "KB"],
+            col_widths=[280, 36],
+        )
+        tbl.rows = [[t["name"][:34], str(t["size_kb"])] for t in self._targets]
+        return tbl
+
+    def _build_wordlist_table(self) -> ScrollableTable:
+        tbl = ScrollableTable(
+            columns=["Wordlist", "KB"],
+            col_widths=[280, 36],
+        )
+        tbl.rows = []
+        for p in self._wordlists:
+            try:
+                kb = str(p.stat().st_size // 1024)
+            except Exception:
+                kb = "?"
+            tbl.rows.append([p.name[:34], kb])
+        return tbl
+
+    def _build_net_table(self) -> ScrollableTable:
+        tbl = ScrollableTable(
+            columns=["ESSID", "BSSID", "HS"],
+            col_widths=[100, 162, 34],
+        )
+        tbl.rows = [
+            [n["essid"][:13], n["bssid"], str(n["hs_count"])]
+            for n in self._networks
+        ]
+        return tbl
+
+    # ------------------------------------------------------------------
+    # Key handlers
+    # ------------------------------------------------------------------
+
+    def _on_key_files(self, ctx: Any, key: str) -> None:
+        if key == "BACK":
+            return
+        if not self._targets:
+            return
+        if key == "UP":
+            self._selected_idx = max(0, self._selected_idx - 1)
+            if self._file_table:
+                self._file_table.on_key("UP")
+        elif key == "DOWN":
+            self._selected_idx = min(len(self._targets) - 1, self._selected_idx + 1)
+            if self._file_table:
+                self._file_table.on_key("DOWN")
+        elif key == "OK":
+            t = self._targets[self._selected_idx]
+            self._target_path = t["path"]
+            self._status = "Analyzing..."
+            self._networks = self._list_networks(t["path"])
+            if not self._networks:
+                self._status = "No valid handshake in file"
+                return
+            if len(self._networks) == 1:
+                self._bssid = self._networks[0]["bssid"]
+                self._phase = "wordlist"
+                self._selected_idx = 0
+                self._wl_table = self._build_wordlist_table()
+            else:
+                self._phase = "network_select"
+                self._selected_idx = 0
+                self._net_table = self._build_net_table()
+
+    def _on_key_network_select(self, ctx: Any, key: str) -> None:
+        if key == "BACK":
+            self._phase = "files"
+            self._selected_idx = 0
+            return
+        if key == "UP":
+            self._selected_idx = max(0, self._selected_idx - 1)
+            if self._net_table:
+                self._net_table.on_key("UP")
+        elif key == "DOWN":
+            self._selected_idx = min(len(self._networks) - 1, self._selected_idx + 1)
+            if self._net_table:
+                self._net_table.on_key("DOWN")
+        elif key == "OK" and self._networks:
+            self._bssid = self._networks[self._selected_idx]["bssid"]
+            self._phase = "wordlist"
+            self._selected_idx = 0
+            self._wl_table = self._build_wordlist_table()
+
+    def _on_key_wordlist(self, ctx: Any, key: str) -> None:
+        if key == "BACK":
+            self._phase = "files"
+            self._selected_idx = 0
+            return
+        if key == "UP":
+            self._selected_idx = max(0, self._selected_idx - 1)
+            if self._wl_table:
+                self._wl_table.on_key("UP")
+        elif key == "DOWN":
+            self._selected_idx = min(len(self._wordlists) - 1, self._selected_idx + 1)
+            if self._wl_table:
+                self._wl_table.on_key("DOWN")
+        elif key == "OK" and self._wordlists:
+            self._wordlist_path = str(self._wordlists[self._selected_idx])
+            self._start_crack()
+
+    def _on_key_cracking(self, ctx: Any, key: str) -> None:
+        if key in ("KEY1", "BACK"):
+            self._running = False
+            self._kill_proc()
+            with self._lock:
+                self._status = "Stopped"
+            self._phase = "results"
+
+    def _on_key_results(self, ctx: Any, key: str) -> None:
+        if key in ("OK", "BACK"):
+            self._phase = "files"
+            self._selected_idx = 0
+            self._targets = self._scan_targets()
+            self._file_table = self._build_file_table()
+            self._status = f"{len(self._targets)} target(s) found"
+
+    # ------------------------------------------------------------------
+    # Cracking
+    # ------------------------------------------------------------------
+
+    def _start_crack(self) -> None:
+        self._phase = "cracking"
+        self._running = True
+        self._error = None
+        self._found_key = ""
+        self._keys_tested = 0
+        self._speed = ""
+        self._elapsed = 0
+        self._status = "Starting aircrack-ng..."
+        threading.Thread(target=self._crack_worker, daemon=True).start()
+
+    def _crack_worker(self) -> None:
+        import subprocess
+        import time
+
+        if not self._target_path or not self._wordlist_path:
+            with self._lock:
+                self._status = "Missing target or wordlist"
+                self._running = False
+                self._phase = "results"
+            return
+
+        argv = self._build_crack_argv(self._target_path, self._wordlist_path, self._bssid)
+        start = time.monotonic()
+
+        try:
+            proc = subprocess.Popen(
+                argv,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+            )
+            self._crack_proc = proc
+
+            while self._running:
+                assert proc.stdout is not None
+                line = proc.stdout.readline()
+                if not line and proc.poll() is not None:
+                    break
+                if not line:
+                    continue
+                line = line.rstrip()
+                with self._lock:
+                    self._elapsed = int(time.monotonic() - start)
+
+                key = self._parse_key_found(line)
+                if key:
+                    with self._lock:
+                        self._found_key = key
+                        self._status = "KEY FOUND!"
+                    break
+
+                keys, speed = self._parse_progress(line)
+                if keys:
+                    with self._lock:
+                        self._keys_tested = keys
+                        self._speed = speed
+                        self._status = "Cracking..."
+
+            proc.wait(timeout=5)
+        except Exception as exc:
+            with self._lock:
+                self._error = str(exc)[:40]
+        finally:
+            self._crack_proc = None
+            self._running = False
+            with self._lock:
+                self._elapsed = int(time.monotonic() - start)
+                if self._phase == "cracking":
+                    self._phase = "results"
+                    if not self._found_key and not self._error:
+                        self._status = "Not found"
+
+    def _kill_proc(self) -> None:
+        proc = self._crack_proc
+        if proc is None:
+            return
+        try:
+            proc.send_signal(signal.SIGTERM)
+            proc.wait(timeout=3)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+        self._crack_proc = None
+
+    # ------------------------------------------------------------------
+    # Rendering helpers
+    # ------------------------------------------------------------------
+
+    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str) -> None:
+        font = _default_font(TEXT_SIZE["xs"])
+        draw.rectangle([(0, 0), (img.width, _HEADER_H)], fill=BG_SECONDARY)
+        draw.text((_PAD_X, 3), title, fill=CYAN_500, font=font)
+        draw.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=STONE_700)
+
+    def _content_rect(self, img: Image.Image) -> tuple[int, int, int, int]:
+        x = _PAD_X
+        y = _HEADER_H + _PAD_Y
+        w = img.width - _PAD_X * 2
+        h = img.height - _HEADER_H - _PAD_Y - HINT_H - _PAD_Y
+        return x, y, w, h
+
+    def _render_files(self, draw: ScaledDraw, img: Image.Image) -> None:
+        self._render_header(draw, img, "WPA CRACK")
+        font = _default_font(TEXT_SIZE["xs"])
+        x, y, w, h = self._content_rect(img)
+
+        if not self._targets:
+            draw.text((_PAD_X, y + 4), self._status, fill=TEXT_MUTED, font=font)
+            render_key_hints(draw, img, [("BACK", "Exit")])
+            return
+
+        draw.text((_PAD_X, y), self._status, fill=TEXT_MUTED, font=font)
+        y += 12
+
+        if self._file_table:
+            self._file_table.render(draw, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
+
+        render_key_hints(draw, img, [("OK", "Select"), ("↑↓", "Move"), ("BACK", "Exit")])
+
+    def _render_network_select(self, draw: ScaledDraw, img: Image.Image) -> None:
+        self._render_header(draw, img, "SELECT NETWORK")
+        font = _default_font(TEXT_SIZE["xs"])
+        x, y, w, h = self._content_rect(img)
+        draw.text((_PAD_X, y), f"{len(self._networks)} networks found", fill=TEXT_MUTED, font=font)
+        y += 12
+
+        if self._net_table:
+            self._net_table.render(draw, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
+
+        render_key_hints(draw, img, [("OK", "Select"), ("↑↓", "Move"), ("BACK", "Back")])
+
+    def _render_wordlist(self, draw: ScaledDraw, img: Image.Image) -> None:
+        self._render_header(draw, img, "WORDLIST")
+        font = _default_font(TEXT_SIZE["xs"])
+        x, y, w, h = self._content_rect(img)
+
+        if self._target_path:
+            name = Path(self._target_path).name[:36]
+            draw.text((_PAD_X, y), name, fill=WARNING, font=font)
+            y += 12
+
+        if not self._wordlists:
+            draw.text((_PAD_X, y), "No wordlists found", fill=ERROR, font=font)
+            render_key_hints(draw, img, [("BACK", "Back")])
+            return
+
+        if self._wl_table:
+            self._wl_table.render(draw, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
+
+        render_key_hints(draw, img, [("OK", "Start"), ("↑↓", "Move"), ("BACK", "Back")])
+
+    def _render_cracking(self, draw: ScaledDraw, img: Image.Image) -> None:
+        self._render_header(draw, img, "WPA CRACK")
+        font = _default_font(TEXT_SIZE["xs"])
+        y = _HEADER_H + _PAD_Y + 4
+
+        with self._lock:
+            status = self._status
+            tested = self._keys_tested
+            speed = self._speed
+            elapsed = self._elapsed
+            err = self._error
+
+        if err:
+            draw.text((_PAD_X, y), f"ERR: {err}", fill=ERROR, font=font)
+            render_key_hints(draw, img, [("BACK", "Back")])
+            return
+
+        draw.text((_PAD_X, y), f"● {status}", fill=INFO, font=font)
+        y += 14
+        draw.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
+        y += 4
+
+        draw.text((_PAD_X, y), f"Time:  {_fmt_elapsed(elapsed)}", fill=TEXT_PRIMARY, font=font)
+        y += 12
+        draw.text((_PAD_X, y), f"Keys:  {_fmt_keys(tested)}", fill=TEXT_MUTED, font=font)
+        y += 12
+        if speed:
+            draw.text((_PAD_X, y), f"Speed: {speed[:20]}", fill=TEXT_MUTED, font=font)
+            y += 12
+
+        render_key_hints(draw, img, [("KEY1", "Stop"), ("BACK", "Stop")])
+
+    def _render_results(self, draw: ScaledDraw, img: Image.Image) -> None:
+        self._render_header(draw, img, "WPA CRACK")
+        font = _default_font(TEXT_SIZE["xs"])
+        y = _HEADER_H + _PAD_Y + 4
+
+        with self._lock:
+            found = self._found_key
+            status = self._status
+            tested = self._keys_tested
+            elapsed = self._elapsed
+
+        if found:
+            draw.text((_PAD_X, y), "KEY FOUND!", fill=SUCCESS, font=font)
+            y += 14
+            draw.text((_PAD_X, y), found[:40], fill=SUCCESS, font=font)
+            y += 14
+        else:
+            draw.text((_PAD_X, y), status, fill=WARNING, font=font)
+            y += 14
+
+        draw.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
+        y += 4
+        draw.text((_PAD_X, y), f"Keys: {_fmt_keys(tested)}  Time: {_fmt_elapsed(elapsed)}", fill=TEXT_MUTED, font=font)
+
+        if found:
+            self._save_loot()
+
+        render_key_hints(draw, img, [("OK", "Back"), ("BACK", "Back")])
+
+    # ------------------------------------------------------------------
+    # Loot export
+    # ------------------------------------------------------------------
+
+    def _save_loot(self) -> None:
+        if not self._found_key or not self._target_path:
+            return
+        try:
+            _LOOT_DIR.mkdir(parents=True, exist_ok=True)
+            from datetime import datetime
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            out = _LOOT_DIR / f"cracked_{ts}.txt"
+            out.write_text(
+                f"Target: {self._target_path}\n"
+                f"Key: {self._found_key}\n"
+                f"Date: {datetime.now().isoformat()}\n"
+            )
+        except Exception:
+            pass
