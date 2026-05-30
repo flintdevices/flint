@@ -1,0 +1,10 @@
+[
+  {"oui": "00:13:37", "vendor": "Hak5 WiFi Pineapple", "flags": "always"},
+  {"oui": "00:C0:CA", "vendor": "Alfa Networks", "flags": "open"},
+  {"oui": "00:1A:EF", "vendor": "Atheros (pentest dongle)", "flags": "open"},
+  {"oui": "00:03:7F", "vendor": "Atheros Comms", "flags": "open"},
+  {"oui": "00:18:E7", "vendor": "Alfa Networks USB", "flags": "always"},
+  {"oui": "1C:7E:E5", "vendor": "Alfa Networks", "flags": "open"},
+  {"oui": "00:0F:BB", "vendor": "Amped Wireless", "flags": "open"},
+  {"oui": "E8:DE:27", "vendor": "TP-Link (common clone AP)", "flags": "open"}
+]

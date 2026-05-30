@@ -1,0 +1,221 @@
+import json
+import threading
+from pathlib import Path
+from typing import Any
+
+from PIL import Image
+
+from flint.core.tool import flint_tool
+from flint.display.config import ScaledDraw
+from flint.display.theme import (
+    VOID, BG_SECONDARY, STONE_700,
+    TEXT_SECONDARY, TEXT_MUTED,
+    CYAN_500, WARNING, ERROR,
+    load_font,
+)
+from flint.ui.key_hints import render_key_hints
+from flint.ui.widgets import ScrollableTable
+
+_ASSETS = Path(__file__).parent / "assets"
+
+_HEADER_H = 18
+_PAD_X = 4
+_PAD_Y = 2
+_ROW_H = 14
+
+_COL_HEADERS = ["TYPE", "SSID", "BSSID", "CH"]
+_COL_WIDTHS  = [72,     90,     104,     24]
+
+# Pre-load OUI table: {normalized_oui_str: {"vendor": str, "flags": str}}
+def _load_oui_table() -> dict[str, dict]:
+    try:
+        entries = json.loads((_ASSETS / "suspicious_ouis.json").read_text())
+        return {e["oui"].upper().replace("-", ":"): e for e in entries}
+    except Exception:
+        return {}
+
+_OUI_TABLE: dict[str, dict] = _load_oui_table()
+
+
+def _bssid_oui(bssid: str) -> str:
+    """Return the OUI portion of a BSSID in 00:11:22 form."""
+    parts = bssid.upper().replace("-", ":").split(":")
+    return ":".join(parts[:3]) if len(parts) >= 3 else ""
+
+
+@flint_tool
+class EvilTwinDetect:
+    id = "evil_twin_detect"
+    name = "EVIL TWIN DETECT"
+    category = "WiFi"
+    icon = ""  # fa-triangle-exclamation
+
+    def __init__(self) -> None:
+        self._running = False
+        self._error: str | None = None
+        self._threats: list[dict] = []
+        # ssid -> set of bssids seen
+        self._seen_ssids: dict[str, set[str]] = {}
+        self._stop_event = threading.Event()
+        self._table: ScrollableTable | None = None
+        self._ctx: Any = None
+
+    def init(self, ctx: Any) -> None:
+        self._ctx = ctx
+        self._running = True
+        self._error = None
+        self._threats = []
+        self._seen_ssids = {}
+        self._table = None
+        self._stop_event = threading.Event()
+        ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
+        self._iface = ifaces[0]
+        threading.Thread(target=self._worker, daemon=True).start()
+
+    def deinit(self, ctx: Any) -> None:
+        self._stop_event.set()
+        self._running = False
+
+    def _worker(self) -> None:
+        try:
+            self._ctx.hal.wifi_monitor_mode(self._iface)
+            self._ctx.hal.wifi_sniff_beacons(
+                self._iface,
+                self._process_beacon,
+                self._stop_event.is_set,
+            )
+        except Exception as e:
+            self._error = str(e)
+        finally:
+            try:
+                self._ctx.hal.wifi_disable_monitor_mode(self._iface)
+            except Exception:
+                pass
+            self._running = False
+
+    def _process_beacon(self, beacon: dict) -> None:
+        ssid = beacon.get("ssid") or "[hidden]"
+        bssid = (beacon.get("bssid") or "").upper()
+        channel = beacon.get("channel", 0)
+        rssi = beacon.get("rssi", -99)
+
+        # Evil Twin: same SSID seen from a different BSSID
+        if ssid != "[hidden]":
+            known = self._seen_ssids.setdefault(ssid, set())
+            if known and bssid not in known:
+                # Only add a threat entry once per new BSSID for this SSID
+                already = any(
+                    t["type"] == "EVIL_TWIN" and t["ssid"] == ssid and t["bssid"] == bssid
+                    for t in self._threats
+                )
+                if not already:
+                    self._threats.append({
+                        "type": "EVIL_TWIN",
+                        "ssid": ssid,
+                        "bssid": bssid,
+                        "channel": channel,
+                        "rssi": rssi,
+                    })
+                    self._table = None  # invalidate cached table
+            known.add(bssid)
+
+        # Pineapple / suspicious device: OUI match
+        oui = _bssid_oui(bssid)
+        if oui in _OUI_TABLE:
+            entry = _OUI_TABLE[oui]
+            flags = entry.get("flags", "always")
+            already = any(
+                t["type"] == "PINEAPPLE" and t["bssid"] == bssid
+                for t in self._threats
+            )
+            if not already and flags == "always":
+                self._threats.append({
+                    "type": "PINEAPPLE",
+                    "ssid": ssid,
+                    "bssid": bssid,
+                    "channel": channel,
+                    "rssi": rssi,
+                })
+                self._table = None
+
+    def _build_table(self) -> ScrollableTable:
+        rows = [
+            [t["type"], t["ssid"][:12], t["bssid"][:17], str(t["channel"])]
+            for t in self._threats
+        ]
+        return ScrollableTable(
+            columns=_COL_HEADERS,
+            col_widths=_COL_WIDTHS,
+            rows=rows,
+        )
+
+    def on_key(self, ctx: Any, key: str) -> None:
+        if key == "OK":
+            if not self._running:
+                self._running = True
+                self._error = None
+                self._threats = []
+                self._seen_ssids = {}
+                self._table = None
+                self._stop_event = threading.Event()
+                ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
+                self._iface = ifaces[0]
+                threading.Thread(target=self._worker, daemon=True).start()
+            else:
+                self._stop_event.set()
+        elif key in ("UP", "DOWN"):
+            if self._table:
+                self._table.on_key(key)
+
+    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+        w, h = img.width, img.height
+        font_sm = load_font("sm")
+        font_xs = load_font("xs")
+
+        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+
+        # Header
+        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        draw.text((_PAD_X, 3), "EVIL TWIN DETECT", font=font_sm, fill=CYAN_500)
+
+        # Status indicator
+        count = len(self._threats)
+        if self._running:
+            status = "SCANNING..."
+            status_color = TEXT_SECONDARY
+        elif self._error:
+            status = f"ERR: {self._error[:18]}"
+            status_color = ERROR
+        elif count:
+            status = f"{count} THREAT{'S' if count != 1 else ''}"
+            status_color = WARNING
+        else:
+            status = "CLEAN"
+            status_color = TEXT_MUTED
+
+        draw.text((w - 80, 3), status, font=font_xs, fill=status_color)
+        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+
+        content_top = _HEADER_H + _PAD_Y
+
+        if not self._threats:
+            msg = "Scanning for threats..." if self._running else "No threats detected"
+            draw.text((_PAD_X, content_top + 20), msg, font=font_sm, fill=TEXT_MUTED)
+        else:
+            # Build or reuse table; rebuild when threats list changes
+            if self._table is None:
+                self._table = self._build_table()
+            else:
+                self._table.rows = [
+                    [t["type"], t["ssid"][:12], t["bssid"][:17], str(t["channel"])]
+                    for t in self._threats
+                ]
+
+            table_rect = (_PAD_X, content_top, w - _PAD_X, h - _ROW_H - _PAD_Y)
+            self._table.render(draw, img, table_rect)
+
+        if self._running:
+            hints = [("OK", "Stop"), ("BACK", "Exit")]
+        else:
+            hints = [("OK", "Rescan"), ("↑↓", "Scroll"), ("BACK", "Exit")]
+        render_key_hints(draw, img, hints=hints)
