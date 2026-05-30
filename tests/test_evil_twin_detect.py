@@ -1,0 +1,132 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import time
+import pytest
+from PIL import Image
+from flint.display.config import ScaledDraw
+from flint.core.context import FlintContext
+from flint.core.registry import Registry
+from flint.hal.factory import get_hal
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+@pytest.fixture
+def tool():
+    from tools.wifi.evil_twin_detect import EvilTwinDetect
+    return EvilTwinDetect()
+
+
+def test_tool_registered():
+    reg = Registry()
+    reg.discover("tools")
+    t = reg.get("evil_twin_detect")
+    assert t is not None
+    assert t.name
+    assert t.category
+
+
+def test_init_returns_under_16ms(tool, ctx):
+    start = time.perf_counter()
+    tool.init(ctx)
+    elapsed = time.perf_counter() - start
+    tool.deinit(ctx)
+    assert elapsed < 0.016, f"init took {elapsed*1000:.1f}ms, must be < 16ms"
+
+
+def test_deinit_idempotent(tool, ctx):
+    tool.init(ctx)
+    tool.deinit(ctx)
+    tool.deinit(ctx)
+
+
+def test_render_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_on_key_ok_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    tool.deinit(ctx)
+
+
+def test_on_key_back_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "BACK")
+    tool.deinit(ctx)
+
+
+def test_on_key_scroll_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "UP")
+    tool.on_key(ctx, "DOWN")
+    tool.deinit(ctx)
+
+
+def test_render_after_worker_completes(tool, ctx):
+    """render() must not raise regardless of whether the worker errored or succeeded."""
+    tool.init(ctx)
+    time.sleep(0.15)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)  # must not raise even if _error is set
+    tool.deinit(ctx)
+
+
+def test_evil_twin_detection_logic(tool, ctx):
+    """Two beacons with same SSID but different BSSIDs must be flagged as EVIL_TWIN."""
+    tool.init(ctx)
+    tool.deinit(ctx)
+
+    # Directly feed beacons to the detection logic
+    tool._seen_ssids.clear()
+    tool._threats.clear()
+
+    b1 = {"ssid": "HomeNet", "bssid": "AA:BB:CC:DD:EE:FF", "channel": 6, "rssi": -50}
+    b2 = {"ssid": "HomeNet", "bssid": "11:22:33:44:55:66", "channel": 6, "rssi": -60}
+    tool._process_beacon(b1)
+    tool._process_beacon(b2)
+
+    evil_twin_threats = [t for t in tool._threats if t["type"] == "EVIL_TWIN"]
+    assert len(evil_twin_threats) >= 1
+    assert evil_twin_threats[0]["ssid"] == "HomeNet"
+
+
+def test_pineapple_oui_detection_logic(tool, ctx):
+    """Beacon with a known pineapple OUI must be flagged as PINEAPPLE."""
+    tool.init(ctx)
+    tool.deinit(ctx)
+
+    tool._seen_ssids.clear()
+    tool._threats.clear()
+
+    # 00:13:37 is the Hak5 WiFi Pineapple OUI (always-suspicious)
+    beacon = {"ssid": "FreeWifi", "bssid": "00:13:37:AA:BB:CC", "channel": 1, "rssi": -70}
+    tool._process_beacon(beacon)
+
+    pine_threats = [t for t in tool._threats if t["type"] == "PINEAPPLE"]
+    assert len(pine_threats) >= 1
+    assert pine_threats[0]["bssid"].upper().startswith("00:13:37")
+
+
+def test_no_false_positive_for_normal_beacon(tool, ctx):
+    """Single beacon with a normal OUI must not produce any threat."""
+    tool.init(ctx)
+    tool.deinit(ctx)
+
+    tool._seen_ssids.clear()
+    tool._threats.clear()
+
+    beacon = {"ssid": "MyRouter", "bssid": "DC:A6:32:AA:BB:CC", "channel": 11, "rssi": -55}
+    tool._process_beacon(beacon)
+
+    assert len(tool._threats) == 0
