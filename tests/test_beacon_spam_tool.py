@@ -147,13 +147,13 @@ def test_rickroll_ssid_asset_exists():
 
 def test_funny_ssid_asset_has_entries():
     path = Path("tools/wifi/assets/beacon_funny.txt")
-    lines = [l.strip() for l in path.read_text().splitlines() if l.strip()]
+    lines = [ln.strip() for ln in path.read_text().splitlines() if ln.strip()]
     assert len(lines) >= 10
 
 
 def test_rickroll_ssid_asset_has_entries():
     path = Path("tools/wifi/assets/beacon_rickroll.txt")
-    lines = [l.strip() for l in path.read_text().splitlines() if l.strip()]
+    lines = [ln.strip() for ln in path.read_text().splitlines() if ln.strip()]
     assert len(lines) >= 8
 
 

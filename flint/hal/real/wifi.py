@@ -131,7 +131,7 @@ class RealWifiHAL:
         the stop_filter lambda.
         """
         try:
-            from scapy.all import Dot11, Dot11Elt, sniff as scapy_sniff
+            from scapy.all import Dot11, Dot11Elt, sniff as scapy_sniff  # type: ignore[attr-defined]
         except ImportError as exc:
             raise FlintHWUnavailableError("scapy is not installed") from exc
 
@@ -162,18 +162,6 @@ class RealWifiHAL:
             stop_filter=lambda _: not self._sniff_running,
             store=0,
         )
-
-    def rssi_poll(self, bssid: str) -> int | None:
-        code, out = self._exec(["iw", "dev"])
-        if code != 0:
-            return None
-        code, out = self._exec(["iw", "dev", "wlan0", "scan", "ap-force"])
-        if code != 0:
-            return None
-        for ap in _parse_iw_scan(out):
-            if ap.get("bssid", "").lower() == bssid.lower():
-                return ap.get("rssi")
-        return None
 
     def sniff_beacons(
         self,
