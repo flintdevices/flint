@@ -2,7 +2,7 @@ import threading
 from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import THEME, SUCCESS, WARNING, ERROR, TEXT_MUTED
+from flint.display.theme import SUCCESS, WARNING, ERROR, TEXT_MUTED
 from flint.ui.key_hints import render_key_hints
 
 
@@ -38,8 +38,8 @@ class WifiScan:
         self._scanning = False
         self._aps = []
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
-        t = THEME
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+        t = theme
         # Content starts below header (AppShell handles header)
         y_start = t.status_bar_h + t.padding_y + 4
         font_base = _default_font(t.font_size_sm)

@@ -67,7 +67,7 @@ class AboutTool:
     def deinit(self, ctx) -> None:
         pass
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         w, h = img.width, img.height
         font_xs = load_font("xs")
         font_sm = load_font("sm")

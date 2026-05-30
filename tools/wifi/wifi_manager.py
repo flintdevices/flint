@@ -62,18 +62,17 @@ class WifiManagerTool:
     # Render
     # ------------------------------------------------------------------
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
-        from flint.display.theme import THEME
-        t = THEME
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+        t = theme
         y = t.status_bar_h + t.padding_y
 
         font_sm = _default_font(t.font_size_sm)
         font_xs = _default_font(t.font_size_xs if hasattr(t, "font_size_xs") else t.font_size_sm - 2)
 
         if self._view == "status":
-            self._render_status(draw, img, y, font_sm, font_xs)
+            self._render_status(draw, img, t, y, font_sm, font_xs)
         else:
-            self._render_networks(draw, img, y, font_sm, font_xs)
+            self._render_networks(draw, img, t, y, font_sm, font_xs)
 
         if self._error:
             draw.text(
@@ -86,9 +85,7 @@ class WifiManagerTool:
         if self._modal and self._modal.active:
             self._modal.render(draw, img)
 
-    def _render_status(self, draw, img, y, font_sm, font_xs) -> None:
-        from flint.display.theme import THEME
-        t = THEME
+    def _render_status(self, draw, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
 
         radio_label = "ON " if self._status.get("enabled") else "OFF"
@@ -110,9 +107,7 @@ class WifiManagerTool:
 
         render_key_hints(draw, img, [("OK", "Toggle"), ("▶", "Networks"), ("BACK", "Back")])
 
-    def _render_networks(self, draw, img, y, font_sm, font_xs) -> None:
-        from flint.display.theme import THEME
-        t = THEME
+    def _render_networks(self, draw, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
 
         if not self._status.get("enabled"):

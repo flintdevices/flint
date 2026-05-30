@@ -167,7 +167,7 @@ class EvilTwinDetect:
             if self._table:
                 self._table.on_key(key)
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         w, h = img.width, img.height
         font_sm = load_font("sm")
         font_xs = load_font("xs")

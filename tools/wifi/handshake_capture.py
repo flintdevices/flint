@@ -78,7 +78,7 @@ class HandshakeCapture:
                 pass
             self._airodump_proc = None
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
         if self._active == "WARN":
             self._render_warn(draw, img)

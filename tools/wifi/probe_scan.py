@@ -63,7 +63,7 @@ class ProbeScan:
     def deinit(self, ctx: Any) -> None:
         self._running = False
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         w, h = img.width, img.height
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
         self._render_header(draw, w)

@@ -4,7 +4,7 @@ import threading
 from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import THEME, SUCCESS, TEXT_MUTED
+from flint.display.theme import SUCCESS, TEXT_MUTED
 from flint.ui.key_hints import render_key_hints
 
 
@@ -70,8 +70,8 @@ class WebServerTool:
         self._loop.run_until_complete(srv.stop())
         self._running = False
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
-        t = THEME
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+        t = theme
         y_start = t.status_bar_h + t.padding_y + 4
         font_base = _default_font(t.font_size_sm)
         font_mono = _default_font(t.font_size_xs)

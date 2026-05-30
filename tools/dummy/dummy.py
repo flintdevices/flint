@@ -16,7 +16,7 @@ class DummyTool:
     def deinit(self, ctx) -> None:
         pass
 
-    def render(self, draw: ImageDraw.ImageDraw, img: Image.Image) -> None:
+    def render(self, draw: ImageDraw.ImageDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([0, 0, img.width, img.height], fill="black")
         draw.text((10, 10), "Dummy tool\nPress BACK to exit", fill="white")
 

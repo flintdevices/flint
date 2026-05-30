@@ -157,7 +157,7 @@ class EvilPortalTool:
     def deinit(self, ctx: Any) -> None:
         self._stop_portal()
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([0, 0, img.width, img.height], fill=(7, 8, 16))
         if self._active == "CONFIG":
             self._render_config(draw, img)
