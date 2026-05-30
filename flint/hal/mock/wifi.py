@@ -59,3 +59,9 @@ class MockWifiHAL:
 
     def disable_monitor_mode(self, interface: str) -> None:
         pass
+
+    def rssi_poll(self, bssid: str) -> int | None:
+        for ap in _MOCK_APS:
+            if ap["bssid"].lower() == bssid.lower():
+                return ap["rssi"] + random.randint(-5, 5)
+        return None
