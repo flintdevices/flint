@@ -31,7 +31,7 @@ class Prefs:
                 muted=TEXT_MUTED, status_bg=STONE_900,
             ),
             "light": dict(
-                bg=STONE_050, fg=STONE_900, accent=CYAN_700,
+                bg=STONE_050, fg=VOID, accent=CYAN_700,
                 muted=STONE_300, status_bg=STONE_100,
             ),
             "flipper": dict(

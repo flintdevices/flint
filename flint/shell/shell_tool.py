@@ -17,6 +17,9 @@ if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
 
+_yaml_cache: dict[str, dict] = {}
+
+
 class ShellTool:
     """Base class for tools that wrap a Linux CLI binary.
 
@@ -57,11 +60,14 @@ class ShellTool:
         return line
 
     def _load_yaml(self) -> dict:
-        path = Path(self.tool_yaml)
-        if not path.is_absolute():
-            path = Path(__file__).parent.parent.parent / self.tool_yaml
-        with open(path) as f:
-            return yaml.safe_load(f)
+        key = self.tool_yaml
+        if key not in _yaml_cache:
+            path = Path(key)
+            if not path.is_absolute():
+                path = Path(__file__).parent.parent.parent / key
+            with open(path) as f:
+                _yaml_cache[key] = yaml.safe_load(f)
+        return _yaml_cache[key]
 
     def init(self, ctx: "FlintContext") -> None:
         data = self._load_yaml()
@@ -70,19 +76,20 @@ class ShellTool:
         binary = data["binary"]
         args_order = data.get("args_order", [])
 
-        params = []
-        for key, meta in data.get("params", {}).items():
-            params.append(ParamDef(
-                key=key,
+        params = [
+            ParamDef(
+                key=k,
                 label=meta["label"],
                 type=meta["type"],
                 default=meta["default"],
                 required=meta.get("required", False),
                 min=meta.get("min"),
                 max=meta.get("max"),
-                choices=meta.get("choices", []),
+                choices=list(meta.get("choices", [])),
                 description=meta.get("description", ""),
-            ))
+            )
+            for k, meta in data.get("params", {}).items()
+        ]
 
         ifaces = ctx.hal.sys_net_interfaces()
         for p in params:

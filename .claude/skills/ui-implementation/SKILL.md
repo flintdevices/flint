@@ -187,7 +187,9 @@ _PAD_X    = 4
 _PAD_Y    = 2
 
 class MyTool:
-    def render(self, draw, img):
+    def render(self, draw, img, theme=None):
+        from flint.ui.theme import Theme
+        t = theme or Theme()     # NEVER `t = theme` — tests call render() without a theme arg
         w, h = img.width, img.height
         font_sm   = load_font("sm")
         font_base = load_font("base")
@@ -215,6 +217,8 @@ class MyTool:
 
 Run the ui-review checklist mentally before `make lint && make test`:
 
+- [ ] `render()` signature is `(self, draw, img, theme=None)` — never `(self, draw, img)`
+- [ ] Theme is resolved as `t = theme or Theme()` — never `t = theme` (tests pass `None`)
 - [ ] No hardcoded RGB tuples
 - [ ] Background uses `VOID` / `BG_PRIMARY` / `BG_SECONDARY` / `BG_ELEVATED`
 - [ ] Status colors use `SUCCESS` / `WARNING` / `ERROR` / `INFO`

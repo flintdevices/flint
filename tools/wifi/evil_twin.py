@@ -118,7 +118,7 @@ class EvilTwinTool:
         self._scroll = 0
         self._running = False
         self._error: str | None = None
-        self._status_msg = "Press KEY1 to scan"
+        self._status_msg = "Press TAB/KEY1 to scan"
         self._credentials: list[dict] = []
         self._creds_scroll = 0
         self._target: dict | None = None
@@ -141,7 +141,7 @@ class EvilTwinTool:
         self._scroll = 0
         self._running = False
         self._error = None
-        self._status_msg = "Press KEY1 to scan"
+        self._status_msg = "Press TAB/KEY1 to scan"
         self._credentials = []
         self._creds_scroll = 0
         self._target = None
@@ -150,7 +150,7 @@ class EvilTwinTool:
     def deinit(self, ctx: Any) -> None:
         self._stop_attack()
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
         if self._state == "SCAN":
             self._render_scan(draw, img)
@@ -172,7 +172,7 @@ class EvilTwinTool:
     # ------------------------------------------------------------------
 
     def _on_key_scan(self, ctx: Any, key: str) -> None:
-        if key == "KEY1":
+        if key in ("KEY1", "TAB"):
             threading.Thread(target=self._do_scan, daemon=True).start()
         elif key == "UP":
             self._scroll = max(0, self._scroll - 1)
@@ -229,7 +229,7 @@ class EvilTwinTool:
 
         if self._error:
             draw.text((_PAD_X, y), f"ERR: {self._error[:40]}", fill=ERROR, font=font)
-            render_key_hints(draw, img, [("KEY1", "Retry"), ("BACK", "Exit")])
+            render_key_hints(draw, img, [("TAB", "Retry"), ("BACK", "Exit")])
             return
 
         content_bottom = img.height - HINT_H - _PAD_Y
@@ -248,9 +248,9 @@ class EvilTwinTool:
             draw.text((_PAD_X, ry + 2), label, fill=fg, font=font)
 
         if not self._ap_list:
-            draw.text((_PAD_X, y + 8), "No APs. Press KEY1 to scan.", fill=TEXT_MUTED, font=font)
+            draw.text((_PAD_X, y + 8), "No APs. Press TAB/KEY1 to scan.", fill=TEXT_MUTED, font=font)
 
-        render_key_hints(draw, img, [("OK", "Select"), ("↑↓", "Move"), ("KEY1", "Scan"), ("BACK", "Exit")])
+        render_key_hints(draw, img, [("OK", "Select"), ("↑↓", "Move"), ("TAB", "Scan"), ("BACK", "Exit")])
 
     def _render_attack(self, draw: ScaledDraw, img: Image.Image) -> None:
         font = load_font("xs")

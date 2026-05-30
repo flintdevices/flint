@@ -9,6 +9,7 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import DISPLAY_WIDTH, ScaledDraw, _default_font
 from flint.display.theme import ERROR, TEXT_MUTED, WARNING, SUCCESS, STONE_700, TEXT_SIZE
+from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints
 
 _HEADER_H = 18
@@ -267,7 +268,7 @@ class TvBGoneTool:
             self._running = False
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        t = theme
+        t = theme or Theme()
         font = _default_font(TEXT_SIZE["sm"])
         font_xs = _default_font(TEXT_SIZE["xs"])
 

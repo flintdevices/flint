@@ -10,6 +10,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
     BG_ELEVATED, CYAN_500, ERROR, SUCCESS, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY, WARNING,
 )
+from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.widgets.modal import Modal
 from flint.ui.widgets.string_editor import StringEditor
@@ -63,7 +64,7 @@ class WifiManagerTool:
     # ------------------------------------------------------------------
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        t = theme
+        t = theme or Theme()
         y = t.status_bar_h + t.padding_y
 
         font_sm = _default_font(t.font_size_sm)

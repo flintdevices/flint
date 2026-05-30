@@ -112,7 +112,7 @@ class WpaCrack:
         self._running = False
         self._kill_proc()
 
-    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
         if self._phase == "files":
             self._render_files(draw, img)
