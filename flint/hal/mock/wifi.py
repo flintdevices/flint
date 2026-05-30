@@ -1,6 +1,6 @@
 import random
 import time
-from typing import Any
+from typing import Any, Callable
 
 
 _MOCK_APS: list[dict[str, Any]] = [
@@ -59,3 +59,25 @@ class MockWifiHAL:
 
     def disable_monitor_mode(self, interface: str) -> None:
         pass
+
+    def rssi_poll(self, bssid: str) -> int | None:
+        for ap in _MOCK_APS:
+            if ap["bssid"].lower() == bssid.lower():
+                return ap["rssi"] + random.randint(-5, 5)
+        return None
+
+    def sniff_beacons(
+        self,
+        interface: str,
+        on_beacon: "Callable[[dict], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        for ap in _MOCK_APS:
+            if stop_flag():
+                return
+            on_beacon({
+                "ssid": ap["ssid"],
+                "bssid": ap["bssid"],
+                "channel": ap["channel"],
+                "rssi": ap["rssi"] + random.randint(-5, 5),
+            })
