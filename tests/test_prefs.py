@@ -55,3 +55,11 @@ def test_resolve_theme_unknown_falls_back():
     t = Prefs(theme="nonexistent").resolve_theme()
     from flint.display.theme import CYAN_500
     assert t.accent == CYAN_500
+
+
+def test_resolve_theme_flipper():
+    from flint.display.theme import FLIPPER_BG, FLIPPER_FG, FLIPPER_ACCENT
+    t = Prefs(theme="flipper").resolve_theme()
+    assert t.bg == FLIPPER_BG
+    assert t.fg == FLIPPER_FG
+    assert t.accent == FLIPPER_ACCENT
