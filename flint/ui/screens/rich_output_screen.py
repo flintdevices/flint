@@ -81,7 +81,7 @@ class RichOutputScreen:
             [(0, DISPLAY_HEIGHT - _FOOTER_H), (DISPLAY_WIDTH, DISPLAY_HEIGHT - _FOOTER_H)],
             fill=STONE_700, width=1,
         )
-        draw.text((8, y), "[◄►] SCREENS", fill=TEXT_MUTED, font=font)
+        draw.text((8, y), "[◄ ►] SCREENS", fill=TEXT_MUTED, font=font)
         back_text = "[BACK]"
         tw = draw._draw.textlength(back_text, font=font)
         draw.text((DISPLAY_WIDTH - tw - 8, y), back_text, fill=TEXT_MUTED, font=font)

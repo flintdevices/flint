@@ -63,7 +63,7 @@ A scrollable list of tools grouped by category, as an alternative to the carouse
 - **Header:** current category name + total count
 - **Rows:** icon (if available) + tool name; selected row highlighted with `STONE_700` background
 - **Scrollbar:** right edge via existing `draw_scrollbar`
-- **Footer:** key hints via `render_key_hints` — `("OK", "Open")`, `("◄►", "Category")`, `("BACK", "Exit")`
+- **Footer:** key hints via `render_key_hints` — `("OK", "Open")`, `("◄ ►", "Category")`, `("BACK", "Exit")`
 
 **Navigation:**
 - `UP` / `DOWN`: move selection within category
@@ -87,7 +87,7 @@ A standard `@flint_tool` class with its own render logic (not `ParamScreen` — 
   - `THEME`: cycles `dark-cyan` → `dark-green` → `light`
   - `MENU`: cycles `carousel` → `list`
 - Selected row highlighted (same style as `ParamScreen`)
-- **Footer:** `render_key_hints` — `("OK", "Save")`, `("BACK", "Cancel")`, `("◄►", "Change")`
+- **Footer:** `render_key_hints` — `("OK", "Save")`, `("BACK", "Cancel")`, `("◄ ►", "Change")`
 
 **Key handling:**
 - `UP` / `DOWN`: move between rows

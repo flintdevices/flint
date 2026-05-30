@@ -233,7 +233,7 @@ Run the ui-review checklist mentally before `make lint && make test`:
 - [ ] Labels are short, uppercase or title-case
 - [ ] Footer uses `render_key_hints()` — not a hand-drawn bar
 - [ ] Footer `HINT_H` space is subtracted from content bottom
-- [ ] Key labels use canonical HAL names or arrow chars (`↑↓←→`) — never plain words "left"/"right"/"up"/"down"
+- [ ] Key labels use canonical HAL names or arrow chars (`▲▼◄ ►`) — never plain words "left"/"right"/"up"/"down"
 - [ ] Hint descriptions are verb, title-case, ≤ 10 chars
 
 ---

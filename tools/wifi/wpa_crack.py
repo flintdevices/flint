@@ -480,7 +480,7 @@ class WpaCrack:
         if self._file_table:
             self._file_table.render(draw, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(draw, img, [("OK", "Select"), ("↑↓", "Move"), ("BACK", "Exit")])
+        render_key_hints(draw, img, [("OK", "Select"), ("▲▼", "Move"), ("BACK", "Exit")])
 
     def _render_network_select(self, draw: ScaledDraw, img: Image.Image) -> None:
         self._render_header(draw, img, "SELECT NETWORK")
@@ -492,7 +492,7 @@ class WpaCrack:
         if self._net_table:
             self._net_table.render(draw, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(draw, img, [("OK", "Select"), ("↑↓", "Move"), ("BACK", "Back")])
+        render_key_hints(draw, img, [("OK", "Select"), ("▲▼", "Move"), ("BACK", "Back")])
 
     def _render_wordlist(self, draw: ScaledDraw, img: Image.Image) -> None:
         self._render_header(draw, img, "WORDLIST")
@@ -512,7 +512,7 @@ class WpaCrack:
         if self._wl_table:
             self._wl_table.render(draw, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(draw, img, [("OK", "Start"), ("↑↓", "Move"), ("BACK", "Back")])
+        render_key_hints(draw, img, [("OK", "Start"), ("▲▼", "Move"), ("BACK", "Back")])
 
     def _render_cracking(self, draw: ScaledDraw, img: Image.Image) -> None:
         self._render_header(draw, img, "WPA CRACK")

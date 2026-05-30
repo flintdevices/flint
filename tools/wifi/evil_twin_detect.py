@@ -217,5 +217,5 @@ class EvilTwinDetect:
         if self._running:
             hints = [("OK", "Stop"), ("BACK", "Exit")]
         else:
-            hints = [("OK", "Rescan"), ("↑↓", "Scroll"), ("BACK", "Exit")]
+            hints = [("OK", "Rescan"), ("▲▼", "Scroll"), ("BACK", "Exit")]
         render_key_hints(draw, img, hints=hints)

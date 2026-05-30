@@ -88,5 +88,5 @@ class SettingsTool:
 
         render_key_hints(
             draw, img,
-            hints=[("OK", "Save"), ("◄►", "Change"), ("BACK", "Cancel")],
+            hints=[("OK", "Save"), ("◄ ►", "Change"), ("BACK", "Cancel")],
         )

@@ -128,7 +128,7 @@ class MACTracker:
             hints.append(("OK", "Scan"))
         else:
             hints.append(("OK", "Stop"))
-        hints += [("↑↓", "Scroll"), ("BACK", "Exit")]
+        hints += [("▲▼", "Scroll"), ("BACK", "Exit")]
         render_key_hints(draw, img, hints=hints)
 
     def on_key(self, ctx: Any, key: str) -> None:

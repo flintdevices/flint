@@ -549,7 +549,7 @@ def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
 
     render_key_hints(
         draw, img,
-        hints=[("OK", "Save"), ("◄►", "Change"), ("BACK", "Cancel")],
+        hints=[("OK", "Save"), ("◄ ►", "Change"), ("BACK", "Cancel")],
     )
 ```
 

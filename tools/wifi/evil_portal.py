@@ -272,7 +272,7 @@ class EvilPortalTool:
             draw.text((4, y), f"{first_field[0]}: {truncated}", fill=WARNING, font=font_sm)
 
         action = "Stop" if self._running else "Back"
-        render_key_hints(draw, img, [("◄►", "Screens"), ("OK", action)])
+        render_key_hints(draw, img, [("◄ ►", "Screens"), ("OK", action)])
 
     def _render_creds_table(self, draw: ScaledDraw, img: Image.Image) -> None:
         font_sm = _default_font(TEXT_SIZE["xs"])
@@ -320,7 +320,7 @@ class EvilPortalTool:
         if not rows:
             draw.text((4, content_y + 6), "No credentials captured yet.", fill=STONE_400, font=font_sm)
 
-        render_key_hints(draw, img, [("◄►", "Screens"), ("▲▼", "Scroll")])
+        render_key_hints(draw, img, [("◄ ►", "Screens"), ("▲▼", "Scroll")])
 
     # ------------------------------------------------------------------
     # Credential capture (called from HTTP handler thread)

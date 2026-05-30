@@ -104,7 +104,7 @@ class AboutTool:
             self._render_contributors(draw, img, content_top, content_bottom, font_sm, font_xs)
 
         # --- Footer ---
-        render_key_hints(draw, img, hints=[("◄►", "Switch"), ("BACK", "Exit")])
+        render_key_hints(draw, img, hints=[("◄ ►", "Switch"), ("BACK", "Exit")])
 
     def _render_info(
         self, draw: ScaledDraw, img: Image.Image,

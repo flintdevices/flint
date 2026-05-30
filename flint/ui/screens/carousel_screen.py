@@ -120,5 +120,5 @@ class CarouselScreen:
 
         render_key_hints(
             draw, img,
-            hints=[("◄►", "Navigate"), ("OK", "Select")],
+            hints=[("◄ ►", "Navigate"), ("OK", "Select")],
         )
