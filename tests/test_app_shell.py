@@ -89,3 +89,44 @@ def test_render_empty_stack_does_not_raise(ctx, theme):
     shell = AppShell(stack, theme, ctx)
     img = shell.render()
     assert isinstance(img, Image.Image)
+
+
+def test_ctx_has_theme_field(ctx):
+    from flint.ui.theme import Theme
+    assert hasattr(ctx, "theme")
+    assert isinstance(ctx.theme, Theme)
+
+
+def test_app_shell_sets_ctx_theme_on_init(ctx, theme):
+    stack = NavStack()
+    stack.push(FakeScreen())
+    AppShell(stack, theme, ctx)
+    assert ctx.theme is theme
+
+
+def test_tool_screen_passes_theme_to_tool_render(ctx, theme):
+    from flint.ui.tool_screen import ToolScreen
+    from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
+    from PIL import Image
+    from flint.core.tool import flint_tool
+
+    received = {}
+
+    @flint_tool
+    class _ThemeSpy:
+        id = "theme_spy"
+        name = "Theme Spy"
+        category = "Test"
+        icon = None
+        def init(self, ctx): pass
+        def deinit(self, ctx): pass
+        def render(self, draw, img, theme=None):
+            received["theme"] = theme
+        def on_key(self, ctx, key): return None
+
+    ctx.theme = theme
+    ts = ToolScreen(_ThemeSpy(), ctx)
+    img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
+    draw = ScaledDraw(img)
+    ts.render(draw, img, theme)
+    assert received.get("theme") is theme

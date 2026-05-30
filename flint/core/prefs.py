@@ -18,6 +18,7 @@ class Prefs:
         from flint.display.theme import (
             BG_PRIMARY, TEXT_PRIMARY, CYAN_500, SUCCESS,
             STONE_050, VOID, CYAN_700, TEXT_MUTED, STONE_900,
+            FLIPPER_BG, FLIPPER_FG, FLIPPER_ACCENT, FLIPPER_MUTED, FLIPPER_STATUS,
         )
 
         palettes = {
@@ -32,6 +33,10 @@ class Prefs:
             "light": dict(
                 bg=STONE_050, fg=VOID, accent=CYAN_700,
                 muted=(100, 100, 120), status_bg=(190, 194, 210),
+            ),
+            "flipper": dict(
+                bg=FLIPPER_BG, fg=FLIPPER_FG, accent=FLIPPER_ACCENT,
+                muted=FLIPPER_MUTED, status_bg=FLIPPER_STATUS,
             ),
         }
         palette = palettes.get(self.theme, palettes["dark-cyan"])

@@ -108,3 +108,14 @@ def test_theme_font_icon_ttf_defaults_to_none():
 def test_theme_font_icon_ttf_can_be_set():
     t = Theme(font_icon_ttf="/some/path/font.ttf")
     assert t.font_icon_ttf == "/some/path/font.ttf"
+
+
+def test_flipper_tokens_exist():
+    from flint.display.theme import (
+        FLIPPER_BG, FLIPPER_FG, FLIPPER_ACCENT, FLIPPER_MUTED, FLIPPER_STATUS
+    )
+    assert FLIPPER_BG == (18, 12, 8)
+    assert FLIPPER_FG == (255, 165, 0)
+    assert FLIPPER_ACCENT == (255, 200, 50)
+    assert FLIPPER_MUTED == (120, 75, 10)
+    assert FLIPPER_STATUS == (10, 7, 4)

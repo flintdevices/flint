@@ -5,6 +5,7 @@ from PIL import Image
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
     from flint.display.config import ScaledDraw
+    from flint.ui.theme import Theme
 
 
 @runtime_checkable
@@ -22,7 +23,7 @@ class FlintTool(Protocol):
         """Idempotent. Release all resources."""
         ...
 
-    def render(self, draw: "ScaledDraw", img: Image.Image) -> None:
+    def render(self, draw: "ScaledDraw", img: Image.Image, theme: "Theme | None" = None) -> None:
         """Called in the display loop. Draw current tool state."""
         ...
 
