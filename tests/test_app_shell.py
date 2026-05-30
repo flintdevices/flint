@@ -89,3 +89,9 @@ def test_render_empty_stack_does_not_raise(ctx, theme):
     shell = AppShell(stack, theme, ctx)
     img = shell.render()
     assert isinstance(img, Image.Image)
+
+
+def test_ctx_has_theme_field(ctx):
+    from flint.ui.theme import Theme
+    assert hasattr(ctx, "theme")
+    assert isinstance(ctx.theme, Theme)
