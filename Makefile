@@ -5,7 +5,7 @@ PYTEST := $(VENV)/bin/pytest
 RUFF := $(VENV)/bin/ruff
 MYPY := $(VENV)/bin/mypy
 
-.PHONY: setup run run-real test lint clean deploy deb release check-tools
+.PHONY: setup run run-real test lint clean deploy deb release changelog check-tools
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
@@ -76,6 +76,10 @@ release:
 	git commit -m "chore(release): bump version to $(VERSION)"
 	git tag v$(VERSION)
 	@echo "Tagged v$(VERSION). Push with: git push origin main v$(VERSION)"
+
+changelog:
+	@test -n "$(VERSION)" || { echo "[ERROR] Usage: make changelog VERSION=1.2.3"; exit 1; }
+	claude /changelog VERSION=$(VERSION)
 
 deb:
 	rm -rf dist/deb
