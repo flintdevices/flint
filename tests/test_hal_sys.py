@@ -1,0 +1,97 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import inspect
+import pytest
+from flint.hal.factory import get_hal
+from flint.hal.base import FlintHAL
+
+
+def _is_abstract(name: str) -> bool:
+    attr = inspect.getattr_static(FlintHAL, name)
+    return getattr(attr, "__isabstractmethod__", False)
+
+
+def test_sys_temp_celsius_is_abstract():
+    assert hasattr(FlintHAL, "sys_temp_celsius")
+    assert _is_abstract("sys_temp_celsius")
+
+
+def test_sys_disk_gb_is_abstract():
+    assert hasattr(FlintHAL, "sys_disk_gb")
+    assert _is_abstract("sys_disk_gb")
+
+
+def test_sys_uptime_seconds_is_abstract():
+    assert hasattr(FlintHAL, "sys_uptime_seconds")
+    assert _is_abstract("sys_uptime_seconds")
+
+
+def test_sys_load_avg_is_abstract():
+    assert hasattr(FlintHAL, "sys_load_avg")
+    assert _is_abstract("sys_load_avg")
+
+
+def test_sys_net_rates_is_abstract():
+    assert hasattr(FlintHAL, "sys_net_rates")
+    assert _is_abstract("sys_net_rates")
+
+
+def test_sys_iface_ips_is_abstract():
+    assert hasattr(FlintHAL, "sys_iface_ips")
+    assert _is_abstract("sys_iface_ips")
+
+
+def test_mock_sys_temp_celsius_returns_float():
+    hal = get_hal()
+    result = hal.sys_temp_celsius()
+    assert isinstance(result, float)
+    assert 0.0 <= result <= 120.0
+
+
+def test_mock_sys_disk_gb_returns_tuple():
+    hal = get_hal()
+    used, free, total = hal.sys_disk_gb()
+    assert isinstance(used, float)
+    assert isinstance(free, float)
+    assert isinstance(total, float)
+    assert total > 0
+    assert used + free <= total + 0.1  # allow rounding
+
+
+def test_mock_sys_uptime_seconds_returns_positive_int():
+    hal = get_hal()
+    result = hal.sys_uptime_seconds()
+    assert isinstance(result, int)
+    assert result > 0
+
+
+def test_mock_sys_load_avg_returns_float():
+    hal = get_hal()
+    result = hal.sys_load_avg()
+    assert isinstance(result, float)
+    assert result >= 0.0
+
+
+def test_mock_sys_net_rates_returns_dict():
+    hal = get_hal()
+    result = hal.sys_net_rates()
+    assert isinstance(result, dict)
+    assert len(result) > 0
+    for iface, (rx, tx) in result.items():
+        assert isinstance(iface, str)
+        assert isinstance(rx, int)
+        assert isinstance(tx, int)
+        assert rx >= 0
+        assert tx >= 0
+
+
+def test_mock_sys_iface_ips_returns_list():
+    hal = get_hal()
+    result = hal.sys_iface_ips()
+    assert isinstance(result, list)
+    assert len(result) > 0
+    for iface, ip in result:
+        assert isinstance(iface, str)
+        assert isinstance(ip, str)
+        assert "." in ip  # basic IPv4 sanity
