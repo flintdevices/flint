@@ -1,0 +1,239 @@
+import threading
+from typing import Any
+
+from PIL import Image
+
+from flint.core.tool import flint_tool
+from flint.display.config import ScaledDraw
+from flint.display.theme import (
+    VOID, BG_SECONDARY, STONE_700,
+    TEXT_PRIMARY, TEXT_MUTED,
+    WARNING, ERROR, INFO,
+    load_font,
+)
+from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.widgets import ScrollableTable
+
+_HEADER_H = 18
+_PAD_X    = 4
+_PAD_Y    = 2
+
+_MODES = ("passive", "active")
+
+
+@flint_tool
+class EapolInjectTool:
+    id = "eapol_inject"
+    name = "EAPOL Inject"
+    category = "WiFi"
+    icon = ""  # fa-wifi
+
+    def __init__(self) -> None:
+        self._mode: str = "passive"
+        self._running: bool = False
+        self._error: str | None = None
+        self._stop_flag: bool = False
+        self._total_frames: int = 0
+        self._complete_hs: int = 0
+        self._scroll_offset: int = 0
+        # bssid -> {"msg1": bool, "msg2": bool, "msg3": bool, "msg4": bool, "client": str, "ch": int}
+        self._aps: dict[str, dict] = {}
+        self._lock = threading.Lock()
+        self._ctx: Any = None
+        self._iface: str = "wlan0mon"
+
+    def init(self, ctx: Any) -> None:
+        self._ctx = ctx
+        self._error = None
+        self._stop_flag = False
+        self._total_frames = 0
+        self._complete_hs = 0
+        self._scroll_offset = 0
+        self._aps = {}
+        self._iface = self._detect_iface(ctx)
+        self._running = True
+        threading.Thread(target=self._sniff_worker, daemon=True).start()
+
+    def _detect_iface(self, ctx: Any) -> str:
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        for i in ifaces:
+            if "mon" in i:
+                return i
+        return ifaces[0] if ifaces else "wlan0mon"
+
+    def deinit(self, ctx: Any) -> None:
+        self._stop_flag = True
+        self._running = False
+
+    def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:
+        from flint.ui.theme import Theme
+        _theme = theme or Theme()  # noqa: F841 — resolved for future theme-adaptive tokens
+        w, h = img.width, img.height
+
+        font_sm = load_font("sm")
+        font_xs = load_font("xs")
+
+        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+
+        # Header
+        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        mode_badge = "ACTIVE" if self._mode == "active" else "PASSIVE"
+        badge_color = WARNING if self._mode == "active" else INFO
+        draw.text((_PAD_X, 3), "EAPOL INJECT", font=font_sm, fill=TEXT_PRIMARY)
+        draw.text((w - 52, 3), mode_badge, font=font_sm, fill=badge_color)
+
+        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+
+        content_top = _HEADER_H + _PAD_Y + 2
+        content_bottom = h - HINT_H - _PAD_Y
+
+        with self._lock:
+            total = self._total_frames
+            complete = self._complete_hs
+            rows = list(self._aps.items())
+            running = self._running
+            error = self._error
+
+        # Stats row
+        status_color = INFO if running else TEXT_MUTED
+        indicator = "● " if running else "■ "
+        draw.text(
+            (_PAD_X, content_top),
+            f"{indicator}Frames: {total}  Complete: {complete}",
+            font=font_xs,
+            fill=status_color,
+        )
+        content_top += 12
+
+        if error:
+            draw.text((_PAD_X, content_top), f"ERR: {error[:42]}", font=font_xs, fill=ERROR)
+            render_key_hints(draw, img, hints=[("OK", "Restart"), ("BACK", "Exit")])
+            return
+
+        draw.line([(0, content_top), (w, content_top)], fill=STONE_700)
+        content_top += 2
+
+        if not rows:
+            msg = "Sniffing..." if running else "No frames captured"
+            draw.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=TEXT_MUTED)
+        else:
+            # Build table: BSSID | Client | M1 M2 M3 M4
+            col_w = [100, 100, 16, 16, 16, 16]
+            headers = ["BSSID", "Client", "1", "2", "3", "4"]
+            table_rows: list[list[str]] = []
+            visible_rows = rows[self._scroll_offset:]
+            for bssid, info in visible_rows:
+                short_bssid = bssid[-8:]
+                short_client = str(info["client"])[-8:] if info["client"] else "?"
+                m = [
+                    "✓" if info["msg1"] else "·",
+                    "✓" if info["msg2"] else "·",
+                    "✓" if info["msg3"] else "·",
+                    "✓" if info["msg4"] else "·",
+                ]
+                table_rows.append([short_bssid, short_client] + m)
+
+            table = ScrollableTable(
+                columns=headers,
+                rows=table_rows,
+                col_widths=col_w,
+                scroll_offset=self._scroll_offset,
+            )
+            table_rect = (
+                _PAD_X,
+                content_top,
+                w - _PAD_X * 2,
+                content_bottom - content_top,
+            )
+            table.render(draw, img, table_rect)
+
+        hints = [("OK", "Start" if not running else "Stop"), ("TAB", "Mode"), ("BACK", "Exit")]
+        render_key_hints(draw, img, hints=hints)
+
+    def on_key(self, ctx: Any, key: str) -> None:
+        if key == "OK":
+            if self._running:
+                self._stop_flag = True
+                self._running = False
+            else:
+                self._stop_flag = False
+                self._running = True
+                threading.Thread(target=self._sniff_worker, daemon=True).start()
+        elif key in ("TAB", "KEY1"):
+            idx = _MODES.index(self._mode)
+            self._mode = _MODES[(idx + 1) % len(_MODES)]
+        elif key == "DOWN":
+            with self._lock:
+                max_offset = max(0, len(self._aps) - 5)
+            self._scroll_offset = min(self._scroll_offset + 1, max_offset)
+        elif key == "UP":
+            self._scroll_offset = max(0, self._scroll_offset - 1)
+        elif key == "BACK":
+            self._stop_flag = True
+            self._running = False
+
+    def _sniff_worker(self) -> None:
+        try:
+            self._ctx.hal.wifi_sniff_eapol(
+                self._iface,
+                self._on_eapol_frame,
+                self._should_stop,
+            )
+        except Exception as e:
+            with self._lock:
+                self._error = str(e)
+        finally:
+            self._running = False
+
+    def _should_stop(self) -> bool:
+        return self._stop_flag
+
+    def _on_eapol_frame(self, frame: dict) -> None:
+        bssid = frame.get("bssid", "")
+        client = frame.get("client_mac", "")
+        msg_num = frame.get("msg_num", 0)
+        channel = frame.get("channel", 0)
+
+        with self._lock:
+            self._total_frames += 1
+            if bssid not in self._aps:
+                self._aps[bssid] = {
+                    "msg1": False, "msg2": False, "msg3": False, "msg4": False,
+                    "client": client, "ch": channel,
+                }
+            ap = self._aps[bssid]
+            if client:
+                ap["client"] = client
+            if msg_num == 1:
+                ap["msg1"] = True
+            elif msg_num == 2:
+                ap["msg2"] = True
+            elif msg_num == 3:
+                ap["msg3"] = True
+            elif msg_num == 4:
+                ap["msg4"] = True
+
+            # Count complete handshakes
+            self._complete_hs = sum(
+                1 for v in self._aps.values()
+                if v["msg1"] and v["msg2"] and v["msg3"] and v["msg4"]
+            )
+
+        # Active mode: inject Msg1 back toward client after we see Msg2
+        if self._mode == "active" and msg_num == 2 and client and bssid:
+            threading.Thread(
+                target=self._inject_msg1,
+                args=(bssid, client, channel),
+                daemon=True,
+            ).start()
+
+    def _inject_msg1(self, bssid: str, client_mac: str, channel: int) -> None:
+        try:
+            self._ctx.hal.wifi_inject_eapol_msg1(
+                interface=self._iface,
+                bssid=bssid,
+                client_mac=client_mac,
+                channel=channel,
+            )
+        except Exception:
+            pass  # best-effort; injection failures are non-fatal
