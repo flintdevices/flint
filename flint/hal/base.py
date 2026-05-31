@@ -48,6 +48,21 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
+    def wifi_sniff_packets(
+        self,
+        interface: str,
+        on_tick: "Callable[[int, int], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        """Count all 802.11 frames per second on *interface*.
+
+        Every ~1 second calls on_tick(channel, count) where channel is the
+        current channel (0 if unknown) and count is frames seen in that interval.
+        Blocking — call from a worker thread.  Returns when stop_flag() is True.
+        """
+        ...
+
+    @abstractmethod
     def wifi_sniff_beacons(
         self,
         interface: str,
