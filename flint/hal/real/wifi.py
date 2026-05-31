@@ -146,6 +146,43 @@ class RealWifiHAL:
             store=0,
         )
 
+    def sniff_packets(
+        self,
+        interface: str,
+        on_tick: Callable[[int, int], None],
+        stop_flag: Callable[[], bool],
+    ) -> None:
+        import time as _time
+
+        try:
+            from scapy.all import sniff as scapy_sniff
+            from scapy.layers.dot11 import RadioTap
+        except ImportError as exc:
+            raise FlintHWUnavailableError("scapy is not installed") from exc
+
+        while not stop_flag():
+            count = 0
+            channel = 0
+
+            def _handle(pkt: object) -> None:
+                nonlocal count, channel
+                count += 1
+                if channel == 0 and hasattr(pkt, "haslayer") and pkt.haslayer(RadioTap):  # type: ignore[attr-defined]
+                    try:
+                        channel = int(pkt[RadioTap].Channel)  # type: ignore[index]
+                    except Exception:
+                        pass
+
+            deadline = _time.monotonic() + 1.0
+            scapy_sniff(
+                iface=interface,
+                prn=_handle,
+                stop_filter=lambda _: stop_flag() or _time.monotonic() >= deadline,
+                store=False,
+            )
+            if not stop_flag():
+                on_tick(channel, count)
+
     def sniff_beacons(
         self,
         interface: str,

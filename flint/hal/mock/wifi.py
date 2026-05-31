@@ -79,6 +79,22 @@ class MockWifiHAL:
             callback(mac, ssid, rssi)
             time.sleep(0.01)
 
+    def sniff_packets(
+        self,
+        interface: str,
+        on_tick: "Callable[[int, int], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        _MOCK_TICKS = [
+            (1, 12), (1, 18), (1, 9), (6, 34), (6, 41), (6, 28),
+            (11, 7), (11, 15), (11, 11),
+        ]
+        for ch, cnt in _MOCK_TICKS:
+            if stop_flag():
+                return
+            on_tick(ch, cnt)
+            time.sleep(0.01)
+
     def sniff_beacons(
         self,
         interface: str,
