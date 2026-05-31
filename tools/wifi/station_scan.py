@@ -311,7 +311,7 @@ class StationScanTool:
         sort_label = "Pkts" if self._sort_mode == "packets" else "Probes"
         draw.text((w - 40, _HEADER_H + 2), f"[{sort_label}]", font=font_xs, fill=CYAN_500)
 
-        hints = [("OK", "Detail"), ("K1", "Sort"), ("BACK", "Exit")]
+        hints = [("OK", "Detail"), ("TAB", "Sort"), ("BACK", "Exit")]
         render_key_hints(draw, img, hints)
 
     def _render_detail(
@@ -372,7 +372,7 @@ class StationScanTool:
             if self._detail_view:
                 self._detail_view = False
 
-        elif key == "KEY1" and not self._detail_view:
+        elif key in ("KEY1", "TAB") and not self._detail_view:
             idx = _SORT_MODES.index(self._sort_mode)
             self._sort_mode = _SORT_MODES[(idx + 1) % len(_SORT_MODES)]
 

@@ -118,7 +118,7 @@ class EvilTwinTool:
         self._scroll = 0
         self._running = False
         self._error: str | None = None
-        self._status_msg = "Press TAB/KEY1 to scan"
+        self._status_msg = "Press TAB to scan"
         self._credentials: list[dict] = []
         self._creds_scroll = 0
         self._target: dict | None = None
@@ -141,7 +141,7 @@ class EvilTwinTool:
         self._scroll = 0
         self._running = False
         self._error = None
-        self._status_msg = "Press TAB/KEY1 to scan"
+        self._status_msg = "Press TAB to scan"
         self._credentials = []
         self._creds_scroll = 0
         self._target = None
@@ -248,9 +248,9 @@ class EvilTwinTool:
             draw.text((_PAD_X, ry + 2), label, fill=fg, font=font)
 
         if not self._ap_list:
-            draw.text((_PAD_X, y + 8), "No APs. Press TAB/KEY1 to scan.", fill=TEXT_MUTED, font=font)
+            draw.text((_PAD_X, y + 8), "No APs. Press TAB to scan.", fill=TEXT_MUTED, font=font)
 
-        render_key_hints(draw, img, [("OK", "Select"), ("↑↓", "Move"), ("TAB", "Scan"), ("BACK", "Exit")])
+        render_key_hints(draw, img, [("OK", "Select"), ("▲▼", "Move"), ("TAB", "Scan"), ("BACK", "Exit")])
 
     def _render_attack(self, draw: ScaledDraw, img: Image.Image) -> None:
         font = load_font("xs")
@@ -293,7 +293,7 @@ class EvilTwinTool:
                       f"ERR: {self._error[:40]}", fill=ERROR, font=font)
 
         action = "Stop" if running else "Back"
-        render_key_hints(draw, img, [("OK", action), ("→", "Creds"), ("BACK", "Stop")])
+        render_key_hints(draw, img, [("OK", action), ("►", "Creds"), ("BACK", "Stop")])
 
     def _render_creds(self, draw: ScaledDraw, img: Image.Image) -> None:
         font = load_font("xs")
@@ -332,7 +332,7 @@ class EvilTwinTool:
         if not rows:
             draw.text((_PAD_X, content_top + 8), "No credentials yet.", fill=TEXT_MUTED, font=font)
 
-        render_key_hints(draw, img, [("←", "Back"), ("↑↓", "Scroll")])
+        render_key_hints(draw, img, [("◄", "Back"), ("▲▼", "Scroll")])
 
     # ------------------------------------------------------------------
     # Scan worker

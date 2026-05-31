@@ -18,7 +18,7 @@ def ctx():
 
 @pytest.fixture
 def tool():
-    from tools.system.anomaly_detector import AnomalyDetectorTool
+    from tools.net.anomaly_detector import AnomalyDetectorTool
     return AnomalyDetectorTool()
 
 
@@ -123,13 +123,13 @@ def test_on_key_up_down_scrolls_alerts(tool, ctx):
 
 
 def test_traffic_features_get_features_empty():
-    from tools.system.anomaly_detector import TrafficFeatures
+    from tools.net.anomaly_detector import TrafficFeatures
     tf = TrafficFeatures()
     assert tf.get_features() is None
 
 
 def test_traffic_features_get_features_with_data():
-    from tools.system.anomaly_detector import TrafficFeatures
+    from tools.net.anomaly_detector import TrafficFeatures
     tf = TrafficFeatures()
     for _ in range(10):
         tf.add_packet(64, 6, 12345, 443, 0x02)

@@ -270,7 +270,7 @@ class TetrisTool:
             draw.text((ov_x + 4, ov_y + 4), "GAME OVER", font=font_sm, fill=ERROR)
             draw.text((ov_x + 4, ov_y + 17), "OK to restart", font=font_xs, fill=WARNING)
 
-        render_key_hints(draw, img, hints=[("◄►", "Move"), ("KEY1", "Rotate"), ("▼", "Drop"), ("BACK", "Exit")])
+        render_key_hints(draw, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("BACK", "Exit")])
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":

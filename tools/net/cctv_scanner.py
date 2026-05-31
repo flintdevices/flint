@@ -5,6 +5,7 @@ brand detection, default-credential testing, and RTSP/MJPEG stream detection.
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 import socket
@@ -17,12 +18,13 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700, STONE_800,
+    VOID, BG_SECONDARY, STONE_700,
     TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED,
-    CYAN_500, WARNING,
+    CYAN_500, WARNING, SUCCESS,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.widgets import StatCard, StatsGrid, ScrollableTable
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -167,7 +169,6 @@ class CctvScannerTool:
             s.connect((host, port))
             auth_hdr = ""
             if auth:
-                import base64
                 cred = base64.b64encode(f"{auth[0]}:{auth[1]}".encode()).decode()
                 auth_hdr = f"Authorization: Basic {cred}\r\n"
             req = (f"GET {path} HTTP/1.0\r\nHost: {host}\r\n"
@@ -323,11 +324,10 @@ class CctvScannerTool:
             cameras = list(self._cameras)
         if not cameras:
             return
-        import json as _json
         try:
             self._ctx.hal.storage_set(
                 self._ctx, self.id, "last_scan",
-                _json.dumps(cameras, default=str),
+                json.dumps(cameras, default=str),
             )
         except Exception:
             pass
@@ -341,7 +341,7 @@ class CctvScannerTool:
             if not self._scanning:
                 self._stop = False
                 threading.Thread(target=self._worker, daemon=True).start()
-        elif key == "KEY1":
+        elif key in ("KEY1", "TAB"):
             with self._lock:
                 self._mode_idx = (self._mode_idx + 1) % len(_MODES)
         elif key == "UP":
@@ -359,14 +359,10 @@ class CctvScannerTool:
     # ------------------------------------------------------------------
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        from flint.ui.theme import Theme
-        theme or Theme()
         w, h = img.width, img.height
-
         font_sm = load_font("sm")
         font_xs = load_font("xs")
 
-        # Background
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
         # Header
@@ -379,82 +375,60 @@ class CctvScannerTool:
             cameras = list(self._cameras)
             scroll = self._scroll
 
-        title = f"CCTV  [{mode}]"
-        draw.text((_PAD_X, 4), title, font=font_sm, fill=TEXT_PRIMARY)
-
-        # Scanning indicator dot
+        draw.text((_PAD_X, 4), f"CCTV  [{mode}]", font=font_sm, fill=TEXT_PRIMARY)
         dot_color = WARNING if scanning else TEXT_MUTED
         dot_x = w - 10
         draw.ellipse([(dot_x, 5), (dot_x + 7, 12)], fill=dot_color)
-
-        # Separator
         draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
-        # Reserve footer
-        content_bottom = h - HINT_H - _PAD_Y
         content_top = _HEADER_H + _PAD_Y
+        footer_y = h - HINT_H
 
-        # Stats row (4 numbers, compact single line)
-        stats_y = content_top + 2
-        stats_items = [
-            (stats["scanned"], "scn"),
-            (stats["cameras"], "cam"),
-            (stats["streams"], "str"),
-            (stats["creds"], "crd"),
-        ]
-        col_w = (w - 2 * _PAD_X) // 4
-        for i, (val, label) in enumerate(stats_items):
-            x = _PAD_X + i * col_w
-            val_color = CYAN_500 if val > 0 else TEXT_MUTED
-            draw.text((x, stats_y), str(val), font=font_sm, fill=val_color)
-            draw.text((x, stats_y + 11), label, font=font_xs, fill=TEXT_MUTED)
+        # Stats grid (2×2, 48px tall)
+        _GRID_H = 48
+        grid = StatsGrid(cards=[
+            StatCard(label="SCN",  value=str(stats["scanned"]),
+                     color=CYAN_500 if stats["scanned"] > 0 else TEXT_MUTED),
+            StatCard(label="CAM",  value=str(stats["cameras"]),
+                     color=CYAN_500 if stats["cameras"] > 0 else TEXT_MUTED),
+            StatCard(label="STR",  value=str(stats["streams"]),
+                     color=CYAN_500 if stats["streams"] > 0 else TEXT_MUTED),
+            StatCard(label="CRED", value=str(stats["creds"]),
+                     color=SUCCESS  if stats["creds"]   > 0 else TEXT_MUTED),
+        ])
+        grid.render(draw, img, (_PAD_X, content_top, w - _PAD_X * 2, _GRID_H))
 
-        # Divider below stats
-        divider_y = stats_y + 22
+        divider_y = content_top + _GRID_H + 4
         draw.line([(0, divider_y), (w, divider_y)], fill=STONE_700)
 
-        list_top = divider_y + 2
-        list_bottom = content_bottom - 12
-        visible_rows = max(1, (list_bottom - list_top) // _ROW_H)
+        list_top = divider_y + 4
+        status_y = footer_y - _ROW_H
+        list_bottom = status_y - _PAD_Y
 
         if not cameras:
-            # Empty state
-            msg = status if scanning else "OK=Scan  KEY1=Mode"
-            draw.text((_PAD_X, list_top + 8), msg[:38], font=font_xs, fill=TEXT_SECONDARY)
+            if not scanning:
+                draw.text((_PAD_X, list_top + 8), "OK=Scan  TAB=Mode", font=font_xs, fill=TEXT_SECONDARY)
         else:
-            # Camera list rows
-            for i in range(scroll, min(scroll + visible_rows, len(cameras))):
-                cam = cameras[i]
-                row_y = list_top + (i - scroll) * _ROW_H
-                if row_y + _ROW_H > list_bottom:
-                    break
+            table_rows = [
+                [
+                    cam["ip"],
+                    cam["brand"][:8] + ("*" if cam["creds"] else ""),
+                    f"p:{len(cam['open_ports'])} s:{len(cam['streams']) + len(cam['mjpeg_urls'])}",
+                ]
+                for cam in cameras
+            ]
+            table = ScrollableTable(
+                columns=["IP", "BRAND", "INFO"],
+                col_widths=[100, 110, 80],
+                rows=table_rows,
+                scroll_offset=scroll,
+                highlight_last=False,
+            )
+            table.render(draw, img, (0, list_top, w, list_bottom - list_top))
 
-                # Highlight selected row
-                is_selected = (i == scroll)
-                if is_selected:
-                    draw.rectangle(
-                        [(0, row_y), (w, row_y + _ROW_H - 1)], fill=STONE_800
-                    )
-
-                ip_short = cam["ip"]
-                brand = cam["brand"][:8]
-                port_count = len(cam["open_ports"])
-                stream_count = len(cam["streams"]) + len(cam["mjpeg_urls"])
-                cred_mark = "*" if cam["creds"] else ""
-
-                row_text = f"{ip_short}  {brand}{cred_mark}"
-                side_text = f"p:{port_count} s:{stream_count}"
-
-                fg = CYAN_500 if is_selected else TEXT_PRIMARY
-                draw.text((_PAD_X, row_y + 2), row_text[:28], font=font_xs, fill=fg)
-                draw.text((w - 50, row_y + 2), side_text, font=font_xs, fill=TEXT_MUTED)
-
-        # Status line
-        status_y = list_bottom + 2
         draw.text((_PAD_X, status_y), status[:42], font=font_xs, fill=TEXT_SECONDARY)
 
-        # Footer key hints
         render_key_hints(
             draw, img,
-            hints=[("OK", "Scan"), ("KEY1", "Mode"), ("↑↓", "Scroll"), ("BACK", "Exit")],
+            hints=[("OK", "Scan"), ("TAB", "Mode"), ("▲▼", "Scroll"), ("BACK", "Exit")],
         )

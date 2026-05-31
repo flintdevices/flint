@@ -79,9 +79,9 @@ class ProbeScan:
             draw.text((_PAD_X, _HEADER_H + _PAD_Y), self._export_msg, fill=SUCCESS, font=font)
 
     def on_key(self, ctx: Any, key: str) -> None:
-        if key == "KEY1":
+        if key in ("KEY1", "TAB"):
             self._toggle_capture()
-        elif key == "KEY2":
+        elif key in ("KEY2", "F2"):
             self._do_export()
         elif key == "RIGHT" and self._view == "devices":
             self._view = "detail"
@@ -200,20 +200,20 @@ class ProbeScan:
 
         if self._error:
             draw.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)
-            render_key_hints(draw, img, [("KEY1", "Retry"), ("BACK", "Exit")])
+            render_key_hints(draw, img, [("TAB", "Retry"), ("BACK", "Exit")])
             return
 
         if not self._table.rows:
-            msg = "KEY1: start capture" if not self._running else "Scanning..."
+            msg = "TAB: start capture" if not self._running else "Scanning..."
             color = TEXT_MUTED if not self._running else WARNING
             draw.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
-            render_key_hints(draw, img, [("KEY1", "Start"), ("KEY2", "Export")])
+            render_key_hints(draw, img, [("TAB", "Start"), ("F2", "Export")])
             return
 
         rect = (0, content_top, img.width, content_bottom)
         self._table.render(draw, img, rect)
 
-        hints = [("KEY1", "Stop" if self._running else "Start"), ("KEY2", "Export"), ("▶", "Detail")]
+        hints = [("TAB", "Stop" if self._running else "Start"), ("F2", "Export"), ("▶", "Detail")]
         render_key_hints(draw, img, hints)
 
     def _render_detail(self, draw: ScaledDraw, img: Image.Image) -> None:

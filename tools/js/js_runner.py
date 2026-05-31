@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PIL import Image
 
@@ -80,7 +80,7 @@ class JsRunnerTool:
     def deinit(self, ctx: FlintContext) -> None:
         self._running = False
 
-    def _register_hal_callables(self, qctx: object) -> None:
+    def _register_hal_callables(self, qctx: Any) -> None:
         """Register HAL-backed callables into a quickjs.Context via add_callable."""
         flint_ctx = self._ctx
         hal = flint_ctx.hal if flint_ctx else None
@@ -247,7 +247,7 @@ class JsRunnerTool:
                     draw.rectangle([(0, y), (w, y + _ROW_H - 1)], fill=BG_SECONDARY)
                 draw.text((_PAD_X, y + 2), label, font=font, fill=color)
 
-        render_key_hints(draw, img, hints=[("OK", "Run"), ("↑↓", "Scroll"), ("BACK", "Exit")])
+        render_key_hints(draw, img, hints=[("OK", "Run"), ("▲▼", "Scroll"), ("BACK", "Exit")])
 
     def _render_output(self, draw: ScaledDraw, img: Image.Image, w: int, h: int, font) -> None:
         # Header
@@ -275,7 +275,7 @@ class JsRunnerTool:
             color = ERROR if line.startswith("ERROR") else TEXT_PRIMARY
             draw.text((_PAD_X, y + 1), line[:52], font=font, fill=color)
 
-        hints: list[tuple[str, str]] = [("↑↓", "Scroll"), ("BACK", "Exit")]
+        hints: list[tuple[str, str]] = [("▲▼", "Scroll"), ("BACK", "Exit")]
         if not self._running:
             hints.insert(0, ("OK", "Re-run"))
         render_key_hints(draw, img, hints=hints)

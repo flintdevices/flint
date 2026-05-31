@@ -340,7 +340,7 @@ class WpaCrack:
             self._start_crack()
 
     def _on_key_cracking(self, ctx: Any, key: str) -> None:
-        if key in ("KEY1", "BACK"):
+        if key in ("KEY1", "TAB", "BACK"):
             self._running = False
             self._kill_proc()
             with self._lock:
@@ -544,7 +544,7 @@ class WpaCrack:
             draw.text((_PAD_X, y), f"Speed: {speed[:20]}", fill=TEXT_MUTED, font=font)
             y += 12
 
-        render_key_hints(draw, img, [("KEY1", "Stop"), ("BACK", "Stop")])
+        render_key_hints(draw, img, [("TAB", "Stop"), ("BACK", "Stop")])
 
     def _render_results(self, draw: ScaledDraw, img: Image.Image) -> None:
         self._render_header(draw, img, "WPA CRACK")

@@ -235,14 +235,14 @@ class PongTool:
                       fill=SUCCESS if s["p_score"] >= _WIN_SCORE else ERROR)
             draw.text((ov_x + 4, ov_y + 17), "OK=restart", font=font_xs, fill=WARNING)
 
-        render_key_hints(draw, img, hints=[("▲▼", "Move"), ("OK", "Start"), ("KEY1", "Reset"), ("BACK", "Exit")])
+        render_key_hints(draw, img, hints=[("▲▼", "Move"), ("OK", "Start"), ("TAB", "Reset"), ("BACK", "Exit")])
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":
             return "BACK"
         with self._lock:
             s = self._state
-            if key == "KEY1":
+            if key in ("KEY1", "TAB"):
                 self._state = _make_state()
                 return None
             if key == "OK":

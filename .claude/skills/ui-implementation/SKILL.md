@@ -108,7 +108,7 @@ Every screen that accepts input **must** render a footer hint bar using `render_
 1. **Always call `render_key_hints()`** — never draw a custom footer bar by hand.
 2. **Reserve space**: subtract `HINT_H` (13 px) from the content area bottom before drawing content.
 3. **Hint count**: 2–4 pairs maximum. The bar overflows at 320 px; `render_key_hints` silently drops extras — plan for the limit.
-4. **Key names**: use canonical HAL key names — `UP`, `DOWN`, `LEFT`, `RIGHT`, `OK`, `BACK`, `KEY1`…`KEY5` — or their Unicode arrow equivalents (`↑`, `↓`, `←`, `→`) when space is tight. **Never** use plain English words like `"left"`, `"right"`, `"up"`, `"down"` as the key label.
+4. **Key names**: hint labels must be hardware-agnostic and intuitive. Use `TAB` for the primary alternate action, `F2` for secondary action, `OK`, `BACK`, `◄ ►` (horizontal nav), `▲▼` (vertical nav). **Never** use `KEY1`…`KEY5` as display labels — those are backend-only identifiers. **Never** use Unicode arrows `↑ ↓ ← →`. **Never** use plain English words like `"left"`, `"right"`, `"up"`, `"down"`. The backend `on_key` handler should accept both `KEY1` and `TAB` (or `KEY2` and `F2`) to stay backwards-compatible with hardware.
 5. **Descriptions**: verb, title-case, ≤ 10 chars each. Examples: `Run`, `Exit`, `Select`, `Scroll`, `Cancel`, `Save`, `Next`, `Prev`.
 6. **Ordering**: most important action first (usually `OK`), destructive/exit last (`BACK`).
 7. **`has_keyboard`**: pass `ctx.capabilities.has_keyboard` when the screen adapts to keyboard presence. Omit (defaults to `False`) when the screen is navigation-only.
@@ -237,7 +237,7 @@ Run the ui-review checklist mentally before `make lint && make test`:
 - [ ] Labels are short, uppercase or title-case
 - [ ] Footer uses `render_key_hints()` — not a hand-drawn bar
 - [ ] Footer `HINT_H` space is subtracted from content bottom
-- [ ] Key labels use canonical HAL names or arrow chars (`▲▼◄ ►`) — never plain words "left"/"right"/"up"/"down"
+- [ ] Key labels are hardware-agnostic: `TAB`, `F2`, `OK`, `BACK`, `▲▼`, `◄ ►` — never `KEY1`…`KEY5`, never `↑↓←→`, never plain words
 - [ ] Hint descriptions are verb, title-case, ≤ 10 chars
 
 ---

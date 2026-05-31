@@ -231,7 +231,7 @@ class KarmaTool:
     # ------------------------------------------------------------------
 
     def _on_key_probes(self, ctx: Any, key: str) -> None:
-        if key == "KEY1":
+        if key in ("KEY1", "TAB"):
             self._toggle_monitoring()
         elif key == "UP":
             self._selected_idx = max(0, self._selected_idx - 1)
@@ -273,7 +273,7 @@ class KarmaTool:
 
         ssids = self._sorted_ssids()
         if not ssids:
-            msg = "Scanning..." if monitoring else "KEY1: start monitor"
+            msg = "Scanning..." if monitoring else "TAB: start monitor"
             color = WARNING if monitoring else TEXT_MUTED
             draw.text((_PAD_X, content_top + 20), msg, fill=color, font=font_xs)
         else:
@@ -282,9 +282,9 @@ class KarmaTool:
             self._table.render(draw, img, rect)
 
         if monitoring:
-            hints = [("KEY1", "Stop"), ("OK", "Launch AP"), ("↑↓", "Select")]
+            hints = [("TAB", "Stop"), ("OK", "Launch AP"), ("▲▼", "Select")]
         else:
-            hints = [("KEY1", "Monitor"), ("OK", "Launch AP"), ("BACK", "Back")]
+            hints = [("TAB", "Monitor"), ("OK", "Launch AP"), ("BACK", "Back")]
         render_key_hints(draw, img, hints)
 
     # ------------------------------------------------------------------
@@ -353,7 +353,7 @@ class KarmaTool:
             draw.text((_PAD_X, img.height - HINT_H - _ROW_H - 2),
                       f"ERR: {self._error[:40]}", fill=ERROR, font=font_xs)
 
-        render_key_hints(draw, img, [("OK", "Stop AP"), ("◄►", "Screens")])
+        render_key_hints(draw, img, [("OK", "Stop AP"), ("◄ ►", "Screens")])
 
     def _render_creds_table(self, draw: ScaledDraw, img: Image.Image) -> None:
         font_xs = load_font("xs")
@@ -393,7 +393,7 @@ class KarmaTool:
         if not rows:
             draw.text((_PAD_X, content_y + 6), "No credentials yet.", fill=TEXT_MUTED, font=font_xs)
 
-        render_key_hints(draw, img, [("◄►", "Screens"), ("↑↓", "Scroll")])
+        render_key_hints(draw, img, [("◄ ►", "Screens"), ("▲▼", "Scroll")])
 
     # ------------------------------------------------------------------
     # Shared header

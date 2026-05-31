@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from PIL import Image
 from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT, _default_font
-from flint.display.theme import STONE_600, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE
+from flint.display.theme import STONE_700, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_SIZE
 from flint.ui.widgets.scrollbar import draw_scrollbar
 from flint.ui.widgets.string_editor import StringEditor
 from flint.ui.theme import Theme
@@ -144,10 +144,10 @@ class ParamScreen:
             abs_i = self._scroll_offset + rel_i
             selected = (abs_i == self._index) and not self.at_run_button
 
-            label_color = t.accent if selected else TEXT_MUTED
+            label_color = t.accent if selected else TEXT_SECONDARY
             draw.text((label_x, y + 2), p.label.upper(), fill=label_color, font=label_font)
 
-            border_color = t.accent if selected else STONE_600
+            border_color = t.accent if selected else STONE_700
             draw.rectangle(
                 [box_x, y, box_right, y + row_h - 3],
                 fill=None, outline=border_color, width=1,
@@ -158,7 +158,7 @@ class ParamScreen:
                 val_color = t.accent
             else:
                 val_display = str(self.values[p.key])
-                val_color = TEXT_PRIMARY if selected else TEXT_MUTED
+                val_color = TEXT_PRIMARY if selected else TEXT_SECONDARY
 
             draw.text((box_x + 4, y + 2), val_display, fill=val_color, font=font)
 
@@ -184,7 +184,7 @@ class ParamScreen:
                 draw.text((t.padding_x, desc_y), sel.description, fill=TEXT_MUTED, font=desc_font)
 
         # Footer: RUN button
-        run_color = t.accent if self.at_run_button else TEXT_MUTED
+        run_color = t.accent if self.at_run_button else TEXT_SECONDARY
         run_font = _default_font(TEXT_SIZE["sm"])
         run_text = "[OK] RUN"
         tw = draw._draw.textlength(run_text, font=run_font)

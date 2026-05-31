@@ -170,7 +170,7 @@ class SnakeTool:
         py += 20
         draw.line([(panel_x, py), (w - _PAD_X, py)], fill=STONE_700, width=1)
         py += 4
-        draw.text((panel_x, py), "▲▼◄►", font=font_xs, fill=TEXT_MUTED)
+        draw.text((panel_x, py), "▲▼◄ ►", font=font_xs, fill=TEXT_MUTED)
         py += 12
         draw.text((panel_x, py), "Move", font=font_xs, fill=TEXT_MUTED)
         py += 14
@@ -189,7 +189,7 @@ class SnakeTool:
             draw.text((ov_x1 + 20, ov_y1 + 4), "GAME OVER", font=font_sm, fill=ERROR)
             draw.text((ov_x1 + 14, ov_y1 + 18), "OK to restart", font=font_xs, fill=WARNING)
 
-        render_key_hints(draw, img, hints=[("▲▼◄►", "Move"), ("OK", "Restart"), ("BACK", "Exit")])
+        render_key_hints(draw, img, hints=[("▲▼◄ ►", "Move"), ("OK", "Restart"), ("BACK", "Exit")])
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":

@@ -23,9 +23,11 @@ from flint.display.theme import (
     TEXT_ACCENT,
     TEXT_MUTED,
     TEXT_PRIMARY,
+    VOID,
     WARNING,
     load_font,
 )
+from flint.ui.theme import Theme
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.widgets import ScrollableTable, StatCard, StatsGrid
 
@@ -97,7 +99,7 @@ class TrafficFeatures:
 class AnomalyDetectorTool:
     id = "anomaly_detector"
     name = "Anomaly Detector"
-    category = "System"
+    category = "Network"
     icon = chr(0xF06E)  # fa-eye
 
     def __init__(self) -> None:
@@ -262,14 +264,13 @@ class AnomalyDetectorTool:
             self._training = False
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
 
         font_sm = load_font("sm")
         font_xs = load_font("xs")
 
-        draw.rectangle([(0, 0), (w, h)], fill=(7, 8, 16))
+        draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
         # Header
         draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
@@ -297,11 +298,11 @@ class AnomalyDetectorTool:
 
         if view == "Alerts":
             render_key_hints(draw, img, hints=[
-                ("OK", "Start/Stop"), ("KEY2", "Clear"), ("◄ ►", "Switch"), ("BACK", "Exit"),
+                ("OK", "Start/Stop"), ("F2", "Clear"), ("◄ ►", "Switch"), ("BACK", "Exit"),
             ])
         elif view == "Live" and self._monitoring:
             render_key_hints(draw, img, hints=[
-                ("OK", "Stop"), ("TAB", "Train"), ("KEY2", "Clear"), ("BACK", "Exit"),
+                ("OK", "Stop"), ("TAB", "Train"), ("F2", "Clear"), ("BACK", "Exit"),
             ])
         else:
             render_key_hints(draw, img, hints=[
@@ -395,7 +396,7 @@ class AnomalyDetectorTool:
         elif key in ("KEY1", "TAB") and self._monitoring and not self._training:
             threading.Thread(target=self._train_worker, daemon=True).start()
 
-        elif key == "KEY2":
+        elif key in ("KEY2", "F2"):
             self._alerts.clear()
             self._alert_table.rows = []
             with self._lock:

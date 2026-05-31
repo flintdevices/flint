@@ -3,6 +3,8 @@ import threading
 import queue
 from flint.input.base import Input
 
+_REPEAT_KEYS = {"UP", "DOWN"}
+
 _EVDEV_KEY_MAP = {
     103: "UP",
     108: "DOWN",
@@ -60,10 +62,12 @@ class EvdevInput(Input):
                 for event in device.read_loop():
                     if event.type != evdev.ecodes.EV_KEY:
                         continue
-                    if event.value == 1:  # key down only
-                        key = _EVDEV_KEY_MAP.get(event.code)
-                        if key:
-                            self._q.put(key)
+                    # value 1 = key down, value 2 = key repeat (kernel autorepeat)
+                    if event.value not in (1, 2):
+                        continue
+                    key = _EVDEV_KEY_MAP.get(event.code)
+                    if key and (event.value == 1 or key in _REPEAT_KEYS):
+                        self._q.put(key)
             except Exception:
                 device = None
                 import time

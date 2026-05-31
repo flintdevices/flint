@@ -265,7 +265,7 @@ class TvBGoneTool:
         count = len(_brand_index.get(self._brand_slug, []))
         draw.text((_PAD_X, y), f"{count} power codes", fill=TEXT_MUTED, font=font_xs)
 
-        render_key_hints(draw, img, [("OK", "Start"), ("↑↓", "Focus"), ("←→", "Select"), ("BACK", "Exit")])
+        render_key_hints(draw, img, [("OK", "Start"), ("▲▼", "Focus"), ("◄ ►", "Select"), ("BACK", "Exit")])
 
     def _render_running(
         self,
