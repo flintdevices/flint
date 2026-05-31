@@ -2,3 +2,4 @@
 set -e
 rm -rf /opt/flint/.venv
 rm -f /usr/local/bin/flint
+rm -f /usr/share/APPLaunch/applications/flint.desktop

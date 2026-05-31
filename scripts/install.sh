@@ -81,21 +81,29 @@ BASE_PKGS=(
 )
 
 NET_PKGS=(
-  iputils-ping
-  traceroute
-  nmap
-  wget
-  dnsutils
-  mtr-tiny
-  netcat-openbsd
-  arp-scan
-  nbtscan
-  avahi-utils
-  socat
-  whois
-  fping
-  masscan
   aircrack-ng
+  arp-scan
+  avahi-daemon
+  curl
+  dnsmasq
+  dnsutils
+  ettercap-text-only
+  fping
+  hcxdumptool
+  hcxtools
+  hostapd
+  iputils-ping
+  iw
+  masscan
+  mdk4
+  mtr-tiny
+  nbtscan
+  netcat-openbsd
+  nmap
+  socat
+  traceroute
+  wget
+  whois
 )
 
 info "Installing base system packages..."

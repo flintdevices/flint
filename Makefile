@@ -7,11 +7,12 @@ MYPY := $(VENV)/bin/mypy
 
 .PHONY: setup run run-real test lint clean deploy deb release check-tools
 
-# Binaries referenced by tools/**/*.yaml
+# Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
-  bettercap bleah bluetoothctl btmon curl dig fping gatttool iw kismet \
-  masscan mtr nbtscan nc nmap nmcli nslookup ping socat tracepath \
-  traceroute ubertooth-btle wavemon wget whois
+  bettercap bleah bluetoothctl btmon curl dig dnsmasq ettercap fping \
+  gatttool hcxdumptool hostapd iw kismet masscan mdk4 mtr nbtscan nc \
+  nmap nmcli nslookup ping socat tracepath traceroute ubertooth-btle \
+  wavemon wget whois
 
 check-tools:
 	@echo "Checking tool binaries declared in tools/**/*.yaml..."

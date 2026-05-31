@@ -5,6 +5,8 @@ Maintainer: Flint Devices <contact@flintdevices.io>
 Description: Offensive security firmware for M5Stack CardputerZero
 Depends: python3 (>= 3.11), python3-pip, python3-venv,
  libjpeg-dev, libfreetype6-dev, libsdl2-dev, libsdl2-image-dev
-Recommends: nmap, aircrack-ng, iputils-ping, traceroute, curl,
- wget, dnsutils, mtr-tiny, netcat-openbsd, arp-scan, socat,
- whois, fping, masscan
+Recommends: aircrack-ng, arp-scan, avahi-daemon, curl,
+ dnsmasq, dnsutils, ettercap-text-only, fping, hcxdumptool,
+ hcxtools, hostapd, iputils-ping, iw, masscan, mdk4,
+ mtr-tiny, nbtscan, netcat-openbsd, nmap, socat, traceroute,
+ wget, whois
