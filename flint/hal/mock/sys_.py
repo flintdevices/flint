@@ -22,3 +22,27 @@ class MockSysHAL:
 
     def net_interfaces(self) -> list[str]:
         return ["eth0", "wlan0", "wlan0mon"]
+
+    def temp_celsius(self) -> float:
+        return 52.0
+
+    def disk_gb(self) -> tuple[float, float, float]:
+        return (14.2, 45.5, 59.7)
+
+    def uptime_seconds(self) -> int:
+        return 3661  # 1h 1m 1s
+
+    def load_avg(self) -> float:
+        return 0.42
+
+    def net_rates(self) -> dict[str, tuple[int, int]]:
+        return {
+            "eth0": (1024, 512),
+            "wlan0": (2048, 256),
+        }
+
+    def iface_ips(self) -> list[tuple[str, str]]:
+        return [
+            ("eth0", "192.168.1.10"),
+            ("wlan0", "10.0.0.5"),
+        ]

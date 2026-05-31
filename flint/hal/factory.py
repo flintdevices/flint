@@ -46,6 +46,12 @@ class MockHAL(FlintHAL):
     def sys_memory_mb(self):                             return self._sys.memory_mb()
     def sys_cpu_percent(self):                           return self._sys.cpu_percent()
     def sys_net_interfaces(self):                        return self._sys.net_interfaces()
+    def sys_temp_celsius(self):                          return self._sys.temp_celsius()
+    def sys_disk_gb(self):                               return self._sys.disk_gb()
+    def sys_uptime_seconds(self):                        return self._sys.uptime_seconds()
+    def sys_load_avg(self):                              return self._sys.load_avg()
+    def sys_net_rates(self):                             return self._sys.net_rates()
+    def sys_iface_ips(self):                             return self._sys.iface_ips()
     def capabilities(self) -> DeviceCapabilities:
         return DeviceCapabilities(
             has_keyboard=(FLINT_TARGET != TARGET_FLIPPERONE),
@@ -60,14 +66,14 @@ def get_hal() -> FlintHAL:
         return MockHAL()
     from flint.hal.real.wifi import RealWifiHAL
     from flint.hal.real.hid import RealHidHAL
+    from flint.hal.real.sys_ import RealSysHAL
     from flint.hal.mock.bt import MockBtHAL
     from flint.hal.mock.ir import MockIrHAL
     from flint.hal.mock.storage import MockStorageHAL
-    from flint.hal.mock.sys_ import MockSysHAL
 
     class RealHAL(FlintHAL):
         def __init__(self):
-            self._sys     = MockSysHAL()
+            self._sys     = RealSysHAL()
             self._wifi    = RealWifiHAL(exec_fn=self._sys.exec)
             self._bt      = MockBtHAL()
             self._ir      = MockIrHAL()
@@ -101,6 +107,12 @@ def get_hal() -> FlintHAL:
         def sys_memory_mb(self):                         return self._sys.memory_mb()
         def sys_cpu_percent(self):                       return self._sys.cpu_percent()
         def sys_net_interfaces(self):                    return self._sys.net_interfaces()
+        def sys_temp_celsius(self):                      return self._sys.temp_celsius()
+        def sys_disk_gb(self):                           return self._sys.disk_gb()
+        def sys_uptime_seconds(self):                    return self._sys.uptime_seconds()
+        def sys_load_avg(self):                          return self._sys.load_avg()
+        def sys_net_rates(self):                         return self._sys.net_rates()
+        def sys_iface_ips(self):                         return self._sys.iface_ips()
         def capabilities(self) -> DeviceCapabilities:
             return DeviceCapabilities(
                 has_keyboard=(FLINT_TARGET != TARGET_FLIPPERONE),

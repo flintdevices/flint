@@ -174,4 +174,34 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
+    def sys_temp_celsius(self) -> float:
+        """Returns CPU temperature in Celsius, or 0.0 if unavailable."""
+        ...
+
+    @abstractmethod
+    def sys_disk_gb(self) -> tuple[float, float, float]:
+        """Returns (used_gb, free_gb, total_gb) for the root filesystem."""
+        ...
+
+    @abstractmethod
+    def sys_uptime_seconds(self) -> int:
+        """Returns system uptime in seconds."""
+        ...
+
+    @abstractmethod
+    def sys_load_avg(self) -> float:
+        """Returns 1-minute load average."""
+        ...
+
+    @abstractmethod
+    def sys_net_rates(self) -> dict[str, tuple[int, int]]:
+        """Returns {iface: (rx_bps, tx_bps)} for non-loopback interfaces."""
+        ...
+
+    @abstractmethod
+    def sys_iface_ips(self) -> list[tuple[str, str]]:
+        """Returns [(iface, ipv4_addr)] for active non-loopback interfaces."""
+        ...
+
+    @abstractmethod
     def capabilities(self) -> "DeviceCapabilities": ...

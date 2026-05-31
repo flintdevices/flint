@@ -1,0 +1,149 @@
+from __future__ import annotations
+
+import subprocess
+import time
+
+
+_prev_cpu: tuple[int, int] | None = None
+_prev_net: dict[str, tuple[int, int, float]] = {}
+
+
+class RealSysHAL:
+    def exec(self, argv: list[str]) -> tuple[int, str]:
+        if not argv:
+            return (-1, "")
+        try:
+            result = subprocess.run(argv, capture_output=True, text=True, timeout=10)
+            return (result.returncode, result.stdout + result.stderr)
+        except Exception as e:
+            return (-1, str(e))
+
+    def memory_mb(self) -> int:
+        info: dict[str, int] = {}
+        try:
+            with open("/proc/meminfo") as fh:
+                for line in fh:
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        info[parts[0].rstrip(":")] = int(parts[1])
+        except (OSError, ValueError):
+            return 0
+        total = info.get("MemTotal", 0)
+        avail = info.get("MemAvailable", info.get("MemFree", 0))
+        return (total - avail) // 1024
+
+    def cpu_percent(self) -> float:
+        global _prev_cpu
+        try:
+            with open("/proc/stat") as fh:
+                parts = fh.readline().split()
+            values = [int(v) for v in parts[1:8]]
+            idle = values[3] + values[4]
+            total = sum(values)
+        except (OSError, ValueError, IndexError):
+            return 0.0
+        if _prev_cpu is None:
+            _prev_cpu = (idle, total)
+            return 0.0
+        prev_idle, prev_total = _prev_cpu
+        _prev_cpu = (idle, total)
+        d_total = total - prev_total
+        if d_total == 0:
+            return 0.0
+        return round((1.0 - (idle - prev_idle) / d_total) * 100, 1)
+
+    def net_interfaces(self) -> list[str]:
+        result = []
+        try:
+            with open("/proc/net/dev") as fh:
+                for line in fh:
+                    if ":" not in line:
+                        continue
+                    iface = line.split(":")[0].strip()
+                    if iface != "lo":
+                        result.append(iface)
+        except OSError:
+            pass
+        return result
+
+    def temp_celsius(self) -> float:
+        try:
+            with open("/sys/class/thermal/thermal_zone0/temp") as fh:
+                return int(fh.read().strip()) / 1000.0
+        except (OSError, ValueError):
+            return 0.0
+
+    def disk_gb(self) -> tuple[float, float, float]:
+        try:
+            import os
+            st = os.statvfs("/")
+            total = st.f_blocks * st.f_frsize
+            free = st.f_bfree * st.f_frsize
+            used = total - free
+            return (round(used / 1e9, 1), round(free / 1e9, 1), round(total / 1e9, 1))
+        except OSError:
+            return (0.0, 0.0, 0.0)
+
+    def uptime_seconds(self) -> int:
+        try:
+            with open("/proc/uptime") as fh:
+                return int(float(fh.read().split()[0]))
+        except (OSError, ValueError):
+            return 0
+
+    def load_avg(self) -> float:
+        try:
+            with open("/proc/loadavg") as fh:
+                return float(fh.read().split()[0])
+        except (OSError, ValueError):
+            return 0.0
+
+    def net_rates(self) -> dict[str, tuple[int, int]]:
+        global _prev_net
+        current: dict[str, tuple[int, int, float]] = {}
+        try:
+            with open("/proc/net/dev") as fh:
+                for line in fh:
+                    if ":" not in line:
+                        continue
+                    iface, rest = line.split(":", 1)
+                    iface = iface.strip()
+                    if iface == "lo":
+                        continue
+                    parts = rest.split()
+                    if len(parts) >= 9:
+                        current[iface] = (int(parts[0]), int(parts[8]), time.monotonic())
+        except (OSError, ValueError):
+            pass
+
+        rates: dict[str, tuple[int, int]] = {}
+        for iface, (rx, tx, ts) in current.items():
+            if iface in _prev_net:
+                prx, ptx, pts = _prev_net[iface]
+                dt = max(0.1, ts - pts)
+                rates[iface] = (int((rx - prx) / dt), int((tx - ptx) / dt))
+            else:
+                rates[iface] = (0, 0)
+        _prev_net = current
+        return rates
+
+    def iface_ips(self) -> list[tuple[str, str]]:
+        results: list[tuple[str, str]] = []
+        try:
+            proc = subprocess.run(
+                ["ip", "-4", "addr", "show"],
+                capture_output=True, text=True, timeout=3,
+            )
+            iface: str | None = None
+            for line in proc.stdout.splitlines():
+                stripped = line.strip()
+                if not line.startswith(" ") and ":" in stripped:
+                    parts = stripped.split(":")
+                    if len(parts) >= 2:
+                        iface = parts[1].strip()
+                elif stripped.startswith("inet ") and iface and iface != "lo":
+                    addr = stripped.split()[1].split("/")[0]
+                    results.append((iface, addr))
+        except Exception:
+            pass
+        return results
