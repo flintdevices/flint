@@ -197,6 +197,7 @@ body {
       <div class="btn-empty"></div>
     </div>
     <button class="btn" id="btn-back" data-key="BACK">BACK</button>
+    <button class="btn" id="btn-tab" data-key="TAB">TAB</button>
   </div>
 </div>
 
@@ -284,7 +285,7 @@ document.addEventListener('keydown', (e) => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   const map = {
     ArrowUp:'UP', ArrowDown:'DOWN', ArrowLeft:'LEFT', ArrowRight:'RIGHT',
-    Enter:'OK', Escape:'BACK', Backspace:'BACKSPACE',
+    Enter:'OK', Escape:'BACK', Backspace:'BACKSPACE', Tab:'TAB',
     '1':'KEY1','2':'KEY2','3':'KEY3','4':'KEY4'
   };
   const key = map[e.key];

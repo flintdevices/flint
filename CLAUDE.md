@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # flint
 
 Offensive security firmware for the M5Stack CardputerZero, written in Python.
@@ -8,11 +12,27 @@ Port of the flint C/LVGL project. Same tool contract, same HAL abstraction, diff
 ```bash
 make setup      # create venv, install deps, verify pygame
 make run        # emulator mode (pygame window, mock HAL)
+make run-web    # headless emulator + WebSocket server on :8080
 make run-real   # CardputerZero or RPi 3B (requires hardware)
 make test       # pytest, no hardware needed
 make lint       # ruff + mypy
 make deploy HOST=pi@<ip>  # rsync + restart
 ```
+
+Run a single test file:
+```bash
+FLINT_MOCK_HAL=1 .venv/bin/pytest tests/test_ping_tool.py -v
+```
+
+## Environment variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `FLINT_TARGET` | `emulator` | `emulator`, `cardputer`, or `flipperone` |
+| `FLINT_MOCK_HAL` | `0` | Set to `1` to use mock HAL (always on in tests) |
+| `FLINT_HEADLESS` | `0` | Set to `1` to suppress pygame window |
+| `FLINT_WEB` | `0` | Set to `1` to start WebSocket server at launch |
+| `FLINT_WEB_PORT` | `8080` | WebSocket/HTTP server port |
 
 ## Layer table
 
@@ -44,7 +64,7 @@ make deploy HOST=pi@<ip>  # rsync + restart
 | `SelectField` | LEFT/RIGHT enum picker |
 | `Modal` | Confirmation overlay (title + message + YES/NO) |
 
-All widgets follow the `Widget` protocol: `render(draw, img, rect)`.
+All widgets follow the `Widget` protocol: `render(draw, img, rect)`. Interactive widgets (`Button`, `TextInput`, `SelectField`) also expose `on_key(key) -> bool`, which returns `True` when the key was consumed.
 
 ### Screens — `flint/ui/screens/`
 
@@ -151,9 +171,20 @@ chore(deps): update pillow to 10.x
 
 Format: `type(scope): description`
 
+## Threading model
+
+- **Main thread:** input poll → `shell.on_key` → `shell.render` → `display.show`
+- **Web server thread:** asyncio event loop, WebSocket connections, screen cast broadcast at 10 FPS
+- **Tool worker threads:** long HAL ops (e.g., `wifi_scan`) started from `tool.init` — HAL calls from worker threads are safe; display writes only from main thread
+
+## HAL factory
+
+`flint/hal/factory.py` selects the real or mock implementation based on `FLINT_MOCK_HAL` / `FLINT_TARGET`. Every function in `flint/hal/base.py` must have a corresponding mock in `flint/hal/mock/` with realistic simulated data (SQLite/JSON fixtures), not empty stubs. `FLINT_MOCK_HAL=1` is the default for development and CI.
+
 ## Docs
 
 - [docs/architecture.md](docs/architecture.md) — threading model, layer decisions
+- [docs/design-system.md](docs/design-system.md) — visual identity, color tokens, layout rules
 - [docs/prerequisites.md](docs/prerequisites.md) — setup per platform
 - [docs/tool-development.md](docs/tool-development.md) — step-by-step tool guide
 - [docs/contributing.md](docs/contributing.md) — PR process, code style
