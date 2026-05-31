@@ -1,0 +1,16 @@
+{
+  "slug": "09_probe_scan",
+  "title": "Probe Scan",
+  "description": "Passive probe scan: nearby device MACs and their requested SSIDs.",
+  "screen_type": "ToolScreen",
+  "category": "WiFi",
+  "tags": [
+    "probe-scan",
+    "recon",
+    "wifi"
+  ],
+  "files": {
+    "1x": "1x/09_probe_scan.png",
+    "2x": "2x/09_probe_scan.png"
+  }
+}

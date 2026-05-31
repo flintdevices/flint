@@ -1,0 +1,16 @@
+{
+  "slug": "03_ping_stats",
+  "title": "Rich Output — Ping Stats",
+  "description": "Structured ping results: AVG latency, jitter, packet loss, sparkline.",
+  "screen_type": "RichOutputScreen",
+  "category": "Network",
+  "tags": [
+    "ping",
+    "stats",
+    "rich-output"
+  ],
+  "files": {
+    "1x": "1x/03_ping_stats.png",
+    "2x": "2x/03_ping_stats.png"
+  }
+}

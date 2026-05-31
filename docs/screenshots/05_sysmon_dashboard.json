@@ -1,0 +1,17 @@
+{
+  "slug": "05_sysmon_dashboard",
+  "title": "Sysmon — Dashboard",
+  "description": "System monitor: CPU, RAM, temperature, uptime, network I/O.",
+  "screen_type": "RichOutputScreen",
+  "category": "System",
+  "tags": [
+    "sysmon",
+    "dashboard",
+    "cpu",
+    "memory"
+  ],
+  "files": {
+    "1x": "1x/05_sysmon_dashboard.png",
+    "2x": "2x/05_sysmon_dashboard.png"
+  }
+}

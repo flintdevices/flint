@@ -1,0 +1,17 @@
+{
+  "slug": "07_beacon_spam_running",
+  "title": "Beacon Spam — Running",
+  "description": "Beacon spam active: mode, channel, round counter live.",
+  "screen_type": "ToolScreen",
+  "category": "WiFi",
+  "tags": [
+    "beacon-spam",
+    "attack",
+    "running",
+    "wifi"
+  ],
+  "files": {
+    "1x": "1x/07_beacon_spam_running.png",
+    "2x": "2x/07_beacon_spam_running.png"
+  }
+}

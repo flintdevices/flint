@@ -1,0 +1,17 @@
+{
+  "slug": "08_handshake_capture",
+  "title": "Handshake Capture — Running",
+  "description": "WPA handshake capture in progress: EAPOL count, .cap file.",
+  "screen_type": "ToolScreen",
+  "category": "WiFi",
+  "tags": [
+    "handshake",
+    "capture",
+    "eapol",
+    "wifi"
+  ],
+  "files": {
+    "1x": "1x/08_handshake_capture.png",
+    "2x": "2x/08_handshake_capture.png"
+  }
+}

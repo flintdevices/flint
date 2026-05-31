@@ -1,0 +1,16 @@
+{
+  "slug": "02_wifi_scan",
+  "title": "WiFi Scan",
+  "description": "Wi-Fi network scan: SSIDs, signal strength, encryption.",
+  "screen_type": "RichOutputScreen",
+  "category": "WiFi",
+  "tags": [
+    "wifi-scan",
+    "ap",
+    "table"
+  ],
+  "files": {
+    "1x": "1x/02_wifi_scan.png",
+    "2x": "2x/02_wifi_scan.png"
+  }
+}
