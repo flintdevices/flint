@@ -12,5 +12,6 @@ CATEGORY_ICONS: dict[str, str] = {
     "RF":        chr(0xF519),  # fa-tower-broadcast
     "Files":     chr(0xF07B),  # fa-folder
     "Utils":     chr(0xF7D9),  # fa-screwdriver-wrench
-    "Dummy":     chr(0xF0C3),  # fa-flask
+    "Dummy":          chr(0xF0C3),  # fa-flask
+    "JS Interpreter": chr(0xF121),  # fa-code
 }
