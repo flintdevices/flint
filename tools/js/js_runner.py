@@ -50,7 +50,7 @@ function storageWrite(key, val) { __storageWrite_raw(String(key), String(val)); 
 class JsRunnerTool:
     id = "js_runner"
     name = "JS Runner"
-    category = "System"
+    category = "JS Interpreter"
     icon = chr(0xF121)  # fa-code
 
     def __init__(self) -> None:

@@ -17,7 +17,7 @@ def ctx():
 
 @pytest.fixture
 def tool():
-    from tools.system.js_runner import JsRunnerTool
+    from tools.js.js_runner import JsRunnerTool
     return JsRunnerTool()
 
 
