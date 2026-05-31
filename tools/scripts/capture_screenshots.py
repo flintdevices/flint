@@ -47,219 +47,132 @@ class Shot:
 
 # Each entry: (Shot metadata, list of keypresses to reach the screen from current state)
 # Navigation starts after bootstrap is dismissed (OK sent at the start of capture_all).
-_HOME = []  # after 8× BACK, always at home carousel index 0 (Bluetooth)
-_TO_NET = ["RIGHT", "RIGHT", "RIGHT", "RIGHT", "OK"]         # home→Network (idx 4)
-_TO_WIFI = ["RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "OK"]  # home→WiFi (idx 5)
-_TO_SYS = ["RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "OK"]  # home→System (idx 6)
-# Network shell tools: Shell Tools is at idx 3 (after 3 regular items)
-_NET_SHELL = ["RIGHT", "RIGHT", "RIGHT", "OK"]               # Network→Shell Tools submenu
-# Ping is idx 11 in Net shell list; open tool with OK, then DOWN×3+OK to hit RUN button
-_TO_PING_PARAM = _TO_NET + _NET_SHELL + ["RIGHT"] * 11 + ["OK"]
-_RUN_PING = _TO_PING_PARAM + ["DOWN", "DOWN", "DOWN", "OK"]  # navigate to RUN and execute
-# Nmap is idx 9 in Net shell list; 5 params → DOWN×5+OK
-_TO_NMAP_PARAM = _TO_NET + _NET_SHELL + ["RIGHT"] * 9 + ["OK"]
-# WiFi Shell Tools is the last item (idx 19 = LEFT wraps)
-_WIFI_SHELL = ["LEFT", "OK"]                                  # WiFi→Shell Tools (last item)
-# Airodump is idx 2 in WiFi shell; 22 params → DOWN×22+OK to RUN
-_TO_AIRODUMP_PARAM = _TO_WIFI + _WIFI_SHELL + ["RIGHT", "RIGHT", "OK"]
-_RUN_AIRODUMP = _TO_AIRODUMP_PARAM + ["DOWN"] * 22 + ["OK"]
-# DEAUTH is idx 2 in WiFi regular tools
-_TO_DEAUTH = _TO_WIFI + ["RIGHT", "RIGHT", "OK"]
-# Bluetooth: home idx 0 → OK (opens Bluetooth carousel, only Shell Tools) → OK (opens submenu) → OK (opens Bleah param)
-_TO_BLEAH_PARAM = ["OK", "OK", "OK"]
-# System carousel order: About(0) SysMonitor(1) WebServer(2) Settings(3)
-_TO_SYSMON = _TO_SYS + ["RIGHT", "OK"]
-_TO_SETTINGS = _TO_SYS + ["RIGHT", "RIGHT", "RIGHT", "OK"]
-_TO_ABOUT = _TO_SYS + ["OK"]
+_TO_WIFI = ["RIGHT"] * 5 + ["OK"]          # home (BT=0) → WiFi (idx 5)
+_TO_NET  = ["RIGHT"] * 4 + ["OK"]          # home → Network (idx 4)
+_TO_SYS  = ["RIGHT"] * 6 + ["OK"]          # home → System (idx 6)
+
+# Ping is at Network idx 14 (alpha-sorted: ...Nslookup(13), Ping(14), ...)
+# ShellTool ParamScreen: 3 params (host, count, timeout) then RUN → DOWN×3
+_TO_PING_PARAM = _TO_NET + ["RIGHT"] * 14 + ["OK"]
+_RUN_PING      = _TO_PING_PARAM + ["DOWN"] * 3 + ["OK"]
+
+# Sys Monitor is at System idx 3 (About(0), Dummy(1), Settings(2), Sys Monitor(3), ...)
+_TO_SYSMON    = _TO_SYS + ["RIGHT"] * 3 + ["OK"]
+# Scan is at WiFi idx 22
+_TO_WIFI_SCAN = _TO_WIFI + ["RIGHT"] * 22 + ["OK"]
+
+# Attack tools (all have WARN→CONFIG→STATUS flow)
+# BEACON SPAM idx=4: OK(open)→WARN→OK(accept)→CONFIG(3 params)→DOWN×3→OK(RUN)
+_TO_BEACON_STATUS    = _TO_WIFI + ["RIGHT"] * 4 + ["OK"] + ["OK"] + ["DOWN"] * 3 + ["OK"]
+# DEAUTH idx=6: OK→WARN→OK→CONFIG(4 params)→DOWN×4→OK(RUN)
+_TO_DEAUTH_STATUS    = _TO_WIFI + ["RIGHT"] * 6 + ["OK"] + ["OK"] + ["DOWN"] * 4 + ["OK"]
+# Handshake Capture idx=11: OK→WARN→OK→CONFIG(5 params)→DOWN×5→OK(RUN)
+_TO_HANDSHAKE_STATUS = _TO_WIFI + ["RIGHT"] * 11 + ["OK"] + ["OK"] + ["DOWN"] * 5 + ["OK"]
+# PROBE SCAN idx=20: opens directly as live scanner
+_TO_PROBE_SCAN = _TO_WIFI + ["RIGHT"] * 20 + ["OK"]
+
 
 SHOTS: list[tuple[Shot, list[str]]] = [
-    # ── Home ──────────────────────────────────────────────────────────────────
     (
         Shot(
             slug="01_home_carousel",
             title="Home — Categories",
-            description="Main navigation carousel showing all tool categories available on the device.",
+            description="Main navigation carousel showing all tool categories.",
             screen_type="CarouselScreen",
             category="Navigation",
-            tags=["home", "carousel", "navigation", "categories"],
+            tags=["home", "carousel", "navigation"],
         ),
-        _HOME,
-    ),
-    # ── WiFi category ─────────────────────────────────────────────────────────
-    (
-        Shot(
-            slug="02_category_wifi",
-            title="WiFi Tools",
-            description="Carousel of offensive WiFi tools: deauth, beacon spam, evil portal, and more.",
-            screen_type="CarouselScreen",
-            category="WiFi",
-            tags=["wifi", "carousel", "offensive", "tools"],
-        ),
-        _TO_WIFI,
-    ),
-    # ── Network category ──────────────────────────────────────────────────────
-    (
-        Shot(
-            slug="03_category_net",
-            title="Network Tools",
-            description="Carousel of network reconnaissance tools: ping, nmap, traceroute, arp-scan, and more.",
-            screen_type="CarouselScreen",
-            category="Network",
-            tags=["network", "carousel", "recon", "tools"],
-        ),
-        _TO_NET,
-    ),
-    # ── Shell Tools submenu ───────────────────────────────────────────────────
-    (
-        Shot(
-            slug="04_shell_tools_submenu",
-            title="Shell Tools — Network",
-            description="Shell Tools submenu showing CLI-wrapped network utilities: nmap, ping, arp-scan, traceroute, etc.",
-            screen_type="CarouselScreen",
-            category="Network",
-            tags=["shell-tools", "carousel", "network", "submenu"],
-        ),
-        _TO_NET + _NET_SHELL,
-    ),
-    # ── Param screens ─────────────────────────────────────────────────────────
-    (
-        Shot(
-            slug="05_param_ping",
-            title="Params — Ping",
-            description="Parameter form for the ping tool. Fields: host, count, timeout. Supports keyboard entry.",
-            screen_type="ParamScreen",
-            category="Network",
-            tags=["ping", "params", "network", "form"],
-        ),
-        _TO_PING_PARAM,
+        [],
     ),
     (
         Shot(
-            slug="06_param_nmap",
-            title="Params — Nmap",
-            description="Parameter form for nmap: target, scan type (ping/quick/service), timing T1-T5, port range.",
-            screen_type="ParamScreen",
-            category="Network",
-            tags=["nmap", "params", "network", "form", "scanner"],
-        ),
-        _TO_NMAP_PARAM,
-    ),
-    (
-        Shot(
-            slug="07_param_airodump",
-            title="Params — Airodump-ng",
-            description="Parameter form for airodump-ng: interface, channel, BSSID filter, output format.",
-            screen_type="ParamScreen",
-            category="WiFi",
-            tags=["airodump", "params", "wifi", "form", "capture"],
-        ),
-        _TO_AIRODUMP_PARAM,
-    ),
-    (
-        Shot(
-            slug="08_param_deauth",
-            title="Legal Warning — Deauth",
-            description="Legal warning screen shown before the Wi-Fi deauthentication attack tool.",
-            screen_type="ParamScreen",
-            category="WiFi",
-            tags=["deauth", "warning", "wifi", "legal"],
-        ),
-        _TO_DEAUTH,
-    ),
-    (
-        Shot(
-            slug="09_param_bleah",
-            title="Params — Bleah",
-            description="Parameter form for Bleah BLE enumerator: target MAC, adapter index, read/write flags.",
-            screen_type="ParamScreen",
-            category="Bluetooth",
-            tags=["ble", "bluetooth", "params", "form", "bleah"],
-        ),
-        _TO_BLEAH_PARAM,
-    ),
-    # ── Output screens ────────────────────────────────────────────────────────
-    (
-        Shot(
-            slug="10_output_ping",
-            title="Output — Ping Running",
-            description="Live text output screen while ping is running against the mock host 8.8.8.8.",
-            screen_type="OutputScreen",
-            category="Network",
-            tags=["ping", "output", "running", "network"],
-        ),
-        _RUN_PING,  # navigate to RUN button (DOWN×3) and execute
-    ),
-    (
-        Shot(
-            slug="11_rich_ping_stats",
-            title="Rich Output — Ping Stats",
-            description="Structured ping results: AVG latency, jitter, packet loss, and count cards with sparkline.",
-            screen_type="RichOutputScreen",
-            category="Network",
-            tags=["ping", "stats", "rich-output", "sparkline", "network"],
-        ),
-        _RUN_PING,  # same path; settle window collects frames as ping runs
-    ),
-    (
-        Shot(
-            slug="12_rich_ping_chart",
-            title="Rich Output — Ping Chart",
-            description="Full line chart of ping RTT over time showing latency trend.",
-            screen_type="RichOutputScreen",
-            category="Network",
-            tags=["ping", "chart", "rich-output", "line-chart", "network"],
-        ),
-        _RUN_PING + ["RIGHT"],  # after ping starts, RIGHT to chart page
-    ),
-    # ── WiFi Scan (mock HAL returns real simulated APs) ───────────────────────
-    # Scan is idx 14 in WiFi regular tools; open with OK, wait for scan to complete
-    (
-        Shot(
-            slug="13_wifi_scan",
+            slug="02_wifi_scan",
             title="WiFi Scan",
-            description="Wi-Fi network scan showing nearby access points with SSID, signal strength, and encryption.",
+            description="Wi-Fi network scan: SSIDs, signal strength, encryption.",
             screen_type="RichOutputScreen",
             category="WiFi",
-            tags=["wifi-scan", "ap", "table", "wifi", "scan"],
+            tags=["wifi-scan", "ap", "table"],
         ),
-        _TO_WIFI + ["RIGHT"] * 14 + ["OK"],
+        _TO_WIFI_SCAN,
     ),
-    # ── System ────────────────────────────────────────────────────────────────
     (
         Shot(
-            slug="14_sysmon_dashboard",
+            slug="03_ping_stats",
+            title="Rich Output — Ping Stats",
+            description="Structured ping results: AVG latency, jitter, packet loss, sparkline.",
+            screen_type="RichOutputScreen",
+            category="Network",
+            tags=["ping", "stats", "rich-output"],
+        ),
+        _RUN_PING,
+    ),
+    (
+        Shot(
+            slug="04_ping_chart",
+            title="Rich Output — Ping Chart",
+            description="Full line chart of ping RTT over time.",
+            screen_type="RichOutputScreen",
+            category="Network",
+            tags=["ping", "chart", "line-chart"],
+        ),
+        _RUN_PING + ["RIGHT"],
+    ),
+    (
+        Shot(
+            slug="05_sysmon_dashboard",
             title="Sysmon — Dashboard",
-            description="System monitor: CPU usage, RAM, temperature, uptime, and network I/O with sparklines.",
+            description="System monitor: CPU, RAM, temperature, uptime, network I/O.",
             screen_type="RichOutputScreen",
             category="System",
-            tags=["sysmon", "system", "dashboard", "cpu", "memory"],
+            tags=["sysmon", "dashboard", "cpu", "memory"],
         ),
         _TO_SYSMON,
     ),
     (
         Shot(
-            slug="15_settings",
-            title="Settings",
-            description="Settings screen: theme picker (dark-cyan, dark-green, light, flipper) and menu mode selector.",
+            slug="06_deauth_running",
+            title="Deauth — Running",
+            description="Wi-Fi deauth attack in progress: target AP, packet counter live.",
             screen_type="ToolScreen",
-            category="System",
-            tags=["settings", "system", "theme", "configuration"],
+            category="WiFi",
+            tags=["deauth", "attack", "running", "wifi"],
         ),
-        _TO_SETTINGS,
+        _TO_DEAUTH_STATUS,
     ),
     (
         Shot(
-            slug="16_about",
-            title="About",
-            description="About screen: flint logo, version number, license, target platform, and contributors.",
+            slug="07_beacon_spam_running",
+            title="Beacon Spam — Running",
+            description="Beacon spam active: mode, channel, round counter live.",
             screen_type="ToolScreen",
-            category="System",
-            tags=["about", "system", "version", "info"],
+            category="WiFi",
+            tags=["beacon-spam", "attack", "running", "wifi"],
         ),
-        _TO_ABOUT,
+        _TO_BEACON_STATUS,
+    ),
+    (
+        Shot(
+            slug="08_handshake_capture",
+            title="Handshake Capture — Running",
+            description="WPA handshake capture in progress: EAPOL count, .cap file.",
+            screen_type="ToolScreen",
+            category="WiFi",
+            tags=["handshake", "capture", "eapol", "wifi"],
+        ),
+        _TO_HANDSHAKE_STATUS,
+    ),
+    (
+        Shot(
+            slug="09_probe_scan",
+            title="Probe Scan",
+            description="Passive probe scan: nearby device MACs and their requested SSIDs.",
+            screen_type="ToolScreen",
+            category="WiFi",
+            tags=["probe-scan", "recon", "wifi"],
+        ),
+        _TO_PROBE_SCAN,
     ),
 ]
-
 
 async def _wait_for_frame(ws, prev_data: bytes | None, timeout: float = 5.0) -> bytes:
     """Wait until a frame different from prev_data arrives."""
@@ -353,7 +266,15 @@ async def _navigate_and_capture(slug: str, keys: list[str]) -> bytes:
     This guarantees we see the state after each keypress. After all keys, poll
     for any additional frames during a settle window (needed for running tools).
     """
-    OUTPUT_SLUGS = {"10_output_ping", "11_rich_ping_stats", "12_rich_ping_chart", "13_wifi_scan"}
+    OUTPUT_SLUGS = {
+        "02_wifi_scan",
+        "03_ping_stats",
+        "04_ping_chart",
+        "06_deauth_running",
+        "07_beacon_spam_running",
+        "08_handshake_capture",
+        "09_probe_scan",
+    }
 
     async with ws_connect(WS_URL_1X, ping_interval=None) as ws:
         # Consume the initial home carousel frame
