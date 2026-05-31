@@ -77,6 +77,36 @@ class FlintHAL(ABC):
         """
         ...
 
+    @abstractmethod
+    def wifi_sniff_eapol(
+        self,
+        interface: str,
+        on_frame: "Callable[[dict], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        """Sniff EAPOL 4-way handshake frames on interface (must be in monitor mode).
+
+        on_frame receives: {"bssid": str, "client_mac": str, "msg_num": int, "channel": int}
+        msg_num is 1–4 corresponding to the WPA handshake message number.
+        Returns when stop_flag() returns True.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_inject_eapol_msg1(
+        self,
+        interface: str,
+        bssid: str,
+        client_mac: str,
+        channel: int,
+    ) -> None:
+        """Inject a crafted bad EAPOL Message 1 frame toward client_mac on channel.
+
+        Forces client to re-initiate the 4-way handshake without sending deauth.
+        interface must be in monitor/injection mode.
+        """
+        ...
+
     # Bluetooth
     @abstractmethod
     def bt_scan(self) -> list[dict]: ...

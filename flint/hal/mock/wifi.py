@@ -112,3 +112,30 @@ class MockWifiHAL:
                     "rssi": ap["rssi"] + random.randint(-5, 5),
                 })
                 time.sleep(0.005)
+
+    def sniff_eapol(
+        self,
+        interface: str,
+        on_frame: "Callable[[dict], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        _MOCK_EAPOL = [
+            {"bssid": "AA:BB:CC:DD:EE:01", "client_mac": "11:22:33:44:55:01", "msg_num": 1, "channel": 6},
+            {"bssid": "AA:BB:CC:DD:EE:01", "client_mac": "11:22:33:44:55:01", "msg_num": 2, "channel": 6},
+            {"bssid": "AA:BB:CC:DD:EE:02", "client_mac": "11:22:33:44:55:02", "msg_num": 1, "channel": 1},
+            {"bssid": "AA:BB:CC:DD:EE:01", "client_mac": "11:22:33:44:55:01", "msg_num": 3, "channel": 6},
+            {"bssid": "AA:BB:CC:DD:EE:01", "client_mac": "11:22:33:44:55:01", "msg_num": 4, "channel": 6},
+        ]
+        for frame in _MOCK_EAPOL:
+            on_frame(frame)
+            if stop_flag():
+                return
+
+    def inject_eapol_msg1(
+        self,
+        interface: str,
+        bssid: str,
+        client_mac: str,
+        channel: int,
+    ) -> None:
+        pass  # no-op in mock

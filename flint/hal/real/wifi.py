@@ -231,8 +231,128 @@ class RealWifiHAL:
             prn=_handle,
             stop_filter=lambda _: stop_flag(),
             store=False,
-
         )
+
+    def sniff_eapol(
+        self,
+        interface: str,
+        on_frame: Callable[[dict], None],
+        stop_flag: Callable[[], bool],
+    ) -> None:
+        try:
+            from scapy.all import sniff as scapy_sniff
+            from scapy.layers.dot11 import Dot11, RadioTap
+            from scapy.layers.eap import EAPOL
+        except ImportError as exc:
+            raise FlintHWUnavailableError("scapy is not installed") from exc
+
+        def _handle(pkt: object) -> None:
+            if stop_flag():
+                return
+            if not (pkt.haslayer(EAPOL) and pkt.haslayer(Dot11)):  # type: ignore[attr-defined]
+                return
+            dot11 = pkt.getlayer(Dot11)  # type: ignore[attr-defined]
+            bssid = (dot11.addr3 or "").upper()
+            client_mac = (dot11.addr2 or "").upper()
+            eapol = pkt.getlayer(EAPOL)  # type: ignore[attr-defined]
+
+            # Derive handshake message number from Key Info flags in EAPOL-Key
+            msg_num = 0
+            try:
+                raw = bytes(eapol)
+                # EAPOL-Key starts at offset 4 (type=3), Key Info at bytes 5-6
+                if len(raw) > 6 and raw[4] == 0x03:
+                    key_info = (raw[5] << 8) | raw[6]
+                    key_ack = bool(key_info & (1 << 7))
+                    key_mic = bool(key_info & (1 << 8))
+                    secure = bool(key_info & (1 << 9))
+                    if key_ack and not key_mic and not secure:
+                        msg_num = 1
+                    elif not key_ack and key_mic and not secure:
+                        msg_num = 2
+                    elif key_ack and key_mic and secure:
+                        msg_num = 3
+                    elif not key_ack and key_mic and secure:
+                        msg_num = 4
+            except Exception:
+                pass
+
+            if msg_num == 0:
+                return
+
+            channel = 0
+            if pkt.haslayer(RadioTap):  # type: ignore[attr-defined]
+                try:
+                    channel = int(pkt[RadioTap].Channel)  # type: ignore[index]
+                except Exception:
+                    channel = 0
+
+            on_frame({"bssid": bssid, "client_mac": client_mac, "msg_num": msg_num, "channel": channel})
+
+        scapy_sniff(
+            iface=interface,
+            prn=_handle,
+            filter="ether proto 0x888e",
+            stop_filter=lambda _: stop_flag(),
+            store=False,
+        )
+
+    def inject_eapol_msg1(
+        self,
+        interface: str,
+        bssid: str,
+        client_mac: str,
+        channel: int,
+    ) -> None:
+        try:
+            from scapy.all import sendp
+            from scapy.layers.dot11 import Dot11, Dot11QoS, RadioTap
+            from scapy.layers.eap import EAPOL
+            from scapy.packet import Raw
+        except ImportError as exc:
+            raise FlintHWUnavailableError("scapy is not installed") from exc
+
+        import os
+
+        # Craft EAPOL-Key Msg1: AP→client, Key Ack set, Key MIC clear
+        # Nonce is random 32 bytes; replay counter monotonically increasing
+        nonce = os.urandom(32)
+        replay_counter = int.from_bytes(os.urandom(8), "big")
+
+        # Key Info: Version=2 (AES), Pairwise=1, Ack=1 → 0x008A
+        key_info = 0x008A
+        key_info_bytes = key_info.to_bytes(2, "big")
+        replay_bytes = replay_counter.to_bytes(8, "big")
+
+        # Minimal EAPOL-Key body (95 bytes for WPA2)
+        eapol_key_body = (
+            bytes([0x01])           # descriptor type: RSN
+            + key_info_bytes        # Key Info
+            + bytes([0x00, 0x10])   # Key Length: 16
+            + replay_bytes          # Replay Counter
+            + nonce                 # WPA Nonce (32 bytes)
+            + bytes(16)             # Key IV (zeroed)
+            + bytes(8)              # Key RSC (zeroed)
+            + bytes(8)              # Reserved
+            + bytes(16)             # Key MIC (zeroed — msg1 has no MIC)
+            + bytes([0x00, 0x00])   # Key Data Length: 0
+        )
+
+        pkt = (
+            RadioTap()
+            / Dot11(
+                type=2,             # Data
+                subtype=8,          # QoS Data
+                addr1=client_mac,
+                addr2=bssid,
+                addr3=bssid,
+            )
+            / Dot11QoS()
+            / EAPOL(version=2, type=3)
+            / Raw(load=eapol_key_body)
+        )
+
+        sendp(pkt, iface=interface, verbose=False, count=1)
 
 
 # ---------------------------------------------------------------------------
