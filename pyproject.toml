@@ -10,6 +10,7 @@ dependencies = [
     "bleak",
     "scapy",
     "pyyaml",
+    "quickjs",
 ]
 
 [project.optional-dependencies]
