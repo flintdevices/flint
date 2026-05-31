@@ -1,0 +1,9 @@
+{
+  "Hikvision": ["/ISAPI/", "hikvision", "DNVRS-Webs"],
+  "Dahua":     ["/cgi-bin/magicBox.cgi", "dahua", "DH_"],
+  "Axis":      ["/axis-cgi/", "AXIS"],
+  "CPPlus":    ["/cgi-bin/snapshot.cgi", "cpplus", "CP-"],
+  "Reolink":   ["reolink", "/cgi-bin/api.cgi"],
+  "TP-Link":   ["tplink", "tp-link"],
+  "Amcrest":   ["amcrest"]
+}
