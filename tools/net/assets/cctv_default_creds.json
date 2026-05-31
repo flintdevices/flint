@@ -1,0 +1,22 @@
+[
+  ["admin", "admin"],
+  ["admin", "12345"],
+  ["admin", "password"],
+  ["root", "root"],
+  ["admin", ""],
+  ["admin", "888888"],
+  ["admin", "666666"],
+  ["admin", "1234"],
+  ["root", "pass"],
+  ["admin", "123456"],
+  ["admin", "admin123"],
+  ["admin", "1111"],
+  ["admin", "0000"],
+  ["supervisor", "supervisor"],
+  ["guest", "guest"],
+  ["user", "user"],
+  ["admin", "pass"],
+  ["admin", "123"],
+  ["root", "admin"],
+  ["root", "123456"]
+]
