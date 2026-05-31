@@ -62,6 +62,22 @@ class FlintHAL(ABC):
         """
         ...
 
+    @abstractmethod
+    def wifi_sniff_pwnagotchi(
+        self,
+        interface: str,
+        on_peer: "Callable[[dict], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        """Sniff for Pwnagotchi beacon frames on interface, calling on_peer for each detected peer.
+
+        on_peer receives: {"name": str, "face": str, "pwnd_tot": int, "pwnd_run": int,
+                           "uptime": int, "version": str, "rssi": int, "bssid": str}
+        Deduplication is the caller's responsibility.
+        Returns when stop_flag() returns True.
+        """
+        ...
+
     # Bluetooth
     @abstractmethod
     def bt_scan(self) -> list[dict]: ...

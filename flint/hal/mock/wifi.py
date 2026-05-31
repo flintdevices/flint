@@ -2,6 +2,12 @@ import random
 import time
 from typing import Any, Callable
 
+_MOCK_PWNAGOTCHI_PEERS: list[dict[str, Any]] = [
+    {"name": "alpha",   "face": "(^-^)",  "pwnd_tot": 42,  "pwnd_run": 3,  "uptime": 3600, "version": "1.8.4", "rssi": -55, "bssid": "de:ad:be:ef:de:01"},
+    {"name": "beta",    "face": "(>_<)",  "pwnd_tot": 137, "pwnd_run": 11, "uptime": 7200, "version": "1.8.5", "rssi": -68, "bssid": "de:ad:be:ef:de:02"},
+    {"name": "gamma",   "face": "(o_O)",  "pwnd_tot": 8,   "pwnd_run": 0,  "uptime": 600,  "version": "1.8.4", "rssi": -72, "bssid": "de:ad:be:ef:de:03"},
+]
+
 
 _MOCK_APS: list[dict[str, Any]] = [
     {"ssid": "FlintLab",      "bssid": "AA:BB:CC:DD:EE:01", "rssi": -45, "channel": 6,  "security": "WPA2"},
@@ -96,3 +102,15 @@ class MockWifiHAL:
                     "rssi": ap["rssi"] + random.randint(-5, 5),
                 })
                 time.sleep(0.005)
+
+    def sniff_pwnagotchi(
+        self,
+        interface: str,
+        on_peer: "Callable[[dict], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        for peer in _MOCK_PWNAGOTCHI_PEERS:
+            if stop_flag():
+                return
+            on_peer(dict(peer))
+            time.sleep(0.01)
