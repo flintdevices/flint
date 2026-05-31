@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from flint.display.config import DISPLAY_WIDTH, ScaledDraw, _default_font
-from flint.display.theme import STONE_700
+from flint.display.theme import STONE_700, SUCCESS, load_icon_font
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -19,6 +19,7 @@ class StatusBar:
         time_str: str,
         battery: int | None,
         module_name: str,
+        status_icons: list[str] | None = None,
     ) -> None:
         # Fixed header background (discrete)
         draw.rectangle(
@@ -56,3 +57,18 @@ class StatusBar:
             fill=theme.muted,
             font=font,
         )
+
+        # Status icons (e.g. web server running) — rendered left of the time
+        # FA glyph width is approximated as font_size_sm px (bbox unreliable for icon fonts)
+        if status_icons:
+            icon_font = load_icon_font(theme.font_size_sm)
+            glyph_w = theme.font_size_sm
+            x = int(DISPLAY_WIDTH - right_w - theme.padding_x)
+            for glyph in reversed(status_icons):
+                x -= glyph_w + theme.padding_x
+                draw.text(
+                    (x, theme.padding_y),
+                    glyph,
+                    fill=SUCCESS,
+                    font=icon_font,
+                )

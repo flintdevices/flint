@@ -17,6 +17,7 @@ class FlintContext:
     screen_cast: Optional["ScreenCast"] = None
     remote_input: Optional["RemoteInput"] = None
     theme: "ThemeType" = field(default_factory=lambda: _default_theme())
+    status_icons: list = field(default_factory=list)
 
     @property
     def capabilities(self) -> "DeviceCapabilities":

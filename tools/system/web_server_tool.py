@@ -29,12 +29,18 @@ class WebServerTool:
     def deinit(self, ctx) -> None:
         pass
 
+    _STATUS_ICON = chr(0xF0AC)  # fa-globe
+
     def _stop_server(self) -> None:
         if self._loop and self._running:
             self._loop.call_soon_threadsafe(self._loop.stop)
             self._running = False
         if self._ctx.screen_cast:
             self._ctx.screen_cast.set_loop(None)
+        try:
+            self._ctx.status_icons.remove(self._STATUS_ICON)
+        except ValueError:
+            pass
 
     def _run_server(self) -> None:
         from flint.web.server import FlintWebServer
@@ -66,9 +72,15 @@ class WebServerTool:
         except OSError:
             self._ip = "127.0.0.1"
         self._running = True
+        if self._STATUS_ICON not in self._ctx.status_icons:
+            self._ctx.status_icons.append(self._STATUS_ICON)
         self._loop.run_forever()
         self._loop.run_until_complete(srv.stop())
         self._running = False
+        try:
+            self._ctx.status_icons.remove(self._STATUS_ICON)
+        except ValueError:
+            pass
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         t = theme

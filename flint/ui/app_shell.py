@@ -67,6 +67,7 @@ class AppShell:
             time_str=time_str,
             battery=battery,
             module_name=module_name,
+            status_icons=list(self._ctx.status_icons),
         )
 
         return img
