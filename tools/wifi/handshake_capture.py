@@ -40,7 +40,7 @@ class HandshakeCapture:
     id = "handshake_capture"
     name = "Handshake Capture"
     category = "WiFi"
-    icon = ""  # fa-wifi
+    icon = chr(0xF1EB)  # fa-wifi
     dependencies = [
         Dependency(name="airodump-ng", required=True),
         Dependency(name="aireplay-ng", required=False),

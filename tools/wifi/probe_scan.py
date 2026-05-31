@@ -32,7 +32,7 @@ class ProbeScan:
     id = "probe_scan"
     name = "PROBE SCAN"
     category = "WiFi"
-    icon = ""  # fa-wifi
+    icon = chr(0xF1EB)  # fa-wifi
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

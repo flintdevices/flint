@@ -11,7 +11,7 @@ class WifiScan:
     id = "wifi_scan"
     name = "Scan"
     category = "WiFi"
-    icon = ""  # fa-wifi
+    icon = chr(0xF1EB)  # fa-wifi
 
     def __init__(self):
         self._aps: list[dict] = []

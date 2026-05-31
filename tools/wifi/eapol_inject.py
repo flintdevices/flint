@@ -26,7 +26,7 @@ class EapolInjectTool:
     id = "eapol_inject"
     name = "EAPOL Inject"
     category = "WiFi"
-    icon = ""  # fa-wifi
+    icon = chr(0xF1EB)  # fa-wifi
 
     def __init__(self) -> None:
         self._mode: str = "passive"

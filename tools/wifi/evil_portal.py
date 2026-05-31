@@ -105,7 +105,7 @@ class EvilPortalTool:
     id = "evil_portal"
     name = "Evil Portal"
     category = "WiFi"
-    icon = ""  # fa-wifi
+    icon = chr(0xF1EB)  # fa-wifi
     dependencies = [
         Dependency(name="hostapd", required=True),
         Dependency(name="dnsmasq", required=True),

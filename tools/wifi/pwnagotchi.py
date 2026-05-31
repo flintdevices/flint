@@ -27,7 +27,7 @@ class PwnagotchiDetector:
     id = "pwnagotchi"
     name = "PWNAGOTCHI"
     category = "WiFi"
-    icon = ""  # fa-ghost
+    icon = chr(0xF6E2)  # fa-ghost
 
     def __init__(self) -> None:
         self._running = False

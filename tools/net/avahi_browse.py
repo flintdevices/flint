@@ -7,5 +7,5 @@ class AvahiBrowseTool(ShellTool):
     id = "avahi_browse"
     name = "Avahi Browse"
     category = "Network"
-    icon = ""  # fa-database
+    icon = chr(0xF1C0)  # fa-database
     tool_yaml = "tools/net/avahi_browse.yaml"

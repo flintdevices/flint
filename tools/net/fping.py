@@ -7,5 +7,5 @@ class FpingTool(ShellTool):
     id = "fping"
     name = "Fping"
     category = "Network"
-    icon = ""  # fa-route
+    icon = chr(0xF4D7)  # fa-route
     tool_yaml = "tools/net/fping.yaml"

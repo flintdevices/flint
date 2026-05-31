@@ -7,5 +7,5 @@ class NslookupTool(ShellTool):
     id = "nslookup"
     name = "Nslookup"
     category = "Network"
-    icon = ""  # fa-globe
+    icon = chr(0xF0AC)  # fa-globe
     tool_yaml = "tools/net/nslookup.yaml"

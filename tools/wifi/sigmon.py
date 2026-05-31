@@ -28,7 +28,7 @@ class SigMon:
     id = "sigmon"
     name = "Signal Monitor"
     category = "WiFi"
-    icon = ""  # fa-signal
+    icon = chr(0xF012)  # fa-signal
 
     def __init__(self) -> None:
         self._samples: deque[float] = deque(maxlen=_MAX_SAMPLES)

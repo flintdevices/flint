@@ -9,7 +9,7 @@ class PMKIDCaptureTool(ShellTool):
     id = "pmkid_capture"
     name = "PMKID Capture"
     category = "WiFi"
-    icon = ""  # fa-wifi
+    icon = chr(0xF1EB)  # fa-wifi
     tool_yaml = "tools/wifi/pmkid_capture.yaml"
 
     def display_parser(self, line: str) -> str | None:

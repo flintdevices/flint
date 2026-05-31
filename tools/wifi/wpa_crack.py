@@ -56,7 +56,7 @@ class WpaCrack:
     id = "wpa_crack"
     name = "WPA Crack"
     category = "WiFi"
-    icon = ""  # fa-key
+    icon = chr(0xF084)  # fa-key
 
     def __init__(self) -> None:
         self._phase = "files"  # files | network_select | wordlist | cracking | results

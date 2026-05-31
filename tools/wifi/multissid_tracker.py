@@ -37,7 +37,7 @@ class MultiSSIDTracker:
     id = "multissid_tracker"
     name = "MULTI-SSID"
     category = "WiFi"
-    icon = ""  # fa-wifi
+    icon = chr(0xF1EB)  # fa-wifi
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

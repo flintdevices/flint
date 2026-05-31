@@ -80,7 +80,7 @@ class DNSSpoofTool:
     id = "dns_spoof"
     name = "DNS Spoof"
     category = "Network"
-    icon = ""  # fa-masks-theater
+    icon = chr(0xF630)  # fa-masks-theater
 
     dependencies = [
         Dependency(name="ettercap", required=True),

@@ -48,7 +48,7 @@ class EvilTwinDetect:
     id = "evil_twin_detect"
     name = "EVIL TWIN DETECT"
     category = "WiFi"
-    icon = ""  # fa-triangle-exclamation
+    icon = chr(0xF071)  # fa-triangle-exclamation
 
     def __init__(self) -> None:
         self._running = False

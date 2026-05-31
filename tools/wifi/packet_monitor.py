@@ -29,7 +29,7 @@ class PacketMonitor:
     id = "packet_monitor"
     name = "PACKET MONITOR"
     category = "WiFi"
-    icon = ""  # fa-chart-line
+    icon = chr(0xF201)  # fa-chart-line
 
     def __init__(self) -> None:
         self._running = False

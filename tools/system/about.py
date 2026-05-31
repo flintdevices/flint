@@ -56,7 +56,7 @@ class AboutTool:
     id = "about"
     name = "About"
     category = "System"
-    icon = ""  # fa-circle-info
+    icon = chr(0xF05A)  # fa-circle-info
 
     def __init__(self) -> None:
         self._tab = 0

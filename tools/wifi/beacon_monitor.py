@@ -28,7 +28,7 @@ class BeaconMonitor:
     id = "beacon_monitor"
     name = "BEACON MONITOR"
     category = "WiFi"
-    icon = ""  # fa-wifi
+    icon = chr(0xF1EB)  # fa-wifi
 
     def __init__(self) -> None:
         self._running = False

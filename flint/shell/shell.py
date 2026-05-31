@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from flint.core.registry import Registry
     from PIL import Image
 
-_SHELL_SUBMENU_ICON = ""  # fa-terminal
+_SHELL_SUBMENU_ICON = chr(0xF120)  # fa-terminal
 
 _PINNED_LAST = ("settings", "system")
 

@@ -30,7 +30,7 @@ class WifiDeauth:
     id = "wifi_deauth"
     name = "DEAUTH"
     category = "WiFi"
-    icon = ""  # fa-bolt
+    icon = chr(0xF0E7)  # fa-bolt
     dependencies = [Dependency(name="aireplay-ng", required=True)]
 
     def __init__(self) -> None:

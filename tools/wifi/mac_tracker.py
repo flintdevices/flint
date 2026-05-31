@@ -26,7 +26,7 @@ class MACTracker:
     id = "mac_tracker"
     name = "MAC TRACKER"
     category = "WiFi"
-    icon = ""  # fa-crosshairs
+    icon = chr(0xF05B)  # fa-crosshairs
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

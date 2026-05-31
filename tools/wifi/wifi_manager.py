@@ -21,7 +21,9 @@ class WifiManagerTool:
     id = "wifi_manager"
     name = "Settings"
     category = "WiFi"
-    icon = ""  # fa-wifi
+    icon = chr(0xF1EB)  # fa-wifi
+
+    _STATUS_ICON = chr(0xF1EB)  # fa-wifi
 
     def __init__(self) -> None:
         self._view: Literal["status", "networks"] = "status"
@@ -52,12 +54,26 @@ class WifiManagerTool:
             self._error = str(e)
         finally:
             self._scanning = False
+            self._sync_icon()
 
     def deinit(self, ctx) -> None:
         self._scanning = False
         self._connecting = False
         self._editor = None
         self._modal = None
+
+    def _sync_icon(self) -> None:
+        if self._ctx is None:
+            return
+        icons = self._ctx.status_icons
+        connected = bool(self._status.get("connected_ssid"))
+        if connected and self._STATUS_ICON not in icons:
+            icons.append(self._STATUS_ICON)
+        elif not connected:
+            try:
+                icons.remove(self._STATUS_ICON)
+            except ValueError:
+                pass
 
     # ------------------------------------------------------------------
     # Render
@@ -252,6 +268,7 @@ class WifiManagerTool:
             self._error = str(e)
         finally:
             self._scanning = False
+            self._sync_icon()
 
     def _do_disable(self, ctx) -> None:
         self._scanning = True
@@ -263,6 +280,7 @@ class WifiManagerTool:
             self._error = str(e)
         finally:
             self._scanning = False
+            self._sync_icon()
 
     def _do_scan(self, ctx) -> None:
         try:
@@ -272,6 +290,7 @@ class WifiManagerTool:
             self._error = str(e)
         finally:
             self._scanning = False
+            self._sync_icon()
 
     def _do_disconnect(self, ctx) -> None:
         try:
@@ -279,6 +298,8 @@ class WifiManagerTool:
             self._status = ctx.hal.wifi_status()
         except Exception as e:
             self._error = str(e)
+        finally:
+            self._sync_icon()
 
     def _start_connect(self, ctx, ap: dict, password: str) -> None:
         self._connecting = True
@@ -297,3 +318,4 @@ class WifiManagerTool:
             self._error = str(e)
         finally:
             self._connecting = False
+            self._sync_icon()

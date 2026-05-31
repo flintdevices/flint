@@ -105,7 +105,7 @@ class EvilTwinTool:
     id = "evil_twin"
     name = "Evil Twin"
     category = "WiFi"
-    icon = ""  # fa-clone
+    icon = chr(0xF24D)  # fa-clone
     dependencies = [
         Dependency(name="hostapd", required=True),
         Dependency(name="dnsmasq", required=True),

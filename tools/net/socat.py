@@ -7,5 +7,5 @@ class SocatTool(ShellTool):
     id = "socat"
     name = "Socat"
     category = "Network"
-    icon = ""  # fa-terminal
+    icon = chr(0xF120)  # fa-terminal
     tool_yaml = "tools/net/socat.yaml"

@@ -7,5 +7,5 @@ class NbtscanTool(ShellTool):
     id = "nbtscan"
     name = "NBT Scan"
     category = "Network"
-    icon = ""  # fa-crosshairs
+    icon = chr(0xF05B)  # fa-crosshairs
     tool_yaml = "tools/net/nbtscan.yaml"

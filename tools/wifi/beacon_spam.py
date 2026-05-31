@@ -36,7 +36,7 @@ class BeaconSpam:
     id = "beacon_spam"
     name = "BEACON SPAM"
     category = "WiFi"
-    icon = ""  # fa-broadcast-tower
+    icon = chr(0xF519)  # fa-broadcast-tower
     dependencies = [Dependency(name="mdk4", required=True)]
 
     def __init__(self) -> None:

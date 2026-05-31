@@ -25,7 +25,7 @@ class SettingsTool:
     id = "settings"
     name = "Settings"
     category = "System"
-    icon = ""  # fa-gear
+    icon = chr(0xF013)  # fa-gear
 
     def __init__(self) -> None:
         self._prefs: Prefs = Prefs()

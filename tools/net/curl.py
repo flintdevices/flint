@@ -7,5 +7,5 @@ class CurlTool(ShellTool):
     id = "curl"
     name = "Curl"
     category = "Network"
-    icon = ""  # fa-globe
+    icon = chr(0xF0AC)  # fa-globe
     tool_yaml = "tools/net/curl.yaml"

@@ -68,7 +68,7 @@ class SysmonTool:
     id = "sysmon"
     name = "Sys Monitor"
     category = "System"
-    icon = ""  # fa-gauge
+    icon = chr(0xF625)  # fa-gauge
 
     def __init__(self) -> None:
         self._view_idx = 0

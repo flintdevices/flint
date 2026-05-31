@@ -120,7 +120,7 @@ class KarmaTool:
     id = "karma"
     name = "Karma Attack"
     category = "WiFi"
-    icon = ""  # fa-bolt
+    icon = chr(0xF0E7)  # fa-bolt
     dependencies = [
         Dependency(name="hostapd", required=True),
         Dependency(name="dnsmasq", required=True),

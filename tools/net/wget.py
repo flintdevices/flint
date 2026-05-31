@@ -7,5 +7,5 @@ class WgetTool(ShellTool):
     id = "wget"
     name = "Wget"
     category = "Network"
-    icon = ""  # fa-globe
+    icon = chr(0xF0AC)  # fa-globe
     tool_yaml = "tools/net/wget.yaml"
