@@ -12,13 +12,12 @@ from flint.display.theme import (
     CYAN_500, CYAN_600,
     load_font, TEXT_SIZE,
 )
+from flint.config import VERSION as _VERSION
 from flint.ui.key_hints import render_key_hints, _HINT_H
 
 _HEADER_H = 18
 _PAD_X = 6
 _PAD_Y = 4
-
-from flint.config import VERSION as _VERSION
 _REPO_URL = "github.com/flintdevices/flint"
 _LICENSE = "GPL-3.0"
 _DESCRIPTION = "Offensive security firmware"
