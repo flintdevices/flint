@@ -24,7 +24,7 @@ _ASSETS = Path(__file__).parent / "assets" / "scripts"
 
 _HEADER_H = 18
 _PAD_X = 4
-_PAD_Y = 2
+_PAD_Y = 4
 _ROW_H = 14
 _MAX_OUTPUT_LINES = 200
 
@@ -208,8 +208,6 @@ class JsRunnerTool:
                 self._view = "list"
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        from flint.ui.theme import Theme
-        theme or Theme()  # resolved for future theme-aware use
         w, h = img.width, img.height
         font = load_font("sm")
 
@@ -249,7 +247,7 @@ class JsRunnerTool:
                     draw.rectangle([(0, y), (w, y + _ROW_H - 1)], fill=BG_SECONDARY)
                 draw.text((_PAD_X, y + 2), label, font=font, fill=color)
 
-        render_key_hints(draw, img, hints=[("OK", "Run"), ("UP/DOWN", "Scroll"), ("BACK", "Exit")])
+        render_key_hints(draw, img, hints=[("OK", "Run"), ("↑↓", "Scroll"), ("BACK", "Exit")])
 
     def _render_output(self, draw: ScaledDraw, img: Image.Image, w: int, h: int, font) -> None:
         # Header
@@ -277,7 +275,7 @@ class JsRunnerTool:
             color = ERROR if line.startswith("ERROR") else TEXT_PRIMARY
             draw.text((_PAD_X, y + 1), line[:52], font=font, fill=color)
 
-        hints: list[tuple[str, str]] = [("UP/DOWN", "Scroll"), ("BACK", "Exit")]
+        hints: list[tuple[str, str]] = [("↑↓", "Scroll"), ("BACK", "Exit")]
         if not self._running:
             hints.insert(0, ("OK", "Re-run"))
         render_key_hints(draw, img, hints=hints)
