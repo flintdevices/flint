@@ -65,7 +65,6 @@ def test_render_with_theme_does_not_raise(tool, ctx):
 
 def test_on_key_ok_toggles_running(tool, ctx):
     tool.init(ctx)
-    was_running = tool._running
     tool.on_key(ctx, "OK")
     tool.deinit(ctx)
 

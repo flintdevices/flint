@@ -4,7 +4,6 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 import inspect
 import threading
 
-import pytest
 
 from flint.hal.factory import get_hal
 from flint.hal.base import FlintHAL

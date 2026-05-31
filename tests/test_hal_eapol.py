@@ -3,7 +3,6 @@ import os
 
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import pytest
 
 from flint.hal.base import FlintHAL
 from flint.hal.factory import get_hal
