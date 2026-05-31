@@ -1,11 +1,27 @@
 import subprocess
 import random
+import time
+from pathlib import Path
+
+_MOCK_SLEEP_BINARIES = {
+    "aireplay-ng",
+    "mdk4",
+    "airodump-ng",
+    "hcxdumptool",
+    "tshark",
+    "hostapd",
+    "dnsmasq",
+}
 
 
 class MockSysHAL:
     def exec(self, argv: list[str]) -> tuple[int, str]:
         if not argv:
             return (-1, "")
+        binary = Path(argv[0]).name
+        if binary in _MOCK_SLEEP_BINARIES:
+            time.sleep(10)
+            return (0, "")
         try:
             result = subprocess.run(
                 argv, capture_output=True, text=True, timeout=10
