@@ -253,7 +253,7 @@ class SysmonTool:
             draw.text((0, y_pos - 4), f"{pct:>3}", font=font_xs, fill=TEXT_MUTED)
 
         # Current value label
-        draw.text((_PAD_X, bottom - 2), f"NOW {cpu:.0f}%", font=font_xs, fill=_cpu_color(cpu))
+        # draw.text((_PAD_X, bottom - 2), f"NOW {cpu:.0f}%", font=font_xs, fill=_cpu_color(cpu))
 
     def _render_network(
         self, draw, img, top, bottom, font_sm, font_xs, net_rates,
