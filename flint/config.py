@@ -1,6 +1,10 @@
 import os
+from importlib.metadata import version, PackageNotFoundError
 
-VERSION = "0.1.0"
+try:
+    VERSION = version("flint")
+except PackageNotFoundError:
+    VERSION = "0.0.0"
 
 TARGET_CARDPUTER = "cardputer"
 TARGET_EMULATOR  = "emulator"

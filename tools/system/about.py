@@ -18,7 +18,7 @@ _HEADER_H = 18
 _PAD_X = 6
 _PAD_Y = 4
 
-_VERSION = "0.2.0"
+from flint.config import VERSION as _VERSION
 _REPO_URL = "github.com/flintdevices/flint"
 _LICENSE = "GPL-3.0"
 _DESCRIPTION = "Offensive security firmware"
