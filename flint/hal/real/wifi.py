@@ -354,6 +354,71 @@ class RealWifiHAL:
 
         sendp(pkt, iface=interface, verbose=False, count=1)
 
+    def sniff_pwnagotchi(
+        self,
+        interface: str,
+        on_peer: Callable[[dict], None],
+        stop_flag: Callable[[], bool],
+    ) -> None:
+        try:
+            import json as _json
+            from scapy.all import sniff as scapy_sniff
+            from scapy.layers.dot11 import Dot11, Dot11Beacon, RadioTap
+        except ImportError:
+            return
+
+        _PWNGRID_SA = bytes([0xde, 0xad, 0xbe, 0xef, 0xde, 0xad])
+
+        def _handle(pkt: object) -> None:
+            if stop_flag():
+                return
+            if not (pkt.haslayer(Dot11Beacon) and pkt.haslayer(Dot11)):  # type: ignore[attr-defined]
+                return
+            dot11 = pkt.getlayer(Dot11)  # type: ignore[attr-defined]
+            try:
+                sa_bytes = bytes.fromhex(dot11.addr2.replace(":", ""))
+            except Exception:
+                return
+            if sa_bytes != _PWNGRID_SA:
+                return
+
+            rssi = 0
+            if pkt.haslayer(RadioTap):  # type: ignore[attr-defined]
+                try:
+                    rssi = int(pkt[RadioTap].dBm_AntSignal)  # type: ignore[index]
+                except Exception:
+                    rssi = 0
+
+            bssid = dot11.addr3 or ""
+            raw = bytes(pkt)  # type: ignore[call-overload]
+            start = raw.find(b"{", 38)
+            end = raw.rfind(b"}", start) + 1 if start != -1 else -1
+            if start == -1 or end <= start:
+                return
+            try:
+                data = _json.loads(raw[start:end].decode("utf-8", errors="replace"))
+            except Exception:
+                return
+            if "name" not in data or "pwnd_tot" not in data:
+                return
+            on_peer({
+                "name":     str(data.get("name", "")),
+                "face":     str(data.get("face", "")),
+                "pwnd_tot": int(data.get("pwnd_tot", 0)),
+                "pwnd_run": int(data.get("pwnd_run", 0)),
+                "uptime":   int(data.get("uptime", 0)),
+                "version":  str(data.get("version", "")),
+                "rssi":     rssi,
+                "bssid":    bssid,
+            })
+
+        scapy_sniff(
+            iface=interface,
+            prn=_handle,
+            stop_filter=lambda _: stop_flag(),
+            store=False,
+        )
+
 
 # ---------------------------------------------------------------------------
 # Parser for `iw dev <iface> scan` output
