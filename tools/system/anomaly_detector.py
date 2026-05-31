@@ -1,0 +1,418 @@
+from __future__ import annotations
+
+import pickle
+import socket
+import struct
+import threading
+import time
+from collections import Counter, deque
+from typing import TYPE_CHECKING
+
+from PIL import Image
+
+from flint.core.tool import flint_tool
+from flint.display.config import ScaledDraw
+from flint.display.theme import (
+    BG_SECONDARY,
+    CYAN_500,
+    ERROR,
+    INFO,
+    STONE_700,
+    STONE_800,
+    SUCCESS,
+    TEXT_ACCENT,
+    TEXT_MUTED,
+    TEXT_PRIMARY,
+    WARNING,
+    load_font,
+)
+from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.ui.widgets import ScrollableTable, StatCard, StatsGrid
+
+if TYPE_CHECKING:
+    from flint.core.context import FlintContext
+
+_HEADER_H = 18
+_PAD_X = 4
+_PAD_Y = 2
+_ROW_H = 14
+_WINDOW_SEC = 10
+_VIEWS = ["Live", "Alerts", "Stats"]
+_MODEL_FILE = "anomaly_model.pkl"
+
+
+class TrafficFeatures:
+    """Extracts feature vectors from raw packet observations."""
+
+    def __init__(self) -> None:
+        self.packets: deque[dict] = deque(maxlen=5000)
+        self._lock = threading.Lock()
+
+    def add_packet(self, size: int, proto: int, src_port: int, dst_port: int, flags: int) -> None:
+        with self._lock:
+            self.packets.append({
+                "ts": time.time(),
+                "size": size,
+                "proto": proto,
+                "src_port": src_port,
+                "dst_port": dst_port,
+                "flags": flags,
+            })
+
+    def get_features(self) -> list[float] | None:
+        now = time.time()
+        with self._lock:
+            window = [p for p in self.packets if now - p["ts"] < _WINDOW_SEC]
+
+        if len(window) < 5:
+            return None
+
+        sizes = [p["size"] for p in window]
+        protos = Counter(p["proto"] for p in window)
+        ports = Counter(p["dst_port"] for p in window)
+
+        n = len(window)
+        pps = n / _WINDOW_SEC
+        avg_size = sum(sizes) / n
+        max_size = float(max(sizes))
+        min_size = float(min(sizes))
+        std_size = (sum((s - avg_size) ** 2 for s in sizes) / n) ** 0.5
+
+        tcp_ratio = protos.get(6, 0) / n
+        udp_ratio = protos.get(17, 0) / n
+        icmp_ratio = protos.get(1, 0) / n
+
+        unique_ports = float(len(ports))
+        top_port_ratio = ports.most_common(1)[0][1] / n if ports else 0.0
+        syn_ratio = sum(1 for p in window if p["flags"] & 0x02) / n
+
+        return [
+            pps, avg_size, max_size, min_size, std_size,
+            tcp_ratio, udp_ratio, icmp_ratio,
+            unique_ports, top_port_ratio, syn_ratio,
+        ]
+
+
+@flint_tool
+class AnomalyDetectorTool:
+    id = "anomaly_detector"
+    name = "Anomaly Detector"
+    category = "System"
+    icon = chr(0xF06E)  # fa-eye
+
+    def __init__(self) -> None:
+        self._monitoring = False
+        self._stop = False
+        self._model = None
+        self._trained = False
+        self._training = False
+        self._train_samples: int = 0
+        self._features = TrafficFeatures()
+        self._alerts: deque[dict] = deque(maxlen=100)
+        self._stats: dict = {"packets": 0, "anomalies": 0, "last_score": 0.0}
+        self._iface: str = "eth0"
+        self._view_idx: int = 0
+        self._scroll: int = 0
+        self._lock = threading.Lock()
+        self._ctx: FlintContext | None = None
+        self._alert_table = ScrollableTable(
+            columns=["Time", "PPS", "Ports", "SYN"],
+            col_widths=[52, 44, 44, 44],
+        )
+
+    def init(self, ctx: FlintContext) -> None:
+        self._ctx = ctx
+        self._stop = False
+        ifaces = ctx.hal.sys_net_interfaces()
+        self._iface = ifaces[0] if ifaces else "eth0"
+        self._load_model(ctx)
+
+    def deinit(self, ctx: FlintContext) -> None:
+        self._stop = True
+        self._monitoring = False
+        self._ctx = None
+
+    def _load_model(self, ctx: FlintContext) -> bool:
+        raw = ctx.hal.storage_get(ctx, self.id, _MODEL_FILE)
+        if raw is None:
+            return False
+        try:
+            self._model = pickle.loads(raw.encode("latin-1"))  # noqa: S301
+            self._trained = True
+            return True
+        except Exception:
+            return False
+
+    def _save_model(self, ctx: FlintContext) -> None:
+        if self._model is None:
+            return
+        try:
+            raw = pickle.dumps(self._model).decode("latin-1")
+            ctx.hal.storage_set(ctx, self.id, _MODEL_FILE, raw)
+        except Exception:
+            pass
+
+    def _sniff_worker(self) -> None:
+        try:
+            sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.ntohs(3))
+            sock.bind((self._iface, 0))
+            sock.settimeout(1.0)
+        except Exception:
+            return
+
+        while self._monitoring and not self._stop:
+            try:
+                raw, _ = sock.recvfrom(65535)
+                if len(raw) < 34:
+                    continue
+                eth_proto = struct.unpack("!H", raw[12:14])[0]
+                if eth_proto != 0x0800:
+                    continue
+                ip_hdr = raw[14:34]
+                proto = ip_hdr[9]
+                total_len = struct.unpack("!H", ip_hdr[2:4])[0]
+                ihl = (ip_hdr[0] & 0x0F) * 4
+                transport = raw[14 + ihl:]
+                src_port = dst_port = 0
+                flags = 0
+                if proto == 6 and len(transport) >= 14:
+                    src_port = struct.unpack("!H", transport[0:2])[0]
+                    dst_port = struct.unpack("!H", transport[2:4])[0]
+                    flags = transport[13]
+                elif proto == 17 and len(transport) >= 8:
+                    src_port = struct.unpack("!H", transport[0:2])[0]
+                    dst_port = struct.unpack("!H", transport[2:4])[0]
+                self._features.add_packet(total_len, proto, src_port, dst_port, flags)
+                with self._lock:
+                    self._stats["packets"] += 1
+            except socket.timeout:
+                continue
+            except Exception:
+                continue
+
+        try:
+            sock.close()
+        except Exception:
+            pass
+
+    def _detect_worker(self) -> None:
+        while self._monitoring and not self._stop:
+            time.sleep(2)
+            if not self._trained or self._model is None:
+                continue
+            features = self._features.get_features()
+            if features is None:
+                continue
+            try:
+                import numpy as np
+                X = np.array([features])
+                score = float(self._model.decision_function(X)[0])
+                pred = int(self._model.predict(X)[0])
+                with self._lock:
+                    self._stats["last_score"] = score
+                if pred == -1:
+                    with self._lock:
+                        self._stats["anomalies"] += 1
+                    alert = {
+                        "time": time.strftime("%H:%M:%S"),
+                        "score": f"{score:.3f}",
+                        "pps": f"{features[0]:.0f}",
+                        "avg_size": f"{features[1]:.0f}",
+                        "syn_ratio": f"{features[10]:.2f}",
+                        "ports": f"{int(features[8])}",
+                    }
+                    self._alerts.appendleft(alert)
+                    self._alert_table.rows = [
+                        [a["time"], a["pps"], a["ports"], a["syn_ratio"]]
+                        for a in self._alerts
+                    ]
+            except Exception:
+                pass
+
+    def _train_worker(self) -> None:
+        self._training = True
+        try:
+            import numpy as np
+            from sklearn.ensemble import IsolationForest
+
+            samples: list[list[float]] = []
+            for _ in range(30):
+                if self._stop:
+                    break
+                f = self._features.get_features()
+                if f:
+                    samples.append(f)
+                time.sleep(0.5)
+
+            if len(samples) < 10:
+                return
+
+            X = np.array(samples)
+            model = IsolationForest(n_estimators=100, contamination=0.05, random_state=42)
+            model.fit(X)
+            with self._lock:
+                self._model = model
+                self._trained = True
+                self._train_samples = len(samples)
+            if self._ctx is not None:
+                self._save_model(self._ctx)
+        except Exception:
+            pass
+        finally:
+            self._training = False
+
+    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+        from flint.ui.theme import Theme
+        _t = theme or Theme()
+        w, h = img.width, img.height
+
+        font_sm = load_font("sm")
+        font_xs = load_font("xs")
+
+        draw.rectangle([(0, 0), (w, h)], fill=(7, 8, 16))
+
+        # Header
+        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        draw.text((_PAD_X, 3), "ANOMALY", font=font_sm, fill=TEXT_ACCENT)
+        tab_x = 60
+        for i, label in enumerate(_VIEWS):
+            active = i == self._view_idx
+            color = CYAN_500 if active else TEXT_MUTED
+            draw.text((tab_x + i * 68, 3), label.upper(), font=font_xs, fill=color)
+            if active:
+                bx = tab_x + i * 68
+                draw.rectangle([(bx, _HEADER_H - 2), (bx + len(label) * 6, _HEADER_H - 1)], fill=CYAN_500)
+        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700, width=1)
+
+        content_top = _HEADER_H + _PAD_Y
+        content_bottom = h - HINT_H - _PAD_Y
+
+        view = _VIEWS[self._view_idx]
+        if view == "Live":
+            self._render_live(draw, img, content_top, content_bottom, font_sm, font_xs)
+        elif view == "Alerts":
+            self._render_alerts(draw, img, content_top, content_bottom, font_xs)
+        else:
+            self._render_stats(draw, img, content_top, content_bottom, font_xs)
+
+        if view == "Alerts":
+            render_key_hints(draw, img, hints=[
+                ("OK", "Start/Stop"), ("KEY2", "Clear"), ("◄ ►", "Switch"), ("BACK", "Exit"),
+            ])
+        elif view == "Live" and self._monitoring:
+            render_key_hints(draw, img, hints=[
+                ("OK", "Stop"), ("TAB", "Train"), ("KEY2", "Clear"), ("BACK", "Exit"),
+            ])
+        else:
+            render_key_hints(draw, img, hints=[
+                ("OK", "Start"), ("◄ ►", "Switch"), ("BACK", "Exit"),
+            ])
+
+    def _render_live(self, draw, img, top, bottom, font_sm, font_xs) -> None:
+        with self._lock:
+            pkts = self._stats["packets"]
+            anom = self._stats["anomalies"]
+            score = self._stats["last_score"]
+
+        mon_color = SUCCESS if self._monitoring else TEXT_MUTED
+        mon_label = "MONITORING" if self._monitoring else "STOPPED"
+        if self._training:
+            mon_label = "TRAINING..."
+            mon_color = WARNING
+
+        trained_color = SUCCESS if self._trained else WARNING
+        trained_label = "ML READY" if self._trained else "NO MODEL"
+
+        y = top + 2
+        draw.text((_PAD_X, y), mon_label, font=font_sm, fill=mon_color)
+        draw.text((180, y), trained_label, font=font_xs, fill=trained_color)
+        y += _ROW_H
+
+        draw.line([(0, y), (img.width, y)], fill=STONE_700, width=1)
+        y += 3
+
+        draw.text((_PAD_X, y), "PKTS", font=font_xs, fill=TEXT_MUTED)
+        draw.text((40, y), str(pkts), font=font_xs, fill=TEXT_PRIMARY)
+        y += _ROW_H
+
+        anom_color = ERROR if anom > 0 else TEXT_MUTED
+        draw.text((_PAD_X, y), "ANOM", font=font_xs, fill=TEXT_MUTED)
+        draw.text((40, y), str(anom), font=font_xs, fill=anom_color)
+        y += _ROW_H
+
+        draw.text((_PAD_X, y), "SCORE", font=font_xs, fill=TEXT_MUTED)
+        draw.text((40, y), f"{score:.3f}", font=font_xs, fill=INFO)
+        y += _ROW_H
+
+        if self._alerts:
+            draw.line([(0, y), (img.width, y)], fill=STONE_700, width=1)
+            y += 3
+            draw.text((_PAD_X, y), "RECENT", font=font_xs, fill=TEXT_MUTED)
+            y += _ROW_H
+            for alert in list(self._alerts)[:2]:
+                if y + _ROW_H > bottom:
+                    break
+                draw.rectangle([(0, y), (img.width, y + _ROW_H - 1)], fill=STONE_800)
+                line = f"{alert['time']} pps={alert['pps']} p={alert['ports']} syn={alert['syn_ratio']}"
+                draw.text((_PAD_X, y + 1), line[:42], font=font_xs, fill=ERROR)
+                y += _ROW_H
+
+    def _render_alerts(self, draw, img, top, bottom, font_xs) -> None:
+        if not self._alerts:
+            draw.text((_PAD_X, top + 20), "No alerts", font=font_xs, fill=TEXT_MUTED)
+            return
+        rect = (_PAD_X, top, img.width - _PAD_X * 2, bottom - top)
+        self._alert_table.scroll_offset = self._scroll
+        self._alert_table.render(draw, img, rect)
+
+    def _render_stats(self, draw, img, top, bottom, font_xs) -> None:
+        trained_val = "YES" if self._trained else "NO"
+        samples_val = str(self._train_samples) if self._trained else "-"
+        cards = [
+            StatCard(label="TRAINED", value=trained_val),
+            StatCard(label="SAMPLES", value=samples_val),
+            StatCard(label="WINDOW", value=f"{_WINDOW_SEC}s"),
+            StatCard(label="IFACE", value=self._iface[:8]),
+        ]
+        grid = StatsGrid(cards=cards)
+        rect_h = bottom - top
+        grid.render(draw, img, (_PAD_X, top, img.width - _PAD_X * 2, rect_h))
+
+    def on_key(self, ctx: FlintContext, key: str) -> str | None:
+        if key == "BACK":
+            return "BACK"
+
+        if key == "OK":
+            if self._monitoring:
+                self._monitoring = False
+            else:
+                self._monitoring = True
+                with self._lock:
+                    self._stats["packets"] = 0
+                threading.Thread(target=self._sniff_worker, daemon=True).start()
+                threading.Thread(target=self._detect_worker, daemon=True).start()
+
+        elif key in ("KEY1", "TAB") and self._monitoring and not self._training:
+            threading.Thread(target=self._train_worker, daemon=True).start()
+
+        elif key == "KEY2":
+            self._alerts.clear()
+            self._alert_table.rows = []
+            with self._lock:
+                self._stats["anomalies"] = 0
+
+        elif key == "RIGHT":
+            self._view_idx = (self._view_idx + 1) % len(_VIEWS)
+            self._scroll = 0
+
+        elif key == "LEFT":
+            self._view_idx = (self._view_idx - 1) % len(_VIEWS)
+            self._scroll = 0
+
+        elif key == "DOWN" and self._view_idx == 1:
+            self._scroll += 1
+
+        elif key == "UP" and self._view_idx == 1:
+            self._scroll = max(0, self._scroll - 1)
+
+        return None
