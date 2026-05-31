@@ -1,0 +1,126 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import time
+import pytest
+from PIL import Image
+
+from flint.display.config import ScaledDraw
+from flint.core.context import FlintContext
+from flint.core.registry import Registry
+from flint.hal.factory import get_hal
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+@pytest.fixture
+def tool():
+    from tools.net.dns_spoof import DNSSpoofTool
+    return DNSSpoofTool()
+
+
+def test_tool_registered():
+    reg = Registry()
+    reg.discover("tools")
+    t = reg.get("dns_spoof")
+    assert t is not None
+    assert t.name
+    assert t.category
+
+
+def test_init_returns_under_16ms(tool, ctx):
+    start = time.perf_counter()
+    tool.init(ctx)
+    elapsed = time.perf_counter() - start
+    tool.deinit(ctx)
+    assert elapsed < 0.016, f"init took {elapsed*1000:.1f}ms, must be < 16ms"
+
+
+def test_deinit_idempotent(tool, ctx):
+    tool.init(ctx)
+    tool.deinit(ctx)
+    tool.deinit(ctx)
+
+
+def test_render_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_with_theme_does_not_raise(tool, ctx):
+    from flint.ui.theme import Theme
+    tool.init(ctx)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, theme=Theme())
+    tool.deinit(ctx)
+
+
+def test_on_key_ok_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    tool.deinit(ctx)
+
+
+def test_on_key_back_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "BACK")
+    tool.deinit(ctx)
+
+
+def test_on_key_up_down_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "UP")
+    tool.on_key(ctx, "DOWN")
+    tool.deinit(ctx)
+
+
+def test_on_key_left_right_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "LEFT")
+    tool.on_key(ctx, "RIGHT")
+    tool.deinit(ctx)
+
+
+def test_sites_list_is_populated(tool, ctx):
+    """Tool must have at least one phishing site available."""
+    # Sites are loaded at module level from the assets directory
+    from tools.net.dns_spoof import _SITES
+    assert len(_SITES) > 0, "module-level _SITES must not be empty"
+    # Tool instance must also expose sites
+    tool.init(ctx)
+    assert len(tool._sites) > 0, "tool._sites must not be empty after init"
+    tool.deinit(ctx)
+
+
+def test_site_selection_via_param_screen(tool, ctx):
+    """ParamScreen must include a site selector with multiple choices."""
+    tool.init(ctx)
+    ps = tool._param_screen
+    assert ps is not None, "_param_screen must be set after init"
+    # Find the site param
+    site_param = next((p for p in ps._params if p.key == "site"), None)
+    assert site_param is not None, "ParamScreen must have a 'site' param"
+    assert len(site_param.choices or []) > 0, "site param must have choices"
+    tool.deinit(ctx)
+
+
+def test_not_running_after_init(tool, ctx):
+    """Attack must not start automatically on init."""
+    tool.init(ctx)
+    assert not tool._running
+    tool.deinit(ctx)
+
+
+def test_deinit_stops_running(tool, ctx):
+    """deinit must clear _running even if called before start."""
+    tool.init(ctx)
+    tool._running = True
+    tool.deinit(ctx)
+    assert not tool._running
