@@ -33,6 +33,7 @@ class _HAL:
 class _Ctx:
     def __init__(self):
         self.hal = _HAL()
+        self.status_icons: list = []
 
 
 def _make_draw():

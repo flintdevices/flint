@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from flint.display.config import _default_font
 from flint.display.theme import (
-    BG_ELEVATED, BG_SECONDARY, CYAN_500, STONE_500, STONE_800,
+    BG_ELEVATED, BG_SECONDARY, CYAN_500, STONE_800,
     TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE,
 )
 
@@ -70,4 +70,4 @@ class ScrollableTable:
         if len(self.rows) > max_rows and max_rows > 0:
             bar_h = max(4, h * max_rows // len(self.rows))
             bar_y = y + _ROW_H + (h - _ROW_H - bar_h) * self.scroll_offset // max(1, len(self.rows) - max_rows)
-            draw.rectangle([x + w - 2, bar_y, x + w - 1, bar_y + bar_h], fill=STONE_500)
+            draw.rectangle([x + w - 2, bar_y, x + w - 1, bar_y + bar_h], fill=CYAN_500)

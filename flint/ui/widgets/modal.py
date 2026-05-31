@@ -3,7 +3,7 @@ from typing import Callable, TYPE_CHECKING
 
 from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, _default_font
 from flint.display.theme import (
-    BG_ELEVATED, CYAN_500, STONE_600, STONE_700, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE,
+    BG_ELEVATED, CYAN_500, STONE_600, STONE_700, TEXT_INVERSE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE, VOID,
 )
 
 if TYPE_CHECKING:
@@ -75,7 +75,7 @@ class Modal:
         box_y1 = DISPLAY_HEIGHT - pad_y
 
         # Dim background
-        draw.rectangle([0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT], fill=(0, 0, 0))
+        draw.rectangle([0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT], fill=VOID)
 
         # Card
         draw.rectangle([box_x0, box_y0, box_x1, box_y1], fill=BG_ELEVATED)
@@ -107,7 +107,7 @@ class Modal:
             focused = i == self._focus
             fill = CYAN_500 if focused else None
             outline = CYAN_500 if focused else STONE_600
-            text_color = (0, 0, 0) if focused else TEXT_MUTED
+            text_color = TEXT_INVERSE if focused else TEXT_MUTED
 
             draw.rectangle([x0, btn_y0, x1, btn_y0 + btn_h], fill=fill, outline=outline, width=1)
 

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from flint.display.config import _default_font
 from flint.display.theme import (
-    CYAN_500, STONE_600, STONE_700, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE,
+    CYAN_500, STONE_600, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE,
 )
 from flint.ui.widgets.string_editor import StringEditor
 
@@ -66,6 +66,8 @@ class TextInput:
         rect: tuple[int, int, int, int],
         focused: bool = False,
         has_keyboard: bool = True,
+        accent: tuple[int, int, int] = CYAN_500,
+        muted: tuple[int, int, int] = TEXT_MUTED,
     ) -> None:
         x, y, w, h = rect
         font = _default_font(TEXT_SIZE["sm"])
@@ -75,10 +77,10 @@ class TextInput:
         field_x = x + label_w
         field_w = w - label_w
 
-        label_color = CYAN_500 if focused else TEXT_MUTED
+        label_color = accent if focused else muted
         draw.text((x, y + 2), self.label.upper(), fill=label_color, font=label_font)
 
-        border_color = CYAN_500 if focused else STONE_600
+        border_color = accent if focused else STONE_600
         draw.rectangle(
             [field_x, y, field_x + field_w - 1, y + h - 1],
             fill=None, outline=border_color, width=1,
@@ -86,10 +88,10 @@ class TextInput:
 
         if self._editor is not None:
             display_val = self._editor.display
-            text_color = CYAN_500
+            text_color = accent
         else:
             display_val = self.value or ""
-            text_color = TEXT_PRIMARY if focused else TEXT_MUTED
+            text_color = TEXT_PRIMARY if focused else muted
 
         draw.text((field_x + 3, y + 2), display_val, fill=text_color, font=font)
 
@@ -102,5 +104,5 @@ class TextInput:
                 hint_w = len(hint) * 5
             draw.text(
                 (field_x + field_w - hint_w - 3, y + h - TEXT_SIZE["xs"] - 1),
-                hint, fill=STONE_700, font=hint_font,
+                hint, fill=muted, font=hint_font,
             )

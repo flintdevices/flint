@@ -237,6 +237,7 @@ class TvBGoneTool:
             draw, img,
             (_PAD_X, y, w - _PAD_X * 2, field_h),
             focused=self._focus.is_focused(_FOCUS_REGION),
+            accent=t.accent, muted=t.muted,
         )
         y += field_h + 2
 
@@ -257,6 +258,7 @@ class TvBGoneTool:
             draw, img,
             (_PAD_X, y, w - _PAD_X * 2, field_h),
             focused=self._focus.is_focused(_FOCUS_BRAND),
+            accent=t.accent, muted=t.muted,
         )
         y += field_h + 2
 

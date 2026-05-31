@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from flint.display.config import _default_font
-from flint.display.theme import CYAN_500, STONE_600, TEXT_MUTED, TEXT_INVERSE, TEXT_SIZE
+from flint.display.theme import CYAN_500, TEXT_MUTED, TEXT_INVERSE, TEXT_SIZE, STONE_700
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -31,16 +31,18 @@ class Button:
         img: "Image.Image",
         rect: tuple[int, int, int, int],
         focused: bool = False,
+        accent: tuple[int, int, int] = CYAN_500,
+        muted: tuple[int, int, int] = TEXT_MUTED,
     ) -> None:
         x, y, w, h = rect
         x1, y1 = x + w - 1, y + h - 1
 
         if focused:
-            draw.rectangle([x, y, x1, y1], fill=CYAN_500)
+            draw.rectangle([x, y, x1, y1], fill=accent)
             text_color = TEXT_INVERSE
         else:
-            draw.rectangle([x, y, x1, y1], fill=None, outline=STONE_600, width=1)
-            text_color = TEXT_MUTED
+            draw.rectangle([x, y, x1, y1], fill=None, outline=STONE_700, width=1)
+            text_color = muted
 
         font = _default_font(TEXT_SIZE["sm"])
         try:

@@ -54,6 +54,8 @@ class SelectField:
         img: "Image.Image",
         rect: tuple[int, int, int, int],
         focused: bool = False,
+        accent: tuple[int, int, int] = CYAN_500,
+        muted: tuple[int, int, int] = TEXT_MUTED,
     ) -> None:
         x, y, w, h = rect
         label_font = _default_font(TEXT_SIZE["xs"])
@@ -62,15 +64,15 @@ class SelectField:
         label_w = 80
         field_x = x + label_w
 
-        label_color = CYAN_500 if focused else TEXT_MUTED
+        label_color = accent if focused else muted
         draw.text((x, y + 2), self.label.upper(), fill=label_color, font=label_font)
 
-        border_color = CYAN_500 if focused else STONE_600
+        border_color = accent if focused else STONE_600
         draw.rectangle(
             [field_x, y, x + w - 1, y + h - 1],
             fill=None, outline=border_color, width=1,
         )
 
-        value_color = TEXT_PRIMARY if focused else TEXT_MUTED
+        value_color = TEXT_PRIMARY if focused else muted
         display = f"< {self.value} >" if focused and len(self.choices) > 1 else self.value
         draw.text((field_x + 4, y + 2), display, fill=value_color, font=value_font)

@@ -107,6 +107,7 @@ class ListMenuScreen:
             total=len(self._items),
             visible=visible,
             offset=self._scroll_offset,
+            accent=theme.accent,
         )
 
         render_key_hints(

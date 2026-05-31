@@ -83,7 +83,7 @@ class SettingsTool:
             focused = self._focus.is_focused(i)
             if focused:
                 draw.rectangle([0, y - 2, w, y + row_h - 4], fill=t.muted)
-            field.render(draw, img, rect=(_PAD_X, y, w - _PAD_X * 2, row_h - 4), focused=focused)
+            field.render(draw, img, rect=(_PAD_X, y, w - _PAD_X * 2, row_h - 4), focused=focused, accent=t.accent, muted=t.muted)
             y += row_h
 
         render_key_hints(

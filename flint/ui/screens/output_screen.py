@@ -88,6 +88,7 @@ class OutputScreen:
             total=len(self.lines),
             visible=visible_lines,
             offset=self.scroll_offset,
+            accent=t.accent,
         )
 
         footer_font = _default_font(t.font_size_xs)
