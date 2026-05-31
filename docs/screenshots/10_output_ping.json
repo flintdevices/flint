@@ -1,0 +1,17 @@
+{
+  "slug": "10_output_ping",
+  "title": "Output — Ping Running",
+  "description": "Live text output screen while ping is running against the mock host 8.8.8.8.",
+  "screen_type": "OutputScreen",
+  "category": "Network",
+  "tags": [
+    "ping",
+    "output",
+    "running",
+    "network"
+  ],
+  "files": {
+    "1x": "1x/10_output_ping.png",
+    "2x": "2x/10_output_ping.png"
+  }
+}

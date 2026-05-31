@@ -1,0 +1,18 @@
+{
+  "slug": "13_wifi_scan",
+  "title": "WiFi Scan",
+  "description": "Wi-Fi network scan showing nearby access points with SSID, signal strength, and encryption.",
+  "screen_type": "RichOutputScreen",
+  "category": "WiFi",
+  "tags": [
+    "wifi-scan",
+    "ap",
+    "table",
+    "wifi",
+    "scan"
+  ],
+  "files": {
+    "1x": "1x/13_wifi_scan.png",
+    "2x": "2x/13_wifi_scan.png"
+  }
+}

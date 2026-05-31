@@ -46,6 +46,9 @@ run:
 run-web:
 	FLINT_TARGET=emulator FLINT_MOCK_HAL=1 FLINT_WEB=1 FLINT_HEADLESS=1 $(PYTHON) -m flint
 
+screenshots:
+	$(PYTHON) tools/scripts/capture_screenshots.py
+
 run-real:
 	FLINT_TARGET=cardputer $(PYTHON) -m flint
 

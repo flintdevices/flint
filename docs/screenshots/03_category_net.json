@@ -1,0 +1,17 @@
+{
+  "slug": "03_category_net",
+  "title": "Network Tools",
+  "description": "Carousel of network reconnaissance tools: ping, nmap, traceroute, arp-scan, and more.",
+  "screen_type": "CarouselScreen",
+  "category": "Network",
+  "tags": [
+    "network",
+    "carousel",
+    "recon",
+    "tools"
+  ],
+  "files": {
+    "1x": "1x/03_category_net.png",
+    "2x": "2x/03_category_net.png"
+  }
+}

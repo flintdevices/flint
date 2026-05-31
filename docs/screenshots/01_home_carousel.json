@@ -1,0 +1,17 @@
+{
+  "slug": "01_home_carousel",
+  "title": "Home — Categories",
+  "description": "Main navigation carousel showing all tool categories available on the device.",
+  "screen_type": "CarouselScreen",
+  "category": "Navigation",
+  "tags": [
+    "home",
+    "carousel",
+    "navigation",
+    "categories"
+  ],
+  "files": {
+    "1x": "1x/01_home_carousel.png",
+    "2x": "2x/01_home_carousel.png"
+  }
+}

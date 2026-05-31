@@ -1,0 +1,18 @@
+{
+  "slug": "06_param_nmap",
+  "title": "Params — Nmap",
+  "description": "Parameter form for nmap: target, scan type (ping/quick/service), timing T1-T5, port range.",
+  "screen_type": "ParamScreen",
+  "category": "Network",
+  "tags": [
+    "nmap",
+    "params",
+    "network",
+    "form",
+    "scanner"
+  ],
+  "files": {
+    "1x": "1x/06_param_nmap.png",
+    "2x": "2x/06_param_nmap.png"
+  }
+}

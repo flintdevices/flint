@@ -48,7 +48,7 @@ def _build_inputs(remote_input):
 def _run_bootstrap(display, inputs, registry) -> bool:
     from PIL import Image
     from flint.display.config import ScaledDraw
-    from flint.ui.screens.bootstrap_screen import BootstrapScreen
+    from flint.ui.screens.bootstrap_screen import BootstrapScreen, BOOTSTRAP_DURATION
 
     missing_req, missing_opt = collect_deps(registry)
     screen = BootstrapScreen(missing_required=missing_req, missing_optional=missing_opt)
@@ -62,6 +62,10 @@ def _run_bootstrap(display, inputs, registry) -> bool:
             key = inp.get_key()
             if key:
                 screen.on_key(key)
+        # In headless mode, auto-advance past dependency warnings so the web
+        # server can start without waiting for a human to press OK.
+        if HEADLESS and screen._elapsed >= BOOTSTRAP_DURATION:
+            screen.on_key("OK")
         img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
         draw = ScaledDraw(img)
         screen.render(draw, img)

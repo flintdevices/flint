@@ -1,0 +1,17 @@
+{
+  "slug": "08_param_deauth",
+  "title": "Legal Warning — Deauth",
+  "description": "Legal warning screen shown before the Wi-Fi deauthentication attack tool.",
+  "screen_type": "ParamScreen",
+  "category": "WiFi",
+  "tags": [
+    "deauth",
+    "warning",
+    "wifi",
+    "legal"
+  ],
+  "files": {
+    "1x": "1x/08_param_deauth.png",
+    "2x": "2x/08_param_deauth.png"
+  }
+}

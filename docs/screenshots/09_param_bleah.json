@@ -1,0 +1,18 @@
+{
+  "slug": "09_param_bleah",
+  "title": "Params — Bleah",
+  "description": "Parameter form for Bleah BLE enumerator: target MAC, adapter index, read/write flags.",
+  "screen_type": "ParamScreen",
+  "category": "Bluetooth",
+  "tags": [
+    "ble",
+    "bluetooth",
+    "params",
+    "form",
+    "bleah"
+  ],
+  "files": {
+    "1x": "1x/09_param_bleah.png",
+    "2x": "2x/09_param_bleah.png"
+  }
+}
