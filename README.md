@@ -38,14 +38,103 @@ The launcher calls `run.sh` with `FLINT_TARGET=cardputer`, which uses the frameb
 
 ## Tools
 
-| Tool | Category | Description |
-|------|----------|-------------|
-| `dummy` | System | Reference tool skeleton |
-| `wifi_scan` | WiFi | Scan nearby access points |
-| `wifi_deauth` | WiFi | Deauth attack (requires monitor mode) |
-| `web_server` | System | Start the asyncio web UI server |
-| `ping` | Network | Ping a host (ShellTool) |
-| `traceroute` | Network | Traceroute to a host (ShellTool) |
+### WiFi
+
+| Tool | Description |
+|------|-------------|
+| `wifi_scan` | Scan nearby access points |
+| `wifi_deauth` | Deauth attack (requires monitor mode) |
+| `beacon_spam` | Flood the air with fake SSIDs |
+| `beacon_monitor` | Monitor beacon frames passively |
+| `evil_twin` | Rogue AP with captive portal |
+| `evil_portal` | Captive portal server |
+| `evil_twin_detect` | Detect rogue APs on the network |
+| `karma` | Karma attack — respond to all probe requests |
+| `handshake_capture` | Capture WPA handshakes |
+| `pmkid_capture` | Capture PMKID without client deauth |
+| `wpa_crack` | Crack WPA handshake with wordlist |
+| `probe_scan` | Sniff probe requests from nearby devices |
+| `station_scan` | Enumerate connected clients |
+| `packet_monitor` | Live packet counter by type |
+| `mac_tracker` | Track devices by MAC address |
+| `multissid_tracker` | Track devices across multiple SSIDs |
+| `eapol_inject` | Inject EAPOL frames |
+| `pwnagotchi` | Detect nearby Pwnagotchi devices |
+| `sigmon` | Signal strength monitor |
+| `wifi_manager` | WiFi connection manager |
+| `airmon_ng` | Toggle monitor mode (airmon-ng) |
+| `airodump_ng` | Capture packets (airodump-ng) |
+| `aireplay_ng` | Inject packets (aireplay-ng) |
+| `kismet` | Wireless network detector (Kismet) |
+| `bettercap` | Network attack framework (bettercap) |
+| `iw` | Wireless interface control (iw) |
+| `nmcli` | NetworkManager CLI (nmcli) |
+| `wavemon` | Wireless signal monitor (wavemon) |
+
+### Network
+
+| Tool | Description |
+|------|-------------|
+| `ping` | Ping a host |
+| `fping` | Ping multiple hosts in parallel |
+| `traceroute` | Traceroute to a host |
+| `tracepath` | Tracepath to a host |
+| `mtr` | Combined ping + traceroute (mtr) |
+| `nmap` | Port scanner and service detector |
+| `masscan` | High-speed TCP port scanner |
+| `arp_scan` | ARP host discovery |
+| `avahi_browse` | mDNS/DNS-SD service discovery |
+| `nbtscan` | NetBIOS name scanner |
+| `dig` | DNS lookup (dig) |
+| `nslookup` | DNS lookup (nslookup) |
+| `whois` | WHOIS query |
+| `wget` | HTTP file download |
+| `curl` | HTTP client (curl) |
+| `nc` | Netcat — TCP/UDP Swiss army knife |
+| `socat` | Multipurpose relay (socat) |
+| `dns_spoof` | DNS spoofing with local HTTP server |
+| `cctv_scanner` | Scan for open CCTV/IP cameras |
+| `anomaly_detector` | Network traffic anomaly detection |
+
+### Bluetooth
+
+| Tool | Description |
+|------|-------------|
+| `bluetoothctl` | Interactive Bluetooth controller |
+| `btmon` | Bluetooth packet monitor |
+| `bleah` | BLE scanner and enumerator |
+| `gatttool` | GATT attribute reader/writer |
+| `ubertooth` | Ubertooth One BLE sniffer |
+
+### IR
+
+| Tool | Description |
+|------|-------------|
+| `tvbgone` | Broadcast TV power-off IR signals |
+
+### System
+
+| Tool | Description |
+|------|-------------|
+| `sysmon` | CPU, memory and system monitor |
+| `web_server` | Start the asyncio web UI server |
+| `settings` | Device settings |
+| `about` | Firmware version and device info |
+| `dummy` | Reference tool skeleton |
+
+### JS Interpreter
+
+| Tool | Description |
+|------|-------------|
+| `js_runner` | Run JavaScript snippets on-device |
+
+### Games
+
+| Tool | Description |
+|------|-------------|
+| `snake` | Snake |
+| `pong` | Pong |
+| `tetris` | Tetris |
 
 ## ShellTool — adding Linux CLI tools
 
@@ -92,8 +181,15 @@ Tools have access to a ready-made widget library under `flint/ui/`:
 | `TextInput` | `flint.ui.widgets` | Labeled text field, keyboard-adaptive |
 | `SelectField` | `flint.ui.widgets` | LEFT/RIGHT enum picker |
 | `Modal` | `flint.ui.widgets` | Confirmation overlay |
+| `StatCard` | `flint.ui.widgets` | Label + value card |
+| `StatsGrid` | `flint.ui.widgets` | 2×2 grid of StatCards |
+| `Sparkline` | `flint.ui.widgets` | Minimal line mini-chart |
+| `LineChart` | `flint.ui.widgets` | Full line chart with axes |
+| `ScrollableTable` | `flint.ui.widgets` | Tabular data with scroll |
+| `StringEditor` | `flint.ui.widgets` | In-place string editor |
 | `ParamScreen` | `flint.ui.screens` | Form with multiple fields and RUN button |
 | `OutputScreen` | `flint.ui.screens` | Scrollable subprocess output |
+| `RichOutputScreen` | `flint.ui.screens` | Multi-page widget layout for structured output |
 
 Device capabilities (keyboard presence, screen size) are available via `ctx.capabilities`.
 
