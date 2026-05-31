@@ -49,27 +49,27 @@ class Shot:
 # Navigation starts after bootstrap is dismissed (OK sent at the start of capture_all).
 _TO_WIFI = ["RIGHT"] * 5 + ["OK"]          # home (BT=0) → WiFi (idx 5)
 _TO_NET  = ["RIGHT"] * 4 + ["OK"]          # home → Network (idx 4)
-_TO_SYS  = ["RIGHT"] * 6 + ["OK"]          # home → System (idx 6)
+_TO_SYS  = ["RIGHT"] * 6 + ["OK"]          # home → System (idx 6, pinned last)
 
-# Ping is at Network idx 14 (alpha-sorted: ...Nslookup(13), Ping(14), ...)
-# ShellTool ParamScreen: 3 params (host, count, timeout) then RUN → DOWN×3
-_TO_PING_PARAM = _TO_NET + ["RIGHT"] * 14 + ["OK"]
+# Ping: Network Shell Tools submenu (regular: Anomaly Detector(0), CCTV Scanner(1), DNS Spoof(2), ShellTools(3))
+# Then Ping is at Shell Tools idx 11. ShellTool ParamScreen: 3 params then RUN.
+_TO_PING_PARAM = _TO_NET + ["RIGHT"] * 3 + ["OK"] + ["RIGHT"] * 11 + ["OK"]
 _RUN_PING      = _TO_PING_PARAM + ["DOWN"] * 3 + ["OK"]
 
-# Sys Monitor is at System idx 3 (About(0), Dummy(1), Settings(2), Sys Monitor(3), ...)
-_TO_SYSMON    = _TO_SYS + ["RIGHT"] * 3 + ["OK"]
-# Scan is at WiFi idx 22
-_TO_WIFI_SCAN = _TO_WIFI + ["RIGHT"] * 22 + ["OK"]
+# Sys Monitor is at System idx 1 (About(0), Sys Monitor(1), Web Server(2), Settings(3))
+_TO_SYSMON    = _TO_SYS + ["RIGHT"] * 1 + ["OK"]
+# Scan is at WiFi regular idx 14
+_TO_WIFI_SCAN = _TO_WIFI + ["RIGHT"] * 14 + ["OK"]
 
 # Attack tools (all have WARN→CONFIG→STATUS flow)
-# BEACON SPAM idx=4: OK(open)→WARN→OK(accept)→CONFIG(3 params)→DOWN×3→OK(RUN)
-_TO_BEACON_STATUS    = _TO_WIFI + ["RIGHT"] * 4 + ["OK"] + ["OK"] + ["DOWN"] * 3 + ["OK"]
-# DEAUTH idx=6: OK→WARN→OK→CONFIG(4 params)→DOWN×4→OK(RUN)
-_TO_DEAUTH_STATUS    = _TO_WIFI + ["RIGHT"] * 6 + ["OK"] + ["OK"] + ["DOWN"] * 4 + ["OK"]
-# Handshake Capture idx=11: OK→WARN→OK→CONFIG(5 params)→DOWN×5→OK(RUN)
-_TO_HANDSHAKE_STATUS = _TO_WIFI + ["RIGHT"] * 11 + ["OK"] + ["OK"] + ["DOWN"] * 5 + ["OK"]
-# PROBE SCAN idx=20: opens directly as live scanner
-_TO_PROBE_SCAN = _TO_WIFI + ["RIGHT"] * 20 + ["OK"]
+# BEACON SPAM idx=1: OK(open)→WARN→OK(accept)→CONFIG(3 params)→DOWN×3→OK(RUN)
+_TO_BEACON_STATUS    = _TO_WIFI + ["RIGHT"] * 1 + ["OK"] + ["OK"] + ["DOWN"] * 3 + ["OK"]
+# DEAUTH idx=2: OK→WARN→OK→CONFIG(4 params)→DOWN×4→OK(RUN)
+_TO_DEAUTH_STATUS    = _TO_WIFI + ["RIGHT"] * 2 + ["OK"] + ["OK"] + ["DOWN"] * 4 + ["OK"]
+# Handshake Capture idx=7: OK→WARN→OK→CONFIG(5 params)→DOWN×5→OK(RUN)
+_TO_HANDSHAKE_STATUS = _TO_WIFI + ["RIGHT"] * 7 + ["OK"] + ["OK"] + ["DOWN"] * 5 + ["OK"]
+# PROBE SCAN idx=12: open then TAB to start capture
+_TO_PROBE_SCAN = _TO_WIFI + ["RIGHT"] * 12 + ["OK"] + ["TAB"]
 
 
 SHOTS: list[tuple[Shot, list[str]]] = [

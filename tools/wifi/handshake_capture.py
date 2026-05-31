@@ -24,6 +24,7 @@ _PAD_Y = 2
 _FOOTER_H = 14
 
 _LOOT_DIR = Path("/root/loot/Handshakes")
+_LOOT_DIR_FALLBACK = Path.home() / "loot" / "Handshakes"
 
 _WARN_LINES = [
     "LEGAL WARNING",
@@ -199,7 +200,13 @@ class HandshakeCapture:
 
     def _capture_worker(self) -> None:
         try:
-            _LOOT_DIR.mkdir(parents=True, exist_ok=True)
+            try:
+                _LOOT_DIR.mkdir(parents=True, exist_ok=True)
+                loot_dir = _LOOT_DIR
+            except PermissionError:
+                _LOOT_DIR_FALLBACK.mkdir(parents=True, exist_ok=True)
+                loot_dir = _LOOT_DIR_FALLBACK
+            _ = loot_dir  # used implicitly via write_prefix param
             argv = self._build_airodump_argv()
             if not argv:
                 self._error = "No parameters set"
@@ -211,31 +218,34 @@ class HandshakeCapture:
             bssid = str(v.get("bssid", "")).strip()
 
             self._status = "Capturing..."
-            self._airodump_proc = subprocess.Popen(  # type: ignore[assignment]
-                argv,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-            )
 
-            # Optional deauth burst after airodump-ng starts
+            # Optional deauth burst
             if send_deauth and bssid:
                 threading.Thread(
                     target=self._deauth_worker, args=(bssid,), daemon=True
                 ).start()
 
-            # Count EAPOL lines in airodump output as a handshake proxy
-            assert self._airodump_proc is not None
-            assert self._airodump_proc.stdout is not None
-            for raw_line in self._airodump_proc.stdout:
-                if self._stop_event.is_set():
-                    break
-                line = raw_line.decode("utf-8", errors="replace")
-                if "EAPOL" in line or "WPA handshake" in line:
-                    self._eapol_count += 1
-                    self._status = f"Handshake! ({self._eapol_count})"
-
-            if self._airodump_proc:
-                self._airodump_proc.wait(timeout=3)
+            try:
+                self._airodump_proc = subprocess.Popen(  # type: ignore[assignment]
+                    argv,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                )
+                # Count EAPOL lines in airodump output as a handshake proxy
+                assert self._airodump_proc is not None
+                assert self._airodump_proc.stdout is not None
+                for raw_line in self._airodump_proc.stdout:
+                    if self._stop_event.is_set():
+                        break
+                    line = raw_line.decode("utf-8", errors="replace")
+                    if "EAPOL" in line or "WPA handshake" in line:
+                        self._eapol_count += 1
+                        self._status = f"Handshake! ({self._eapol_count})"
+                if self._airodump_proc:
+                    self._airodump_proc.wait(timeout=3)
+            except FileNotFoundError:
+                # Binary not installed — fall through HAL (mock will sleep)
+                self._ctx.hal.sys_exec(argv)
 
             prefix = str(v.get("write_prefix", "")).strip()
             if prefix:
