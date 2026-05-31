@@ -21,7 +21,21 @@ git pull
 make test && make lint
 ```
 
-### 2. Bump version, commit, and tag
+### 2. Generate release notes
+
+```bash
+make changelog VERSION=1.2.3
+```
+
+This opens Claude Code with the `/changelog` skill, which:
+1. Reads commits since the last tag
+2. Generates bilingual (PT+EN) release notes grouped by tool
+3. Shows a preview for you to confirm or edit
+4. Injects the block into `CHANGELOG.md` and creates a commit
+
+Review the generated `CHANGELOG.md` entry before proceeding.
+
+### 3. Bump version, commit, and tag
 
 ```bash
 make release VERSION=1.2.3
@@ -32,7 +46,7 @@ This single command:
 2. Commits with `chore(release): bump version to 1.2.3`
 3. Creates the `v1.2.3` tag locally
 
-### 3. Push
+### 4. Push
 
 ```bash
 git push origin main v1.2.3
@@ -40,7 +54,7 @@ git push origin main v1.2.3
 
 Pushing the tag triggers the GitHub Actions release workflow.
 
-### 4. GitHub Actions takes over
+### 5. GitHub Actions takes over
 
 The [release workflow](.github/workflows/release.yml) runs automatically:
 
