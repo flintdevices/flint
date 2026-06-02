@@ -1,0 +1,17 @@
+{
+  "slug": "12_anomaly_detector",
+  "title": "Anomaly Detector — Monitoring",
+  "description": "Network anomaly detection: live packet rate, anomaly score, alerts.",
+  "screen_type": "ToolScreen",
+  "category": "Network",
+  "tags": [
+    "anomaly",
+    "ids",
+    "network",
+    "defensive"
+  ],
+  "files": {
+    "1x": "1x/12_anomaly_detector.png",
+    "2x": "2x/12_anomaly_detector.png"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "slug": "13_cctv_scanner",
+  "title": "CCTV Scanner",
+  "description": "IoT camera discovery: scan results with IP, brand, open ports, streams.",
+  "screen_type": "ToolScreen",
+  "category": "Network",
+  "tags": [
+    "cctv",
+    "iot",
+    "scanner",
+    "network"
+  ],
+  "files": {
+    "1x": "1x/13_cctv_scanner.png",
+    "2x": "2x/13_cctv_scanner.png"
+  }
+}

@@ -51,13 +51,15 @@ _TO_WIFI = ["RIGHT"] * 5 + ["OK"]          # home (BT=0) → WiFi (idx 5)
 _TO_NET  = ["RIGHT"] * 4 + ["OK"]          # home → Network (idx 4)
 _TO_SYS  = ["RIGHT"] * 6 + ["OK"]          # home → System (idx 6, pinned last)
 
-# Ping: Network Shell Tools submenu (regular: Anomaly Detector(0), CCTV Scanner(1), DNS Spoof(2), ShellTools(3))
-# Then Ping is at Shell Tools idx 11. ShellTool ParamScreen: 3 params then RUN.
+# Network carousel: regular tools sorted A-Z, then Shell Tools slot.
+# Regular: Anomaly Detector(0), CCTV Scanner(1), DNS Spoof(2), Shell Tools(3)
+# Ping is in Shell Tools at idx 11. ShellTool ParamScreen: 3 params then RUN.
 _TO_PING_PARAM = _TO_NET + ["RIGHT"] * 3 + ["OK"] + ["RIGHT"] * 11 + ["OK"]
 _RUN_PING      = _TO_PING_PARAM + ["DOWN"] * 3 + ["OK"]
 
 # Sys Monitor is at System idx 1 (About(0), Sys Monitor(1), Web Server(2), Settings(3))
 _TO_SYSMON    = _TO_SYS + ["RIGHT"] * 1 + ["OK"]
+# WiFi carousel: regular tools sorted A-Z (idx 0-18), Shell Tools slot at idx 19.
 # Scan is at WiFi regular idx 14
 _TO_WIFI_SCAN = _TO_WIFI + ["RIGHT"] * 14 + ["OK"]
 
@@ -70,6 +72,18 @@ _TO_DEAUTH_STATUS    = _TO_WIFI + ["RIGHT"] * 2 + ["OK"] + ["OK"] + ["DOWN"] * 4
 _TO_HANDSHAKE_STATUS = _TO_WIFI + ["RIGHT"] * 7 + ["OK"] + ["OK"] + ["DOWN"] * 5 + ["OK"]
 # PROBE SCAN idx=12: open then TAB to start capture
 _TO_PROBE_SCAN = _TO_WIFI + ["RIGHT"] * 12 + ["OK"] + ["TAB"]
+
+# New shots
+# Games category is home idx 1; Tetris is Games idx 2
+_TO_TETRIS = ["RIGHT"] * 1 + ["OK"] + ["RIGHT"] * 2 + ["OK"]
+# Signal Monitor is WiFi regular idx 16; auto-starts on open
+_TO_SIGMON = _TO_WIFI + ["RIGHT"] * 16 + ["OK"]
+# Station Scan is WiFi regular idx 17; auto-starts on open
+_TO_STATION_SCAN = _TO_WIFI + ["RIGHT"] * 17 + ["OK"]
+# Anomaly Detector is Network idx 0; OK to start monitoring
+_START_ANOMALY = _TO_NET + ["OK"]
+# CCTV Scanner is Network idx 1; OK to start scan
+_START_CCTV = _TO_NET + ["RIGHT"] * 1 + ["OK"] + ["OK"]
 
 
 SHOTS: list[tuple[Shot, list[str]]] = [
@@ -172,6 +186,61 @@ SHOTS: list[tuple[Shot, list[str]]] = [
         ),
         _TO_PROBE_SCAN,
     ),
+    (
+        Shot(
+            slug="10_signal_monitor",
+            title="Signal Monitor",
+            description="Real-time RSSI line chart: signal strength over time for nearby APs.",
+            screen_type="RichOutputScreen",
+            category="WiFi",
+            tags=["sigmon", "rssi", "line-chart", "wifi"],
+        ),
+        _TO_SIGMON,
+    ),
+    (
+        Shot(
+            slug="11_station_scan",
+            title="Station Scan",
+            description="Connected client discovery: MAC addresses, vendor, signal, packet count.",
+            screen_type="RichOutputScreen",
+            category="WiFi",
+            tags=["station-scan", "clients", "recon", "wifi"],
+        ),
+        _TO_STATION_SCAN,
+    ),
+    (
+        Shot(
+            slug="12_anomaly_detector",
+            title="Anomaly Detector — Monitoring",
+            description="Network anomaly detection: live packet rate, anomaly score, alerts.",
+            screen_type="ToolScreen",
+            category="Network",
+            tags=["anomaly", "ids", "network", "defensive"],
+        ),
+        _START_ANOMALY,
+    ),
+    (
+        Shot(
+            slug="13_cctv_scanner",
+            title="CCTV Scanner",
+            description="IoT camera discovery: scan results with IP, brand, open ports, streams.",
+            screen_type="ToolScreen",
+            category="Network",
+            tags=["cctv", "iot", "scanner", "network"],
+        ),
+        _START_CCTV,
+    ),
+    (
+        Shot(
+            slug="14_tetris",
+            title="Tetris",
+            description="Tetris running on the device: falling blocks, score, level, lines.",
+            screen_type="ToolScreen",
+            category="Games",
+            tags=["tetris", "game", "fun"],
+        ),
+        _TO_TETRIS,
+    ),
 ]
 
 async def _wait_for_frame(ws, prev_data: bytes | None, timeout: float = 5.0) -> bytes:
@@ -266,14 +335,20 @@ async def _navigate_and_capture(slug: str, keys: list[str]) -> bytes:
     This guarantees we see the state after each keypress. After all keys, poll
     for any additional frames during a settle window (needed for running tools).
     """
-    OUTPUT_SLUGS = {
-        "02_wifi_scan",
-        "03_ping_stats",
-        "04_ping_chart",
-        "06_deauth_running",
-        "07_beacon_spam_running",
-        "08_handshake_capture",
-        "09_probe_scan",
+    # Settle time (seconds) per slug — screens that need data to accumulate before capture.
+    SETTLE_TIMES: dict[str, float] = {
+        "02_wifi_scan":         6.0,
+        "03_ping_stats":        6.0,
+        "04_ping_chart":        6.0,
+        "06_deauth_running":    6.0,
+        "07_beacon_spam_running": 6.0,
+        "08_handshake_capture": 6.0,
+        "09_probe_scan":        6.0,
+        "10_signal_monitor":    4.0,
+        "11_station_scan":      5.0,
+        "12_anomaly_detector":  6.0,
+        "13_cctv_scanner":      10.0,
+        "14_tetris":            2.0,
     }
 
     async with ws_connect(WS_URL_1X, ping_interval=None) as ws:
@@ -292,9 +367,10 @@ async def _navigate_and_capture(slug: str, keys: list[str]) -> bytes:
             if f:
                 frame = f
 
-        # Settle window for tool output screens
-        if slug in OUTPUT_SLUGS:
-            deadline = asyncio.get_event_loop().time() + 6.0
+        # Settle window for screens that need time to accumulate data
+        settle = SETTLE_TIMES.get(slug, 0.0)
+        if settle > 0:
+            deadline = asyncio.get_event_loop().time() + settle
             while asyncio.get_event_loop().time() < deadline:
                 f = await _recv(ws, timeout=0.5)
                 if f:

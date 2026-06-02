@@ -1,0 +1,17 @@
+{
+  "slug": "10_signal_monitor",
+  "title": "Signal Monitor",
+  "description": "Real-time RSSI line chart: signal strength over time for nearby APs.",
+  "screen_type": "RichOutputScreen",
+  "category": "WiFi",
+  "tags": [
+    "sigmon",
+    "rssi",
+    "line-chart",
+    "wifi"
+  ],
+  "files": {
+    "1x": "1x/10_signal_monitor.png",
+    "2x": "2x/10_signal_monitor.png"
+  }
+}

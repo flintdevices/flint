@@ -1,0 +1,16 @@
+{
+  "slug": "14_tetris",
+  "title": "Tetris",
+  "description": "Tetris running on the device: falling blocks, score, level, lines.",
+  "screen_type": "ToolScreen",
+  "category": "Games",
+  "tags": [
+    "tetris",
+    "game",
+    "fun"
+  ],
+  "files": {
+    "1x": "1x/14_tetris.png",
+    "2x": "2x/14_tetris.png"
+  }
+}

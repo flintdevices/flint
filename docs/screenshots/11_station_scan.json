@@ -1,0 +1,17 @@
+{
+  "slug": "11_station_scan",
+  "title": "Station Scan",
+  "description": "Connected client discovery: MAC addresses, vendor, signal, packet count.",
+  "screen_type": "RichOutputScreen",
+  "category": "WiFi",
+  "tags": [
+    "station-scan",
+    "clients",
+    "recon",
+    "wifi"
+  ],
+  "files": {
+    "1x": "1x/11_station_scan.png",
+    "2x": "2x/11_station_scan.png"
+  }
+}
