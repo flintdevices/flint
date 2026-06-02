@@ -28,7 +28,7 @@ _DEFAULT_PWR   = 14
 class LoraRadioTool:
     id       = "lora_radio"
     name     = "LoRa Radio"
-    category = "RF"
+    category = "LoRa"
     icon     = ""  # fa-wifi
 
     def __init__(self) -> None:
@@ -36,6 +36,7 @@ class LoraRadioTool:
         self._history: list[dict] = []
         self._scroll: int = 0
         self._error: str | None = None
+        self._tx_sent: bool = False
         self._stop = threading.Event()
         self._freq_mhz: float = _DEFAULT_FREQ
         self._sf: int = _DEFAULT_SF
@@ -47,6 +48,7 @@ class LoraRadioTool:
         self._ctx = ctx
         self._receiving = False
         self._error = None
+        self._tx_sent = False
         self._stop.clear()
 
     def deinit(self, ctx) -> None:
@@ -78,6 +80,8 @@ class LoraRadioTool:
             draw.text((_PAD_X, status_y), f"ERR: {self._error[:42]}", font=font_base, fill=ERROR)
         elif self._receiving:
             draw.text((_PAD_X, status_y), "Listening...", font=font_base, fill=WARNING)
+        elif self._tx_sent:
+            draw.text((_PAD_X, status_y), "Sent.", font=font_base, fill=SUCCESS)
         elif self._last_rssi is not None:
             snr_str = f"{self._last_snr:.1f}" if self._last_snr is not None else "?"
             draw.text(
@@ -105,7 +109,7 @@ class LoraRadioTool:
                 rows_data.append([hex_str, str(pkt["rssi"]), f"{pkt['snr']:.1f}"])
 
             table = ScrollableTable(columns=col_headers, col_widths=col_widths, rows=rows_data)
-            table.render(draw, img, (0, table_top, w, content_bottom))
+            table.render(draw, img, (0, table_top, w, content_bottom - table_top))
         else:
             draw.text((_PAD_X, table_top + 4), "No messages.", font=font_base, fill=TEXT_MUTED)
 
@@ -122,12 +126,15 @@ class LoraRadioTool:
     def on_key(self, ctx, key: str) -> None:
         if key in ("KEY1", "TAB") and not self._receiving:
             self._error = None
+            self._tx_sent = False
             self._stop.clear()
             self._receiving = True
             threading.Thread(target=self._rx_worker, daemon=True).start()
             return
 
         if key == "OK" and not self._receiving:
+            self._error = None
+            self._tx_sent = False
             threading.Thread(target=self._tx_worker, daemon=True).start()
             return
 
@@ -181,5 +188,6 @@ class LoraRadioTool:
                 cr=_DEFAULT_CR, tx_power=_DEFAULT_PWR,
             )
             self._ctx.hal.lora_send(b"FLINT")
+            self._tx_sent = True
         except Exception as exc:
             self._error = str(exc)[:48]

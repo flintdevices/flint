@@ -84,6 +84,15 @@ _START_ANOMALY = _TO_NET + ["OK"]
 # CCTV Scanner is Network idx 1; OK to start scan
 _START_CCTV = _TO_NET + ["RIGHT"] * 1 + ["OK"] + ["OK"]
 
+# NFC: home idx 4; NFC Scan is the only tool (idx 0); TAB to start scan
+_TO_NFC       = ["RIGHT"] * 4 + ["OK"]
+_START_NFC_SCAN = _TO_NFC + ["OK"] + ["TAB"]
+
+# RF: home idx 6; LoRa Radio idx 0, RF Scan idx 1; TAB to start on each
+_TO_RF          = ["RIGHT"] * 6 + ["OK"]
+_START_LORA_RX  = _TO_RF + ["OK"] + ["TAB"]
+_START_RF_SCAN  = _TO_RF + ["RIGHT"] * 1 + ["OK"] + ["TAB"]
+
 
 SHOTS: list[tuple[Shot, list[str]]] = [
     (
@@ -240,6 +249,39 @@ SHOTS: list[tuple[Shot, list[str]]] = [
         ),
         _TO_TETRIS,
     ),
+    (
+        Shot(
+            slug="15_nfc_scan",
+            title="NFC Scan",
+            description="NFC tag scanner: passive scan results with tag type, UID, and SAK.",
+            screen_type="ToolScreen",
+            category="NFC",
+            tags=["nfc", "scan", "rfid", "uid"],
+        ),
+        _START_NFC_SCAN,
+    ),
+    (
+        Shot(
+            slug="16_lora_radio",
+            title="LoRa Radio — Receiving",
+            description="LoRa radio receiver: frequency, SF, BW config and incoming packet log.",
+            screen_type="ToolScreen",
+            category="RF",
+            tags=["lora", "rf", "receive", "packet"],
+        ),
+        _START_LORA_RX,
+    ),
+    (
+        Shot(
+            slug="17_rf_scan",
+            title="RF Scan & Copy",
+            description="Sub-GHz signal scanner: frequency, protocol, key, and bit length.",
+            screen_type="ToolScreen",
+            category="RF",
+            tags=["rf", "subghz", "scan", "cc1101"],
+        ),
+        _START_RF_SCAN,
+    ),
 ]
 
 async def _wait_for_frame(ws, prev_data: bytes | None, timeout: float = 5.0) -> bytes:
@@ -348,6 +390,9 @@ async def _navigate_and_capture(slug: str, keys: list[str]) -> bytes:
         "12_anomaly_detector":  6.0,
         "13_cctv_scanner":      10.0,
         "14_tetris":            2.0,
+        "15_nfc_scan":          5.0,
+        "16_lora_radio":        4.0,
+        "17_rf_scan":           6.0,
     }
 
     async with ws_connect(WS_URL_1X, ping_interval=None) as ws:

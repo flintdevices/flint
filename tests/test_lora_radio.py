@@ -17,7 +17,7 @@ def ctx():
 
 @pytest.fixture
 def tool():
-    from tools.rf.lora_radio import LoraRadioTool
+    from tools.lora.lora_radio import LoraRadioTool
     return LoraRadioTool()
 
 
@@ -27,7 +27,7 @@ def test_tool_registered():
     t = reg.get("lora_radio")
     assert t is not None
     assert t.name
-    assert t.category == "RF"
+    assert t.category == "LoRa"
 
 
 def test_init_returns_under_16ms(tool, ctx):
