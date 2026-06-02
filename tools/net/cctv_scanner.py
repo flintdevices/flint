@@ -384,8 +384,8 @@ class CctvScannerTool:
         content_top = _HEADER_H + _PAD_Y
         footer_y = h - HINT_H
 
-        # Stats grid (2×2, 48px tall)
-        _GRID_H = 48
+        # Stats grid (2×2, 80px tall — each cell is 36px, value font (16px) at y+14 fits with 6px margin)
+        _GRID_H = 80
         grid = StatsGrid(cards=[
             StatCard(label="SCN",  value=str(stats["scanned"]),
                      color=CYAN_500 if stats["scanned"] > 0 else TEXT_MUTED),
@@ -405,10 +405,7 @@ class CctvScannerTool:
         status_y = footer_y - _ROW_H
         list_bottom = status_y - _PAD_Y
 
-        if not cameras:
-            if not scanning:
-                draw.text((_PAD_X, list_top + 8), "OK=Scan  TAB=Mode", font=font_xs, fill=TEXT_SECONDARY)
-        else:
+        if cameras:
             table_rows = [
                 [
                     cam["ip"],
