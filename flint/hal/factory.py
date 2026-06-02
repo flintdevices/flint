@@ -12,12 +12,14 @@ class MockHAL(FlintHAL):
         from flint.hal.mock.storage import MockStorageHAL
         from flint.hal.mock.sys_ import MockSysHAL
         from flint.hal.mock.hid import MockHidHAL
+        from flint.hal.mock.rf import MockRfHAL
         self._wifi    = MockWifiHAL()
         self._bt      = MockBtHAL()
         self._ir      = MockIrHAL()
         self._storage = MockStorageHAL()
         self._sys     = MockSysHAL()
         self._hid     = MockHidHAL()
+        self._rf      = MockRfHAL()
 
     def wifi_scan(self):                             return self._wifi.scan()
     def wifi_connect(self, ssid, password):          return self._wifi.connect(ssid, password)
@@ -52,6 +54,10 @@ class MockHAL(FlintHAL):
     def sys_load_avg(self):                              return self._sys.load_avg()
     def sys_net_rates(self):                             return self._sys.net_rates()
     def sys_iface_ips(self):                             return self._sys.iface_ips()
+    def rf_capabilities(self):                        return self._rf.capabilities()
+    def rf_scan_freq(self, freq_mhz, timeout_s=5.0):  return self._rf.scan_freq(freq_mhz, timeout_s)
+    def rf_receive(self, freq_mhz, timeout_s=10.0):   return self._rf.receive(freq_mhz, timeout_s)
+    def rf_transmit(self, signal, freq_mhz):          return self._rf.transmit(signal, freq_mhz)
     def capabilities(self) -> DeviceCapabilities:
         return DeviceCapabilities(
             has_keyboard=(FLINT_TARGET != TARGET_FLIPPERONE),
@@ -73,12 +79,14 @@ def get_hal() -> FlintHAL:
 
     class RealHAL(FlintHAL):
         def __init__(self):
+            from flint.hal.real.rf import RealRfHAL
             self._sys     = RealSysHAL()
             self._wifi    = RealWifiHAL(exec_fn=self._sys.exec)
             self._bt      = MockBtHAL()
             self._ir      = MockIrHAL()
             self._storage = MockStorageHAL()
             self._hid     = RealHidHAL()
+            self._rf      = RealRfHAL(exec_fn=self._sys.exec)
 
         def wifi_scan(self):                             return self._wifi.scan()
         def wifi_connect(self, ssid, password):          return self._wifi.connect(ssid, password)
@@ -113,6 +121,10 @@ def get_hal() -> FlintHAL:
         def sys_load_avg(self):                          return self._sys.load_avg()
         def sys_net_rates(self):                         return self._sys.net_rates()
         def sys_iface_ips(self):                         return self._sys.iface_ips()
+        def rf_capabilities(self):                        return self._rf.capabilities()
+        def rf_scan_freq(self, freq_mhz, timeout_s=5.0):  return self._rf.scan_freq(freq_mhz, timeout_s)
+        def rf_receive(self, freq_mhz, timeout_s=10.0):   return self._rf.receive(freq_mhz, timeout_s)
+        def rf_transmit(self, signal, freq_mhz):          return self._rf.transmit(signal, freq_mhz)
         def capabilities(self) -> DeviceCapabilities:
             return DeviceCapabilities(
                 has_keyboard=(FLINT_TARGET != TARGET_FLIPPERONE),

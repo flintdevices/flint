@@ -1,0 +1,92 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import inspect
+import pytest
+from flint.hal.factory import get_hal
+from flint.hal.base import FlintHAL
+
+_SIGNAL_KEYS = {"freq_hz", "protocol", "preset", "key", "bit_len", "te", "data", "manufacturer"}
+
+
+def test_rf_capabilities_abstract_on_base():
+    assert hasattr(FlintHAL, "rf_capabilities")
+    assert getattr(inspect.getattr_static(FlintHAL, "rf_capabilities"), "__isabstractmethod__", False)
+
+
+def test_rf_scan_freq_abstract_on_base():
+    assert hasattr(FlintHAL, "rf_scan_freq")
+    assert getattr(inspect.getattr_static(FlintHAL, "rf_scan_freq"), "__isabstractmethod__", False)
+
+
+def test_rf_receive_abstract_on_base():
+    assert hasattr(FlintHAL, "rf_receive")
+    assert getattr(inspect.getattr_static(FlintHAL, "rf_receive"), "__isabstractmethod__", False)
+
+
+def test_rf_transmit_abstract_on_base():
+    assert hasattr(FlintHAL, "rf_transmit")
+    assert getattr(inspect.getattr_static(FlintHAL, "rf_transmit"), "__isabstractmethod__", False)
+
+
+def test_mock_rf_capabilities_schema():
+    hal = get_hal()
+    caps = hal.rf_capabilities()
+    assert isinstance(caps, dict)
+    assert "has_cc1101" in caps
+    assert "has_sdr" in caps
+    assert isinstance(caps["has_cc1101"], bool)
+    assert isinstance(caps["has_sdr"], bool)
+
+
+def test_mock_rf_scan_freq_returns_float_or_none():
+    hal = get_hal()
+    result = hal.rf_scan_freq(433.92, timeout_s=1.0)
+    assert result is None or isinstance(result, float)
+
+
+def test_mock_rf_scan_freq_returns_valid_mhz():
+    hal = get_hal()
+    result = hal.rf_scan_freq(433.92, timeout_s=1.0)
+    if result is not None:
+        assert 280.0 <= result <= 928.0
+
+
+def test_mock_rf_receive_returns_dict_or_none():
+    hal = get_hal()
+    result = hal.rf_receive(433.92, timeout_s=1.0)
+    assert result is None or isinstance(result, dict)
+
+
+def test_mock_rf_receive_signal_has_required_keys():
+    hal = get_hal()
+    result = hal.rf_receive(433.92, timeout_s=1.0)
+    if result is not None:
+        assert _SIGNAL_KEYS.issubset(result.keys()), f"Missing keys: {_SIGNAL_KEYS - result.keys()}"
+
+
+def test_mock_rf_receive_signal_types():
+    hal = get_hal()
+    result = hal.rf_receive(433.92, timeout_s=1.0)
+    if result is not None:
+        assert isinstance(result["freq_hz"], int)
+        assert isinstance(result["protocol"], str)
+        assert isinstance(result["key"], int)
+        assert isinstance(result["bit_len"], int)
+        assert isinstance(result["data"], str)
+        assert isinstance(result["manufacturer"], str)
+
+
+def test_mock_rf_transmit_does_not_raise():
+    hal = get_hal()
+    signal = {
+        "freq_hz": 433920000,
+        "protocol": "RcSwitch",
+        "preset": "1",
+        "key": 0xA1B2C3,
+        "bit_len": 24,
+        "te": 350,
+        "data": "350 -1050",
+        "manufacturer": "Unknown",
+    }
+    hal.rf_transmit(signal, 433.92)  # must not raise

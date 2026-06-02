@@ -1,0 +1,171 @@
+import threading
+from PIL import Image
+
+from flint.core.tool import flint_tool
+from flint.display.theme import (
+    VOID, BG_SECONDARY, STONE_700,
+    TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT,
+    WARNING, ERROR,
+    load_font,
+)
+from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.widgets import StatsGrid, StatCard
+
+_HEADER_H = 18
+_PAD_X    = 4
+_PAD_Y    = 2
+
+# Default scan frequency (433.92 MHz — most common SubGHz band)
+_DEFAULT_FREQ_MHZ = 433.92
+
+
+@flint_tool
+class RfScanTool:
+    id       = "rf_scan"
+    name     = "RF Scan"
+    category = "RF"
+    icon     = ""  # fa-broadcast-tower
+
+    def __init__(self) -> None:
+        self._scanning: bool = False
+        self._signal: dict | None = None
+        self._error: str | None = None
+        self._stop = threading.Event()
+        self._freq_mhz: float = _DEFAULT_FREQ_MHZ
+
+    # ------------------------------------------------------------------ #
+    # Tool contract                                                        #
+    # ------------------------------------------------------------------ #
+
+    def init(self, ctx) -> None:
+        self._ctx = ctx
+        self._scanning = False
+        self._signal = None
+        self._error = None
+        self._stop.clear()
+
+    def deinit(self, ctx) -> None:
+        self._stop.set()
+        self._scanning = False
+
+    def render(self, draw, img: Image.Image, theme=None) -> None:
+        if theme is None:
+            from flint.ui.theme import Theme
+            theme = Theme()
+        w, h = img.width, img.height
+
+        font_sm   = load_font("sm")
+        font_base = load_font("base")
+
+        # Background
+        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+
+        # Header
+        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        draw.text((_PAD_X, 4), "RF SCAN & COPY", font=font_sm, fill=TEXT_PRIMARY)
+        freq_label = f"{self._freq_mhz:.2f} MHz"
+        draw.text((w - 60, 4), freq_label, font=font_sm, fill=TEXT_ACCENT)
+        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+
+        content_top    = _HEADER_H + _PAD_Y
+        content_bottom = h - HINT_H - _PAD_Y
+        cy = content_top + 6
+
+        if self._error:
+            draw.text((_PAD_X, cy), f"ERR: {self._error[:38]}", font=font_base, fill=ERROR)
+            render_key_hints(draw, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
+            return
+
+        if self._scanning:
+            draw.text((_PAD_X, cy), "Scanning...", font=font_base, fill=WARNING)
+            render_key_hints(draw, img, hints=[("BACK", "Stop")])
+            return
+
+        if self._signal is None:
+            draw.text((_PAD_X, cy), "Press TAB to scan for a signal.", font=font_base, fill=TEXT_MUTED)
+            render_key_hints(draw, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
+            return
+
+        # Signal captured — render stats grid
+        sig = self._signal
+        freq_mhz = sig["freq_hz"] / 1_000_000
+        key_hex  = f"0x{sig['key']:X}" if sig["key"] else "RAW"
+        proto    = sig["protocol"][:10]
+        bits     = str(sig["bit_len"])
+
+        grid = StatsGrid(cards=[
+            StatCard("FREQ",  f"{freq_mhz:.3f}"),
+            StatCard("PROTO", proto),
+            StatCard("KEY",   key_hex),
+            StatCard("BITS",  bits),
+        ])
+        rect = (0, content_top, w, content_bottom)
+        grid.render(draw, img, rect)
+
+        render_key_hints(draw, img, hints=[
+            ("OK",   "Replay"),
+            ("TAB",  "Scan"),
+            ("BACK", "Exit"),
+        ])
+
+    def on_key(self, ctx, key: str) -> None:
+        if key in ("KEY1", "TAB") and not self._scanning:
+            self._signal = None
+            self._error  = None
+            self._stop.clear()
+            self._scanning = True
+            threading.Thread(target=self._worker, daemon=True).start()
+            return
+
+        if key == "OK" and self._signal is not None and not self._scanning:
+            threading.Thread(
+                target=self._replay_worker,
+                args=(dict(self._signal), self._freq_mhz),
+                daemon=True,
+            ).start()
+            return
+
+        if key == "BACK":
+            self._stop.set()
+            self._scanning = False
+
+    # ------------------------------------------------------------------ #
+    # Worker threads                                                       #
+    # ------------------------------------------------------------------ #
+
+    def _worker(self) -> None:
+        try:
+            caps = self._ctx.hal.rf_capabilities()
+            if not caps.get("has_cc1101") and not caps.get("has_sdr"):
+                self._error = "No RF hardware detected"
+                return
+
+            # Step 1: find an active frequency
+            found = self._ctx.hal.rf_scan_freq(self._freq_mhz, timeout_s=5.0)
+            if self._stop.is_set():
+                return
+            if found is None:
+                self._error = "No signal found"
+                return
+
+            self._freq_mhz = found
+
+            # Step 2: capture one signal at that frequency
+            signal = self._ctx.hal.rf_receive(self._freq_mhz, timeout_s=10.0)
+            if self._stop.is_set():
+                return
+            if signal is None:
+                self._error = "Receive timeout"
+                return
+
+            self._signal = signal
+        except Exception as exc:
+            self._error = str(exc)[:50]
+        finally:
+            self._scanning = False
+
+    def _replay_worker(self, signal: dict, freq_mhz: float) -> None:
+        try:
+            self._ctx.hal.rf_transmit(signal, freq_mhz)
+        except Exception as exc:
+            self._error = str(exc)[:50]
