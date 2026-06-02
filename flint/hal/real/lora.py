@@ -52,21 +52,12 @@ _XTAL_FREQ          = 32_000_000  # SX1262 crystal: 32 MHz
 
 
 class RealLoraHAL:
-    _SPI_BUS  = 1
-    _SPI_DEV  = 0
-    _NSS_PIN  = 5    # G5
-    _RST_PIN  = 3    # G3
-    _IRQ_PIN  = 4    # G4  (DIO1)
-    _BUSY_PIN = 6    # G6
-    _GPS_PORT = "/dev/ttyS1"
-    _GPS_BAUD = 115200
-    _I2C_BUS  = 1    # G8/G9
-
-    def __init__(self) -> None:
-        self._spi: Any = None
-        self._gpio_ready = False
-        self._i2c: Any = None
-        self._configured = False
+    def __init__(self, pins) -> None:
+        self._pins        = pins
+        self._spi: Any    = None
+        self._gpio_ready  = False
+        self._i2c: Any    = None
+        self._configured  = False
         self._freq_mhz: float = 915.0
 
     # ------------------------------------------------------------------ #
@@ -81,18 +72,18 @@ class RealLoraHAL:
         import smbus2
 
         GPIO.setmode(GPIO.BCM)
-        GPIO.setup(self._RST_PIN,  GPIO.OUT, initial=GPIO.HIGH)
-        GPIO.setup(self._BUSY_PIN, GPIO.IN)
-        GPIO.setup(self._IRQ_PIN,  GPIO.IN)
+        GPIO.setup(self._pins.rst_pin,  GPIO.OUT, initial=GPIO.HIGH)
+        GPIO.setup(self._pins.busy_pin, GPIO.IN)
+        GPIO.setup(self._pins.irq_pin,  GPIO.IN)
         self._gpio_ready = True
 
         # Enable RF antenna switch via PI4IOE P0
-        self._i2c = smbus2.SMBus(self._I2C_BUS)
+        self._i2c = smbus2.SMBus(self._pins.i2c_bus)
         self._i2c.write_byte_data(_PI4IOE_ADDR, _PI4IOE_OUTPUT_REG, 0x01)
         time.sleep(0.005)
 
         spi = spidev.SpiDev()
-        spi.open(self._SPI_BUS, self._SPI_DEV)
+        spi.open(self._pins.spi_bus, self._pins.spi_dev)
         spi.max_speed_hz = 8_000_000
         spi.mode = 0
         self._spi = spi
@@ -104,7 +95,7 @@ class RealLoraHAL:
         import RPi.GPIO as GPIO
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            if not GPIO.input(self._BUSY_PIN):
+            if not GPIO.input(self._pins.busy_pin):
                 return
             time.sleep(0.001)
         raise TimeoutError("SX1262 busy timeout")
@@ -117,9 +108,9 @@ class RealLoraHAL:
 
     def _sx1262_reset(self) -> None:
         import RPi.GPIO as GPIO
-        GPIO.output(self._RST_PIN, GPIO.LOW)
+        GPIO.output(self._pins.rst_pin, GPIO.LOW)
         time.sleep(0.002)
-        GPIO.output(self._RST_PIN, GPIO.HIGH)
+        GPIO.output(self._pins.rst_pin, GPIO.HIGH)
         time.sleep(0.010)
         self._wait_busy()
 
@@ -250,7 +241,7 @@ class RealLoraHAL:
         """Read NMEA sentences from ATGM336H until a valid GGA fix is found."""
         import serial
         try:
-            ser = serial.Serial(self._GPS_PORT, self._GPS_BAUD, timeout=1.0)
+            ser = serial.Serial(self._pins.gps_port, self._pins.gps_baud, timeout=1.0)
         except Exception:
             return None
         try:

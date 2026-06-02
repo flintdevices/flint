@@ -38,14 +38,9 @@ _RSSI_THRESHOLD = -80  # dBm
 
 
 class RealRfHAL:
-    _SPI_BUS = 1
-    _SPI_DEV = 0
-    _CS_PIN  = 5    # G5
-    _SW0_PIN = 13   # G13
-    _G0_PIN  = 15   # G15 (GDO0)
-
-    def __init__(self, exec_fn) -> None:
-        self._exec = exec_fn
+    def __init__(self, exec_fn, pins) -> None:
+        self._exec    = exec_fn
+        self._pins    = pins
         self._spi: Any = None
         self._gpio_ready = False
 
@@ -56,12 +51,12 @@ class RealRfHAL:
         import RPi.GPIO as GPIO
 
         GPIO.setmode(GPIO.BCM)
-        GPIO.setup(self._SW0_PIN, GPIO.OUT, initial=GPIO.LOW)
-        GPIO.setup(self._G0_PIN, GPIO.IN)
+        GPIO.setup(self._pins.sw0_pin, GPIO.OUT, initial=GPIO.LOW)
+        GPIO.setup(self._pins.g0_pin, GPIO.IN)
         self._gpio_ready = True
 
         spi = spidev.SpiDev()
-        spi.open(self._SPI_BUS, self._SPI_DEV)
+        spi.open(self._pins.spi_bus, self._pins.spi_dev)
         spi.max_speed_hz = 6_000_000
         spi.mode = 0
         self._spi = spi
@@ -70,7 +65,7 @@ class RealRfHAL:
 
     def _set_band(self, freq_mhz: float) -> None:
         import RPi.GPIO as GPIO
-        GPIO.output(self._SW0_PIN, GPIO.HIGH if freq_mhz >= 500 else GPIO.LOW)
+        GPIO.output(self._pins.sw0_pin, GPIO.HIGH if freq_mhz >= 500 else GPIO.LOW)
 
     def _cc1101_write_reg(self, addr: int, value: int) -> None:
         self._spi.xfer2([addr & 0x3F, value])
@@ -139,7 +134,7 @@ class RealRfHAL:
 
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            if GPIO.input(self._G0_PIN):
+            if GPIO.input(self._pins.g0_pin):
                 break
             time.sleep(0.005)
         else:
@@ -209,7 +204,7 @@ class RealRfHAL:
 
         deadline = time.monotonic() + 2.0
         while time.monotonic() < deadline:
-            if not GPIO.input(self._G0_PIN):
+            if not GPIO.input(self._pins.g0_pin):
                 break
             time.sleep(0.005)
 

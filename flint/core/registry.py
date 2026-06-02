@@ -1,7 +1,10 @@
 import importlib
+import logging
 import pkgutil
 import re
 from typing import TYPE_CHECKING
+
+_log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from flint.core.tool import FlintTool
@@ -23,7 +26,8 @@ class Registry:
         for finder, name, _ in pkgutil.walk_packages(pkg_path, prefix=package + "."):
             try:
                 mod = importlib.import_module(name)
-            except Exception:
+            except Exception as exc:
+                _log.warning("registry: failed to import module %s: %s", name, exc)
                 continue
             for attr_name in dir(mod):
                 obj = getattr(mod, attr_name)
@@ -35,8 +39,8 @@ class Registry:
                         instance: "FlintTool" = obj()
                         self._validate(instance)
                         self._tools[instance.id] = instance
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        _log.warning("registry: failed to register %s.%s: %s", name, attr_name, exc)
 
     def _validate(self, tool) -> None:
         if not _VALID_ID.match(tool.id):

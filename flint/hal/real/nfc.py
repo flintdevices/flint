@@ -29,12 +29,8 @@ _ST25_CHIP_ID = 0xC0
 
 
 class RealNfcHAL:
-    _SPI_BUS = 1
-    _SPI_DEV = 1
-    _CS_PIN  = 6    # G6
-    _IRQ_PIN = 4    # G4
-
-    def __init__(self) -> None:
+    def __init__(self, pins) -> None:
+        self._pins    = pins
         self._spi: Any = None
         self._gpio_ready = False
 
@@ -45,11 +41,11 @@ class RealNfcHAL:
         import RPi.GPIO as GPIO
 
         GPIO.setmode(GPIO.BCM)
-        GPIO.setup(self._IRQ_PIN, GPIO.IN)
+        GPIO.setup(self._pins.irq_pin, GPIO.IN)
         self._gpio_ready = True
 
         spi = spidev.SpiDev()
-        spi.open(self._SPI_BUS, self._SPI_DEV)
+        spi.open(self._pins.spi_bus, self._pins.spi_dev)
         spi.max_speed_hz = 4_000_000
         spi.mode = 1
         self._spi = spi
@@ -78,7 +74,7 @@ class RealNfcHAL:
         import RPi.GPIO as GPIO
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            if GPIO.input(self._IRQ_PIN):
+            if GPIO.input(self._pins.irq_pin):
                 return True
             time.sleep(0.001)
         return False

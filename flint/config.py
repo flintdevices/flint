@@ -6,9 +6,10 @@ try:
 except PackageNotFoundError:
     VERSION = "0.0.0"
 
-TARGET_CARDPUTER = "cardputer"
-TARGET_EMULATOR  = "emulator"
-TARGET_FLIPPERONE  = "flipperone"
+TARGET_CARDPUTER  = "cardputer"
+TARGET_EMULATOR   = "emulator"
+TARGET_FLIPPERONE = "flipperone"
+TARGET_RPI3B      = "rpi3b"
 
 FLINT_TARGET  = os.environ.get("FLINT_TARGET", TARGET_EMULATOR)
 USE_MOCK_HAL  = os.environ.get("FLINT_MOCK_HAL", "0") == "1"
