@@ -1,0 +1,64 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import inspect
+from flint.hal.factory import get_hal
+from flint.hal.base import FlintHAL
+
+_VALID_TYPES = {"NFC-A", "NFC-B", "NFC-F", "NFC-V"}
+
+
+def test_nfc_capabilities_abstract_on_base():
+    assert hasattr(FlintHAL, "nfc_capabilities")
+    assert getattr(inspect.getattr_static(FlintHAL, "nfc_capabilities"), "__isabstractmethod__", False)
+
+
+def test_nfc_scan_abstract_on_base():
+    assert hasattr(FlintHAL, "nfc_scan")
+    assert getattr(inspect.getattr_static(FlintHAL, "nfc_scan"), "__isabstractmethod__", False)
+
+
+def test_mock_nfc_capabilities_schema():
+    hal = get_hal()
+    caps = hal.nfc_capabilities()
+    assert isinstance(caps, dict)
+    assert "has_nfc" in caps
+    assert "protocols" in caps
+    assert isinstance(caps["has_nfc"], bool)
+    assert isinstance(caps["protocols"], list)
+
+
+def test_mock_nfc_scan_returns_list():
+    hal = get_hal()
+    result = hal.nfc_scan(timeout_s=1.0)
+    assert isinstance(result, list)
+
+
+def test_mock_nfc_scan_tag_schema():
+    hal = get_hal()
+    tags = hal.nfc_scan(timeout_s=1.0)
+    for tag in tags:
+        assert "uid" in tag
+        assert "type" in tag
+        assert "atqa" in tag
+        assert "sak" in tag
+
+
+def test_mock_nfc_scan_uid_is_hex_string():
+    hal = get_hal()
+    tags = hal.nfc_scan(timeout_s=1.0)
+    for tag in tags:
+        uid = tag["uid"]
+        assert isinstance(uid, str)
+        # UID is colon-separated hex bytes
+        parts = uid.split(":")
+        assert len(parts) >= 1
+        for part in parts:
+            int(part, 16)  # must be valid hex
+
+
+def test_mock_nfc_scan_type_is_valid():
+    hal = get_hal()
+    tags = hal.nfc_scan(timeout_s=1.0)
+    for tag in tags:
+        assert tag["type"] in _VALID_TYPES

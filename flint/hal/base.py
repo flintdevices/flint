@@ -230,3 +230,19 @@ class FlintHAL(ABC):
     def rf_transmit(self, signal: dict, freq_mhz: float) -> None:
         """Replay a previously captured signal dict on freq_mhz."""
         ...
+
+    # NFC
+    @abstractmethod
+    def nfc_capabilities(self) -> dict:
+        """Returns {"has_nfc": bool, "protocols": list[str]}."""
+        ...
+
+    @abstractmethod
+    def nfc_scan(self, timeout_s: float = 3.0) -> "list[dict]":
+        """Scan for NFC tags. Returns list of tag dicts.
+
+        Each tag dict: {"uid": str, "type": str, "atqa": str | None, "sak": int | None}
+        type is one of: "NFC-A", "NFC-B", "NFC-F", "NFC-V"
+        uid is hex string (e.g. "04:AB:CD:EF")
+        """
+        ...
