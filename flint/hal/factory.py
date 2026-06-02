@@ -14,6 +14,7 @@ class MockHAL(FlintHAL):
         from flint.hal.mock.hid import MockHidHAL
         from flint.hal.mock.rf import MockRfHAL
         from flint.hal.mock.nfc import MockNfcHAL
+        from flint.hal.mock.lora import MockLoraHAL
         self._wifi    = MockWifiHAL()
         self._bt      = MockBtHAL()
         self._ir      = MockIrHAL()
@@ -22,6 +23,7 @@ class MockHAL(FlintHAL):
         self._hid     = MockHidHAL()
         self._rf      = MockRfHAL()
         self._nfc     = MockNfcHAL()
+        self._lora    = MockLoraHAL()
 
     def wifi_scan(self):                             return self._wifi.scan()
     def wifi_connect(self, ssid, password):          return self._wifi.connect(ssid, password)
@@ -62,6 +64,11 @@ class MockHAL(FlintHAL):
     def rf_transmit(self, signal, freq_mhz):          return self._rf.transmit(signal, freq_mhz)
     def nfc_capabilities(self):                       return self._nfc.capabilities()
     def nfc_scan(self, timeout_s=3.0):                return self._nfc.scan(timeout_s)
+    def lora_capabilities(self):                      return self._lora.capabilities()
+    def lora_configure(self, freq_mhz, sf=9, bw_khz=125.0, cr=5, tx_power=14): return self._lora.configure(freq_mhz, sf, bw_khz, cr, tx_power)
+    def lora_send(self, payload):                     return self._lora.send(payload)
+    def lora_receive(self, timeout_s=10.0):           return self._lora.receive(timeout_s)
+    def gps_read(self, timeout_s=5.0):                return self._lora.gps_read(timeout_s)
     def capabilities(self) -> DeviceCapabilities:
         return DeviceCapabilities(
             has_keyboard=(FLINT_TARGET != TARGET_FLIPPERONE),
@@ -85,6 +92,7 @@ def get_hal() -> FlintHAL:
         def __init__(self):
             from flint.hal.real.rf import RealRfHAL
             from flint.hal.real.nfc import RealNfcHAL
+            from flint.hal.real.lora import RealLoraHAL
             self._sys     = RealSysHAL()
             self._wifi    = RealWifiHAL(exec_fn=self._sys.exec)
             self._bt      = MockBtHAL()
@@ -93,6 +101,7 @@ def get_hal() -> FlintHAL:
             self._hid     = RealHidHAL()
             self._rf      = RealRfHAL(exec_fn=self._sys.exec)
             self._nfc     = RealNfcHAL()
+            self._lora    = RealLoraHAL()
 
         def wifi_scan(self):                             return self._wifi.scan()
         def wifi_connect(self, ssid, password):          return self._wifi.connect(ssid, password)
@@ -133,6 +142,11 @@ def get_hal() -> FlintHAL:
         def rf_transmit(self, signal, freq_mhz):          return self._rf.transmit(signal, freq_mhz)
         def nfc_capabilities(self):                       return self._nfc.capabilities()
         def nfc_scan(self, timeout_s=3.0):                return self._nfc.scan(timeout_s)
+        def lora_capabilities(self):                      return self._lora.capabilities()
+        def lora_configure(self, freq_mhz, sf=9, bw_khz=125.0, cr=5, tx_power=14): return self._lora.configure(freq_mhz, sf, bw_khz, cr, tx_power)
+        def lora_send(self, payload):                     return self._lora.send(payload)
+        def lora_receive(self, timeout_s=10.0):           return self._lora.receive(timeout_s)
+        def gps_read(self, timeout_s=5.0):                return self._lora.gps_read(timeout_s)
         def capabilities(self) -> DeviceCapabilities:
             return DeviceCapabilities(
                 has_keyboard=(FLINT_TARGET != TARGET_FLIPPERONE),
