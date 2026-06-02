@@ -246,3 +246,45 @@ class FlintHAL(ABC):
         uid is hex string (e.g. "04:AB:CD:EF")
         """
         ...
+
+    # LoRa (SX1262 via SPI — M5Stack Cap-LoRa-1262)
+    @abstractmethod
+    def lora_capabilities(self) -> dict:
+        """Returns {"has_lora": bool, "has_gps": bool, "freq_min_mhz": float, "freq_max_mhz": float}."""
+        ...
+
+    @abstractmethod
+    def lora_configure(self, freq_mhz: float, sf: int = 9, bw_khz: float = 125.0, cr: int = 5, tx_power: int = 14) -> None:
+        """Configure LoRa radio parameters.
+
+        freq_mhz: carrier frequency (868.0–923.0 MHz for SX1262)
+        sf: spreading factor 7–12
+        bw_khz: bandwidth in kHz (typically 125, 250, 500)
+        cr: coding rate denominator 5–8 (i.e. 4/5 … 4/8)
+        tx_power: TX power in dBm (–9 to +22)
+        """
+        ...
+
+    @abstractmethod
+    def lora_send(self, payload: bytes) -> None:
+        """Transmit payload bytes over LoRa. Blocks until TX done or raises on error."""
+        ...
+
+    @abstractmethod
+    def lora_receive(self, timeout_s: float = 10.0) -> "dict | None":
+        """Listen for one LoRa packet for up to timeout_s.
+
+        Returns dict on success: {"payload": bytes, "rssi": int, "snr": float, "freq_error_hz": int}
+        Returns None on timeout.
+        """
+        ...
+
+    # GPS (ATGM336H-6N via UART — M5Stack Cap-LoRa-1262)
+    @abstractmethod
+    def gps_read(self, timeout_s: float = 5.0) -> "dict | None":
+        """Read current GPS fix. Returns None if no fix within timeout_s.
+
+        Returns dict: {"lat": float, "lon": float, "alt_m": float,
+                       "satellites": int, "hdop": float, "speed_kmh": float}
+        """
+        ...
