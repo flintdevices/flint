@@ -13,7 +13,7 @@ from flint.ui.widgets import StatsGrid, StatCard
 
 _HEADER_H = 18
 _PAD_X    = 4
-_PAD_Y    = 2
+_PAD_Y    = 4
 
 # Default scan frequency (433.92 MHz — most common SubGHz band)
 _DEFAULT_FREQ_MHZ = 433.92
@@ -49,9 +49,6 @@ class RfScanTool:
         self._scanning = False
 
     def render(self, draw, img: Image.Image, theme=None) -> None:
-        if theme is None:
-            from flint.ui.theme import Theme
-            theme = Theme()
         w, h = img.width, img.height
 
         font_sm   = load_font("sm")
