@@ -10,19 +10,20 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
+    VOID, STONE_700,
     TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
     CYAN_500, CYAN_600,
     SUCCESS, WARNING, ERROR,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.widgets import Sparkline
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = 13
@@ -141,10 +142,8 @@ class SysmonTool:
 
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        draw_tool_header(draw, img, "SYSMON", title_color=TEXT_ACCENT)
         view_name = _VIEWS[self._view_idx]
-        draw.text((_PAD_X, 3), "SYSMON", font=font_sm, fill=TEXT_ACCENT)
         tab_x = 55
         for i, label in enumerate(_VIEWS):
             active = i == self._view_idx
@@ -154,8 +153,6 @@ class SysmonTool:
             if active:
                 bar_x = tab_x + i * 66
                 draw.rectangle([(bar_x, _HEADER_H - 2), (bar_x + 24, _HEADER_H - 1)], fill=CYAN_600)
-
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700, width=1)
 
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y

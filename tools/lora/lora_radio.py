@@ -3,15 +3,16 @@ from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
-    TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT,
+    VOID,
+    TEXT_MUTED, TEXT_ACCENT,
     SUCCESS, WARNING, ERROR,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.widgets import ScrollableTable
 
-_HEADER_H  = 18
+_HEADER_H  = HEADER_H
 _PAD_X     = 4
 _PAD_Y     = 4
 _ROW_H     = 14
@@ -74,12 +75,9 @@ class LoraRadioTool:
             last_rssi  = self._last_rssi
             last_snr   = self._last_snr
 
-        # Header bar
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 4), "LORA RADIO", font=font_sm, fill=TEXT_PRIMARY)
+        draw_tool_header(draw, img, "LORA RADIO")
         freq_label = f"{self._freq_mhz:.1f}MHz  SF{self._sf}  BW{int(self._bw_khz)}"
         draw.text((w - 110, 4), freq_label, font=font_sm, fill=TEXT_ACCENT)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y

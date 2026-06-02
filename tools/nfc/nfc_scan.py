@@ -3,14 +3,15 @@ from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
-    TEXT_PRIMARY, TEXT_MUTED, WARNING,
+    VOID,
+    TEXT_MUTED, WARNING,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.widgets import ScrollableTable
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _PAD_X    = 4
 _PAD_Y    = 4
 
@@ -45,15 +46,11 @@ class NfcScanTool:
 
     def render(self, draw, img: Image.Image, theme=None) -> None:
         w, h = img.width, img.height
-        font_sm   = load_font("sm")
         font_base = load_font("base")
 
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 4), "NFC SCAN", font=font_sm, fill=TEXT_PRIMARY)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        draw_tool_header(draw, img, "NFC SCAN")
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y

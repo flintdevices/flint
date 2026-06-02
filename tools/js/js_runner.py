@@ -10,19 +10,20 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
+    VOID, BG_SECONDARY,
     TEXT_PRIMARY, TEXT_MUTED,
     CYAN_500, WARNING, ERROR, SUCCESS,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, HEADER_H
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
 _ASSETS = Path(__file__).parent / "assets" / "scripts"
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 4
 _ROW_H = 14
@@ -223,10 +224,7 @@ class JsRunnerTool:
             self._render_output(draw, img, w, h, font)
 
     def _render_list(self, draw: ScaledDraw, img: Image.Image, w: int, h: int, font) -> None:
-        # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 4), "JS RUNNER", font=font, fill=TEXT_PRIMARY)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        draw_tool_header(draw, img, "JS RUNNER")
 
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
@@ -254,15 +252,13 @@ class JsRunnerTool:
         render_key_hints(draw, img, hints=[("OK", "Run"), ("▲▼", "Scroll"), ("BACK", "Exit")])
 
     def _render_output(self, draw: ScaledDraw, img: Image.Image, w: int, h: int, font) -> None:
-        # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
         title = self._current_script or "JS OUTPUT"
         status_color = WARNING if self._running else (ERROR if self._error else SUCCESS)
         status = "RUN" if self._running else ("ERR" if self._error else "OK")
-        draw.text((_PAD_X, 4), title[:28], font=font, fill=TEXT_PRIMARY)
+        draw_tool_header(draw, img, title[:28])
+        w = img.width
         status_x = w - len(status) * 6 - _PAD_X
         draw.text((status_x, 4), status, font=font, fill=status_color)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y

@@ -10,17 +10,18 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    VOID, BG_PRIMARY, BG_SECONDARY, STONE_700, STONE_600,
+    VOID, BG_PRIMARY, STONE_700, STONE_600,
     TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT,
     CYAN_500, SUCCESS, WARNING, ERROR,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints
+from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 2
 
@@ -180,10 +181,7 @@ class PongTool:
 
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        # Header with score
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), "PONG", font=font_sm, fill=TEXT_ACCENT)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700, width=1)
+        draw_tool_header(draw, img, "PONG", title_color=TEXT_ACCENT)
 
         with self._lock:
             s = dict(self._state)
@@ -228,12 +226,8 @@ class PongTool:
             winner = "YOU WIN!" if s["p_score"] >= _WIN_SCORE else "AI WINS"
             ov_x = gx1 + _GW // 2 - 40
             ov_y = gy1 + _GH // 2 - 14
-            draw.rectangle([(ov_x, ov_y), (ov_x + 80, ov_y + 28)], fill=BG_SECONDARY)
-            draw.rectangle([(ov_x, ov_y), (ov_x + 80, ov_y + 28)],
-                           outline=SUCCESS if s["p_score"] >= _WIN_SCORE else ERROR)
-            draw.text((ov_x + 6, ov_y + 4), winner, font=font_sm,
-                      fill=SUCCESS if s["p_score"] >= _WIN_SCORE else ERROR)
-            draw.text((ov_x + 4, ov_y + 17), "OK=restart", font=font_xs, fill=WARNING)
+            color = SUCCESS if s["p_score"] >= _WIN_SCORE else ERROR
+            draw_banner(draw, (ov_x, ov_y, ov_x + 80, ov_y + 28), winner, "OK=restart", color)
 
         render_key_hints(draw, img, hints=[("▲▼", "Move"), ("OK", "Start"), ("TAB", "Reset"), ("BACK", "Exit")])
 

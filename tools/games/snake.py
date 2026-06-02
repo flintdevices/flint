@@ -10,17 +10,18 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    VOID, BG_PRIMARY, BG_SECONDARY, STONE_700, STONE_600,
+    VOID, BG_PRIMARY, STONE_700, STONE_600,
     TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT,
-    CYAN_500, SUCCESS, WARNING, ERROR,
+    CYAN_500, SUCCESS, ERROR,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints
+from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 2
 
@@ -131,10 +132,7 @@ class SnakeTool:
 
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), "SNAKE", font=font_sm, fill=TEXT_ACCENT)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700, width=1)
+        draw_tool_header(draw, img, "SNAKE", title_color=TEXT_ACCENT)
 
         with self._lock:
             snake = list(self._snake)
@@ -179,15 +177,10 @@ class SnakeTool:
         draw.text((panel_x, py), "Restart", font=font_xs, fill=TEXT_MUTED)
 
         if game_over:
-            # Overlay banner
             ov_x1 = bx1 + 8
             ov_y1 = by1 + _BOARD_PX_H // 2 - 16
             ov_x2 = bx2 - 8
-            ov_y2 = ov_y1 + 32
-            draw.rectangle([(ov_x1, ov_y1), (ov_x2, ov_y2)], fill=BG_SECONDARY)
-            draw.rectangle([(ov_x1, ov_y1), (ov_x2, ov_y2)], outline=ERROR)
-            draw.text((ov_x1 + 20, ov_y1 + 4), "GAME OVER", font=font_sm, fill=ERROR)
-            draw.text((ov_x1 + 14, ov_y1 + 18), "OK to restart", font=font_xs, fill=WARNING)
+            draw_banner(draw, (ov_x1, ov_y1, ov_x2, ov_y1 + 32), "GAME OVER", "OK to restart", ERROR)
 
         render_key_hints(draw, img, hints=[("▲▼◄ ►", "Move"), ("OK", "Restart"), ("BACK", "Exit")])
 

@@ -18,12 +18,13 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
-    TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED,
+    VOID, STONE_700,
+    TEXT_SECONDARY, TEXT_MUTED,
     CYAN_500, WARNING, SUCCESS,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.widgets import StatCard, StatsGrid, ScrollableTable
 
 if TYPE_CHECKING:
@@ -47,7 +48,7 @@ _BRAND_SIGS: dict[str, list[str]] = json.loads(
 _CAMERA_PORTS = [80, 443, 554, 8080, 8081, 8082, 8083, 8088, 8090, 8443, 8554, 3702]
 _MODES = ["LAN", "Single"]
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = 14
@@ -360,13 +361,10 @@ class CctvScannerTool:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         w, h = img.width, img.height
-        font_sm = load_font("sm")
         font_xs = load_font("xs")
 
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
         with self._lock:
             mode = _MODES[self._mode_idx]
             scanning = self._scanning
@@ -375,11 +373,10 @@ class CctvScannerTool:
             cameras = list(self._cameras)
             scroll = self._scroll
 
-        draw.text((_PAD_X, 4), f"CCTV  [{mode}]", font=font_sm, fill=TEXT_PRIMARY)
+        draw_tool_header(draw, img, f"CCTV  [{mode}]")
         dot_color = WARNING if scanning else TEXT_MUTED
         dot_x = w - 10
         draw.ellipse([(dot_x, 5), (dot_x + 7, 12)], fill=dot_color)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         content_top = _HEADER_H + _PAD_Y
         footer_y = h - HINT_H

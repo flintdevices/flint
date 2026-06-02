@@ -10,17 +10,18 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    VOID, BG_PRIMARY, BG_SECONDARY, STONE_700, STONE_600, STONE_800,
+    VOID, BG_PRIMARY, STONE_700, STONE_600, STONE_800,
     TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
     CYAN_500, CYAN_600, SUCCESS, WARNING, ERROR, INFO,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints
+from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 2
 
@@ -188,10 +189,7 @@ class TetrisTool:
 
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), "TETRIS", font=font_sm, fill=TEXT_ACCENT)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700, width=1)
+        draw_tool_header(draw, img, "TETRIS", title_color=TEXT_ACCENT)
 
         with self._lock:
             board = [row[:] for row in self._board]
@@ -265,10 +263,7 @@ class TetrisTool:
             ov_x = bx1 + 2
             ov_y = by1 + _BOARD_H * _CELL // 2 - 14
             ov_w = _BOARD_W * _CELL - 4
-            draw.rectangle([(ov_x, ov_y), (ov_x + ov_w, ov_y + 28)], fill=BG_SECONDARY)
-            draw.rectangle([(ov_x, ov_y), (ov_x + ov_w, ov_y + 28)], outline=ERROR)
-            draw.text((ov_x + 4, ov_y + 4), "GAME OVER", font=font_sm, fill=ERROR)
-            draw.text((ov_x + 4, ov_y + 17), "OK to restart", font=font_xs, fill=WARNING)
+            draw_banner(draw, (ov_x, ov_y, ov_x + ov_w, ov_y + 28), "GAME OVER", "OK to restart", ERROR)
 
         render_key_hints(draw, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("BACK", "Exit")])
 

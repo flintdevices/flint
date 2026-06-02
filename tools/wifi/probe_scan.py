@@ -15,6 +15,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints
 from flint.ui.widgets import ScrollableTable
+from tools.wifi._chanhop import channel_hop_loop
 
 _LOOT_DIR = str(Path.home() / "flint" / "loot" / "ProbesDump")
 _HEADER_H = 18
@@ -23,8 +24,6 @@ _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = 14
 _ROWS_VISIBLE = 8
-
-_CHANNELS_24 = list(range(1, 14))
 
 
 @flint_tool
@@ -116,7 +115,11 @@ class ProbeScan:
             ifaces = self._ctx.hal.sys_net_interfaces() or ["wlan0mon"]
             iface = ifaces[0]
             threading.Thread(target=self._sniff_worker, args=(iface,), daemon=True).start()
-            threading.Thread(target=self._hop_worker, args=(iface,), daemon=True).start()
+            threading.Thread(
+                target=channel_hop_loop,
+                args=(self._ctx, iface, lambda: self._running),
+                daemon=True,
+            ).start()
 
     def _sniff_worker(self, iface: str) -> None:
         try:
@@ -125,15 +128,6 @@ class ProbeScan:
             self._error = str(e)[:48]
         finally:
             self._running = False
-
-    def _hop_worker(self, iface: str) -> None:
-        import time
-        idx = 0
-        while self._running:
-            ch = _CHANNELS_24[idx % len(_CHANNELS_24)]
-            self._ctx.hal.sys_exec(["iw", "dev", iface, "set", "channel", str(ch)])
-            idx += 1
-            time.sleep(0.3)
 
     def _on_probe(self, mac: str, ssid: str, rssi: "int | None") -> None:
         with self._lock:

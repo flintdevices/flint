@@ -13,7 +13,6 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    BG_SECONDARY,
     CYAN_500,
     ERROR,
     INFO,
@@ -29,12 +28,13 @@ from flint.display.theme import (
 )
 from flint.ui.theme import Theme
 from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.widgets import ScrollableTable, StatCard, StatsGrid
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = 14
@@ -273,9 +273,7 @@ class AnomalyDetectorTool:
 
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), "ANOMALY", font=font_sm, fill=TEXT_ACCENT)
+        draw_tool_header(draw, img, "ANOMALY", title_color=TEXT_ACCENT)
         tab_x = 60
         for i, label in enumerate(_VIEWS):
             active = i == self._view_idx
@@ -284,7 +282,6 @@ class AnomalyDetectorTool:
             if active:
                 bx = tab_x + i * 68
                 draw.rectangle([(bx, _HEADER_H - 2), (bx + len(label) * 6, _HEADER_H - 1)], fill=CYAN_500)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700, width=1)
 
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y

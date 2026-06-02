@@ -9,7 +9,6 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    BG_SECONDARY,
     CYAN_500,
     ERROR,
     STONE_700,
@@ -22,11 +21,12 @@ from flint.display.theme import (
 )
 from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from flint.ui.widgets import SelectField
 from tools.ir._parser import parse_ir_file
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 4
 _ROW_H = 14
@@ -207,8 +207,7 @@ class TvBGoneTool:
         font_xs = load_font("xs")
 
         draw.rectangle([(0, 0), (w, h)], fill=t.bg if hasattr(t, "bg") else VOID)
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 4), "TV-B-GONE", fill=TEXT_PRIMARY, font=font_sm)
+        draw_tool_header(draw, img, "TV-B-GONE")
 
         if self._state == "idle":
             self._render_idle(draw, img, t, w, h, font_sm, font_xs)
@@ -229,7 +228,6 @@ class TvBGoneTool:
         font_sm: Any,
         font_xs: Any,
     ) -> None:
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
         y = _HEADER_H + _PAD_Y + 4
         field_h = _ROW_H + 2
 
@@ -282,7 +280,6 @@ class TvBGoneTool:
         status_color = WARNING if is_paused else CYAN_500
 
         draw.text((w - 70, 4), status_txt, fill=status_color, font=font_sm)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         y = _HEADER_H + _PAD_Y + 4
 
@@ -324,7 +321,6 @@ class TvBGoneTool:
         font_xs: Any,
     ) -> None:
         draw.text((w - 52, 4), "DONE", fill=SUCCESS, font=font_sm)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
         y = _HEADER_H + _PAD_Y + 12
         draw.text((_PAD_X, y), "ALL CODES SENT", fill=SUCCESS, font=font_sm)
         y += _ROW_H + 4
@@ -346,7 +342,6 @@ class TvBGoneTool:
         font_xs: Any,
     ) -> None:
         draw.text((w - 52, 4), "ERROR", fill=ERROR, font=font_sm)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
         y = _HEADER_H + _PAD_Y + 12
         msg = (self._error or "Unknown error")[:36]
         draw.text((_PAD_X, y), msg, fill=ERROR, font=font_sm)

@@ -4,10 +4,13 @@ These belong in the UI layer, not in display/theme which holds only tokens.
 """
 from __future__ import annotations
 
+from typing import Any
+
 from PIL import Image, ImageDraw, ImageFont
 
 from flint.display.theme import (
     BG_ELEVATED,
+    BG_SECONDARY,
     CYAN_500,
     ERROR,
     INFO,
@@ -20,7 +23,11 @@ from flint.display.theme import (
     TEXT_SIZE,
     WARNING,
     _load_font_px,
+    load_font,
 )
+
+
+HEADER_H: int = 18
 
 
 def _blend_rgba_over_rgb(base: Image.Image, overlay: Image.Image) -> Image.Image:
@@ -238,3 +245,42 @@ def draw_alert(
         img.paste(blended)
         draw = ImageDraw.Draw(img)
         draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
+
+
+def draw_tool_header(
+    draw: Any,
+    img: "Image.Image",
+    title: str,
+    *,
+    title_color: tuple[int, int, int] = TEXT_PRIMARY,
+) -> int:
+    """Draw header strip + title + separator line.
+
+    Returns the Y of the top of the content area (HEADER_H).
+    Extras drawn to the right of the title (status dots, tabs) should be
+    added by the caller after this call.
+    """
+    w = img.width
+    draw.rectangle([(0, 0), (w, HEADER_H)], fill=BG_SECONDARY)
+    draw.text((4, 3), title, font=load_font("sm"), fill=title_color)
+    draw.line([(0, HEADER_H), (w, HEADER_H)], fill=STONE_700, width=1)
+    return HEADER_H
+
+
+def draw_banner(
+    draw: Any,
+    rect: tuple[int, int, int, int],
+    title: str,
+    subtitle: str,
+    color: tuple[int, int, int],
+) -> None:
+    """Draw a centred game-over / result banner.
+
+    rect: (x0, y0, x1, y1) — caller computes position on their board.
+    color: accent color for outline and title text (e.g. ERROR or SUCCESS).
+    """
+    x0, y0, x1, y1 = rect
+    draw.rectangle([(x0, y0), (x1, y1)], fill=BG_SECONDARY)
+    draw.rectangle([(x0, y0), (x1, y1)], outline=color)
+    draw.text((x0 + 4, y0 + 4), title, font=load_font("sm"), fill=color)
+    draw.text((x0 + 4, y0 + 17), subtitle, font=load_font("xs"), fill=WARNING)

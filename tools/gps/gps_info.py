@@ -8,15 +8,16 @@ if TYPE_CHECKING:
 
 from flint.core.tool import flint_tool
 from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
+    VOID,
     TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT,
     SUCCESS, WARNING, ERROR,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.widgets import StatsGrid, StatCard
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _PAD_X    = 4
 _PAD_Y    = 2
 _POLL_INTERVAL_S = 2.0
@@ -61,9 +62,7 @@ class GpsInfoTool:
 
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        # Header bar
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 4), "GPS INFO", font=font_sm, fill=TEXT_PRIMARY)
+        draw_tool_header(draw, img, "GPS INFO")
         if self._polling:
             status_label = "POLLING"
             status_color = WARNING
@@ -74,7 +73,6 @@ class GpsInfoTool:
             status_label = "NO FIX"
             status_color = TEXT_MUTED
         draw.text((w - 60, 4), status_label, font=font_sm, fill=status_color)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
