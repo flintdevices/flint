@@ -13,7 +13,7 @@ from flint.ui.widgets import ScrollableTable
 
 _HEADER_H  = 18
 _PAD_X     = 4
-_PAD_Y     = 2
+_PAD_Y     = 4
 _ROW_H     = 14
 _MAX_HIST  = 50
 
@@ -54,7 +54,7 @@ class LoraRadioTool:
         self._receiving = False
 
     def render(self, draw, img: Image.Image, theme=None) -> None:
-        from flint.ui.theme import Theme
+        from flint.ui.theme import Theme  # deferred: avoids display→ui circular import
         _t = theme or Theme()
         w, h = img.width, img.height
         font_sm   = load_font("sm")
