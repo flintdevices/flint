@@ -10,6 +10,7 @@ Pinmap (Cardputer-Adv → Cap ST25R3916):
 from __future__ import annotations
 
 import time
+from typing import Any
 
 # ST25R3916 register addresses
 _REG_IC_IDENTITY  = 0x00  # expected 0xC0 for ST25R3916
@@ -34,7 +35,7 @@ class RealNfcHAL:
     _IRQ_PIN = 4    # G4
 
     def __init__(self) -> None:
-        self._spi = None
+        self._spi: Any = None
         self._gpio_ready = False
 
     def _ensure_hw(self) -> None:

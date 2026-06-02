@@ -16,7 +16,6 @@ import io
 import json
 import os
 import signal
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -25,7 +24,7 @@ from PIL import Image
 try:
     from websockets.asyncio.client import connect as ws_connect
 except ImportError:
-    from websockets.client import connect as ws_connect  # type: ignore[no-redef]
+    from websockets.client import connect as ws_connect  # type: ignore[attr-defined,no-redef]
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO_ROOT / "docs" / "screenshots"

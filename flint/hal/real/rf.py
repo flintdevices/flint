@@ -11,6 +11,7 @@ Pinmap (Cardputer-Adv → Cap CC1101):
 from __future__ import annotations
 
 import time
+from typing import Any
 
 
 # CC1101 register addresses
@@ -45,7 +46,7 @@ class RealRfHAL:
 
     def __init__(self, exec_fn) -> None:
         self._exec = exec_fn
-        self._spi = None
+        self._spi: Any = None
         self._gpio_ready = False
 
     def _ensure_hw(self) -> None:

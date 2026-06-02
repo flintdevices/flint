@@ -1,6 +1,6 @@
 import time
 
-_MOCK_TAGS = [
+_MOCK_TAGS: list[dict[str, object]] = [
     {"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8},
     {"uid": "E0:04:01:23:45:67:89:AB", "type": "NFC-V", "atqa": None, "sak": None},
 ]
