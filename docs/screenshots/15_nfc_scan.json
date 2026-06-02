@@ -1,0 +1,17 @@
+{
+  "slug": "15_nfc_scan",
+  "title": "NFC Scan",
+  "description": "NFC tag scanner: passive scan results with tag type, UID, and SAK.",
+  "screen_type": "ToolScreen",
+  "category": "NFC",
+  "tags": [
+    "nfc",
+    "scan",
+    "rfid",
+    "uid"
+  ],
+  "files": {
+    "1x": "1x/15_nfc_scan.png",
+    "2x": "2x/15_nfc_scan.png"
+  }
+}

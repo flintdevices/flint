@@ -45,53 +45,60 @@ class Shot:
 
 
 # Each entry: (Shot metadata, list of keypresses to reach the screen from current state)
-# Navigation starts after bootstrap is dismissed (OK sent at the start of capture_all).
-_TO_WIFI = ["RIGHT"] * 5 + ["OK"]          # home (BT=0) → WiFi (idx 5)
-_TO_NET  = ["RIGHT"] * 4 + ["OK"]          # home → Network (idx 4)
-_TO_SYS  = ["RIGHT"] * 6 + ["OK"]          # home → System (idx 6, pinned last)
+# Home carousel category order (registry.categories(), sorted A-Z, System pinned last):
+# [0] Bluetooth  [1] GPS  [2] Games  [3] IR  [4] JS Interpreter  [5] LoRa
+# [6] NFC  [7] Network  [8] RF  [9] WiFi  [10] System
+_TO_GPS  = ["RIGHT"] * 1 + ["OK"]
+_TO_LORA = ["RIGHT"] * 5 + ["OK"]
+_TO_NFC  = ["RIGHT"] * 6 + ["OK"]
+_TO_NET  = ["RIGHT"] * 7 + ["OK"]
+_TO_RF   = ["RIGHT"] * 8 + ["OK"]
+_TO_WIFI = ["RIGHT"] * 9 + ["OK"]
+_TO_SYS  = ["RIGHT"] * 10 + ["OK"]
 
-# Network carousel: regular tools sorted A-Z, then Shell Tools slot.
-# Regular: Anomaly Detector(0), CCTV Scanner(1), DNS Spoof(2), Shell Tools(3)
-# Ping is in Shell Tools at idx 11. ShellTool ParamScreen: 3 params then RUN.
+# GPS: GPS Info is the only tool (idx 0); opens with live polling
+_START_GPS_INFO = _TO_GPS + ["OK"]
+
+# Network carousel: FlintTools A-Z (0=Anomaly Detector, 1=CCTV Scanner, 2=DNS Spoof),
+# then Shell Tools slot (idx 3). Ping is Shell Tools sub-idx 11.
+# ShellTool ParamScreen: 3 params then RUN (DOWN×3 + OK).
 _TO_PING_PARAM = _TO_NET + ["RIGHT"] * 3 + ["OK"] + ["RIGHT"] * 11 + ["OK"]
 _RUN_PING      = _TO_PING_PARAM + ["DOWN"] * 3 + ["OK"]
 
-# Sys Monitor is at System idx 1 (About(0), Sys Monitor(1), Web Server(2), Settings(3))
-_TO_SYSMON    = _TO_SYS + ["RIGHT"] * 1 + ["OK"]
-# WiFi carousel: regular tools sorted A-Z (idx 0-18), Shell Tools slot at idx 19.
-# Scan is at WiFi regular idx 14
+# System carousel: About(0), Sys Monitor(1), Web Server(2), Settings(3, pinned last)
+_TO_SYSMON = _TO_SYS + ["RIGHT"] * 1 + ["OK"]
+
+# WiFi carousel: FlintTools A-Z (idx 0–18), then Shell Tools slot (idx 19).
+# [14] Scan  [15] Signal Monitor  [16] Station Scan  [18] Settings (pinned last)
 _TO_WIFI_SCAN = _TO_WIFI + ["RIGHT"] * 14 + ["OK"]
 
-# Attack tools (all have WARN→CONFIG→STATUS flow)
-# BEACON SPAM idx=1: OK(open)→WARN→OK(accept)→CONFIG(3 params)→DOWN×3→OK(RUN)
+# Attack tools (WARN→CONFIG→STATUS flow):
+# [1] BEACON SPAM: open→WARN→OK→CONFIG(3 params)→DOWN×3→OK(RUN)
 _TO_BEACON_STATUS    = _TO_WIFI + ["RIGHT"] * 1 + ["OK"] + ["OK"] + ["DOWN"] * 3 + ["OK"]
-# DEAUTH idx=2: OK→WARN→OK→CONFIG(4 params)→DOWN×4→OK(RUN)
+# [2] DEAUTH: open→WARN→OK→CONFIG(4 params)→DOWN×4→OK(RUN)
 _TO_DEAUTH_STATUS    = _TO_WIFI + ["RIGHT"] * 2 + ["OK"] + ["OK"] + ["DOWN"] * 4 + ["OK"]
-# Handshake Capture idx=7: OK→WARN→OK→CONFIG(5 params)→DOWN×5→OK(RUN)
+# [7] Handshake Capture: open→WARN→OK→CONFIG(5 params)→DOWN×5→OK(RUN)
 _TO_HANDSHAKE_STATUS = _TO_WIFI + ["RIGHT"] * 7 + ["OK"] + ["OK"] + ["DOWN"] * 5 + ["OK"]
-# PROBE SCAN idx=12: open then TAB to start capture
+# [12] PROBE SCAN: open then TAB to start capture
 _TO_PROBE_SCAN = _TO_WIFI + ["RIGHT"] * 12 + ["OK"] + ["TAB"]
 
-# New shots
-# Games category is home idx 1; Tetris is Games idx 2
-_TO_TETRIS = ["RIGHT"] * 1 + ["OK"] + ["RIGHT"] * 2 + ["OK"]
-# Signal Monitor is WiFi regular idx 16; auto-starts on open
-_TO_SIGMON = _TO_WIFI + ["RIGHT"] * 16 + ["OK"]
-# Station Scan is WiFi regular idx 17; auto-starts on open
-_TO_STATION_SCAN = _TO_WIFI + ["RIGHT"] * 17 + ["OK"]
+# Games: home idx 2; Tetris is Games idx 2
+_TO_TETRIS = ["RIGHT"] * 2 + ["OK"] + ["RIGHT"] * 2 + ["OK"]
+# [15] Signal Monitor: auto-starts on open
+_TO_SIGMON = _TO_WIFI + ["RIGHT"] * 15 + ["OK"]
+# [16] Station Scan: auto-starts on open
+_TO_STATION_SCAN = _TO_WIFI + ["RIGHT"] * 16 + ["OK"]
 # Anomaly Detector is Network idx 0; OK to start monitoring
 _START_ANOMALY = _TO_NET + ["OK"]
 # CCTV Scanner is Network idx 1; OK to start scan
 _START_CCTV = _TO_NET + ["RIGHT"] * 1 + ["OK"] + ["OK"]
 
-# NFC: home idx 4; NFC Scan is the only tool (idx 0); TAB to start scan
-_TO_NFC       = ["RIGHT"] * 4 + ["OK"]
+# NFC: NFC Scan is the only tool (idx 0); TAB to start scan
 _START_NFC_SCAN = _TO_NFC + ["OK"] + ["TAB"]
 
-# RF: home idx 6; LoRa Radio idx 0, RF Scan idx 1; TAB to start on each
-_TO_RF          = ["RIGHT"] * 6 + ["OK"]
-_START_LORA_RX  = _TO_RF + ["OK"] + ["TAB"]
-_START_RF_SCAN  = _TO_RF + ["RIGHT"] * 1 + ["OK"] + ["TAB"]
+# RF: LoRa Radio(0), RF Scan(1); TAB to start on each
+_START_LORA_RX = _TO_LORA + ["OK"] + ["TAB"]
+_START_RF_SCAN = _TO_RF + ["OK"] + ["TAB"]
 
 
 SHOTS: list[tuple[Shot, list[str]]] = [
@@ -266,7 +273,7 @@ SHOTS: list[tuple[Shot, list[str]]] = [
             title="LoRa Radio — Receiving",
             description="LoRa radio receiver: frequency, SF, BW config and incoming packet log.",
             screen_type="ToolScreen",
-            category="RF",
+            category="LoRa",
             tags=["lora", "rf", "receive", "packet"],
         ),
         _START_LORA_RX,
@@ -281,6 +288,17 @@ SHOTS: list[tuple[Shot, list[str]]] = [
             tags=["rf", "subghz", "scan", "cc1101"],
         ),
         _START_RF_SCAN,
+    ),
+    (
+        Shot(
+            slug="18_gps_info",
+            title="GPS Info",
+            description="GPS fix dashboard: latitude, longitude, altitude, satellites, HDOP, speed.",
+            screen_type="ToolScreen",
+            category="GPS",
+            tags=["gps", "location", "fix", "nmea"],
+        ),
+        _START_GPS_INFO,
     ),
 ]
 
@@ -393,6 +411,7 @@ async def _navigate_and_capture(slug: str, keys: list[str]) -> bytes:
         "15_nfc_scan":          5.0,
         "16_lora_radio":        4.0,
         "17_rf_scan":           6.0,
+        "18_gps_info":          3.0,
     }
 
     async with ws_connect(WS_URL_1X, ping_interval=None) as ws:

@@ -1,0 +1,17 @@
+{
+  "slug": "18_gps_info",
+  "title": "GPS Info",
+  "description": "GPS fix dashboard: latitude, longitude, altitude, satellites, HDOP, speed.",
+  "screen_type": "ToolScreen",
+  "category": "GPS",
+  "tags": [
+    "gps",
+    "location",
+    "fix",
+    "nmea"
+  ],
+  "files": {
+    "1x": "1x/18_gps_info.png",
+    "2x": "2x/18_gps_info.png"
+  }
+}

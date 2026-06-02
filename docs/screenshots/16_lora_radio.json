@@ -1,0 +1,17 @@
+{
+  "slug": "16_lora_radio",
+  "title": "LoRa Radio — Receiving",
+  "description": "LoRa radio receiver: frequency, SF, BW config and incoming packet log.",
+  "screen_type": "ToolScreen",
+  "category": "LoRa",
+  "tags": [
+    "lora",
+    "rf",
+    "receive",
+    "packet"
+  ],
+  "files": {
+    "1x": "1x/16_lora_radio.png",
+    "2x": "2x/16_lora_radio.png"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "slug": "17_rf_scan",
+  "title": "RF Scan & Copy",
+  "description": "Sub-GHz signal scanner: frequency, protocol, key, and bit length.",
+  "screen_type": "ToolScreen",
+  "category": "RF",
+  "tags": [
+    "rf",
+    "subghz",
+    "scan",
+    "cc1101"
+  ],
+  "files": {
+    "1x": "1x/17_rf_scan.png",
+    "2x": "2x/17_rf_scan.png"
+  }
+}
