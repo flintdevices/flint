@@ -53,16 +53,16 @@ class _ProgressWidget:
             label = "..."
             color = TEXT_MUTED
 
-        tw = draw._draw.textlength(label, font=font_big)
+        tw = draw.textlength(label, font=font_big)
         draw.text((x + (w - tw) // 2, y + h // 2 - 16), label, fill=color, font=font_big)
 
         hosts_label = f"{s.hosts_up} hosts up"
-        tw2 = draw._draw.textlength(hosts_label, font=font_sm)
+        tw2 = draw.textlength(hosts_label, font=font_sm)
         draw.text((x + (w - tw2) // 2, y + h // 2 + 16), hosts_label, fill=TEXT_MUTED, font=font_sm)
 
         if s.elapsed:
             elapsed_label = f"{s.elapsed}s elapsed"
-            tw3 = draw._draw.textlength(elapsed_label, font=font_sm)
+            tw3 = draw.textlength(elapsed_label, font=font_sm)
             draw.text((x + (w - tw3) // 2, y + h // 2 + 28), elapsed_label, fill=TEXT_MUTED, font=font_sm)
 
 
@@ -158,14 +158,16 @@ class NmapTool(ShellTool):
         if not hasattr(self, "_nmap_stats"):
             return
         s = self._nmap_stats
-        rows = self._nmap_host_rows
-        rows.clear()
+        new_rows: list[list[str]] = []
         for host in s.hosts:
             label = host.hostname if host.hostname != host.ip else host.ip
             if host.ports:
                 for port in host.ports:
                     if port.state == "open":
-                        rows.append([label[:18], str(port.port), port.service[:10], port.state[:6]])
+                        new_rows.append([label[:18], str(port.port), port.service[:10], port.state[:6]])
                         label = ""
             else:
-                rows.append([label[:18], "--", "--", "--"])
+                new_rows.append([label[:18], "--", "--", "--"])
+        # Atomic replacement avoids render iterating a partially-cleared list
+        if hasattr(self, "_nmap_host_rows"):
+            self._nmap_host_rows[:] = new_rows

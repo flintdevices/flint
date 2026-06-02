@@ -64,6 +64,7 @@ class JsRunnerTool:
         self._output_scroll: int = 0
         self._error: str | None = None
         self._current_script: str = ""
+        self._lock = threading.Lock()
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
@@ -139,7 +140,8 @@ class JsRunnerTool:
     def _run_script_source(self, source: str) -> None:
         """Run JS source string in a worker thread. Non-blocking."""
         self._running = True
-        self._output_lines = []
+        with self._lock:
+            self._output_lines = []
         self._error = None
         self._view = "output"
         self._output_scroll = 0
@@ -158,7 +160,8 @@ class JsRunnerTool:
 
         def flint_print(msg: object) -> None:
             output_buf.append(str(msg))
-            self._output_lines = output_buf[:]
+            with self._lock:
+                self._output_lines = output_buf[:]
 
         try:
             qctx = quickjs.Context()
@@ -169,7 +172,8 @@ class JsRunnerTool:
 
         except Exception as exc:
             self._error = str(exc)
-            self._output_lines.append(f"ERROR: {exc}")
+            with self._lock:
+                self._output_lines.append(f"ERROR: {exc}")
         finally:
             self._running = False
 
@@ -264,7 +268,8 @@ class JsRunnerTool:
         content_bottom = h - HINT_H - _PAD_Y
         visible_rows = (content_bottom - content_top) // _ROW_H
 
-        lines = self._output_lines
+        with self._lock:
+            lines = list(self._output_lines)
         # clamp scroll
         max_scroll = max(0, len(lines) - visible_rows)
         if self._output_scroll > max_scroll:

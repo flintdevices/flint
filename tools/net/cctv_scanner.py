@@ -337,7 +337,7 @@ class CctvScannerTool:
     # ------------------------------------------------------------------
 
     def on_key(self, ctx: "FlintContext", key: str) -> None:
-        if key in ("OK", "TAB"):
+        if key == "OK":
             if not self._scanning:
                 self._stop = False
                 threading.Thread(target=self._worker, daemon=True).start()

@@ -38,6 +38,7 @@ class LoraRadioTool:
         self._error: str | None = None
         self._tx_sent: bool = False
         self._stop = threading.Event()
+        self._lock = threading.Lock()
         self._freq_mhz: float = _DEFAULT_FREQ
         self._sf: int = _DEFAULT_SF
         self._bw_khz: float = _DEFAULT_BW
@@ -64,6 +65,15 @@ class LoraRadioTool:
 
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
+        with self._lock:
+            history    = list(self._history)
+            scroll     = self._scroll
+            error      = self._error
+            receiving  = self._receiving
+            tx_sent    = self._tx_sent
+            last_rssi  = self._last_rssi
+            last_snr   = self._last_snr
+
         # Header bar
         draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
         draw.text((_PAD_X, 4), "LORA RADIO", font=font_sm, fill=TEXT_PRIMARY)
@@ -76,17 +86,17 @@ class LoraRadioTool:
 
         # Status row
         status_y = content_top + 2
-        if self._error:
-            draw.text((_PAD_X, status_y), f"ERR: {self._error[:42]}", font=font_base, fill=ERROR)
-        elif self._receiving:
+        if error:
+            draw.text((_PAD_X, status_y), f"ERR: {error[:42]}", font=font_base, fill=ERROR)
+        elif receiving:
             draw.text((_PAD_X, status_y), "Listening...", font=font_base, fill=WARNING)
-        elif self._tx_sent:
+        elif tx_sent:
             draw.text((_PAD_X, status_y), "Sent.", font=font_base, fill=SUCCESS)
-        elif self._last_rssi is not None:
-            snr_str = f"{self._last_snr:.1f}" if self._last_snr is not None else "?"
+        elif last_rssi is not None:
+            snr_str = f"{last_snr:.1f}" if last_snr is not None else "?"
             draw.text(
                 (_PAD_X, status_y),
-                f"RSSI {self._last_rssi}dBm  SNR {snr_str}dB",
+                f"RSSI {last_rssi}dBm  SNR {snr_str}dB",
                 font=font_base, fill=SUCCESS,
             )
         else:
@@ -94,12 +104,12 @@ class LoraRadioTool:
 
         # Message history table
         table_top = status_y + _ROW_H + 2
-        if self._history:
+        if history:
             visible_h = content_bottom - table_top
             rows_visible = max(1, visible_h // _ROW_H)
-            start = max(0, len(self._history) - rows_visible - self._scroll)
-            end   = min(len(self._history), start + rows_visible)
-            visible = self._history[start:end]
+            start = max(0, len(history) - rows_visible - scroll)
+            end   = min(len(history), start + rows_visible)
+            visible = history[start:end]
 
             col_headers = ["PAYLOAD",          "RSSI", "SNR"]
             col_widths  = [w - 4 - 52 - 40,    52,      40]
@@ -144,9 +154,11 @@ class LoraRadioTool:
             return
 
         if key == "DOWN":
-            self._scroll = max(0, self._scroll - 1)
+            with self._lock:
+                self._scroll = max(0, self._scroll - 1)
         elif key == "UP":
-            self._scroll = min(len(self._history), self._scroll + 1)
+            with self._lock:
+                self._scroll = min(len(self._history), self._scroll + 1)
 
     def _rx_worker(self) -> None:
         try:
@@ -166,12 +178,13 @@ class LoraRadioTool:
                     break
                 if pkt is None:
                     continue
-                self._last_rssi = pkt["rssi"]
-                self._last_snr  = pkt["snr"]
-                if len(self._history) >= _MAX_HIST:
-                    self._history.pop(0)
-                self._history.append(pkt)
-                self._scroll = 0
+                with self._lock:
+                    self._last_rssi = pkt["rssi"]
+                    self._last_snr  = pkt["snr"]
+                    if len(self._history) >= _MAX_HIST:
+                        self._history.pop(0)
+                    self._history.append(pkt)
+                    self._scroll = 0
         except Exception as exc:
             self._error = str(exc)[:48]
         finally:

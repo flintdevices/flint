@@ -223,11 +223,12 @@ class AnomalyDetectorTool:
                         "syn_ratio": f"{features[10]:.2f}",
                         "ports": f"{int(features[8])}",
                     }
-                    self._alerts.appendleft(alert)
-                    self._alert_table.rows = [
-                        [a["time"], a["pps"], a["ports"], a["syn_ratio"]]
-                        for a in self._alerts
-                    ]
+                    with self._lock:
+                        self._alerts.appendleft(alert)
+                        self._alert_table.rows = [
+                            [a["time"], a["pps"], a["ports"], a["syn_ratio"]]
+                            for a in self._alerts
+                        ]
             except Exception:
                 pass
 
@@ -345,12 +346,14 @@ class AnomalyDetectorTool:
         draw.text((40, y), f"{score:.3f}", font=font_xs, fill=INFO)
         y += _ROW_H
 
-        if self._alerts:
+        with self._lock:
+            recent_alerts = list(self._alerts)[:2]
+        if recent_alerts:
             draw.line([(0, y), (img.width, y)], fill=STONE_700, width=1)
             y += 3
             draw.text((_PAD_X, y), "RECENT", font=font_xs, fill=TEXT_MUTED)
             y += _ROW_H
-            for alert in list(self._alerts)[:2]:
+            for alert in recent_alerts:
                 if y + _ROW_H > bottom:
                     break
                 draw.rectangle([(0, y), (img.width, y + _ROW_H - 1)], fill=STONE_800)
@@ -359,7 +362,9 @@ class AnomalyDetectorTool:
                 y += _ROW_H
 
     def _render_alerts(self, draw, img, top, bottom, font_xs) -> None:
-        if not self._alerts:
+        with self._lock:
+            has_alerts = bool(self._alerts)
+        if not has_alerts:
             draw.text((_PAD_X, top + 20), "No alerts", font=font_xs, fill=TEXT_MUTED)
             return
         rect = (_PAD_X, top, img.width - _PAD_X * 2, bottom - top)
@@ -397,9 +402,9 @@ class AnomalyDetectorTool:
             threading.Thread(target=self._train_worker, daemon=True).start()
 
         elif key in ("KEY2", "F2"):
-            self._alerts.clear()
-            self._alert_table.rows = []
             with self._lock:
+                self._alerts.clear()
+                self._alert_table.rows = []
                 self._stats["anomalies"] = 0
 
         elif key == "RIGHT":

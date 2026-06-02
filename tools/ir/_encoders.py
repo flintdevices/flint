@@ -97,12 +97,35 @@ def _encode_rc6(addr: int, cmd: int) -> list[int]:
 
 
 def _manchester(bits: list[int], unit: int) -> list[int]:
+    # RC5/RC6 biphase: bit 1 = low→high (space then mark), bit 0 = high→low (mark then space).
+    # Adjacent half-bits of the same polarity merge into a 2×unit pulse.
+    # We accumulate a flat alternating mark/space list starting with mark (index 0).
     timings: list[int] = []
+    # current_level: 0=mark, 1=space (tracks what the *next* append index means)
+    # Instead, build as flat duration list and merge via biphase helper.
+    pulses: list[tuple[str, int]] = []  # ("M"|"S", duration)
+
     for b in bits:
         if b:
-            timings += [unit, unit]
+            # bit 1: first half = space, second half = mark
+            pulses += [("S", unit), ("M", unit)]
         else:
-            timings += [unit, unit]
+            # bit 0: first half = mark, second half = space
+            pulses += [("M", unit), ("S", unit)]
+
+    # Merge adjacent same-polarity pulses, then convert to flat durations.
+    merged: list[tuple[str, int]] = []
+    for pol, dur in pulses:
+        if merged and merged[-1][0] == pol:
+            merged[-1] = (pol, merged[-1][1] + dur)
+        else:
+            merged.append((pol, dur))
+
+    # Output must start with a mark; if first pulse is space, prepend 0-duration mark.
+    if merged and merged[0][0] == "S":
+        merged.insert(0, ("M", 0))
+
+    timings = [dur for _, dur in merged]
     return timings
 
 
