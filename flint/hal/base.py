@@ -205,3 +205,28 @@ class FlintHAL(ABC):
 
     @abstractmethod
     def capabilities(self) -> "DeviceCapabilities": ...
+
+    # RF / SubGHz
+    @abstractmethod
+    def rf_capabilities(self) -> dict:
+        """Returns {"has_cc1101": bool, "has_sdr": bool}."""
+        ...
+
+    @abstractmethod
+    def rf_scan_freq(self, freq_mhz: float, timeout_s: float = 5.0) -> "float | None":
+        """Sweep SubGHz frequencies around freq_mhz; return best active frequency (MHz) or None."""
+        ...
+
+    @abstractmethod
+    def rf_receive(self, freq_mhz: float, timeout_s: float = 10.0) -> "dict | None":
+        """Listen on freq_mhz for up to timeout_s; return signal dict or None on timeout.
+
+        Signal dict keys: freq_hz (int), protocol (str), preset (str), key (int),
+        bit_len (int), te (int), data (str), manufacturer (str)
+        """
+        ...
+
+    @abstractmethod
+    def rf_transmit(self, signal: dict, freq_mhz: float) -> None:
+        """Replay a previously captured signal dict on freq_mhz."""
+        ...
