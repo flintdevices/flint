@@ -72,6 +72,65 @@ def test_entries_permission_error_sets_error(tmp_path):
     assert screen._entries == []
 
 
+def test_ok_on_dir_enters_directory(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file", filter=".js")
+    # entries: alpha/, beta/, foo.js, zap.js — cursor on alpha
+    assert screen._focus.index == 0
+    assert screen._entries[0].name == "alpha"
+    screen.on_key("OK")
+    assert screen._cwd == tmp_tree / "alpha"
+
+
+def test_ok_on_file_calls_on_select(tmp_tree):
+    screen, selected = _make_browser(tmp_tree, mode="file", filter=".js")
+    # move cursor to foo.js (index 2)
+    screen.on_key("DOWN")  # beta
+    screen.on_key("DOWN")  # foo.js
+    screen.on_key("OK")
+    assert selected == [tmp_tree / "foo.js"]
+
+
+def test_back_in_subdir_goes_up(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file")
+    screen.on_key("OK")  # enter alpha/
+    assert screen._cwd == tmp_tree / "alpha"
+    screen.on_key("BACK")
+    assert screen._cwd == tmp_tree
+
+
+def test_back_at_root_returns_back_signal(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file")
+    result = screen.on_key("BACK")
+    assert result == "BACK"
+
+
+def test_down_moves_cursor(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file", filter=".js")
+    assert screen._focus.index == 0
+    screen.on_key("DOWN")
+    assert screen._focus.index == 1
+
+
+def test_up_moves_cursor(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file", filter=".js")
+    screen.on_key("DOWN")
+    screen.on_key("UP")
+    assert screen._focus.index == 0
+
+
+def test_key1_in_dir_mode_selects_cwd(tmp_tree):
+    screen, selected = _make_browser(tmp_tree, mode="dir")
+    screen.on_key("KEY1")
+    assert selected == [tmp_tree]
+
+
+def test_key1_in_dir_mode_after_entering_subdir(tmp_tree):
+    screen, selected = _make_browser(tmp_tree, mode="dir")
+    screen.on_key("OK")  # enter alpha/
+    screen.on_key("KEY1")
+    assert selected == [tmp_tree / "alpha"]
+
+
 def test_f1_maps_to_key1():
     try:
         import pygame

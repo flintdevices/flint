@@ -71,7 +71,47 @@ class FileBrowserScreen:
         self._scroll = 0
 
     def on_key(self, key: str) -> str | None:
-        return None  # navigation implemented in Task 4
+        if key == "UP":
+            self._focus.move_prev()
+            self._clamp_scroll()
+            return None
+        if key == "DOWN":
+            self._focus.move_next()
+            self._clamp_scroll()
+            return None
+        if key == "OK":
+            return self._handle_ok()
+        if key == "BACK":
+            return self._handle_back()
+        if key == "KEY1" and self._mode == "dir":
+            self._on_select(self._cwd)
+            return None
+        return None
+
+    def _handle_ok(self) -> str | None:
+        if not self._entries:
+            return None
+        entry = self._entries[self._focus.index]
+        if entry.is_dir:
+            self._cwd = entry.path
+            self._load_entries()
+        else:
+            self._on_select(entry.path)
+        return None
+
+    def _handle_back(self) -> str | None:
+        if self._cwd == self._root:
+            return "BACK"
+        self._cwd = self._cwd.parent
+        self._load_entries()
+        return None
+
+    def _clamp_scroll(self, visible: int = 8) -> None:
+        idx = self._focus.index
+        if idx < self._scroll:
+            self._scroll = idx
+        elif idx >= self._scroll + visible:
+            self._scroll = idx - visible + 1
 
     def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme") -> None:
         pass  # rendering implemented in Task 5
