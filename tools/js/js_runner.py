@@ -58,7 +58,9 @@ class JsRunnerTool:
         self._output_scroll: int = 0
         self._error: str | None = None
         self._current_script: str = ""
+        self._last_source: str = ""
         self._lock = threading.Lock()
+        self._browser: FileBrowserScreen | None = None
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
@@ -67,21 +69,22 @@ class JsRunnerTool:
         self._output_scroll = 0
         self._error = None
         self._current_script = ""
-        if ctx.nav is not None:
-            ctx.nav.push(FileBrowserScreen(
-                root=Path("/"),
-                on_select=self._on_script_selected,
-                mode="file",
-                filter=".js",
-                title="JS RUNNER",
-            ))
+        self._browser = FileBrowserScreen(
+            root=Path.home(),
+            on_select=self._on_script_selected,
+            mode="file",
+            filter=".js",
+            title="JS RUNNER",
+        )
 
     def deinit(self, ctx: FlintContext) -> None:
         self._running = False
 
     def _on_script_selected(self, path: Path) -> None:
+        self._browser = None
         self._current_script = path.name
         source = path.read_text(encoding="utf-8")
+        self._last_source = source
         self._run_script_source(source)
 
     def _register_hal_callables(self, qctx: Any) -> None:
@@ -176,13 +179,27 @@ class JsRunnerTool:
         finally:
             self._running = False
 
-    def on_key(self, ctx: FlintContext, key: str) -> None:
-        if key == "UP" and self._output_scroll > 0:
+    def on_key(self, ctx: FlintContext, key: str) -> str | None:
+        if self._browser is not None:
+            result = self._browser.on_key(key)
+            if result == "BACK":
+                return "BACK"
+            return None
+        if key == "OK" and self._last_source and not self._running:
+            self._run_script_source(self._last_source)
+        elif key == "UP" and self._output_scroll > 0:
             self._output_scroll -= 1
         elif key == "DOWN":
             self._output_scroll += 1
+        return None
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+        if self._browser is not None:
+            if theme is None:
+                from flint.ui.theme import Theme
+                theme = Theme()
+            self._browser.render(draw, img, theme)
+            return
         w, h = img.width, img.height
         font = load_font("sm")
 
@@ -212,5 +229,5 @@ class JsRunnerTool:
             color = ERROR if line.startswith("ERROR") else TEXT_PRIMARY
             draw.text((_PAD_X, y + 1), line[:52], font=font, fill=color)
 
-        hints: list[tuple[str, str]] = [("▲▼", "Scroll"), ("BACK", "Exit")]
+        hints: list[tuple[str, str]] = [("▲▼", "Scroll"), ("OK", "Re-run"), ("BACK", "Exit")]
         render_key_hints(draw, img, hints=hints)

@@ -34,8 +34,8 @@ class _Entry:
 class FileBrowserScreen:
     def __init__(
         self,
-        root: Path,
-        on_select: Callable[[Path], None],
+        root: Path = Path.home(),
+        on_select: Callable[[Path], None] = lambda _: None,
         *,
         mode: str = "file",
         filter: str | None = None,
@@ -77,6 +77,9 @@ class FileBrowserScreen:
             else:
                 files = [_Entry(p.name, p, False) for p in children if p.is_file() and p.suffix == self._filter]
             entries = dirs + files
+
+        if self._cwd != Path("/"):
+            entries = [_Entry("..", self._cwd.parent, True)] + entries
 
         self._entries = entries
         self._focus = FocusRing(max(1, len(entries)))
@@ -131,10 +134,12 @@ class FileBrowserScreen:
         icon_font = _load_icon_font(theme.font_size_sm)
 
         draw_tool_header(draw, img, self._title)
-        self._render_breadcrumb(draw, font, w)
+
+        crumb_h = theme.font_size_sm + theme.padding_y
+        self._render_breadcrumb(draw, font, w, HEADER_H, crumb_h)
 
         row_h = theme.font_size_sm + theme.padding_y + 4
-        top = HEADER_H + theme.padding_y
+        top = HEADER_H + crumb_h + theme.padding_y
         bottom = h - HINT_H - theme.padding_y
         content_h = bottom - top
         visible = max(1, content_h // row_h)
@@ -163,16 +168,13 @@ class FileBrowserScreen:
             hints.insert(2, ("KEY1", "Select here"))
         render_key_hints(draw, img, hints=hints)
 
-    def _render_breadcrumb(self, draw: "ScaledDraw", font, w: int) -> None:
-        try:
-            rel = self._cwd.relative_to(self._root)
-            crumb = "/" + str(rel) if str(rel) != "." else "/"
-        except ValueError:
-            crumb = str(self._cwd)
+    def _render_breadcrumb(self, draw: "ScaledDraw", font, w: int, y_top: int, crumb_h: int) -> None:
+        crumb = str(self._cwd)
         max_chars = (w - 8) // 6
         if len(crumb) > max_chars:
             crumb = "…" + crumb[-(max_chars - 1):]
-        draw.text((4, 3), crumb, font=font, fill=TEXT_SECONDARY)
+        y = y_top + (crumb_h - font.size) // 2
+        draw.text((4, y), crumb, font=font, fill=TEXT_SECONDARY)
 
     def _render_empty(self, draw: "ScaledDraw", font, top: int, bottom: int, w: int) -> None:
         msg = "Empty directory"

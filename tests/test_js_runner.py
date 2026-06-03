@@ -117,8 +117,8 @@ def test_run_script_wifi_scan_returns_list(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_init_pushes_file_browser_when_nav_available(tool):
-    """After init with a nav stack, a FileBrowserScreen is pushed."""
+def test_init_creates_internal_file_browser(tool):
+    """After init, an internal FileBrowserScreen is created (not pushed to nav)."""
     from flint.ui.nav_stack import NavStack
     from flint.ui.screens.file_browser_screen import FileBrowserScreen
     from flint.hal.factory import get_hal
@@ -126,8 +126,9 @@ def test_init_pushes_file_browser_when_nav_available(tool):
     stack = NavStack()
     ctx = FlintContext(hal=get_hal(), nav=stack)
     tool.init(ctx)
-    assert stack.depth() == 1
-    assert isinstance(stack.top(), FileBrowserScreen)
+    assert stack.depth() == 0, "init() must not push onto the nav stack"
+    assert tool._browser is not None
+    assert isinstance(tool._browser, FileBrowserScreen)
     tool.deinit(ctx)
 
 
@@ -140,4 +141,61 @@ def test_render_output_view_after_run(tool, ctx):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img, theme=Theme())
+    tool.deinit(ctx)
+
+
+def test_ok_reruns_last_script_after_execution(tool, ctx):
+    """After a script finishes, pressing OK re-executes the same script (second run)."""
+    tool.init(ctx)
+    tool._browser = None  # skip file browser; simulate script already selected
+    tool._last_source = "print('hello');"
+    tool._current_script = "test.js"
+
+    # Trigger first run and wait for it to complete
+    tool._run_script_source(tool._last_source)
+    deadline = time.time() + 2.0
+    while tool._running and time.time() < deadline:
+        time.sleep(0.05)
+    assert not tool._running
+    assert any("hello" in line for line in tool._output_lines)
+
+    # Simulate output being cleared to confirm OK triggers a fresh run
+    tool._output_lines = []
+
+    tool.on_key(ctx, "OK")
+
+    # OK must have kicked off a new run
+    deadline = time.time() + 2.0
+    while tool._running and time.time() < deadline:
+        time.sleep(0.05)
+    assert not tool._running
+    assert any("hello" in line for line in tool._output_lines), \
+        "OK should re-run last script and produce output again"
+    tool.deinit(ctx)
+
+
+def test_ok_does_nothing_when_no_script_loaded(tool, ctx):
+    """OK with no previous script loaded does not start a run."""
+    tool.init(ctx)
+    tool._browser = None
+    tool._last_source = ""  # no script was ever selected
+
+    tool.on_key(ctx, "OK")
+
+    assert tool._running is False, "OK must not trigger a run when no script is loaded"
+    tool.deinit(ctx)
+
+
+def test_ok_does_not_rerun_while_script_is_running(tool, ctx):
+    """OK during script execution is ignored — no double-run."""
+    tool.init(ctx)
+    tool._browser = None
+    tool._current_script = "dummy.js"
+    tool._last_source = "print('running');"
+    tool._running = True  # simulate actively running
+
+    tool.on_key(ctx, "OK")
+
+    # _running stays True (not reset and re-triggered as a new run)
+    assert tool._running is True
     tool.deinit(ctx)
