@@ -117,10 +117,17 @@ def test_run_script_wifi_scan_returns_list(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_script_list_populated_after_init(tool, ctx):
-    """After init, _scripts list is available (may be empty if no .js files)."""
+def test_init_pushes_file_browser_when_nav_available(tool):
+    """After init with a nav stack, a FileBrowserScreen is pushed."""
+    from flint.ui.nav_stack import NavStack
+    from flint.ui.screens.file_browser_screen import FileBrowserScreen
+    from flint.hal.factory import get_hal
+    from flint.core.context import FlintContext
+    stack = NavStack()
+    ctx = FlintContext(hal=get_hal(), nav=stack)
     tool.init(ctx)
-    assert isinstance(tool._scripts, list)
+    assert stack.depth() == 1
+    assert isinstance(stack.top(), FileBrowserScreen)
     tool.deinit(ctx)
 
 

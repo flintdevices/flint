@@ -160,6 +160,31 @@ def test_render_error_state_does_not_raise(tmp_path):
     screen.render(draw, img, Theme())
 
 
+from flint.ui.nav_stack import NavStack
+from tools.js.js_runner import JsRunnerTool
+
+
+def test_js_runner_init_pushes_file_browser_screen():
+    stack = NavStack()
+    ctx = FlintContext(hal=get_hal(), nav=stack)
+    tool = JsRunnerTool()
+    tool.init(ctx)
+    assert stack.depth() == 1
+    assert isinstance(stack.top(), FileBrowserScreen)
+    tool.deinit(ctx)
+
+
+def test_js_runner_render_output_does_not_raise():
+    stack = NavStack()
+    ctx = FlintContext(hal=get_hal(), nav=stack)
+    tool = JsRunnerTool()
+    tool.init(ctx)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
 def test_file_browser_screen_importable_from_screens():
     from flint.ui.screens import FileBrowserScreen as FBS
     assert FBS is not None
