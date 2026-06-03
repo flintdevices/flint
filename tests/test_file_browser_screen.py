@@ -160,6 +160,11 @@ def test_render_error_state_does_not_raise(tmp_path):
     screen.render(draw, img, Theme())
 
 
+def test_file_browser_screen_importable_from_screens():
+    from flint.ui.screens import FileBrowserScreen as FBS
+    assert FBS is not None
+
+
 def test_f1_maps_to_key1():
     try:
         import pygame
