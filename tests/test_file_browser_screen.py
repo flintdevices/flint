@@ -131,6 +131,35 @@ def test_key1_in_dir_mode_after_entering_subdir(tmp_tree):
     assert selected == [tmp_tree / "alpha"]
 
 
+from PIL import Image
+from flint.display.config import ScaledDraw
+from flint.ui.theme import Theme
+
+
+def test_render_does_not_raise(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file", filter=".js")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    theme = Theme()
+    screen.render(draw, img, theme)  # must not raise
+
+
+def test_render_empty_dir_does_not_raise(tmp_path):
+    screen, _ = _make_browser(tmp_path, mode="file")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    screen.render(draw, img, Theme())
+
+
+def test_render_error_state_does_not_raise(tmp_path):
+    screen, _ = _make_browser(tmp_path, mode="file")
+    screen._error = "Permission denied"
+    screen._entries = []
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    screen.render(draw, img, Theme())
+
+
 def test_f1_maps_to_key1():
     try:
         import pygame

@@ -4,12 +4,24 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, TYPE_CHECKING
 
+from flint.display.config import _default_font
+from flint.display.theme import (
+    BG_SECONDARY, CYAN_500,
+    TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED,
+    load_icon_font as _load_icon_font,
+)
 from flint.ui.focus import FocusRing
+from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, draw_alert, HEADER_H
+from flint.ui.widgets.scrollbar import draw_scrollbar
 
 if TYPE_CHECKING:
     from PIL import Image
     from flint.display.config import ScaledDraw
     from flint.ui.theme import Theme
+
+_ICON_DIR  = chr(0xF07B)  # fa-folder
+_ICON_FILE = chr(0xF15B)  # fa-file
 
 
 @dataclass
@@ -114,4 +126,79 @@ class FileBrowserScreen:
             self._scroll = idx - visible + 1
 
     def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme") -> None:
-        pass  # rendering implemented in Task 5
+        w, h = img.width, img.height
+        font = _default_font(theme.font_size_sm)
+        icon_font = _load_icon_font(theme.font_size_sm)
+
+        draw_tool_header(draw, img, self._title)
+        self._render_breadcrumb(draw, font, w)
+
+        row_h = theme.font_size_sm + theme.padding_y + 4
+        top = HEADER_H + theme.padding_y
+        bottom = h - HINT_H - theme.padding_y
+        content_h = bottom - top
+        visible = max(1, content_h // row_h)
+
+        self._clamp_scroll(visible)
+
+        if self._error:
+            draw_alert(img, (0, top, w, top + 16), self._error, variant="error")
+        elif not self._entries:
+            self._render_empty(draw, font, top, bottom, w)
+        else:
+            self._render_entries(draw, font, icon_font, top, row_h, visible, w)
+            draw_scrollbar(
+                draw,
+                x=w - 4,
+                y_top=top,
+                height=content_h,
+                total=len(self._entries),
+                visible=visible,
+                offset=self._scroll,
+                accent=theme.accent,
+            )
+
+        hints = [("▲▼", "Scroll"), ("OK", "Open"), ("BACK", "Back")]
+        if self._mode == "dir":
+            hints.insert(2, ("KEY1", "Select here"))
+        render_key_hints(draw, img, hints=hints)
+
+    def _render_breadcrumb(self, draw: "ScaledDraw", font, w: int) -> None:
+        try:
+            rel = self._cwd.relative_to(self._root)
+            crumb = "/" + str(rel) if str(rel) != "." else "/"
+        except ValueError:
+            crumb = str(self._cwd)
+        max_chars = (w - 8) // 6
+        if len(crumb) > max_chars:
+            crumb = "…" + crumb[-(max_chars - 1):]
+        draw.text((4, 3), crumb, font=font, fill=TEXT_SECONDARY)
+
+    def _render_empty(self, draw: "ScaledDraw", font, top: int, bottom: int, w: int) -> None:
+        msg = "Empty directory"
+        try:
+            tw = draw.textlength(msg, font=font)
+        except Exception:
+            tw = len(msg) * 6
+        x = (w - tw) // 2
+        y = top + (bottom - top) // 2
+        draw.text((x, y), msg, font=font, fill=TEXT_MUTED)
+
+    def _render_entries(self, draw: "ScaledDraw", font, icon_font, top: int, row_h: int, visible: int, w: int) -> None:
+        for i in range(visible):
+            abs_i = self._scroll + i
+            if abs_i >= len(self._entries):
+                break
+            entry = self._entries[abs_i]
+            focused = abs_i == self._focus.index
+            y = top + i * row_h
+
+            if focused:
+                draw.rectangle([0, y - 2, w, y + row_h - 2], fill=BG_SECONDARY)
+
+            color = CYAN_500 if focused else (TEXT_SECONDARY if entry.is_dir else TEXT_PRIMARY)
+            icon = _ICON_DIR if entry.is_dir else _ICON_FILE
+            label = (entry.name + "/") if entry.is_dir else entry.name
+
+            draw.text((4, y), icon, font=icon_font, fill=color)
+            draw.text((4 + row_h, y), label, font=font, fill=color)
