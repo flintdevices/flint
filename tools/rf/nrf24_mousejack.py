@@ -1,0 +1,200 @@
+import threading
+from PIL import Image
+from flint.core.tool import flint_tool
+from flint.display.theme import (
+    VOID, BG_SECONDARY, STONE_700,
+    TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
+    CYAN_500, WARNING, ERROR,
+    load_font,
+)
+from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.widgets import ScrollableTable, StringEditor
+
+_HEADER_H = 18
+_PAD_X    = 4
+_PAD_Y    = 2
+
+_STATE_IDLE     = "idle"
+_STATE_SCANNING = "scanning"
+_STATE_TARGETS  = "targets"
+_STATE_INJECT   = "inject"
+_STATE_DONE     = "done"
+
+
+@flint_tool
+class Nrf24MousejackTool:
+    id       = "nrf24_mousejack"
+    name     = "MouseJack"
+    category = "RF"
+    icon     = ""  # fa-wifi
+
+    def __init__(self) -> None:
+        self._state     = _STATE_IDLE
+        self._targets: list[dict] = []
+        self._scan_stop = threading.Event()
+        self._error: str | None = None
+        self._table: ScrollableTable | None = None
+        self._editor: StringEditor | None = None
+        self._selected_idx: int = 0
+
+    def init(self, ctx) -> None:
+        self._ctx = ctx
+        self._targets = []
+        self._error = None
+        self._selected_idx = 0
+        self._scan_stop = threading.Event()
+        self._state = _STATE_SCANNING
+        threading.Thread(target=self._scan_worker, daemon=True).start()
+
+    def _scan_worker(self) -> None:
+        try:
+            self._ctx.hal.nrf24_scan(
+                on_target=self._on_target,
+                stop_flag=lambda: self._scan_stop.is_set(),
+            )
+        except Exception as e:
+            self._error = str(e)
+        finally:
+            if self._state == _STATE_SCANNING:
+                self._state = _STATE_TARGETS
+                self._rebuild_table()
+
+    def _on_target(self, target: dict) -> None:
+        addr = target.get("address", "??")
+        if not any(t["address"] == addr for t in self._targets):
+            self._targets.append(target)
+            self._rebuild_table()
+
+    def _rebuild_table(self) -> None:
+        rows = [
+            [t.get("device_type", "??").upper()[:5], t.get("address", "??"), str(t.get("channel", "?"))]
+            for t in self._targets
+        ]
+        self._table = ScrollableTable(
+            columns=["TYPE", "ADDRESS", "CH"],
+            rows=rows,
+            col_widths=[44, 142, 24],
+        )
+
+    def deinit(self, ctx) -> None:
+        self._scan_stop.set()
+        self._state = _STATE_IDLE
+
+    def render(self, draw, img: Image.Image, theme=None) -> None:
+        from flint.ui.theme import Theme
+        theme or Theme()  # validate theme arg; unused tokens reserved for future theming
+        w, h = img.width, img.height
+        font_sm   = load_font("sm")
+        font_xs   = load_font("xs")
+
+        # Background
+        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+
+        # Header
+        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        draw.text((_PAD_X, 3), "NRF24 MOUSEJACK", font=font_sm, fill=TEXT_ACCENT)
+        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+
+        content_top    = _HEADER_H + _PAD_Y
+        content_bottom = h - HINT_H - _PAD_Y
+
+        if self._state == _STATE_SCANNING:
+            self._render_scanning(draw, w, content_top, content_bottom, font_sm)
+        elif self._state in (_STATE_TARGETS, _STATE_DONE):
+            self._render_targets(draw, img, w, content_top, content_bottom, font_sm, font_xs)
+        elif self._state == _STATE_INJECT:
+            self._render_inject(draw, img, w, content_top, content_bottom, font_sm, font_xs)
+
+        # Footer
+        if self._state == _STATE_SCANNING:
+            render_key_hints(draw, img, hints=[("BACK", "Stop")])
+        elif self._state == _STATE_TARGETS:
+            render_key_hints(draw, img, hints=[("OK", "Inject"), ("TAB", "Rescan"), ("▲▼", "Move"), ("BACK", "Exit")])
+        elif self._state == _STATE_INJECT:
+            render_key_hints(draw, img, hints=[("OK", "Send"), ("BACK", "Cancel")])
+        else:
+            render_key_hints(draw, img, hints=[("BACK", "Exit")])
+
+    def _render_scanning(self, draw, w, top, bottom, font_sm) -> None:
+        mid_y = top + (bottom - top) // 2 - 6
+        draw.text((_PAD_X, mid_y), "SCANNING 2.4GHz...", font=font_sm, fill=WARNING)
+        count_y = mid_y + 14
+        draw.text((_PAD_X, count_y), f"Targets: {len(self._targets)}", font=font_sm, fill=TEXT_SECONDARY)
+        if self._error:
+            draw.text((_PAD_X, count_y + 14), self._error[:40], font=font_sm, fill=ERROR)
+
+    def _render_targets(self, draw, img, w, top, bottom, font_sm, font_xs) -> None:
+        if not self._targets:
+            mid_y = top + (bottom - top) // 2 - 6
+            draw.text((_PAD_X, mid_y), "No targets found.", font=font_sm, fill=TEXT_MUTED)
+            return
+
+        if self._table is not None:
+            # rect = (x, y, width, height)
+            rect = (_PAD_X, top, w - _PAD_X * 2, bottom - top)
+            self._table.render(draw, img, rect)
+
+    def _render_inject(self, draw, img, w, top, bottom, font_sm, font_xs) -> None:
+        if self._selected_idx < len(self._targets):
+            t = self._targets[self._selected_idx]
+            label = f"[{t.get('device_type','?').upper()[:3]}] {t.get('address','??')} CH{t.get('channel','?')}"
+            draw.text((_PAD_X, top + 2), label, font=font_sm, fill=CYAN_500)
+
+        if self._editor is not None:
+            # StringEditor is logic-only; render the display string manually
+            display = self._editor.display
+            draw.text((_PAD_X, top + 16), "Text:", font=font_xs, fill=TEXT_SECONDARY)
+            draw.text((_PAD_X, top + 28), display[:40], font=font_sm, fill=TEXT_PRIMARY)
+
+    def on_key(self, ctx, key: str) -> None:
+        if self._state == _STATE_SCANNING:
+            if key == "BACK":
+                self._scan_stop.set()
+                self._state = _STATE_TARGETS
+                self._rebuild_table()
+
+        elif self._state == _STATE_TARGETS:
+            if key in ("OK",) and self._targets:
+                self._selected_idx = self._table.scroll_offset if self._table else 0
+                self._editor = StringEditor(initial="")
+                self._state = _STATE_INJECT
+
+            elif key in ("TAB", "KEY1"):
+                self._targets = []
+                self._table = None
+                self._error = None
+                self._scan_stop = threading.Event()
+                self._state = _STATE_SCANNING
+                threading.Thread(target=self._scan_worker, daemon=True).start()
+
+            elif key == "UP" and self._table:
+                self._table.on_key(key)
+
+            elif key == "DOWN" and self._table:
+                self._table.on_key(key)
+
+        elif self._state == _STATE_INJECT:
+            if key == "BACK":
+                self._state = _STATE_TARGETS
+                self._editor = None
+
+            elif key == "OK":
+                text = self._editor.value if self._editor else ""
+                if text and self._selected_idx < len(self._targets):
+                    target = self._targets[self._selected_idx]
+                    threading.Thread(
+                        target=self._inject_worker,
+                        args=(target, text),
+                        daemon=True,
+                    ).start()
+                self._state = _STATE_DONE
+                self._editor = None
+
+            elif self._editor:
+                self._editor.on_key(key)
+
+    def _inject_worker(self, target: dict, text: str) -> None:
+        try:
+            self._ctx.hal.nrf24_inject(target=target, text=text)
+        except Exception as e:
+            self._error = str(e)

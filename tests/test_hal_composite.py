@@ -38,6 +38,7 @@ def _make_subhals():
         rf=MagicMock(),
         nfc=MagicMock(),
         lora=MagicMock(),
+        nrf24=MagicMock(),
         caps=caps,
     )
 
