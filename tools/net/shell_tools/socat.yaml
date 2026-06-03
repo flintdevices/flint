@@ -3,155 +3,39 @@ category: Network
 binary: socat
 args_order:
 - -v
-- -V
-- -x
-- -d
-- -d
-- -ly
-- syslog
-- -lf
-- logfile
-- -ls
-- -lp
-- progname
 - -T
 - timeout
-- -t
-- timeout2
-- -b
-- bufsiz
-- -s
-- -u
-- -U
-- -g
-- -p
-- prompt
+- address1
+- address2
+
 params:
-  v:
+  address1:
+    label: Address 1
+    type: string
+    default: "TCP-LISTEN:4444,reuseaddr"
+    required: true
+    description: "First socat address (e.g. TCP-LISTEN:4444,reuseaddr)"
+
+  address2:
+    label: Address 2
+    type: string
+    default: "STDOUT"
+    required: true
+    description: "Second socat address (e.g. STDOUT or TCP:host:port)"
+
+  verbose:
     label: Verbose
     type: bool
     default: false
     flags:
     - -v
-    section: General
-    description: Output data transferred to stderr
-  V:
-    label: Full Verbose
-    type: bool
-    default: false
-    flags:
-    - -V
-    section: General
-    description: Output data to stdout
-  x:
-    label: Hex
-    type: bool
-    default: false
-    flags:
-    - -x
-    section: General
-    description: Output data in hex representation
-  d:
-    label: Debug
-    type: bool
-    default: false
-    flags:
-    - -d
-    section: General
-    description: Without this option, only fatal errors are printed
-  syslog:
-    label: Syslog
-    type: string
-    default: ''
-    flags:
-    - -ly
-    section: Logging
-    description: Send log messages to syslog using facility
-  logfile:
-    label: Logfile
-    type: file
-    default: ''
-    flags:
-    - -lf
-    section: Logging
-    description: Write log messages to file
-  ls:
-    label: Log Stderr
-    type: bool
-    default: false
-    flags:
-    - -ls
-    section: Logging
-    description: Write log messages to stderr (default)
-  progname:
-    label: Progname
-    type: string
-    default: ''
-    flags:
-    - -lp
-    section: Logging
-    description: Override program name in log messages
+
   timeout:
-    label: Timeout
+    label: Timeout (s)
     type: int
     default: 0
+    min: 0
+    max: 300
     flags:
     - -T
-    section: Performance
-    description: Total inactivity timeout in seconds
-  timeout2:
-    label: Close Timeout
-    type: int
-    default: 0
-    flags:
-    - -t
-    section: Performance
-    description: Wait timeout after EOF in seconds
-  bufsiz:
-    label: Buf Size
-    type: int
-    default: 8192
-    flags:
-    - -b
-    section: Performance
-    description: Set data transfer block size
-  s:
-    label: Sloppy
-    type: bool
-    default: false
-    flags:
-    - -s
-    section: General
-    description: Don't die on error
-  u:
-    label: Unidirectional
-    type: bool
-    default: false
-    flags:
-    - -u
-    section: General
-    description: Unidirectional mode (left to right)
-  U:
-    label: Unidirectional Rev
-    type: bool
-    default: false
-    flags:
-    - -U
-    section: General
-    description: Unidirectional mode (right to left)
-  g:
-    label: No Groups
-    type: bool
-    default: false
-    flags:
-    - -g
-    section: General
-    description: Don't try to use group membership
-  prompt:
-    label: Prompt
-    type: string
-    default: ''
-    flags:
-    - -p
-    section: General
-    description: Set a prompt string
+    description: Inactivity timeout in seconds (0=disabled)

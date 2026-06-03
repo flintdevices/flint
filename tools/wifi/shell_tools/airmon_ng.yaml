@@ -2,22 +2,29 @@ name: Airmon-ng
 category: WiFi
 binary: airmon-ng
 args_order:
-- --verbose
-- --debug
+- action
+- interface
+- channel
+
 params:
-  verbose:
-    label: Verbose
-    type: bool
-    default: false
-    flags:
-    - --verbose
-    section: General
-    description: Verbose output
-  debug:
-    label: Debug
-    type: bool
-    default: false
-    flags:
-    - --debug
-    section: General
-    description: Debug output
+  action:
+    label: Action
+    type: enum
+    default: start
+    choices: [start, stop, check, check kill]
+    required: true
+    description: "start=enable monitor mode, stop=disable, check=find interfering procs"
+
+  interface:
+    label: Interface
+    type: string
+    default: "wlan0"
+    description: Wireless interface (leave empty for 'check'/'check kill')
+
+  channel:
+    label: Channel
+    type: int
+    default: 0
+    min: 0
+    max: 165
+    description: Optional channel to lock to (0=no lock)

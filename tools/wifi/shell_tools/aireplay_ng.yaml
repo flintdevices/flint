@@ -1,269 +1,39 @@
 name: Aireplay-ng
 category: WiFi
 binary: aireplay-ng
-args_order:
-- -0
-- deauth
-- -1
-- fake_auth
-- -2
-- interactive
-- -3
-- arp_replay
-- -4
-- chopchop
-- -5
-- fragment
-- -6
-- cafe_latte
-- -7
-- cfrag
-- -8
-- migmode
-- -9
-- injection_test
-- -b
-- bssid
-- -d
-- dmac
-- -s
-- smac
-- -m
-- minlen
-- -n
-- maxlen
-- -u
-- fc0
-- -v
-- fc1
-- -t
-- tods
-- -f
-- fromds
-- -w
-- encrypt
-- -p
-- fctrl
-- -a
-- bssid_target
-- -c
-- dmac_target
-- -e
-- essid
-- -j
-- inject_from_rx
-- -g
-- ring_buffer
-- -k
-- ip_dest
-- -l
-- ip_src
-- -o
-- npckts
-- -q
-- sec_between
-- -r
-- read_file
-- -y
-- prga_file
-- -x
-- pps
-- -R
-- disable_replay
-- -i
-- iface_rx
-- -x2
-- pps2
+args_order: []
+
 params:
-  deauth:
-    label: Deauth
-    type: int
-    default: 0
-    flags:
-    - '-0'
-    section: Attacks
-    description: Deauthentication - number of deauths to send (0=unlimited)
-  fake_auth:
-    label: Fake Auth
-    type: int
-    default: 0
-    flags:
-    - '-1'
-    section: Attacks
-    description: Fake authentication - delay in seconds
-  interactive:
-    label: Interactive
-    type: bool
-    default: false
-    flags:
-    - '-2'
-    section: Attacks
-    description: Interactive packet replay
-  arp_replay:
-    label: Arp Replay
-    type: bool
-    default: false
-    flags:
-    - '-3'
-    section: Attacks
-    description: ARP request replay attack
-  chopchop:
-    label: Chopchop
-    type: bool
-    default: false
-    flags:
-    - '-4'
-    section: Attacks
-    description: WEP chopchop attack
-  fragment:
-    label: Fragment
-    type: bool
-    default: false
-    flags:
-    - '-5'
-    section: Attacks
-    description: Fragmentation attack
-  cafe_latte:
-    label: Cafe Latte
-    type: bool
-    default: false
-    flags:
-    - '-6'
-    section: Attacks
-    description: Cafe-latte attack
-  cfrag:
-    label: Cfrag
-    type: bool
-    default: false
-    flags:
-    - '-7'
-    section: Attacks
-    description: Client-oriented fragmentation attack
-  migmode:
-    label: Migmode
-    type: bool
-    default: false
-    flags:
-    - '-8'
-    section: Attacks
-    description: WPA migration mode attack
-  injection_test:
-    label: Injection Test
-    type: bool
-    default: false
-    flags:
-    - '-9'
-    section: Attacks
-    description: Injection test
+  interface:
+    label: Interface
+    type: string
+    default: "wlan0mon"
+    required: true
+    description: Monitor mode interface
+
+  attack:
+    label: Attack
+    type: enum
+    default: deauth
+    choices: [deauth, fake_auth, arp_replay, injection_test]
+    description: "deauth=-0, fake_auth=-1, arp_replay=-3, injection_test=-9"
+
   bssid:
-    label: Bssid
+    label: AP BSSID
     type: string
-    default: ''
-    flags:
-    - -b
-    section: Filter
-    description: Access point MAC address
-  dmac:
-    label: Dest Mac
+    default: ""
+    description: Target access point MAC address
+
+  client:
+    label: Client MAC
     type: string
-    default: ''
-    flags:
-    - -d
-    section: Filter
-    description: Destination MAC address
-  smac:
-    label: Src Mac
-    type: string
-    default: ''
-    flags:
-    - -s
-    section: Filter
-    description: Source MAC address
-  minlen:
-    label: Min Len
+    default: ""
+    description: Target client MAC (for deauth)
+
+  count:
+    label: Count
     type: int
-    default: 0
-    flags:
-    - -m
-    section: Filter
-    description: Minimum packet length
-  maxlen:
-    label: Max Len
-    type: int
-    default: 0
-    flags:
-    - -n
-    section: Filter
-    description: Maximum packet length
-  bssid_target:
-    label: Ap Mac
-    type: string
-    default: ''
-    flags:
-    - -a
-    section: General
-    description: Access point MAC address
-  dmac_target:
-    label: Client Mac
-    type: string
-    default: ''
-    flags:
-    - -c
-    section: General
-    description: Client MAC address
-  essid:
-    label: Essid
-    type: string
-    default: ''
-    flags:
-    - -e
-    section: General
-    description: Target AP SSID
-  npckts:
-    label: Num Packets
-    type: int
-    default: 1
-    flags:
-    - -o
-    section: General
-    description: Number of packets per burst
-  sec_between:
-    label: Sec Between
-    type: int
-    default: 0
-    flags:
-    - -q
-    section: General
-    description: Seconds between keep-alives
-  read_file:
-    label: Read File
-    type: file
-    default: ''
-    flags:
-    - -r
-    section: General
-    description: Extract packets from this pcap file
-  prga_file:
-    label: Prga File
-    type: file
-    default: ''
-    flags:
-    - -y
-    section: General
-    description: Keystream file for fragmentation attacks
-  pps:
-    label: Pps
-    type: int
-    default: 0
-    flags:
-    - -x
-    section: Performance
-    description: Number of packets per second
-  iface_rx:
-    label: Rx Interface
-    type: iface
-    default: ''
-    flags:
-    - -i
-    section: General
-    description: Capture packets from this interface
+    default: 10
+    min: 0
+    max: 9999
+    description: Number of packets (0=unlimited for deauth)

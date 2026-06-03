@@ -54,8 +54,6 @@ class AirodumpNgTool(ShellTool):
     def _start_run(self) -> None:
         assert self._param_screen is not None
         argv = self._param_screen.build_argv()
-        if "--output-format" not in argv:
-            argv = argv + ["--output-format", "csv"]
 
         stats = AirodumpStats()
         parser = AirodumpParser()

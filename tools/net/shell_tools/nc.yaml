@@ -2,20 +2,56 @@ name: Netcat
 category: Network
 binary: nc
 args_order:
+- -v
+- -z
+- -w
+- wait
+- -u
 - destination
 - port
+
 params:
   destination:
-    label: Destination
-    type: host
-    default: ''
-    flags: []
-    section: General
-    description: ''
+    label: Host
+    type: string
+    default: "192.168.1.1"
+    required: true
+
   port:
     label: Port
     type: int
-    default: 0
-    flags: []
-    section: General
-    description: ''
+    default: 80
+    min: 1
+    max: 65535
+    required: true
+
+  wait:
+    label: Timeout (s)
+    type: int
+    default: 5
+    min: 1
+    max: 60
+    flags:
+    - -w
+
+  verbose:
+    label: Verbose
+    type: bool
+    default: true
+    flags:
+    - -v
+
+  scan_only:
+    label: Scan Only
+    type: bool
+    default: false
+    flags:
+    - -z
+    description: Port scan mode (no data send)
+
+  udp:
+    label: UDP
+    type: bool
+    default: false
+    flags:
+    - -u

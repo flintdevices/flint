@@ -5,117 +5,38 @@ args_order:
 - -c
 - source
 - --no-logging
-- --log-types
-- log_types
-- --log-title
-- log_title
+- --silent
 - --log-prefix
 - log_prefix
-- --daemonize
-- --no-daemonize
-- --user
-- user
-- --group
-- group
-- --silent
-- --no-line-wrap
-- --override
-- override_conf
-- --homedir
-- homedir
-- -p
-- pid_file
-- --listen-override
-- listen_override
-- -f
-- config_file
+
 params:
   source:
     label: Source
     type: string
-    default: ''
+    default: "wlan0"
+    required: true
     flags:
     - -c
-    - --capture-source
-    section: Capture
-    description: Capture source (e.g. wlan0 or wlan0:name=mysource)
+    description: "Capture source (e.g. wlan0 or wlan0:name=mysource)"
+
   no_logging:
     label: No Logging
     type: bool
-    default: false
+    default: true
     flags:
     - --no-logging
-    section: Logging
-    description: Disable logging entirely
-  log_types:
-    label: Log Types
-    type: string
-    default: ''
-    flags:
-    - --log-types
-    section: Logging
-    description: Override log types (comma separated)
-  log_title:
-    label: Log Title
-    type: string
-    default: ''
-    flags:
-    - --log-title
-    section: Logging
-    description: Override the log title
-  log_prefix:
-    label: Log Prefix
-    type: string
-    default: ''
-    flags:
-    - --log-prefix
-    section: Logging
-    description: Override the log directory/prefix
-  daemonize:
-    label: Daemonize
-    type: bool
-    default: false
-    flags:
-    - --daemonize
-    section: General
-    description: Daemonize kismet server
+
   silent:
     label: Silent
     type: bool
-    default: false
+    default: true
     flags:
     - --silent
-    section: Output
-    description: Silence console output
-  override_conf:
-    label: Override Conf
+
+  log_prefix:
+    label: Log Prefix
     type: string
-    default: ''
+    default: ""
     flags:
-    - --override
-    section: General
-    description: Load a config override file
-  homedir:
-    label: Homedir
-    type: file
-    default: ''
-    flags:
-    - --homedir
-    section: General
-    description: Override the home directory
-  pid_file:
-    label: Pid File
-    type: file
-    default: ''
-    flags:
-    - -p
-    section: General
-    description: Set the PID file path
-  config_file:
-    label: Config File
-    type: file
-    default: ''
-    flags:
-    - -f
-    section: General
-    description: Use alternate config file
+    - --log-prefix
+    description: Directory/prefix for log files

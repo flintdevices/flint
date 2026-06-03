@@ -2,284 +2,51 @@ name: Mtr
 category: Network
 binary: mtr
 args_order:
-- --filename
-- file
-- --udp
-- --tcp
-- --interface
-- name
-- --address
-- address
-- --first-ttl
-- number
-- --port
-- port
-- --localport
-- localport
-- --psize
-- packetsize
-- --interval
-- seconds
-- --mpls
-- --mark
-- mark
-- --report
-- --report-wide
+- --no-dns
 - --report-cycles
 - count
-- --json
-- --xml
-- --csv
-- --raw
-- --split
-- --curses
-- --displaymode
-- --gtk
-- --no-dns
-- --show-ips
-- --order
-- fields
-- --aslookup
+- --interval
+- interval
+- --first-ttl
+- first_ttl
+- target
+
 params:
-  file:
-    label: File
-    type: file
-    default: ''
-    flags:
-    - -F
-    - --filename
-    section: General
-    description: read hostname(s) from a file
-  udp:
-    label: Udp
-    type: bool
-    default: false
-    flags:
-    - -u
-    - --udp
-    section: General
-    description: use UDP instead of ICMP echo
-  tcp:
-    label: Tcp
-    type: bool
-    default: false
-    flags:
-    - -T
-    - --tcp
-    section: General
-    description: use TCP instead of ICMP echo
-  name:
-    label: Name
+  target:
+    label: Host
     type: string
-    default: ''
-    flags:
-    - -I
-    - --interface
-    section: General
-    description: use named network interface
-  address:
-    label: Address
-    type: host
-    default: ''
-    flags:
-    - -a
-    - --address
-    section: General
-    description: bind the outgoing socket to ADDRESS
-  number:
-    label: Number
-    type: int
-    default: 0
-    flags:
-    - -f
-    - --first-ttl
-    section: General
-    description: set what TTL to start
-  port:
-    label: Port
-    type: int
-    default: 0
-    flags:
-    - -P
-    - --port
-    section: General
-    description: target port number for TCP, SCTP, or UDP
-  localport:
-    label: Localport
-    type: int
-    default: 0
-    flags:
-    - -L
-    - --localport
-    section: General
-    description: source port number for UDP
-  packetsize:
-    label: Packetsize
-    type: int
-    default: 0
-    flags:
-    - -s
-    - --psize
-    section: General
-    description: set the packet size used for probing
-  seconds:
-    label: Seconds
-    type: string
-    default: ''
-    flags:
-    - -i
-    - --interval
-    section: General
-    description: ICMP echo request interval
-  mpls:
-    label: Mpls
-    type: bool
-    default: false
-    flags:
-    - -e
-    - --mpls
-    section: General
-    description: display information from ICMP extensions
-  mark:
-    label: Mark
-    type: string
-    default: ''
-    flags:
-    - -M
-    - --mark
-    section: General
-    description: mark each sent packet
-  report:
-    label: Report
-    type: bool
-    default: false
-    flags:
-    - -r
-    - --report
-    section: General
-    description: output using report mode
-  report_wide:
-    label: Report Wide
-    type: bool
-    default: false
-    flags:
-    - -w
-    - --report-wide
-    section: General
-    description: output wide report
+    default: "8.8.8.8"
+    required: true
+
   count:
-    label: Count
+    label: Cycles
     type: int
-    default: 0
+    default: 10
+    min: 1
+    max: 100
     flags:
-    - -c
     - --report-cycles
-    section: General
-    description: set the number of pings sent
-  json:
-    label: Json
-    type: bool
-    default: false
+
+  interval:
+    label: Interval (s)
+    type: string
+    default: "1"
     flags:
-    - -j
-    - --json
-    section: General
-    description: output json
-  xml:
-    label: Xml
-    type: bool
-    default: false
+    - --interval
+
+  first_ttl:
+    label: First TTL
+    type: int
+    default: 1
+    min: 1
+    max: 30
     flags:
-    - -x
-    - --xml
-    section: General
-    description: output xml
-  csv:
-    label: Csv
-    type: bool
-    default: false
-    flags:
-    - -C
-    - --csv
-    section: General
-    description: output comma separated values
-  raw:
-    label: Raw
-    type: bool
-    default: false
-    flags:
-    - -l
-    - --raw
-    section: General
-    description: output raw format
-  split:
-    label: Split
-    type: bool
-    default: false
-    flags:
-    - -p
-    - --split
-    section: General
-    description: split output
-  curses:
-    label: Curses
-    type: bool
-    default: false
-    flags:
-    - -t
-    - --curses
-    section: General
-    description: use curses terminal interface
-  displaymode:
-    label: Displaymode
-    type: bool
-    default: false
-    flags:
-    - --displaymode
-    section: General
-    description: MODE     select initial display mode
-  gtk:
-    label: Gtk
-    type: bool
-    default: false
-    flags:
-    - -g
-    - --gtk
-    section: General
-    description: use GTK+ xwindow interface
+    - --first-ttl
+
   no_dns:
-    label: No Dns
+    label: No DNS
     type: bool
-    default: false
+    default: true
     flags:
-    - -n
     - --no-dns
-    section: General
-    description: do not resolve host names
-  show_ips:
-    label: Show Ips
-    type: bool
-    default: false
-    flags:
-    - -b
-    - --show-ips
-    section: General
-    description: show IP numbers and host names
-  fields:
-    label: Fields
-    type: file
-    default: ''
-    flags:
-    - -o
-    - --order
-    section: General
-    description: select output fields
-  aslookup:
-    label: Aslookup
-    type: bool
-    default: false
-    flags:
-    - -z
-    - --aslookup
-    section: General
-    description: display AS number
+

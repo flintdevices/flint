@@ -1,199 +1,51 @@
 name: Gatttool
 category: Bluetooth
 binary: gatttool
-args_order:
-- -i
-- adapter
-- -b
-- device
-- -m
-- mtu
-- -p
-- psm
-- -l
-- sec_level
-- -I
-- --primary
-- --characteristics
-- --char-read
-- --char-write
-- --char-write-req
-- --char-desc
-- --listen
-- -s
-- start_handle
-- -e
-- end_handle
-- -u
-- uuid
-- -a
-- handle
-- -n
-- value
-- -t
-- value_type
+args_order: []
+
 params:
+  device:
+    label: Device MAC
+    type: string
+    default: ""
+    required: true
+    description: Remote Bluetooth address (e.g. AA:BB:CC:DD:EE:FF)
+
   adapter:
     label: Adapter
     type: string
-    default: ''
-    flags:
-    - -i
-    - --adapter
-    section: General
-    description: Specify local adapter interface (default hci0)
-  device:
-    label: Device
-    type: string
-    default: ''
-    flags:
-    - -b
-    - --device
-    section: General
-    description: Specify remote Bluetooth address
-  mtu:
-    label: Mtu
-    type: int
-    default: 23
-    flags:
-    - -m
-    - --mtu
-    section: General
-    description: Specify MTU size
-  psm:
-    label: Psm
-    type: int
-    default: 0
-    flags:
-    - -p
-    - --psm
-    section: General
-    description: Specify PSM for GATT connection over BR/EDR
-  sec_level:
-    label: Sec Level
-    type: string
-    default: ''
-    flags:
-    - -l
-    - --sec-level
-    section: General
-    description: Set security level (low, medium, high)
-  I:
-    label: Interactive
-    type: bool
-    default: false
-    flags:
-    - -I
-    - --interactive
-    section: General
-    description: Enable interactive mode
-  primary:
-    label: Primary
-    type: bool
-    default: false
-    flags:
-    - --primary
-    section: GATT
-    description: Discover primary services
-  characteristics:
-    label: Characteristics
-    type: bool
-    default: false
-    flags:
-    - --characteristics
-    section: GATT
-    description: Discover characteristics
-  char_read:
-    label: Char Read
-    type: bool
-    default: false
-    flags:
-    - --char-read
-    section: GATT
-    description: Read characteristic value
-  char_write:
-    label: Char Write
-    type: bool
-    default: false
-    flags:
-    - --char-write
-    section: GATT
-    description: Write characteristic value (no response)
-  char_write_req:
-    label: Char Write Req
-    type: bool
-    default: false
-    flags:
-    - --char-write-req
-    section: GATT
-    description: Write characteristic value with response
-  char_desc:
-    label: Char Desc
-    type: bool
-    default: false
-    flags:
-    - --char-desc
-    section: GATT
-    description: Read characteristic descriptor
-  listen:
-    label: Listen
-    type: bool
-    default: false
-    flags:
-    - --listen
-    section: GATT
-    description: Listen for notifications/indications
-  start_handle:
-    label: Start Handle
-    type: string
-    default: ''
-    flags:
-    - -s
-    - --start
-    section: GATT
-    description: Specify start handle for discovery
-  end_handle:
-    label: End Handle
-    type: string
-    default: ''
-    flags:
-    - -e
-    - --end
-    section: GATT
-    description: Specify end handle for discovery
-  uuid:
-    label: Uuid
-    type: string
-    default: ''
-    flags:
-    - -u
-    - --uuid
-    section: GATT
-    description: Specify UUID for discovery
+    default: "hci0"
+    description: Local adapter interface
+
+  operation:
+    label: Operation
+    type: enum
+    default: primary
+    choices: [primary, characteristics, char-read, char-write-req, char-desc, listen]
+    required: true
+    description: GATT operation to perform
+
   handle:
     label: Handle
     type: string
-    default: ''
-    flags:
-    - -a
-    - --handle
-    section: GATT
-    description: Specify attribute handle
+    default: ""
+    description: Attribute handle (for read/write operations, e.g. 0x0001)
+
+  uuid:
+    label: UUID
+    type: string
+    default: ""
+    description: UUID filter for discovery
+
   value:
     label: Value
     type: string
-    default: ''
-    flags:
-    - -n
-    - --value
-    section: GATT
-    description: Specify value to write
-  value_type:
-    label: Value Type
-    type: string
-    default: ''
-    flags:
-    - -t
-    - --value-type
-    section: GATT
-    description: Specify value type (string, number, hex)
+    default: ""
+    description: Value to write (hex, e.g. 0100)
+
+  sec_level:
+    label: Sec Level
+    type: enum
+    default: low
+    choices: [low, medium, high]
+    description: BLE security level

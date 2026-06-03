@@ -1,23 +1,19 @@
 name: Iw
 category: WiFi
 binary: iw
-args_order:
-- --debug
-- --version
+args_order: []
+
 params:
-  debug:
-    label: Debug
-    type: bool
-    default: false
-    flags:
-    - --debug
-    section: General
-    description: Enable debug output
-  version:
-    label: Version
-    type: bool
-    default: false
-    flags:
-    - --version
-    section: General
-    description: Show version information
+  interface:
+    label: Interface
+    type: string
+    default: "wlan0"
+    required: true
+    description: Wireless interface name
+
+  command:
+    label: Command
+    type: enum
+    default: scan
+    choices: [scan, link, info, station dump, survey dump, set monitor none]
+    description: "iw dev <iface> <command>"

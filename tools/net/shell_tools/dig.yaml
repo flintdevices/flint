@@ -2,43 +2,32 @@ name: Dig
 category: Network
 binary: dig
 args_order:
+- domain
 - -t
 - q_type
 - -p
 - port
-- -x
-- reverse
-- domain
+
 params:
+  domain:
+    label: Domain
+    type: string
+    default: "example.com"
+    required: true
+
   q_type:
     label: Query Type
-    type: string
-    default: ''
+    type: enum
+    default: A
+    choices: [A, AAAA, MX, NS, TXT, SOA, PTR, CNAME, ANY]
     flags:
     - -t
-    section: General
-    description: Query type (a, mx, ns, soa, txt, axfr, ...)
+
   port:
     label: Port
     type: int
-    default: 0
+    default: 53
+    min: 1
+    max: 65535
     flags:
     - -p
-    section: General
-    description: Port number
-  reverse:
-    label: Reverse Lookup
-    type: string
-    default: ''
-    flags:
-    - -x
-    section: General
-    description: Reverse lookup for dot-notation address
-  domain:
-    label: Domain
-    type: host
-    default: ''
-    required: true
-    flags: []
-    section: General
-    description: Domain name to query

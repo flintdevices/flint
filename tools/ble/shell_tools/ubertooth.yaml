@@ -4,141 +4,80 @@ binary: ubertooth-btle
 args_order:
 - -U
 - ubertooth
-- -r
-- read_file
-- -l
-- tx_file
-- -I
 - -s
 - pcap_file
-- -z
-- pcap_bigendian
-- -e
-- LAP
-- -u
-- UAP
-- -U2
-- ubertooth2
-- -A
-- afh_mode
 - -a
 - address
 - -t
 - timeout
-- -q
-- quiet
-- -v
-- verbose
-- -x
-- ext_adv
 - -p
-- promiscuous
 - -f
-- follow
-- -d
-- device
+- -v
+- -x
+
 params:
   ubertooth:
-    label: Ubertooth
+    label: Device
     type: int
     default: 0
+    min: 0
+    max: 7
     flags:
     - -U
-    section: General
-    description: Ubertooth device number
-  read_file:
-    label: Read File
-    type: file
-    default: ''
-    flags:
-    - -r
-    section: General
-    description: Read packets from file
+    description: Ubertooth device index
+
   pcap_file:
-    label: Pcap File
-    type: file
-    default: ''
+    label: PCAP Output
+    type: string
+    default: "/tmp/ubertooth.pcap"
     flags:
     - -s
-    section: Output
-    description: Write packets to PCAP file
-  LAP:
-    label: Lap
-    type: string
-    default: ''
-    flags:
-    - -e
-    section: Filter
-    description: Lower address part (LAP) to follow
-  UAP:
-    label: Uap
-    type: string
-    default: ''
-    flags:
-    - -u
-    section: Filter
-    description: Upper address part (UAP)
-  afh_mode:
-    label: Afh Mode
-    type: bool
-    default: false
-    flags:
-    - -A
-    section: General
-    description: AFH map monitor mode
+    description: Write captured packets to PCAP file
+
   address:
-    label: Address
+    label: BD_ADDR Filter
     type: string
-    default: ''
+    default: ""
     flags:
     - -a
-    section: Filter
-    description: BD_ADDR to follow
+    description: Follow specific BD_ADDR (leave empty for all)
+
   timeout:
-    label: Timeout
+    label: Timeout (s)
     type: int
     default: 0
+    min: 0
+    max: 3600
     flags:
     - -t
-    section: General
     description: Sniff duration in seconds (0=forever)
-  verbose:
-    label: Verbose
-    type: bool
-    default: false
-    flags:
-    - -v
-    section: Output
-    description: Verbose output
-  ext_adv:
-    label: Extended Adv
-    type: bool
-    default: false
-    flags:
-    - -x
-    section: General
-    description: Capture extended advertising packets
+
   promiscuous:
     label: Promiscuous
     type: bool
-    default: false
+    default: true
     flags:
     - -p
-    section: General
-    description: Promiscuous mode
+
   follow:
     label: Follow
     type: bool
     default: false
     flags:
     - -f
-    section: General
-    description: Follow mode (hop along with connection)
-  device:
-    label: Device
-    type: string
-    default: ''
+    description: Follow mode (hop with connection)
+
+  verbose:
+    label: Verbose
+    type: bool
+    default: false
     flags:
-    - -d
-    section: General
-    description: File to write packets
+    - -v
+
+  ext_adv:
+    label: Extended Adv
+    type: bool
+    default: false
+    flags:
+    - -x
+    description: Capture extended advertising packets

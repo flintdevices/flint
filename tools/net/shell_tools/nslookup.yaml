@@ -1,5 +1,19 @@
 name: Nslookup
 category: Network
 binary: nslookup
-args_order: []
-params: {}
+args_order:
+- domain
+- server
+
+params:
+  domain:
+    label: Domain
+    type: string
+    default: "example.com"
+    required: true
+
+  server:
+    label: DNS Server
+    type: string
+    default: ""
+    description: Optional DNS server to query (e.g. 8.8.8.8)

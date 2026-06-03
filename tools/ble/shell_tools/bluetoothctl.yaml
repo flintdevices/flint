@@ -1,66 +1,36 @@
 name: Bluetoothctl
 category: Bluetooth
 binary: bluetoothctl
-args_order:
-- -a
-- agent
-- -e
-- --monitor
-- -t
-- timeout
-- -v
-- -h
+args_order: []
+
 params:
-  agent:
-    label: Agent
+  command:
+    label: Command
+    type: enum
+    default: "scan on"
+    choices:
+      - "scan on"
+      - "devices"
+      - "pair"
+      - "connect"
+      - "disconnect"
+      - "info"
+      - "show"
+    required: true
+    description: bluetoothctl command to run
+
+  extra:
+    label: Device MAC
     type: string
-    default: ''
-    flags:
-    - -a
-    - --agent
-    section: General
-    description: Register agent handler (e.g. NoInputNoOutput, DisplayOnly)
-  e:
-    label: Endpoint
-    type: bool
-    default: false
-    flags:
-    - -e
-    - --endpoint
-    section: General
-    description: Register Media endpoint
-  monitor:
-    label: Monitor
-    type: bool
-    default: false
-    flags:
-    - --monitor
-    section: General
-    description: Enable monitor mode
+    default: ""
+    description: Device MAC address (for pair/connect/disconnect/info)
+
   timeout:
-    label: Timeout
+    label: Timeout (s)
     type: int
-    default: 0
+    default: 10
+    min: 1
+    max: 60
     flags:
     - -t
-    - --timeout
-    section: General
-    description: Timeout in seconds for non-interactive mode
-  v:
-    label: Version
-    type: bool
-    default: false
-    flags:
-    - -v
-    - --version
-    section: General
-    description: Print version
-  h:
-    label: Help
-    type: bool
-    default: false
-    flags:
-    - -h
-    - --help
-    section: General
-    description: Print help
+    description: Timeout for non-interactive mode

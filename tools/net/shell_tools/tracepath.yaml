@@ -3,60 +3,48 @@ category: Network
 binary: tracepath
 args_order:
 - -b
-- -l
-- length
 - -m
 - hops
 - -n
 - -p
 - port
-- -V
+- target
+
 params:
-  b:
-    label: B
-    type: bool
-    default: false
-    flags:
-    - -b
-    section: General
-    description: print both name and ip
-  length:
-    label: Length
+  target:
+    label: Host
     type: string
-    default: ''
-    flags:
-    - -l
-    section: General
-    description: use packet
+    default: "8.8.8.8"
+    required: true
+
   hops:
-    label: Hops
+    label: Max Hops
     type: int
-    default: 0
+    default: 30
+    min: 1
+    max: 255
     flags:
     - -m
-    section: General
-    description: use maximum
-  n:
-    label: N
+
+  port:
+    label: Port
+    type: int
+    default: 33434
+    min: 1
+    max: 65535
+    flags:
+    - -p
+
+  show_both:
+    label: Name + IP
+    type: bool
+    default: true
+    flags:
+    - -b
+
+  no_dns:
+    label: No DNS
     type: bool
     default: false
     flags:
     - -n
-    section: General
-    description: no dns name resolution
-  port:
-    label: Port
-    type: int
-    default: 0
-    flags:
-    - -p
-    section: General
-    description: use destination
-  V:
-    label: V
-    type: bool
-    default: false
-    flags:
-    - -V
-    section: General
-    description: print version and exit
