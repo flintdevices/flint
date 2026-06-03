@@ -71,6 +71,7 @@ args_order:
 - --relative
 - --trust-server-names
 - --no-parent
+- url
 params:
   background:
     label: Background
@@ -645,3 +646,10 @@ params:
     - --no-parent
     section: General
     description: don't ascend to the parent directory
+  url:
+    label: Url
+    type: url
+    default: ''
+    flags: []
+    section: General
+    description: ''

@@ -2,130 +2,43 @@ name: Dig
 category: Network
 binary: dig
 args_order:
-- -4
-- -6
-- -b
-- address
-- -c
-- class_
-- -f
-- filename
-- -k
-- keyfile
+- -t
+- q_type
 - -p
 - port
-- -q
-- name
-- -r
-- -t
-- type_
-- -u
 - -x
-- addr
-- -y
-- tsig_key
+- reverse
+- domain
 params:
-  '4':
-    label: Ipv4
-    type: bool
-    default: false
-    flags:
-    - '-4'
-    section: General
-    description: Use IPv4 query transport only
-  '6':
-    label: Ipv6
-    type: bool
-    default: false
-    flags:
-    - '-6'
-    section: General
-    description: Use IPv6 query transport only
-  address:
-    label: Address
-    type: host
-    default: ''
-    flags:
-    - -b
-    section: General
-    description: Bind to source address (optionally with port)
-  class_:
-    label: Class
-    type: string
-    default: ''
-    flags:
-    - -c
-    section: Query
-    description: Specify query class (e.g. in, hs, ch)
-  filename:
-    label: Filename
-    type: file
-    default: ''
-    flags:
-    - -f
-    section: General
-    description: "Batch mode: read queries from file"
-  keyfile:
-    label: Keyfile
-    type: file
-    default: ''
-    flags:
-    - -k
-    section: Security
-    description: Specify TSIG key file
-  port:
-    label: Port
-    type: int
-    default: 53
-    flags:
-    - -p
-    section: General
-    description: Query port number
-  name:
-    label: Name
-    type: string
-    default: ''
-    flags:
-    - -q
-    section: Query
-    description: Specify query name
-  r:
-    label: No Digrc
-    type: bool
-    default: false
-    flags:
-    - -r
-    section: General
-    description: Do not read ~/.digrc
-  type_:
-    label: Type
+  q_type:
+    label: Query Type
     type: string
     default: ''
     flags:
     - -t
-    section: Query
-    description: Specify query type (e.g. a, mx, ns, txt)
-  u:
-    label: Usec
-    type: bool
-    default: false
+    section: General
+    description: Query type (a, mx, ns, soa, txt, axfr, ...)
+  port:
+    label: Port
+    type: int
+    default: 0
     flags:
-    - -u
-    section: Output
-    description: Display times in microseconds
-  addr:
-    label: Addr
-    type: host
-    default: ''
-    flags:
-    - -x
-    section: Query
-    description: Shortcut for reverse lookups (PTR queries)
-  tsig_key:
-    label: Tsig Key
+    - -p
+    section: General
+    description: Port number
+  reverse:
+    label: Reverse Lookup
     type: string
     default: ''
     flags:
-    - -y
-    section: Security
-    description: "Specify TSIG key (hmac:name:key)"
+    - -x
+    section: General
+    description: Reverse lookup for dot-notation address
+  domain:
+    label: Domain
+    type: host
+    default: ''
+    required: true
+    flags: []
+    section: General
+    description: Domain name to query

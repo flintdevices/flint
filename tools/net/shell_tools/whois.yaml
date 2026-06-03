@@ -28,6 +28,7 @@ args_order:
 - -g
 - -q
 - version_sources_types
+- object
 params:
   p:
     label: P
@@ -200,9 +201,17 @@ params:
       LAST
   version_sources_types:
     label: Version Sources Types
-    type: string
+    type: host
     default: ''
     flags:
     - -q
     section: General
     description: query specified server info
+  object:
+    label: Object
+    type: string
+    default: ''
+    flags: []
+    section: General
+    description: ''
+    required: true

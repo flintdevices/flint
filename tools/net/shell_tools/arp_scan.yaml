@@ -22,6 +22,7 @@ args_order:
 - a
 - --llc
 - --rtt
+- hosts
 params:
   s:
     label: S
@@ -137,3 +138,10 @@ params:
     - --rtt
     section: General
     description: "or -D\t\tDisplay the packet round-trip time."
+  hosts:
+    label: Hosts
+    type: host
+    default: ''
+    flags: []
+    section: General
+    description: ''

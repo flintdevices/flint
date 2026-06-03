@@ -770,7 +770,7 @@ params:
     description: Like --location, and send auth to other hosts
   options:
     label: Options
-    type: string
+    type: host
     default: ''
     flags:
     - --login-options

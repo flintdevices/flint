@@ -155,7 +155,7 @@ def infer_type(flags: list[str], placeholder: str, desc: str) -> str:
     if INT_HINTS.search(text):
         return "int"
 
-    if any(x in text for x in ["ip", "host", "target", "address", "decoy"]):
+    if any(x in text for x in ["ip", "host", "target", "address", "decoy", "destination", "dest", "server", "domain"]):
         return "host"
 
     if any(x in text for x in ["port", "ports", "portnum", "portlist"]):
@@ -332,6 +332,153 @@ def _build_params(
     return [param]
 
 # ---------------------------------------------------------
+# Parse Usage: line for positional arguments
+# ---------------------------------------------------------
+
+# Tokens that describe syntax structure, not real arguments
+_POSITIONAL_JUNK = frozenset({
+    "option", "options", "flag", "flags", "arg", "args",
+    "argument", "arguments", "command", "cmd", "type", "mode",
+    "scan", "scantype", "scantypes",
+})
+
+# Regex to find Usage: lines (and indented continuations)
+_USAGE_LINE_RE = re.compile(r"^[Uu]sage:\s*(.+)$")
+_USAGE_CONT_RE = re.compile(r"^\s{2,}(\S.+)$")
+
+# Tokens in a Usage line that are positionals (not flags starting with -)
+_POSITIONAL_TOKEN_RE = re.compile(
+    r"""
+    (?:
+        <([^>]+)>           # <required>
+        | \{([^}]+)\}       # {required}
+        | \[([^\]]+)\]      # [optional]
+        | ([A-Z][A-Z0-9_]*(?:\.\.\.)?)  # UPPERCASE bare (e.g. OBJECT...)
+    )
+    """,
+    re.VERBOSE,
+)
+
+
+def _normalize_positional_key(raw: str) -> str:
+    """Strip delimiters and ... from a raw positional token name."""
+    name = raw.rstrip(".").strip()
+    # Remove @ prefix (dig uses @server)
+    name = name.lstrip("@")
+    # Replace spaces and hyphens with underscores
+    name = re.sub(r"[\s\-]+", "_", name)
+    # Strip anything that's not word chars
+    name = re.sub(r"[^\w]", "_", name)
+    name = re.sub(r"_+", "_", name).strip("_")
+    return name.lower()
+
+
+def parse_usage(help_text: str, binary: str) -> list[dict[str, Any]]:
+    """Extract positional arguments from Usage: lines in help text.
+
+    Returns a list of dicts with: key, type, required, flags (always []).
+    Positionals that match generic syntax tokens (OPTION, FLAG, etc.) are filtered.
+    Duplicates across multiple Usage: lines are collapsed to one entry.
+    """
+    usage_lines: list[str] = []
+    lines = help_text.splitlines()
+    in_usage = False
+
+    for line in lines:
+        m = _USAGE_LINE_RE.match(line)
+        if m:
+            usage_lines.append(m.group(1))
+            in_usage = True
+            continue
+        if in_usage:
+            cont = _USAGE_CONT_RE.match(line)
+            # Only treat as a continuation if the indented line starts with the
+            # binary name (e.g. curl multi-form usage), not flag lines or
+            # wrapped option lists.
+            # Accept continuation if the line repeats the binary name (curl-style)
+            # or is tab-indented (nc-style wrapped usage), but not flag option lines.
+            is_binary_repeat = re.match(rf"^\s*{re.escape(binary)}\b", line)
+            is_tab_wrapped = line.startswith("\t") and not re.match(r"^\s*-\w", line)
+            if cont and (is_binary_repeat or is_tab_wrapped):
+                usage_lines.append(cont.group(1))
+            else:
+                in_usage = False
+
+    seen_keys: set[str] = set()
+    result: list[dict[str, Any]] = []
+
+    for usage in usage_lines:
+        # Remove the binary name at the start of the usage line
+        usage = re.sub(r"^\S+\s*", "", usage, count=1)
+
+        for m in _POSITIONAL_TOKEN_RE.finditer(usage):
+            angle, curly, square, upper = m.groups()
+
+            if angle is not None:
+                raw, required = angle, True
+            elif curly is not None:
+                raw, required = curly, True
+            elif square is not None:
+                raw, required = square, False
+            else:
+                raw, required = upper, True
+
+            # Strip repeatable marker
+            raw = raw.rstrip(".")
+
+            # Skip @server-style tokens (DNS server selectors, not positional args)
+            if raw.lstrip().startswith("@"):
+                continue
+
+            # For required tokens with spaces (e.g. "target specification"), join with _
+            # For optional/alternatives, take the first word only
+            if " " in raw and required:
+                raw_clean = raw
+            else:
+                raw_clean = re.split(r"[\s/|]", raw)[0]
+
+            key = _normalize_positional_key(raw_clean)
+
+            if not key:
+                continue
+
+            # Filter single-character tokens
+            if len(key) == 1:
+                continue
+
+            # Filter generic syntax tokens
+            if key in _POSITIONAL_JUNK:
+                continue
+
+            # Filter purely numeric keys or keys starting with a digit
+            if key[0].isdigit():
+                continue
+
+            # Filter flag clusters: look like condensed option strings
+            # (no vowels, or repeated consecutive chars, or mixed digits+letters
+            # at the start — e.g. "46cdf" or "hklnn")
+            if re.match(r"^[a-z]*[0-9][a-z0-9]*$", key) and len(key) > 3:
+                continue
+
+            if key in seen_keys:
+                continue
+
+            seen_keys.add(key)
+            ptype = infer_type([], key, "")
+            result.append({
+                "key": key,
+                "type": ptype,
+                "required": required,
+                "flags": [],
+                "default": 0 if ptype == "int" else "",
+                "section": "General",
+                "description": "",
+            })
+
+    return result
+
+
+# ---------------------------------------------------------
 # Parse full help text
 # ---------------------------------------------------------
 
@@ -358,7 +505,10 @@ def _is_junk(entry: dict[str, Any]) -> bool:
     return False
 
 
-def parse_help(help_text: str) -> list[dict[str, Any]]:
+def parse_help(
+    help_text: str,
+    positionals: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     params: list[dict[str, Any]] = []
     current_section = "General"
     seen: set[str] = set()
@@ -380,6 +530,12 @@ def parse_help(help_text: str) -> list[dict[str, Any]]:
             seen.add(key)
             params.append(entry)
 
+    # Append positionals that weren't already covered by a flag param
+    if positionals:
+        for p in positionals:
+            if p["key"] not in seen:
+                params.append(p)
+
     return params
 
 # ---------------------------------------------------------
@@ -393,28 +549,36 @@ def build_yaml(
     params: list[dict[str, Any]],
 ) -> dict[str, Any]:
 
-    args_order: list[str] = []
+    flag_args_order: list[str] = []
+    positional_args_order: list[str] = []
     yaml_params: dict[str, Any] = {}
 
     for p in params:
-        preferred = next(
-            (f for f in p["flags"] if f.startswith("--")),
-            p["flags"][0],
-        )
+        is_positional = not p.get("flags")
 
-        if p["type"] == "bool":
-            args_order.append(preferred)
+        if is_positional:
+            positional_args_order.append(p["key"])
         else:
-            args_order.extend([preferred, p["key"]])
+            preferred = next(
+                (f for f in p["flags"] if f.startswith("--")),
+                p["flags"][0],
+            )
+            if p["type"] == "bool":
+                flag_args_order.append(preferred)
+            else:
+                flag_args_order.extend([preferred, p["key"]])
 
         item: dict[str, Any] = {
             "label": p["key"].replace("_", " ").title(),
             "type": p["type"],
             "default": p["default"],
-            "flags": p["flags"],
+            "flags": p.get("flags", []),
             "section": p["section"],
             "description": p["description"],
         }
+
+        if p.get("required"):
+            item["required"] = True
 
         if "min" in p:
             item["min"] = p["min"]
@@ -427,7 +591,7 @@ def build_yaml(
         "name": name,
         "category": category,
         "binary": binary,
-        "args_order": args_order,
+        "args_order": flag_args_order + positional_args_order,
         "params": yaml_params,
     }
 
@@ -513,7 +677,8 @@ def main(binary: str) -> None:
         print(str(e))
         sys.exit(1)
 
-    params = parse_help(help_text)
+    positionals = parse_usage(help_text, binary)
+    params = parse_help(help_text, positionals=positionals)
 
     if not params:
         print("No params detected")

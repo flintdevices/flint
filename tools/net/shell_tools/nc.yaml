@@ -2,145 +2,20 @@ name: Netcat
 category: Network
 binary: nc
 args_order:
-- -l
-- -p
+- destination
 - port
-- -s
-- source
-- -u
-- -t
-- -w
-- timeout
-- -i
-- interval
-- -v
-- -n
-- -z
-- -k
-- -4
-- -6
-- -X
-- proxy_protocol
-- -x
-- proxy_address
 params:
-  l:
-    label: Listen
-    type: bool
-    default: false
-    flags:
-    - -l
+  destination:
+    label: Destination
+    type: host
+    default: ''
+    flags: []
     section: General
-    description: Listen for incoming connections
+    description: ''
   port:
     label: Port
     type: int
     default: 0
-    flags:
-    - -p
+    flags: []
     section: General
-    description: Source port number
-  source:
-    label: Source
-    type: host
-    default: ''
-    flags:
-    - -s
-    section: General
-    description: Source IP address
-  u:
-    label: Udp
-    type: bool
-    default: false
-    flags:
-    - -u
-    section: General
-    description: Use UDP instead of TCP
-  t:
-    label: Telnet
-    type: bool
-    default: false
-    flags:
-    - -t
-    section: General
-    description: Answer TELNET negotiation
-  timeout:
-    label: Timeout
-    type: int
-    default: 0
-    flags:
-    - -w
-    section: Performance
-    description: Timeout for connects and reads in seconds
-  interval:
-    label: Interval
-    type: int
-    default: 0
-    flags:
-    - -i
-    section: General
-    description: Delay interval between lines sent or ports scanned
-  v:
-    label: Verbose
-    type: bool
-    default: false
-    flags:
-    - -v
-    section: General
-    description: Verbose output
-  n:
-    label: Nodns
-    type: bool
-    default: false
-    flags:
-    - -n
-    section: General
-    description: Do not do name resolution
-  z:
-    label: Zero
-    type: bool
-    default: false
-    flags:
-    - -z
-    section: General
-    description: Zero-I/O mode (port scanning)
-  k:
-    label: Keep
-    type: bool
-    default: false
-    flags:
-    - -k
-    section: General
-    description: Keep listening after client disconnects
-  '4':
-    label: Ipv4
-    type: bool
-    default: false
-    flags:
-    - '-4'
-    section: General
-    description: Use IPv4 only
-  '6':
-    label: Ipv6
-    type: bool
-    default: false
-    flags:
-    - '-6'
-    section: General
-    description: Use IPv6 only
-  proxy_protocol:
-    label: Proxy Protocol
-    type: string
-    default: ''
-    flags:
-    - -X
-    section: Proxy
-    description: Proxy protocol (4, 5, connect)
-  proxy_address:
-    label: Proxy Address
-    type: host
-    default: ''
-    flags:
-    - -x
-    section: Proxy
-    description: Proxy address and port (host:port)
+    description: ''
