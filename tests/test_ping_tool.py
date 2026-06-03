@@ -7,7 +7,7 @@ from PIL import Image
 from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.hal.factory import get_hal
-from tools.net.ping import PingTool
+from tools.net.shell_tools.ping import PingTool
 
 
 @pytest.fixture

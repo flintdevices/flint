@@ -1,0 +1,62 @@
+name: Tracepath
+category: Network
+binary: tracepath
+args_order:
+- -b
+- -l
+- length
+- -m
+- hops
+- -n
+- -p
+- port
+- -V
+params:
+  b:
+    label: B
+    type: bool
+    default: false
+    flags:
+    - -b
+    section: General
+    description: print both name and ip
+  length:
+    label: Length
+    type: string
+    default: ''
+    flags:
+    - -l
+    section: General
+    description: use packet
+  hops:
+    label: Hops
+    type: int
+    default: 0
+    flags:
+    - -m
+    section: General
+    description: use maximum
+  n:
+    label: N
+    type: bool
+    default: false
+    flags:
+    - -n
+    section: General
+    description: no dns name resolution
+  port:
+    label: Port
+    type: int
+    default: 0
+    flags:
+    - -p
+    section: General
+    description: use destination
+  V:
+    label: V
+    type: bool
+    default: false
+    flags:
+    - -V
+    section: General
+    description: print version and exit

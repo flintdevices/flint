@@ -15,7 +15,7 @@ def ctx():
 
 @pytest.fixture
 def tool():
-    from tools.wifi.pmkid_capture import PMKIDCaptureTool
+    from tools.wifi.shell_tools.pmkid_capture import PMKIDCaptureTool
     return PMKIDCaptureTool()
 
 
@@ -29,13 +29,13 @@ def test_tool_registered():
 
 
 def test_tool_id():
-    from tools.wifi.pmkid_capture import PMKIDCaptureTool
+    from tools.wifi.shell_tools.pmkid_capture import PMKIDCaptureTool
     assert PMKIDCaptureTool.id == "pmkid_capture"
 
 
 def test_tool_has_yaml():
-    from tools.wifi.pmkid_capture import PMKIDCaptureTool
-    assert PMKIDCaptureTool.tool_yaml == "tools/wifi/pmkid_capture.yaml"
+    from tools.wifi.shell_tools.pmkid_capture import PMKIDCaptureTool
+    assert PMKIDCaptureTool.tool_yaml == "tools/wifi/shell_tools/pmkid_capture.yaml"
 
 
 def test_init_returns_under_16ms(tool, ctx):

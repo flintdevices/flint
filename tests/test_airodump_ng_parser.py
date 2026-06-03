@@ -1,4 +1,4 @@
-from tools.wifi.airodump_ng_parser import AirodumpParser
+from tools.wifi.shell_tools.airodump_ng_parser import AirodumpParser
 
 _AP_HEADER = " BSSID, First time seen, Last time seen, channel, Speed, Privacy, Cipher, Authentication, Power, # beacons, # IV, LAN IP, ID-length, ESSID, Key"
 _CLIENT_HEADER = " Station MAC, First time seen, Last time seen, Power, # packets, BSSID, Probed ESSIDs"

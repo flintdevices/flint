@@ -20,6 +20,7 @@ class ParamDef:
     max: int | None = None
     choices: list[str] = field(default_factory=list)
     description: str = ""
+    flags: list[str] = field(default_factory=list)
 
 
 class ParamScreen:
@@ -108,12 +109,43 @@ class ParamScreen:
             self._scroll_offset = self._index - visible_count + 1
 
     def build_argv(self) -> list[str]:
+        # Build a reverse map: flag string -> ParamDef (for generated-YAML convention)
+        flag_to_param: dict[str, "ParamDef"] = {}
+        for p in self._params:
+            for f in getattr(p, "flags", []):
+                flag_to_param[f] = p
+
+        # Keys whose values were already emitted via flag resolution — skip bare-key tokens for these
+        emitted_keys: set[str] = set()
+
         argv = [self._binary] if self._binary else []
         for token in self._args_order:
+            # Generated-YAML convention: token is a flag string in param.flags
+            if token in flag_to_param:
+                p = flag_to_param[token]
+                val = self.values.get(p.key, p.default)
+                if p.type == "bool":
+                    if val:
+                        argv.append(token)
+                else:
+                    if val != "" and val != 0:
+                        argv.append(token)
+                        argv.append(str(val))
+                emitted_keys.add(p.key)
+                continue
+
+            # Bare key that was already consumed by flag resolution — skip
+            if token in emitted_keys:
+                continue
+
+            # Legacy convention: bare key (value param) not yet emitted
             if token in self.values:
                 argv.append(str(self.values[token]))
-            else:
-                argv.append(token)
+                continue
+
+            # Literal token (flag in legacy mode, e.g. "-c" before key "count")
+            argv.append(token)
+
         return argv
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme | None = None) -> None:

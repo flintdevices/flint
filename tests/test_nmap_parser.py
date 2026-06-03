@@ -1,4 +1,4 @@
-from tools.net.nmap_parser import NmapParser
+from tools.net.shell_tools.nmap_parser import NmapParser
 
 
 def _make_parser() -> NmapParser:

@@ -1,4 +1,4 @@
-from tools.net.arp_scan_parser import ArpScanParser
+from tools.net.shell_tools.arp_scan_parser import ArpScanParser
 
 
 def _make_parser() -> ArpScanParser:

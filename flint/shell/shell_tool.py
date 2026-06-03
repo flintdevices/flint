@@ -87,6 +87,7 @@ class ShellTool:
                 max=meta.get("max"),
                 choices=list(meta.get("choices", [])),
                 description=meta.get("description", ""),
+                flags=list(meta.get("flags", [])),
             )
             for k, meta in data.get("params", {}).items()
         ]

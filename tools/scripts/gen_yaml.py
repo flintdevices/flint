@@ -1,8 +1,12 @@
 """
-Advanced CLI help -> YAML generator
+Advanced CLI help -> YAML + ShellTool stub generator
 
 Usage:
     python tools/scripts/gen_yaml.py nmap
+
+Generates:
+    tools/<category>/shell_tools/<binary>.yaml
+    tools/<category>/shell_tools/<binary>.py   (ShellTool stub)
 
 Goals:
 - Parse complex help outputs (nmap, ffmpeg, tcpdump, etc.)
@@ -331,6 +335,29 @@ def _build_params(
 # Parse full help text
 # ---------------------------------------------------------
 
+# Junk flags that every CLI has but don't belong in the tool UI
+_JUNK_FLAGS = frozenset({
+    "--help", "-h", "--version", "--verbose", "--quiet", "--debug",
+    "-?", "help", "version",
+})
+
+# Keys that are too generic or collision-prone to be useful
+_JUNK_KEYS = frozenset({"h", "help", "version", "verbose", "quiet", "debug"})
+
+
+def _is_junk(entry: dict[str, Any]) -> bool:
+    flags = entry.get("flags", [])
+    if any(f in _JUNK_FLAGS for f in flags):
+        return True
+    if entry.get("key", "") in _JUNK_KEYS:
+        return True
+    # Reject purely numeric keys like '4', '6'
+    key = entry.get("key", "")
+    if key.isdigit():
+        return True
+    return False
+
+
 def parse_help(help_text: str) -> list[dict[str, Any]]:
     params: list[dict[str, Any]] = []
     current_section = "General"
@@ -347,6 +374,8 @@ def parse_help(help_text: str) -> list[dict[str, Any]]:
         for entry in entries:
             key = entry["key"]
             if not key or key in seen:
+                continue
+            if _is_junk(entry):
                 continue
             seen.add(key)
             params.append(entry)
@@ -426,6 +455,54 @@ def get_help(binary: str) -> str:
     raise RuntimeError(f"Unable to get help from {binary}")
 
 
+_KNOWN_CATEGORIES = ["net", "wifi", "ble", "rf", "nfc", "ir", "gps", "system", "lora"]
+
+_CATEGORY_DISPLAY = {
+    "net": "Network",
+    "wifi": "Wi-Fi",
+    "ble": "Bluetooth",
+    "rf": "RF",
+    "nfc": "NFC",
+    "ir": "IR",
+    "gps": "GPS",
+    "system": "System",
+    "lora": "LoRa",
+}
+
+_STUB_TEMPLATE = '''\
+from flint.shell.shell_tool import ShellTool
+from flint.core.tool import flint_tool
+
+
+@flint_tool
+class {class_name}(ShellTool):
+    id = "{tool_id}"
+    name = "{tool_name}"
+    category = "{category_display}"
+    icon = None
+    tool_yaml = "{yaml_path}"
+'''
+
+
+def _prompt_category(binary: str) -> str:
+    options = ", ".join(_KNOWN_CATEGORIES)
+    print(f"Available categories: {options}")
+    while True:
+        raw = input(f"Category for '{binary}' [net]: ").strip().lower() or "net"
+        if raw in _KNOWN_CATEGORIES:
+            return raw
+        print(f"  Unknown category '{raw}'. Choose from: {options}")
+
+
+def _make_class_name(binary: str) -> str:
+    parts = re.split(r"[-_]", binary)
+    return "".join(p.capitalize() for p in parts) + "Tool"
+
+
+def _make_tool_id(binary: str) -> str:
+    return re.sub(r"[^a-z0-9_]", "_", binary.lower())[:32]
+
+
 def main(binary: str) -> None:
     try:
         help_text = get_help(binary)
@@ -442,30 +519,54 @@ def main(binary: str) -> None:
         print("No params detected")
         sys.exit(1)
 
+    category = _prompt_category(binary)
+    category_display = _CATEGORY_DISPLAY[category]
+
     data = build_yaml(
         binary=binary,
-        name=binary.capitalize(),
-        category="Network",
+        name=binary.replace("-", " ").replace("_", " ").title(),
+        category=category_display,
         params=params,
     )
 
-    out_path = Path(f"tools/{binary}.yaml")
-    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_dir = Path(f"tools/{category}/shell_tools")
+    out_dir.mkdir(parents=True, exist_ok=True)
 
+    # Ensure __init__.py exists
+    init_file = out_dir / "__init__.py"
+    if not init_file.exists():
+        init_file.write_text("")
+
+    file_stem = binary.replace("-", "_")
+    yaml_path = out_dir / f"{file_stem}.yaml"
     yaml_text = yaml.dump(
         data,
         sort_keys=False,
         allow_unicode=True,
         default_flow_style=False,
     )
+    yaml_path.write_text(yaml_text)
+    print(f"Generated: {yaml_path}")
 
-    out_path.write_text(yaml_text)
-    print(f"Generated: {out_path}")
+    # Generate ShellTool stub
+    py_path = out_dir / f"{file_stem}.py"
+    if py_path.exists():
+        print(f"Skipped (exists): {py_path}")
+    else:
+        stub = _STUB_TEMPLATE.format(
+            class_name=_make_class_name(binary),
+            tool_id=_make_tool_id(binary),
+            tool_name=binary.replace("-", " ").replace("_", " ").title(),
+            category_display=category_display,
+            yaml_path=f"tools/{category}/shell_tools/{file_stem}.yaml",
+        )
+        py_path.write_text(stub)
+        print(f"Generated: {py_path}")
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print("usage: python gen_yaml.py <binary>")
+        print("usage: python tools/scripts/gen_yaml.py <binary>")
         sys.exit(1)
 
     main(sys.argv[1])

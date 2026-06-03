@@ -1,4 +1,4 @@
-from tools.net.mtr_parser import MtrParser, MtrHop
+from tools.net.shell_tools.mtr_parser import MtrParser, MtrHop
 
 
 def _make_parser(target: str = "8.8.8.8") -> MtrParser:

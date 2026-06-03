@@ -1,0 +1,139 @@
+name: Arp Scan
+category: Network
+binary: arp-scan
+args_order:
+- --file
+- s
+- --localnet
+- --retry
+- i
+- --interval
+- x
+- --backoff
+- f
+- --random
+- --numeric
+- --plain
+- --ignoredups
+- --srcaddr
+- m
+- --arpsha
+- --arpspa
+- a
+- --llc
+- --rtt
+params:
+  s:
+    label: S
+    type: file
+    default: ''
+    flags:
+    - --file
+    section: General
+    description: "or -f <s>\tRead hostnames or addresses from the specified file"
+  localnet:
+    label: Localnet
+    type: bool
+    default: false
+    flags:
+    - --localnet
+    section: General
+    description: "or -l\tGenerate addresses from network interface configuration."
+  i:
+    label: I
+    type: int
+    default: 0
+    flags:
+    - --retry
+    section: General
+    description: "or -r <i>\tSet total number of attempts per host to <i>,"
+  x:
+    label: X
+    type: string
+    default: ''
+    flags:
+    - --interval
+    section: General
+    description: or -i <x> Set minimum packet interval to <x>.
+  f:
+    label: F
+    type: duration
+    default: ''
+    flags:
+    - --backoff
+    section: General
+    description: "or -b <f>\tSet timeout backoff factor to <f>, default=1.50."
+    min: 1
+    max: 50
+  random:
+    label: Random
+    type: bool
+    default: false
+    flags:
+    - --random
+    section: General
+    description: "or -R\t\tRandomise the host list."
+  numeric:
+    label: Numeric
+    type: bool
+    default: false
+    flags:
+    - --numeric
+    section: General
+    description: "or -N\t\tIP addresses only, no hostnames."
+  plain:
+    label: Plain
+    type: bool
+    default: false
+    flags:
+    - --plain
+    section: General
+    description: "or -x\t\tDisplay plain output showing only responding hosts."
+  ignoredups:
+    label: Ignoredups
+    type: bool
+    default: false
+    flags:
+    - --ignoredups
+    section: General
+    description: "or -g\tDon't display duplicate packets."
+  m:
+    label: M
+    type: host
+    default: ''
+    flags:
+    - --srcaddr
+    section: General
+    description: or -S <m> Set the source Ethernet MAC address to <m>.
+  arpsha:
+    label: Arpsha
+    type: bool
+    default: false
+    flags:
+    - --arpsha
+    section: General
+    description: for details on how to change that address.
+  a:
+    label: A
+    type: host
+    default: ''
+    flags:
+    - --arpspa
+    section: General
+    description: "or -s <a>\tUse <a> as the source IP address."
+  llc:
+    label: Llc
+    type: bool
+    default: false
+    flags:
+    - --llc
+    section: General
+    description: "or -L\t\tUse RFC 1042 LLC framing with SNAP."
+  rtt:
+    label: Rtt
+    type: bool
+    default: false
+    flags:
+    - --rtt
+    section: General
+    description: "or -D\t\tDisplay the packet round-trip time."

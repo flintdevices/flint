@@ -10,8 +10,8 @@ from flint.core.registry import Registry
 from flint.hal.factory import get_hal
 from flint.ui.screens.rich_output_screen import RichOutputScreen
 from flint.ui.screens.output_screen import OutputScreen
-from tools.net.nmap import NmapTool
-from tools.net.nmap_parser import NmapStats
+from tools.net.shell_tools.nmap import NmapTool
+from tools.net.shell_tools.nmap_parser import NmapStats
 
 
 @pytest.fixture

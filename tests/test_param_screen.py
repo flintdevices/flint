@@ -151,3 +151,110 @@ def test_iface_type_cycles_like_enum():
 
     screen.on_key("LEFT")
     assert screen.values["iface"] == "wlan0mon"
+
+
+# ---------------------------------------------------------------------------
+# build_argv — flags-based convention (generated YAMLs)
+# Each param carries a `flags` list; args_order contains the flags themselves.
+# ---------------------------------------------------------------------------
+
+DIG_PARAMS = [
+    ParamDef(key="4",        label="IPv4",    type="bool",   default=False, required=False),
+    ParamDef(key="6",        label="IPv6",    type="bool",   default=False, required=False),
+    ParamDef(key="address",  label="Address", type="string", default="",    required=False),
+    ParamDef(key="port",     label="Port",    type="int",    default=0,     required=False),
+    ParamDef(key="name",     label="Name",    type="string", default="",    required=True),
+]
+
+# Attach flags metadata as the new build_argv will use it
+DIG_PARAMS[0].flags = ["-4"]
+DIG_PARAMS[1].flags = ["-6"]
+DIG_PARAMS[2].flags = ["-b"]
+DIG_PARAMS[3].flags = ["-p"]
+DIG_PARAMS[4].flags = ["-q"]
+
+DIG_ARGS_ORDER = ["-4", "-6", "-b", "address", "-p", "port", "-q", "name"]
+
+
+def _make_dig_screen(**overrides):
+    screen = ParamScreen("Dig", DIG_PARAMS, args_order=DIG_ARGS_ORDER, binary="dig")
+    for k, v in overrides.items():
+        screen.values[k] = v
+    return screen
+
+
+def test_bool_false_is_omitted():
+    """Bool flag with value False must not appear in argv."""
+    screen = _make_dig_screen()
+    argv = screen.build_argv()
+    assert "-4" not in argv
+    assert "-6" not in argv
+
+
+def test_bool_true_emits_flag_only():
+    """Bool flag with value True emits the flag but no value after it."""
+    screen = _make_dig_screen(**{"4": True})
+    argv = screen.build_argv()
+    assert "-4" in argv
+    # The token after -4 must not be 'True' or 'False'
+    idx = argv.index("-4")
+    if idx + 1 < len(argv):
+        assert argv[idx + 1] not in ("True", "False")
+
+
+def test_empty_string_value_is_omitted():
+    """A value param with empty string default must not emit flag or value."""
+    screen = _make_dig_screen()  # address="" by default
+    argv = screen.build_argv()
+    assert "-b" not in argv
+    assert "" not in argv
+
+
+def test_zero_int_value_is_omitted():
+    """A value param with int default 0 must not emit flag or value."""
+    screen = _make_dig_screen()  # port=0 by default
+    argv = screen.build_argv()
+    assert "-p" not in argv
+    assert "0" not in argv
+
+
+def test_nonzero_int_emits_flag_and_value():
+    """A value param with non-zero int emits flag then value."""
+    screen = _make_dig_screen(port=53)
+    argv = screen.build_argv()
+    assert "-p" in argv
+    idx = argv.index("-p")
+    assert argv[idx + 1] == "53"
+
+
+def test_nonempty_string_emits_flag_and_value():
+    """A value param with non-empty string emits flag then value."""
+    screen = _make_dig_screen(address="192.168.1.1")
+    argv = screen.build_argv()
+    assert "-b" in argv
+    idx = argv.index("-b")
+    assert argv[idx + 1] == "192.168.1.1"
+
+
+def test_required_filled_emits_always():
+    """A required param with a value always appears in argv."""
+    screen = _make_dig_screen(name="example.com")
+    argv = screen.build_argv()
+    assert "-q" in argv
+    idx = argv.index("-q")
+    assert argv[idx + 1] == "example.com"
+
+
+def test_legacy_key_in_args_order_still_works():
+    """Existing ping-style args_order (['-c', 'count', 'host']) keeps working."""
+    screen = ParamScreen("Ping", PARAMS, args_order=["-c", "count", "host"], binary="ping")
+    assert screen.build_argv() == ["ping", "-c", "4", "8.8.8.8"]
+
+
+def test_legacy_optional_int_zero_not_skipped():
+    """In legacy mode, zero-value int is still emitted (backward compat)."""
+    screen = ParamScreen("Ping", PARAMS, args_order=["-c", "count", "host"], binary="ping")
+    screen.values["count"] = 0
+    argv = screen.build_argv()
+    assert "-c" in argv
+    assert "0" in argv

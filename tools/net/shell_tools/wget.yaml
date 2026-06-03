@@ -1,0 +1,647 @@
+name: Wget
+category: Network
+binary: wget
+args_order:
+- --background
+- --no-verbose
+- --force-html
+- --no-config
+- --retry-connrefused
+- --no-clobber
+- --no-netrc
+- --continue
+- --show-progress
+- --timestamping
+- --no-if-modified-since
+- --no-use-server-timestamps
+- --server-response
+- --spider
+- --random-wait
+- --no-proxy
+- --no-dns-cache
+- --ignore-case
+- --inet4-only
+- --inet6-only
+- --ask-password
+- --no-iri
+- --unlink
+- --xattr
+- --no-directories
+- --force-directories
+- --no-host-directories
+- --protocol-directories
+- --no-cache
+- --adjust-extension
+- --ignore-length
+- --max-redirect
+- --save-headers
+- --no-http-keep-alive
+- --no-cookies
+- --keep-session-cookies
+- --content-disposition
+- --content-on-error
+- --auth-no-challenge
+- --https-only
+- --no-check-certificate
+- --no-hsts
+- --hsts-file
+- --no-remove-listing
+- --no-glob
+- --no-passive-ftp
+- --preserve-permissions
+- --retr-symlinks
+- --ftps-implicit
+- --ftps-resume-ssl
+- --ftps-clear-data-connection
+- --ftps-fallback-to-ftp
+- --warc-cdx
+- --no-warc-compression
+- --no-warc-digests
+- --no-warc-keep-log
+- --recursive
+- --delete-after
+- --convert-links
+- --convert-file-only
+- --backup-converted
+- --mirror
+- --page-requisites
+- --strict-comments
+- --follow-ftp
+- --span-hosts
+- --relative
+- --trust-server-names
+- --no-parent
+params:
+  background:
+    label: Background
+    type: bool
+    default: false
+    flags:
+    - -b
+    - --background
+    section: General
+    description: go to background after startup
+  no_verbose:
+    label: No Verbose
+    type: bool
+    default: false
+    flags:
+    - -nv
+    - --no-verbose
+    section: General
+    description: turn off verboseness, without being quiet
+  force_html:
+    label: Force Html
+    type: bool
+    default: false
+    flags:
+    - -F
+    - --force-html
+    section: General
+    description: treat input file as HTML
+  no_config:
+    label: No Config
+    type: bool
+    default: false
+    flags:
+    - --no-config
+    section: General
+    description: do not read any config file
+  retry_connrefused:
+    label: Retry Connrefused
+    type: bool
+    default: false
+    flags:
+    - --retry-connrefused
+    section: General
+    description: retry even if connection is refused
+  no_clobber:
+    label: No Clobber
+    type: bool
+    default: false
+    flags:
+    - -nc
+    - --no-clobber
+    section: General
+    description: skip downloads that would download to
+  no_netrc:
+    label: No Netrc
+    type: bool
+    default: false
+    flags:
+    - --no-netrc
+    section: General
+    description: don't try to obtain credentials from .netrc
+  continue:
+    label: Continue
+    type: bool
+    default: false
+    flags:
+    - -c
+    - --continue
+    section: General
+    description: resume getting a partially-downloaded file
+  show_progress:
+    label: Show Progress
+    type: bool
+    default: false
+    flags:
+    - --show-progress
+    section: General
+    description: display the progress bar in any verbosity mode
+  timestamping:
+    label: Timestamping
+    type: bool
+    default: false
+    flags:
+    - -N
+    - --timestamping
+    section: General
+    description: don't re-retrieve files unless newer than
+  no_if_modified_since:
+    label: No If Modified Since
+    type: bool
+    default: false
+    flags:
+    - --no-if-modified-since
+    section: General
+    description: don't use conditional if-modified-since get
+  no_use_server_timestamps:
+    label: No Use Server Timestamps
+    type: bool
+    default: false
+    flags:
+    - --no-use-server-timestamps
+    section: General
+    description: don't set the local file's timestamp by
+  server_response:
+    label: Server Response
+    type: bool
+    default: false
+    flags:
+    - -S
+    - --server-response
+    section: General
+    description: print server response
+  spider:
+    label: Spider
+    type: bool
+    default: false
+    flags:
+    - --spider
+    section: General
+    description: don't download anything
+  random_wait:
+    label: Random Wait
+    type: bool
+    default: false
+    flags:
+    - --random-wait
+    section: General
+    description: wait from 0.5*WAIT...1.5*WAIT secs between retrievals
+  no_proxy:
+    label: No Proxy
+    type: bool
+    default: false
+    flags:
+    - --no-proxy
+    section: General
+    description: explicitly turn off proxy
+  no_dns_cache:
+    label: No Dns Cache
+    type: bool
+    default: false
+    flags:
+    - --no-dns-cache
+    section: General
+    description: disable caching DNS lookups
+  ignore_case:
+    label: Ignore Case
+    type: bool
+    default: false
+    flags:
+    - --ignore-case
+    section: General
+    description: ignore case when matching files/directories
+  inet4_only:
+    label: Inet4 Only
+    type: bool
+    default: false
+    flags:
+    - '-4'
+    - --inet4-only
+    section: General
+    description: connect only to IPv4 addresses
+  inet6_only:
+    label: Inet6 Only
+    type: bool
+    default: false
+    flags:
+    - '-6'
+    - --inet6-only
+    section: General
+    description: connect only to IPv6 addresses
+  ask_password:
+    label: Ask Password
+    type: bool
+    default: false
+    flags:
+    - --ask-password
+    section: General
+    description: prompt for passwords
+  no_iri:
+    label: No Iri
+    type: bool
+    default: false
+    flags:
+    - --no-iri
+    section: General
+    description: turn off IRI support
+  unlink:
+    label: Unlink
+    type: bool
+    default: false
+    flags:
+    - --unlink
+    section: General
+    description: remove file before clobber
+  xattr:
+    label: Xattr
+    type: bool
+    default: false
+    flags:
+    - --xattr
+    section: General
+    description: turn on storage of metadata in extended file attributes
+  no_directories:
+    label: No Directories
+    type: bool
+    default: false
+    flags:
+    - -nd
+    - --no-directories
+    section: General
+    description: don't create directories
+  force_directories:
+    label: Force Directories
+    type: bool
+    default: false
+    flags:
+    - -x
+    - --force-directories
+    section: General
+    description: force creation of directories
+  no_host_directories:
+    label: No Host Directories
+    type: bool
+    default: false
+    flags:
+    - -nH
+    - --no-host-directories
+    section: General
+    description: don't create host directories
+  protocol_directories:
+    label: Protocol Directories
+    type: bool
+    default: false
+    flags:
+    - --protocol-directories
+    section: General
+    description: use protocol name in directories
+  no_cache:
+    label: No Cache
+    type: bool
+    default: false
+    flags:
+    - --no-cache
+    section: General
+    description: disallow server-cached data
+  adjust_extension:
+    label: Adjust Extension
+    type: bool
+    default: false
+    flags:
+    - -E
+    - --adjust-extension
+    section: General
+    description: save HTML/CSS documents with proper extensions
+  ignore_length:
+    label: Ignore Length
+    type: bool
+    default: false
+    flags:
+    - --ignore-length
+    section: General
+    description: ignore 'Content-Length' header field
+  max_redirect:
+    label: Max Redirect
+    type: bool
+    default: false
+    flags:
+    - --max-redirect
+    section: General
+    description: maximum redirections allowed per page
+  save_headers:
+    label: Save Headers
+    type: bool
+    default: false
+    flags:
+    - --save-headers
+    section: General
+    description: save the HTTP headers to file
+  no_http_keep_alive:
+    label: No Http Keep Alive
+    type: bool
+    default: false
+    flags:
+    - --no-http-keep-alive
+    section: General
+    description: disable HTTP keep-alive (persistent connections)
+  no_cookies:
+    label: No Cookies
+    type: bool
+    default: false
+    flags:
+    - --no-cookies
+    section: General
+    description: don't use cookies
+  keep_session_cookies:
+    label: Keep Session Cookies
+    type: bool
+    default: false
+    flags:
+    - --keep-session-cookies
+    section: General
+    description: load and save session (non-permanent) cookies
+  content_disposition:
+    label: Content Disposition
+    type: bool
+    default: false
+    flags:
+    - --content-disposition
+    section: General
+    description: honor the Content-Disposition header when
+  content_on_error:
+    label: Content On Error
+    type: bool
+    default: false
+    flags:
+    - --content-on-error
+    section: General
+    description: output the received content on server errors
+  auth_no_challenge:
+    label: Auth No Challenge
+    type: bool
+    default: false
+    flags:
+    - --auth-no-challenge
+    section: General
+    description: send Basic HTTP authentication information
+  https_only:
+    label: Https Only
+    type: bool
+    default: false
+    flags:
+    - --https-only
+    section: General
+    description: only follow secure HTTPS links
+  no_check_certificate:
+    label: No Check Certificate
+    type: bool
+    default: false
+    flags:
+    - --no-check-certificate
+    section: General
+    description: don't validate the server's certificate
+  no_hsts:
+    label: No Hsts
+    type: bool
+    default: false
+    flags:
+    - --no-hsts
+    section: General
+    description: disable HSTS
+  hsts_file:
+    label: Hsts File
+    type: bool
+    default: false
+    flags:
+    - --hsts-file
+    section: General
+    description: path of HSTS database (will override default)
+  no_remove_listing:
+    label: No Remove Listing
+    type: bool
+    default: false
+    flags:
+    - --no-remove-listing
+    section: General
+    description: don't remove '.listing' files
+  no_glob:
+    label: No Glob
+    type: bool
+    default: false
+    flags:
+    - --no-glob
+    section: General
+    description: turn off FTP file name globbing
+  no_passive_ftp:
+    label: No Passive Ftp
+    type: bool
+    default: false
+    flags:
+    - --no-passive-ftp
+    section: General
+    description: disable the "passive" transfer mode
+  preserve_permissions:
+    label: Preserve Permissions
+    type: bool
+    default: false
+    flags:
+    - --preserve-permissions
+    section: General
+    description: preserve remote file permissions
+  retr_symlinks:
+    label: Retr Symlinks
+    type: bool
+    default: false
+    flags:
+    - --retr-symlinks
+    section: General
+    description: when recursing, get linked-to files (not dir)
+  ftps_implicit:
+    label: Ftps Implicit
+    type: bool
+    default: false
+    flags:
+    - --ftps-implicit
+    section: General
+    description: use implicit FTPS (default port is 990)
+  ftps_resume_ssl:
+    label: Ftps Resume Ssl
+    type: bool
+    default: false
+    flags:
+    - --ftps-resume-ssl
+    section: General
+    description: resume the SSL/TLS session started in the control connection when
+  ftps_clear_data_connection:
+    label: Ftps Clear Data Connection
+    type: bool
+    default: false
+    flags:
+    - --ftps-clear-data-connection
+    section: General
+    description: cipher the control channel only; all the data will be in plaintext
+  ftps_fallback_to_ftp:
+    label: Ftps Fallback To Ftp
+    type: bool
+    default: false
+    flags:
+    - --ftps-fallback-to-ftp
+    section: General
+    description: fall back to FTP if FTPS is not supported in the target server
+  warc_cdx:
+    label: Warc Cdx
+    type: bool
+    default: false
+    flags:
+    - --warc-cdx
+    section: General
+    description: write CDX index files
+  no_warc_compression:
+    label: No Warc Compression
+    type: bool
+    default: false
+    flags:
+    - --no-warc-compression
+    section: General
+    description: do not compress WARC files with GZIP
+  no_warc_digests:
+    label: No Warc Digests
+    type: bool
+    default: false
+    flags:
+    - --no-warc-digests
+    section: General
+    description: do not calculate SHA1 digests
+  no_warc_keep_log:
+    label: No Warc Keep Log
+    type: bool
+    default: false
+    flags:
+    - --no-warc-keep-log
+    section: General
+    description: do not store the log file in a WARC record
+  recursive:
+    label: Recursive
+    type: bool
+    default: false
+    flags:
+    - -r
+    - --recursive
+    section: General
+    description: specify recursive download
+  delete_after:
+    label: Delete After
+    type: bool
+    default: false
+    flags:
+    - --delete-after
+    section: General
+    description: delete files locally after downloading them
+  convert_links:
+    label: Convert Links
+    type: bool
+    default: false
+    flags:
+    - -k
+    - --convert-links
+    section: General
+    description: make links in downloaded HTML or CSS point to
+  convert_file_only:
+    label: Convert File Only
+    type: bool
+    default: false
+    flags:
+    - --convert-file-only
+    section: General
+    description: convert the file part of the URLs only (usually known as the basename)
+  backup_converted:
+    label: Backup Converted
+    type: bool
+    default: false
+    flags:
+    - -K
+    - --backup-converted
+    section: General
+    description: before converting file X, back up as X.orig
+  mirror:
+    label: Mirror
+    type: bool
+    default: false
+    flags:
+    - -m
+    - --mirror
+    section: General
+    description: shortcut for -N -r -l inf --no-remove-listing
+  page_requisites:
+    label: Page Requisites
+    type: bool
+    default: false
+    flags:
+    - -p
+    - --page-requisites
+    section: General
+    description: get all images, etc. needed to display HTML page
+  strict_comments:
+    label: Strict Comments
+    type: bool
+    default: false
+    flags:
+    - --strict-comments
+    section: General
+    description: turn on strict (SGML) handling of HTML comments
+  follow_ftp:
+    label: Follow Ftp
+    type: bool
+    default: false
+    flags:
+    - --follow-ftp
+    section: General
+    description: follow FTP links from HTML documents
+  span_hosts:
+    label: Span Hosts
+    type: bool
+    default: false
+    flags:
+    - -H
+    - --span-hosts
+    section: General
+    description: go to foreign hosts when recursive
+  relative:
+    label: Relative
+    type: bool
+    default: false
+    flags:
+    - -L
+    - --relative
+    section: General
+    description: follow relative links only
+  trust_server_names:
+    label: Trust Server Names
+    type: bool
+    default: false
+    flags:
+    - --trust-server-names
+    section: General
+    description: use the name specified by the redirection
+  no_parent:
+    label: No Parent
+    type: bool
+    default: false
+    flags:
+    - -np
+    - --no-parent
+    section: General
+    description: don't ascend to the parent directory
