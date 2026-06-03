@@ -12,7 +12,7 @@ from flint.display.config import ScaledDraw
 from flint.display.theme import (
     VOID,
     TEXT_PRIMARY,
-    CYAN_500, WARNING, ERROR, SUCCESS,
+    WARNING, ERROR, SUCCESS,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
