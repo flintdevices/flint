@@ -15,4 +15,6 @@ CATEGORY_ICONS: dict[str, str] = {
     "Dummy":          chr(0xF0C3),  # fa-flask
     "JS Interpreter": chr(0xF121),  # fa-code
     "Games":          chr(0xF11B),  # fa-gamepad
+    "GPS":            chr(0xF124),  # fa-location-arrow
+    "LoRa":           chr(0xF519),  # fa-tower-broadcast
 }

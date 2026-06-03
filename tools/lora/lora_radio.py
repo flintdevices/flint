@@ -30,7 +30,7 @@ class LoraRadioTool:
     id       = "lora_radio"
     name     = "LoRa Radio"
     category = "LoRa"
-    icon     = ""  # fa-wifi
+    icon     = None
 
     def __init__(self) -> None:
         self._receiving: bool = False
