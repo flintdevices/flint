@@ -1,15 +1,8 @@
----
-name: changelog
-description: Generate bilingual (PT+EN) release notes from git commits since the last tag, grouped by tool scope. Inject into CHANGELOG.md and commit. Usage: /changelog VERSION=1.2.3
----
-
-# Changelog Skill
-
-Generate structured, bilingual release notes for a flint release.
+Generate structured English release notes for a flint release.
 
 ## Invocation
 
-This skill is called with `/changelog VERSION=x.y.z`.
+This command is called with `/changelog VERSION=x.y.z`.
 
 Extract VERSION from the args string (e.g. `VERSION=1.2.3` → `1.2.3`).
 If VERSION is missing, stop and tell the user: "Usage: /changelog VERSION=x.y.z"
@@ -45,7 +38,6 @@ Pattern: `type(scope)!: description` or `type(scope): description` or `type: des
 - `type` = feat | fix | perf | refactor | docs | chore | test | ci | build
 - `scope` = optional, the tool/area (e.g. `wifi`, `net`, `bt`, `hal`, `ui`, `shell`)
 - `!` after scope or type = breaking change
-- Also check for `BREAKING CHANGE:` in the commit body (not available from --format="%s", so treat `!` as the only breaking signal from subject)
 
 Extract:
 - `commit_type`: the type
@@ -60,19 +52,19 @@ Omit commits where `commit_type` is `chore`, `test`, `ci`, or `build` **unless**
 Group the filtered commits by `commit_scope`.
 
 - Commits with a scope go into a section named after that scope (e.g. `### wifi`)
-- Commits without a scope go into `### Sistema / System`
+- Commits without a scope go into `### System`
 - Within each section, breaking commits come first
 
-## Step 4 — Map types to bilingual labels
+## Step 4 — Map types to labels
 
-| type | PT label | EN label |
-|---|---|---|
-| feat | **Novo:** | **New:** |
-| fix | **Corrigido:** | **Fixed:** |
-| perf | **Melhoria:** | **Improved:** |
-| refactor | **Refatorado:** | **Refactored:** |
-| docs | **Docs:** | **Docs:** |
-| breaking (any type with !) | **Quebra de contrato:** | **Breaking:** |
+| type | label |
+|---|---|
+| feat | **New:** |
+| fix | **Fixed:** |
+| perf | **Improved:** |
+| refactor | **Refactored:** |
+| docs | **Docs:** |
+| breaking (any type with !) | **Breaking:** |
 
 For breaking commits, use the breaking label regardless of type.
 
@@ -84,24 +76,20 @@ Format:
 ## [VERSION] - YYYY-MM-DD
 
 ### scope1
-- **PT label:** descrição em português
-- **EN label:** description in English
+- **Label:** Description in English
 
 ### scope2
-- **PT label:** descrição em português
-- **EN label:** description in English
+- **Label:** Description in English
 
-### Sistema / System
-- **PT label:** descrição em português
-- **EN label:** description in English
+### System
+- **Label:** Description in English
 
 ---
 ```
 
 - Use today's date for YYYY-MM-DD (use Bash tool: `date +%Y-%m-%d`)
-- Each commit = two lines: PT first, EN second, as a bullet pair
-- Translate the description: write the EN translation naturally, not just word-for-word
-- Sort sections alphabetically, but always put `Sistema / System` last
+- Each commit = one bullet in English
+- Sort sections alphabetically, but always put `System` last
 
 ## Step 6 — Show preview
 
@@ -125,7 +113,7 @@ Read `CHANGELOG.md`.
 
 All notable changes to this project will be documented here.
 
-Format: bilingual PT + EN, grouped by tool/scope.
+Format: English only, grouped by tool/scope.
 See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
