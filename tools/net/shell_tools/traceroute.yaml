@@ -1,280 +1,46 @@
 name: Traceroute
 category: Network
 binary: traceroute
-args_order:
-- -d  --debug
-- -F  --dont-fragment
-- -f
-- first_ttl
-- -g
-- -I  --icmp
-- -T  --tcp
-- -i
-- device
-- -m
-- max_ttl
-- -N
-- squeries
-- -n
-- -p
-- port
-- -t
-- tos
-- -l
-- flow_label
-- -w
-- -q
-- nqueries
-- -r
-- -s
-- src_addr
-- -z
-- sendwait
-- -e  --extensions
-- -A  --as-path-lookups
-- -M
-- name
-- -O
-- -U  --udp
-- -UL
-- -D  --dccp
-- -P
-- prot
-- --mtu
-- --back
-- -V  --version
+args_order: ["-m", "max_ttl", "-q", "nqueries", "-w", "wait", "-n", "-I", "host"]
+
 params:
-  d  __debug:
-    label: D    Debug
-    type: bool
-    default: false
-    flags:
-    - -d  --debug
-    section: General
-    description: Enable socket level debugging
-  F  __dont_fragment:
-    label: F    Dont Fragment
-    type: bool
-    default: false
-    flags:
-    - -F  --dont-fragment
-    section: General
-    description: Do not fragment packets
-  first_ttl:
-    label: First Ttl
+  host:
+    label: "Host"
     type: string
-    default: ''
-    flags:
-    - -f
-    section: General
-    description: first_ttl  --first=first_ttl
-  g:
-    label: G
-    type: bool
-    default: false
-    flags:
-    - -g
-    section: General
-    description: gate,...  --gateway=gate,...
-  I  __icmp:
-    label: I    Icmp
-    type: bool
-    default: false
-    flags:
-    - -I  --icmp
-    section: General
-    description: Use ICMP ECHO for tracerouting
-  T  __tcp:
-    label: T    Tcp
-    type: bool
-    default: false
-    flags:
-    - -T  --tcp
-    section: General
-    description: Use TCP SYN for tracerouting (default port is 80)
-  device:
-    label: Device
-    type: string
-    default: ''
-    flags:
-    - -i
-    section: General
-    description: device  --interface=device
+    default: "8.8.8.8"
+    required: true
+
   max_ttl:
-    label: Max Ttl
+    label: "Max Hops"
     type: int
-    default: 0
-    flags:
-    - -m
-    section: General
-    description: max_ttl  --max-hops=max_ttl
-  squeries:
-    label: Squeries
-    type: string
-    default: ''
-    flags:
-    - -N
-    section: General
-    description: squeries  --sim-queries=squeries
-  n:
-    label: N
-    type: bool
-    default: false
-    flags:
-    - -n
-    section: General
-    description: Do not resolve IP addresses to their domain names
-  port:
-    label: Port
-    type: int
-    default: 0
-    flags:
-    - -p
-    section: General
-    description: port  --port=port        Set the destination port to use. It is either
-  tos:
-    label: Tos
-    type: host
-    default: ''
-    flags:
-    - -t
-    section: General
-    description: tos  --tos=tos           Set the TOS (IPv4 type of service) or TC
-      (IPv6
-  flow_label:
-    label: Flow Label
-    type: string
-    default: ''
-    flags:
-    - -l
-    section: General
-    description: flow_label  --flowlabel=flow_label
-  w:
-    label: W
-    type: bool
-    default: false
-    flags:
-    - -w
-    section: General
-    description: MAX,HERE,NEAR  --wait=MAX,HERE,NEAR
+    default: 30
+    min: 1
+    max: 255
+
   nqueries:
-    label: Nqueries
-    type: string
-    default: ''
-    flags:
-    - -q
-    section: General
-    description: nqueries  --queries=nqueries
-  r:
-    label: R
+    label: "Queries/Hop"
+    type: int
+    default: 3
+    min: 1
+    max: 10
+
+  wait:
+    label: "Wait (s)"
+    type: int
+    default: 5
+    min: 1
+    max: 30
+
+  n:
+    label: "No DNS"
     type: bool
     default: false
     flags:
-    - -r
-    section: General
-    description: Bypass the normal routing and send directly to a
-  src_addr:
-    label: Src Addr
-    type: string
-    default: ''
-    flags:
-    - -s
-    section: General
-    description: src_addr  --source=src_addr
-  sendwait:
-    label: Sendwait
-    type: string
-    default: ''
-    flags:
-    - -z
-    section: General
-    description: sendwait  --sendwait=sendwait
-  e  __extensions:
-    label: E    Extensions
+      - "-n"
+
+  I:
+    label: "ICMP Mode"
     type: bool
     default: false
     flags:
-    - -e  --extensions
-    section: General
-    description: Show ICMP extensions (if present), including MPLS
-  A  __as_path_lookups:
-    label: A    As Path Lookups
-    type: bool
-    default: false
-    flags:
-    - -A  --as-path-lookups
-    section: General
-    description: Perform AS path lookups in routing registries and
-  name:
-    label: Name
-    type: string
-    default: ''
-    flags:
-    - -M
-    section: General
-    description: name  --module=name      Use specified module (either builtin or
-      external)
-  O:
-    label: O
-    type: bool
-    default: false
-    flags:
-    - -O
-    section: General
-    description: OPTS,...  --options=OPTS,...
-  U  __udp:
-    label: U    Udp
-    type: bool
-    default: false
-    flags:
-    - -U  --udp
-    section: General
-    description: Use UDP to particular port for tracerouting
-  UL:
-    label: Ul
-    type: bool
-    default: false
-    flags:
-    - -UL
-    section: General
-    description: Use UDPLITE for tracerouting (default dest port
-  D  __dccp:
-    label: D    Dccp
-    type: bool
-    default: false
-    flags:
-    - -D  --dccp
-    section: General
-    description: Use DCCP Request for tracerouting (default port
-  prot:
-    label: Prot
-    type: string
-    default: ''
-    flags:
-    - -P
-    section: General
-    description: prot  --protocol=prot    Use raw packet of protocol prot for tracerouting
-  mtu:
-    label: Mtu
-    type: bool
-    default: false
-    flags:
-    - --mtu
-    section: General
-    description: Discover MTU along the path being traced. Implies
-  back:
-    label: Back
-    type: bool
-    default: false
-    flags:
-    - --back
-    section: General
-    description: Guess the number of hops in the backward path and
-  V  __version:
-    label: V    Version
-    type: bool
-    default: false
-    flags:
-    - -V  --version
-    section: General
-    description: Print version info and exit
+      - "-I"
