@@ -5,6 +5,9 @@ from flint.input.base import Input
 
 _REPEAT_KEYS = {"UP", "DOWN"}
 
+# TODO(cardputer): map KEY1–KEY5 to physical TCA8418 keys on Cardputer hardware.
+# The evdev keycodes depend on which physical keys are wired; update _EVDEV_KEY_MAP
+# with the correct codes once the hardware mapping is confirmed.
 _EVDEV_KEY_MAP = {
     103: "UP",
     108: "DOWN",
