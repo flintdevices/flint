@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class CompositeHAL(FlintHAL):
-    def __init__(self, *, wifi, bt, ir, storage, sys, hid, rf, nfc, lora, caps: "DeviceCapabilities") -> None:
+    def __init__(self, *, wifi, bt, ir, storage, sys, hid, rf, nfc, lora, nrf24, caps: "DeviceCapabilities") -> None:
         self._wifi    = wifi
         self._bt      = bt
         self._ir      = ir
@@ -24,6 +24,7 @@ class CompositeHAL(FlintHAL):
         self._rf      = rf
         self._nfc     = nfc
         self._lora    = lora
+        self._nrf24   = nrf24
         self._caps    = caps
 
     # Wi-Fi
@@ -92,3 +93,8 @@ class CompositeHAL(FlintHAL):
 
     # GPS
     def gps_read(self, timeout_s=5.0):                                     return self._lora.gps_read(timeout_s)
+
+    # nRF24L01+
+    def nrf24_capabilities(self):                                          return self._nrf24.capabilities()
+    def nrf24_scan(self, on_target, stop_flag):                            return self._nrf24.scan(on_target=on_target, stop_flag=stop_flag)
+    def nrf24_inject(self, target, text):                                  return self._nrf24.inject(target=target, text=text)

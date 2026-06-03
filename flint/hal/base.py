@@ -288,3 +288,36 @@ class FlintHAL(ABC):
                        "satellites": int, "hdop": float, "speed_kmh": float}
         """
         ...
+
+    # nRF24L01+ (MouseJack / 2.4GHz)
+    @abstractmethod
+    def nrf24_capabilities(self) -> dict:
+        """Returns {"has_nrf24": bool}."""
+        ...
+
+    @abstractmethod
+    def nrf24_scan(
+        self,
+        on_target: "Callable[[dict], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        """Scan for MouseJack-vulnerable 2.4GHz devices in promiscuous mode.
+
+        Sweeps channels 2–84, parses ESB frames, fingerprints Logitech and
+        Microsoft wireless keyboards/mice. Calls on_target for each newly
+        discovered device dict:
+          {"address": str, "channel": int, "device_type": str}
+        device_type: "microsoft" | "ms_encrypted" | "logitech" | "unknown"
+        Blocking — call from a worker thread. Returns when stop_flag() is True.
+        """
+        ...
+
+    @abstractmethod
+    def nrf24_inject(self, target: dict, text: str) -> None:
+        """Inject keystrokes into a MouseJack-vulnerable target.
+
+        target: dict as returned by nrf24_scan callbacks
+        text: plain text to type; each character is converted to HID keystrokes
+        Blocking — returns when all keystrokes have been transmitted.
+        """
+        ...

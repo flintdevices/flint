@@ -22,6 +22,7 @@ def build_mock_subhals() -> dict:
     from flint.hal.mock.rf      import MockRfHAL
     from flint.hal.mock.nfc     import MockNfcHAL
     from flint.hal.mock.lora    import MockLoraHAL
+    from flint.hal.mock.nrf24   import MockNrf24HAL
 
     return dict(
         wifi    = MockWifiHAL(),
@@ -33,6 +34,7 @@ def build_mock_subhals() -> dict:
         rf      = MockRfHAL(),
         nfc     = MockNfcHAL(),
         lora    = MockLoraHAL(),
+        nrf24   = MockNrf24HAL(),
     )
 
 
@@ -53,6 +55,7 @@ def build_real_subhals(profile) -> dict:
     from flint.hal.mock.bt      import MockBtHAL       # noqa: F401 — BT real HAL TBD
     from flint.hal.mock.ir      import MockIrHAL       # noqa: F401 — IR real HAL TBD
     from flint.hal.mock.storage import MockStorageHAL  # noqa: F401 — Storage real HAL TBD
+    from flint.hal.mock.nrf24   import MockNrf24HAL    # noqa: F401 — nRF24 real HAL TBD (requires RPi.GPIO + nrf24 lib)
 
     sys_hal  = RealSysHAL()
     rf_hal   = RealRfHAL(exec_fn=sys_hal.exec, pins=profile.rf_pins)
@@ -69,6 +72,7 @@ def build_real_subhals(profile) -> dict:
         rf      = rf_hal,
         nfc     = nfc_hal,
         lora    = lora_hal,
+        nrf24   = MockNrf24HAL(),    # PENDING: requires nRF24L01+ SPI wiring
     )
 
 
