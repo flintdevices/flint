@@ -138,6 +138,7 @@ class Shell:
         prefs = PrefsStore.load()
         theme = prefs.resolve_theme()
         stack = NavStack()
+        ctx.nav = stack
         if prefs.menu_mode == "list":
             stack.push(_build_home_list(registry, stack, ctx))
         else:

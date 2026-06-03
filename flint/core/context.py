@@ -1,3 +1,4 @@
+from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
@@ -7,6 +8,7 @@ if TYPE_CHECKING:
     from flint.input.remote_input import RemoteInput
     from flint.web.screen_cast import ScreenCast
     from flint.ui.theme import Theme as ThemeType
+    from flint.ui.nav_stack import NavStack
 
 
 @dataclass
@@ -18,6 +20,7 @@ class FlintContext:
     remote_input: Optional["RemoteInput"] = None
     theme: "ThemeType" = field(default_factory=lambda: _default_theme())
     status_icons: list = field(default_factory=list)
+    nav: Optional["NavStack"] = None
 
     @property
     def capabilities(self) -> "DeviceCapabilities":
