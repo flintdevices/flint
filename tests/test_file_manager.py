@@ -291,7 +291,7 @@ def test_move_key1_moves_file(tmp_path):
     t._root = tmp_path / "src"
     t.init(ctx)
     t.on_key(ctx, "DOWN")   # focus hello.txt
-    t.on_key(ctx, "KEY1")
+    t.on_key(ctx, "KEY1")   # open action menu
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "OK")     # enter MOVE
@@ -446,7 +446,7 @@ def test_editor_truncates_at_500_lines(tmp_path):
     assert t._editor_truncated
 
 
-def test_editor_key1_saves(tmp_path):
+def test_editor_key2_saves(tmp_path):
     import time
     t, ctx, _, f = _enter_editor(tmp_path, "original")
     deadline = time.time() + 2.0
@@ -454,7 +454,7 @@ def test_editor_key1_saves(tmp_path):
         time.sleep(0.05)
     t._lines[0] = "changed"
     t._editor_dirty = True
-    t.on_key(ctx, "KEY1")
+    t.on_key(ctx, "KEY2")
     assert f.read_text() == "changed"
     from tools.system.file_manager import _State
     assert t._state == _State.BROWSE

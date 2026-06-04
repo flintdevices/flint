@@ -7,6 +7,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.4] - 2026-06-03
+
+### file-manager
+- **Fixed:** Correct key bindings for file operations
+
+---
+
 ## [0.0.3] - 2026-06-03
 
 ### file-manager

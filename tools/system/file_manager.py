@@ -251,7 +251,7 @@ class FileManagerTool:
             else:
                 self._state = _State.BROWSE
             return None
-        if key == "KEY1":
+        if key == "KEY2":
             self._save_editor()
             return None
         if key == "UP":
@@ -325,7 +325,7 @@ class FileManagerTool:
         if self._line_editor:
             render_key_hints(draw, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("BACK", "Cancel")])
         else:
-            render_key_hints(draw, img, hints=[("▲▼", "Line"), ("OK", "Edit"), ("F1", "Save"), ("BACK", "Cancel")])
+            render_key_hints(draw, img, hints=[("▲▼", "Line"), ("OK", "Edit"), ("F2", "Save"), ("BACK", "Cancel")])
 
     def _enter_details(self, path: Path) -> None:
         self._details_path = path
