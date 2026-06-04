@@ -168,18 +168,20 @@ def test_up_moves_cursor(tmp_tree):
     assert screen._focus.index == 0
 
 
-def test_key1_in_dir_mode_selects_cwd(tmp_tree):
+def test_key1_in_dir_mode_returns_action(tmp_tree):
     screen, selected = _make_browser(tmp_tree, mode="dir")
-    screen.on_key("KEY1")
-    assert selected == [tmp_tree]
+    result = screen.on_key("KEY1")
+    assert result == "ACTION"
+    assert selected == []  # on_select NOT called — caller decides
 
 
-def test_key1_in_dir_mode_after_entering_subdir(tmp_tree):
+def test_key1_in_dir_mode_after_entering_subdir_returns_action(tmp_tree):
     screen, selected = _make_browser(tmp_tree, mode="dir")
     screen.on_key("DOWN")  # move to alpha (index 1)
     screen.on_key("OK")  # enter alpha/
-    screen.on_key("KEY1")
-    assert selected == [tmp_tree / "alpha"]
+    result = screen.on_key("KEY1")
+    assert result == "ACTION"
+    assert selected == []
 
 
 def test_render_does_not_raise(tmp_tree):
@@ -243,3 +245,37 @@ def test_f1_maps_to_key1():
         assert _PYGAME_KEY_MAP[pygame.K_F5] == "KEY5"
     except ImportError:
         pytest.skip("pygame not available")
+
+
+def test_focused_entry_returns_current_entry(tmp_tree):
+    screen, _ = _make_browser(tmp_tree)
+    entry = screen.focused_entry
+    assert entry is not None
+    assert entry.name == ".."
+
+
+def test_focused_entry_returns_none_on_truly_empty_dir(tmp_path):
+    from flint.ui.focus import FocusRing as _FocusRing
+    screen = FileBrowserScreen(root=Path("/"), title="TEST2")
+    screen._entries = []
+    screen._focus = _FocusRing(1)
+    assert screen.focused_entry is None
+
+
+def test_key1_returns_action_in_file_mode(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file")
+    result = screen.on_key("KEY1")
+    assert result == "ACTION"
+
+
+def test_long_ok_returns_action(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file")
+    result = screen.on_key("LONG_OK")
+    assert result == "ACTION"
+
+
+def test_key1_returns_action_in_dir_mode(tmp_tree):
+    screen, selected = _make_browser(tmp_tree, mode="dir")
+    result = screen.on_key("KEY1")
+    assert result == "ACTION"
+    assert selected == []  # on_select NOT called — caller decides what to do

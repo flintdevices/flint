@@ -85,6 +85,12 @@ class FileBrowserScreen:
         self._focus = FocusRing(max(1, len(entries)))
         self._scroll = 0
 
+    @property
+    def focused_entry(self) -> "_Entry | None":
+        if not self._entries:
+            return None
+        return self._entries[self._focus.index]
+
     def on_key(self, key: str) -> str | None:
         if key == "UP":
             self._focus.move_prev()
@@ -98,9 +104,8 @@ class FileBrowserScreen:
             return self._handle_ok()
         if key == "BACK":
             return self._handle_back()
-        if key == "KEY1" and self._mode == "dir":
-            self._on_select(self._cwd)
-            return None
+        if key in ("KEY1", "LONG_OK"):
+            return "ACTION"
         return None
 
     def _handle_ok(self) -> str | None:
@@ -164,8 +169,6 @@ class FileBrowserScreen:
             )
 
         hints = [("▲▼", "Scroll"), ("OK", "Open"), ("BACK", "Back")]
-        if self._mode == "dir":
-            hints.insert(2, ("KEY1", "Select here"))
         render_key_hints(draw, img, hints=hints)
 
     def _render_breadcrumb(self, draw: "ScaledDraw", font, w: int, y_top: int, crumb_h: int) -> None:
