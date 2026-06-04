@@ -1,9 +1,5 @@
-"""BoardProfile for M5Stack CardputerZero / Cardputer-Adv.
-
-Pin values extracted from real HAL class constants in:
-  flint/hal/real/rf.py, nfc.py, lora.py
-"""
-from flint.hal.boards.profile import BoardProfile, RfPins, NfcPins, LoraPins
+"""BoardProfile for M5Stack CardputerZero / Cardputer-Adv."""
+from flint.hal.boards.profile import BoardProfile, IrPins, GpsPins, RfPins, NfcPins, LoraPins
 from flint.hal.capabilities import DeviceCapabilities
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 
@@ -12,6 +8,11 @@ CARDPUTER_PROFILE = BoardProfile(
         has_keyboard=True,
         display_width=DISPLAY_WIDTH,
         display_height=DISPLAY_HEIGHT,
+    ),
+    ir_pins=None,      # onboard IR GPIO not yet confirmed from schematics
+    gps_pins=GpsPins(
+        uart_port="/dev/ttyS1",
+        uart_baud=115200,
     ),
     rf_pins=RfPins(
         spi_bus=1,
@@ -33,8 +34,6 @@ CARDPUTER_PROFILE = BoardProfile(
         rst_pin=3,    # G3
         irq_pin=4,    # G4 — DIO1
         busy_pin=6,   # G6
-        i2c_bus=1,    # G8/G9
-        gps_port="/dev/ttyS1",
-        gps_baud=115200,
+        i2c_bus=1,    # G8/G9 — PI4IOE antenna switch
     ),
 )

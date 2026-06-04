@@ -9,6 +9,20 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
+class IrPins:
+    """GPIO pinmap for IR transmitter/receiver."""
+    tx_gpio: int
+    rx_gpio: int | None = None
+
+
+@dataclass(frozen=True)
+class GpsPins:
+    """UART pinmap for GPS module."""
+    uart_port: str
+    uart_baud: int = 9600
+
+
+@dataclass(frozen=True)
 class RfPins:
     """SPI pinmap for CC1101 RF module."""
     spi_bus: int
@@ -29,31 +43,31 @@ class NfcPins:
 
 @dataclass(frozen=True)
 class LoraPins:
-    """SPI pinmap for SX1262 LoRa module + GPS UART."""
+    """SPI pinmap for SX1262 LoRa module + PI4IOE antenna switch."""
     spi_bus:  int
     spi_dev:  int
     nss_pin:  int
     rst_pin:  int
     irq_pin:  int
     busy_pin: int
-    i2c_bus:  int
-    gps_port: str
-    gps_baud: int
+    i2c_bus:  int    # PI4IOE I/O expander controlling SX1262 antenna switch
 
 
 @dataclass(frozen=True)
 class BoardProfile:
     """Static description of a hardware board: capabilities and pinmaps.
 
-    rf_pins / nfc_pins / lora_pins are None for boards where the pinmap
-    is not yet known. Attempting real_*_hal() on those boards raises
-    NotImplementedError with an explicit message.
+    *_pins fields are None for boards where the pinmap is not yet known or
+    where the hardware is not present. Attempting real_*_hal() on those
+    boards raises NotImplementedError with an explicit message.
     """
     from flint.hal.capabilities import DeviceCapabilities  # local to avoid circular
 
     capabilities: "DeviceCapabilities"
-    rf_pins:   "RfPins | None"
-    nfc_pins:  "NfcPins | None"
+    ir_pins:   "IrPins   | None"
+    gps_pins:  "GpsPins  | None"
+    rf_pins:   "RfPins   | None"
+    nfc_pins:  "NfcPins  | None"
     lora_pins: "LoraPins | None"
 
     def real_rf_hal(self):
@@ -75,11 +89,11 @@ class BoardProfile:
         from flint.hal.real.nfc import RealNfcHAL
         return RealNfcHAL(pins=self.nfc_pins)
 
-    def real_lora_hal(self):
+    def real_lora_hal(self, gps_pins: "GpsPins | None" = None):
         if self.lora_pins is None:
             raise NotImplementedError(
                 "LoRa pinmap TBD for this board — provide SPI bus/dev, GPIO numbers "
-                "for SX1262 NSS/RST/IRQ/BUSY and GPS UART port before enabling real LoRa hardware."
+                "for SX1262 NSS/RST/IRQ/BUSY before enabling real LoRa hardware."
             )
         from flint.hal.real.lora import RealLoraHAL
-        return RealLoraHAL(pins=self.lora_pins)
+        return RealLoraHAL(pins=self.lora_pins, gps_pins=gps_pins)

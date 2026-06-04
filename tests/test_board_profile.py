@@ -10,7 +10,7 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 import pytest
 
 from flint.hal.boards import select_board
-from flint.hal.boards.profile import BoardProfile, RfPins, NfcPins, LoraPins
+from flint.hal.boards.profile import BoardProfile, IrPins, GpsPins, RfPins, NfcPins, LoraPins
 
 
 def test_select_board_cardputer_returns_profile():
@@ -112,3 +112,60 @@ def test_profile_capabilities_is_frozen():
     profile = select_board("cardputer")
     with pytest.raises((AttributeError, TypeError)):
         profile.capabilities.has_keyboard = False  # type: ignore[misc]
+
+
+def test_ir_pins_dataclass():
+    pins = IrPins(tx_gpio=12)
+    assert pins.tx_gpio == 12
+    assert pins.rx_gpio is None  # optional, defaults to None
+
+
+def test_ir_pins_with_rx():
+    pins = IrPins(tx_gpio=12, rx_gpio=13)
+    assert pins.rx_gpio == 13
+
+
+def test_gps_pins_dataclass():
+    pins = GpsPins(uart_port="/dev/ttyS1")
+    assert pins.uart_port == "/dev/ttyS1"
+    assert pins.uart_baud == 9600  # default
+
+
+def test_gps_pins_custom_baud():
+    pins = GpsPins(uart_port="/dev/ttyS1", uart_baud=115200)
+    assert pins.uart_baud == 115200
+
+
+def test_lora_pins_has_no_gps_fields():
+    import dataclasses
+    field_names = {f.name for f in dataclasses.fields(LoraPins)}
+    assert "gps_port" not in field_names
+    assert "gps_baud" not in field_names
+
+
+def test_cardputer_ir_pins_is_none():
+    profile = select_board("cardputer")
+    assert profile.ir_pins is None  # onboard IR GPIO not yet confirmed
+
+
+def test_cardputer_gps_pins():
+    profile = select_board("cardputer")
+    assert isinstance(profile.gps_pins, GpsPins)
+    assert profile.gps_pins.uart_port == "/dev/ttyS1"
+    assert profile.gps_pins.uart_baud == 115200
+
+
+def test_rpi3b_ir_pins_is_none():
+    profile = select_board("rpi3b")
+    assert profile.ir_pins is None
+
+
+def test_rpi3b_gps_pins_is_none():
+    profile = select_board("rpi3b")
+    assert profile.gps_pins is None
+
+
+def test_cardputer_lora_pins_has_no_gps():
+    profile = select_board("cardputer")
+    assert not hasattr(profile.lora_pins, "gps_port")
+    assert not hasattr(profile.lora_pins, "gps_baud")
