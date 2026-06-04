@@ -152,7 +152,7 @@ class HwSettingsBase:
                 self._pin_values[f.name] = "0"
         elif key == "LEFT":
             try:
-                self._pin_values[f.name] = str(int(current) - 1)
+                self._pin_values[f.name] = str(max(0, int(current) - 1))
             except ValueError:
                 self._pin_values[f.name] = "0"
         return None
@@ -250,6 +250,6 @@ class HwSettingsBase:
 
         render_key_hints(
             draw, img,
-            hints=[("OK", "Save"), ("▲▼", "Focus"), ("◄►", "Change"), ("BACK", "Cancel")],
+            hints=[("OK", "Save"), ("▲▼", "Focus"), ("◄ ►", "Change"), ("BACK", "Cancel")],
             has_keyboard=self._has_keyboard,
         )
