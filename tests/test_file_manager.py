@@ -380,3 +380,112 @@ def test_details_md5_eventually_populated(tmp_path):
 def test_details_render_does_not_raise(tmp_path):
     t, ctx, _ = _enter_details(tmp_path)
     _render(t, ctx)
+
+
+def _enter_editor(tmp_path, content="line one\nline two\nline three"):
+    from tools.system.file_manager import FileManagerTool, _State
+    f = tmp_path / "edit_me.txt"
+    f.write_text(content)
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")   # focus edit_me.txt
+    t.on_key(ctx, "KEY1")   # action menu
+    t.on_key(ctx, "OK")     # Open/Edit (index 0)
+    return t, ctx, tmp_path, f
+
+
+def test_editor_enters_editor_state(tmp_path):
+    import time
+    from tools.system.file_manager import _State
+    t, ctx, _, _ = _enter_editor(tmp_path)
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not t._lines_ready:
+        time.sleep(0.05)
+    assert t._state == _State.EDITOR
+    assert t._lines_ready
+
+
+def test_editor_loads_lines(tmp_path):
+    import time
+    t, ctx, _, _ = _enter_editor(tmp_path, "alpha\nbeta\ngamma")
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not t._lines_ready:
+        time.sleep(0.05)
+    assert t._lines == ["alpha", "beta", "gamma"]
+
+
+def test_editor_binary_file_shows_error(tmp_path):
+    from tools.system.file_manager import FileManagerTool, _State
+    import time
+    f = tmp_path / "bin.dat"
+    f.write_bytes(b"hello\x00world")
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "KEY1")
+    t.on_key(ctx, "OK")
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not t._lines_ready:
+        time.sleep(0.05)
+    assert t._editor_error is not None
+    assert "binary" in t._editor_error.lower()
+
+
+def test_editor_truncates_at_500_lines(tmp_path):
+    import time
+    content = "\n".join(f"line {i}" for i in range(600))
+    t, ctx, _, _ = _enter_editor(tmp_path, content)
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not t._lines_ready:
+        time.sleep(0.05)
+    assert len(t._lines) == 500
+    assert t._editor_truncated
+
+
+def test_editor_key1_saves(tmp_path):
+    import time
+    t, ctx, _, f = _enter_editor(tmp_path, "original")
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not t._lines_ready:
+        time.sleep(0.05)
+    t._lines[0] = "changed"
+    t._editor_dirty = True
+    t.on_key(ctx, "KEY1")
+    assert f.read_text() == "changed"
+    from tools.system.file_manager import _State
+    assert t._state == _State.BROWSE
+
+
+def test_editor_back_with_dirty_shows_modal(tmp_path):
+    import time
+    t, ctx, _, _ = _enter_editor(tmp_path)
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not t._lines_ready:
+        time.sleep(0.05)
+    t._editor_dirty = True
+    t.on_key(ctx, "BACK")
+    assert t._modal is not None and t._modal.active
+
+
+def test_editor_back_clean_returns_to_browse(tmp_path):
+    import time
+    from tools.system.file_manager import _State
+    t, ctx, _, _ = _enter_editor(tmp_path)
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not t._lines_ready:
+        time.sleep(0.05)
+    t.on_key(ctx, "BACK")
+    assert t._state == _State.BROWSE
+
+
+def test_editor_render_does_not_raise(tmp_path):
+    import time
+    t, ctx, _, _ = _enter_editor(tmp_path)
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not t._lines_ready:
+        time.sleep(0.05)
+    _render(t, ctx)

@@ -62,6 +62,14 @@ class FileManagerTool:
         self._details_ctime: str = ""
         self._details_md5: str | None = None
         self._details_ready: bool = False
+        self._editor_path: Path | None = None
+        self._lines: list[str] = []
+        self._lines_ready: bool = False
+        self._editor_dirty: bool = False
+        self._editor_error: str | None = None
+        self._editor_truncated: bool = False
+        self._editor_focus: FocusRing = FocusRing(1)
+        self._line_editor: StringEditor | None = None
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
@@ -89,6 +97,8 @@ class FileManagerTool:
             return self._on_key_move(ctx, key)
         if self._state == _State.DETAILS:
             return self._on_key_details(ctx, key)
+        if self._state == _State.EDITOR:
+            return self._on_key_editor(ctx, key)
         return None
 
     def _on_key_browse(self, ctx: FlintContext, key: str) -> str | None:
@@ -159,8 +169,8 @@ class FileManagerTool:
                 cancel="NO",
                 on_result=self._on_delete_result,
             )
-        elif action == "Open/Edit":
-            self._state = _State.EDITOR
+        elif action == "Open/Edit" and entry and not entry.is_dir:
+            self._enter_editor_state(entry.path)
 
     def _on_delete_result(self, confirmed: bool) -> None:
         self._modal = None
@@ -184,6 +194,141 @@ class FileManagerTool:
         if self._browser:
             self._browser._load_entries()
         self._state = _State.BROWSE
+
+    def _enter_editor_state(self, path: Path) -> None:
+        self._editor_path = path
+        self._lines = []
+        self._lines_ready = False
+        self._editor_dirty = False
+        self._editor_error = None
+        self._editor_truncated = False
+        self._line_editor = None
+        self._state = _State.EDITOR
+        threading.Thread(target=self._load_file, args=(path,), daemon=True).start()
+
+    def _load_file(self, path: Path) -> None:
+        try:
+            raw = path.read_bytes()
+            if b"\x00" in raw[:512]:
+                self._editor_error = "Binary file — cannot edit"
+                self._lines_ready = True
+                return
+            text = raw.decode("utf-8", errors="replace")
+            lines = text.splitlines()
+            if len(lines) > 500:
+                lines = lines[:500]
+                self._editor_truncated = True
+            self._lines = lines
+        except OSError as exc:
+            self._editor_error = str(exc)
+        self._editor_focus = FocusRing(max(1, len(self._lines)))
+        self._lines_ready = True
+
+    def _on_key_editor(self, ctx: FlintContext, key: str) -> str | None:
+        if self._line_editor is not None:
+            result = self._line_editor.on_key(key)
+            if result is True:   # OK — commit
+                idx = self._editor_focus.index
+                self._lines[idx] = self._line_editor.value
+                self._editor_dirty = True
+                self._line_editor = None
+            elif result is False:  # BACK — cancel
+                self._line_editor = None
+            return None
+
+        if key == "BACK":
+            if self._editor_dirty:
+                self._modal = Modal(
+                    "UNSAVED",
+                    "Discard changes?",
+                    confirm="YES",
+                    cancel="NO",
+                    on_result=self._on_discard_result,
+                )
+            else:
+                self._state = _State.BROWSE
+            return None
+        if key == "KEY1":
+            self._save_editor()
+            return None
+        if key == "UP":
+            self._editor_focus.move_prev()
+            return None
+        if key == "DOWN":
+            self._editor_focus.move_next()
+            return None
+        if key == "OK" and self._lines:
+            idx = self._editor_focus.index
+            self._line_editor = StringEditor(self._lines[idx])
+            return None
+        return None
+
+    def _save_editor(self) -> None:
+        if self._editor_path is None:
+            return
+        try:
+            self._editor_path.write_text("\n".join(self._lines))
+            self._editor_dirty = False
+        except OSError as exc:
+            self._error = str(exc)
+        self._state = _State.BROWSE
+        if self._browser:
+            self._browser._load_entries()
+
+    def _on_discard_result(self, confirmed: bool) -> None:
+        self._modal = None
+        if confirmed:
+            self._editor_dirty = False
+            self._state = _State.BROWSE
+
+    def _render_editor(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
+        from flint.display.config import _default_font as _dfont
+        from flint.display.theme import TEXT_SIZE, CYAN_500, TEXT_MUTED, BG_SECONDARY
+        from flint.ui.key_hints import HINT_H as _HINT_H
+        from flint.ui.primitives import draw_tool_header, HEADER_H
+
+        w, h = img.width, img.height
+        title = (self._editor_path.name if self._editor_path else "EDITOR")
+        if self._editor_dirty:
+            title += "  [modified]"
+        if self._editor_truncated:
+            title += "  [truncated]"
+        draw_tool_header(draw, img, title)
+
+        font = _dfont(TEXT_SIZE["xs"])
+        top = HEADER_H + 2
+        row_h = TEXT_SIZE["xs"] + 3
+        visible = max(1, (h - top - _HINT_H - 2) // row_h)
+
+        if self._editor_error:
+            from flint.ui.primitives import draw_alert
+            draw_alert(img, (0, top, w, top + 16), self._editor_error, variant="error")
+        elif not self._lines_ready:
+            draw.text((4, top + 4), "Loading…", fill=TEXT_MUTED, font=font)
+        else:
+            scroll = max(0, self._editor_focus.index - visible + 1)
+            for i in range(visible):
+                abs_i = scroll + i
+                if abs_i >= len(self._lines):
+                    break
+                focused = self._editor_focus.is_focused(abs_i)
+                y = top + i * row_h
+                if focused:
+                    draw.rectangle([0, y - 1, w, y + row_h - 1], fill=BG_SECONDARY)
+                num = f"{abs_i + 1:3d} "
+                line_text = (
+                    self._line_editor.display
+                    if (focused and self._line_editor)
+                    else self._lines[abs_i]
+                )
+                draw.text((2, y), num, fill=TEXT_MUTED, font=font)
+                fg = getattr(theme, "fg", TEXT_MUTED)
+                draw.text((26, y), line_text, fill=CYAN_500 if focused else fg, font=font)
+
+        if self._line_editor:
+            render_key_hints(draw, img, hints=[("◄►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("BACK", "Cancel")])
+        else:
+            render_key_hints(draw, img, hints=[("▲▼", "Line"), ("OK", "Edit"), ("KEY1", "Save"), ("BACK", "Cancel")])
 
     def _enter_details(self, path: Path) -> None:
         self._details_path = path
@@ -379,6 +524,8 @@ class FileManagerTool:
             render_key_hints(draw, img, hints=[("▲▼", "Scroll"), ("OK", "Enter"), ("KEY1", "Move here"), ("BACK", "Cancel")])
         elif self._state == _State.DETAILS:
             self._render_details(draw, img, t)
+        elif self._state == _State.EDITOR:
+            self._render_editor(draw, img, t)
 
         if self._modal and self._modal.active:
             self._modal.render(draw, img)
