@@ -16,6 +16,7 @@ from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.screens.file_browser_screen import FileBrowserScreen
+from flint.ui.widgets.string_editor import StringEditor
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -45,6 +46,9 @@ class FileManagerTool:
         self._ctx: FlintContext | None = None
         self._action_items: list[str] = []
         self._action_focus: FocusRing = FocusRing(1)
+        self._rename_editor: StringEditor | None = None
+        self._rename_target: Path | None = None
+        self._error: str | None = None
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
@@ -63,9 +67,14 @@ class FileManagerTool:
             return self._on_key_browse(ctx, key)
         if self._state == _State.ACTION_MENU:
             return self._on_key_action_menu(ctx, key)
+        if self._state == _State.RENAME:
+            return self._on_key_rename(ctx, key)
         return None
 
     def _on_key_browse(self, ctx: FlintContext, key: str) -> str | None:
+        if self._error:
+            self._error = None
+            return None
         assert self._browser is not None
         if key == "BACK":
             result = self._browser.on_key("BACK")
@@ -105,16 +114,47 @@ class FileManagerTool:
         return None
 
     def _dispatch_action(self, ctx: FlintContext, action: str) -> None:
-        if action == "Rename":
+        entry = self._browser.focused_entry if self._browser else None
+        if action == "Rename" and entry:
+            self._rename_target = entry.path
+            self._rename_editor = StringEditor(entry.name)
             self._state = _State.RENAME
         elif action == "Move":
             self._state = _State.MOVE
         elif action == "Details":
             self._state = _State.DETAILS
         elif action == "Delete":
-            self._state = _State.BROWSE  # placeholder — Task 7 fills this
+            self._state = _State.BROWSE  # placeholder — Task 7
         elif action == "Open/Edit":
             self._state = _State.EDITOR
+
+    def _on_key_rename(self, ctx: FlintContext, key: str) -> str | None:
+        assert self._rename_editor is not None
+        if key == "BACK":
+            self._rename_editor = None
+            self._rename_target = None
+            self._state = _State.BROWSE
+            return None
+        if key == "OK":
+            new_name = self._rename_editor.value.strip()
+            if not new_name:
+                self._error = "Name cannot be empty"
+                return None
+            assert self._rename_target is not None
+            new_path = self._rename_target.parent / new_name
+            try:
+                self._rename_target.rename(new_path)
+            except OSError as exc:
+                self._error = str(exc)
+                return None
+            self._rename_editor = None
+            self._rename_target = None
+            self._state = _State.BROWSE
+            if self._browser:
+                self._browser._load_entries()
+            return None
+        self._rename_editor.on_key(key)
+        return None
 
     def _render_action_menu(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
         w, h = img.width, img.height
@@ -146,6 +186,24 @@ class FileManagerTool:
 
         render_key_hints(draw, img, hints=[("▲▼", "Select"), ("OK", "Confirm"), ("BACK", "Cancel")])
 
+    def _render_rename(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
+        assert self._rename_editor is not None
+        w, h = img.width, img.height
+        pad_x, pad_y = 30, 45
+        box_x0, box_y0 = pad_x, pad_y
+        box_x1, box_y1 = w - pad_x, h - pad_y
+
+        draw.rectangle([0, 0, w, h], fill=VOID)
+        draw.rectangle([box_x0, box_y0, box_x1, box_y1], fill=BG_ELEVATED)
+        draw.rectangle([box_x0, box_y0, box_x1, box_y1], outline=STONE_700, width=1)
+
+        font = _default_font(TEXT_SIZE["sm"])
+        draw.text((box_x0 + 8, box_y0 + 4), "RENAME", fill=CYAN_500, font=font)
+        draw.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=STONE_700, width=1)
+        draw.text((box_x0 + 8, box_y0 + 22), self._rename_editor.display, fill=TEXT_PRIMARY, font=font)
+
+        render_key_hints(draw, img, hints=[("◄►", "Cursor"), ("▲▼", "Char"), ("OK", "Save"), ("BACK", "Cancel")])
+
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme = None) -> None:
         from flint.ui.theme import Theme as _Theme
         t = theme or _Theme()
@@ -156,3 +214,7 @@ class FileManagerTool:
             assert self._browser is not None
             self._browser.render(draw, img, t)
             self._render_action_menu(draw, img, t)
+        elif self._state == _State.RENAME:
+            assert self._browser is not None
+            self._browser.render(draw, img, t)
+            self._render_rename(draw, img, t)

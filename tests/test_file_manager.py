@@ -136,3 +136,68 @@ def test_render_action_menu_does_not_raise(tmp_path):
     t.init(ctx)
     t.on_key(ctx, "KEY1")
     _render(t, ctx)  # must not raise
+
+
+def _enter_rename(tmp_path, filename="hello.txt"):
+    from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / filename).write_text("content")
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")   # focus file
+    t.on_key(ctx, "KEY1")   # action menu
+    # select Rename (index 1 — Open/Edit is 0)
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "OK")
+    assert t._state == _State.RENAME
+    return t, ctx, tmp_path
+
+
+def test_rename_enters_rename_state(tmp_path):
+    _enter_rename(tmp_path)
+
+
+def test_rename_ok_renames_file(tmp_path):
+    from tools.system.file_manager import _State
+    t, ctx, root = _enter_rename(tmp_path)
+    # editor pre-filled with "hello.txt"; commit as-is
+    result = t.on_key(ctx, "OK")
+    assert t._state == _State.BROWSE
+
+
+def test_rename_actually_renames_on_disk(tmp_path):
+    from tools.system.file_manager import _State
+    t, ctx, root = _enter_rename(tmp_path, "old.txt")
+    # clear the editor and type new name
+    editor = t._rename_editor
+    for _ in range(len("old.txt")):
+        editor.on_key("BACKSPACE")
+    for ch in "new.txt":
+        editor.on_key(ch)
+    t.on_key(ctx, "OK")
+    assert (root / "new.txt").exists()
+    assert not (root / "old.txt").exists()
+
+
+def test_rename_back_cancels(tmp_path):
+    from tools.system.file_manager import _State
+    t, ctx, root = _enter_rename(tmp_path)
+    t.on_key(ctx, "BACK")
+    assert t._state == _State.BROWSE
+    assert (root / "hello.txt").exists()
+
+
+def test_rename_empty_name_shows_error(tmp_path):
+    t, ctx, root = _enter_rename(tmp_path)
+    editor = t._rename_editor
+    for _ in range(len("hello.txt")):
+        editor.on_key("BACKSPACE")
+    t.on_key(ctx, "OK")
+    assert t._error is not None
+    assert "empty" in t._error.lower()
+
+
+def test_rename_render_does_not_raise(tmp_path):
+    t, ctx, _ = _enter_rename(tmp_path)
+    _render(t, ctx)
