@@ -299,7 +299,7 @@ def test_move_key1_moves_file(tmp_path):
     # Simulate selecting dest by directly setting it:
     t._move_browser._cwd = dest
     t._move_browser._load_entries()
-    t.on_key(ctx, "KEY1")   # "Move here"
+    t.on_key(ctx, "KEY2")   # "Move here"
     assert (dest / "hello.txt").exists()
     assert not (tmp_path / "src" / "hello.txt").exists()
     assert t._state == _State.BROWSE
