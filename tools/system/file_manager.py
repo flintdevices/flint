@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import hashlib
+import threading
+import time
 from enum import Enum, auto
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -53,6 +56,12 @@ class FileManagerTool:
         self._delete_target: Path | None = None
         self._move_browser: FileBrowserScreen | None = None
         self._move_target: Path | None = None
+        self._details_path: Path | None = None
+        self._details_size: str = ""
+        self._details_mtime: str = ""
+        self._details_ctime: str = ""
+        self._details_md5: str | None = None
+        self._details_ready: bool = False
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
@@ -78,6 +87,8 @@ class FileManagerTool:
             return self._on_key_rename(ctx, key)
         if self._state == _State.MOVE:
             return self._on_key_move(ctx, key)
+        if self._state == _State.DETAILS:
+            return self._on_key_details(ctx, key)
         return None
 
     def _on_key_browse(self, ctx: FlintContext, key: str) -> str | None:
@@ -136,8 +147,8 @@ class FileManagerTool:
                 mode="dir",
             )
             self._state = _State.MOVE
-        elif action == "Details":
-            self._state = _State.DETAILS
+        elif action == "Details" and entry:
+            self._enter_details(entry.path)
         elif action == "Delete" and entry:
             self._delete_target = entry.path
             label = entry.name + ("/" if entry.is_dir else "")
@@ -173,6 +184,75 @@ class FileManagerTool:
         if self._browser:
             self._browser._load_entries()
         self._state = _State.BROWSE
+
+    def _enter_details(self, path: Path) -> None:
+        self._details_path = path
+        self._details_md5 = None
+        self._details_ready = False
+        try:
+            stat = path.stat()
+            size = stat.st_size
+            if size < 1024:
+                self._details_size = f"{size} B"
+            elif size < 1024 * 1024:
+                self._details_size = f"{size / 1024:.1f} KB"
+            else:
+                self._details_size = f"{size / (1024*1024):.1f} MB"
+            self._details_mtime = time.strftime("%b %d %H:%M", time.localtime(stat.st_mtime))
+            self._details_ctime = time.strftime("%b %d %H:%M", time.localtime(stat.st_ctime))
+        except OSError:
+            self._details_size = "?"
+            self._details_mtime = "?"
+            self._details_ctime = "?"
+        self._state = _State.DETAILS
+        if path.is_file():
+            threading.Thread(target=self._compute_md5, args=(path,), daemon=True).start()
+        else:
+            self._details_md5 = "N/A"
+            self._details_ready = True
+
+    def _compute_md5(self, path: Path) -> None:
+        try:
+            h = hashlib.md5()
+            with path.open("rb") as f:
+                for chunk in iter(lambda: f.read(65536), b""):
+                    h.update(chunk)
+            self._details_md5 = h.hexdigest()
+        except OSError:
+            self._details_md5 = "error"
+        self._details_ready = True
+
+    def _on_key_details(self, ctx: FlintContext, key: str) -> str | None:
+        if key == "BACK":
+            self._state = _State.BROWSE
+        return None
+
+    def _render_details(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
+        from flint.display.config import _default_font as _dfont
+        from flint.display.theme import TEXT_SIZE, CYAN_500
+        from flint.ui.key_hints import HINT_H as _HINT_H
+        from flint.ui.primitives import draw_tool_header, HEADER_H
+        from flint.ui.widgets.stat_card import StatCard
+        from flint.ui.widgets.stats_grid import StatsGrid
+
+        draw_tool_header(draw, img, "DETAILS")
+        w, h = img.width, img.height
+        font = _dfont(TEXT_SIZE["sm"])
+        name = self._details_path.name if self._details_path else ""
+        draw.text((4, HEADER_H + 3), name, fill=CYAN_500, font=font)
+
+        md5_display = (self._details_md5[:8] + "…") if self._details_md5 else "Computing…"
+
+        grid = StatsGrid(cards=[
+            StatCard("SIZE",     self._details_size),
+            StatCard("MODIFIED", self._details_mtime),
+            StatCard("MD5",      md5_display),
+            StatCard("CREATED",  self._details_ctime),
+        ])
+        top = HEADER_H + TEXT_SIZE["sm"] + 8
+        grid.render(draw, img, rect=(4, top, w - 8, h - top - _HINT_H - 4))
+
+        render_key_hints(draw, img, hints=[("BACK", "Back")])
 
     def _on_key_move(self, ctx: FlintContext, key: str) -> str | None:
         assert self._move_browser is not None
@@ -297,6 +377,8 @@ class FileManagerTool:
             assert self._move_browser is not None
             self._move_browser.render(draw, img, t)
             render_key_hints(draw, img, hints=[("▲▼", "Scroll"), ("OK", "Enter"), ("KEY1", "Move here"), ("BACK", "Cancel")])
+        elif self._state == _State.DETAILS:
+            self._render_details(draw, img, t)
 
         if self._modal and self._modal.active:
             self._modal.render(draw, img)

@@ -335,3 +335,48 @@ def test_move_render_does_not_raise(tmp_path):
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "OK")
     _render(t, ctx)
+
+
+def _enter_details(tmp_path):
+    from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "hello.txt").write_text("content")
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "KEY1")
+    # Details is index 3 for files
+    for _ in range(3):
+        t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "OK")
+    assert t._state == _State.DETAILS
+    return t, ctx, tmp_path
+
+
+def test_details_enters_details_state(tmp_path):
+    _enter_details(tmp_path)
+
+
+def test_details_back_returns_to_browse(tmp_path):
+    from tools.system.file_manager import _State
+    t, ctx, _ = _enter_details(tmp_path)
+    t.on_key(ctx, "BACK")
+    assert t._state == _State.BROWSE
+
+
+def test_details_md5_eventually_populated(tmp_path):
+    import time
+    t, ctx, root = _enter_details(tmp_path)
+    # Wait for background thread (up to 2 seconds)
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not t._details_ready:
+        time.sleep(0.05)
+    assert t._details_ready
+    assert t._details_md5 is not None
+    assert len(t._details_md5) == 32  # MD5 hex digest
+
+
+def test_details_render_does_not_raise(tmp_path):
+    t, ctx, _ = _enter_details(tmp_path)
+    _render(t, ctx)
