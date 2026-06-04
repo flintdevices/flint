@@ -22,11 +22,6 @@ class AppShell:
         self._status_bar = StatusBar()
 
     def on_key(self, key: str) -> str | None:
-        if key == "BACK" and self._stack.depth() > 1:
-            screen = self._stack.pop()
-            if screen is not None and hasattr(screen, "destroy"):
-                screen.destroy()
-            return None
         top = self._stack.top()
         if top is not None:
             result = top.on_key(key)

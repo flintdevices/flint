@@ -11,16 +11,20 @@ from flint.ui.theme import Theme
 
 
 class FakeScreen:
-    def __init__(self, name="fake"):
+    def __init__(self, name="fake", propagate_back=False):
         self.module_name = name
         self.keys_received = []
         self.destroyed = False
+        self.propagate_back = propagate_back
 
     def render(self, draw, img, theme):
         pass
 
     def on_key(self, key):
         self.keys_received.append(key)
+        if key == "BACK" and self.propagate_back:
+            return "BACK"
+        return None
 
     def destroy(self):
         self.destroyed = True
@@ -47,17 +51,17 @@ def test_render_returns_320x170_image(ctx, theme):
 
 def test_back_at_depth_1_does_not_pop(ctx, theme):
     stack = NavStack()
-    screen = FakeScreen()
+    screen = FakeScreen(propagate_back=True)
     stack.push(screen)
     shell = AppShell(stack, theme, ctx)
     shell.on_key("BACK")
     assert stack.depth() == 1
 
 
-def test_back_at_depth_2_pops(ctx, theme):
+def test_back_at_depth_2_pops_when_screen_propagates(ctx, theme):
     stack = NavStack()
     stack.push(FakeScreen("home"))
-    top = FakeScreen("second")
+    top = FakeScreen("second", propagate_back=True)
     stack.push(top)
     shell = AppShell(stack, theme, ctx)
     shell.on_key("BACK")
@@ -65,10 +69,21 @@ def test_back_at_depth_2_pops(ctx, theme):
     assert stack.top().module_name == "home"
 
 
+def test_back_absorbed_by_screen_does_not_pop(ctx, theme):
+    """A tool that handles BACK internally (e.g. cancel rename) must not pop the stack."""
+    stack = NavStack()
+    stack.push(FakeScreen("home"))
+    top = FakeScreen("second", propagate_back=False)
+    stack.push(top)
+    shell = AppShell(stack, theme, ctx)
+    shell.on_key("BACK")
+    assert stack.depth() == 2
+
+
 def test_back_calls_destroy_if_available(ctx, theme):
     stack = NavStack()
     stack.push(FakeScreen("home"))
-    top = FakeScreen("second")
+    top = FakeScreen("second", propagate_back=True)
     stack.push(top)
     shell = AppShell(stack, theme, ctx)
     shell.on_key("BACK")
