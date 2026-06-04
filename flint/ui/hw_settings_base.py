@@ -6,9 +6,10 @@ from typing import Any
 from PIL import Image
 
 from flint.core.hw_config import HwConfigStore, HwSlotConfig
-from flint.display.config import ScaledDraw
-from flint.display.theme import CYAN_500, SUCCESS, TEXT_MUTED, TEXT_PRIMARY, load_font
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import CYAN_500, SUCCESS, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE
 from flint.ui.key_hints import render_key_hints
+from flint.ui.theme import Theme as _Theme
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.widgets.select_field import SelectField
 
@@ -184,7 +185,6 @@ class HwSettingsBase:
         self._slot = HwSlotConfig(source=source_key, pins=pins)
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:
-        from flint.ui.theme import Theme as _Theme
         t = theme or _Theme()
         w, h = img.width, img.height
 
@@ -198,8 +198,8 @@ class HwSettingsBase:
         badge_w = len(badge_label) * 6 + 8
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), badge_label, variant=badge_variant)
 
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+        font_sm = _default_font(TEXT_SIZE["sm"])
+        font_xs = _default_font(TEXT_SIZE["xs"])
         content_h = h - HEADER_H - _HINT_H
         visible_rows = content_h // _ROW_H
 
