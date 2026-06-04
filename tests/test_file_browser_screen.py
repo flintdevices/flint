@@ -214,8 +214,10 @@ def test_js_runner_init_creates_internal_file_browser():
     tool = JsRunnerTool()
     tool.init(ctx)
     assert stack.depth() == 0, "init() must not push onto the nav stack"
-    assert tool._browser is not None
-    assert isinstance(tool._browser, FileBrowserScreen)
+    # js_runner uses lazy browser init — browser is created on first key/render
+    browser = tool._get_browser() if hasattr(tool, "_get_browser") else tool._browser
+    assert browser is not None
+    assert isinstance(browser, FileBrowserScreen)
     tool.deinit(ctx)
 
 
