@@ -50,22 +50,44 @@ def build_real_subhals(profile) -> dict:
     from flint.hal.real.rf      import RealRfHAL
     from flint.hal.real.nfc     import RealNfcHAL
     from flint.hal.real.lora    import RealLoraHAL
+    from flint.hal.mock.bt      import MockBtHAL
+    from flint.hal.mock.ir      import MockIrHAL
+    from flint.hal.mock.storage import MockStorageHAL
+    from flint.hal.mock.nrf24   import MockNrf24HAL
 
-    # PENDING hardware: no real implementation yet for these sub-HALs
-    from flint.hal.mock.bt      import MockBtHAL       # noqa: F401 — BT real HAL TBD
-    from flint.hal.mock.ir      import MockIrHAL       # noqa: F401 — IR real HAL TBD
-    from flint.hal.mock.storage import MockStorageHAL  # noqa: F401 — Storage real HAL TBD
-    from flint.hal.mock.nrf24   import MockNrf24HAL    # noqa: F401 — nRF24 real HAL TBD (requires RPi.GPIO + nrf24 lib)
+    from flint.core.hw_config import HwConfigStore
+    from flint.hal.boards.profile import GpsPins as _GpsPins
 
-    sys_hal  = RealSysHAL()
+    hw_cfg = HwConfigStore.load()
+
+    sys_hal = RealSysHAL()
+
+    # IR: select sub-HAL based on hw_config
+    ir_slot = hw_cfg.ir
+    if ir_slot.source == "onboard" and profile.ir_pins is not None:
+        ir_hal = MockIrHAL()   # PENDING: real IR HAL — swap when implemented
+    elif ir_slot.source == "external" and ir_slot.pins:
+        ir_hal = MockIrHAL()   # PENDING: real IR HAL with external pins
+    else:
+        ir_hal = MockIrHAL()   # not configured
+
+    # GPS pins: prefer hw_config external override, else use board onboard
+    gps_slot = hw_cfg.gps
+    if gps_slot.source == "external" and gps_slot.pins:
+        resolved_gps_pins = _GpsPins(**gps_slot.pins)
+    elif gps_slot.source == "onboard" and profile.gps_pins is not None:
+        resolved_gps_pins = profile.gps_pins
+    else:
+        resolved_gps_pins = profile.gps_pins  # None or board default
+
     rf_hal   = RealRfHAL(exec_fn=sys_hal.exec, pins=profile.rf_pins)
     nfc_hal  = RealNfcHAL(pins=profile.nfc_pins)
-    lora_hal = RealLoraHAL(pins=profile.lora_pins, gps_pins=profile.gps_pins)
+    lora_hal = RealLoraHAL(pins=profile.lora_pins, gps_pins=resolved_gps_pins)
 
     return dict(
         wifi    = RealWifiHAL(exec_fn=sys_hal.exec),
         bt      = MockBtHAL(),       # PENDING: no real BT implementation
-        ir      = MockIrHAL(),       # PENDING: no real IR implementation
+        ir      = ir_hal,
         storage = MockStorageHAL(),  # PENDING: no real storage implementation
         sys     = sys_hal,
         hid     = RealHidHAL(),
