@@ -54,15 +54,15 @@ def test_deinit_idempotent(tool, ctx):
 
 def test_active_is_warn_after_init(tool, ctx):
     tool.init(ctx)
-    assert tool._active == "WARN"
+    assert tool.current_view == "WARN"
     tool.deinit(ctx)
 
 
 def test_ok_on_warn_transitions_to_config(tool, ctx):
     tool.init(ctx)
-    assert tool._active == "WARN"
+    assert tool.current_view == "WARN"
     tool.on_key(ctx, "OK")
-    assert tool._active == "CONFIG"
+    assert tool.current_view == "CONFIG"
     tool.deinit(ctx)
 
 
@@ -70,7 +70,7 @@ def test_back_on_warn_keeps_warn(tool, ctx):
     """BACK on the warning screen should not proceed — only OK dismisses it."""
     tool.init(ctx)
     tool.on_key(ctx, "BACK")
-    assert tool._active == "WARN"
+    assert tool.current_view == "WARN"
     tool.deinit(ctx)
 
 
@@ -81,7 +81,7 @@ def test_back_on_warn_keeps_warn(tool, ctx):
 def test_config_screen_exists_after_warn_dismissed(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
-    assert tool._active == "CONFIG"
+    assert tool.current_view == "CONFIG"
     assert tool._param_screen is not None
     tool.deinit(ctx)
 
@@ -142,7 +142,7 @@ def test_config_ok_on_run_button_transitions_to_status(tool, ctx):
         tool.on_key(ctx, "DOWN")
     assert tool._param_screen.at_run_button
     tool.on_key(ctx, "OK")
-    assert tool._active == "STATUS"
+    assert tool.current_view == "STATUS"
     tool.deinit(ctx)
 
 
@@ -218,7 +218,7 @@ def test_ok_in_status_stops_attack(tool, ctx):
     for _ in range(10):
         tool.on_key(ctx, "DOWN")
     tool.on_key(ctx, "OK")   # start attack → STATUS
-    assert tool._active == "STATUS"
+    assert tool.current_view == "STATUS"
     tool.on_key(ctx, "OK")   # stop
     assert not tool._running
     tool.deinit(ctx)
@@ -236,7 +236,7 @@ def _render(tool, img_size=(320, 170)):
 
 def test_render_warn_screen_does_not_raise(tool, ctx):
     tool.init(ctx)
-    assert tool._active == "WARN"
+    assert tool.current_view == "WARN"
     _render(tool)
     tool.deinit(ctx)
 
@@ -244,7 +244,7 @@ def test_render_warn_screen_does_not_raise(tool, ctx):
 def test_render_config_screen_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
-    assert tool._active == "CONFIG"
+    assert tool.current_view == "CONFIG"
     _render(tool)
     tool.deinit(ctx)
 
@@ -255,7 +255,7 @@ def test_render_status_screen_does_not_raise(tool, ctx):
     for _ in range(10):
         tool.on_key(ctx, "DOWN")
     tool.on_key(ctx, "OK")
-    assert tool._active == "STATUS"
+    assert tool.current_view == "STATUS"
     _render(tool)
     tool.deinit(ctx)
 

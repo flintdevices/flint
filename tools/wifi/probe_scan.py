@@ -6,6 +6,7 @@ from typing import Any
 
 from PIL import Image
 
+from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
@@ -27,7 +28,7 @@ _ROWS_VISIBLE = 8
 
 
 @flint_tool
-class ProbeScan:
+class ProbeScan(NavigationMixin):
     id = "probe_scan"
     name = "PROBE SCAN"
     category = "WiFi"
@@ -40,7 +41,6 @@ class ProbeScan:
         self._running = False
         self._error: str | None = None
         self._ctx: Any = None
-        self._view = "devices"   # "devices" | "detail"
         self._table = ScrollableTable(
             columns=["MAC", "SSIDs"],
             col_widths=[88, 220],
@@ -58,6 +58,7 @@ class ProbeScan:
         self._running = False
         self._error = None
         self._export_msg = None
+        self._nav_init("devices")
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
@@ -68,7 +69,7 @@ class ProbeScan:
         self._render_header(draw, w)
         draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
-        if self._view == "detail":
+        if self.current_view == "detail":
             self._render_detail(draw, img)
         else:
             self._render_devices(draw, img)
@@ -82,14 +83,14 @@ class ProbeScan:
             self._toggle_capture()
         elif key in ("KEY2", "F2"):
             self._do_export()
-        elif key == "RIGHT" and self._view == "devices":
-            self._view = "detail"
+        elif key == "RIGHT" and self.current_view == "devices":
+            self._nav_push("detail")
             self._detail_scroll = 0
-        elif key in ("LEFT", "BACK") and self._view == "detail":
-            self._view = "devices"
-        elif key == "BACK" and self._view == "devices":
-            return "BACK"
-        elif self._view == "devices":
+        elif key == "LEFT" and self.current_view == "detail":
+            self._nav_pop()
+        elif key == "BACK":
+            return self._nav_pop()
+        elif self.current_view == "devices":
             if key == "UP":
                 self._selected_idx = max(0, self._selected_idx - 1)
                 self._table.on_key("UP")
@@ -98,7 +99,7 @@ class ProbeScan:
                     max_idx = max(0, len(self._probes) - 1)
                 self._selected_idx = min(self._selected_idx + 1, max_idx)
                 self._table.on_key("DOWN")
-        elif self._view == "detail":
+        elif self.current_view == "detail":
             if key == "UP":
                 self._detail_scroll = max(0, self._detail_scroll - 1)
             elif key == "DOWN":

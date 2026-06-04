@@ -24,6 +24,7 @@ from typing import Any
 from PIL import Image
 
 from flint.core.dependency import Dependency
+from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
@@ -101,7 +102,7 @@ class _PortalHandler(http.server.BaseHTTPRequestHandler):
 
 
 @flint_tool
-class EvilTwinTool:
+class EvilTwinTool(NavigationMixin):
     id = "evil_twin"
     name = "Evil Twin"
     category = "WiFi"
@@ -113,7 +114,7 @@ class EvilTwinTool:
     ]
 
     def __init__(self) -> None:
-        self._state = "SCAN"          # SCAN | ATTACK | CREDS
+        self._view_tab = "ATTACK"    # ATTACK | CREDS, used only when in ATTACK stack level
         self._ap_list: list[dict] = []
         self._scroll = 0
         self._running = False
@@ -136,7 +137,8 @@ class EvilTwinTool:
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
-        self._state = "SCAN"
+        self._nav_init("SCAN")
+        self._view_tab = "ATTACK"
         self._ap_list = []
         self._scroll = 0
         self._running = False
@@ -152,19 +154,19 @@ class EvilTwinTool:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
-        if self._state == "SCAN":
+        if self.current_view == "SCAN":
             self._render_scan(draw, img)
-        elif self._state == "ATTACK":
+        elif self._view_tab == "ATTACK":
             self._render_attack(draw, img)
         else:
             self._render_creds(draw, img)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._state == "SCAN":
+        if self.current_view == "SCAN":
             if key == "BACK":
-                return "BACK"
+                return self._nav_pop()
             self._on_key_scan(ctx, key)
-        elif self._state == "ATTACK":
+        elif self._view_tab == "ATTACK":
             self._on_key_attack(ctx, key)
         else:
             self._on_key_creds(ctx, key)
@@ -185,7 +187,8 @@ class EvilTwinTool:
         elif key == "OK":
             if self._ap_list:
                 self._target = self._ap_list[self._scroll]
-                self._state = "ATTACK"
+                self._nav_push("ATTACK")
+                self._view_tab = "ATTACK"
                 self._running = True
                 self._credentials = []
                 self._stop_event.clear()
@@ -195,15 +198,15 @@ class EvilTwinTool:
         if key == "OK":
             self._stop_attack()
         elif key == "RIGHT":
-            self._state = "CREDS"
+            self._view_tab = "CREDS"
             self._creds_scroll = 0
         elif key == "BACK":
             self._stop_attack()
-            self._state = "SCAN"
+            self._nav_pop()
 
     def _on_key_creds(self, ctx: Any, key: str) -> None:
         if key == "LEFT":
-            self._state = "ATTACK"
+            self._view_tab = "ATTACK"
         elif key == "UP":
             self._creds_scroll = max(0, self._creds_scroll - 1)
         elif key == "DOWN":

@@ -152,7 +152,7 @@ def test_render_devices_view_shows_table(tool, ctx):
 def test_render_detail_view_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool._on_probe("AA:BB:CC:DD:EE:FF", "Net1", -60)
-    tool._view = "detail"
+    tool._nav_push("detail")
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
@@ -163,15 +163,15 @@ def test_on_key_right_switches_to_detail(tool, ctx):
     tool.init(ctx)
     tool._on_probe("AA:BB:CC:DD:EE:FF", "Net1", -60)
     tool.on_key(ctx, "RIGHT")
-    assert tool._view == "detail"
+    assert tool.current_view == "detail"
     tool.deinit(ctx)
 
 
 def test_on_key_left_returns_to_devices(tool, ctx):
     tool.init(ctx)
-    tool._view = "detail"
+    tool._nav_push("detail")
     tool.on_key(ctx, "LEFT")
-    assert tool._view == "devices"
+    assert tool.current_view == "devices"
     tool.deinit(ctx)
 
 

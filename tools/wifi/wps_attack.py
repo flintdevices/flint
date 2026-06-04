@@ -5,6 +5,7 @@ from typing import Any
 from PIL import Image
 
 from flint.core.dependency import Dependency
+from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
@@ -35,7 +36,7 @@ _PSK_RE = re.compile(r"WPA PSK[:\s]+['\"]?(.+?)['\"]?\s*$", re.I)
 
 
 @flint_tool
-class WpsAttackTool:
+class WpsAttackTool(NavigationMixin):
     id = "wps_attack"
     name = "WPS Attack"
     category = "WiFi"
@@ -43,7 +44,6 @@ class WpsAttackTool:
     dependencies = [Dependency(name="reaver", required=True)]
 
     def __init__(self) -> None:
-        self._active = "WARN"
         self._running = False
         self._param_screen: ParamScreen | None = None
         self._ctx: Any = None
@@ -55,7 +55,7 @@ class WpsAttackTool:
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
-        self._active = "WARN"
+        self._nav_init("WARN")
         self._running = False
         self._param_screen = None
         self._found_pin = ""
@@ -98,13 +98,13 @@ class WpsAttackTool:
                 ),
             ],
         )
-        self._active = "CONFIG"
+        self._nav_push("CONFIG")
 
     def _on_key_config(self, ctx: Any, key: str) -> None:
         if self._param_screen is None:
             return
         if key == "BACK":
-            self._active = "WARN"
+            self._nav_pop()
             return
         result = self._param_screen.on_key(key)
         if result == "RUN":
@@ -113,7 +113,7 @@ class WpsAttackTool:
             self._error = None
             self._log_lines = []
             self._running = True
-            self._active = "STATUS"
+            self._nav_push("STATUS")
             threading.Thread(target=self._attack_worker, daemon=True).start()
 
     def _on_key_status(self, ctx: Any, key: str) -> None:
@@ -127,7 +127,7 @@ class WpsAttackTool:
             self._running = True
             threading.Thread(target=self._attack_worker, daemon=True).start()
         elif key == "BACK" and not self._running:
-            self._active = "CONFIG"
+            self._nav_pop()
 
     # ------------------------------------------------------------------
     # Attack worker (all blocking I/O here)
@@ -196,20 +196,20 @@ class WpsAttackTool:
         from flint.ui.theme import Theme
         _t = theme or Theme()
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
-        if self._active == "WARN":
+        if self.current_view == "WARN":
             self._render_warn(draw, img)
-        elif self._active == "CONFIG":
+        elif self.current_view == "CONFIG":
             self._render_config(draw, img)
         else:
             self._render_status(draw, img)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._active == "WARN":
+        if self.current_view == "WARN":
             if key == "OK":
                 self._enter_config(ctx)
             elif key == "BACK":
-                return "BACK"
-        elif self._active == "CONFIG":
+                return self._nav_pop()
+        elif self.current_view == "CONFIG":
             self._on_key_config(ctx, key)
         else:
             self._on_key_status(ctx, key)

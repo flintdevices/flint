@@ -60,14 +60,16 @@ def test_render_scan_state_does_not_raise(tool, ctx):
 
 def test_render_attack_state_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool._state = "ATTACK"
+    tool._nav_push("ATTACK")
+    tool._view_tab = "ATTACK"
     _render(tool, ctx)
     tool.deinit(ctx)
 
 
 def test_render_creds_state_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool._state = "CREDS"
+    tool._nav_push("ATTACK")
+    tool._view_tab = "CREDS"
     _render(tool, ctx)
     tool.deinit(ctx)
 
@@ -91,7 +93,7 @@ def test_on_key_ok_with_aps_launches_attack(tool, ctx):
     tool._scroll = 0
     tool.on_key(ctx, "OK")
     time.sleep(0.05)
-    assert tool._state == "ATTACK"
+    assert tool.current_view == "ATTACK" and tool._view_tab == "ATTACK"
     tool.deinit(ctx)
 
 
@@ -128,7 +130,8 @@ def test_key1_triggers_scan(tool, ctx):
 
 def test_attack_stop_on_ok_in_attack_state(tool, ctx):
     tool.init(ctx)
-    tool._state = "ATTACK"
+    tool._nav_push("ATTACK")
+    tool._view_tab = "ATTACK"
     tool._running = True
     tool.on_key(ctx, "OK")
     time.sleep(0.05)
@@ -138,17 +141,19 @@ def test_attack_stop_on_ok_in_attack_state(tool, ctx):
 
 def test_right_in_attack_switches_to_creds(tool, ctx):
     tool.init(ctx)
-    tool._state = "ATTACK"
+    tool._nav_push("ATTACK")
+    tool._view_tab = "ATTACK"
     tool.on_key(ctx, "RIGHT")
-    assert tool._state == "CREDS"
+    assert tool._view_tab == "CREDS"
     tool.deinit(ctx)
 
 
 def test_left_in_creds_returns_to_attack(tool, ctx):
     tool.init(ctx)
-    tool._state = "CREDS"
+    tool._nav_push("ATTACK")
+    tool._view_tab = "CREDS"
     tool.on_key(ctx, "LEFT")
-    assert tool._state == "ATTACK"
+    assert tool._view_tab == "ATTACK"
     tool.deinit(ctx)
 
 

@@ -17,6 +17,7 @@ from typing import Any
 from PIL import Image
 
 from flint.core.dependency import Dependency
+from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
@@ -76,7 +77,7 @@ class _StaticHTTPHandler(http.server.BaseHTTPRequestHandler):
 
 
 @flint_tool
-class DNSSpoofTool:
+class DNSSpoofTool(NavigationMixin):
     id = "dns_spoof"
     name = "DNS Spoof"
     category = "Network"
@@ -89,7 +90,6 @@ class DNSSpoofTool:
     def __init__(self) -> None:
         self._running = False
         self._error: str | None = None
-        self._active = "CONFIG"
         self._param_screen: ParamScreen | None = None
         self._http_server: http.server.HTTPServer | None = None
         self._ctx: Any = None
@@ -107,7 +107,7 @@ class DNSSpoofTool:
         self._ctx = ctx
         self._error = None
         self._running = False
-        self._active = "CONFIG"
+        self._nav_init("CONFIG")
 
         ifaces = ctx.hal.sys_net_interfaces() or ["eth0"]
         default_iface = self._iface if self._iface in ifaces else ifaces[0]
@@ -141,13 +141,13 @@ class DNSSpoofTool:
         _t = theme or Theme()
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
 
-        if self._active == "CONFIG":
+        if self.current_view == "CONFIG":
             self._render_config(draw, img)
         else:
             self._render_status(draw, img)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._active == "CONFIG":
+        if self.current_view == "CONFIG":
             return self._on_key_config(ctx, key)
         else:
             return self._on_key_status(ctx, key)
@@ -166,10 +166,10 @@ class DNSSpoofTool:
             self._site = str(v.get("site", self._site))
             self._error = None
             self._running = True
-            self._active = "STATUS"
+            self._nav_push("STATUS")
             threading.Thread(target=self._start_attack, daemon=True).start()
         elif result == "BACK" or key == "BACK":
-            return "BACK"
+            return self._nav_pop()
         return None
 
     def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
@@ -194,12 +194,9 @@ class DNSSpoofTool:
     # ------------------------------------------------------------------
 
     def _on_key_status(self, ctx: Any, key: str) -> str | None:
-        if key == "OK":
+        if key in ("OK", "BACK"):
             self._stop_attack()
-            self._active = "CONFIG"
-        elif key == "BACK":
-            self._stop_attack()
-            self._active = "CONFIG"
+            self._nav_pop()
         return None
 
     def _render_status(self, draw: ScaledDraw, img: Image.Image) -> None:

@@ -84,7 +84,7 @@ def test_deinit_is_idempotent():
 
 def test_render_networks_view():
     tool, ctx = _make_tool()
-    tool._view = "networks"
+    tool._nav_init("networks")
     tool._aps = [
         {"ssid": "TestNet", "rssi": -50, "security": "WPA2"},
         {"ssid": "OpenNet", "rssi": -60, "security": "OPEN"},
@@ -97,7 +97,7 @@ def test_render_networks_view_radio_off():
     tool, ctx = _make_tool()
     ctx.hal._wifi.disable()
     tool._status = ctx.hal.wifi_status()
-    tool._view = "networks"
+    tool._nav_init("networks")
     draw, img = _make_draw()
     tool.render(draw, img)
 
@@ -108,9 +108,9 @@ def test_render_networks_view_radio_off():
 
 def test_navigate_to_networks():
     tool, ctx = _make_tool()
-    assert tool._view == "status"
+    assert tool.current_view == "status"
     tool.on_key(ctx, "RIGHT")
-    assert tool._view == "networks"
+    assert tool.current_view == "networks"
 
 
 def test_navigate_to_networks_triggers_scan():
@@ -122,9 +122,9 @@ def test_navigate_to_networks_triggers_scan():
 
 def test_navigate_back_to_status():
     tool, ctx = _make_tool()
-    tool._view = "networks"
+    tool._nav_init("networks")
     tool.on_key(ctx, "LEFT")
-    assert tool._view == "status"
+    assert tool.current_view == "status"
 
 
 def test_toggle_disables_radio():
@@ -157,7 +157,7 @@ def test_toggle_enables_radio():
 
 def test_connect_open_network():
     tool, ctx = _make_tool()
-    tool._view = "networks"
+    tool._nav_init("networks")
     tool._aps = [{"ssid": "OpenNet", "rssi": -60, "security": "OPEN"}]
     tool._cursor = 0
     tool.on_key(ctx, "OK")
@@ -170,7 +170,7 @@ def test_connect_open_network():
 
 def test_connect_secured_opens_editor():
     tool, ctx = _make_tool()
-    tool._view = "networks"
+    tool._nav_init("networks")
     tool._aps = [{"ssid": "SecureNet", "rssi": -60, "security": "WPA2"}]
     tool._cursor = 0
     tool.on_key(ctx, "OK")
@@ -180,7 +180,7 @@ def test_connect_secured_opens_editor():
 
 def test_disconnect_opens_modal():
     tool, ctx = _make_tool()
-    tool._view = "networks"
+    tool._nav_init("networks")
     ctx.hal._wifi._connected_ssid = "FlintLab"
     tool._status = ctx.hal.wifi_status()
     tool._aps = [{"ssid": "FlintLab", "rssi": -45, "security": "WPA2"}]
@@ -192,7 +192,7 @@ def test_disconnect_opens_modal():
 
 def test_networks_view_radio_off():
     tool, ctx = _make_tool()
-    tool._view = "networks"
+    tool._nav_init("networks")
     ctx.hal._wifi.disable()
     tool._status = ctx.hal.wifi_status()
     tool.on_key(ctx, "OK")
@@ -205,7 +205,7 @@ def test_error_displayed_on_connect_fail():
         raise RuntimeError("auth failure")
 
     ctx.hal.wifi_connect = bad_connect
-    tool._view = "networks"
+    tool._nav_init("networks")
     tool._aps = [{"ssid": "BadNet", "rssi": -60, "security": "OPEN"}]
     tool._cursor = 0
     tool.on_key(ctx, "OK")

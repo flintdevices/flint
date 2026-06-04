@@ -7,6 +7,7 @@ from typing import Any
 from PIL import Image
 
 from flint.core.dependency import Dependency
+from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -37,7 +38,7 @@ _WARN_LINES = [
 
 
 @flint_tool
-class HandshakeCapture:
+class HandshakeCapture(NavigationMixin):
     id = "handshake_capture"
     name = "Handshake Capture"
     category = "WiFi"
@@ -48,7 +49,6 @@ class HandshakeCapture:
     ]
 
     def __init__(self) -> None:
-        self._active = "WARN"  # WARN | CONFIG | CAPTURE
         self._running = False
         self._error: str | None = None
         self._param_screen: ParamScreen | None = None
@@ -61,7 +61,7 @@ class HandshakeCapture:
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
-        self._active = "WARN"
+        self._nav_init("WARN")
         self._running = False
         self._error = None
         self._status = ""
@@ -81,20 +81,20 @@ class HandshakeCapture:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
-        if self._active == "WARN":
+        if self.current_view == "WARN":
             self._render_warn(draw, img)
-        elif self._active == "CONFIG":
+        elif self.current_view == "CONFIG":
             self._render_config(draw, img)
         else:
             self._render_capture(draw, img)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._active == "WARN":
+        if self.current_view == "WARN":
             if key == "OK":
                 self._enter_config(ctx)
             elif key == "BACK":
-                return "BACK"
-        elif self._active == "CONFIG":
+                return self._nav_pop()
+        elif self.current_view == "CONFIG":
             return self._on_key_config(ctx, key)
         else:
             self._on_key_capture(ctx, key)
@@ -171,14 +171,13 @@ class HandshakeCapture:
                 ),
             ],
         )
-        self._active = "CONFIG"
+        self._nav_push("CONFIG")
 
     def _on_key_config(self, ctx: Any, key: str) -> str | None:
         if self._param_screen is None:
             return None
         if key == "BACK":
-            self._active = "WARN"
-            return None
+            return self._nav_pop()
         result = self._param_screen.on_key(key)
         if result == "RUN":
             self._start_capture(ctx)
@@ -188,13 +187,14 @@ class HandshakeCapture:
         if key in ("OK", "BACK"):
             self._running = False
             self._stop_event.set()
+            self._nav_pop()
 
     # ------------------------------------------------------------------
     # Worker
     # ------------------------------------------------------------------
 
     def _start_capture(self, ctx: Any) -> None:
-        self._active = "CAPTURE"
+        self._nav_push("CAPTURE")
         self._running = True
         self._error = None
         self._status = "Starting airodump-ng..."

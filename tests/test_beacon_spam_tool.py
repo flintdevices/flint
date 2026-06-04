@@ -55,21 +55,21 @@ def test_deinit_idempotent(tool, ctx):
 
 def test_active_is_warn_after_init(tool, ctx):
     tool.init(ctx)
-    assert tool._active == "WARN"
+    assert tool.current_view == "WARN"
     tool.deinit(ctx)
 
 
 def test_ok_on_warn_transitions_to_config(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
-    assert tool._active == "CONFIG"
+    assert tool.current_view == "CONFIG"
     tool.deinit(ctx)
 
 
 def test_back_on_warn_stays_warn(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "BACK")
-    assert tool._active == "WARN"
+    assert tool.current_view == "WARN"
     tool.deinit(ctx)
 
 
@@ -184,7 +184,8 @@ def test_render_status_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
     # force STATUS state without actually running mdk4
-    tool._active = "STATUS"
+    tool._nav_push("CONFIG")
+    tool._nav_push("STATUS")
     tool._running = False
     tool._beacons = 0
     _render(tool)
@@ -194,7 +195,8 @@ def test_render_status_does_not_raise(tool, ctx):
 def test_render_status_running_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
-    tool._active = "STATUS"
+    tool._nav_push("CONFIG")
+    tool._nav_push("STATUS")
     tool._running = True
     tool._beacons = 42
     _render(tool)
@@ -204,7 +206,8 @@ def test_render_status_running_does_not_raise(tool, ctx):
 def test_render_status_error_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
-    tool._active = "STATUS"
+    tool._nav_push("CONFIG")
+    tool._nav_push("STATUS")
     tool._running = False
     tool._error = "mdk4 not found"
     _render(tool)
@@ -218,7 +221,8 @@ def test_render_status_error_does_not_raise(tool, ctx):
 def test_ok_on_status_stops_running(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
-    tool._active = "STATUS"
+    tool._nav_push("CONFIG")
+    tool._nav_push("STATUS")
     tool._running = True
     tool.on_key(ctx, "OK")
     assert not tool._running

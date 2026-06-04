@@ -77,7 +77,7 @@ def test_render_shows_idle_state_before_start(tool, ctx):
 
 def test_config_screen_exists_after_init(tool, ctx):
     tool.init(ctx)
-    assert tool._active == "CONFIG"
+    assert tool.current_view == "CONFIG"
     assert tool._param_screen is not None
     tool.deinit(ctx)
 
@@ -231,7 +231,7 @@ def test_active_switches_to_status_after_start(tool, ctx):
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
     tool.on_key(ctx, "OK")
-    assert tool._active == "STATUS"
+    assert tool.current_view == "STATUS"
     tool.deinit(ctx)
 
 
@@ -371,7 +371,7 @@ def test_render_status_screen_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool._capture_credential("1.2.3.4", {"password": "x"})
     # Simulate being in STATUS state
-    tool._active = "STATUS"
+    tool._nav_push("STATUS")
     tool._screen_idx = 0
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
@@ -383,7 +383,7 @@ def test_render_creds_table_screen_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool._capture_credential("1.2.3.4", {"email": "a@b.com", "password": "x"})
     tool._capture_credential("5.6.7.8", {"email": "c@d.com", "password": "y"})
-    tool._active = "STATUS"
+    tool._nav_push("STATUS")
     tool._screen_idx = 1
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)

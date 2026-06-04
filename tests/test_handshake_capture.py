@@ -64,18 +64,25 @@ def test_render_config_does_not_raise(tool, ctx):
 def test_render_all_states_do_not_raise(tool, ctx):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
-    for state in ("WARN", "CONFIG", "CAPTURE"):
-        tool.init(ctx)
-        tool._active = state
-        tool.render(draw, img)
-        tool.deinit(ctx)
+    tool.init(ctx)
+    tool.render(draw, img)  # WARN
+    tool.deinit(ctx)
+    tool.init(ctx)
+    tool._nav_push("CONFIG")
+    tool.render(draw, img)  # CONFIG
+    tool.deinit(ctx)
+    tool.init(ctx)
+    tool._nav_push("CONFIG")
+    tool._nav_push("CAPTURE")
+    tool.render(draw, img)  # CAPTURE
+    tool.deinit(ctx)
 
 
 def test_on_key_ok_in_warn_transitions_to_config(tool, ctx):
     tool.init(ctx)
-    assert tool._active == "WARN"
+    assert tool.current_view == "WARN"
     tool.on_key(ctx, "OK")
-    assert tool._active == "CONFIG"
+    assert tool.current_view == "CONFIG"
     tool.deinit(ctx)
 
 
@@ -86,16 +93,24 @@ def test_on_key_back_in_warn_does_not_raise(tool, ctx):
 
 
 def test_on_key_back_does_not_raise_any_state(tool, ctx):
-    for state in ("WARN", "CONFIG", "CAPTURE"):
-        tool.init(ctx)
-        tool._active = state
-        tool.on_key(ctx, "BACK")
-        tool.deinit(ctx)
+    tool.init(ctx)
+    tool.on_key(ctx, "BACK")  # WARN
+    tool.deinit(ctx)
+    tool.init(ctx)
+    tool._nav_push("CONFIG")
+    tool.on_key(ctx, "BACK")  # CONFIG
+    tool.deinit(ctx)
+    tool.init(ctx)
+    tool._nav_push("CONFIG")
+    tool._nav_push("CAPTURE")
+    tool.on_key(ctx, "BACK")  # CAPTURE
+    tool.deinit(ctx)
 
 
 def test_capture_worker_stops_on_deinit(tool, ctx):
     tool.init(ctx)
-    tool._active = "CAPTURE"
+    tool._nav_push("CONFIG")
+    tool._nav_push("CAPTURE")
     tool._running = True
     tool.deinit(ctx)
     assert not tool._running

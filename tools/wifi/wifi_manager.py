@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import threading
-from typing import Any, Literal
+from typing import Any
 
 from PIL import Image
 
+from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -17,7 +18,7 @@ from flint.ui.widgets.string_editor import StringEditor
 
 
 @flint_tool
-class WifiManagerTool:
+class WifiManagerTool(NavigationMixin):
     id = "wifi_manager"
     name = "Settings"
     category = "WiFi"
@@ -26,7 +27,6 @@ class WifiManagerTool:
     _STATUS_ICON = chr(0xF1EB)  # fa-wifi
 
     def __init__(self) -> None:
-        self._view: Literal["status", "networks"] = "status"
         self._status: dict = {"enabled": False, "connected_ssid": None, "ip": None}
         self._aps: list[dict] = []
         self._scanning: bool = False
@@ -45,6 +45,7 @@ class WifiManagerTool:
     def init(self, ctx) -> None:
         self._ctx = ctx
         self._scanning = True
+        self._nav_init("status")
         threading.Thread(target=self._fetch_status, daemon=True).start()
 
     def _fetch_status(self) -> None:
@@ -86,7 +87,7 @@ class WifiManagerTool:
         font_sm = _default_font(t.font_size_sm)
         font_xs = _default_font(t.font_size_xs if hasattr(t, "font_size_xs") else t.font_size_sm - 2)
 
-        if self._view == "status":
+        if self.current_view == "status":
             self._render_status(draw, img, t, y, font_sm, font_xs)
         else:
             self._render_networks(draw, img, t, y, font_sm, font_xs)
@@ -200,7 +201,7 @@ class WifiManagerTool:
         if key == "BACK":
             return "BACK"
 
-        if self._view == "status":
+        if self.current_view == "status":
             self._on_key_status(ctx, key)
         else:
             self._on_key_networks(ctx, key)
@@ -214,7 +215,7 @@ class WifiManagerTool:
             else:
                 threading.Thread(target=self._do_enable, args=(ctx,), daemon=True).start()
         elif key == "RIGHT":
-            self._view = "networks"
+            self._nav_init("networks")
             if self._status.get("enabled") and not self._scanning:
                 self._error = None
                 self._scanning = True
@@ -222,7 +223,7 @@ class WifiManagerTool:
 
     def _on_key_networks(self, ctx, key: str) -> None:
         if key == "LEFT":
-            self._view = "status"
+            self._nav_init("status")
             return
         if key == "TAB":
             self._error = None

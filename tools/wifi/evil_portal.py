@@ -20,6 +20,7 @@ from typing import Any
 from PIL import Image
 
 from flint.core.dependency import Dependency
+from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.screens.param_screen import ParamScreen, ParamDef
@@ -101,7 +102,7 @@ class _PortalHTTPHandler(http.server.BaseHTTPRequestHandler):
 
 
 @flint_tool
-class EvilPortalTool:
+class EvilPortalTool(NavigationMixin):
     id = "evil_portal"
     name = "Evil Portal"
     category = "WiFi"
@@ -122,7 +123,6 @@ class EvilPortalTool:
         self._ctx: Any = None
         self._lock = threading.Lock()
 
-        self._active = "CONFIG"  # "CONFIG" | "STATUS"
         self._param_screen: ParamScreen | None = None
         self._screen_idx = 0     # 0=status, 1=creds table
         self._creds_scroll = 0   # scroll offset for creds table
@@ -136,7 +136,7 @@ class EvilPortalTool:
         self._error = None
         self._running = False
         self._credentials = []
-        self._active = "CONFIG"
+        self._nav_init("CONFIG")
         self._screen_idx = 0
         self._creds_scroll = 0
 
@@ -159,13 +159,13 @@ class EvilPortalTool:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([0, 0, img.width, img.height], fill=(7, 8, 16))
-        if self._active == "CONFIG":
+        if self.current_view == "CONFIG":
             self._render_config(draw, img)
         else:
             self._render_status(draw, img)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._active == "CONFIG":
+        if self.current_view == "CONFIG":
             return self._on_key_config(ctx, key)
         else:
             return self._on_key_status(ctx, key)
@@ -186,10 +186,10 @@ class EvilPortalTool:
             self._error = None
             self._running = True
             self._screen_idx = 0
-            self._active = "STATUS"
+            self._nav_push("STATUS")
             threading.Thread(target=self._start_portal, daemon=True).start()
         elif result == "BACK" or key == "BACK":
-            return "BACK"
+            return self._nav_pop()
         return None
 
     # ------------------------------------------------------------------
@@ -201,12 +201,9 @@ class EvilPortalTool:
             self._screen_idx = (self._screen_idx + 1) % 2
         elif key == "LEFT":
             self._screen_idx = (self._screen_idx - 1) % 2
-        elif key == "OK":
+        elif key in ("OK", "BACK"):
             self._stop_portal()
-            self._active = "CONFIG"
-        elif key == "BACK":
-            self._stop_portal()
-            self._active = "CONFIG"
+            self._nav_pop()
         elif key == "DOWN" and self._screen_idx == 1:
             with self._lock:
                 max_offset = max(0, len(self._credentials) - 1)

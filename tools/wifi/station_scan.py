@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from PIL import Image
 
+from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
@@ -134,7 +135,7 @@ def _parse_airodump_csv(path: str) -> tuple[list[dict], dict[str, dict]]:
 
 
 @flint_tool
-class StationScanTool:
+class StationScanTool(NavigationMixin):
     id = "station_scan"
     name = "Station Scan"
     category = "WiFi"
@@ -149,7 +150,6 @@ class StationScanTool:
         self._selected = 0
         self._scroll = 0
         self._sort_mode = "packets"
-        self._detail_view = False
         self._detail_scroll = 0
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
@@ -166,7 +166,7 @@ class StationScanTool:
         self._aps = {}
         self._selected = 0
         self._scroll = 0
-        self._detail_view = False
+        self._nav_init("list")
         self._table = ScrollableTable(
             columns=["MAC", "AP/ESSID", "PWR", "PKTS"],
             col_widths=[110, 108, 36, 38],
@@ -266,7 +266,7 @@ class StationScanTool:
             render_key_hints(draw, img, [("BACK", "Exit")])
             return
 
-        if self._detail_view:
+        if self.current_view == "detail":
             self._render_detail(draw, img, content_top, content_h, w, font_sm, font_xs)
         else:
             self._render_list(draw, img, content_top, content_h, w, font_sm, font_xs, status)
@@ -362,24 +362,21 @@ class StationScanTool:
         clients = self._sorted_clients()
 
         if key == "OK":
-            if self._detail_view:
-                self._detail_view = False
+            if self.current_view == "detail":
+                self._nav_pop()
             elif clients and 0 <= self._selected < len(clients):
-                self._detail_view = True
+                self._nav_push("detail")
                 self._detail_scroll = 0
 
         elif key == "BACK":
-            if self._detail_view:
-                self._detail_view = False
-            else:
-                return "BACK"
+            return self._nav_pop()
 
-        elif key in ("KEY1", "TAB") and not self._detail_view:
+        elif key in ("KEY1", "TAB") and self.current_view == "list":
             idx = _SORT_MODES.index(self._sort_mode)
             self._sort_mode = _SORT_MODES[(idx + 1) % len(_SORT_MODES)]
 
         elif key == "UP":
-            if self._detail_view:
+            if self.current_view == "detail":
                 self._detail_scroll = max(0, self._detail_scroll - 1)
             else:
                 self._selected = max(0, self._selected - 1)
@@ -389,7 +386,7 @@ class StationScanTool:
                     self._table.on_key("UP")
 
         elif key == "DOWN":
-            if self._detail_view:
+            if self.current_view == "detail":
                 with self._lock:
                     cli = clients[self._selected] if self._selected < len(clients) else None
                 if cli:

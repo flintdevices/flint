@@ -63,7 +63,7 @@ def test_render_config_screen_does_not_raise(tool, ctx):
 
 def test_render_probes_screen_empty_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool._active = "PROBES"
+    tool._nav_push("PROBES")
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
@@ -72,7 +72,7 @@ def test_render_probes_screen_empty_does_not_raise(tool, ctx):
 
 def test_render_probes_screen_with_data_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool._active = "PROBES"
+    tool._nav_push("PROBES")
     tool._probes["HomeNetwork"] = 5
     tool._probes["CoffeeShop"] = 2
     tool._probes["iPhone_XYZ"] = 1
@@ -84,7 +84,8 @@ def test_render_probes_screen_with_data_does_not_raise(tool, ctx):
 
 def test_render_attack_screen_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool._active = "ATTACK"
+    tool._nav_push("PROBES")
+    tool._nav_push("ATTACK")
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
@@ -93,7 +94,8 @@ def test_render_attack_screen_does_not_raise(tool, ctx):
 
 def test_render_attack_screen_with_credentials_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool._active = "ATTACK"
+    tool._nav_push("PROBES")
+    tool._nav_push("ATTACK")
     tool._credentials.append({"ip": "10.0.0.1", "fields": {"email": "a@b.com", "password": "secret"}})
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
@@ -103,7 +105,8 @@ def test_render_attack_screen_with_credentials_does_not_raise(tool, ctx):
 
 def test_render_creds_tab_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool._active = "ATTACK"
+    tool._nav_push("PROBES")
+    tool._nav_push("ATTACK")
     tool._attack_tab = 1
     tool._credentials.append({"ip": "10.0.0.1", "fields": {"email": "a@b.com", "password": "x"}})
     img = Image.new("RGB", (320, 170))
@@ -125,7 +128,7 @@ def test_on_key_back_from_config_does_not_raise(tool, ctx):
 def test_on_key_key1_toggles_monitoring_flag(tool, ctx):
     import unittest.mock
     tool.init(ctx)
-    tool._active = "PROBES"
+    tool._nav_push("PROBES")
     assert tool._monitoring is False
     # Patch both monitor_mode (raises in mock) and sniff_probes so the worker
     # thread blocks long enough for us to assert the intermediate state.
@@ -147,7 +150,7 @@ def test_on_key_key1_toggles_monitoring_flag(tool, ctx):
 
 def test_on_key_up_down_scroll_probes(tool, ctx):
     tool.init(ctx)
-    tool._active = "PROBES"
+    tool._nav_push("PROBES")
     tool._probes["A"] = 3
     tool._probes["B"] = 2
     tool._probes["C"] = 1
@@ -160,7 +163,7 @@ def test_on_key_up_down_scroll_probes(tool, ctx):
 
 def test_on_key_up_does_not_go_below_zero(tool, ctx):
     tool.init(ctx)
-    tool._active = "PROBES"
+    tool._nav_push("PROBES")
     tool.on_key(ctx, "UP")
     assert tool._selected_idx == 0
     tool.deinit(ctx)
@@ -168,7 +171,8 @@ def test_on_key_up_does_not_go_below_zero(tool, ctx):
 
 def test_on_key_ok_in_attack_stops_ap(tool, ctx):
     tool.init(ctx)
-    tool._active = "ATTACK"
+    tool._nav_push("PROBES")
+    tool._nav_push("ATTACK")
     tool._ap_running = True
     tool.on_key(ctx, "OK")
     assert tool._ap_running is False
@@ -177,7 +181,8 @@ def test_on_key_ok_in_attack_stops_ap(tool, ctx):
 
 def test_on_key_left_right_cycles_attack_tab(tool, ctx):
     tool.init(ctx)
-    tool._active = "ATTACK"
+    tool._nav_push("PROBES")
+    tool._nav_push("ATTACK")
     assert tool._attack_tab == 0
     tool.on_key(ctx, "RIGHT")
     assert tool._attack_tab == 1
@@ -188,9 +193,10 @@ def test_on_key_left_right_cycles_attack_tab(tool, ctx):
 
 def test_on_key_back_from_attack_returns_to_probes(tool, ctx):
     tool.init(ctx)
-    tool._active = "ATTACK"
+    tool._nav_push("PROBES")
+    tool._nav_push("ATTACK")
     tool.on_key(ctx, "BACK")
-    assert tool._active == "PROBES"
+    assert tool.current_view == "PROBES"
     tool.deinit(ctx)
 
 

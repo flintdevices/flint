@@ -3,6 +3,7 @@ from typing import Any
 from PIL import Image
 
 from flint.core.dependency import Dependency
+from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -26,7 +27,7 @@ _WARN_LINES = [
 
 
 @flint_tool
-class WifiDeauth:
+class WifiDeauth(NavigationMixin):
     id = "wifi_deauth"
     name = "DEAUTH"
     category = "WiFi"
@@ -34,7 +35,6 @@ class WifiDeauth:
     dependencies = [Dependency(name="aireplay-ng", required=True)]
 
     def __init__(self) -> None:
-        self._active = "WARN"   # "WARN" | "CONFIG" | "STATUS"
         self._running = False
         self._packets = 0
         self._error: str | None = None
@@ -43,7 +43,7 @@ class WifiDeauth:
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
-        self._active = "WARN"
+        self._nav_init("WARN")
         self._running = False
         self._packets = 0
         self._error = None
@@ -54,20 +54,20 @@ class WifiDeauth:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([0, 0, img.width, img.height], fill=VOID)
-        if self._active == "WARN":
+        if self.current_view == "WARN":
             self._render_warn(draw, img)
-        elif self._active == "CONFIG":
+        elif self.current_view == "CONFIG":
             self._render_config(draw, img)
         else:
             self._render_status(draw, img)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._active == "WARN":
+        if self.current_view == "WARN":
             if key == "OK":
                 self._enter_config(ctx)
             elif key == "BACK":
-                return "BACK"
-        elif self._active == "CONFIG":
+                return self._nav_pop()
+        elif self.current_view == "CONFIG":
             return self._on_key_config(ctx, key)
         else:
             return self._on_key_status(ctx, key)
@@ -104,20 +104,20 @@ class WifiDeauth:
                 ),
             ],
         )
-        self._active = "CONFIG"
+        self._nav_push("CONFIG")
 
     def _on_key_config(self, ctx: Any, key: str) -> str | None:
         if self._param_screen is None:
             return None
         result = self._param_screen.on_key(key)
         if result == "RUN":
-            self._active = "STATUS"
+            self._nav_push("STATUS")
             self._running = True
             self._packets = 0
             self._error = None
             threading.Thread(target=self._attack_worker, daemon=True).start()
         elif result == "BACK" or key == "BACK":
-            return "BACK"
+            return self._nav_pop()
         return None
 
     def _on_key_status(self, ctx: Any, key: str) -> str | None:
@@ -125,7 +125,10 @@ class WifiDeauth:
             if self._running:
                 self._running = False
             else:
-                return "BACK"
+                return self._nav_pop()
+        elif key == "BACK":
+            self._running = False
+            return self._nav_pop()
         return None
 
     # ------------------------------------------------------------------

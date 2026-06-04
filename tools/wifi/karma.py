@@ -23,6 +23,7 @@ from typing import Any
 from PIL import Image
 
 from flint.core.dependency import Dependency
+from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
@@ -116,7 +117,7 @@ class _PortalHandler(http.server.BaseHTTPRequestHandler):
 
 
 @flint_tool
-class KarmaTool:
+class KarmaTool(NavigationMixin):
     id = "karma"
     name = "Karma Attack"
     category = "WiFi"
@@ -137,7 +138,6 @@ class KarmaTool:
         self._ctx: Any = None
         self._http_server: http.server.HTTPServer | None = None
 
-        self._active = "CONFIG"    # CONFIG | PROBES | ATTACK
         self._param_screen: ParamScreen | None = None
         self._iface = "wlan0"
         self._template = _TEMPLATE_KEYS[0] if _TEMPLATE_KEYS else "google"
@@ -158,7 +158,7 @@ class KarmaTool:
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
         self._error = None
-        self._active = "CONFIG"
+        self._nav_init("CONFIG")
         self._selected_idx = 0
         self._attack_tab = 0
         self._creds_scroll = 0
@@ -182,17 +182,17 @@ class KarmaTool:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
-        if self._active == "CONFIG":
+        if self.current_view == "CONFIG":
             self._render_config(draw, img)
-        elif self._active == "PROBES":
+        elif self.current_view == "PROBES":
             self._render_probes(draw, img)
         else:
             self._render_attack(draw, img)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._active == "CONFIG":
+        if self.current_view == "CONFIG":
             return self._on_key_config(ctx, key)
-        elif self._active == "PROBES":
+        elif self.current_view == "PROBES":
             return self._on_key_probes(ctx, key)
         else:
             return self._on_key_attack(ctx, key)
@@ -212,10 +212,10 @@ class KarmaTool:
             self._probes.clear()
             self._credentials = []
             self._error = None
-            self._active = "PROBES"
+            self._nav_push("PROBES")
             self._selected_idx = 0
         elif result == "BACK" or key == "BACK":
-            return "BACK"
+            return self._nav_pop()
         return None
 
     def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
@@ -252,11 +252,11 @@ class KarmaTool:
                 self._active_ssid = target
                 self._monitoring = False
                 self._error = None
-                self._active = "ATTACK"
+                self._nav_push("ATTACK")
                 self._attack_tab = 0
                 threading.Thread(target=self._start_ap, args=(target,), daemon=True).start()
         elif key == "BACK":
-            self._active = "CONFIG"
+            self._nav_pop()
 
     def _render_probes(self, draw: ScaledDraw, img: Image.Image) -> None:
         font_sm = load_font("sm")
@@ -298,13 +298,15 @@ class KarmaTool:
         if key == "OK":
             self._ap_running = False
             self._stop_ap()
-            self._active = "PROBES"
+            self._nav_pop()
         elif key == "RIGHT":
             self._attack_tab = (self._attack_tab + 1) % 2
         elif key == "LEFT":
             self._attack_tab = (self._attack_tab - 1) % 2
         elif key == "BACK":
-            self._active = "PROBES"
+            self._ap_running = False
+            self._stop_ap()
+            self._nav_pop()
         elif key == "DOWN" and self._attack_tab == 1:
             with self._lock:
                 max_offset = max(0, len(self._credentials) - 1)

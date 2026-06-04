@@ -58,7 +58,7 @@ def test_render_detail_view_does_not_raise(tool, ctx):
     time.sleep(0.05)
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
-    tool._detail_view = True
+    tool._nav_push("detail")
     tool.render(draw, img)
     tool.deinit(ctx)
 
@@ -79,9 +79,9 @@ def test_on_key_ok_toggles_detail(tool, ctx):
                       "essid": "TestNet"}]
     tool._selected = 0
     tool.on_key(ctx, "OK")
-    assert tool._detail_view is True
+    assert tool.current_view == "detail"
     tool.on_key(ctx, "OK")
-    assert tool._detail_view is False
+    assert tool.current_view == "list"
     tool.deinit(ctx)
 
 
