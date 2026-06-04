@@ -51,6 +51,8 @@ class FileManagerTool:
         self._error: str | None = None
         self._modal: Modal | None = None
         self._delete_target: Path | None = None
+        self._move_browser: FileBrowserScreen | None = None
+        self._move_target: Path | None = None
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
@@ -74,6 +76,8 @@ class FileManagerTool:
             return self._on_key_action_menu(ctx, key)
         if self._state == _State.RENAME:
             return self._on_key_rename(ctx, key)
+        if self._state == _State.MOVE:
+            return self._on_key_move(ctx, key)
         return None
 
     def _on_key_browse(self, ctx: FlintContext, key: str) -> str | None:
@@ -124,7 +128,13 @@ class FileManagerTool:
             self._rename_target = entry.path
             self._rename_editor = StringEditor(entry.name)
             self._state = _State.RENAME
-        elif action == "Move":
+        elif action == "Move" and entry:
+            self._move_target = entry.path
+            self._move_browser = FileBrowserScreen(
+                root=self._browser._cwd if self._browser else Path.home(),
+                title=f"MOVE: {entry.name}",
+                mode="dir",
+            )
             self._state = _State.MOVE
         elif action == "Details":
             self._state = _State.DETAILS
@@ -163,6 +173,34 @@ class FileManagerTool:
         if self._browser:
             self._browser._load_entries()
         self._state = _State.BROWSE
+
+    def _on_key_move(self, ctx: FlintContext, key: str) -> str | None:
+        assert self._move_browser is not None
+        if key == "BACK":
+            self._move_browser = None
+            self._move_target = None
+            self._state = _State.BROWSE
+            return None
+        if key in ("KEY1", "ACTION"):
+            dest_dir = self._move_browser._cwd
+            assert self._move_target is not None
+            new_path = dest_dir / self._move_target.name
+            try:
+                self._move_target.rename(new_path)
+            except OSError as exc:
+                import errno
+                if exc.errno == errno.EXDEV:
+                    self._error = "Cannot move across devices"
+                else:
+                    self._error = str(exc)
+            self._move_browser = None
+            self._move_target = None
+            self._state = _State.BROWSE
+            if self._browser:
+                self._browser._load_entries()
+            return None
+        self._move_browser.on_key(key)
+        return None
 
     def _on_key_rename(self, ctx: FlintContext, key: str) -> str | None:
         assert self._rename_editor is not None
@@ -255,6 +293,10 @@ class FileManagerTool:
             assert self._browser is not None
             self._browser.render(draw, img, t)
             self._render_rename(draw, img, t)
+        elif self._state == _State.MOVE:
+            assert self._move_browser is not None
+            self._move_browser.render(draw, img, t)
+            render_key_hints(draw, img, hints=[("▲▼", "Scroll"), ("OK", "Enter"), ("KEY1", "Move here"), ("BACK", "Cancel")])
 
         if self._modal and self._modal.active:
             self._modal.render(draw, img)

@@ -262,3 +262,76 @@ def test_delete_non_empty_dir_shows_error(tmp_path):
 def test_delete_render_with_modal_does_not_raise(tmp_path):
     t, ctx, _ = _enter_delete(tmp_path)
     _render(t, ctx)
+
+
+def test_move_enters_move_state(tmp_path):
+    from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "hello.txt").write_text("content")
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "KEY1")
+    # Move is index 2 for files (Open/Edit=0, Rename=1, Move=2)
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "OK")
+    assert t._state == _State.MOVE
+
+
+def test_move_key1_moves_file(tmp_path):
+    from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "hello.txt").write_text("content")
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path / "src"
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")   # focus hello.txt
+    t.on_key(ctx, "KEY1")
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "OK")     # enter MOVE
+    # _move_browser is now showing tmp_path/src root; navigate to dest
+    # Simulate selecting dest by directly setting it:
+    t._move_browser._cwd = dest
+    t._move_browser._load_entries()
+    t.on_key(ctx, "KEY1")   # "Move here"
+    assert (dest / "hello.txt").exists()
+    assert not (tmp_path / "src" / "hello.txt").exists()
+    assert t._state == _State.BROWSE
+
+
+def test_move_back_cancels(tmp_path):
+    from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "hello.txt").write_text("content")
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "KEY1")
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "OK")
+    t.on_key(ctx, "BACK")
+    assert t._state == _State.BROWSE
+    assert (tmp_path / "hello.txt").exists()
+
+
+def test_move_render_does_not_raise(tmp_path):
+    from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "hello.txt").write_text("content")
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "KEY1")
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "OK")
+    _render(t, ctx)
