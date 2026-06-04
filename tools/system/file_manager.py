@@ -503,7 +503,7 @@ class FileManagerTool:
 
         render_key_hints(draw, img, hints=[("◄►", "Cursor"), ("▲▼", "Char"), ("OK", "Save"), ("BACK", "Cancel")])
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme = None) -> None:
+    def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme | None = None) -> None:
         from flint.ui.primitives import draw_alert
         from flint.ui.theme import Theme as _Theme
         t = theme or _Theme()

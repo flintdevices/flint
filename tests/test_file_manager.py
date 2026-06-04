@@ -160,7 +160,7 @@ def test_rename_ok_renames_file(tmp_path):
     from tools.system.file_manager import _State
     t, ctx, root = _enter_rename(tmp_path)
     # editor pre-filled with "hello.txt"; commit as-is
-    result = t.on_key(ctx, "OK")
+    t.on_key(ctx, "OK")
     assert t._state == _State.BROWSE
 
 
@@ -201,7 +201,7 @@ def test_rename_render_does_not_raise(tmp_path):
 
 
 def _enter_delete(tmp_path, is_dir=False):
-    from tools.system.file_manager import FileManagerTool, _State
+    from tools.system.file_manager import FileManagerTool
     if is_dir:
         (tmp_path / "subdir").mkdir()
     else:
@@ -241,7 +241,7 @@ def test_delete_cancelled_keeps_file(tmp_path):
 
 
 def test_delete_non_empty_dir_shows_error(tmp_path):
-    from tools.system.file_manager import FileManagerTool, _State
+    from tools.system.file_manager import FileManagerTool
     outer = tmp_path / "outer"
     outer.mkdir()
     (outer / "file.txt").write_text("x")
@@ -323,7 +323,7 @@ def test_move_back_cancels(tmp_path):
 
 
 def test_move_render_does_not_raise(tmp_path):
-    from tools.system.file_manager import FileManagerTool, _State
+    from tools.system.file_manager import FileManagerTool
     (tmp_path / "hello.txt").write_text("content")
     t = FileManagerTool()
     ctx = _make_ctx()
@@ -383,7 +383,7 @@ def test_details_render_does_not_raise(tmp_path):
 
 
 def _enter_editor(tmp_path, content="line one\nline two\nline three"):
-    from tools.system.file_manager import FileManagerTool, _State
+    from tools.system.file_manager import FileManagerTool
     f = tmp_path / "edit_me.txt"
     f.write_text(content)
     t = FileManagerTool()
@@ -417,7 +417,7 @@ def test_editor_loads_lines(tmp_path):
 
 
 def test_editor_binary_file_shows_error(tmp_path):
-    from tools.system.file_manager import FileManagerTool, _State
+    from tools.system.file_manager import FileManagerTool
     import time
     f = tmp_path / "bin.dat"
     f.write_bytes(b"hello\x00world")
