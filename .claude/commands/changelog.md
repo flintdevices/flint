@@ -2,10 +2,12 @@ Generate structured English release notes for a flint release.
 
 ## Invocation
 
-This command is called with `/changelog VERSION=x.y.z`.
+This command is called with `/changelog VERSION=x.y.z` or `/changelog VERSION=x.y.z --write`.
 
 Extract VERSION from the args string (e.g. `VERSION=1.2.3` → `1.2.3`).
 If VERSION is missing, stop and tell the user: "Usage: /changelog VERSION=x.y.z"
+
+Extract the `--write` flag: if `--write` is present in the args string, set `auto_write=true`; otherwise `auto_write=false`.
 
 ## Step 1 — Find commits since last tag
 
@@ -91,17 +93,22 @@ Format:
 - Each commit = one bullet in English
 - Sort sections alphabetically, but always put `System` last
 
-## Step 6 — Show preview
+## Step 6 — Show preview or auto-write
 
-Display the full generated block to the user and ask:
+If `auto_write=true`:
+- Print the generated block to stdout (no prompt, no wait).
+- Proceed directly to Step 7.
 
-"Preview of release notes for v<VERSION>:
+If `auto_write=false`:
+- Display the full generated block and ask:
 
-<block>
+  "Preview of release notes for v<VERSION>:
 
-Looks good? Reply **yes** to save, or describe what to change."
+  <block>
 
-Wait for user response. If they request changes, apply them and re-show. Repeat until confirmed.
+  Looks good? Reply **yes** to save, or describe what to change."
+
+  Wait for user response. If they request changes, apply them and re-show. Repeat until confirmed.
 
 ## Step 7 — Inject into CHANGELOG.md
 

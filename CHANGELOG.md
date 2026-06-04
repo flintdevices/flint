@@ -7,6 +7,16 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.6] - 2026-06-04
+
+### capture-reel
+- **New:** Add script to capture Instagram Reels via WebSocket and assemble with ffmpeg
+
+### System
+- **New:** Update on_key method to return string for BACK key handling across multiple tools
+
+---
+
 ## [0.0.5] - 2026-06-04
 
 ### app-shell

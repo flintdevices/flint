@@ -85,7 +85,7 @@ release:
 
 changelog:
 	@test -n "$(VERSION)" || { echo "[ERROR] Usage: make changelog VERSION=1.2.3"; exit 1; }
-	claude /changelog VERSION=$(VERSION)
+	claude --print --model claude-haiku-4-5-20251001 --allowedTools "Bash,Read,Write,Edit" -p "/changelog VERSION=$(VERSION) --write"
 
 deb:
 	rm -rf dist/deb
