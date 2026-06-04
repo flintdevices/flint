@@ -36,6 +36,7 @@ class _State(Enum):
     MOVE = auto()
     DETAILS = auto()
     EDITOR = auto()
+    NEW_FOLDER = auto()
 
 
 @flint_tool
@@ -73,6 +74,7 @@ class FileManagerTool:
         self._editor_truncated: bool = False
         self._editor_focus: FocusRing = FocusRing(1)
         self._line_editor: StringEditor | None = None
+        self._mkdir_editor: StringEditor | None = None
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
@@ -98,6 +100,8 @@ class FileManagerTool:
             return self._on_key_rename(ctx, key)
         if self._state == _State.MOVE:
             return self._on_key_move(ctx, key)
+        if self._state == _State.NEW_FOLDER:
+            return self._on_key_new_folder(ctx, key)
         if self._state == _State.DETAILS:
             return self._on_key_details(ctx, key)
         if self._state == _State.EDITOR:
@@ -125,9 +129,9 @@ class FileManagerTool:
         entry = self._browser.focused_entry if self._browser else None
         is_dir = entry.is_dir if entry else True
         if is_dir:
-            self._action_items = ["Rename", "Move", "Details", "Delete"]
+            self._action_items = ["New Folder", "Rename", "Move", "Details", "Delete"]
         else:
-            self._action_items = ["Open/Edit", "Rename", "Move", "Details", "Delete"]
+            self._action_items = ["New Folder", "Open/Edit", "Rename", "Move", "Details", "Delete"]
         self._action_focus = FocusRing(len(self._action_items))
         self._state = _State.ACTION_MENU
 
@@ -148,7 +152,10 @@ class FileManagerTool:
 
     def _dispatch_action(self, ctx: FlintContext, action: str) -> None:
         entry = self._browser.focused_entry if self._browser else None
-        if action == "Rename" and entry:
+        if action == "New Folder":
+            self._mkdir_editor = StringEditor("")
+            self._state = _State.NEW_FOLDER
+        elif action == "Rename" and entry:
             self._rename_target = entry.path
             self._rename_editor = StringEditor(entry.name)
             self._state = _State.RENAME
@@ -445,6 +452,50 @@ class FileManagerTool:
         self._rename_editor.on_key(key)
         return None
 
+    def _on_key_new_folder(self, ctx: FlintContext, key: str) -> str | None:
+        assert self._mkdir_editor is not None
+        if key == "BACK":
+            self._mkdir_editor = None
+            self._state = _State.BROWSE
+            return None
+        if key == "OK":
+            name = self._mkdir_editor.value.strip()
+            if not name:
+                self._error = "Name cannot be empty"
+                return None
+            cwd = self._browser._cwd if self._browser else Path.home()
+            new_dir = cwd / name
+            try:
+                new_dir.mkdir()
+            except OSError as exc:
+                self._error = str(exc)
+                return None
+            self._mkdir_editor = None
+            self._state = _State.BROWSE
+            if self._browser:
+                self._browser._load_entries()
+            return None
+        self._mkdir_editor.on_key(key)
+        return None
+
+    def _render_new_folder(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
+        assert self._mkdir_editor is not None
+        w, h = img.width, img.height
+        pad_x, pad_y = 30, 45
+        box_x0, box_y0 = pad_x, pad_y
+        box_x1, box_y1 = w - pad_x, h - pad_y
+
+        draw.rectangle([0, 0, w, h], fill=VOID)
+        draw.rectangle([box_x0, box_y0, box_x1, box_y1], fill=BG_ELEVATED)
+        draw.rectangle([box_x0, box_y0, box_x1, box_y1], outline=STONE_700, width=1)
+
+        font = _default_font(TEXT_SIZE["sm"])
+        draw.text((box_x0 + 8, box_y0 + 4), "NEW FOLDER", fill=CYAN_500, font=font)
+        draw.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=STONE_700, width=1)
+        draw.text((box_x0 + 8, box_y0 + 22), self._mkdir_editor.display, fill=TEXT_PRIMARY, font=font)
+
+        render_key_hints(draw, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Create"), ("BACK", "Cancel")])
+
     def _render_action_menu(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
         w, h = img.width, img.height
         pad_x, pad_y = 40, 30
@@ -498,7 +549,7 @@ class FileManagerTool:
         t = theme or _Theme()
         if self._state == _State.BROWSE:
             assert self._browser is not None
-            self._browser.render(draw, img, t)
+            self._browser.render(draw, img, t, hints=[("▲▼", "Scroll"), ("OK", "Open"), ("F2", "Actions"), ("BACK", "Back")])
         elif self._state == _State.ACTION_MENU:
             assert self._browser is not None
             self._browser.render(draw, img, t)
@@ -507,10 +558,13 @@ class FileManagerTool:
             assert self._browser is not None
             self._browser.render(draw, img, t)
             self._render_rename(draw, img, t)
+        elif self._state == _State.NEW_FOLDER:
+            assert self._browser is not None
+            self._browser.render(draw, img, t)
+            self._render_new_folder(draw, img, t)
         elif self._state == _State.MOVE:
             assert self._move_browser is not None
-            self._move_browser.render(draw, img, t)
-            render_key_hints(draw, img, hints=[("▲▼", "Scroll"), ("OK", "Enter"), ("F2", "Move here"), ("BACK", "Cancel")])
+            self._move_browser.render(draw, img, t, hints=[("▲▼", "Scroll"), ("OK", "Enter"), ("F2", "Move here"), ("BACK", "Cancel")])
         elif self._state == _State.DETAILS:
             self._render_details(draw, img, t)
         elif self._state == _State.EDITOR:

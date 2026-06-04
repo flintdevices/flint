@@ -104,7 +104,7 @@ class FileBrowserScreen:
             return self._handle_ok()
         if key == "BACK":
             return self._handle_back()
-        if key in ("KEY1", "LONG_OK"):
+        if key in ("KEY2", "LONG_OK"):
             return "ACTION"
         return None
 
@@ -133,7 +133,13 @@ class FileBrowserScreen:
         elif idx >= self._scroll + visible:
             self._scroll = idx - visible + 1
 
-    def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme") -> None:
+    def render(
+        self,
+        draw: "ScaledDraw",
+        img: "Image.Image",
+        theme: "Theme",
+        hints: list[tuple[str, str]] | None = None,
+    ) -> None:
         w, h = img.width, img.height
         font = _default_font(theme.font_size_sm)
         icon_font = _load_icon_font(theme.font_size_sm)
@@ -168,8 +174,8 @@ class FileBrowserScreen:
                 accent=theme.accent,
             )
 
-        hints = [("▲▼", "Scroll"), ("OK", "Open"), ("BACK", "Back")]
-        render_key_hints(draw, img, hints=hints)
+        footer = hints if hints is not None else [("▲▼", "Scroll"), ("OK", "Open"), ("BACK", "Back")]
+        render_key_hints(draw, img, hints=footer)
 
     def _render_breadcrumb(self, draw: "ScaledDraw", font, w: int, y_top: int, crumb_h: int) -> None:
         crumb = str(self._cwd)

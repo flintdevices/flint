@@ -168,18 +168,18 @@ def test_up_moves_cursor(tmp_tree):
     assert screen._focus.index == 0
 
 
-def test_key1_in_dir_mode_returns_action(tmp_tree):
+def test_key2_in_dir_mode_returns_action(tmp_tree):
     screen, selected = _make_browser(tmp_tree, mode="dir")
-    result = screen.on_key("KEY1")
+    result = screen.on_key("KEY2")
     assert result == "ACTION"
     assert selected == []  # on_select NOT called — caller decides
 
 
-def test_key1_in_dir_mode_after_entering_subdir_returns_action(tmp_tree):
+def test_key2_in_dir_mode_after_entering_subdir_returns_action(tmp_tree):
     screen, selected = _make_browser(tmp_tree, mode="dir")
     screen.on_key("DOWN")  # move to alpha (index 1)
     screen.on_key("OK")  # enter alpha/
-    result = screen.on_key("KEY1")
+    result = screen.on_key("KEY2")
     assert result == "ACTION"
     assert selected == []
 
@@ -264,9 +264,9 @@ def test_focused_entry_returns_none_on_truly_empty_dir(tmp_path):
     assert screen.focused_entry is None
 
 
-def test_key1_returns_action_in_file_mode(tmp_tree):
+def test_key2_returns_action_in_file_mode(tmp_tree):
     screen, _ = _make_browser(tmp_tree, mode="file")
-    result = screen.on_key("KEY1")
+    result = screen.on_key("KEY2")
     assert result == "ACTION"
 
 
@@ -276,8 +276,8 @@ def test_long_ok_returns_action(tmp_tree):
     assert result == "ACTION"
 
 
-def test_key1_returns_action_in_dir_mode(tmp_tree):
+def test_key2_returns_action_in_dir_mode(tmp_tree):
     screen, selected = _make_browser(tmp_tree, mode="dir")
-    result = screen.on_key("KEY1")
+    result = screen.on_key("KEY2")
     assert result == "ACTION"
     assert selected == []  # on_select NOT called — caller decides what to do
