@@ -11,6 +11,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
     TEXT_MUTED, TEXT_ACCENT, SUCCESS, TEXT_SIZE,
 )
+from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
 from tools.net.shell_tools.nmap_parser import NmapParser, NmapStats
 
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
 
 _HEADER_H = 18
 _FOOTER_H = 14
-_CONTENT_H = 170 - _HEADER_H - _FOOTER_H
+_CONTENT_H = DISPLAY_HEIGHT - _HEADER_H - _FOOTER_H
 
 _SCAN_FLAGS: dict[str, list[str]] = {
     "ping":    ["-sn"],
@@ -93,7 +94,7 @@ class NmapTool(ShellTool):
 
     def _build_output_screens(self, stats: NmapStats) -> list:
         progress_widget = _ProgressWidget(stats)
-        progress_page = [WidgetLayout(widget=progress_widget, rect=(0, _HEADER_H, 320, _CONTENT_H))]
+        progress_page = [WidgetLayout(widget=progress_widget, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
         host_rows: list[list[str]] = []
         host_table = ScrollableTable(
@@ -101,7 +102,7 @@ class NmapTool(ShellTool):
             col_widths=[140, 50, 80, 30],
             rows=host_rows,
         )
-        host_page = [WidgetLayout(widget=host_table, rect=(0, _HEADER_H, 320, _CONTENT_H))]
+        host_page = [WidgetLayout(widget=host_table, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
         text_screen = OutputScreen(self.name, display_parser=self.display_parser)
 

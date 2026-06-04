@@ -1,8 +1,8 @@
 from PIL import ImageDraw, Image
 from flint.display.theme import _load_font_px
+from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 
-DISPLAY_WIDTH  = 320
-DISPLAY_HEIGHT = 170
+__all__ = ["DISPLAY_WIDTH", "DISPLAY_HEIGHT", "ScaledDraw"]
 
 
 def _default_font(size: int = 12):

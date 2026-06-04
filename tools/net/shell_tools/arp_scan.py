@@ -9,12 +9,13 @@ from flint.ui.widgets.scrollable_table import ScrollableTable
 from flint.ui.widgets.stat_card import StatCard
 from flint.ui.widgets.stats_grid import StatsGrid
 from flint.display.theme import TEXT_PRIMARY, SUCCESS, INFO, WARNING
+from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
 from tools.net.shell_tools.arp_scan_parser import ArpScanParser, ArpStats
 
 _HEADER_H = 18
 _FOOTER_H = 14
-_CONTENT_H = 170 - _HEADER_H - _FOOTER_H
+_CONTENT_H = DISPLAY_HEIGHT - _HEADER_H - _FOOTER_H
 
 
 @flint_tool
@@ -32,7 +33,7 @@ class ArpScanTool(ShellTool):
             col_widths=[90, 110, 100],
             rows=rows,
         )
-        table_page = [WidgetLayout(widget=table, rect=(0, _HEADER_H, 320, _CONTENT_H))]
+        table_page = [WidgetLayout(widget=table, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
         cards = [
             StatCard(label="HOSTS",   value=None, color=SUCCESS),
@@ -41,7 +42,7 @@ class ArpScanTool(ShellTool):
             StatCard(label="TIME",    value=None, color=WARNING),
         ]
         grid = StatsGrid(cards=cards)
-        summary_page = [WidgetLayout(widget=grid, rect=(0, _HEADER_H, 320, _CONTENT_H))]
+        summary_page = [WidgetLayout(widget=grid, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
         text_screen = OutputScreen(self.name, display_parser=self.display_parser)
 

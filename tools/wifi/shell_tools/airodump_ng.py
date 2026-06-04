@@ -6,12 +6,13 @@ from flint.shell.shell_tool import ShellTool
 from flint.ui.screens.output_screen import OutputScreen
 from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
 from flint.ui.widgets.scrollable_table import ScrollableTable
+from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
 from tools.wifi.shell_tools.airodump_ng_parser import AirodumpParser, AirodumpStats
 
 _HEADER_H = 18
 _FOOTER_H = 14
-_CONTENT_H = 170 - _HEADER_H - _FOOTER_H
+_CONTENT_H = DISPLAY_HEIGHT - _HEADER_H - _FOOTER_H
 
 
 @flint_tool
@@ -29,7 +30,7 @@ class AirodumpNgTool(ShellTool):
             col_widths=[20, 110, 36, 36, 36],
             rows=ap_rows,
         )
-        ap_page = [WidgetLayout(widget=ap_table, rect=(0, _HEADER_H, 320, _CONTENT_H))]
+        ap_page = [WidgetLayout(widget=ap_table, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
         cli_rows: list[list[str]] = []
         cli_table = ScrollableTable(
@@ -37,7 +38,7 @@ class AirodumpNgTool(ShellTool):
             col_widths=[110, 110, 36, 36],
             rows=cli_rows,
         )
-        cli_page = [WidgetLayout(widget=cli_table, rect=(0, _HEADER_H, 320, _CONTENT_H))]
+        cli_page = [WidgetLayout(widget=cli_table, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
         text_screen = OutputScreen(self.name, display_parser=self.display_parser)
 

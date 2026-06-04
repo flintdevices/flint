@@ -7,12 +7,13 @@ from flint.ui.screens.output_screen import OutputScreen
 from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
 from flint.ui.widgets.scrollable_table import ScrollableTable
 from flint.ui.widgets.sparkline import Sparkline
+from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
 from tools.net.shell_tools.mtr_parser import MtrParser, MtrStats
 
 _HEADER_H = 18
 _FOOTER_H = 14
-_CONTENT_H = 170 - _HEADER_H - _FOOTER_H
+_CONTENT_H = DISPLAY_HEIGHT - _HEADER_H - _FOOTER_H
 
 
 @flint_tool
@@ -31,10 +32,10 @@ class MtrTool(ShellTool):
             rows=rows,
             highlight_last=True,
         )
-        table_page = [WidgetLayout(widget=table, rect=(0, _HEADER_H, 320, _CONTENT_H))]
+        table_page = [WidgetLayout(widget=table, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
         spark = Sparkline(samples=[])
-        spark_page = [WidgetLayout(widget=spark, rect=(0, _HEADER_H, 320, _CONTENT_H))]
+        spark_page = [WidgetLayout(widget=spark, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
         text_screen = OutputScreen(self.name, display_parser=self.display_parser)
 

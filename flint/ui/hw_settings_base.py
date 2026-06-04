@@ -6,7 +6,7 @@ from typing import Any
 from PIL import Image
 
 from flint.core.hw_config import HwConfigStore, HwSlotConfig
-from flint.display.config import ScaledDraw, _default_font
+from flint.display.config import ScaledDraw, _default_font, DISPLAY_HEIGHT
 from flint.display.theme import CYAN_500, SUCCESS, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE
 from flint.ui.key_hints import render_key_hints
 from flint.ui.theme import Theme as _Theme
@@ -159,7 +159,7 @@ class HwSettingsBase:
         return None
 
     def _clamp_scroll(self, ctx: Any) -> None:
-        h = getattr(getattr(ctx, "capabilities", None), "display_height", 170)
+        h = getattr(getattr(ctx, "capabilities", None), "display_height", DISPLAY_HEIGHT)
         content_h = h - HEADER_H - _HINT_H
         visible = content_h // _ROW_H
         if self._focus_idx < self._scroll_offset:
