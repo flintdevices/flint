@@ -71,3 +71,49 @@ def test_repeat_event_does_not_reset_press_time():
     reader._process_event(_FakeEvent(1, 28, 2), t0 + 0.2)    # key-repeat
     reader._process_event(_FakeEvent(1, 28, 0), t0 + 0.6)    # key-up — still >= 500ms from t0
     assert reader.get_key() == "LONG_OK"
+
+
+def _make_pygame_reader():
+    """Return a KeyboardInput-like object that processes events without pygame running."""
+    from flint.input import keyboard_input as mod
+
+    class _FakePygameInput:
+        def __init__(self):
+            self._pending: list[str] = []
+            self._pressed: set[int] = set()
+            self._press_times: dict[int, float] = {}
+
+        def process_event(self, event_type: int, key: int, unicode_: str, now: float) -> None:
+            mod._process_pygame_event(
+                self._pending, self._pressed, self._press_times, event_type, key, unicode_, now
+            )
+
+        def get_key(self):
+            if self._pending:
+                return self._pending.pop(0)
+            return None
+
+    return _FakePygameInput()
+
+
+_KEYDOWN = 768   # pygame.KEYDOWN constant value
+_KEYUP   = 769   # pygame.KEYUP constant value
+_K_RETURN = 13   # pygame.K_RETURN
+
+
+def test_pygame_short_ok_emits_ok():
+    reader = _make_pygame_reader()
+    t0 = 1000.0
+    reader.process_event(_KEYDOWN, _K_RETURN, "", t0)
+    reader.process_event(_KEYUP,   _K_RETURN, "", t0 + 0.1)
+    assert reader.get_key() == "OK"
+    assert reader.get_key() is None
+
+
+def test_pygame_long_ok_emits_long_ok():
+    reader = _make_pygame_reader()
+    t0 = 1000.0
+    reader.process_event(_KEYDOWN, _K_RETURN, "", t0)
+    reader.process_event(_KEYUP,   _K_RETURN, "", t0 + 0.6)
+    assert reader.get_key() == "LONG_OK"
+    assert reader.get_key() is None
