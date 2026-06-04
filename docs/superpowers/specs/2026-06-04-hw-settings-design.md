@@ -18,14 +18,13 @@ IR tools (e.g., TV-B-Gone) call `ctx.hal.ir_send()` without any user-configurabl
 2. When External is selected, let users configure the GPIO/pin fields for that category.
 3. Persist the configuration in `~/.flint/hw_config.json`, separate from `prefs.json`.
 4. Make the implementation reusable across all five categories with zero duplication of logic.
-5. Leave the HAL factory wiring out of scope — `hw_config.json` is written now, read by the HAL later.
+5. Wire `hw_config.json` into the HAL factory so the settings have observable effect at runtime.
 
 ---
 
 ## Non-Goals
 
-- Wiring `hw_config.json` into the HAL factory (future work).
-- Real IR/GPS HAL implementations (currently mock-pending).
+- Real IR/GPS HAL implementations (currently mock-pending — the factory wiring will select the correct HAL once real implementations exist).
 - Validating that a GPIO number actually exists on the target hardware.
 
 ---
@@ -205,6 +204,20 @@ Each field row: 14px. Max visible rows without scroll: ~9.
 
 ## Data flow
 
+**Boot / HAL factory:**
+```
+flint starts → HAL factory runs
+  → HwConfigStore.load() → HwConfig
+  → for each category (ir, gps, lora, nfc, rf):
+      if source == "onboard" and BoardProfile.*_pins is not None:
+          use onboard sub-HAL (pins from BoardProfile)
+      elif source == "external" and pins dict is not empty:
+          use external sub-HAL (pins from hw_config.json)
+      else:
+          use MockHAL (no hardware configured)
+```
+
+**Settings screen:**
 ```
 User opens "Settings" in IR category
   → IrSettings.init()
@@ -218,6 +231,7 @@ User changes source / pins → local state only (not yet saved)
 User presses OK on Save button
   → HwConfigStore.load() → mutate "ir" slot → HwConfigStore.save()
   → return "BACK" to shell
+  (changes take effect on next boot / HAL reinit)
 
 User presses BACK
   → discard local state → return "BACK"
