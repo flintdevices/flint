@@ -79,9 +79,13 @@ class FlintWebServer:
 
     @staticmethod
     def _parse_scale(path: str) -> int:
-        if "scale=2" in path:
-            return 2
-        return 1
+        import urllib.parse
+        qs = urllib.parse.urlparse(path).query
+        try:
+            s = int(urllib.parse.parse_qs(qs).get("scale", ["1"])[0])
+            return max(1, min(s, 16))
+        except (ValueError, IndexError):
+            return 1
 
     async def _ws_handler(self, ws) -> None:
         path = ws.request.path if hasattr(ws, "request") else "/"

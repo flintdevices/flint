@@ -11,8 +11,7 @@ _MIN_INTERVAL = 1.0 / 30  # cap at 30 fps per client
 
 class ScreenCast:
     def __init__(self):
-        self._clients: set = set()          # scale=1 clients
-        self._clients_2x: set = set()       # scale=2 clients
+        self._clients: dict[int, set] = {}  # scale → set of websockets
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._broadcast_pending: bool = False
         self._last_frame_time: float = 0.0
@@ -22,17 +21,14 @@ class ScreenCast:
         self._loop = loop
 
     def register(self, websocket, scale: int = 1) -> None:
-        if scale == 2:
-            self._clients_2x.add(websocket)
-        else:
-            self._clients.add(websocket)
+        self._clients.setdefault(scale, set()).add(websocket)
 
     def unregister(self, websocket) -> None:
-        self._clients.discard(websocket)
-        self._clients_2x.discard(websocket)
+        for s in self._clients.values():
+            s.discard(websocket)
 
     def _has_clients(self) -> bool:
-        return bool(self._clients or self._clients_2x)
+        return any(self._clients.values())
 
     def broadcast_sync(self, img: Image.Image) -> None:
         if not self._has_clients() or self._loop is None:
@@ -66,25 +62,21 @@ class ScreenCast:
             return
 
         dead: set = set()
+        w, h = img.size
 
-        if self._clients:
-            data_1x = self._encode(img)
-            for ws in set(self._clients):
+        for scale, clients in self._clients.items():
+            if not clients:
+                continue
+            if scale == 1:
+                data = self._encode(img)
+            else:
+                scaled = img.resize((w * scale, h * scale), Image.Resampling.NEAREST)
+                data = self._encode(scaled)
+            for ws in set(clients):
                 try:
-                    await ws.send(data_1x)
-                except Exception:
-                    dead.add(ws)
-
-        if self._clients_2x:
-            w, h = img.size
-            img_2x = img.resize((w * 2, h * 2), Image.Resampling.LANCZOS)
-            data_2x = self._encode(img_2x)
-            for ws in set(self._clients_2x):
-                try:
-                    await ws.send(data_2x)
+                    await ws.send(data)
                 except Exception:
                     dead.add(ws)
 
         for ws in dead:
-            self._clients.discard(ws)
-            self._clients_2x.discard(ws)
+            self.unregister(ws)
