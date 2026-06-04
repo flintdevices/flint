@@ -91,13 +91,30 @@ class GpsPins:
     uart_baud: int = 9600
 ```
 
-`BoardProfile` gains two new fields:
+**`LoraPins` is also modified** — `gps_port` and `gps_baud` are removed from it and replaced by `GpsPins`:
+
+```python
+@dataclass(frozen=True)
+class LoraPins:
+    spi_bus:  int
+    spi_dev:  int
+    nss_pin:  int
+    rst_pin:  int
+    irq_pin:  int
+    busy_pin: int
+    i2c_bus:  int    # PI4IOE I/O expander controlling SX1262 — not GPS
+    # gps_port and gps_baud removed; GPS is now a separate GpsPins slot
+```
+
+The GPS UART fields that were on `LoraPins` (`gps_port`, `gps_baud`) move to `GpsPins` and become a standalone `gps_pins` slot on `BoardProfile`. The `RealLoraHAL` currently reads `self._pins.gps_port` / `self._pins.gps_baud` — this must be updated to receive `gps_pins` separately (passed at construction time or via the HAL context).
+
+`BoardProfile` gains two new fields and loses the GPS fields from `LoraPins`:
 ```python
 ir_pins:  IrPins  | None   # None = no onboard IR
 gps_pins: GpsPins | None   # None = no onboard GPS
 ```
 
-**Cardputer:** `ir_pins = None` for now — onboard IR GPIO not yet confirmed. Will be filled when confirmed from hardware schematics.  
+**Cardputer:** `ir_pins = None` for now — onboard IR GPIO not yet confirmed. Will be filled when confirmed from hardware schematics. `gps_pins = GpsPins(uart_port="/dev/ttyS1", uart_baud=115200)` — moved from `LoraPins`.  
 **RPi3B:** `ir_pins = None`, `gps_pins = None` — no onboard hardware.
 
 The settings screen reads the current `BoardProfile` to determine whether "Onboard" is a valid option: if the `*Pins` field for the category is `None`, the option is hidden.
@@ -220,9 +237,11 @@ User presses BACK
 - `tools/rf/rf_settings.py`
 
 **Modified:**
-- `flint/hal/boards/profile.py` — add `IrPins`, `GpsPins`, extend `BoardProfile`
-- `flint/hal/boards/cardputer.py` — add `ir_pins=None`, `gps_pins=None`
+- `flint/hal/boards/profile.py` — add `IrPins`, `GpsPins`; strip `gps_port`/`gps_baud` from `LoraPins`; add `ir_pins`, `gps_pins` to `BoardProfile`
+- `flint/hal/boards/cardputer.py` — add `ir_pins=None`, `gps_pins=GpsPins(...)` (moved from `lora_pins`); remove `gps_port`/`gps_baud` from `LoraPins` instantiation
 - `flint/hal/boards/rpi3b.py` — add `ir_pins=None`, `gps_pins=None`
+- `flint/hal/real/lora.py` — update `RealLoraHAL` to receive `gps_pins: GpsPins | None` separately instead of reading from `LoraPins`
+- `flint/hal/assembly.py` — pass `gps_pins=profile.gps_pins` when constructing `RealLoraHAL`
 
 **Tests:**
 - `tests/test_hw_config.py` — load/save, defaults, round-trip
