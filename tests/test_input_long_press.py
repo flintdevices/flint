@@ -1,8 +1,6 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import time
-import pytest
 
 _LONG_THRESHOLD = 0.5  # seconds — must match implementation
 

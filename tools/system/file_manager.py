@@ -12,13 +12,16 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    BG_ELEVATED, CYAN_500, STONE_700, TEXT_INVERSE, TEXT_PRIMARY,
-    TEXT_SIZE, VOID,
+    BG_ELEVATED, BG_SECONDARY, CYAN_500, STONE_700, TEXT_INVERSE, TEXT_MUTED,
+    TEXT_PRIMARY, TEXT_SIZE, VOID,
 )
 from flint.ui.focus import FocusRing
-from flint.ui.key_hints import render_key_hints
+from flint.ui.key_hints import render_key_hints, HINT_H as _HINT_H
+from flint.ui.primitives import draw_tool_header, HEADER_H, draw_alert
 from flint.ui.screens.file_browser_screen import FileBrowserScreen
 from flint.ui.widgets.modal import Modal
+from flint.ui.widgets.stat_card import StatCard
+from flint.ui.widgets.stats_grid import StatsGrid
 from flint.ui.widgets.string_editor import StringEditor
 
 if TYPE_CHECKING:
@@ -248,7 +251,7 @@ class FileManagerTool:
             else:
                 self._state = _State.BROWSE
             return None
-        if key == "KEY1":
+        if key == "KEY2":
             self._save_editor()
             return None
         if key == "UP":
@@ -282,11 +285,6 @@ class FileManagerTool:
             self._state = _State.BROWSE
 
     def _render_editor(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
-        from flint.display.config import _default_font as _dfont
-        from flint.display.theme import TEXT_SIZE, CYAN_500, TEXT_MUTED, BG_SECONDARY
-        from flint.ui.key_hints import HINT_H as _HINT_H
-        from flint.ui.primitives import draw_tool_header, HEADER_H
-
         w, h = img.width, img.height
         title = (self._editor_path.name if self._editor_path else "EDITOR")
         if self._editor_dirty:
@@ -295,13 +293,12 @@ class FileManagerTool:
             title += "  [truncated]"
         draw_tool_header(draw, img, title)
 
-        font = _dfont(TEXT_SIZE["xs"])
+        font = _default_font(TEXT_SIZE["xs"])
         top = HEADER_H + 2
         row_h = TEXT_SIZE["xs"] + 3
         visible = max(1, (h - top - _HINT_H - 2) // row_h)
 
         if self._editor_error:
-            from flint.ui.primitives import draw_alert
             draw_alert(img, (0, top, w, top + 16), self._editor_error, variant="error")
         elif not self._lines_ready:
             draw.text((4, top + 4), "Loading…", fill=TEXT_MUTED, font=font)
@@ -322,13 +319,13 @@ class FileManagerTool:
                     else self._lines[abs_i]
                 )
                 draw.text((2, y), num, fill=TEXT_MUTED, font=font)
-                fg = getattr(theme, "fg", TEXT_MUTED)
+                fg = getattr(theme, "fg", TEXT_PRIMARY)
                 draw.text((26, y), line_text, fill=CYAN_500 if focused else fg, font=font)
 
         if self._line_editor:
-            render_key_hints(draw, img, hints=[("◄►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("BACK", "Cancel")])
+            render_key_hints(draw, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("BACK", "Cancel")])
         else:
-            render_key_hints(draw, img, hints=[("▲▼", "Line"), ("OK", "Edit"), ("KEY1", "Save"), ("BACK", "Cancel")])
+            render_key_hints(draw, img, hints=[("▲▼", "Line"), ("OK", "Edit"), ("F2", "Save"), ("BACK", "Cancel")])
 
     def _enter_details(self, path: Path) -> None:
         self._details_path = path
@@ -373,16 +370,9 @@ class FileManagerTool:
         return None
 
     def _render_details(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
-        from flint.display.config import _default_font as _dfont
-        from flint.display.theme import TEXT_SIZE, CYAN_500
-        from flint.ui.key_hints import HINT_H as _HINT_H
-        from flint.ui.primitives import draw_tool_header, HEADER_H
-        from flint.ui.widgets.stat_card import StatCard
-        from flint.ui.widgets.stats_grid import StatsGrid
-
         draw_tool_header(draw, img, "DETAILS")
         w, h = img.width, img.height
-        font = _dfont(TEXT_SIZE["sm"])
+        font = _default_font(TEXT_SIZE["sm"])
         name = self._details_path.name if self._details_path else ""
         draw.text((4, HEADER_H + 3), name, fill=CYAN_500, font=font)
 
@@ -406,7 +396,7 @@ class FileManagerTool:
             self._move_target = None
             self._state = _State.BROWSE
             return None
-        if key in ("KEY1", "ACTION"):
+        if key in ("KEY2", "ACTION"):
             dest_dir = self._move_browser._cwd
             assert self._move_target is not None
             new_path = dest_dir / self._move_target.name
@@ -501,10 +491,9 @@ class FileManagerTool:
         draw.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=STONE_700, width=1)
         draw.text((box_x0 + 8, box_y0 + 22), self._rename_editor.display, fill=TEXT_PRIMARY, font=font)
 
-        render_key_hints(draw, img, hints=[("◄►", "Cursor"), ("▲▼", "Char"), ("OK", "Save"), ("BACK", "Cancel")])
+        render_key_hints(draw, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Save"), ("BACK", "Cancel")])
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme | None = None) -> None:
-        from flint.ui.primitives import draw_alert
         from flint.ui.theme import Theme as _Theme
         t = theme or _Theme()
         if self._state == _State.BROWSE:
@@ -521,7 +510,7 @@ class FileManagerTool:
         elif self._state == _State.MOVE:
             assert self._move_browser is not None
             self._move_browser.render(draw, img, t)
-            render_key_hints(draw, img, hints=[("▲▼", "Scroll"), ("OK", "Enter"), ("KEY1", "Move here"), ("BACK", "Cancel")])
+            render_key_hints(draw, img, hints=[("▲▼", "Scroll"), ("OK", "Enter"), ("F2", "Move here"), ("BACK", "Cancel")])
         elif self._state == _State.DETAILS:
             self._render_details(draw, img, t)
         elif self._state == _State.EDITOR:

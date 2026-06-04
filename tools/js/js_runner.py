@@ -61,6 +61,7 @@ class JsRunnerTool:
         self._last_source: str = ""
         self._lock = threading.Lock()
         self._browser: FileBrowserScreen | None = None
+        self._browser_requested: bool = False
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
@@ -69,18 +70,25 @@ class JsRunnerTool:
         self._output_scroll = 0
         self._error = None
         self._current_script = ""
-        self._browser = FileBrowserScreen(
-            root=Path.home(),
-            on_select=self._on_script_selected,
-            mode="file",
-            filter=".js",
-            title="JS RUNNER",
-        )
+        self._browser = None
+        self._browser_requested = True
 
     def deinit(self, ctx: FlintContext) -> None:
         self._running = False
 
+    def _get_browser(self) -> FileBrowserScreen:
+        if self._browser is None:
+            self._browser = FileBrowserScreen(
+                root=Path.home(),
+                on_select=self._on_script_selected,
+                mode="file",
+                filter=".js",
+                title="JS RUNNER",
+            )
+        return self._browser
+
     def _on_script_selected(self, path: Path) -> None:
+        self._browser_requested = False
         self._browser = None
         self._current_script = path.name
         source = path.read_text(encoding="utf-8")
@@ -180,8 +188,8 @@ class JsRunnerTool:
             self._running = False
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
-        if self._browser is not None:
-            result = self._browser.on_key(key)
+        if self._browser_requested:
+            result = self._get_browser().on_key(key)
             if result == "BACK":
                 return "BACK"
             return None
@@ -194,11 +202,11 @@ class JsRunnerTool:
         return None
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        if self._browser is not None:
+        if self._browser_requested:
             if theme is None:
                 from flint.ui.theme import Theme
                 theme = Theme()
-            self._browser.render(draw, img, theme)
+            self._get_browser().render(draw, img, theme)
             return
         w, h = img.width, img.height
         font = load_font("sm")

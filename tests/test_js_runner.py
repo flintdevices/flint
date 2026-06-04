@@ -120,15 +120,13 @@ def test_run_script_wifi_scan_returns_list(tool, ctx):
 def test_init_creates_internal_file_browser(tool):
     """After init, an internal FileBrowserScreen is created (not pushed to nav)."""
     from flint.ui.nav_stack import NavStack
-    from flint.ui.screens.file_browser_screen import FileBrowserScreen
     from flint.hal.factory import get_hal
     from flint.core.context import FlintContext
     stack = NavStack()
     ctx = FlintContext(hal=get_hal(), nav=stack)
     tool.init(ctx)
     assert stack.depth() == 0, "init() must not push onto the nav stack"
-    assert tool._browser is not None
-    assert isinstance(tool._browser, FileBrowserScreen)
+    assert tool._browser_requested, "init() must flag that the browser should be shown"
     tool.deinit(ctx)
 
 
@@ -148,6 +146,7 @@ def test_ok_reruns_last_script_after_execution(tool, ctx):
     """After a script finishes, pressing OK re-executes the same script (second run)."""
     tool.init(ctx)
     tool._browser = None  # skip file browser; simulate script already selected
+    tool._browser_requested = False
     tool._last_source = "print('hello');"
     tool._current_script = "test.js"
 
