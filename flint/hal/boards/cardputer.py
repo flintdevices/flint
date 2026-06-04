@@ -1,5 +1,5 @@
 """BoardProfile for M5Stack CardputerZero / Cardputer-Adv."""
-from flint.hal.boards.profile import BoardProfile, IrPins, GpsPins, RfPins, NfcPins, LoraPins
+from flint.hal.boards.profile import BoardProfile, GpsPins, RfPins, NfcPins, LoraPins
 from flint.hal.capabilities import DeviceCapabilities
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 

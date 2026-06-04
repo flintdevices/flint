@@ -7,7 +7,7 @@ from PIL import Image
 
 from flint.core.hw_config import HwConfigStore, HwSlotConfig
 from flint.display.config import ScaledDraw
-from flint.display.theme import CYAN_500, SUCCESS, TEXT_MUTED, TEXT_PRIMARY, VOID, load_font
+from flint.display.theme import CYAN_500, SUCCESS, TEXT_MUTED, TEXT_PRIMARY, load_font
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.widgets.select_field import SelectField
@@ -35,7 +35,7 @@ _SOURCE_KEY = {
 }
 
 
-def _pins_fields(pins_class: type) -> list[dataclasses.Field]:
+def _pins_fields(pins_class: type) -> tuple[dataclasses.Field, ...]:
     return dataclasses.fields(pins_class)
 
 
@@ -48,6 +48,7 @@ class HwSettingsBase:
         board_pins_attr: str  — attribute name on BoardProfile (e.g. "ir_pins")
     """
 
+    category: str
     hw_category: str
     pins_class: type
     board_pins_attr: str
@@ -97,7 +98,7 @@ class HwSettingsBase:
     def _is_onboard(self) -> bool:
         return self._source_field.value == _SOURCE_ONBOARD
 
-    def _pin_fields(self) -> list[dataclasses.Field]:
+    def _pin_fields(self) -> tuple[dataclasses.Field, ...]:
         return _pins_fields(self.pins_class)
 
     def _total_focus_items(self) -> int:

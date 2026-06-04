@@ -1,11 +1,10 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import pytest
 from unittest.mock import MagicMock
 from PIL import Image
 
-from flint.core.hw_config import HwConfig, HwSlotConfig, HwConfigStore
+from flint.core.hw_config import HwConfigStore
 from flint.hal.boards.profile import IrPins
 from flint.ui.hw_settings_base import HwSettingsBase
 from flint.core.tool import flint_tool

@@ -2,8 +2,6 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import json
-import pytest
-from pathlib import Path
 from flint.core.hw_config import HwSlotConfig, HwConfig, HwConfigStore
 
 
