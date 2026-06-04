@@ -103,14 +103,14 @@ class RfScanTool:
             ("BACK", "Exit"),
         ])
 
-    def on_key(self, ctx, key: str) -> None:
+    def on_key(self, ctx, key: str) -> str | None:
         if key in ("KEY1", "TAB") and not self._scanning:
             self._signal = None
             self._error  = None
             self._stop.clear()
             self._scanning = True
             threading.Thread(target=self._worker, daemon=True).start()
-            return
+            return None
 
         if key == "OK" and self._signal is not None and not self._scanning:
             threading.Thread(
@@ -118,11 +118,13 @@ class RfScanTool:
                 args=(dict(self._signal), self._freq_mhz),
                 daemon=True,
             ).start()
-            return
+            return None
 
         if key == "BACK":
             self._stop.set()
             self._scanning = False
+            return "BACK"
+        return None
 
     # ------------------------------------------------------------------ #
     # Worker threads                                                       #

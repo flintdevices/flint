@@ -146,7 +146,7 @@ class Nrf24MousejackTool:
             draw.text((_PAD_X, top + 16), "Text:", font=font_xs, fill=TEXT_SECONDARY)
             draw.text((_PAD_X, top + 28), display[:40], font=font_sm, fill=TEXT_PRIMARY)
 
-    def on_key(self, ctx, key: str) -> None:
+    def on_key(self, ctx, key: str) -> str | None:
         if self._state == _STATE_SCANNING:
             if key == "BACK":
                 self._scan_stop.set()
@@ -154,7 +154,10 @@ class Nrf24MousejackTool:
                 self._rebuild_table()
 
         elif self._state == _STATE_TARGETS:
-            if key in ("OK",) and self._targets:
+            if key == "BACK":
+                return "BACK"
+
+            elif key in ("OK",) and self._targets:
                 self._selected_idx = self._table.scroll_offset if self._table else 0
                 self._editor = StringEditor(initial="")
                 self._state = _STATE_INJECT

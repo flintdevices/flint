@@ -180,10 +180,10 @@ class WifiManagerTool:
     # Input
     # ------------------------------------------------------------------
 
-    def on_key(self, ctx, key: str) -> None:
+    def on_key(self, ctx, key: str) -> str | None:
         if self._modal and self._modal.active:
             self._modal.on_key(key)
-            return
+            return None
 
         if self._editor:
             result = self._editor.on_key(key)
@@ -195,12 +195,16 @@ class WifiManagerTool:
             elif result is False:
                 self._editor = None
                 self._pending_ap = None
-            return
+            return None
+
+        if key == "BACK":
+            return "BACK"
 
         if self._view == "status":
             self._on_key_status(ctx, key)
         else:
             self._on_key_networks(ctx, key)
+        return None
 
     def _on_key_status(self, ctx, key: str) -> None:
         if key == "OK":

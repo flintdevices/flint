@@ -167,7 +167,7 @@ class TvBGoneTool:
 
     # --- input ---
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if self._state == "idle":
             if key in ("UP", "DOWN"):
                 self._focus.wrap(key)
@@ -179,7 +179,7 @@ class TvBGoneTool:
             elif key in ("OK", "KEY1", "TAB"):
                 self._start()
             elif key == "BACK":
-                pass  # shell handles navigation out
+                return "BACK"
 
         elif self._state in ("running", "paused"):
             if key in ("OK", "KEY1", "TAB"):

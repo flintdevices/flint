@@ -112,13 +112,15 @@ class ShellTool:
         self._proc = None
         self._worker = None
 
-    def on_key(self, ctx: "FlintContext", key: str) -> None:
+    def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         if self._active == "PARAMS":
             if self._param_screen is None:
-                return
+                return None
             result = self._param_screen.on_key(key)
             if result == "RUN":
                 self._start_run()
+            elif result == "BACK":
+                return "BACK"
         elif self._active == "OUTPUT":
             if not self._output_screens:
                 return

@@ -35,9 +35,9 @@ class CarouselScreen:
     def module_name(self) -> str:
         return self._module_name
 
-    def on_key(self, key: str) -> None:
+    def on_key(self, key: str) -> str | None:
         if not self._items:
-            return
+            return None
         n = len(self._items)
         if key == "RIGHT":
             self._index = (self._index + 1) % n
@@ -45,6 +45,9 @@ class CarouselScreen:
             self._index = (self._index - 1) % n
         elif key in ("OK", "ENTER"):
             self._on_select(self._index)
+        elif key == "BACK":
+            return "BACK"
+        return None
 
     def render(self, draw: ScaledDraw, img: "Image.Image", theme: "Theme") -> None:
         if not self._items:

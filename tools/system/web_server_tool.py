@@ -100,10 +100,13 @@ class WebServerTool:
         hint = [("OK", "Stop")] if self._running else [("OK", "Start")]
         render_key_hints(draw, img, hint)
 
-    def on_key(self, ctx, key: str) -> None:
+    def on_key(self, ctx, key: str) -> str | None:
+        if key == "BACK":
+            return "BACK"
         if key == "OK":
             if self._running:
                 self._stop_server()
             else:
                 self._thread = threading.Thread(target=self._run_server, daemon=True)
                 self._thread.start()
+        return None

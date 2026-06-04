@@ -84,18 +84,20 @@ class NfcScanTool:
         # IDLE
         render_key_hints(draw, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
 
-    def on_key(self, ctx, key: str) -> None:
+    def on_key(self, ctx, key: str) -> str | None:
         if key in ("KEY1", "TAB") and self._state != _SCANNING:
             self._tags = []
             self._error = None
             self._stop.clear()
             self._state = _SCANNING
             threading.Thread(target=self._worker, daemon=True).start()
-            return
+            return None
 
         if key == "BACK":
             self._stop.set()
             self._state = _IDLE
+            return "BACK"
+        return None
 
     def _worker(self) -> None:
         try:

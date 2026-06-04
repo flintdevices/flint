@@ -81,6 +81,8 @@ class ParamScreen:
             else:
                 self._index = len(self._params)
             self._follow_selection()
+        elif key == "BACK":
+            return "BACK"
         return None
 
     def _adjust_value(self, key: str) -> None:

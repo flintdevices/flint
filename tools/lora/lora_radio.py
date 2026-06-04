@@ -131,25 +131,25 @@ class LoraRadioTool:
                 ("BACK", "Exit"),
             ])
 
-    def on_key(self, ctx, key: str) -> None:
+    def on_key(self, ctx, key: str) -> str | None:
         if key in ("KEY1", "TAB") and not self._receiving:
             self._error = None
             self._tx_sent = False
             self._stop.clear()
             self._receiving = True
             threading.Thread(target=self._rx_worker, daemon=True).start()
-            return
+            return None
 
         if key == "OK" and not self._receiving:
             self._error = None
             self._tx_sent = False
             threading.Thread(target=self._tx_worker, daemon=True).start()
-            return
+            return None
 
         if key == "BACK":
             self._stop.set()
             self._receiving = False
-            return
+            return "BACK"
 
         if key == "DOWN":
             with self._lock:

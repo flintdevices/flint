@@ -20,5 +20,7 @@ class DummyTool:
         draw.rectangle([0, 0, img.width, img.height], fill="black")
         draw.text((10, 10), "Dummy tool\nPress BACK to exit", fill="white")
 
-    def on_key(self, ctx, key: str) -> None:
-        pass
+    def on_key(self, ctx, key: str) -> str | None:
+        if key == "BACK":
+            return "BACK"
+        return None

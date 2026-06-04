@@ -27,9 +27,12 @@ class MyTool:
         draw.rectangle([0, 0, img.width, img.height], fill="black")
         draw.text((4, 4), self.name, fill="white")
 
-    def on_key(self, ctx, key: str) -> None:
+    def on_key(self, ctx, key: str) -> str | None:
         # Keys: UP, DOWN, LEFT, RIGHT, OK, KEY1..KEY5, BACK
-        pass
+        # Return "BACK" to signal the shell to pop the navigation stack.
+        if key == "BACK":
+            return "BACK"
+        return None
 ```
 
 ## Using the HAL
@@ -82,15 +85,18 @@ from flint.ui.focus import FocusRing
 def init(self, ctx):
     self._focus = FocusRing(count=3)  # 3 focusable elements
 
-def on_key(self, ctx, key):
+def on_key(self, ctx, key) -> str | None:
+    if key == "BACK":
+        return "BACK"
     if self._focus.wrap(key):   # consumes UP/DOWN, moves focus
-        return
+        return None
     if self._focus.is_focused(0):
         self._field_a.on_key(key)
     elif self._focus.is_focused(1):
         self._field_b.on_key(key)
     elif self._focus.is_focused(2):
         self._btn.on_key(key)
+    return None
 ```
 
 ## Form widgets
@@ -167,11 +173,14 @@ self._modal = Modal(
 )
 
 # In on_key (handle modal first):
-def on_key(self, ctx, key):
+def on_key(self, ctx, key) -> str | None:
     if self._modal.active:
         self._modal.on_key(key)
-        return
+        return None
+    if key == "BACK":
+        return "BACK"
     # ... normal key handling ...
+    return None
 
 # In render (draw modal last):
 def render(self, draw, img):

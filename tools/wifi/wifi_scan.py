@@ -70,9 +70,12 @@ class WifiScan:
 
         render_key_hints(draw, img, [("OK", "Rescan")])
 
-    def on_key(self, ctx, key: str) -> None:
+    def on_key(self, ctx, key: str) -> str | None:
+        if key == "BACK":
+            return "BACK"
         if key == "OK" and not self._scanning:
             self._scanning = True
             self._error = None
             t = threading.Thread(target=self._scan_worker, daemon=True)
             t.start()
+        return None

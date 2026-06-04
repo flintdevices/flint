@@ -110,16 +110,18 @@ class GpsInfoTool:
 
         render_key_hints(draw, img, hints=[("TAB", "Re-poll"), ("BACK", "Exit")])
 
-    def on_key(self, ctx, key: str) -> None:
+    def on_key(self, ctx, key: str) -> str | None:
         if key in ("KEY1", "TAB"):
             self._error = None
             self._repoll.set()
-            return
+            return None
 
         if key == "BACK":
             self._stop.set()
             self._repoll.set()
-            return
+            return "BACK"
+
+        return None
 
     def _poll_worker(self) -> None:
         try:
