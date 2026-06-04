@@ -52,8 +52,9 @@ _XTAL_FREQ          = 32_000_000  # SX1262 crystal: 32 MHz
 
 
 class RealLoraHAL:
-    def __init__(self, pins) -> None:
+    def __init__(self, pins, gps_pins=None) -> None:
         self._pins        = pins
+        self._gps_pins    = gps_pins   # GpsPins | None
         self._spi: Any    = None
         self._gpio_ready  = False
         self._i2c: Any    = None
@@ -240,8 +241,10 @@ class RealLoraHAL:
     def gps_read(self, timeout_s: float = 5.0) -> "dict | None":
         """Read NMEA sentences from ATGM336H until a valid GGA fix is found."""
         import serial
+        if self._gps_pins is None:
+            return None
         try:
-            ser = serial.Serial(self._pins.gps_port, self._pins.gps_baud, timeout=1.0)
+            ser = serial.Serial(self._gps_pins.uart_port, self._gps_pins.uart_baud, timeout=1.0)
         except Exception:
             return None
         try:

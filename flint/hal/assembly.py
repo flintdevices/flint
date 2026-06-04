@@ -60,7 +60,7 @@ def build_real_subhals(profile) -> dict:
     sys_hal  = RealSysHAL()
     rf_hal   = RealRfHAL(exec_fn=sys_hal.exec, pins=profile.rf_pins)
     nfc_hal  = RealNfcHAL(pins=profile.nfc_pins)
-    lora_hal = RealLoraHAL(pins=profile.lora_pins)
+    lora_hal = RealLoraHAL(pins=profile.lora_pins, gps_pins=profile.gps_pins)
 
     return dict(
         wifi    = RealWifiHAL(exec_fn=sys_hal.exec),
