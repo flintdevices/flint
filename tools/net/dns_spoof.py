@@ -146,19 +146,19 @@ class DNSSpoofTool:
         else:
             self._render_status(draw, img)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if self._active == "CONFIG":
-            self._on_key_config(ctx, key)
+            return self._on_key_config(ctx, key)
         else:
-            self._on_key_status(ctx, key)
+            return self._on_key_status(ctx, key)
 
     # ------------------------------------------------------------------
     # Config screen
     # ------------------------------------------------------------------
 
-    def _on_key_config(self, ctx: Any, key: str) -> None:
+    def _on_key_config(self, ctx: Any, key: str) -> str | None:
         if self._param_screen is None:
-            return
+            return None
         result = self._param_screen.on_key(key)
         if result == "RUN":
             v = self._param_screen.values
@@ -168,6 +168,9 @@ class DNSSpoofTool:
             self._running = True
             self._active = "STATUS"
             threading.Thread(target=self._start_attack, daemon=True).start()
+        elif result == "BACK" or key == "BACK":
+            return "BACK"
+        return None
 
     def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
         self._render_header(draw, img, "DNS SPOOF")
@@ -190,12 +193,14 @@ class DNSSpoofTool:
     # Status screen
     # ------------------------------------------------------------------
 
-    def _on_key_status(self, ctx: Any, key: str) -> None:
+    def _on_key_status(self, ctx: Any, key: str) -> str | None:
         if key == "OK":
             self._stop_attack()
             self._active = "CONFIG"
         elif key == "BACK":
+            self._stop_attack()
             self._active = "CONFIG"
+        return None
 
     def _render_status(self, draw: ScaledDraw, img: Image.Image) -> None:
         font_xs = load_font("xs")

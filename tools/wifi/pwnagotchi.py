@@ -50,7 +50,7 @@ class PwnagotchiDetector:
         self._stop_event.set()
         self._running = False
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if key == "OK":
             if self._running:
                 self._stop_event.set()
@@ -62,6 +62,11 @@ class PwnagotchiDetector:
         elif key in ("UP", "DOWN"):
             if self._table:
                 self._table.on_key(key)
+        elif key == "BACK":
+            self._stop_event.set()
+            self._running = False
+            return "BACK"
+        return None
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         from flint.ui.theme import Theme

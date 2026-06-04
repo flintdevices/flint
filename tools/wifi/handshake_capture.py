@@ -88,14 +88,17 @@ class HandshakeCapture:
         else:
             self._render_capture(draw, img)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if self._active == "WARN":
             if key == "OK":
                 self._enter_config(ctx)
+            elif key == "BACK":
+                return "BACK"
         elif self._active == "CONFIG":
-            self._on_key_config(ctx, key)
+            return self._on_key_config(ctx, key)
         else:
             self._on_key_capture(ctx, key)
+        return None
 
     # ------------------------------------------------------------------
     # argv construction (testable without running threads)
@@ -170,15 +173,16 @@ class HandshakeCapture:
         )
         self._active = "CONFIG"
 
-    def _on_key_config(self, ctx: Any, key: str) -> None:
+    def _on_key_config(self, ctx: Any, key: str) -> str | None:
         if self._param_screen is None:
-            return
+            return None
         if key == "BACK":
             self._active = "WARN"
-            return
+            return None
         result = self._param_screen.on_key(key)
         if result == "RUN":
             self._start_capture(ctx)
+        return None
 
     def _on_key_capture(self, ctx: Any, key: str) -> None:
         if key in ("OK", "BACK"):

@@ -189,21 +189,21 @@ class KarmaTool:
         else:
             self._render_attack(draw, img)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if self._active == "CONFIG":
-            self._on_key_config(ctx, key)
+            return self._on_key_config(ctx, key)
         elif self._active == "PROBES":
-            self._on_key_probes(ctx, key)
+            return self._on_key_probes(ctx, key)
         else:
-            self._on_key_attack(ctx, key)
+            return self._on_key_attack(ctx, key)
 
     # ------------------------------------------------------------------
     # CONFIG
     # ------------------------------------------------------------------
 
-    def _on_key_config(self, ctx: Any, key: str) -> None:
+    def _on_key_config(self, ctx: Any, key: str) -> str | None:
         if self._param_screen is None:
-            return
+            return None
         result = self._param_screen.on_key(key)
         if result == "RUN":
             v = self._param_screen.values
@@ -214,6 +214,9 @@ class KarmaTool:
             self._error = None
             self._active = "PROBES"
             self._selected_idx = 0
+        elif result == "BACK" or key == "BACK":
+            return "BACK"
+        return None
 
     def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
         if self._error:
@@ -230,7 +233,7 @@ class KarmaTool:
     # PROBES
     # ------------------------------------------------------------------
 
-    def _on_key_probes(self, ctx: Any, key: str) -> None:
+    def _on_key_probes(self, ctx: Any, key: str) -> str | None:
         if key in ("KEY1", "TAB"):
             self._toggle_monitoring()
         elif key == "UP":
@@ -291,7 +294,7 @@ class KarmaTool:
     # ATTACK
     # ------------------------------------------------------------------
 
-    def _on_key_attack(self, ctx: Any, key: str) -> None:
+    def _on_key_attack(self, ctx: Any, key: str) -> str | None:
         if key == "OK":
             self._ap_running = False
             self._stop_ap()

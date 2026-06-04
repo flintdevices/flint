@@ -203,14 +203,17 @@ class WpsAttackTool:
         else:
             self._render_status(draw, img)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if self._active == "WARN":
             if key == "OK":
                 self._enter_config(ctx)
+            elif key == "BACK":
+                return "BACK"
         elif self._active == "CONFIG":
             self._on_key_config(ctx, key)
         else:
             self._on_key_status(ctx, key)
+        return None
 
     # ------------------------------------------------------------------
     # Render helpers

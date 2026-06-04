@@ -131,7 +131,7 @@ class MACTracker:
         hints += [("▲▼", "Scroll"), ("BACK", "Exit")]
         render_key_hints(draw, img, hints=hints)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if key == "OK":
             if not self._running:
                 self._error = None
@@ -143,3 +143,4 @@ class MACTracker:
             self._table.on_key(key)
         elif key == "BACK":
             self._running = False
+            return "BACK"

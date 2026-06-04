@@ -132,7 +132,7 @@ class SigMon:
 
         render_key_hints(draw, img, hints=[("OK", "Restart"), ("BACK", "Exit")])
 
-    def on_key(self, ctx: FlintContext, key: str) -> None:
+    def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "OK":
             self._running = False
             self._samples.clear()
@@ -140,3 +140,7 @@ class SigMon:
             self._running = True
             self._thread = threading.Thread(target=self._worker, daemon=True)
             self._thread.start()
+        elif key == "BACK":
+            self._running = False
+            return "BACK"
+        return None

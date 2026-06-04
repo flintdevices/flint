@@ -164,19 +164,19 @@ class EvilPortalTool:
         else:
             self._render_status(draw, img)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if self._active == "CONFIG":
-            self._on_key_config(ctx, key)
+            return self._on_key_config(ctx, key)
         else:
-            self._on_key_status(ctx, key)
+            return self._on_key_status(ctx, key)
 
     # ------------------------------------------------------------------
     # CONFIG screen key handling
     # ------------------------------------------------------------------
 
-    def _on_key_config(self, ctx: Any, key: str) -> None:
+    def _on_key_config(self, ctx: Any, key: str) -> str | None:
         if self._param_screen is None:
-            return
+            return None
         result = self._param_screen.on_key(key)
         if result == "RUN":
             v = self._param_screen.values
@@ -188,17 +188,23 @@ class EvilPortalTool:
             self._screen_idx = 0
             self._active = "STATUS"
             threading.Thread(target=self._start_portal, daemon=True).start()
+        elif result == "BACK" or key == "BACK":
+            return "BACK"
+        return None
 
     # ------------------------------------------------------------------
     # STATUS screen key handling
     # ------------------------------------------------------------------
 
-    def _on_key_status(self, ctx: Any, key: str) -> None:
+    def _on_key_status(self, ctx: Any, key: str) -> str | None:
         if key == "RIGHT":
             self._screen_idx = (self._screen_idx + 1) % 2
         elif key == "LEFT":
             self._screen_idx = (self._screen_idx - 1) % 2
         elif key == "OK":
+            self._stop_portal()
+            self._active = "CONFIG"
+        elif key == "BACK":
             self._stop_portal()
             self._active = "CONFIG"
         elif key == "DOWN" and self._screen_idx == 1:
@@ -207,6 +213,7 @@ class EvilPortalTool:
             self._creds_scroll = min(self._creds_scroll + 1, max_offset)
         elif key == "UP" and self._screen_idx == 1:
             self._creds_scroll = max(self._creds_scroll - 1, 0)
+        return None
 
     # ------------------------------------------------------------------
     # Rendering

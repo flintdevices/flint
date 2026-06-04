@@ -444,7 +444,7 @@ class CctvScannerTool:
     # Key handling
     # ------------------------------------------------------------------
 
-    def on_key(self, ctx: "FlintContext", key: str) -> None:
+    def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         if key == "LEFT":
             self._set(view=_VIEW_STATS, scroll=0)
         elif key == "RIGHT":
@@ -467,6 +467,7 @@ class CctvScannerTool:
                     self._scroll = min(max(0, cams - 1), self._scroll + 1)
         elif key == "BACK":
             self._set(stop=True)
+            return "BACK"
 
     # ------------------------------------------------------------------
     # Render

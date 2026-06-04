@@ -358,7 +358,7 @@ class StationScanTool:
 
         render_key_hints(draw, img, [("OK", "Back"), ("UP/DN", "Scroll"), ("BACK", "Exit")])
 
-    def on_key(self, ctx: "FlintContext", key: str) -> None:
+    def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         clients = self._sorted_clients()
 
         if key == "OK":
@@ -371,6 +371,8 @@ class StationScanTool:
         elif key == "BACK":
             if self._detail_view:
                 self._detail_view = False
+            else:
+                return "BACK"
 
         elif key in ("KEY1", "TAB") and not self._detail_view:
             idx = _SORT_MODES.index(self._sort_mode)

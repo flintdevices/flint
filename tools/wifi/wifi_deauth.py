@@ -61,14 +61,17 @@ class WifiDeauth:
         else:
             self._render_status(draw, img)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if self._active == "WARN":
             if key == "OK":
                 self._enter_config(ctx)
+            elif key == "BACK":
+                return "BACK"
         elif self._active == "CONFIG":
-            self._on_key_config(ctx, key)
+            return self._on_key_config(ctx, key)
         else:
-            self._on_key_status(ctx, key)
+            return self._on_key_status(ctx, key)
+        return None
 
     # ------------------------------------------------------------------
     # Internal: state transitions
@@ -103,9 +106,9 @@ class WifiDeauth:
         )
         self._active = "CONFIG"
 
-    def _on_key_config(self, ctx: Any, key: str) -> None:
+    def _on_key_config(self, ctx: Any, key: str) -> str | None:
         if self._param_screen is None:
-            return
+            return None
         result = self._param_screen.on_key(key)
         if result == "RUN":
             self._active = "STATUS"
@@ -113,10 +116,17 @@ class WifiDeauth:
             self._packets = 0
             self._error = None
             threading.Thread(target=self._attack_worker, daemon=True).start()
+        elif result == "BACK" or key == "BACK":
+            return "BACK"
+        return None
 
-    def _on_key_status(self, ctx: Any, key: str) -> None:
+    def _on_key_status(self, ctx: Any, key: str) -> str | None:
         if key == "OK":
-            self._running = False
+            if self._running:
+                self._running = False
+            else:
+                return "BACK"
+        return None
 
     # ------------------------------------------------------------------
     # argv construction (testable without running a thread)

@@ -55,7 +55,7 @@ class PacketMonitor:
         self._stop_event.set()
         self._running = False
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if key == "OK":
             if self._running:
                 self._stop_event.set()
@@ -68,6 +68,11 @@ class PacketMonitor:
             self._mode = _MODE_SWEEP if self._mode == _MODE_RATE else _MODE_RATE
         elif key in ("LEFT",):
             self._mode = _MODE_RATE if self._mode == _MODE_SWEEP else _MODE_SWEEP
+        elif key == "BACK":
+            self._stop_event.set()
+            self._running = False
+            return "BACK"
+        return None
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         from flint.ui.theme import Theme

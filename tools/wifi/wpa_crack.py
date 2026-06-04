@@ -125,8 +125,10 @@ class WpaCrack:
         else:  # results
             self._render_results(draw, img)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if self._phase == "files":
+            if key == "BACK":
+                return "BACK"
             self._on_key_files(ctx, key)
         elif self._phase == "network_select":
             self._on_key_network_select(ctx, key)
@@ -136,6 +138,7 @@ class WpaCrack:
             self._on_key_cracking(ctx, key)
         else:  # results
             self._on_key_results(ctx, key)
+        return None
 
     # ------------------------------------------------------------------
     # Public parse helpers (tested directly)

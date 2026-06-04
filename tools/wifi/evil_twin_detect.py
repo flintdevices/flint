@@ -149,7 +149,7 @@ class EvilTwinDetect:
             rows=rows,
         )
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if key == "OK":
             if not self._running:
                 self._running = True
@@ -166,6 +166,11 @@ class EvilTwinDetect:
         elif key in ("UP", "DOWN"):
             if self._table:
                 self._table.on_key(key)
+        elif key == "BACK":
+            self._stop_event.set()
+            self._running = False
+            return "BACK"
+        return None
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         w, h = img.width, img.height

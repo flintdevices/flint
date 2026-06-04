@@ -77,7 +77,7 @@ class ProbeScan:
             font = load_font("xs")
             draw.text((_PAD_X, _HEADER_H + _PAD_Y), self._export_msg, fill=SUCCESS, font=font)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if key in ("KEY1", "TAB"):
             self._toggle_capture()
         elif key in ("KEY2", "F2"):
@@ -87,6 +87,8 @@ class ProbeScan:
             self._detail_scroll = 0
         elif key in ("LEFT", "BACK") and self._view == "detail":
             self._view = "devices"
+        elif key == "BACK" and self._view == "devices":
+            return "BACK"
         elif self._view == "devices":
             if key == "UP":
                 self._selected_idx = max(0, self._selected_idx - 1)

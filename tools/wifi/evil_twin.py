@@ -159,13 +159,16 @@ class EvilTwinTool:
         else:
             self._render_creds(draw, img)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if self._state == "SCAN":
+            if key == "BACK":
+                return "BACK"
             self._on_key_scan(ctx, key)
         elif self._state == "ATTACK":
             self._on_key_attack(ctx, key)
         else:
             self._on_key_creds(ctx, key)
+        return None
 
     # ------------------------------------------------------------------
     # Key handlers

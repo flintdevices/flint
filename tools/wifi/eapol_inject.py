@@ -150,7 +150,7 @@ class EapolInjectTool:
         hints = [("OK", "Start" if not running else "Stop"), ("TAB", "Mode"), ("BACK", "Exit")]
         render_key_hints(draw, img, hints=hints)
 
-    def on_key(self, ctx: Any, key: str) -> None:
+    def on_key(self, ctx: Any, key: str) -> str | None:
         if key == "OK":
             if self._running:
                 self._stop_flag = True
@@ -171,6 +171,7 @@ class EapolInjectTool:
         elif key == "BACK":
             self._stop_flag = True
             self._running = False
+            return "BACK"
 
     def _sniff_worker(self) -> None:
         try:
