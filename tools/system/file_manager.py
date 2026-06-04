@@ -9,13 +9,13 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    BG_ELEVATED, CYAN_500, STONE_700, TEXT_INVERSE, TEXT_MUTED, TEXT_PRIMARY,
+    BG_ELEVATED, CYAN_500, STONE_700, TEXT_INVERSE, TEXT_PRIMARY,
     TEXT_SIZE, VOID,
 )
 from flint.ui.focus import FocusRing
-from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.ui.primitives import draw_tool_header, HEADER_H
+from flint.ui.key_hints import render_key_hints
 from flint.ui.screens.file_browser_screen import FileBrowserScreen
+from flint.ui.widgets.modal import Modal
 from flint.ui.widgets.string_editor import StringEditor
 
 if TYPE_CHECKING:
@@ -49,6 +49,8 @@ class FileManagerTool:
         self._rename_editor: StringEditor | None = None
         self._rename_target: Path | None = None
         self._error: str | None = None
+        self._modal: Modal | None = None
+        self._delete_target: Path | None = None
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
@@ -63,6 +65,9 @@ class FileManagerTool:
         self._state = _State.BROWSE
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
+        if self._modal and self._modal.active:
+            self._modal.on_key(key)
+            return None
         if self._state == _State.BROWSE:
             return self._on_key_browse(ctx, key)
         if self._state == _State.ACTION_MENU:
@@ -123,10 +128,41 @@ class FileManagerTool:
             self._state = _State.MOVE
         elif action == "Details":
             self._state = _State.DETAILS
-        elif action == "Delete":
-            self._state = _State.BROWSE  # placeholder — Task 7
+        elif action == "Delete" and entry:
+            self._delete_target = entry.path
+            label = entry.name + ("/" if entry.is_dir else "")
+            self._modal = Modal(
+                "DELETE",
+                f"Delete {label}?\nThis cannot be undone.",
+                confirm="YES",
+                cancel="NO",
+                on_result=self._on_delete_result,
+            )
         elif action == "Open/Edit":
             self._state = _State.EDITOR
+
+    def _on_delete_result(self, confirmed: bool) -> None:
+        self._modal = None
+        if not confirmed or self._delete_target is None:
+            self._delete_target = None
+            self._state = _State.BROWSE
+            return
+        target = self._delete_target
+        self._delete_target = None
+        try:
+            if target.is_dir():
+                target.rmdir()
+            else:
+                target.unlink()
+        except OSError as exc:
+            msg = str(exc)
+            if "Directory not empty" in msg or exc.errno == 39:
+                self._error = "Directory not empty"
+            else:
+                self._error = msg
+        if self._browser:
+            self._browser._load_entries()
+        self._state = _State.BROWSE
 
     def _on_key_rename(self, ctx: FlintContext, key: str) -> str | None:
         assert self._rename_editor is not None
@@ -205,6 +241,7 @@ class FileManagerTool:
         render_key_hints(draw, img, hints=[("◄►", "Cursor"), ("▲▼", "Char"), ("OK", "Save"), ("BACK", "Cancel")])
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme = None) -> None:
+        from flint.ui.primitives import draw_alert
         from flint.ui.theme import Theme as _Theme
         t = theme or _Theme()
         if self._state == _State.BROWSE:
@@ -218,3 +255,8 @@ class FileManagerTool:
             assert self._browser is not None
             self._browser.render(draw, img, t)
             self._render_rename(draw, img, t)
+
+        if self._modal and self._modal.active:
+            self._modal.render(draw, img)
+        elif self._error:
+            draw_alert(img, (0, 0, img.width, 16), self._error, variant="error")

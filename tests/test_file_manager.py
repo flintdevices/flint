@@ -1,8 +1,6 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import pytest
-from pathlib import Path
 from PIL import Image
 
 from flint.core.context import FlintContext
@@ -167,7 +165,6 @@ def test_rename_ok_renames_file(tmp_path):
 
 
 def test_rename_actually_renames_on_disk(tmp_path):
-    from tools.system.file_manager import _State
     t, ctx, root = _enter_rename(tmp_path, "old.txt")
     # clear the editor and type new name
     editor = t._rename_editor
@@ -200,4 +197,68 @@ def test_rename_empty_name_shows_error(tmp_path):
 
 def test_rename_render_does_not_raise(tmp_path):
     t, ctx, _ = _enter_rename(tmp_path)
+    _render(t, ctx)
+
+
+def _enter_delete(tmp_path, is_dir=False):
+    from tools.system.file_manager import FileManagerTool, _State
+    if is_dir:
+        (tmp_path / "subdir").mkdir()
+    else:
+        (tmp_path / "hello.txt").write_text("content")
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")    # focus item
+    t.on_key(ctx, "KEY1")    # action menu
+    # Delete is last item; navigate to it
+    for _ in range(len(t._action_items) - 1):
+        t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "OK")      # select Delete
+    return t, ctx, tmp_path
+
+
+def test_delete_shows_modal(tmp_path):
+    t, ctx, _ = _enter_delete(tmp_path)
+    assert t._modal is not None and t._modal.active
+
+
+def test_delete_confirmed_removes_file(tmp_path):
+    from tools.system.file_manager import _State
+    t, ctx, root = _enter_delete(tmp_path)
+    t.on_key(ctx, "OK")   # confirm YES
+    assert not (root / "hello.txt").exists()
+    assert t._state == _State.BROWSE
+
+
+def test_delete_cancelled_keeps_file(tmp_path):
+    from tools.system.file_manager import _State
+    t, ctx, root = _enter_delete(tmp_path)
+    t.on_key(ctx, "BACK")   # cancel
+    assert (root / "hello.txt").exists()
+    assert t._state == _State.BROWSE
+
+
+def test_delete_non_empty_dir_shows_error(tmp_path):
+    from tools.system.file_manager import FileManagerTool, _State
+    outer = tmp_path / "outer"
+    outer.mkdir()
+    (outer / "file.txt").write_text("x")
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")    # focus outer
+    t.on_key(ctx, "KEY1")
+    for _ in range(len(t._action_items) - 1):
+        t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "OK")      # select Delete
+    t.on_key(ctx, "OK")      # confirm
+    assert t._error is not None
+    assert "not empty" in t._error.lower()
+
+
+def test_delete_render_with_modal_does_not_raise(tmp_path):
+    t, ctx, _ = _enter_delete(tmp_path)
     _render(t, ctx)
