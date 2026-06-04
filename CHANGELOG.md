@@ -7,6 +7,41 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.5] - 2026-06-04
+
+### app-shell
+- **Fixed:** Remove BACK key handling from AppShell and update tests for screen propagation
+
+### cctv_scanner
+- **Refactored:** Improve camera scanning logic and UI rendering
+
+### core
+- **New:** Add HwConfig persistence layer
+
+### file-browser
+- **Fixed:** Update key handling from KEY1 to KEY2 and adjust related tests
+
+### file-manager
+- **New:** Implement new folder creation functionality and update rendering
+
+### hal
+- **New:** Wire hw_config.json into HAL assembly
+- **New:** Add IrPins, GpsPins; move GPS out of LoraPins
+- **Fixed:** Pass gps_pins separately to RealLoraHAL
+
+### hw-settings
+- **Fixed:** Update theme imports and adjust font loading in HwSettingsBase
+- **Fixed:** Ensure pin values do not go below zero and update key hints formatting
+- **Fixed:** Resolve lint errors — unused imports, return types, missing category attr
+
+### tools
+- **New:** Add Settings tool for IR, GPS, LoRa, NFC, RF categories
+
+### ui
+- **New:** Add HwSettingsBase shared settings screen
+
+---
+
 ## [0.0.4] - 2026-06-03
 
 ### file-manager
