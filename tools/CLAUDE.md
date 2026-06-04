@@ -1,40 +1,67 @@
 # Tool Development: Guidelines & Best Practices
 
-All offensive security tools in `flint` live in this directory and must adhere to the tool contract.
+All offensive security tools in `flint` live in this directory and must adhere to the tool contract defined in `flint/core/tool.py`.
 
-## Mandatory Contract
+## Add a new tool (5 steps)
+
+1. Create `tools/<category>/<tool_id>.py`
+2. Define a class decorated with `@flint_tool` with `id`, `name`, `category`
+3. Implement `init`, `deinit`, `render`, `on_key`
+4. Run `make test` — registry validates the contract automatically
+5. Open a PR
+
+Place tools in the relevant subdirectory (`tools/wifi/`, `tools/net/`, `tools/system/`, etc.). Create a new directory if a new category is justified. Naming convention: `tools/<category>/<tool_id>.py`.
+
+## Mandatory contract
 
 - **Decorator:** Every tool class MUST be decorated with `@flint_tool`.
-- **Timing:** `init(self, ctx)` MUST return in less than 16ms. Any blocking or long-running operation (e.g., Wi-Fi scanning) MUST be executed in a separate thread.
-- **Idempotency:** `deinit(self, ctx)` MUST be idempotent. It should be safe to call multiple times and should handle cases where `init()` was only partially successful.
-- **Rendering:** `render(self, draw, img)` is called every frame. Keep drawing operations efficient.
+- **`init()`:** Must return in less than 16 ms. Any blocking or long-running operation MUST run in a separate thread.
+- **`deinit()`:** Must be idempotent — safe to call multiple times, including when `init()` failed partially.
+- **`render()`:** Called every frame. Keep drawing operations efficient; no blocking calls.
+- **`on_key()`:** Returns `"BACK"` (as a string) to signal that the tool wants to exit. Return `None` or nothing otherwise.
 
-## ShellTool (Wrapping CLI Utilities)
+## ShellTool — wrapping CLI utilities
 
-- If the tool wraps a Linux binary (e.g., `nmap`, `ping`), inherit from `ShellTool`.
-- Provide a `tool_yaml` pointing to a YAML definition of parameters and binary arguments.
-- Use `python tools/scripts/gen_yaml.py <binary>` to generate the initial YAML skeleton.
-- Review and refine the `args_order` and types in the generated YAML.
+For tools that wrap a Linux binary (nmap, ping, curl, etc.), inherit from `ShellTool` instead of implementing the full protocol manually.
 
-## Category & Structure
+```python
+from flint.shell.shell_tool import ShellTool
+from flint.core.tool import flint_tool
 
-- Place new tools in a relevant subdirectory (e.g., `tools/wifi/`, `tools/net/`, `tools/system/`).
-- Create a new directory if a new category is justified.
-- Follow the naming convention: `tools/<category>/<tool_id>.py`.
+@flint_tool
+class PingTool(ShellTool):
+    id = "ping"
+    tool_yaml = "tools/net/ping.yaml"   # YAML defines params, binary, args_order
 
-## UI Rules (Non-Negotiable)
+    def display_parser(self, line: str) -> str | None:
+        return line  # optional: filter or reformat output lines
+```
 
-These rules are enforced at review time. PRs that violate them are rejected.
+Generate a YAML skeleton from `--help`:
+```bash
+python tools/scripts/gen_yaml.py <binary>
+```
+Then manually review the generated YAML (especially `args_order` and types).
+
+## UI rules (enforced at PR review)
+
+See [flint/ui/CLAUDE.md](../flint/ui/CLAUDE.md) for the full widget and screen reference.
+
+Non-negotiable rules for tool code:
 
 - **Key hints:** Always use `render_key_hints(draw, img, hints)` from `flint.ui.key_hints`. Never write `"[OK] ..."` strings directly in `render()`.
-- **Widgets:** Use `Button`, `TextInput`, `SelectField`, `Modal` from `flint.ui.widgets`. Do not implement these patterns inline.
+- **Widgets:** Use `Button`, `TextInput`, `SelectField`, `Modal` from `flint.ui.widgets`. Do not reimplement these inline.
 - **Focus:** Use `FocusRing` from `flint.ui.focus` for any screen with more than one interactive element.
-- **Device capabilities:** Check `ctx.capabilities.has_keyboard` before assuming keyboard input. Pass it to `TextInput.render()` and `TextInput.on_key()`.
 - **Drawing primitives:** Import `draw_button`, `draw_badge`, `draw_card`, `draw_alert` from `flint.ui.primitives`. Never from `flint.display.theme`.
-- **Color tokens:** Import colors and `TEXT_SIZE` from `flint.display.theme` only.
-- **Layer graph:** Tools import from `flint.ui.*`, `flint.display.*`, `flint.hal.*`, `flint.core.*`. Never import from `flint.shell.*` except `ShellTool`.
+- **Color tokens:** Import colors and `TEXT_SIZE` from `flint.display.theme` only. No hardcoded hex values.
+- **Device capabilities:** Check `ctx.capabilities.has_keyboard` before assuming keyboard input.
+- **Layer graph:** Tools import from `flint.ui.*`, `flint.display.*`, `flint.hal.*`, `flint.core.*`. The only permitted import from `flint.shell.*` is `ShellTool`.
 
 ## Verification
 
-- Run `make test` to trigger the registry validation, which automatically checks if your tool adheres to the contract.
-- Run `make lint` to ensure type safety and code quality.
+```bash
+make test   # registry validates tool contract
+make lint   # ruff + mypy
+```
+
+Both must pass clean before any PR.
