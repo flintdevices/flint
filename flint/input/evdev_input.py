@@ -1,9 +1,12 @@
 import os
+import time
 import threading
 import queue
 from flint.input.base import Input
 
 _REPEAT_KEYS = {"UP", "DOWN"}
+_LONG_PRESS_KEYS = {"OK"}
+_LONG_PRESS_THRESHOLD = 0.5  # seconds
 
 # TODO(cardputer): map KEY1–KEY5 to physical TCA8418 keys on Cardputer hardware.
 # The evdev keycodes depend on which physical keys are wired; update _EVDEV_KEY_MAP
@@ -43,11 +46,49 @@ def _auto_detect_device() -> str:
     return "/dev/input/event3"
 
 
+def _process_key_event(
+    q: queue.SimpleQueue,
+    press_times: dict[int, float],
+    event,
+    now: float,
+) -> None:
+    """Process one evdev EV_KEY event. Mutates press_times, appends to q."""
+    # value 0 = key-up, 1 = key-down, 2 = key-repeat
+    if event.value == 0:
+        key = _EVDEV_KEY_MAP.get(event.code)
+        if key and key in _LONG_PRESS_KEYS:
+            pressed_at = press_times.pop(event.code, now)
+            if now - pressed_at >= _LONG_PRESS_THRESHOLD:
+                q.put(f"LONG_{key}")
+            else:
+                q.put(key)  # short press emitted on key-up
+        else:
+            press_times.pop(event.code, None)
+        return
+
+    if event.value not in (1, 2):
+        return
+
+    key = _EVDEV_KEY_MAP.get(event.code)
+    if not key:
+        return
+
+    if event.value == 1:
+        press_times[event.code] = now
+        if key not in _LONG_PRESS_KEYS:
+            q.put(key)
+    else:
+        # key-repeat (value == 2): only emit for repeat-eligible keys
+        if key in _REPEAT_KEYS:
+            q.put(key)
+
+
 class EvdevInput(Input):
     """Physical TCA8418 keyboard reader via evdev. Background thread."""
 
     def __init__(self):
         self._q: queue.SimpleQueue = queue.SimpleQueue()
+        self._press_times: dict[int, float] = {}
         self._device_path = _auto_detect_device()
         self._thread = threading.Thread(target=self._reader, daemon=True)
         self._thread.start()
@@ -65,15 +106,9 @@ class EvdevInput(Input):
                 for event in device.read_loop():
                     if event.type != evdev.ecodes.EV_KEY:
                         continue
-                    # value 1 = key down, value 2 = key repeat (kernel autorepeat)
-                    if event.value not in (1, 2):
-                        continue
-                    key = _EVDEV_KEY_MAP.get(event.code)
-                    if key and (event.value == 1 or key in _REPEAT_KEYS):
-                        self._q.put(key)
+                    _process_key_event(self._q, self._press_times, event, time.monotonic())
             except Exception:
                 device = None
-                import time
                 time.sleep(0.5)
 
     def get_key(self) -> str | None:
