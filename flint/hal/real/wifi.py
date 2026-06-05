@@ -89,18 +89,42 @@ class RealWifiHAL:
 
     def monitor_mode(self, interface: str) -> None:
         if self._airmon_available():
-            self._exec(["airmon-ng", "start", interface])
+            code, out = self._exec(["airmon-ng", "start", interface])
+            if code != 0:
+                raise FlintHWUnavailableError(
+                    f"airmon-ng start failed (Operation not permitted?): {out.strip()}"
+                )
         else:
-            self._exec(["ip", "link", "set", interface, "down"])
-            self._exec(["iw", "dev", interface, "set", "type", "monitor"])
+            code, out = self._exec(["ip", "link", "set", interface, "down"])
+            if code != 0:
+                raise FlintHWUnavailableError(
+                    f"ip link set down failed — user needs 'netdev' group or root: {out.strip()}"
+                )
+            code, out = self._exec(["iw", "dev", interface, "set", "type", "monitor"])
+            if code != 0:
+                raise FlintHWUnavailableError(
+                    f"iw set monitor failed — user needs 'netdev' group or root: {out.strip()}"
+                )
             self._exec(["ip", "link", "set", interface, "up"])
 
     def disable_monitor_mode(self, interface: str) -> None:
         if self._airmon_available():
-            self._exec(["airmon-ng", "stop", interface])
+            code, out = self._exec(["airmon-ng", "stop", interface])
+            if code != 0:
+                raise FlintHWUnavailableError(
+                    f"airmon-ng stop failed (Operation not permitted?): {out.strip()}"
+                )
         else:
-            self._exec(["ip", "link", "set", interface, "down"])
-            self._exec(["iw", "dev", interface, "set", "type", "managed"])
+            code, out = self._exec(["ip", "link", "set", interface, "down"])
+            if code != 0:
+                raise FlintHWUnavailableError(
+                    f"ip link set down failed — user needs 'netdev' group or root: {out.strip()}"
+                )
+            code, out = self._exec(["iw", "dev", interface, "set", "type", "managed"])
+            if code != 0:
+                raise FlintHWUnavailableError(
+                    f"iw set managed failed — user needs 'netdev' group or root: {out.strip()}"
+                )
             self._exec(["ip", "link", "set", interface, "up"])
 
     def sniff_probes(

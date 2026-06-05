@@ -28,3 +28,22 @@ The HAL is the only permitted interface for hardware access. Tools must never ca
 3. Implement mock in `flint/hal/mock/<module>.py` with fixture data
 4. Wire through `flint/hal/factory.py` if a new module
 5. Run `make test` — HAL contract is validated automatically
+
+## Runtime privilege requirements
+
+### Monitor mode (Wi-Fi)
+
+`wifi_monitor_mode()` and `wifi_disable_monitor_mode()` call `ip link set` and
+`iw dev ... set type monitor/managed`. These require elevated privileges.
+
+On Raspberry Pi OS / cardputer-zero-os, add the flint user to the `netdev` group:
+
+```sh
+sudo usermod -aG netdev <username>
+```
+
+`airmon-ng` (from `aircrack-ng`) can replace the `ip`/`iw` sequence and handles
+privilege escalation internally — install it as an alternative.
+
+Without either of these, `wifi_monitor_mode()` raises `FlintHWUnavailableError`
+with a message explaining the missing privilege.

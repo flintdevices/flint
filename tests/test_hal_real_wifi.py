@@ -247,14 +247,6 @@ def test_disable_monitor_mode_falls_back_to_iw():
 # connect() — nmcli only
 # ---------------------------------------------------------------------------
 
-IW_DEV_OUTPUT = """\
-phy#0
-\tInterface wlan0
-\t\tifindex 3
-\t\twdev 0x1
-\t\taddr aa:bb:cc:dd:ee:ff
-\t\ttype managed
-"""
 
 
 def test_connect_uses_nmcli_device_wifi_connect():
@@ -314,3 +306,35 @@ def test_disconnect_uses_nmcli():
 
     nmcli_calls = [a for a in calls if a and a[0] == "nmcli"]
     assert len(nmcli_calls) >= 1
+
+
+# ---------------------------------------------------------------------------
+# monitor_mode() — privilege guard
+# ---------------------------------------------------------------------------
+
+def test_monitor_mode_raises_on_permission_error():
+    """monitor_mode() raises FlintHWUnavailableError when ip/iw return non-zero."""
+    def exec_fn(argv: list[str]) -> tuple[int, str]:
+        if argv[:2] == ["iw", "dev"]:
+            return (0, IW_DEV_OUTPUT)
+        if argv[:1] == ["which"]:
+            return (1, "")  # airmon-ng not available
+        return (1, "Operation not permitted")
+
+    hal = RealWifiHAL(exec_fn=exec_fn)
+    with pytest.raises(FlintHWUnavailableError, match="[Pp]ermission|[Pp]rivileg|[Oo]peration"):
+        hal.monitor_mode("wlan0")
+
+
+def test_disable_monitor_mode_raises_on_permission_error():
+    """disable_monitor_mode() raises FlintHWUnavailableError when ip/iw return non-zero."""
+    def exec_fn(argv: list[str]) -> tuple[int, str]:
+        if argv[:2] == ["iw", "dev"]:
+            return (0, IW_DEV_OUTPUT)
+        if argv[:1] == ["which"]:
+            return (1, "")
+        return (1, "Operation not permitted")
+
+    hal = RealWifiHAL(exec_fn=exec_fn)
+    with pytest.raises(FlintHWUnavailableError, match="[Pp]ermission|[Pp]rivileg|[Oo]peration"):
+        hal.disable_monitor_mode("wlan0")
