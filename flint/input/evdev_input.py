@@ -3,6 +3,7 @@ import time
 import threading
 import queue
 from flint.input.base import Input
+from flint.input.keycodes import SYM_LAYER, FN_LAYER
 
 _REPEAT_KEYS = {"UP", "DOWN"}
 _LONG_PRESS_KEYS = {"OK"}
@@ -53,9 +54,12 @@ def _process_key_event(
     now: float,
 ) -> None:
     """Process one evdev EV_KEY event. Mutates press_times, appends to q."""
+    def _resolve(code: int) -> str | None:
+        return _EVDEV_KEY_MAP.get(code) or SYM_LAYER.get(code) or FN_LAYER.get(code)
+
     # value 0 = key-up, 1 = key-down, 2 = key-repeat
     if event.value == 0:
-        key = _EVDEV_KEY_MAP.get(event.code)
+        key = _resolve(event.code)
         if key and key in _LONG_PRESS_KEYS:
             pressed_at = press_times.pop(event.code, now)
             if now - pressed_at >= _LONG_PRESS_THRESHOLD:
@@ -69,7 +73,7 @@ def _process_key_event(
     if event.value not in (1, 2):
         return
 
-    key = _EVDEV_KEY_MAP.get(event.code)
+    key = _resolve(event.code)
     if not key:
         return
 
