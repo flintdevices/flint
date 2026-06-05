@@ -7,6 +7,19 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.7] - 2026-06-05
+
+### core
+- **New:** Add NavigationMixin and migrate all multi-view tools
+
+### System
+- **New:** Add support for arm64 architecture in packaging and build process
+- **New:** Update on_key methods to return None for improved consistency across tools
+- **New:** Update on_key methods to return string for BACK key handling across multiple tools
+- **New:** Refactor display dimensions to use DISPLAY_WIDTH and DISPLAY_HEIGHT constants
+
+---
+
 ## [0.0.6] - 2026-06-04
 
 ### capture-reel
