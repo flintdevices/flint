@@ -46,15 +46,16 @@ class RealWifiHAL:
     # ------------------------------------------------------------------
 
     def connect(self, ssid: str, password: str) -> None:
-        _, net_id_raw = self._exec(["wpa_cli", "add_network"])
-        net_id = net_id_raw.strip()
-        self._exec(["wpa_cli", "set_network", net_id, "ssid", f'"{ssid}"'])
-        self._exec(["wpa_cli", "set_network", net_id, "psk", f'"{password}"'])
-        self._exec(["wpa_cli", "enable_network", net_id])
-        self._exec(["wpa_cli", "select_network", net_id])
+        code, out = self._exec([
+            "nmcli", "device", "wifi", "connect", ssid,
+            "password", password,
+        ])
+        if code != 0:
+            raise FlintHWUnavailableError(f"nmcli wifi connect failed: {out.strip()}")
 
     def disconnect(self) -> None:
-        self._exec(["wpa_cli", "disconnect"])
+        iface = self._detect_interface()
+        self._exec(["nmcli", "device", "disconnect", iface])
 
     def enable(self) -> None:
         code, out = self._exec(["nmcli", "radio", "wifi", "on"])

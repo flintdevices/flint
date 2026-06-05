@@ -137,38 +137,38 @@ def test_scan_raises_when_iw_dev_fails():
 # connect() / disconnect()
 # ---------------------------------------------------------------------------
 
-def test_connect_calls_wpa_cli_with_correct_args():
+def test_connect_calls_nmcli_with_ssid_and_password():
     calls = []
 
     def exec_fn(argv: list[str]) -> tuple[int, str]:
         calls.append(argv)
-        if argv[:2] == ["wpa_cli", "add_network"]:
-            return (0, "0\n")
-        return (0, "OK\n")
+        return (0, "Device 'wlan0' successfully activated.\n")
 
     hal = RealWifiHAL(exec_fn=exec_fn)
     hal.connect("MySSID", "s3cr3t")
 
-    cmds = [" ".join(c) for c in calls]
-    assert any("add_network" in c for c in cmds)
-    assert any("set_network" in c and "MySSID" in c for c in cmds)
-    assert any("set_network" in c and "s3cr3t" in c for c in cmds)
-    assert any("enable_network" in c for c in cmds)
-    assert any("select_network" in c for c in cmds)
+    nmcli_calls = [a for a in calls if a and a[0] == "nmcli"]
+    assert len(nmcli_calls) >= 1
+    connect_call = next((a for a in nmcli_calls if "connect" in a and "wifi" in a), None)
+    assert connect_call is not None
+    assert "MySSID" in connect_call
+    assert "s3cr3t" in connect_call
 
 
-def test_disconnect_calls_wpa_cli_disconnect():
+def test_disconnect_calls_nmcli_device_disconnect():
     calls = []
 
     def exec_fn(argv: list[str]) -> tuple[int, str]:
         calls.append(argv)
-        return (0, "OK\n")
+        if argv[:2] == ["iw", "dev"]:
+            return (0, IW_DEV_OUTPUT)
+        return (0, "")
 
     hal = RealWifiHAL(exec_fn=exec_fn)
     hal.disconnect()
 
-    cmds = [" ".join(c) for c in calls]
-    assert any("disconnect" in c for c in cmds)
+    cmds = [" ".join(a) for a in calls]
+    assert any("nmcli device disconnect" in c for c in cmds)
 
 
 # ---------------------------------------------------------------------------
@@ -241,3 +241,76 @@ def test_disable_monitor_mode_falls_back_to_iw():
     cmds = [" ".join(c) for c in calls]
     assert any("iw dev wlan0mon set type managed" in c for c in cmds)
     assert any("ip link set wlan0mon up" in c for c in cmds)
+
+
+# ---------------------------------------------------------------------------
+# connect() — nmcli only
+# ---------------------------------------------------------------------------
+
+IW_DEV_OUTPUT = """\
+phy#0
+\tInterface wlan0
+\t\tifindex 3
+\t\twdev 0x1
+\t\taddr aa:bb:cc:dd:ee:ff
+\t\ttype managed
+"""
+
+
+def test_connect_uses_nmcli_device_wifi_connect():
+    """connect() must call 'nmcli device wifi connect' — never wpa_cli."""
+    calls = []
+
+    def exec_fn(argv: list[str]) -> tuple[int, str]:
+        calls.append(argv)
+        if argv[:2] == ["iw", "dev"]:
+            return (0, IW_DEV_OUTPUT)
+        return (0, "")
+
+    hal = RealWifiHAL(exec_fn=exec_fn)
+    hal.connect("MyNet", "secret")
+
+    nmcli_calls = [a for a in calls if a and a[0] == "nmcli"]
+    wpa_calls   = [a for a in calls if a and a[0] == "wpa_cli"]
+
+    assert len(nmcli_calls) >= 1, "Expected at least one nmcli call"
+    assert wpa_calls == [], f"connect() must not call wpa_cli, got: {wpa_calls}"
+
+    connect_call = next(
+        (a for a in nmcli_calls if "connect" in a and "wifi" in a), None
+    )
+    assert connect_call is not None, f"No 'nmcli ... wifi connect' call found in {nmcli_calls}"
+    assert "MyNet" in connect_call
+    assert "secret" in connect_call
+
+
+def test_connect_raises_on_nmcli_failure():
+    """connect() raises FlintHWUnavailableError when nmcli returns non-zero."""
+    def exec_fn(argv: list[str]) -> tuple[int, str]:
+        if argv[:2] == ["iw", "dev"]:
+            return (0, IW_DEV_OUTPUT)
+        return (1, "Error: No such network")
+
+    hal = RealWifiHAL(exec_fn=exec_fn)
+    with pytest.raises(FlintHWUnavailableError):
+        hal.connect("BadNet", "wrong")
+
+
+def test_disconnect_uses_nmcli():
+    """disconnect() must call nmcli — never wpa_cli disconnect."""
+    calls = []
+
+    def exec_fn(argv: list[str]) -> tuple[int, str]:
+        calls.append(argv)
+        if argv[:2] == ["iw", "dev"]:
+            return (0, IW_DEV_OUTPUT)
+        return (0, "")
+
+    hal = RealWifiHAL(exec_fn=exec_fn)
+    hal.disconnect()
+
+    wpa_calls = [a for a in calls if a and a[0] == "wpa_cli"]
+    assert wpa_calls == [], f"disconnect() must not call wpa_cli, got: {wpa_calls}"
+
+    nmcli_calls = [a for a in calls if a and a[0] == "nmcli"]
+    assert len(nmcli_calls) >= 1
