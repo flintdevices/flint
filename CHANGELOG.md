@@ -89,13 +89,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 - **New:** Add LONG_OK long-press support to pygame keyboard input
 
 ### rf
-- **New:** Port NRF24 MouseJack from Bruce
+- **New:** NRF24 MouseJack tool
 
 ### ui
 - **New:** Extend FileBrowserScreen with focused_entry and ACTION signal
 
 ### wifi
-- **New:** Port WPS Pixie Dust attack tool from Raspyjack
+- **New:** WPS Pixie Dust attack tool
 
 ### System
 - **New:** Add FileManagerTool skeleton with BROWSE state
@@ -126,7 +126,7 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 - **Refactored:** Replaced hand-rolled list view with the reusable `FileBrowserScreen`
 
 ### lora
-- **New:** LoRa Radio tool ported from Bruce — SX1262 HAL + FlintTool
+- **New:** LoRa Radio tool — SX1262 HAL + FlintTool
 - **Fixed:** LoraRadioTool icon corrected to `None`
 
 ### mock
@@ -136,7 +136,7 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 - **New:** NFC capabilities and scanning functionality implemented
 
 ### rf
-- **New:** RF Scan & Copy ported from Bruce — CC1101 HAL + FlintTool
+- **New:** RF Scan & Copy — CC1101 HAL + FlintTool
 - **New:** CC1101 HAL implementation enhanced with scanning functionality
 
 ### screenshots

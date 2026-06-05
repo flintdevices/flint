@@ -60,15 +60,18 @@ flint/core/       — tool contract (@flint_tool), registry, FlintContext
 
 ## Picking something to work on
 
-Browse the [Feature Roadmap](roadmap-features.md) — every `🔲 Planejado` row is open.
-The roadmap covers 22 categories (WiFi, BLE, NFC, BadUSB, GPS, SDR, and more) with ~283 features
-sourced from ESP32Marauder, Bruce, and Raspyjack as reference implementations.
+Browse the [Feature Roadmap](roadmap-features.md) — every `🔲 Planned` row is open.
+The roadmap covers 19 categories (WiFi, BLE, NFC, BadUSB, GPS, SDR, IR, RF, and more)
+with over 100 features across all complexity levels.
 
 1. Find a feature you want to implement
 2. Open (or claim) the corresponding GitHub issue
 3. Fork, implement, open a PR
 
 If no issue exists for the feature yet, open one first (see [Reporting a bug](#reporting-a-bug) for the format — feature requests follow the same process with the `enhancement` label).
+
+The **Good for First-Time Contributors** table in the roadmap lists low-complexity features
+that require no new HAL work — a good place to start.
 
 ---
 

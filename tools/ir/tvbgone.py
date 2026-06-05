@@ -31,7 +31,7 @@ _PAD_X = 4
 _PAD_Y = 4
 _ROW_H = 14
 _BAR_H = 6
-_GAP_S = 0.205  # 205 ms between codes, matching Bruce
+_GAP_S = 0.205  # 205 ms inter-code gap
 
 _DATA_DIR = Path(__file__).parent / "data"
 _REGION_FILE = _DATA_DIR / "tvbgone.ir"
