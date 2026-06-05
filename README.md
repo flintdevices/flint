@@ -6,7 +6,41 @@
 Offensive security firmware for the M5Stack CardputerZero, written in Python.
 Pure Python stack with a pygame emulator for development and a framebuffer/evdev runtime for hardware targets.
 
-## Quick start
+## Installation
+
+### On the device (CardputerZero / RPi 3B)
+
+Download the latest `.deb` from the [Releases](https://github.com/flintdevices/flint/releases) page and install it:
+
+```bash
+wget https://github.com/flintdevices/flint/releases/latest/download/flint_<version>_arm64.deb
+sudo dpkg -i flint_<version>_arm64.deb
+```
+
+Or in one line:
+
+```bash
+curl -sL https://github.com/flintdevices/flint/releases/latest/download/flint_$(curl -s https://github.com/flintdevices/flint/releases/latest | grep -oP '(?<=tag/v)[^"]+')_arm64.deb -o flint.deb && sudo dpkg -i flint.deb
+```
+
+After installation, flint is available at `/usr/share/flint/`. To register it in the APPLaunch launcher:
+
+```bash
+sudo bash /usr/share/flint/scripts/install.sh
+```
+
+### From source
+
+```bash
+git clone https://github.com/flintdevices/flint
+cd flint
+make setup
+make run-real
+```
+
+---
+
+## Quick start (emulator)
 
 ```bash
 git clone https://github.com/flintdevices/flint
