@@ -2,4 +2,5 @@
 Name=Flint
 Exec=/usr/local/bin/flint
 Terminal=false
+Icon=share/images/flint.png
 Type=Application

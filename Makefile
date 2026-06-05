@@ -5,7 +5,7 @@ PYTEST := $(VENV)/bin/pytest
 RUFF := $(VENV)/bin/ruff
 MYPY := $(VENV)/bin/mypy
 
-.PHONY: setup run run-real test lint clean deploy deb release changelog check-tools
+.PHONY: setup run run-real test lint clean deploy deb deb-arm64 release changelog check-tools
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
@@ -94,6 +94,9 @@ deb:
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/usr/local/bin
 	cp -r flint tools pyproject.toml flint.desktop \
 	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/
+	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/share/images
+	cp docs/flint_icon.png \
+	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/share/images/flint.png
 	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control.in \
 	    > dist/deb/flint_$(DEB_VERSION)_all/DEBIAN/control
 	cp packaging/postinst packaging/postrm \
@@ -107,3 +110,27 @@ deb:
 	dpkg-deb --build dist/deb/flint_$(DEB_VERSION)_all \
 	    dist/flint_$(DEB_VERSION)_all.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_all.deb"
+
+deb-arm64:
+	rm -rf dist/deb-arm64
+	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN
+	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint
+	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/local/bin
+	cp -r flint tools pyproject.toml flint.desktop \
+	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/
+	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images
+	cp docs/flint_icon.png \
+	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images/flint.png
+	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control-arm64.in \
+	    > dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN/control
+	cp packaging/postinst packaging/postrm \
+	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN/
+	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN/postinst \
+	          dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN/postrm
+	cp packaging/flint.wrapper \
+	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/local/bin/flint
+	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/local/bin/flint
+	mkdir -p dist
+	dpkg-deb --build dist/deb-arm64/flint_$(DEB_VERSION)_arm64 \
+	    dist/flint_$(DEB_VERSION)_arm64.deb
+	@echo "Built: dist/flint_$(DEB_VERSION)_arm64.deb"

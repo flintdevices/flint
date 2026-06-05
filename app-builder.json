@@ -1,0 +1,16 @@
+{
+  "name": "Flint",
+  "package": "flint",
+  "version": "0.0.0",
+  "store": {
+    "summary": "Offensive security toolkit for the CardputerZero — Wi-Fi scanning, deauth, handshake capture, BLE, IR, RF, and more.",
+    "categories": ["Security", "Networking", "Tools"],
+    "icon": "docs/flint_icon.png",
+    "screenshots": [
+      "docs/screenshots/1x/01_home_carousel.png",
+      "docs/screenshots/1x/02_wifi_scan.png",
+      "docs/screenshots/1x/06_deauth_running.png",
+      "docs/screenshots/1x/05_sysmon_dashboard.png"
+    ]
+  }
+}

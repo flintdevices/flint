@@ -32,10 +32,14 @@ jobs:
         run: sudo apt-get install -y dpkg
 
       - name: Build .deb
-        run: make deb DEB_VERSION=${{ env.VERSION }}
+        run: |
+          make deb DEB_VERSION=${{ env.VERSION }}
+          make deb-arm64 DEB_VERSION=${{ env.VERSION }}
 
       - name: Create GitHub Release and upload .deb
         uses: softprops/action-gh-release@v2
         with:
           body_path: /tmp/release_notes.md
-          files: dist/flint_${{ env.VERSION }}_all.deb
+          files: |
+            dist/flint_${{ env.VERSION }}_all.deb
+            dist/flint_${{ env.VERSION }}_arm64.deb
