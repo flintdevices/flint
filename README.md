@@ -23,11 +23,7 @@ Or in one line:
 curl -sL https://github.com/flintdevices/flint/releases/latest/download/flint_$(curl -s https://github.com/flintdevices/flint/releases/latest | grep -oP '(?<=tag/v)[^"]+')_arm64.deb -o flint.deb && sudo dpkg -i flint.deb
 ```
 
-After installation, flint is available at `/usr/share/flint/`. To register it in the APPLaunch launcher:
-
-```bash
-sudo bash /usr/share/flint/scripts/install.sh
-```
+After installation, flint is available at `/usr/local/bin/flint` and, if APPLaunch is present, it is automatically registered in the launcher.
 
 ### From source
 
@@ -60,15 +56,15 @@ make run        # opens pygame emulator window
 
 ## APPLaunch integration
 
-To register flint in the APPLaunch launcher on the device, run the install script once:
+When installed via `.deb`, the `postinst` script automatically places `flint.desktop` in `/usr/share/APPLaunch/applications/` if APPLaunch is present on the device. No manual step required.
+
+The launcher invokes `/usr/local/bin/flint` with `FLINT_TARGET=cardputer`, which uses the framebuffer + evdev stack. The pygame emulator (`make run`) is for local development only and does not go through APPLaunch.
+
+If flint does not appear in APPLaunch, run it directly from the terminal:
 
 ```bash
-sudo bash scripts/install.sh
+flint
 ```
-
-This copies the project to `/usr/share/flint/`, installs Python dependencies, and places `flint.desktop` in `/usr/share/APPLaunch/applications/` so flint appears in the APPLaunch menu.
-
-The launcher calls `run.sh` with `FLINT_TARGET=cardputer`, which uses the framebuffer + evdev stack. The pygame emulator (`make run`) is for local development only and does not go through APPLaunch.
 
 ## Tools
 
