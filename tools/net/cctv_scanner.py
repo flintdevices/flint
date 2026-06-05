@@ -468,6 +468,7 @@ class CctvScannerTool:
         elif key == "BACK":
             self._set(stop=True)
             return "BACK"
+        return None
 
     # ------------------------------------------------------------------
     # Render

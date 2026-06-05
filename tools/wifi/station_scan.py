@@ -397,3 +397,4 @@ class StationScanTool(NavigationMixin):
                 self._selected = min(self._selected + 1, max_sel)
                 if self._table:
                     self._table.on_key("DOWN")
+        return None

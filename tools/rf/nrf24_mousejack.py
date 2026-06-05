@@ -195,6 +195,7 @@ class Nrf24MousejackTool:
 
             elif self._editor:
                 self._editor.on_key(key)
+        return None
 
     def _inject_worker(self, target: dict, text: str) -> None:
         try:

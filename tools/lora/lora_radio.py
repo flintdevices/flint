@@ -157,6 +157,7 @@ class LoraRadioTool:
         elif key == "UP":
             with self._lock:
                 self._scroll = min(len(self._history), self._scroll + 1)
+        return None
 
     def _rx_worker(self) -> None:
         try:

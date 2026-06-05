@@ -111,6 +111,7 @@ class MultiSSIDTracker(NavigationMixin):
                 self._detail_scroll = max(0, self._detail_scroll - 1)
             elif key == "DOWN":
                 self._detail_scroll += 1
+        return None
 
     # ------------------------------------------------------------------
     # Capture

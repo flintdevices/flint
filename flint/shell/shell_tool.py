@@ -123,17 +123,18 @@ class ShellTool:
                 return "BACK"
         elif self._active == "OUTPUT":
             if not self._output_screens:
-                return
+                return None
             if key in ("LEFT", "RIGHT"):
                 n = len(self._output_screens)
                 if n > 1:
                     delta = 1 if key == "RIGHT" else -1
                     self._screen_idx = (self._screen_idx + delta) % n
-                return
+                return None
             result = self._output_screens[self._screen_idx].on_key(key)
             if result == "BACK":
                 self._kill_proc()
                 self._active = "PARAMS"
+        return None
 
     def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme | None" = None) -> None:
         if self._active == "PARAMS" and self._param_screen is not None:

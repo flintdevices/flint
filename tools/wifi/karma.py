@@ -257,6 +257,7 @@ class KarmaTool(NavigationMixin):
                 threading.Thread(target=self._start_ap, args=(target,), daemon=True).start()
         elif key == "BACK":
             self._nav_pop()
+        return None
 
     def _render_probes(self, draw: ScaledDraw, img: Image.Image) -> None:
         font_sm = load_font("sm")
@@ -313,6 +314,7 @@ class KarmaTool(NavigationMixin):
             self._creds_scroll = min(self._creds_scroll + 1, max_offset)
         elif key == "UP" and self._attack_tab == 1:
             self._creds_scroll = max(0, self._creds_scroll - 1)
+        return None
 
     def _render_attack(self, draw: ScaledDraw, img: Image.Image) -> None:
         if self._attack_tab == 0:

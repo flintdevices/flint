@@ -197,6 +197,7 @@ class TvBGoneTool:
                 self._state = "idle"
                 self._index = 0
                 self._error = None
+        return None
 
     # --- render ---
 

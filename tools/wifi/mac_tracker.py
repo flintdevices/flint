@@ -144,3 +144,4 @@ class MACTracker:
         elif key == "BACK":
             self._running = False
             return "BACK"
+        return None

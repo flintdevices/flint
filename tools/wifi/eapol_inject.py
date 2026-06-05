@@ -172,6 +172,7 @@ class EapolInjectTool:
             self._stop_flag = True
             self._running = False
             return "BACK"
+        return None
 
     def _sniff_worker(self) -> None:
         try:

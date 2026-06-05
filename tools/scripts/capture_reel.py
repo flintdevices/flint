@@ -162,7 +162,7 @@ def _add_watermark(img: Image.Image, rotated: bool = False) -> None:
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
     if rotated:
         # Draw on a temporary surface, rotate it, then composite
-        txt_img = Image.new("RGBA", (tw + 4, th + 4), (0, 0, 0, 0))
+        txt_img = Image.new("RGBA", (int(tw) + 4, int(th) + 4), (0, 0, 0, 0))
         td = ImageDraw.Draw(txt_img)
         td.text((2, 2), text, font=font, fill=WATERMARK_COLOR)
         txt_rot = txt_img.rotate(90, expand=True)
@@ -337,13 +337,13 @@ def _make_outro_frames() -> list[Image.Image]:
     bbox = d.textbbox((0, 0), "flint", font=font_big)
     tw = bbox[2] - bbox[0]
     d.text(((LAND_W - tw) // 2, y), "flint", font=font_big, fill=CYAN_500)
-    y += bbox[3] - bbox[1] + 32
+    y += int(bbox[3] - bbox[1]) + 32
 
     tagline = "offensive security toolkit"
     bbox2 = d.textbbox((0, 0), tagline, font=font_small)
     tw2 = bbox2[2] - bbox2[0]
     d.text(((LAND_W - tw2) // 2, y), tagline, font=font_small, fill=TEXT_PRIMARY)
-    y += bbox2[3] - bbox2[1] + 80
+    y += int(bbox2[3] - bbox2[1]) + 80
 
     handle = "@marivaaldo"
     bbox3 = d.textbbox((0, 0), handle, font=font_url)
