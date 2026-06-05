@@ -1,7 +1,6 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import pytest
 from flint.input.keycodes import evdev_to_char, SYM_LAYER, FN_LAYER
 
 
