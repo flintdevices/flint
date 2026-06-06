@@ -13,6 +13,7 @@ dependencies = [
     "scapy",
     "pyyaml",
     "quickjs",
+    "numpy",
 ]
 
 [project.optional-dependencies]
@@ -28,6 +29,14 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["flint*", "tools*"]
+
+[tool.setuptools.package-data]
+"flint" = ["assets/fonts/*.ttf", "assets/images/*.png", "web/index.html"]
+"tools.ble" = ["shell_tools/*.yaml"]
+"tools.ir" = ["data/*.ir"]
+"tools.js" = ["assets/scripts/*.js"]
+"tools.net" = ["assets/*.json", "assets/*.conf.tpl", "assets/sites/*", "shell_tools/*.yaml"]
+"tools.wifi" = ["assets/*.txt", "assets/*.conf.tpl", "assets/*.html", "assets/*.json", "shell_tools/*.yaml"]
 
 [tool.ruff]
 line-length = 100

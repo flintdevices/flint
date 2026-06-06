@@ -1,11 +1,12 @@
 VENV := .venv
+FLINT_MEM_LIMIT ?= 128M
 PYTHON := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
 PYTEST := $(VENV)/bin/pytest
 RUFF := $(VENV)/bin/ruff
 MYPY := $(VENV)/bin/mypy
 
-.PHONY: setup run run-real test lint clean deploy deb deb-arm64 release changelog check-tools
+.PHONY: setup run run-real run-cgroup test lint clean deploy deb deb-arm64 release changelog check-tools
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
@@ -42,6 +43,10 @@ setup:
 
 run:
 	FLINT_TARGET=emulator FLINT_MOCK_HAL=1 $(PYTHON) -m flint
+
+run-cgroup:
+	systemd-run --user --scope --property=MemoryMax=$(FLINT_MEM_LIMIT) \
+	  env FLINT_TARGET=emulator FLINT_MOCK_HAL=1 $(PYTHON) -m flint
 
 run-no-mock:
 	FLINT_TARGET=emulator FLINT_MOCK_HAL=0 $(PYTHON) -m flint
