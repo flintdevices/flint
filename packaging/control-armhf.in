@@ -1,0 +1,12 @@
+Package: flint
+Version: __VERSION__
+Architecture: armhf
+Maintainer: Flint Devices <contact@flintdevices.io>
+Description: Offensive security firmware for M5Stack CardputerZero
+Depends: python3 (>= 3.11), python3-pip, python3-venv,
+ libjpeg62-turbo | libjpeg8, libfreetype6, libsdl2-2.0-0, libsdl2-image-2.0-0
+Recommends: aircrack-ng, arp-scan, avahi-daemon, curl,
+ dnsmasq, dnsutils, ettercap-text-only, fping, hcxdumptool,
+ hcxtools, hostapd, iputils-ping, iw, masscan, mdk4,
+ mtr-tiny, nbtscan, netcat-openbsd, nmap, socat, traceroute,
+ wget, whois

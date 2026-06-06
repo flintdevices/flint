@@ -25,6 +25,18 @@ curl -sL https://github.com/flintdevices/flint/releases/latest/download/flint_$(
 
 After installation, flint is available at `/usr/local/bin/flint` and, if APPLaunch is present, it is automatically registered in the launcher.
 
+### Uninstalling
+
+```bash
+sudo dpkg -r flint
+```
+
+This removes the binary and the APPLaunch desktop entry. Configuration files under `/etc/flint/` (if any) are kept. To purge everything:
+
+```bash
+sudo dpkg -P flint
+```
+
 ### From source
 
 ```bash

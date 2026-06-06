@@ -35,6 +35,7 @@ jobs:
         run: |
           make deb DEB_VERSION=${{ env.VERSION }}
           make deb-arm64 DEB_VERSION=${{ env.VERSION }}
+          make deb-armhf DEB_VERSION=${{ env.VERSION }}
 
       - name: Create GitHub Release and upload .deb
         uses: softprops/action-gh-release@v2
@@ -43,3 +44,4 @@ jobs:
           files: |
             dist/flint_${{ env.VERSION }}_all.deb
             dist/flint_${{ env.VERSION }}_arm64.deb
+            dist/flint_${{ env.VERSION }}_armhf.deb
