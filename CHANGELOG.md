@@ -7,6 +7,22 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.4] - 2026-06-06
+
+### desktop
+- **Fixed:** Set Terminal to true for flint application
+
+### packaging
+- **New:** Add support for armhf architecture and update dependencies
+- **New:** Update dependencies for armhf and arm64 architectures
+- **Fixed:** Update post-install script to install pip dependencies correctly
+- **Fixed:** Add python3-setuptools dependency to control files
+
+### System
+- **Docs:** Update installation instructions and add keyboard input permissions note
+
+---
+
 ## [0.0.3] - 2026-06-06
 
 ### makefile
