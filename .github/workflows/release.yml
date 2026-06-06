@@ -55,3 +55,39 @@ jobs:
             dist/flint_${{ env.VERSION }}_arm64.deb
             dist/flint_${{ env.VERSION }}_armhf.deb
           retention-days: 1
+
+  upload-r2:
+    needs: build-deb
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set version from tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV
+
+      - name: Download deb artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: deb-packages
+          path: dist/
+
+      - name: Install rclone
+        run: curl https://rclone.org/install.sh | sudo bash
+
+      - name: Configure rclone for R2
+        run: |
+          mkdir -p ~/.config/rclone
+          cat > ~/.config/rclone/rclone.conf << 'EOF'
+          [r2]
+          type = s3
+          provider = Cloudflare
+          access_key_id = ${{ secrets.R2_ACCESS_KEY_ID }}
+          secret_access_key = ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          endpoint = ${{ secrets.R2_ENDPOINT }}
+          acl = public-read
+          EOF
+
+      - name: Upload debs to R2
+        run: |
+          rclone copy dist/flint_${{ env.VERSION }}_all.deb   r2:${{ secrets.R2_BUCKET }}/
+          rclone copy dist/flint_${{ env.VERSION }}_arm64.deb r2:${{ secrets.R2_BUCKET }}/
+          rclone copy dist/flint_${{ env.VERSION }}_armhf.deb r2:${{ secrets.R2_BUCKET }}/
