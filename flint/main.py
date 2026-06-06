@@ -100,6 +100,7 @@ def main():
     if WEB_AUTO:
         from flint.web.autostart import start as web_start
         web_start(registry, screen_cast, remote_input)
+        ctx.status_icons.append(chr(0xF0AC))  # fa-globe — mirrors WebServerTool._STATUS_ICON
 
     shutdown = threading.Event()
 
