@@ -10,20 +10,41 @@ Pure Python stack with a pygame emulator for development and a framebuffer/evdev
 
 ### On the device (CardputerZero / RPi 3B)
 
-Download the latest `.deb` from the [Releases](https://github.com/flintdevices/flint/releases) page and install it:
+Download the latest `.deb` from the [Releases](https://github.com/flintdevices/flint/releases) page.
+Choose the package that matches your device architecture:
+
+| Device | Architecture | Package |
+|--------|-------------|---------|
+| CardputerZero | arm64 | `flint_<version>_arm64.deb` |
+| RPi 3B (32-bit OS) | armhf | `flint_<version>_armhf.deb` |
+| RPi 3B (64-bit OS) | arm64 | `flint_<version>_arm64.deb` |
+
+Not sure which to use? Run `dpkg --print-architecture` on the device.
+
+Install with `apt` so dependencies are resolved automatically:
 
 ```bash
-wget https://github.com/flintdevices/flint/releases/latest/download/flint_<version>_arm64.deb
-sudo dpkg -i flint_<version>_arm64.deb
+wget https://github.com/flintdevices/flint/releases/latest/download/flint_<version>_<arch>.deb
+sudo apt install ./flint_<version>_<arch>.deb
 ```
 
-Or in one line:
+If `apt` reports unmet dependencies, install them first and retry:
 
 ```bash
-curl -sL https://github.com/flintdevices/flint/releases/latest/download/flint_$(curl -s https://github.com/flintdevices/flint/releases/latest | grep -oP '(?<=tag/v)[^"]+')_arm64.deb -o flint.deb && sudo dpkg -i flint.deb
+sudo apt --fix-broken install
+sudo apt install ./flint_<version>_<arch>.deb
 ```
 
 After installation, flint is available at `/usr/local/bin/flint` and, if APPLaunch is present, it is automatically registered in the launcher.
+
+### Known issue: keyboard not working after install
+
+The default M5Stack OS image does not add the user to the `input` group. Without it, `evdev` cannot read the keyboard and flint will appear unresponsive to key presses. Fix it once:
+
+```bash
+sudo usermod -aG input $USER
+# Log out and back in (or reboot) for the change to take effect.
+```
 
 ### Uninstalling
 
@@ -57,14 +78,32 @@ make setup
 make run        # opens pygame emulator window
 ```
 
-## Targets
+## Running flint
 
-| Target | Command | Description |
-|--------|---------|-------------|
-| Emulator | `make run` | pygame window, mock HAL |
-| CardputerZero | `make run-real` | framebuffer + evdev |
-| RPi 3B | `make run-real` | same as CardputerZero |
-| Deploy | `make deploy HOST=pi@<ip>` | rsync + systemctl restart |
+### From source (development)
+
+| Command | Description |
+|---------|-------------|
+| `make run` | Emulator — pygame window, mock HAL |
+| `make run-web` | Emulator — headless, web UI at `http://localhost:8080` |
+| `make run-real` | CardputerZero or RPi 3B — framebuffer + evdev |
+| `make deploy HOST=pi@<ip>` | Deploy via rsync and restart |
+
+### After installing the `.deb`
+
+```bash
+flint                                        # normal — display + evdev
+FLINT_WEB=1 flint                            # + web UI at :8080
+FLINT_WEB=1 FLINT_HEADLESS=1 flint          # headless (RPi without display)
+FLINT_WEB=1 FLINT_WEB_PORT=9090 flint       # custom port
+```
+
+| Variable | Default | Effect |
+|----------|---------|--------|
+| `FLINT_WEB` | `0` | Set to `1` to start the WebSocket/HTTP server |
+| `FLINT_WEB_PORT` | `8080` | Port for the web UI |
+| `FLINT_HEADLESS` | `0` | Set to `1` to suppress the pygame/framebuffer window |
+| `FLINT_TARGET` | `cardputer` | `cardputer`, `emulator`, or `flipperone` |
 
 ## APPLaunch integration
 
