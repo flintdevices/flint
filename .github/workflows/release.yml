@@ -45,3 +45,13 @@ jobs:
             dist/flint_${{ env.VERSION }}_all.deb
             dist/flint_${{ env.VERSION }}_arm64.deb
             dist/flint_${{ env.VERSION }}_armhf.deb
+
+      - name: Upload debs as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-packages
+          path: |
+            dist/flint_${{ env.VERSION }}_all.deb
+            dist/flint_${{ env.VERSION }}_arm64.deb
+            dist/flint_${{ env.VERSION }}_armhf.deb
+          retention-days: 1
