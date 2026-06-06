@@ -37,11 +37,17 @@ def _auto_detect_device() -> str:
     device = os.environ.get("FLINT_KEYBOARD_DEVICE", "")
     if device:
         return device
-    for i in range(8):
+    try:
+        entries = os.listdir("/sys/class/input")
+    except OSError:
+        entries = [f"event{i}" for i in range(8)]
+    for name in sorted(entries):
+        if not name.startswith("event"):
+            continue
         try:
-            with open(f"/sys/class/input/event{i}/device/name") as f:
+            with open(f"/sys/class/input/{name}/device/name") as f:
                 if "tca8418" in f.read().lower():
-                    return f"/dev/input/event{i}"
+                    return f"/dev/input/{name}"
         except Exception:
             pass
     return "/dev/input/event3"

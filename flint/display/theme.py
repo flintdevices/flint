@@ -74,10 +74,19 @@ TEXT_SIZE: dict[str, int] = {
 # Font loading
 # ---------------------------------------------------------------------------
 
-_ASSETS_FONT_DIR = os.path.join(
-    os.path.dirname(__file__), "..", "assets", "fonts"
-)
-_ASSETS_FONT_DIR = os.path.normpath(_ASSETS_FONT_DIR)
+def _resolve_font_dir() -> str:
+    # Primary: alongside this file in the installed package (wheel with package-data)
+    candidate = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "assets", "fonts"))
+    if os.path.isdir(candidate):
+        return candidate
+    # Fallback: raw source tree at /opt/flint (deb installs without package-data rebuild)
+    src = "/opt/flint/flint/assets/fonts"
+    if os.path.isdir(src):
+        return src
+    return candidate
+
+
+_ASSETS_FONT_DIR = _resolve_font_dir()
 
 
 def _find_ttf() -> str | None:
