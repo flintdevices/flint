@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Flint
 Exec=/usr/local/bin/flint
-Terminal=false
+Terminal=true
 Icon=share/images/flint.png
 Type=Application
