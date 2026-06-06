@@ -4,9 +4,10 @@ INSTALL_DIR=/opt/flint
 VENV=$INSTALL_DIR/.venv
 APPLAUNCH_DIR=/usr/share/APPLaunch/applications
 
-python3 -m venv "$VENV"
-"$VENV/bin/pip" install --upgrade pip --quiet
-"$VENV/bin/pip" install --quiet "$INSTALL_DIR"
+# Inherit system-installed packages (pillow, pygame, numpy, scapy, etc.)
+# to avoid compiling heavy native extensions from source via pip.
+python3 -m venv --system-site-packages "$VENV"
+"$VENV/bin/pip" install --quiet --no-deps "$INSTALL_DIR"
 
 if [ -d /usr/share/APPLaunch ]; then
   mkdir -p "$APPLAUNCH_DIR"

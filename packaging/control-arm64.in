@@ -4,6 +4,8 @@ Architecture: arm64
 Maintainer: Flint Devices <contact@flintdevices.io>
 Description: Offensive security firmware for M5Stack CardputerZero
 Depends: python3 (>= 3.11), python3-pip, python3-venv,
+ python3-pil, python3-pygame, python3-numpy,
+ python3-evdev, python3-yaml,
  libjpeg62-turbo | libjpeg8, libfreetype6, libsdl2-2.0-0, libsdl2-image-2.0-0
 Recommends: aircrack-ng, arp-scan, avahi-daemon, curl,
  dnsmasq, dnsutils, ettercap-text-only, fping, hcxdumptool,
