@@ -179,6 +179,8 @@ class EvilPortalTool(NavigationMixin):
             return None
         result = self._param_screen.on_key(key)
         if result == "RUN":
+            if self._running:
+                return None
             v = self._param_screen.values
             self._ssid = str(v["ssid"])
             self._template = str(v["template"])
@@ -203,7 +205,7 @@ class EvilPortalTool(NavigationMixin):
             self._screen_idx = (self._screen_idx - 1) % 2
         elif key in ("OK", "BACK"):
             self._stop_portal()
-            self._nav_pop()
+            return self._nav_pop()
         elif key == "DOWN" and self._screen_idx == 1:
             with self._lock:
                 max_offset = max(0, len(self._credentials) - 1)
@@ -354,6 +356,8 @@ class EvilPortalTool(NavigationMixin):
             self._error = str(exc)
         finally:
             self._running = False
+            if self._ctx is not None:
+                self._ctx.hal.sys_exec(["iptables", "-t", "nat", "-F"])
 
     def _setup_network(self) -> None:
         hal = self._ctx.hal
@@ -370,7 +374,7 @@ class EvilPortalTool(NavigationMixin):
             "hw_mode=g\nchannel=6\nmacaddr_acl=0\nauth_algs=1\nignore_broadcast_ssid=0\n"
         )
         hal.sys_exec(["mkdir", "-p", "/tmp/flint_portal"])
-        self._write_config("/tmp/flint_portal/hostapd.conf", hostapd_conf, hal)
+        self._write_config("/tmp/flint_portal/hostapd.conf", hostapd_conf)
 
         dnsmasq_conf = (
             f"interface={self._iface}\n"
@@ -379,7 +383,7 @@ class EvilPortalTool(NavigationMixin):
             "server=/*/192.168.4.1\naddress=/#/192.168.4.1\n"
             "no-resolv\nno-poll\n"
         )
-        self._write_config("/tmp/flint_portal/dnsmasq.conf", dnsmasq_conf, hal)
+        self._write_config("/tmp/flint_portal/dnsmasq.conf", dnsmasq_conf)
 
         hal.sys_exec(["ip", "link", "set", self._iface, "up"])
         hal.sys_exec(["ip", "addr", "flush", "dev", self._iface])
@@ -409,7 +413,7 @@ class EvilPortalTool(NavigationMixin):
         ])
         hal.sys_exec(["iptables", "-t", "nat", "-A", "POSTROUTING", "-j", "MASQUERADE"])
 
-    def _write_config(self, path: str, content: str, hal: Any) -> None:
+    def _write_config(self, path: str, content: str) -> None:
         with open(path, "w") as fh:
             fh.write(content)
 
@@ -425,8 +429,9 @@ class EvilPortalTool(NavigationMixin):
 
         try:
             self._http_server = http.server.HTTPServer(("0.0.0.0", 80), _Handler)
-        except PermissionError:
-            self._http_server = http.server.HTTPServer(("0.0.0.0", 8080), _Handler)
+        except (PermissionError, OSError):
+            # Port 8080 may be taken by the flint web server; use 8081 as fallback.
+            self._http_server = http.server.HTTPServer(("0.0.0.0", 8081), _Handler)
 
         self._http_server.timeout = 0.5
         while self._running:
