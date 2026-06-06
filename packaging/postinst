@@ -6,8 +6,13 @@ APPLAUNCH_DIR=/usr/share/APPLaunch/applications
 
 # Inherit system-installed packages (pillow, pygame, numpy, scapy, etc.)
 # to avoid compiling heavy native extensions from source via pip.
-python3 -m venv --system-site-packages "$VENV"
-"$VENV/bin/pip" install --quiet --no-deps "$INSTALL_DIR"
+python3 -m venv --system-site-packages --without-pip "$VENV"
+# Install flint + pip-only deps (websockets, bleak, scapy, quickjs, RPi.GPIO, spidev).
+# Heavy native deps (pillow, pygame, numpy) come from system packages above.
+python3 -m pip install --quiet --prefix="$VENV" \
+    --no-build-isolation \
+    websockets bleak scapy pyyaml quickjs \
+    "$INSTALL_DIR"
 
 if [ -d /usr/share/APPLaunch ]; then
   mkdir -p "$APPLAUNCH_DIR"
