@@ -7,6 +7,16 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.5] - 2026-06-07
+
+### evil_portal
+- **Fixed:** Prevent multiple portal instances and improve error handling for HTTP server
+
+### main
+- **New:** Add status icon for web auto start in context
+
+---
+
 ## [0.0.4] - 2026-06-06
 
 ### desktop
