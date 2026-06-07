@@ -95,7 +95,7 @@ jobs:
 
       - name: Dispatch version update to landing page
         run: |
-          curl -s -X POST \
+          curl -sf -X POST \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${{ secrets.LANDING_PAT }}" \
             https://api.github.com/repos/${{ secrets.LANDING_REPO }}/dispatches \
