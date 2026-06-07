@@ -54,7 +54,7 @@ jobs:
 
           git add pool/main/flint/
           git commit -m "publish: flint ${{ inputs.version }}"
-          git push origin "flint-${{ inputs.version }}"
+          git push --force origin "flint-${{ inputs.version }}"
 
       - name: Print pull request URL
         run: |
