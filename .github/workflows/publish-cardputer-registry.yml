@@ -56,13 +56,9 @@ jobs:
           git commit -m "publish: flint ${{ inputs.version }}"
           git push origin "flint-${{ inputs.version }}"
 
-      - name: Open pull request
+      - name: Print pull request URL
         run: |
-          gh pr create \
-            --repo CardputerZero/packages \
-            --title "publish: flint ${{ inputs.version }}" \
-            --body "Release of [flint](https://github.com/${{ github.repository }}) v${{ inputs.version }}." \
-            --base main \
-            --head "flintdevices:flint-${{ inputs.version }}"
-        env:
-          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
+          TITLE="publish%3A+flint+${{ inputs.version }}"
+          BODY="Release+of+flint+v${{ inputs.version }}"
+          echo "✅ Branch pushed. Open the PR here:"
+          echo "https://github.com/CardputerZero/packages/compare/main...flintdevices:cardputer-zero-packages:flint-${{ inputs.version }}?quick_pull=1&title=${TITLE}&body=${BODY}"
