@@ -100,7 +100,7 @@ deb:
 	cp -r flint tools pyproject.toml flint.desktop \
 	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/share/images
-	cp docs/flint_icon.png \
+	cp share/images/flint.png \
 	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/share/images/flint.png
 	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control.in \
 	    > dist/deb/flint_$(DEB_VERSION)_all/DEBIAN/control
@@ -124,7 +124,7 @@ deb-arm64:
 	cp -r flint tools pyproject.toml flint.desktop \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images
-	cp docs/flint_icon.png \
+	cp share/images/flint.png \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images/flint.png
 	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control-arm64.in \
 	    > dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN/control
@@ -148,7 +148,7 @@ deb-armhf:
 	cp -r flint tools pyproject.toml flint.desktop \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/share/images
-	cp docs/flint_icon.png \
+	cp share/images/flint.png \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/share/images/flint.png
 	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control-armhf.in \
 	    > dist/deb-armhf/flint_$(DEB_VERSION)_armhf/DEBIAN/control
