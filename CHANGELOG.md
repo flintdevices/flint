@@ -7,6 +7,14 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.9] - 2026-06-07
+
+### System
+- **New:** Enhance publish workflow by adding screenshots and icon
+- **New:** Add workflow for publishing to CardputerZero Registry and update maintainer information
+
+---
+
 ## [0.0.5] - 2026-06-07
 
 ### evil_portal
