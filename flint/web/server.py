@@ -1,6 +1,7 @@
 import json
 import logging
 import time
+from importlib.metadata import version as pkg_version, PackageNotFoundError
 from pathlib import Path
 from typing import Optional
 
@@ -115,9 +116,14 @@ class FlintWebServer:
         ]
 
     def _status_json(self) -> dict:
+        try:
+            ver = pkg_version("flint")
+        except PackageNotFoundError:
+            ver = "dev"
         return {
             "uptime": int(time.time() - self._start_time),
             "tool_count": len(self._registry.all()),
+            "version": ver,
         }
 
     @property

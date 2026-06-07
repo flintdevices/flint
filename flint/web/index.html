@@ -202,6 +202,8 @@ body {
 </div>
 
 <div id="statusbar">
+  <span id="status-version">v--</span>
+  <span class="sep">·</span>
   <span id="status-tools">-- tools</span>
   <span class="sep">·</span>
   <span id="status-uptime">uptime --:--:--</span>
@@ -314,6 +316,7 @@ function fetchStatus() {
   fetch('/api/status')
     .then(r => r.json())
     .then(data => {
+      document.getElementById('status-version').textContent = 'v' + (data.version || '--');
       document.getElementById('status-tools').textContent = data.tool_count + ' tools';
       document.getElementById('status-uptime').textContent = 'uptime ' + formatUptime(data.uptime);
     })
