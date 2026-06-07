@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import http.server
 import json
-import shutil
 import threading
 import urllib.parse
 from datetime import datetime, timezone
@@ -208,8 +207,9 @@ class EvilPortalTool(NavigationMixin):
             return self._nav_pop()
         elif key == "DOWN" and self._screen_idx == 1:
             with self._lock:
-                max_offset = max(0, len(self._credentials) - 1)
-            self._creds_scroll = min(self._creds_scroll + 1, max_offset)
+                creds = list(self._credentials)
+            total_rows = sum(len(e["fields"]) for e in creds)
+            self._creds_scroll = min(self._creds_scroll + 1, max(0, total_rows - 1))
         elif key == "UP" and self._screen_idx == 1:
             self._creds_scroll = max(self._creds_scroll - 1, 0)
         return None
@@ -227,18 +227,15 @@ class EvilPortalTool(NavigationMixin):
         font_sm = _default_font(TEXT_SIZE["xs"])
         self._render_header(draw, img, "EVIL PORTAL")
 
-        if self._error:
-            y = _HEADER_H + 6
-            draw.text((4, y), "ERROR:", fill=ERROR, font=font_sm)
-            y += 14
-            for chunk in [self._error[i:i+44] for i in range(0, min(len(self._error), 88), 44)]:
-                draw.text((4, y), chunk, fill=ERROR, font=font_sm)
-                y += 13
-            render_key_hints(draw, img, [("OK", "Retry"), ("BACK", "Exit")])
-            return
-
         if self._param_screen is not None:
             self._param_screen.render(draw, img)
+
+        if self._error:
+            # Overlay error banner above key hints — param fields remain visible and editable
+            ey = img.height - HINT_H - 14
+            draw.rectangle([0, ey, img.width, img.height - HINT_H], fill=STONE_800)
+            draw.text((4, ey + 1), self._error[:44], fill=ERROR, font=font_sm)
+            render_key_hints(draw, img, [("OK", "Retry"), ("BACK", "Exit")])
 
     def _render_status(self, draw: ScaledDraw, img: Image.Image) -> None:
         if self._screen_idx == 0:
@@ -255,6 +252,12 @@ class EvilPortalTool(NavigationMixin):
         status_text = "RUNNING" if self._running else "STOPPED"
         draw.text((4, y), f"Status: {status_text}", fill=status_color, font=font_sm)
         y += 14
+
+        if self._error:
+            for chunk in [self._error[i:i+44] for i in range(0, min(len(self._error), 88), 44)]:
+                draw.text((4, y), chunk, fill=ERROR, font=font_sm)
+                y += 13
+
         draw.text((4, y), f"SSID:     {self._ssid}", fill=TEXT_PRIMARY, font=font_sm)
         y += 14
         draw.text((4, y), f"Template: {self._template}", fill=TEXT_PRIMARY, font=font_sm)
@@ -340,8 +343,8 @@ class EvilPortalTool(NavigationMixin):
         }
         with self._lock:
             self._credentials.append(entry)
+            key = f"cred_{len(self._credentials)}"  # computed inside lock to avoid TOCTOU race
         if self._ctx is not None:
-            key = f"cred_{len(self._credentials)}"
             self._ctx.hal.storage_set(self._ctx, self.id, key, json.dumps(entry))
 
     # ------------------------------------------------------------------
@@ -359,13 +362,14 @@ class EvilPortalTool(NavigationMixin):
             if self._ctx is not None:
                 self._ctx.hal.sys_exec(["iptables", "-t", "nat", "-F"])
 
+    def _checked_exec(self, argv: list[str]) -> str:
+        code, out = self._ctx.hal.sys_exec(argv)
+        if code != 0:
+            raise RuntimeError(f"{argv[0]} failed (exit {code}): {out[:80]}")
+        return out
+
     def _setup_network(self) -> None:
         hal = self._ctx.hal
-
-        if shutil.which("hostapd") is None:
-            raise RuntimeError("hostapd not found — install it or run on hardware")
-        if shutil.which("dnsmasq") is None:
-            raise RuntimeError("dnsmasq not found — install it or run on hardware")
 
         hostapd_conf = (
             f"interface={self._iface}\n"
@@ -385,11 +389,14 @@ class EvilPortalTool(NavigationMixin):
         )
         self._write_config("/tmp/flint_portal/dnsmasq.conf", dnsmasq_conf)
 
-        hal.sys_exec(["ip", "link", "set", self._iface, "up"])
-        hal.sys_exec(["ip", "addr", "flush", "dev", self._iface])
-        hal.sys_exec(["ip", "addr", "add", "192.168.4.1/24", "dev", self._iface])
+        self._checked_exec(["ip", "link", "set", self._iface, "up"])
+        self._checked_exec(["ip", "addr", "flush", "dev", self._iface])
+        self._checked_exec(["ip", "addr", "add", "192.168.4.1/24", "dev", self._iface])
 
-        code, out = hal.sys_exec(["hostapd", "-B", "/tmp/flint_portal/hostapd.conf"])
+        code, out = hal.sys_exec([
+            "hostapd", "-B", "-P", "/tmp/flint_portal/hostapd.pid",
+            "/tmp/flint_portal/hostapd.conf",
+        ])
         if code != 0:
             raise RuntimeError(f"hostapd failed: {out[:80]}")
 
@@ -400,18 +407,18 @@ class EvilPortalTool(NavigationMixin):
         if code != 0:
             raise RuntimeError(f"dnsmasq failed: {out[:80]}")
 
-        hal.sys_exec(["iptables", "-t", "nat", "-F"])
-        hal.sys_exec([
+        self._checked_exec(["iptables", "-t", "nat", "-F"])
+        self._checked_exec([
             "iptables", "-t", "nat", "-A", "PREROUTING",
             "-i", self._iface, "-p", "tcp", "--dport", "80",
-            "-j", "DNAT", "--to-destination", "192.168.4.1:80"
+            "-j", "DNAT", "--to-destination", "192.168.4.1:80",
         ])
-        hal.sys_exec([
+        self._checked_exec([
             "iptables", "-t", "nat", "-A", "PREROUTING",
             "-i", self._iface, "-p", "udp", "--dport", "53",
-            "-j", "DNAT", "--to-destination", "192.168.4.1:53"
+            "-j", "DNAT", "--to-destination", "192.168.4.1:53",
         ])
-        hal.sys_exec(["iptables", "-t", "nat", "-A", "POSTROUTING", "-j", "MASQUERADE"])
+        self._checked_exec(["iptables", "-t", "nat", "-A", "POSTROUTING", "-j", "MASQUERADE"])
 
     def _write_config(self, path: str, content: str) -> None:
         with open(path, "w") as fh:
@@ -429,13 +436,21 @@ class EvilPortalTool(NavigationMixin):
 
         try:
             self._http_server = http.server.HTTPServer(("0.0.0.0", 80), _Handler)
-        except (PermissionError, OSError):
-            # Port 8080 may be taken by the flint web server; use 8081 as fallback.
-            self._http_server = http.server.HTTPServer(("0.0.0.0", 8081), _Handler)
+        except (PermissionError, OSError) as exc:
+            raise RuntimeError(f"Cannot bind port 80: {exc}. Run flint as root.") from exc
 
         self._http_server.timeout = 0.5
         while self._running:
             self._http_server.handle_request()
+
+    def _kill_by_pidfile(self, pidfile: str) -> None:
+        try:
+            pid = Path(pidfile).read_text().strip()
+            if pid.isdigit():
+                self._ctx.hal.sys_exec(["kill", pid])
+            Path(pidfile).unlink(missing_ok=True)
+        except (FileNotFoundError, OSError):
+            pass
 
     def _stop_portal(self) -> None:
         self._running = False
@@ -451,7 +466,7 @@ class EvilPortalTool(NavigationMixin):
             return
 
         hal = self._ctx.hal
-        hal.sys_exec(["pkill", "-f", "hostapd"])
-        hal.sys_exec(["pkill", "-f", "dnsmasq"])
+        self._kill_by_pidfile("/tmp/flint_portal/hostapd.pid")
+        self._kill_by_pidfile("/tmp/flint_portal/dnsmasq.pid")
         hal.sys_exec(["iptables", "-t", "nat", "-F"])
         hal.sys_exec(["ip", "addr", "flush", "dev", self._iface])

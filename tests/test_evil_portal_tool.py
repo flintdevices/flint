@@ -1,6 +1,7 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import threading
 import time
 import unittest.mock
 import pytest
@@ -282,33 +283,38 @@ def test_ok_in_status_stops_portal(tool, ctx):
 # hostapd not-found sets a clean error message
 # ---------------------------------------------------------------------------
 
-def test_hostapd_not_found_sets_error(tool, ctx):
+def test_hostapd_exec_failure_raises_runtime_error(tool, ctx):
+    """sys_exec returning non-zero for hostapd must raise RuntimeError."""
+    from pathlib import Path as _Path
+    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     tool.init(ctx)
     tool._ctx = ctx
-    # _setup_network should raise RuntimeError with useful message when hostapd missing
-    import shutil
-    if shutil.which("hostapd") is not None:
-        pytest.skip("hostapd is installed, skip missing-binary test")
-    try:
+    def mock_exec(argv: list) -> tuple:
+        if argv and argv[0] == "hostapd":
+            return (1, "hostapd: command not found")
+        return (0, "")
+    ctx.hal.sys_exec = mock_exec
+    with pytest.raises(RuntimeError) as exc_info:
         tool._setup_network()
-    except RuntimeError as e:
-        assert "hostapd" in str(e).lower()
-    else:
-        pytest.fail("expected RuntimeError when hostapd is not installed")
+    assert "hostapd" in str(exc_info.value).lower()
+    tool.deinit(ctx)
 
 
-def test_dnsmasq_not_found_sets_error(tool, ctx):
+def test_dnsmasq_exec_failure_raises_runtime_error(tool, ctx):
+    """sys_exec returning non-zero for dnsmasq must raise RuntimeError."""
+    from pathlib import Path as _Path
+    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     tool.init(ctx)
     tool._ctx = ctx
-    import shutil
-    if shutil.which("dnsmasq") is not None:
-        pytest.skip("dnsmasq is installed, skip missing-binary test")
-    try:
+    def mock_exec(argv: list) -> tuple:
+        if argv and argv[0] == "dnsmasq":
+            return (1, "dnsmasq: command not found")
+        return (0, "")
+    ctx.hal.sys_exec = mock_exec
+    with pytest.raises(RuntimeError) as exc_info:
         tool._setup_network()
-    except RuntimeError as e:
-        assert "dnsmasq" in str(e).lower() or "hostapd" in str(e).lower()
-    else:
-        pytest.fail("expected RuntimeError when required binary is not installed")
+    assert "dnsmasq" in str(exc_info.value).lower()
+    tool.deinit(ctx)
 
 
 # ---------------------------------------------------------------------------
@@ -422,4 +428,153 @@ def test_template_cycling_wraps_around_file_based_list(tool, ctx):
     for _ in range(len(_TEMPLATE_KEYS)):
         tool.on_key(ctx, "RIGHT")
     assert tool._template in _TEMPLATE_KEYS
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Bug fix regressions — 8 issues found in logic review
+# ---------------------------------------------------------------------------
+
+def test_run_http_server_raises_if_port_80_unavailable(tool, ctx):
+    """No silent fallback to 8081 — port 80 failure must raise RuntimeError."""
+    tool.init(ctx)
+    tool._running = True
+    with unittest.mock.patch(
+        "http.server.HTTPServer", side_effect=PermissionError("Permission denied")
+    ):
+        with pytest.raises(RuntimeError, match="port 80"):
+            tool._run_http_server()
+    tool.deinit(ctx)
+
+
+def test_scroll_clamp_uses_total_rows_not_credential_count(tool, ctx):
+    """DOWN on creds table must scroll past len(creds)-1 when each cred has multiple fields."""
+    tool.init(ctx)
+    tool._capture_credential("10.0.0.1", {"user": "a", "pass": "1"})
+    tool._capture_credential("10.0.0.2", {"user": "b", "pass": "2"})
+    tool._capture_credential("10.0.0.3", {"user": "c", "pass": "3"})
+    # 3 creds × 2 fields = 6 rows; old clamp max = 2 (creds-1), new max = 5 (rows-1)
+    tool._nav_push("STATUS")
+    tool._screen_idx = 1
+    for _ in range(10):
+        tool.on_key(ctx, "DOWN")
+    assert tool._creds_scroll > len(tool._credentials) - 1, (
+        f"scroll={tool._creds_scroll} should exceed cred count-1={len(tool._credentials)-1}"
+    )
+    tool.deinit(ctx)
+
+
+def test_capture_credential_concurrent_unique_keys(tool, ctx):
+    """Concurrent captures must not collide on the same storage key."""
+    tool.init(ctx)
+    keys: list = []
+    keys_lock = threading.Lock()
+    original_set = ctx.hal.storage_set
+
+    def tracking_set(c, tid, key, val):
+        with keys_lock:
+            keys.append(key)
+        return original_set(c, tid, key, val)
+
+    ctx.hal.storage_set = tracking_set
+    barrier = threading.Barrier(6)
+
+    def do_capture(ip: str) -> None:
+        barrier.wait()
+        tool._capture_credential(ip, {"pass": "x"})
+
+    threads = [threading.Thread(target=do_capture, args=(f"10.0.0.{i}",)) for i in range(5)]
+    for t in threads:
+        t.start()
+    barrier.wait()
+    for t in threads:
+        t.join()
+
+    assert len(set(keys)) == len(keys), f"duplicate storage keys: {keys}"
+    tool.deinit(ctx)
+
+
+def test_render_status_main_shows_error_when_present(tool, ctx):
+    """Error from failed portal setup must be visible on the STATUS screen."""
+    tool.init(ctx)
+    tool._error = "hostapd failed: driver error"
+    tool._running = False
+    tool._nav_push("STATUS")
+    tool._screen_idx = 0
+    drawn: list = []
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    with unittest.mock.patch.object(
+        draw, "text", side_effect=lambda *a, **kw: drawn.append(str(a[1]))
+    ):
+        tool.render(draw, img)
+    error_visible = any(
+        "hostapd" in t or "driver" in t or "error" in t.lower() for t in drawn
+    )
+    assert error_visible, f"Error not shown on STATUS screen. Drawn texts: {drawn}"
+    tool.deinit(ctx)
+
+
+def test_render_config_shows_param_screen_even_when_error_set(tool, ctx):
+    """Param screen must remain visible after a failed run so user can fix parameters."""
+    tool.init(ctx)
+    tool._error = "hostapd failed: interface wlan0 not found"
+    render_called: list = []
+    original = tool._param_screen.render
+    with unittest.mock.patch.object(
+        tool._param_screen,
+        "render",
+        side_effect=lambda *a, **kw: render_called.append(True) or original(*a, **kw),
+    ):
+        img = Image.new("RGB", (320, 170))
+        draw = ScaledDraw(img)
+        tool.render(draw, img)
+    assert render_called, "param_screen.render must be called even when _error is set"
+    tool.deinit(ctx)
+
+
+def test_stop_portal_does_not_use_pkill_f(tool, ctx):
+    """_stop_portal must kill by PID file, not pkill -f, to avoid killing system processes."""
+    tool.init(ctx)
+    tool._ctx = ctx
+    exec_calls: list = []
+    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    tool._stop_portal()
+    pkill_f = [c for c in exec_calls if c and c[0] == "pkill" and "-f" in c]
+    assert not pkill_f, f"pkill -f is unsafe (kills system daemons), found: {pkill_f}"
+    tool.deinit(ctx)
+
+
+def test_setup_network_does_not_call_shutil_which(tool, ctx):
+    """Binary existence check must not bypass the HAL (no direct shutil.which)."""
+    import shutil as _shutil
+    tool.init(ctx)
+    tool._ctx = ctx
+    with unittest.mock.patch.object(
+        _shutil, "which", side_effect=AssertionError("shutil.which must not be called — use HAL")
+    ):
+        try:
+            tool._setup_network()
+        except AssertionError as e:
+            pytest.fail(str(e))
+        except Exception:
+            pass  # RuntimeError, OSError, etc. from network setup are expected
+    tool.deinit(ctx)
+
+
+def test_setup_network_raises_on_ip_link_failure(tool, ctx):
+    """ip link failure during network setup must surface as RuntimeError."""
+    from pathlib import Path as _Path
+    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
+    tool.init(ctx)
+    tool._ctx = ctx
+
+    def mock_exec(argv: list) -> tuple:
+        if argv and argv[0] == "ip":
+            return (1, "RTNETLINK answers: Operation not permitted")
+        return (0, "")
+
+    ctx.hal.sys_exec = mock_exec
+    with pytest.raises(RuntimeError):
+        tool._setup_network()
     tool.deinit(ctx)
