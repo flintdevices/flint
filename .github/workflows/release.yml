@@ -100,3 +100,4 @@ jobs:
             -H "Authorization: Bearer ${{ secrets.LANDING_PAT }}" \
             https://api.github.com/repos/${{ secrets.LANDING_REPO }}/dispatches \
             -d "{\"event_type\":\"release\",\"client_payload\":{\"version\":\"${{ env.VERSION }}\"}}"
+

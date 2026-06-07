@@ -1,7 +1,7 @@
 Package: flint
 Version: __VERSION__
 Architecture: arm64
-Maintainer: Flint Devices <contact@flintdevices.io>
+Maintainer: github-actions[bot] <github-actions[bot]@users.noreply.github.com>
 Description: Offensive security firmware for M5Stack CardputerZero
 Depends: python3 (>= 3.11), python3-pip, python3-venv,
  python3-pil, python3-pygame, python3-numpy,

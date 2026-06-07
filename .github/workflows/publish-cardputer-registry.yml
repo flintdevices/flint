@@ -1,0 +1,82 @@
+name: Publish to CardputerZero Registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish (e.g. 0.0.8)'
+        required: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install git-lfs and dpkg
+        run: sudo apt-get install -y git-lfs dpkg
+
+      - name: Download arm64 .deb from GitHub Release
+        run: |
+          gh release download v${{ inputs.version }} \
+            --repo ${{ github.repository }} \
+            --pattern "flint_${{ inputs.version }}_arm64.deb" \
+            --dir dist/
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Clone fork and sync with upstream
+        run: |
+          git clone https://x-access-token:${{ secrets.REGISTRY_PAT }}@github.com/flintdevices/cardputer-zero-packages.git registry
+          cd registry
+          git lfs install
+          git remote add upstream https://github.com/CardputerZero/packages.git
+          git fetch upstream
+          git reset --hard upstream/main
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Create branch and add package
+        run: |
+          cd registry
+          git checkout -b "flint-${{ inputs.version }}"
+
+          mkdir -p pool/main/flint
+          cp ../dist/flint_${{ inputs.version }}_arm64.deb pool/main/flint/
+
+          if [ ! -f pool/main/flint/meta.json ]; then
+            cat > pool/main/flint/meta.json << 'EOF'
+          {
+            "title": "Flint",
+            "summary": "Offensive security firmware for M5Stack CardputerZero",
+            "categories": ["Security", "Utilities"],
+            "author": {
+              "github": "flintdevices",
+              "display_name": "Flint Devices"
+            },
+            "license": "MIT",
+            "source_repo": "https://github.com/flintdevices/flint",
+            "icon": "flint.png",
+            "permissions": {
+              "network": true,
+              "keyboard_input": true,
+              "filesystem": true,
+              "external_hardware": true
+            }
+          }
+          EOF
+          fi
+
+          git add pool/main/flint/
+          git commit -m "publish: flint ${{ inputs.version }}"
+          git push origin "flint-${{ inputs.version }}"
+
+      - name: Open pull request
+        run: |
+          gh pr create \
+            --repo CardputerZero/packages \
+            --title "publish: flint ${{ inputs.version }}" \
+            --body "Release of [flint](https://github.com/${{ github.repository }}) v${{ inputs.version }}." \
+            --base main \
+            --head "flintdevices:flint-${{ inputs.version }}"
+        env:
+          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
