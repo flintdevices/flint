@@ -20,8 +20,11 @@
   --color-cyan-500: #00FFCC;
   --color-cyan-600: #00CCA3;
   --color-success: #00FF9D;
+  --color-fuchsia-500: #FF00FF;
+  --color-fuchsia-400: #FF44FF;
   --glow-cyan-sm: 0 0 6px rgba(0,255,204,0.4);
   --glow-cyan-md: 0 0 12px rgba(0,255,204,0.3);
+  --glow-fuchsia-sm: 0 0 6px rgba(255,0,255,0.4);
   --font-display: 'Orbitron', monospace;
   --font-ui: 'JetBrains Mono', monospace;
   --radius-sm: 2px;
@@ -150,6 +153,38 @@ body {
   letter-spacing: 0.05em;
 }
 
+/* ── Function buttons (KEY1/KEY2/KEY3) ── */
+#fn-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.btn-fn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 36px;
+  background: var(--color-bg-elevated);
+  color: var(--color-fuchsia-500);
+  border: 1px solid var(--color-fuchsia-500);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--fast), border-color var(--fast), box-shadow var(--fast);
+}
+.btn-fn:hover { color: var(--color-fuchsia-400); border-color: var(--color-fuchsia-400); }
+.btn-fn:active { box-shadow: var(--glow-fuchsia-sm); }
+
+@media (max-width: 480px) {
+  #controls { flex-wrap: wrap; justify-content: center; }
+  #fn-buttons { flex-direction: row; }
+}
+
 /* ── Status Bar ── */
 #statusbar {
   display: flex;
@@ -198,6 +233,11 @@ body {
     </div>
     <button class="btn" id="btn-back" data-key="BACK">BACK</button>
     <button class="btn" id="btn-tab" data-key="TAB">TAB</button>
+    <div id="fn-buttons">
+      <button class="btn-fn" data-key="KEY1">KEY1</button>
+      <button class="btn-fn" data-key="KEY2">KEY2</button>
+      <button class="btn-fn" data-key="KEY3">KEY3</button>
+    </div>
   </div>
 </div>
 
@@ -295,8 +335,8 @@ document.addEventListener('keydown', (e) => {
   else if (e.key.length === 1) { ws.send(e.key); }
 });
 
-// ── D-Pad buttons ──
-document.querySelectorAll('.btn[data-key]').forEach(btn => {
+// ── D-Pad and function buttons ──
+document.querySelectorAll('.btn[data-key], .btn-fn[data-key]').forEach(btn => {
   btn.addEventListener('click', () => {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(btn.dataset.key);
