@@ -166,6 +166,11 @@ class FlintHAL(ABC):
     def sys_memory_mb(self) -> int: ...
 
     @abstractmethod
+    def sys_mem_total_mb(self) -> int:
+        """Returns total system RAM in MB."""
+        ...
+
+    @abstractmethod
     def sys_cpu_percent(self) -> float: ...
 
     @abstractmethod

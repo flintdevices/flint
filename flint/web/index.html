@@ -284,6 +284,92 @@ body {
 #statusbar .sep { color: var(--color-stone-600); }
 #status-live { color: var(--color-stone-400); transition: color var(--fast); }
 #status-live.live { color: var(--color-success); }
+
+/* ── Sysmon Panel ── */
+#sysmon {
+  width: 640px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-stone-600);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 10px;
+  color: var(--color-stone-200);
+}
+
+#sysmon-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+#sysmon-title {
+  font-family: var(--font-display);
+  font-size: 9px;
+  color: var(--color-cyan-500);
+  letter-spacing: 0.12em;
+}
+
+#sysmon-toggle {
+  font-size: 9px;
+  color: var(--color-stone-400);
+  transition: color var(--fast);
+}
+#sysmon-header:hover #sysmon-toggle { color: var(--color-cyan-500); }
+
+#sysmon-body { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; }
+#sysmon-body.collapsed { display: none; }
+
+.sm-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sm-label {
+  width: 38px;
+  flex-shrink: 0;
+  color: var(--color-stone-400);
+  font-size: 9px;
+}
+
+.sm-bar-wrap {
+  flex: 1;
+  height: 4px;
+  background: var(--color-stone-600);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.sm-bar {
+  height: 100%;
+  background: var(--color-cyan-600);
+  border-radius: 2px;
+  transition: width 0.4s ease;
+  width: 0%;
+}
+
+.sm-bar.warn  { background: #e0a030; }
+.sm-bar.crit  { background: #e04040; }
+
+.sm-value {
+  width: 68px;
+  text-align: right;
+  color: var(--color-stone-100);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.sm-ifaces {
+  grid-column: 1 / -1;
+  color: var(--color-stone-400);
+  font-size: 9px;
+  margin-top: 2px;
+}
+
+.sm-iface-entry { color: var(--color-stone-100); }
 </style>
 </head>
 <body>
@@ -325,6 +411,46 @@ body {
       <button class="btn-fn" data-key="KEY1">KEY1</button>
       <button class="btn-fn" data-key="KEY2">KEY2</button>
       <button class="btn-fn" data-key="KEY3">KEY3</button>
+    </div>
+  </div>
+
+  <div id="sysmon">
+    <div id="sysmon-header">
+      <span id="sysmon-title">SYS MONITOR</span>
+      <span id="sysmon-toggle">▾</span>
+    </div>
+    <div id="sysmon-body">
+      <div class="sm-row">
+        <span class="sm-label">CPU</span>
+        <div class="sm-bar-wrap"><div class="sm-bar" id="bar-cpu"></div></div>
+        <span class="sm-value" id="val-cpu">--</span>
+      </div>
+      <div class="sm-row">
+        <span class="sm-label">TEMP</span>
+        <div class="sm-bar-wrap"><div class="sm-bar" id="bar-temp"></div></div>
+        <span class="sm-value" id="val-temp">--</span>
+      </div>
+      <div class="sm-row">
+        <span class="sm-label">MEM</span>
+        <div class="sm-bar-wrap"><div class="sm-bar" id="bar-mem"></div></div>
+        <span class="sm-value" id="val-mem">--</span>
+      </div>
+      <div class="sm-row">
+        <span class="sm-label">DISK</span>
+        <div class="sm-bar-wrap"><div class="sm-bar" id="bar-disk"></div></div>
+        <span class="sm-value" id="val-disk">--</span>
+      </div>
+      <div class="sm-row">
+        <span class="sm-label">LOAD</span>
+        <div class="sm-bar-wrap"><div class="sm-bar" id="bar-load"></div></div>
+        <span class="sm-value" id="val-load">--</span>
+      </div>
+      <div class="sm-row">
+        <span class="sm-label">UPTIME</span>
+        <div class="sm-bar-wrap" style="display:none"></div>
+        <span class="sm-value" id="val-uptime" style="width:100%;text-align:left">--</span>
+      </div>
+      <div class="sm-ifaces" id="val-ifaces"></div>
     </div>
   </div>
 </div>
@@ -585,6 +711,83 @@ term.onResize(({ cols, rows }) => {
     shellWs.send(JSON.stringify({ cols, rows }));
   }
 });
+
+// ── Sysmon ──
+const sysmonHeader = document.getElementById('sysmon-header');
+const sysmonBody   = document.getElementById('sysmon-body');
+const sysmonToggle = document.getElementById('sysmon-toggle');
+let sysmonOpen = true;
+
+sysmonHeader.addEventListener('click', () => {
+  sysmonOpen = !sysmonOpen;
+  sysmonBody.classList.toggle('collapsed', !sysmonOpen);
+  sysmonToggle.textContent = sysmonOpen ? '▾' : '▸';
+});
+
+function setBar(barId, pct) {
+  const bar = document.getElementById(barId);
+  if (!bar) return;
+  const p = Math.max(0, Math.min(100, pct ?? 0));
+  bar.style.width = p + '%';
+  bar.classList.remove('warn', 'crit');
+  if (p >= 90) bar.classList.add('crit');
+  else if (p >= 70) bar.classList.add('warn');
+}
+
+function fmt(v, suffix, dec) {
+  return v != null ? v.toFixed(dec ?? 0) + suffix : '--';
+}
+
+function fetchSysinfo() {
+  fetch('/api/sysinfo')
+    .then(r => r.json())
+    .then(d => {
+      setBar('bar-cpu',  d.cpu_percent);
+      document.getElementById('val-cpu').textContent =
+        fmt(d.cpu_percent, '%', 1);
+
+      const tempPct = d.cpu_temp != null ? (d.cpu_temp / 100) * 100 : null;
+      setBar('bar-temp', tempPct);
+      document.getElementById('val-temp').textContent =
+        d.cpu_temp != null ? d.cpu_temp.toFixed(1) + ' °C' : '--';
+
+      setBar('bar-mem', d.mem_percent);
+      if (d.mem_used_mb != null && d.mem_total_mb != null) {
+        document.getElementById('val-mem').textContent =
+          d.mem_used_mb + ' / ' + d.mem_total_mb + ' MB';
+      } else {
+        document.getElementById('val-mem').textContent = fmt(d.mem_percent, '%', 1);
+      }
+
+      setBar('bar-disk', d.disk_percent);
+      if (d.disk_used_gb != null && d.disk_total_gb != null) {
+        document.getElementById('val-disk').textContent =
+          d.disk_used_gb.toFixed(1) + ' / ' + d.disk_total_gb.toFixed(1) + ' GB';
+      } else {
+        document.getElementById('val-disk').textContent = fmt(d.disk_percent, '%', 1);
+      }
+
+      const loadPct = d.load_avg != null ? Math.min(d.load_avg * 50, 100) : null;
+      setBar('bar-load', loadPct);
+      document.getElementById('val-load').textContent = fmt(d.load_avg, '', 2);
+
+      document.getElementById('val-uptime').textContent =
+        d.uptime != null ? formatUptime(d.uptime) : '--';
+
+      const ifEl = document.getElementById('val-ifaces');
+      if (d.interfaces && d.interfaces.length > 0) {
+        ifEl.innerHTML = 'NET: ' + d.interfaces.map(i =>
+          `<span class="sm-iface-entry">${i.name} ${i.ip}</span>`
+        ).join('  ');
+      } else {
+        ifEl.textContent = '';
+      }
+    })
+    .catch(() => {});
+}
+
+fetchSysinfo();
+setInterval(fetchSysinfo, 4000);
 </script>
 </body>
 </html>
