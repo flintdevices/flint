@@ -42,7 +42,7 @@ setup:
 	@$(MAKE) check-tools
 
 run:
-	FLINT_TARGET=emulator FLINT_MOCK_HAL=1 $(PYTHON) -m flint
+	FLINT_TARGET=emulator FLINT_MOCK_HAL=1 FLINT_WEB=1 $(PYTHON) -m flint
 
 run-cgroup:
 	systemd-run --user --scope --property=MemoryMax=$(FLINT_MEM_LIMIT) \

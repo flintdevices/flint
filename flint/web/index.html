@@ -183,7 +183,7 @@ body {
   letter-spacing: 0.05em;
 }
 
-/* ── Function buttons (KEY1/KEY2/KEY3) ── */
+/* ── Function buttons (F1/F2/F3) ── */
 #fn-buttons {
   display: flex;
   flex-direction: column;
@@ -197,8 +197,8 @@ body {
   width: 44px;
   height: 36px;
   background: var(--color-bg-elevated);
-  color: var(--color-fuchsia-500);
-  border: 1px solid var(--color-fuchsia-500);
+  color: var(--color-stone-100);
+  border: 1px solid var(--color-stone-600);
   border-radius: var(--radius-sm);
   font-family: var(--font-ui);
   font-size: 9px;
@@ -207,8 +207,8 @@ body {
   user-select: none;
   transition: color var(--fast), border-color var(--fast), box-shadow var(--fast);
 }
-.btn-fn:hover { color: var(--color-fuchsia-400); border-color: var(--color-fuchsia-400); }
-.btn-fn:active { box-shadow: var(--glow-fuchsia-sm); }
+.btn-fn:hover { color: var(--color-cyan-500); border-color: var(--color-stone-400); }
+.btn-fn:active { color: var(--color-cyan-500); box-shadow: var(--glow-cyan-sm); }
 
 @media (max-width: 480px) {
   #controls { flex-wrap: wrap; justify-content: center; }
@@ -408,9 +408,9 @@ body {
     <button class="btn" id="btn-back" data-key="BACK">BACK</button>
     <button class="btn" id="btn-tab" data-key="TAB">TAB</button>
     <div id="fn-buttons">
-      <button class="btn-fn" data-key="KEY1">KEY1</button>
-      <button class="btn-fn" data-key="KEY2">KEY2</button>
-      <button class="btn-fn" data-key="KEY3">KEY3</button>
+      <button class="btn-fn" data-key="KEY1">F1</button>
+      <button class="btn-fn" data-key="KEY2">F2</button>
+      <button class="btn-fn" data-key="KEY3">F3</button>
     </div>
   </div>
 
