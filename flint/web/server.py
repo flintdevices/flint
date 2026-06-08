@@ -12,8 +12,11 @@ from websockets.asyncio.server import serve, Server  # noqa: E402
 from websockets.http11 import Response  # noqa: E402
 from websockets.datastructures import Headers  # noqa: E402
 
+import aiohttp.web as _aio_web  # noqa: E402
+
 from flint.core.registry import Registry  # noqa: E402
 from flint.input.remote_input import RemoteInput  # noqa: E402
+from flint.web.file_api import make_file_app  # noqa: E402
 from flint.web.screen_cast import ScreenCast  # noqa: E402
 from flint.web.shell_pty import ShellSession  # noqa: E402
 
@@ -41,6 +44,8 @@ class FlintWebServer:
         self._start_time  = time.time()
         self._server: Optional[Server] = None
         self.port: int    = port
+        self._file_runner: "_aio_web.AppRunner | None" = None
+        self._file_api_port: int = 0
 
     async def start(self) -> None:
         def _resp(content_type: str, body: bytes) -> Response:
@@ -92,7 +97,17 @@ class FlintWebServer:
         if sockets:
             self.port = sockets[0].getsockname()[1]
 
+        file_app = make_file_app()
+        self._file_runner = _aio_web.AppRunner(file_app)
+        await self._file_runner.setup()
+        site = _aio_web.TCPSite(self._file_runner, "0.0.0.0", 0)
+        await site.start()
+        self._file_api_port = site._server.sockets[0].getsockname()[1]
+
     async def stop(self) -> None:
+        if self._file_runner:
+            await self._file_runner.cleanup()
+            self._file_runner = None
         if self._server:
             self._server.close()
             await self._server.wait_closed()
@@ -186,6 +201,8 @@ class FlintWebServer:
             "uptime": int(time.time() - self._start_time),
             "tool_count": len(self._registry.all()),
             "version": ver,
+            "file_api_port": self._file_api_port,
+            "home_dir": str(Path.home()),
         }
 
     def _sysinfo_json(self) -> dict:
@@ -226,6 +243,10 @@ class FlintWebServer:
             "uptime": uptime_sec,
             "interfaces": interfaces,
         }
+
+    @property
+    def file_api_port(self) -> int:
+        return self._file_api_port
 
     @property
     def screen_cast(self) -> ScreenCast:

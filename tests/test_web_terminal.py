@@ -170,3 +170,27 @@ async def test_index_html_contains_terminal_tab(server):
             assert "TERMINAL" in text
             assert "xterm.min.js" in text
             assert "/ws/shell" in text
+
+
+@pytest.mark.asyncio
+async def test_status_includes_file_api_port(server):
+    import aiohttp
+    async with aiohttp.ClientSession() as session:
+        url = f"http://127.0.0.1:{server.port}/api/status"
+        async with session.get(url) as r:
+            assert r.status == 200
+            data = await r.json()
+            assert "file_api_port" in data
+            assert isinstance(data["file_api_port"], int)
+            assert data["file_api_port"] > 0
+
+
+@pytest.mark.asyncio
+async def test_index_html_contains_files_tab(server):
+    import aiohttp
+    async with aiohttp.ClientSession() as session:
+        url = f"http://127.0.0.1:{server.port}/"
+        async with session.get(url) as r:
+            text = await r.text()
+            assert 'data-tab="files"' in text
+            assert 'id="panel-files"' in text
