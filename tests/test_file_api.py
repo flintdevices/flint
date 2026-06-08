@@ -1,14 +1,12 @@
 import os
+from pathlib import Path
+
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import json
-import tempfile
-from pathlib import Path
-import pytest
-import aiohttp
-import aiohttp.web as web
+import pytest  # noqa: E402
+import aiohttp  # noqa: E402
 
-from flint.web.file_api import make_file_app, _safe_path
+from flint.web.file_api import make_file_app, _safe_path  # noqa: E402
 
 
 # ── _safe_path ──
