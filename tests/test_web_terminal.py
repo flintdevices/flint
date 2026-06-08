@@ -161,7 +161,7 @@ async def test_shell_session_resize_updates_pty():
 
 @pytest.mark.asyncio
 async def test_index_html_contains_terminal_tab(server):
-    """index.html must include the terminal tab markup."""
+    """index.html must include the terminal tab markup and reference app.js."""
     import aiohttp
     async with aiohttp.ClientSession() as session:
         url = f"http://127.0.0.1:{server.port}/"
@@ -169,7 +169,11 @@ async def test_index_html_contains_terminal_tab(server):
             text = await r.text()
             assert "TERMINAL" in text
             assert "xterm.min.js" in text
-            assert "/ws/shell" in text
+            assert "app.js" in text  # WS logic is in app.js after the split
+        # /ws/shell reference is now in app.js, not index.html
+        async with session.get(f"http://127.0.0.1:{server.port}/app.js") as r:
+            js_text = await r.text()
+            assert "/ws/shell" in js_text
 
 
 @pytest.mark.asyncio

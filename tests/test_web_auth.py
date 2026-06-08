@@ -94,3 +94,200 @@ def test_reload_picks_up_credential_from_hal(hal):
     assert a2.is_configured() is True
     token = a2.verify_credential("127.0.0.1", "admin", "reloaded")
     assert token is not None
+
+
+# ── Integration tests (HTTP) ──────────────────────────────────────────────
+
+import pytest_asyncio
+import aiohttp
+from flint.web.server import FlintWebServer
+from flint.input.remote_input import RemoteInput
+from flint.core.registry import Registry
+
+
+@pytest.fixture
+def registry():
+    reg = Registry()
+    reg.discover("tools")
+    return reg
+
+
+@pytest.fixture
+def remote_input():
+    return RemoteInput()
+
+
+@pytest_asyncio.fixture
+async def auth_server(registry, remote_input, hal):
+    auth_mgr = AuthManager(hal)
+    srv = FlintWebServer(
+        registry=registry,
+        remote_input=remote_input,
+        port=0,
+        hal=hal,
+        auth=auth_mgr,
+    )
+    await srv.start()
+    yield srv, auth_mgr
+    await srv.stop()
+
+
+@pytest.mark.asyncio
+async def test_first_visit_redirects_to_setup(auth_server):
+    srv, _ = auth_server
+    async with aiohttp.ClientSession() as session:
+        async with session.get(
+            f"http://127.0.0.1:{srv.port}/", allow_redirects=False
+        ) as r:
+            assert r.status == 302
+            assert "/login.html" in r.headers["Location"]
+
+
+@pytest.mark.asyncio
+async def test_login_html_is_public(auth_server):
+    srv, _ = auth_server
+    async with aiohttp.ClientSession() as session:
+        async with session.get(f"http://127.0.0.1:{srv.port}/login.html") as r:
+            assert r.status == 200
+
+
+@pytest.mark.asyncio
+async def test_setup_creates_credential(auth_server):
+    srv, _ = auth_server
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            f"http://127.0.0.1:{srv.auth_api_port}/api/auth/setup",
+            json={"username": "admin", "password": "test123"},
+        ) as r:
+            assert r.status == 201
+            data = await r.json()
+            assert "token" in data
+            assert len(data["token"]) == 64
+
+
+@pytest.mark.asyncio
+async def test_setup_rejected_if_already_configured(auth_server):
+    srv, mgr = auth_server
+    mgr.set_credential("admin", "test123")
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            f"http://127.0.0.1:{srv.auth_api_port}/api/auth/setup",
+            json={"username": "admin", "password": "other"},
+        ) as r:
+            assert r.status == 409
+
+
+@pytest.mark.asyncio
+async def test_login_success(auth_server):
+    srv, mgr = auth_server
+    mgr.set_credential("admin", "test123")
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            f"http://127.0.0.1:{srv.auth_api_port}/api/auth/login",
+            json={"username": "admin", "password": "test123"},
+        ) as r:
+            assert r.status == 200
+            data = await r.json()
+            assert "token" in data
+
+
+@pytest.mark.asyncio
+async def test_login_wrong_password(auth_server):
+    srv, mgr = auth_server
+    mgr.set_credential("admin", "test123")
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            f"http://127.0.0.1:{srv.auth_api_port}/api/auth/login",
+            json={"username": "admin", "password": "wrong"},
+        ) as r:
+            assert r.status == 401
+
+
+@pytest.mark.asyncio
+async def test_protected_endpoint_without_token(auth_server):
+    srv, mgr = auth_server
+    mgr.set_credential("admin", "test123")
+    async with aiohttp.ClientSession() as session:
+        async with session.get(f"http://127.0.0.1:{srv.port}/api/status") as r:
+            assert r.status == 401
+
+
+@pytest.mark.asyncio
+async def test_protected_endpoint_with_valid_token(auth_server):
+    srv, mgr = auth_server
+    mgr.set_credential("admin", "test123")
+    token = mgr.verify_credential("127.0.0.1", "admin", "test123")
+    async with aiohttp.ClientSession() as session:
+        async with session.get(
+            f"http://127.0.0.1:{srv.port}/api/status",
+            headers={"Authorization": f"Bearer {token}"},
+        ) as r:
+            assert r.status == 200
+
+
+@pytest.mark.asyncio
+async def test_logout_invalidates_token(auth_server):
+    srv, mgr = auth_server
+    mgr.set_credential("admin", "test123")
+    token = mgr.verify_credential("127.0.0.1", "admin", "test123")
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            f"http://127.0.0.1:{srv.auth_api_port}/api/auth/logout",
+            headers={"Authorization": f"Bearer {token}"},
+        ) as r:
+            assert r.status == 204
+        # Token is now invalid
+        async with session.get(
+            f"http://127.0.0.1:{srv.port}/api/status",
+            headers={"Authorization": f"Bearer {token}"},
+        ) as r:
+            assert r.status == 401
+
+
+@pytest.mark.asyncio
+async def test_no_auth_mode_backward_compat(registry, remote_input):
+    srv = FlintWebServer(registry=registry, remote_input=remote_input, port=0)
+    await srv.start()
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(f"http://127.0.0.1:{srv.port}/api/status") as r:
+                assert r.status == 200
+    finally:
+        await srv.stop()
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_after_5_failures_http(auth_server):
+    srv, mgr = auth_server
+    mgr.set_credential("admin", "test123")
+    async with aiohttp.ClientSession() as session:
+        for _ in range(4):
+            await session.post(
+                f"http://127.0.0.1:{srv.auth_api_port}/api/auth/login",
+                json={"username": "admin", "password": "wrong"},
+            )
+        async with session.post(
+            f"http://127.0.0.1:{srv.auth_api_port}/api/auth/login",
+            json={"username": "admin", "password": "wrong"},
+        ) as r:
+            assert r.status == 429
+            data = await r.json()
+            assert "retry_after" in data
+
+
+@pytest.mark.asyncio
+async def test_app_css_is_public(auth_server):
+    srv, mgr = auth_server
+    mgr.set_credential("admin", "test123")
+    async with aiohttp.ClientSession() as session:
+        async with session.get(f"http://127.0.0.1:{srv.port}/app.css") as r:
+            assert r.status == 200
+
+
+@pytest.mark.asyncio
+async def test_app_js_is_public(auth_server):
+    srv, mgr = auth_server
+    mgr.set_credential("admin", "test123")
+    async with aiohttp.ClientSession() as session:
+        async with session.get(f"http://127.0.0.1:{srv.port}/app.js") as r:
+            assert r.status == 200
