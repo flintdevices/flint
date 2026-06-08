@@ -6,6 +6,7 @@ dependencies = [
     "pillow",
     "pygame",
     "websockets",
+    "aiohttp",
     "evdev; sys_platform == 'linux'",
     "spidev; sys_platform == 'linux'",
     "RPi.GPIO; sys_platform == 'linux'",
