@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import time
@@ -14,8 +15,10 @@ from websockets.datastructures import Headers  # noqa: E402
 from flint.core.registry import Registry  # noqa: E402
 from flint.input.remote_input import RemoteInput  # noqa: E402
 from flint.web.screen_cast import ScreenCast  # noqa: E402
+from flint.web.shell_pty import ShellSession  # noqa: E402
 
 INDEX_HTML = Path(__file__).parent / "index.html"
+_WEB_DIR = Path(__file__).parent
 
 
 class FlintWebServer:
@@ -48,10 +51,19 @@ class FlintWebServer:
             upgrade = request.headers.get("Upgrade", "")
             return "upgrade" in connection.lower() and upgrade.lower() == "websocket"
 
+        _STATIC: dict[str, tuple[str, Path]] = {
+            "/xterm.min.js":        ("application/javascript", _WEB_DIR / "xterm.min.js"),
+            "/xterm-addon-fit.min.js": ("application/javascript", _WEB_DIR / "xterm-addon-fit.min.js"),
+            "/xterm.css":           ("text/css", _WEB_DIR / "xterm.css"),
+        }
+
         async def process_request(connection, request):
             path = request.path
             if path in ("/", "/index.html"):
                 return _resp("text/html; charset=utf-8", INDEX_HTML.read_bytes())
+            if path in _STATIC:
+                ct, fpath = _STATIC[path]
+                return _resp(ct, fpath.read_bytes())
             if path == "/api/tools":
                 return _resp("application/json", json.dumps(self._tools_json()).encode())
             if path == "/api/categories":
@@ -102,12 +114,55 @@ class FlintWebServer:
                 pass
             finally:
                 self._screen_cast.unregister(ws)
+        elif path == "/ws/shell":
+            await self._ws_shell_handler(ws)
         elif path == "/ws/events":
             try:
                 async for _ in ws:
                     pass
             except Exception:
                 pass
+
+    async def _ws_shell_handler(self, ws) -> None:
+        import json as _json
+        session = ShellSession(ws)
+        cols, rows = 80, 24
+        try:
+            # First message may carry initial terminal size as JSON.
+            try:
+                first = await asyncio.wait_for(ws.__aiter__().__anext__(), timeout=2.0)
+                if isinstance(first, str):
+                    try:
+                        meta = _json.loads(first)
+                        if "cols" in meta and "rows" in meta:
+                            cols = int(meta["cols"])
+                            rows = int(meta["rows"])
+                        else:
+                            # treat as raw input after start
+                            pass
+                    except (ValueError, TypeError):
+                        pass
+            except (asyncio.TimeoutError, StopAsyncIteration):
+                pass
+
+            await session.start(cols=cols, rows=rows)
+
+            async for msg in ws:
+                if isinstance(msg, str):
+                    try:
+                        meta = _json.loads(msg)
+                        if "cols" in meta and "rows" in meta:
+                            session.resize(int(meta["cols"]), int(meta["rows"]))
+                            continue
+                    except (ValueError, TypeError):
+                        pass
+                    await session.send_input(msg.encode())
+                elif isinstance(msg, bytes):
+                    await session.send_input(msg)
+        except Exception:
+            pass
+        finally:
+            await session.close()
 
     def _tools_json(self) -> list[dict]:
         return [
