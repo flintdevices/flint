@@ -200,7 +200,7 @@ async def handle_upload(request: web.Request) -> web.Response:
                             body=json.dumps({"error": "multipart required"}).encode())
     uploaded = []
     async for part in reader:
-        filename = part.filename
+        filename = part.filename  # type: ignore[union-attr]
         if not filename:
             continue
         if "/" in filename or "\x00" in filename:
@@ -211,7 +211,7 @@ async def handle_upload(request: web.Request) -> web.Response:
         try:
             with os.fdopen(tmp_fd, "wb") as f:
                 while True:
-                    chunk = await part.read_chunk(65536)
+                    chunk = await part.read_chunk(65536)  # type: ignore[union-attr]
                     if not chunk:
                         break
                     f.write(chunk)

@@ -1,10 +1,15 @@
 import os
+
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import time
-import pytest
-from flint.hal.factory import get_hal
-from flint.web.auth import AuthManager, RateLimitError
+import pytest  # noqa: E402
+import pytest_asyncio  # noqa: E402
+import aiohttp  # noqa: E402
+from flint.hal.factory import get_hal  # noqa: E402
+from flint.web.auth import AuthManager, RateLimitError  # noqa: E402
+from flint.web.server import FlintWebServer  # noqa: E402
+from flint.input.remote_input import RemoteInput  # noqa: E402
+from flint.core.registry import Registry  # noqa: E402
 
 
 @pytest.fixture
@@ -97,12 +102,6 @@ def test_reload_picks_up_credential_from_hal(hal):
 
 
 # ── Integration tests (HTTP) ──────────────────────────────────────────────
-
-import pytest_asyncio
-import aiohttp
-from flint.web.server import FlintWebServer
-from flint.input.remote_input import RemoteInput
-from flint.core.registry import Registry
 
 
 @pytest.fixture

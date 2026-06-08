@@ -247,7 +247,7 @@ class FlintWebServer:
         await self._file_runner.setup()
         site = _aio_web.TCPSite(self._file_runner, "0.0.0.0", 0)
         await site.start()
-        self._file_api_port = site._server.sockets[0].getsockname()[1]
+        self._file_api_port = site._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
 
     async def _dispatch(self, path: str, base_path: str, request) -> Response | None:
         if base_path in ("/", "/index.html"):
