@@ -1,13 +1,17 @@
 import asyncio
 import socket
 import threading
+from typing import TYPE_CHECKING
 
 from flint.config import WEB_PORT
 from flint.core.registry import Registry
 from flint.web.screen_cast import ScreenCast
 
+if TYPE_CHECKING:
+    from flint.hal.base import FlintHAL
 
-def _run(registry: Registry, screen_cast: ScreenCast, remote_input) -> None:
+
+def _run(registry: Registry, screen_cast: ScreenCast, remote_input, hal: "FlintHAL | None" = None) -> None:
     from flint.web.server import FlintWebServer
 
     loop = asyncio.new_event_loop()
@@ -19,6 +23,7 @@ def _run(registry: Registry, screen_cast: ScreenCast, remote_input) -> None:
         remote_input=remote_input,
         port=WEB_PORT,
         screen_cast=screen_cast,
+        hal=hal,
     )
 
     loop.run_until_complete(srv.start())
@@ -35,5 +40,5 @@ def _run(registry: Registry, screen_cast: ScreenCast, remote_input) -> None:
     loop.run_until_complete(srv.stop())
 
 
-def start(registry: Registry, screen_cast: ScreenCast, remote_input) -> None:
-    threading.Thread(target=_run, args=(registry, screen_cast, remote_input), daemon=True).start()
+def start(registry: Registry, screen_cast: ScreenCast, remote_input, hal: "FlintHAL | None" = None) -> None:
+    threading.Thread(target=_run, args=(registry, screen_cast, remote_input, hal), daemon=True).start()

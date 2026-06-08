@@ -18,7 +18,7 @@ class RealSysHAL:
         except Exception as e:
             return (-1, str(e))
 
-    def memory_mb(self) -> int:
+    def _read_meminfo(self) -> dict[str, int]:
         info: dict[str, int] = {}
         try:
             with open("/proc/meminfo") as fh:
@@ -27,10 +27,18 @@ class RealSysHAL:
                     if len(parts) >= 2:
                         info[parts[0].rstrip(":")] = int(parts[1])
         except (OSError, ValueError):
-            return 0
+            pass
+        return info
+
+    def memory_mb(self) -> int:
+        info = self._read_meminfo()
         total = info.get("MemTotal", 0)
         avail = info.get("MemAvailable", info.get("MemFree", 0))
         return (total - avail) // 1024
+
+    def mem_total_mb(self) -> int:
+        info = self._read_meminfo()
+        return info.get("MemTotal", 0) // 1024
 
     def cpu_percent(self) -> float:
         global _prev_cpu
