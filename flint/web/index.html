@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/xterm.css">
 <style>
 :root {
   --color-void: #070810;
@@ -79,11 +80,40 @@ body {
 }
 #conn-dot.live { color: var(--color-success); }
 
-/* ── Main ── */
-#main {
-  flex: 1;
+/* ── Tabs ── */
+#tabs {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0 16px;
+  height: 30px;
+  border-bottom: 1px solid var(--color-stone-600);
+  background: var(--color-bg-secondary);
+  flex-shrink: 0;
+}
+
+.tab {
+  padding: 0 12px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: var(--color-stone-200);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color var(--fast), border-color var(--fast);
+  user-select: none;
+}
+.tab:hover { color: var(--color-stone-100); }
+.tab.active { color: var(--color-cyan-500); border-bottom-color: var(--color-cyan-500); }
+
+/* ── Tab panels ── */
+.tab-panel { display: none; flex: 1; flex-direction: column; }
+.tab-panel.active { display: flex; }
+
+/* ── Device panel ── */
+#panel-device {
   align-items: center;
   justify-content: center;
   gap: 24px;
@@ -185,6 +215,58 @@ body {
   #fn-buttons { flex-direction: row; }
 }
 
+/* ── Terminal panel ── */
+#panel-terminal {
+  flex-direction: column;
+  padding: 12px 16px;
+  gap: 8px;
+}
+
+#term-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#term-connect-btn {
+  padding: 0 12px;
+  height: 24px;
+  background: var(--color-bg-elevated);
+  color: var(--color-stone-100);
+  border: 1px solid var(--color-stone-600);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  cursor: pointer;
+  transition: color var(--fast), border-color var(--fast), box-shadow var(--fast);
+}
+#term-connect-btn:hover { color: var(--color-cyan-500); border-color: var(--color-stone-400); }
+#term-connect-btn.connected { color: var(--color-success); border-color: var(--color-success); }
+
+#term-status {
+  font-size: 10px;
+  color: var(--color-stone-400);
+  transition: color var(--fast);
+}
+#term-status.connected { color: var(--color-success); }
+
+#term-wrap {
+  flex: 1;
+  border: 1px solid var(--color-stone-600);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #000;
+  min-height: 0;
+}
+
+/* Force xterm to fill its container */
+#term-wrap .xterm,
+#term-wrap .xterm-viewport,
+#term-wrap .xterm-screen {
+  height: 100% !important;
+}
+
 /* ── Status Bar ── */
 #statusbar {
   display: flex;
@@ -214,7 +296,13 @@ body {
   </div>
 </div>
 
-<div id="main">
+<div id="tabs">
+  <div class="tab active" data-tab="device">DEVICE</div>
+  <div class="tab" data-tab="terminal">TERMINAL</div>
+</div>
+
+<!-- Device panel -->
+<div id="panel-device" class="tab-panel active">
   <div id="screen-wrap">
     <canvas id="screen" width="320" height="170"></canvas>
   </div>
@@ -241,6 +329,15 @@ body {
   </div>
 </div>
 
+<!-- Terminal panel -->
+<div id="panel-terminal" class="tab-panel">
+  <div id="term-toolbar">
+    <button id="term-connect-btn">CONNECT</button>
+    <span id="term-status">○ disconnected</span>
+  </div>
+  <div id="term-wrap"></div>
+</div>
+
 <div id="statusbar">
   <span id="status-version">v--</span>
   <span class="sep">·</span>
@@ -251,6 +348,8 @@ body {
   <span id="status-live">○ ---</span>
 </div>
 
+<script src="/xterm.min.js"></script>
+<script src="/xterm-addon-fit.min.js"></script>
 <script>
 // ── Clock ──
 function updateClock() {
@@ -262,7 +361,20 @@ function updateClock() {
 updateClock();
 setInterval(updateClock, 1000);
 
-// ── WebSocket ──
+// ── Tabs ──
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+    if (tab.dataset.tab === 'terminal' && term) {
+      fitAddon.fit();
+    }
+  });
+});
+
+// ── Screen WebSocket ──
 const screen   = document.getElementById('screen');
 const connDot  = document.getElementById('conn-dot');
 const statusLive = document.getElementById('status-live');
@@ -322,8 +434,9 @@ function scheduleReconnect() {
 
 connect();
 
-// ── Keyboard input ──
+// ── Keyboard input (device panel only) ──
 document.addEventListener('keydown', (e) => {
+  if (document.getElementById('panel-terminal').classList.contains('active')) return;
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   const map = {
     ArrowUp:'UP', ArrowDown:'DOWN', ArrowLeft:'LEFT', ArrowRight:'RIGHT',
@@ -365,6 +478,113 @@ function fetchStatus() {
 
 fetchStatus();
 setInterval(fetchStatus, 5000);
+
+// ── Terminal ──
+const FitAddon = window.FitAddon ? window.FitAddon.FitAddon : null;
+const term = new Terminal({
+  theme: {
+    background: '#000000',
+    foreground: '#A8AEBF',
+    cursor: '#00FFCC',
+    cursorAccent: '#000000',
+    selectionBackground: 'rgba(0,255,204,0.2)',
+    black: '#070810', red: '#FF5555', green: '#00FF9D',
+    yellow: '#FFD700', blue: '#5F87FF', magenta: '#FF79C6',
+    cyan: '#00FFCC', white: '#A8AEBF',
+    brightBlack: '#3A3C54', brightRed: '#FF6E6E',
+    brightGreen: '#69FF94', brightYellow: '#FFFFA5',
+    brightBlue: '#8BE9FD', brightMagenta: '#FF92DF',
+    brightCyan: '#A4FFFF', brightWhite: '#FFFFFF',
+  },
+  fontFamily: "'JetBrains Mono', monospace",
+  fontSize: 12,
+  cursorBlink: true,
+  allowTransparency: false,
+});
+
+let fitAddon = null;
+if (FitAddon) {
+  fitAddon = new FitAddon();
+  term.loadAddon(fitAddon);
+}
+
+term.open(document.getElementById('term-wrap'));
+if (fitAddon) fitAddon.fit();
+
+let shellWs = null;
+const connectBtn = document.getElementById('term-connect-btn');
+const termStatus = document.getElementById('term-status');
+
+function termSetConnected(connected) {
+  if (connected) {
+    connectBtn.textContent = 'DISCONNECT';
+    connectBtn.classList.add('connected');
+    termStatus.textContent = '● connected';
+    termStatus.classList.add('connected');
+  } else {
+    connectBtn.textContent = 'CONNECT';
+    connectBtn.classList.remove('connected');
+    termStatus.textContent = '○ disconnected';
+    termStatus.classList.remove('connected');
+  }
+}
+
+function termConnect() {
+  if (shellWs) return;
+  shellWs = new WebSocket(`ws://${location.host}/ws/shell`);
+  shellWs.binaryType = 'arraybuffer';
+
+  shellWs.onopen = () => {
+    termSetConnected(true);
+    if (fitAddon) fitAddon.fit();
+    shellWs.send(JSON.stringify({ cols: term.cols, rows: term.rows }));
+  };
+
+  shellWs.onmessage = (e) => {
+    if (e.data instanceof ArrayBuffer) {
+      term.write(new Uint8Array(e.data));
+    } else {
+      term.write(e.data);
+    }
+  };
+
+  shellWs.onclose = () => { shellWs = null; termSetConnected(false); };
+  shellWs.onerror = () => { shellWs = null; termSetConnected(false); };
+}
+
+function termDisconnect() {
+  if (shellWs) {
+    shellWs.close();
+    shellWs = null;
+  }
+  termSetConnected(false);
+}
+
+connectBtn.addEventListener('click', () => {
+  if (shellWs) termDisconnect();
+  else termConnect();
+});
+
+term.onData(data => {
+  if (shellWs && shellWs.readyState === WebSocket.OPEN) {
+    shellWs.send(data);
+  }
+});
+
+window.addEventListener('resize', () => {
+  if (fitAddon) {
+    fitAddon.fit();
+    if (shellWs && shellWs.readyState === WebSocket.OPEN) {
+      shellWs.send(JSON.stringify({ cols: term.cols, rows: term.rows }));
+    }
+  }
+});
+
+term.onResize(({ cols, rows }) => {
+  if (shellWs && shellWs.readyState === WebSocket.OPEN) {
+    shellWs.send(JSON.stringify({ cols, rows }));
+  }
+});
 </script>
 </body>
 </html>
