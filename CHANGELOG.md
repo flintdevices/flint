@@ -7,6 +7,16 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.11] - 2026-06-07
+
+### System
+- **New:** Implement live MJPEG streaming and enhance camera detail view in CCTV scanner
+- **New:** Add allow_internet parameter to EvilPortalTool for network configuration
+- **New:** Enhance error handling and improve network setup in EvilPortalTool
+- **New:** Add version display to status bar and include version in status API response
+
+---
+
 ## [0.0.9] - 2026-06-07
 
 ### System
