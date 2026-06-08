@@ -6,9 +6,11 @@ brand detection, default-credential testing, and RTSP/MJPEG stream detection.
 from __future__ import annotations
 
 import base64
+import io
 import json
 import re
 import socket
+import ssl
 import threading
 import time
 from pathlib import Path
@@ -16,17 +18,19 @@ from typing import TYPE_CHECKING
 
 from PIL import Image
 
+from flint.config import DISPLAY_HEIGHT, DISPLAY_WIDTH
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    VOID, STONE_700,
+    VOID, BG_SECONDARY, BG_ELEVATED,
+    STONE_400, STONE_500, STONE_700, STONE_800,
     TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED,
     CYAN_500, WARNING, SUCCESS,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import HEADER_H
-from flint.ui.widgets import StatCard, StatsGrid, ScrollableTable
+from flint.ui.widgets import StatCard, StatsGrid
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -53,15 +57,31 @@ def _skip_ip(ip: str) -> bool:
     """Return True for IPs that should never be scanned (broadcast, link-local)."""
     return (ip.endswith(".255") or ip.endswith(".0")
             or ip.startswith("169.254."))
+
+
 _MODES = ["LAN", "Single"]
 
 _VIEW_STATS   = 0
 _VIEW_CAMERAS = 1
+_VIEW_DETAIL  = 2
+_VIEW_STREAM  = 3
+
+# Live stream: target frame interval (~10 FPS)
+_STREAM_FRAME_INTERVAL = 0.1
+# Live stream: drop the read buffer if it grows past this (runaway guard)
+_STREAM_BUF_LIMIT = 4_000_000
 
 _HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 4
 _ROW_H = 14
+
+# Camera list: max visible data rows (after column-header row)
+_CAMERA_LIST_MAX_ROWS = 7
+# Detail view: max visible label/value lines
+_DETAIL_MAX_ROWS = 9
+# Detail view: label column width in px
+_DETAIL_LABEL_W = 44
 
 
 @flint_tool
@@ -82,22 +102,28 @@ class CctvScannerTool:
         self._mode_idx = 0
         self._view = _VIEW_STATS
         self._scroll = 0
+        self._selected_idx = 0
+        self._detail_scroll = 0
+        self._streaming = False
+        self._stream_stop = False
+        self._stream_status = "Connecting..."
+        self._frame: Image.Image | None = None
         self._lock = threading.Lock()
         self._ctx: "FlintContext | None" = None
 
     def init(self, ctx: "FlintContext") -> None:
         self._ctx = ctx
-        self._set(stop=False)
+        self._set(stop=False, selected_idx=0, detail_scroll=0)
 
     def deinit(self, ctx: "FlintContext") -> None:
-        self._set(stop=True)
+        self._set(stop=True, stream_stop=True)
 
     # ------------------------------------------------------------------
     # Worker (all blocking I/O here)
     # ------------------------------------------------------------------
 
     def _worker(self) -> None:
-        self._set(scanning=True, stop=False, cameras=[], scroll=0,
+        self._set(stop=False, cameras=[], scroll=0, selected_idx=0,
                   stats={"scanned": 0, "cameras": 0, "streams": 0, "creds": 0},
                   status="Starting...")
         try:
@@ -155,6 +181,93 @@ class CctvScannerTool:
             return getattr(self, f"_{key}")
 
     # ------------------------------------------------------------------
+    # Live MJPEG stream worker (blocking I/O, decodes frames in background)
+    # ------------------------------------------------------------------
+
+    def _stream_worker(self, url: str, creds: tuple[str, str] | None) -> None:
+        self._set(frame=None, stream_status="Connecting...")
+        raw: socket.socket | None = None
+        try:
+            m = re.match(r"(https?)://([^/:]+)(?::(\d+))?(/[^?#]*)?$", url)
+            if not m:
+                self._set(stream_status="Bad URL")
+                return
+            scheme = m.group(1)
+            host   = m.group(2)
+            port   = int(m.group(3)) if m.group(3) else (443 if scheme == "https" else 80)
+            path   = m.group(4) or "/"
+
+            raw = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            raw.settimeout(5.0)
+            raw.connect((host, port))
+            if scheme == "https":
+                tls_ctx = ssl.create_default_context()
+                tls_ctx.check_hostname = False
+                tls_ctx.verify_mode = ssl.CERT_NONE
+                sock: socket.socket = tls_ctx.wrap_socket(raw, server_hostname=host)  # type: ignore[assignment]
+            else:
+                sock = raw
+
+            auth_hdr = ""
+            if creds:
+                cred = base64.b64encode(f"{creds[0]}:{creds[1]}".encode()).decode()
+                auth_hdr = f"Authorization: Basic {cred}\r\n"
+            req = (f"GET {path} HTTP/1.0\r\nHost: {host}\r\n"
+                   f"{auth_hdr}Connection: close\r\n\r\n")
+            sock.sendall(req.encode())
+
+            # Drain the HTTP response headers; keep whatever body bytes followed.
+            buf = b""
+            while b"\r\n\r\n" not in buf:
+                if self._get("stream_stop"):
+                    return
+                chunk = sock.recv(4096)
+                if not chunk:
+                    self._set(stream_status="No data")
+                    return
+                buf += chunk
+            buf = buf.split(b"\r\n\r\n", 1)[1]
+
+            # MJPEG is a multipart stream of concatenated JPEGs. Rather than
+            # parse boundaries, slice on JPEG SOI (FFD8) / EOI (FFD9) markers,
+            # which works across every multipart flavour cameras emit.
+            last = 0.0
+            while not self._get("stream_stop"):
+                soi = buf.find(b"\xff\xd8")
+                eoi = buf.find(b"\xff\xd9", soi + 2) if soi != -1 else -1
+                if soi != -1 and eoi != -1:
+                    jpg = buf[soi:eoi + 2]
+                    buf = buf[eoi + 2:]
+                    now = time.monotonic()
+                    if now - last >= _STREAM_FRAME_INTERVAL:
+                        last = now
+                        self._decode_frame(jpg)
+                    continue
+                if len(buf) > _STREAM_BUF_LIMIT:
+                    buf = b""  # garbage / no markers found; reset
+                chunk = sock.recv(8192)
+                if not chunk:
+                    self._set(stream_status="Stream ended")
+                    break
+                buf += chunk
+        except Exception as exc:
+            self._set(stream_status=f"Error: {exc}")
+        finally:
+            if raw is not None:
+                raw.close()
+            self._set(streaming=False)
+
+    def _decode_frame(self, jpg: bytes) -> None:
+        """Decode one JPEG, fit it to the display, and store it as current frame."""
+        try:
+            decoded = Image.open(io.BytesIO(jpg))
+            decoded.load()
+            frame = decoded.convert("RGB").resize((DISPLAY_WIDTH, DISPLAY_HEIGHT))
+            self._set(frame=frame, stream_status="")
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
     # Network helpers
     # ------------------------------------------------------------------
 
@@ -170,27 +283,36 @@ class CctvScannerTool:
 
     def _http_get(self, url: str, timeout: int = 4,
                   auth: tuple[str, str] | None = None) -> tuple[int, dict, str]:
-        """HTTP GET via socket. Returns (status_code, headers, body[:2000])."""
-        m = re.match(r"https?://([^/:]+)(?::(\d+))?(/.*)$", url)
+        """HTTP(S) GET via socket. Returns (status_code, headers, body[:2000])."""
+        m = re.match(r"(https?)://([^/:]+)(?::(\d+))?(/[^?#]*)?$", url)
         if not m:
             return 0, {}, ""
-        host = m.group(1)
-        port = int(m.group(2)) if m.group(2) else 80
-        path = m.group(3) or "/"
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(timeout)
+        scheme = m.group(1)
+        host   = m.group(2)
+        port   = int(m.group(3)) if m.group(3) else (443 if scheme == "https" else 80)
+        path   = m.group(4) or "/"
+
+        raw: socket.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        raw.settimeout(timeout)
         try:
-            s.connect((host, port))
+            raw.connect((host, port))
+            if scheme == "https":
+                tls_ctx = ssl.create_default_context()
+                tls_ctx.check_hostname = False
+                tls_ctx.verify_mode = ssl.CERT_NONE
+                sock: socket.socket = tls_ctx.wrap_socket(raw, server_hostname=host)  # type: ignore[assignment]
+            else:
+                sock = raw
             auth_hdr = ""
             if auth:
                 cred = base64.b64encode(f"{auth[0]}:{auth[1]}".encode()).decode()
                 auth_hdr = f"Authorization: Basic {cred}\r\n"
             req = (f"GET {path} HTTP/1.0\r\nHost: {host}\r\n"
                    f"{auth_hdr}Connection: close\r\n\r\n")
-            s.sendall(req.encode())
+            sock.sendall(req.encode())
             data = b""
             while len(data) < 8192:
-                chunk = s.recv(4096)
+                chunk = sock.recv(4096)
                 if not chunk:
                     break
                 data += chunk
@@ -209,7 +331,7 @@ class CctvScannerTool:
         except Exception:
             return 0, {}, ""
         finally:
-            s.close()
+            raw.close()
 
     def _rtsp_describe(self, ip: str, port: int, path: str, timeout: int = 2) -> bool:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -255,9 +377,6 @@ class CctvScannerTool:
             except Exception:
                 pass
 
-        # Cap at 48 threads to avoid exhausting FDs/processes (important on WSL2).
-        # Batch sequentially so the overall deadline stays bounded and the stop
-        # flag is checked between batches.
         _BATCH = 48
         ips = [f"{prefix}.{i}" for i in range(1, 255)]
         deadline = time.monotonic() + 8.0
@@ -351,29 +470,33 @@ class CctvScannerTool:
             scheme = "https" if web_port in (443, 8443) else "http"
             base_url = f"{scheme}://{ip}:{web_port}"
 
-            # Stage 2+3: HTTP heuristics + brand fingerprint
-            code, _, body = self._http_get(base_url)
+            # Stage 2+3: HTTP heuristics + brand fingerprint (body AND headers)
+            code, hdrs, body = self._http_get(base_url)
             if code > 0:
-                combined = body.lower()
+                combined = (
+                    body + " " + " ".join(f"{k}: {v}" for k, v in hdrs.items())
+                ).lower()
                 for brand, sigs in _BRAND_SIGS.items():
                     if any(sig.lower() in combined for sig in sigs):
                         cam["brand"] = brand
                         break
 
-                # Stage 4: login discovery
+                # Stage 4: login discovery — save unauthenticated body for cred check
                 lcode = 0
+                unauth_body = ""
                 for lpath in ["/", "/login", "/admin", "/cgi-bin/"]:
                     if self._get("stop"):
                         return None
-                    lcode, _, _ = self._http_get(f"{base_url}{lpath}", timeout=2)
+                    lcode, _, lbody = self._http_get(f"{base_url}{lpath}", timeout=2)
                     if lcode in (200, 401, 403):
                         cam["login_url"] = f"{base_url}{lpath}"
+                        unauth_body = lbody
                         break
 
                 # Stage 5: default credentials.
-                # Test Basic-Auth creds on 401/403; for 200 responses also try,
-                # because form-based auth (Hikvision, Dahua) serves a 200 login
-                # page but still honours Authorization headers on API endpoints.
+                # For 401/403: accept if authenticated response is 200.
+                # For 200: accept only if body changed AND loses login keywords
+                # (avoids false-positives on JS SPAs that serve 200 regardless).
                 if cam["login_url"] and lcode in (200, 401, 403):
                     for user, passwd in _DEFAULT_CREDS:
                         if self._get("stop"):
@@ -381,17 +504,13 @@ class CctvScannerTool:
                         auth = (user, passwd)
                         ccode, _, cbody = self._http_get(
                             cam["login_url"], timeout=2, auth=auth)
-                        # Accept auth if server responded 200 with non-login body,
-                        # or if it accepted Basic-Auth (401→200 transition).
                         if ccode == 200 and lcode in (401, 403):
                             cam["creds"] = (user, passwd)
                             break
-                        if ccode == 200 and lcode == 200:
-                            # Heuristic: login page body shrinks or loses "login"
-                            # keywords when authenticated — not reliable enough to
-                            # auto-confirm, so record as candidate only.
+                        if ccode == 200 and lcode == 200 and cbody != unauth_body:
                             low = cbody.lower()
-                            if not any(k in low for k in ("login", "password", "senha", "sign in")):
+                            if not any(k in low for k in
+                                       ("login", "password", "senha", "sign in")):
                                 cam["creds"] = (user, passwd)
                                 break
 
@@ -399,14 +518,14 @@ class CctvScannerTool:
                 for mjpath in _MJPEG_PATHS:
                     if self._get("stop"):
                         return None
-                    mjpeg_auth: tuple[str, str] | None = cam["creds"] if cam["creds"] else None
+                    mjpeg_auth: tuple[str, str] | None = cam["creds"]
                     mcode, mhdrs, mbody = self._http_get(
                         f"{base_url}{mjpath}", timeout=2, auth=mjpeg_auth)
                     if mcode == 200:
                         ct = mhdrs.get("Content-Type", "").lower()
                         body_sig = mbody[:64].lower()
-                        if (any(x in ct for x in ("image", "multipart", "jpeg"))
-                                or any(x in body_sig for x in (b"\xff\xd8".decode("latin-1"), "boundary="))):
+                        if (any(x in ct for x in ("image", "multipart", "jpeg", "mjpeg"))
+                                or "boundary=" in body_sig):
                             cam["mjpeg_urls"].append(f"{base_url}{mjpath}")
 
         # Stage 6b: RTSP detection
@@ -441,32 +560,125 @@ class CctvScannerTool:
             pass
 
     # ------------------------------------------------------------------
+    # Detail view helper
+    # ------------------------------------------------------------------
+
+    def _build_detail_lines(self, cam: dict) -> list[tuple[str, str]]:
+        """Return (label, value) pairs for the per-camera detail screen."""
+        lines: list[tuple[str, str]] = []
+        lines.append(("Brand", cam["brand"]))
+        if cam["open_ports"]:
+            lines.append(("Ports", ", ".join(str(p) for p in cam["open_ports"])))
+        if cam["login_url"]:
+            lines.append(("Login", cam["login_url"]))
+        if cam["creds"]:
+            user, passwd = cam["creds"]
+            lines.append(("User", user))
+            lines.append(("Pass", passwd))
+        else:
+            lines.append(("Creds", "none"))
+        if cam["streams"]:
+            for i, s in enumerate(cam["streams"]):
+                lines.append((f"RTSP{i + 1}", s))
+        if cam["mjpeg_urls"]:
+            for i, s in enumerate(cam["mjpeg_urls"]):
+                lines.append((f"MJPG{i + 1}", s))
+        if not cam["streams"] and not cam["mjpeg_urls"]:
+            lines.append(("Streams", "none"))
+        return lines
+
+    # ------------------------------------------------------------------
     # Key handling
     # ------------------------------------------------------------------
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
+        view = self._get("view")
+
         if key == "LEFT":
-            self._set(view=_VIEW_STATS, scroll=0)
+            if view == _VIEW_CAMERAS:
+                self._set(view=_VIEW_STATS, scroll=0)
+            elif view == _VIEW_DETAIL:
+                self._set(view=_VIEW_CAMERAS)
         elif key == "RIGHT":
-            self._set(view=_VIEW_CAMERAS, scroll=0)
+            if view == _VIEW_STATS:
+                self._set(view=_VIEW_CAMERAS, scroll=0)
         elif key == "OK":
-            if not self._get("scanning"):
-                self._set(stop=False)
-                threading.Thread(target=self._worker, daemon=True).start()
+            if view == _VIEW_STATS:
+                if self._get("scanning"):
+                    self._set(stop=True)
+                else:
+                    # Set scanning=True synchronously to prevent double-start on rapid OK
+                    with self._lock:
+                        if self._scanning:
+                            return None
+                        self._scanning = True
+                        self._stop = False
+                    threading.Thread(target=self._worker, daemon=True).start()
+            elif view == _VIEW_CAMERAS:
+                with self._lock:
+                    cameras = self._cameras
+                    sel = self._selected_idx
+                if cameras and sel < len(cameras):
+                    self._set(view=_VIEW_DETAIL, detail_scroll=0)
+            elif view == _VIEW_DETAIL:
+                with self._lock:
+                    cameras = self._cameras
+                    sel = self._selected_idx
+                cam = cameras[sel] if cameras and sel < len(cameras) else None
+                if cam and cam["mjpeg_urls"]:
+                    url = cam["mjpeg_urls"][0]
+                    creds = cam["creds"]
+                    with self._lock:
+                        if self._streaming:
+                            return None
+                        self._streaming = True
+                        self._stream_stop = False
+                        self._frame = None
+                        self._view = _VIEW_STREAM
+                    threading.Thread(
+                        target=self._stream_worker,
+                        args=(url, creds), daemon=True,
+                    ).start()
         elif key in ("KEY1", "TAB"):
-            if self._get("view") == _VIEW_STATS:
+            if view == _VIEW_STATS:
                 with self._lock:
                     self._mode_idx = (self._mode_idx + 1) % len(_MODES)
         elif key == "UP":
-            with self._lock:
-                self._scroll = max(0, self._scroll - 1)
+            if view == _VIEW_CAMERAS:
+                with self._lock:
+                    sel = max(0, self._selected_idx - 1)
+                    self._selected_idx = sel
+                    if sel < self._scroll:
+                        self._scroll = sel
+            elif view == _VIEW_DETAIL:
+                with self._lock:
+                    self._detail_scroll = max(0, self._detail_scroll - 1)
+            else:
+                with self._lock:
+                    self._scroll = max(0, self._scroll - 1)
         elif key == "DOWN":
-            with self._lock:
-                if self._view == _VIEW_CAMERAS:
+            if view == _VIEW_CAMERAS:
+                with self._lock:
+                    cams = len(self._cameras)
+                    sel = min(max(0, cams - 1), self._selected_idx + 1)
+                    self._selected_idx = sel
+                    if sel >= self._scroll + _CAMERA_LIST_MAX_ROWS:
+                        self._scroll = sel - _CAMERA_LIST_MAX_ROWS + 1
+            elif view == _VIEW_DETAIL:
+                with self._lock:
+                    self._detail_scroll += 1
+            else:
+                with self._lock:
                     cams = len(self._cameras)
                     self._scroll = min(max(0, cams - 1), self._scroll + 1)
         elif key == "BACK":
-            self._set(stop=True)
+            if view == _VIEW_STREAM:
+                self._set(stream_stop=True, view=_VIEW_DETAIL)
+                return None
+            if view == _VIEW_DETAIL:
+                self._set(view=_VIEW_CAMERAS)
+                return None
+            self._set(stop=True, stream_stop=True)
             return "BACK"
         return None
 
@@ -476,20 +688,32 @@ class CctvScannerTool:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         with self._lock:
-            mode     = _MODES[self._mode_idx]
-            scanning = self._scanning
-            status   = self._status
-            stats    = dict(self._stats)
-            cameras  = list(self._cameras)
-            scroll   = self._scroll
-            view     = self._view
+            mode       = _MODES[self._mode_idx]
+            scanning   = self._scanning
+            status     = self._status
+            stats      = dict(self._stats)
+            cameras    = list(self._cameras)
+            scroll     = self._scroll
+            view       = self._view
+            sel_idx    = self._selected_idx
+            det_scroll = self._detail_scroll
+            frame      = self._frame
+            stream_st  = self._stream_status
 
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
 
         if view == _VIEW_STATS:
             self._render_stats(draw, img, mode, scanning, status, stats, cameras)
-        else:
-            self._render_cameras(draw, img, cameras, scroll)
+        elif view == _VIEW_CAMERAS:
+            self._render_cameras(draw, img, cameras, scroll, sel_idx)
+        elif view == _VIEW_STREAM:
+            self._render_stream(draw, img, frame, stream_st)
+        else:  # _VIEW_DETAIL
+            cam = cameras[sel_idx] if cameras and sel_idx < len(cameras) else None
+            if cam:
+                self._render_detail(draw, img, cam, det_scroll)
+            else:
+                self._render_cameras(draw, img, cameras, scroll, sel_idx)
 
     def _render_stats(
         self,
@@ -534,9 +758,9 @@ class CctvScannerTool:
         divider_y = content_top + _GRID_H + 4
         draw.line([(0, divider_y), (w, divider_y)], fill=STONE_700)
 
-        # Mini camera list (3 rows max) as a preview
-        list_top   = divider_y + _PAD_Y
-        status_y   = footer_y - _ROW_H
+        # Mini camera list (preview, 3 rows max)
+        list_top    = divider_y + _PAD_Y
+        status_y    = footer_y - _ROW_H
         list_bottom = status_y - _PAD_Y
         max_preview = max(0, (list_bottom - list_top) // _ROW_H)
 
@@ -560,7 +784,12 @@ class CctvScannerTool:
 
         render_key_hints(
             draw, img,
-            hints=[("OK", "Scan"), ("TAB", "Mode"), ("▶", "List"), ("BACK", "Exit")],
+            hints=[
+                ("OK", "Stop" if scanning else "Scan"),
+                ("TAB", "Mode"),
+                ("▶", "Cams"),
+                ("BACK", "Exit"),
+            ],
         )
 
     def _render_cameras(
@@ -569,6 +798,7 @@ class CctvScannerTool:
         img: Image.Image,
         cameras: list[dict],
         scroll: int,
+        selected_idx: int,
     ) -> None:
         w, h = img.width, img.height
         font_xs = load_font("xs")
@@ -577,35 +807,116 @@ class CctvScannerTool:
         footer_y    = h - HINT_H
 
         # Page title
-        count_label = f"Cameras ({len(cameras)})"
-        draw.text((_PAD_X, content_top), count_label, font=font_xs, fill=TEXT_PRIMARY)
+        draw.text((_PAD_X, content_top), f"Cameras ({len(cameras)})",
+                  font=font_xs, fill=TEXT_PRIMARY)
         content_top += _ROW_H
-
         draw.line([(0, content_top), (w, content_top)], fill=STONE_700)
         content_top += _PAD_Y
 
         if cameras:
-            table_rows = [
-                [
-                    cam["ip"],
-                    cam["brand"][:8] + ("*" if cam["creds"] else ""),
-                    f"p:{len(cam['open_ports'])} s:{len(cam['streams']) + len(cam['mjpeg_urls'])}",
-                ]
-                for cam in cameras
-            ]
-            table = ScrollableTable(
-                columns=["IP", "BRAND", "INFO"],
-                col_widths=[100, 110, 80],
-                rows=table_rows,
-                scroll_offset=scroll,
-                highlight_last=False,
-            )
-            table.render(draw, img, (0, content_top, w, footer_y - content_top))
+            # Column header row
+            draw.rectangle([(0, content_top), (w, content_top + _ROW_H - 1)],
+                           fill=STONE_800)
+            draw.text((_PAD_X,       content_top + 2), "IP",    font=font_xs, fill=TEXT_MUTED)
+            draw.text((_PAD_X + 100, content_top + 2), "BRAND", font=font_xs, fill=TEXT_MUTED)
+            draw.text((_PAD_X + 210, content_top + 2), "INFO",  font=font_xs, fill=TEXT_MUTED)
+            content_top += _ROW_H
+
+            max_rows = (footer_y - content_top) // _ROW_H
+            visible  = cameras[scroll: scroll + max_rows]
+
+            for i, cam in enumerate(visible):
+                abs_idx     = scroll + i
+                ry          = content_top + i * _ROW_H
+                is_selected = abs_idx == selected_idx
+                bg = STONE_500 if is_selected else (BG_ELEVATED if i % 2 == 0 else BG_SECONDARY)
+                draw.rectangle([(0, ry), (w - 1, ry + _ROW_H - 1)], fill=bg)
+                tc = CYAN_500 if is_selected else TEXT_SECONDARY
+                cred_mark = "*" if cam["creds"] else ""
+                info = (f"p:{len(cam['open_ports'])} "
+                        f"s:{len(cam['streams']) + len(cam['mjpeg_urls'])}")
+                draw.text((_PAD_X,       ry + 2), cam["ip"][:15],              font=font_xs, fill=tc)
+                draw.text((_PAD_X + 100, ry + 2), cam["brand"][:8] + cred_mark, font=font_xs, fill=tc)
+                draw.text((_PAD_X + 210, ry + 2), info,                         font=font_xs, fill=tc)
         else:
             draw.text((_PAD_X, content_top), "No cameras found yet",
                       font=font_xs, fill=TEXT_MUTED)
 
         render_key_hints(
             draw, img,
-            hints=[("▲▼", "Scroll"), ("◀", "Stats"), ("BACK", "Exit")],
+            hints=[("OK", "Detail"), ("▲▼", "Move"), ("◀", "Stats"), ("BACK", "Exit")],
         )
+
+    def _render_detail(
+        self,
+        draw: ScaledDraw,
+        img: Image.Image,
+        cam: dict,
+        scroll: int,
+    ) -> None:
+        w, h = img.width, img.height
+        font_xs = load_font("xs")
+        font_sm = load_font("sm")
+
+        content_top = _HEADER_H + _PAD_Y
+        footer_y    = h - HINT_H
+
+        # Header bar: IP on left, brand on right
+        draw.rectangle([(0, 0), (w, _HEADER_H - 1)], fill=BG_SECONDARY)
+        draw.text((_PAD_X, 4), cam["ip"], font=font_sm, fill=CYAN_500)
+        brand_str = cam["brand"].upper()[:10]
+        brand_x   = w - _PAD_X - len(brand_str) * 6
+        draw.text((brand_x, 4), brand_str, font=font_sm, fill=TEXT_MUTED)
+        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+
+        lines      = self._build_detail_lines(cam)
+        max_visible = (footer_y - content_top) // _ROW_H
+        max_scroll  = max(0, len(lines) - max_visible)
+        scroll      = min(scroll, max_scroll)
+        visible     = lines[scroll: scroll + max_visible]
+
+        avail_chars = (w - _DETAIL_LABEL_W - _PAD_X) // 6
+
+        for i, (label, value) in enumerate(visible):
+            ry = content_top + i * _ROW_H
+            bg = BG_ELEVATED if i % 2 == 0 else BG_SECONDARY
+            draw.rectangle([(0, ry), (w, ry + _ROW_H - 1)], fill=bg)
+
+            # Highlight credential rows
+            is_cred = label in ("User", "Pass")
+            val_color = SUCCESS if is_cred else TEXT_PRIMARY
+
+            draw.text((_PAD_X,         ry + 2), label[:5].upper(), font=font_xs, fill=TEXT_MUTED)
+            draw.text((_DETAIL_LABEL_W, ry + 2), value[:avail_chars], font=font_xs, fill=val_color)
+
+        # Scrollbar
+        if len(lines) > max_visible:
+            total_h = footer_y - content_top
+            bar_h   = max(8, total_h * max_visible // max(1, len(lines)))
+            bar_y   = content_top + (total_h - bar_h) * scroll // max(1, max_scroll)
+            draw.rectangle([(w - 3, bar_y), (w - 1, bar_y + bar_h)], fill=STONE_400)
+
+        hints = [("▲▼", "Scroll")]
+        if cam["mjpeg_urls"]:
+            hints.append(("OK", "Live"))
+        hints.append(("BACK", "List"))
+        render_key_hints(draw, img, hints=hints)
+
+    def _render_stream(
+        self,
+        draw: ScaledDraw,
+        img: Image.Image,
+        frame: Image.Image | None,
+        status: str,
+    ) -> None:
+        if frame is not None:
+            img.paste(frame, (0, 0))
+        else:
+            w, h = img.width, img.height
+            font_sm = load_font("sm")
+            msg = status or "Connecting..."
+            tw = len(msg) * 6
+            draw.text(((w - tw) // 2, h // 2 - 6), msg,
+                      font=font_sm, fill=TEXT_SECONDARY)
+
+        render_key_hints(draw, img, hints=[("BACK", "Detail")])
