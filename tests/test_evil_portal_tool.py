@@ -578,3 +578,197 @@ def test_setup_network_raises_on_ip_link_failure(tool, ctx):
     with pytest.raises(RuntimeError):
         tool._setup_network()
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# dnsmasq config correctness
+# ---------------------------------------------------------------------------
+
+def test_dnsmasq_config_includes_bind_interfaces(tool, ctx):
+    """dnsmasq config must include bind-interfaces to avoid conflicting with systemd-resolved."""
+    tool.init(ctx)
+    tool._ctx = ctx
+    written: dict = {}
+    def capture_write(path, content):
+        written[path] = content
+    tool._write_config = capture_write
+
+    exec_calls: list = []
+    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+
+    try:
+        tool._setup_network()
+    except Exception:
+        pass
+
+    dnsmasq_conf = written.get("/tmp/flint_portal/dnsmasq.conf", "")
+    assert "bind-interfaces" in dnsmasq_conf, (
+        "dnsmasq config must contain 'bind-interfaces' to avoid port 53 conflicts"
+    )
+    tool.deinit(ctx)
+
+
+def test_dnsmasq_config_excludes_invalid_server_wildcard(tool, ctx):
+    """dnsmasq config must not include 'server=/*/' — it is not a valid wildcard and is a no-op."""
+    tool.init(ctx)
+    tool._ctx = ctx
+    written: dict = {}
+    tool._write_config = lambda path, content: written.update({path: content})
+    ctx.hal.sys_exec = lambda argv: (0, "")
+
+    try:
+        tool._setup_network()
+    except Exception:
+        pass
+
+    dnsmasq_conf = written.get("/tmp/flint_portal/dnsmasq.conf", "")
+    assert "server=/*/" not in dnsmasq_conf, (
+        "server=/*/ is not a valid dnsmasq wildcard — remove it"
+    )
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# allow_internet parameter
+# ---------------------------------------------------------------------------
+
+def test_allow_internet_param_exists_in_config_screen(tool, ctx):
+    """ParamScreen must expose an allow_internet bool field."""
+    tool.init(ctx)
+    keys = [p.key for p in tool._param_screen._params]
+    assert "allow_internet" in keys, f"allow_internet param missing; got {keys}"
+    p = next(p for p in tool._param_screen._params if p.key == "allow_internet")
+    assert p.type == "bool"
+    assert p.default is False
+    tool.deinit(ctx)
+
+
+def test_setup_network_without_internet_does_not_add_masquerade(tool, ctx):
+    """When allow_internet=False, MASQUERADE rule must NOT be added."""
+    from pathlib import Path as _Path
+    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
+    tool.init(ctx)
+    tool._ctx = ctx
+    tool._allow_internet = False
+
+    exec_calls: list = []
+    tool._write_config = lambda path, content: None
+    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+
+    try:
+        tool._setup_network()
+    except Exception:
+        pass
+
+    masquerade_calls = [c for c in exec_calls if "MASQUERADE" in c]
+    assert not masquerade_calls, f"MASQUERADE must not be set when allow_internet=False; got {masquerade_calls}"
+    tool.deinit(ctx)
+
+
+def test_setup_network_without_internet_does_not_enable_ip_forward(tool, ctx):
+    """When allow_internet=False, ip_forward sysctl must NOT be called."""
+    from pathlib import Path as _Path
+    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
+    tool.init(ctx)
+    tool._ctx = ctx
+    tool._allow_internet = False
+
+    exec_calls: list = []
+    tool._write_config = lambda path, content: None
+    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+
+    try:
+        tool._setup_network()
+    except Exception:
+        pass
+
+    forward_calls = [c for c in exec_calls if "ip_forward" in " ".join(c)]
+    assert not forward_calls, f"ip_forward must not be set when allow_internet=False; got {forward_calls}"
+    tool.deinit(ctx)
+
+
+def test_setup_network_with_internet_enables_ip_forward(tool, ctx):
+    """When allow_internet=True, sysctl net.ipv4.ip_forward=1 must be called."""
+    from pathlib import Path as _Path
+    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
+    tool.init(ctx)
+    tool._ctx = ctx
+    tool._allow_internet = True
+
+    exec_calls: list = []
+    tool._write_config = lambda path, content: None
+    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+
+    try:
+        tool._setup_network()
+    except Exception:
+        pass
+
+    forward_calls = [c for c in exec_calls if "ip_forward" in " ".join(c) and "=1" in " ".join(c)]
+    assert forward_calls, f"sysctl ip_forward=1 must be called when allow_internet=True; exec_calls={exec_calls}"
+    tool.deinit(ctx)
+
+
+def test_setup_network_with_internet_adds_masquerade(tool, ctx):
+    """When allow_internet=True, a MASQUERADE POSTROUTING rule must be added."""
+    from pathlib import Path as _Path
+    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
+    tool.init(ctx)
+    tool._ctx = ctx
+    tool._allow_internet = True
+
+    exec_calls: list = []
+    tool._write_config = lambda path, content: None
+    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+
+    try:
+        tool._setup_network()
+    except Exception:
+        pass
+
+    masquerade_calls = [c for c in exec_calls if "MASQUERADE" in c]
+    assert masquerade_calls, f"MASQUERADE rule must be added when allow_internet=True; exec_calls={exec_calls}"
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Network restore on stop
+# ---------------------------------------------------------------------------
+
+def test_stop_portal_restores_network_via_systemctl(tool, ctx):
+    """_stop_portal must attempt systemctl restart for NetworkManager/networking/dhcpcd."""
+    tool.init(ctx)
+    tool._ctx = ctx
+
+    exec_calls: list = []
+    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+
+    tool._stop_portal()
+
+    systemctl_restart = [
+        c for c in exec_calls
+        if c and c[0] == "systemctl" and "restart" in c
+    ]
+    known_services = {"NetworkManager", "networking", "dhcpcd"}
+    restarted = {c[-1] for c in systemctl_restart if c}
+    assert restarted & known_services, (
+        f"_stop_portal must restart NetworkManager/networking/dhcpcd; got systemctl calls: {systemctl_restart}"
+    )
+    tool.deinit(ctx)
+
+
+def test_stop_portal_resets_ip_forward_to_zero(tool, ctx):
+    """_stop_portal must reset ip_forward to 0 to restore system routing state."""
+    tool.init(ctx)
+    tool._ctx = ctx
+    tool._allow_internet = True
+
+    exec_calls: list = []
+    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+
+    tool._stop_portal()
+
+    forward_reset = [c for c in exec_calls if "ip_forward" in " ".join(c) and "=0" in " ".join(c)]
+    assert forward_reset, (
+        f"_stop_portal must call sysctl ip_forward=0 when allow_internet was True; exec_calls={exec_calls}"
+    )

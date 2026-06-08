@@ -118,6 +118,7 @@ class EvilPortalTool(NavigationMixin):
         self._ssid = "Free Wifi"
         self._template = "google"
         self._iface = "wlan0"
+        self._allow_internet = False
         self._http_server: http.server.HTTPServer | None = None
         self._ctx: Any = None
         self._lock = threading.Lock()
@@ -150,6 +151,8 @@ class EvilPortalTool(NavigationMixin):
                          default=self._template, choices=_TEMPLATE_KEYS),
                 ParamDef(key="iface", label="Iface", type="iface",
                          default=default_iface, choices=ifaces),
+                ParamDef(key="allow_internet", label="Internet", type="bool",
+                         default=self._allow_internet),
             ],
         )
 
@@ -184,6 +187,7 @@ class EvilPortalTool(NavigationMixin):
             self._ssid = str(v["ssid"])
             self._template = str(v["template"])
             self._iface = str(v["iface"])
+            self._allow_internet = bool(v["allow_internet"])
             self._error = None
             self._running = True
             self._screen_idx = 0
@@ -382,9 +386,10 @@ class EvilPortalTool(NavigationMixin):
 
         dnsmasq_conf = (
             f"interface={self._iface}\n"
+            "bind-interfaces\n"
             "dhcp-range=192.168.4.2,192.168.4.20,255.255.255.0,24h\n"
             "dhcp-option=3,192.168.4.1\ndhcp-option=6,192.168.4.1\n"
-            "server=/*/192.168.4.1\naddress=/#/192.168.4.1\n"
+            "address=/#/192.168.4.1\n"
             "no-resolv\nno-poll\n"
         )
         self._write_config("/tmp/flint_portal/dnsmasq.conf", dnsmasq_conf)
@@ -418,7 +423,11 @@ class EvilPortalTool(NavigationMixin):
             "-i", self._iface, "-p", "udp", "--dport", "53",
             "-j", "DNAT", "--to-destination", "192.168.4.1:53",
         ])
-        self._checked_exec(["iptables", "-t", "nat", "-A", "POSTROUTING", "-j", "MASQUERADE"])
+        if self._allow_internet:
+            self._checked_exec([
+                "sysctl", "-w", "net.ipv4.ip_forward=1",
+            ])
+            self._checked_exec(["iptables", "-t", "nat", "-A", "POSTROUTING", "-j", "MASQUERADE"])
 
     def _write_config(self, path: str, content: str) -> None:
         with open(path, "w") as fh:
@@ -470,3 +479,11 @@ class EvilPortalTool(NavigationMixin):
         self._kill_by_pidfile("/tmp/flint_portal/dnsmasq.pid")
         hal.sys_exec(["iptables", "-t", "nat", "-F"])
         hal.sys_exec(["ip", "addr", "flush", "dev", self._iface])
+
+        if self._allow_internet:
+            hal.sys_exec(["sysctl", "-w", "net.ipv4.ip_forward=0"])
+
+        for service in ("NetworkManager", "networking", "dhcpcd"):
+            code, _ = hal.sys_exec(["systemctl", "restart", service])
+            if code == 0:
+                break
