@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLINT — Login</title>
+<style>
+:root {
+  --bg: #0D0D1A; --bg2: #13141F; --bg3: #1A1B28;
+  --border: #252638; --muted: #7880A0; --fg: #A8AEBF;
+  --cyan: #00FFCC; --success: #00FF9D; --err: #FF5555;
+  --font: 'JetBrains Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font); font-size: 12px;
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 16px;
+}
+.card {
+  width: 320px; background: var(--bg2);
+  border: 1px solid var(--border); border-radius: 4px; padding: 24px;
+}
+.title {
+  font-family: 'Courier New', monospace; font-size: 14px;
+  color: var(--cyan); letter-spacing: 0.15em; margin-bottom: 20px;
+  text-align: center;
+}
+.subtitle { font-size: 10px; color: var(--muted); margin-bottom: 16px; text-align: center; }
+label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 4px; margin-top: 12px; }
+input {
+  width: 100%; padding: 6px 8px; background: var(--bg3);
+  border: 1px solid var(--border); border-radius: 2px;
+  color: var(--fg); font-family: var(--font); font-size: 12px;
+}
+input:focus { outline: none; border-color: var(--cyan); }
+button {
+  width: 100%; margin-top: 20px; padding: 8px;
+  background: transparent; border: 1px solid var(--cyan);
+  border-radius: 2px; color: var(--cyan);
+  font-family: var(--font); font-size: 11px;
+  letter-spacing: 0.05em; cursor: pointer;
+}
+button:hover { background: var(--cyan); color: #000; }
+#msg { margin-top: 12px; font-size: 10px; text-align: center; min-height: 16px; }
+#msg.err { color: var(--err); }
+#msg.ok  { color: var(--success); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="title">FLINT</div>
+  <div class="subtitle" id="subtitle">AUTHENTICATION REQUIRED</div>
+
+  <label for="username">USERNAME</label>
+  <input type="text" id="username" autocomplete="username" spellcheck="false">
+
+  <label for="password">PASSWORD</label>
+  <input type="password" id="password" autocomplete="current-password">
+
+  <button id="submit-btn">LOGIN</button>
+  <div id="msg"></div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const isSetup = params.get('setup') === '1';
+const subtitle = document.getElementById('subtitle');
+const btn = document.getElementById('submit-btn');
+
+if (isSetup) {
+  subtitle.textContent = 'FIRST-RUN SETUP — SET YOUR CREDENTIALS';
+  btn.textContent = 'CREATE ACCOUNT';
+}
+
+const msg = document.getElementById('msg');
+
+function showMsg(text, isErr) {
+  msg.textContent = text;
+  msg.className = isErr ? 'err' : 'ok';
+}
+
+document.getElementById('submit-btn').addEventListener('click', async () => {
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  if (!username || !password) { showMsg('Username and password required.', true); return; }
+
+  const endpoint = isSetup ? '/api/auth/setup' : '/api/auth/login';
+  btn.disabled = true;
+  try {
+    const r = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await r.json();
+    if (r.ok) {
+      localStorage.setItem('flint_session', data.token);
+      location.href = '/';
+    } else if (r.status === 409) {
+      showMsg('Already configured. Go to login.', true);
+      setTimeout(() => { location.href = '/login.html'; }, 1500);
+    } else if (r.status === 429) {
+      showMsg('Too many attempts. Retry in ' + data.retry_after + 's.', true);
+    } else {
+      showMsg(data.error || 'Login failed.', true);
+    }
+  } catch (e) {
+    showMsg('Network error.', true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('submit-btn').click();
+});
+</script>
+</body>
+</html>
