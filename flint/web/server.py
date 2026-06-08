@@ -1,9 +1,10 @@
+import asyncio
 import json
 import logging
 import time
 from importlib.metadata import version as pkg_version, PackageNotFoundError
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 logging.getLogger("websockets.server").setLevel(logging.CRITICAL)
 
@@ -14,8 +15,13 @@ from websockets.datastructures import Headers  # noqa: E402
 from flint.core.registry import Registry  # noqa: E402
 from flint.input.remote_input import RemoteInput  # noqa: E402
 from flint.web.screen_cast import ScreenCast  # noqa: E402
+from flint.web.shell_pty import ShellSession  # noqa: E402
+
+if TYPE_CHECKING:
+    from flint.hal.base import FlintHAL
 
 INDEX_HTML = Path(__file__).parent / "index.html"
+_WEB_DIR = Path(__file__).parent
 
 
 class FlintWebServer:
@@ -25,11 +31,13 @@ class FlintWebServer:
         remote_input: RemoteInput,
         port: int = 8080,
         screen_cast: Optional[ScreenCast] = None,
+        hal: "Optional[FlintHAL]" = None,
     ):
         self._registry    = registry
         self._remote      = remote_input
         self._port        = port
         self._screen_cast = screen_cast or ScreenCast()
+        self._hal         = hal
         self._start_time  = time.time()
         self._server: Optional[Server] = None
         self.port: int    = port
@@ -48,16 +56,27 @@ class FlintWebServer:
             upgrade = request.headers.get("Upgrade", "")
             return "upgrade" in connection.lower() and upgrade.lower() == "websocket"
 
+        _STATIC: dict[str, tuple[str, Path]] = {
+            "/xterm.min.js":        ("application/javascript", _WEB_DIR / "xterm.min.js"),
+            "/xterm-addon-fit.min.js": ("application/javascript", _WEB_DIR / "xterm-addon-fit.min.js"),
+            "/xterm.css":           ("text/css", _WEB_DIR / "xterm.css"),
+        }
+
         async def process_request(connection, request):
             path = request.path
             if path in ("/", "/index.html"):
                 return _resp("text/html; charset=utf-8", INDEX_HTML.read_bytes())
+            if path in _STATIC:
+                ct, fpath = _STATIC[path]
+                return _resp(ct, fpath.read_bytes())
             if path == "/api/tools":
                 return _resp("application/json", json.dumps(self._tools_json()).encode())
             if path == "/api/categories":
                 return _resp("application/json", json.dumps(self._registry.categories()).encode())
             if path == "/api/status":
                 return _resp("application/json", json.dumps(self._status_json()).encode())
+            if path == "/api/sysinfo":
+                return _resp("application/json", json.dumps(self._sysinfo_json()).encode())
             if path.startswith("/ws/") and not _is_ws_upgrade(request):
                 return _resp("text/plain; charset=utf-8", b"WebSocket endpoint")
             if not path.startswith("/ws/"):
@@ -102,12 +121,55 @@ class FlintWebServer:
                 pass
             finally:
                 self._screen_cast.unregister(ws)
+        elif path == "/ws/shell":
+            await self._ws_shell_handler(ws)
         elif path == "/ws/events":
             try:
                 async for _ in ws:
                     pass
             except Exception:
                 pass
+
+    async def _ws_shell_handler(self, ws) -> None:
+        import json as _json
+        session = ShellSession(ws)
+        cols, rows = 80, 24
+        try:
+            # First message may carry initial terminal size as JSON.
+            try:
+                first = await asyncio.wait_for(ws.__aiter__().__anext__(), timeout=2.0)
+                if isinstance(first, str):
+                    try:
+                        meta = _json.loads(first)
+                        if "cols" in meta and "rows" in meta:
+                            cols = int(meta["cols"])
+                            rows = int(meta["rows"])
+                        else:
+                            # treat as raw input after start
+                            pass
+                    except (ValueError, TypeError):
+                        pass
+            except (asyncio.TimeoutError, StopAsyncIteration):
+                pass
+
+            await session.start(cols=cols, rows=rows)
+
+            async for msg in ws:
+                if isinstance(msg, str):
+                    try:
+                        meta = _json.loads(msg)
+                        if "cols" in meta and "rows" in meta:
+                            session.resize(int(meta["cols"]), int(meta["rows"]))
+                            continue
+                    except (ValueError, TypeError):
+                        pass
+                    await session.send_input(msg.encode())
+                elif isinstance(msg, bytes):
+                    await session.send_input(msg)
+        except Exception:
+            pass
+        finally:
+            await session.close()
 
     def _tools_json(self) -> list[dict]:
         return [
@@ -124,6 +186,45 @@ class FlintWebServer:
             "uptime": int(time.time() - self._start_time),
             "tool_count": len(self._registry.all()),
             "version": ver,
+        }
+
+    def _sysinfo_json(self) -> dict:
+        hal = self._hal
+        if hal is None:
+            return {}
+
+        def _get(fn):
+            try:
+                return fn()
+            except Exception:
+                return None
+
+        cpu_percent = _get(hal.sys_cpu_percent)
+        cpu_temp    = _get(hal.sys_temp_celsius)
+        mem_used    = _get(hal.sys_memory_mb)
+        mem_total   = _get(hal.sys_mem_total_mb)
+        mem_percent = round(mem_used / mem_total * 100, 1) if mem_used and mem_total else None
+        disk        = _get(hal.sys_disk_gb)
+        disk_used   = disk[0] if disk else None
+        disk_total  = disk[2] if disk else None
+        disk_percent = round(disk_used / disk_total * 100, 1) if disk_used is not None and disk_total else None
+        load_avg    = _get(hal.sys_load_avg)
+        uptime_sec  = _get(hal.sys_uptime_seconds)
+        iface_ips   = _get(hal.sys_iface_ips)
+        interfaces  = [{"name": n, "ip": ip} for n, ip in iface_ips] if iface_ips else []
+
+        return {
+            "cpu_percent": cpu_percent,
+            "cpu_temp": cpu_temp,
+            "mem_percent": mem_percent,
+            "mem_used_mb": mem_used,
+            "mem_total_mb": mem_total,
+            "disk_percent": disk_percent,
+            "disk_used_gb": disk_used,
+            "disk_total_gb": disk_total,
+            "load_avg": load_avg,
+            "uptime": uptime_sec,
+            "interfaces": interfaces,
         }
 
     @property

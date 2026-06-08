@@ -33,6 +33,9 @@ class MockSysHAL:
     def memory_mb(self) -> int:
         return random.randint(200, 400)
 
+    def mem_total_mb(self) -> int:
+        return 512
+
     def cpu_percent(self) -> float:
         return round(random.uniform(5.0, 40.0), 1)
 

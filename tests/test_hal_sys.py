@@ -94,3 +94,22 @@ def test_mock_sys_iface_ips_returns_list():
         assert isinstance(iface, str)
         assert isinstance(ip, str)
         assert "." in ip  # basic IPv4 sanity
+
+
+def test_sys_mem_total_mb_is_abstract():
+    assert hasattr(FlintHAL, "sys_mem_total_mb")
+    assert _is_abstract("sys_mem_total_mb")
+
+
+def test_mock_sys_mem_total_mb_returns_positive_int():
+    hal = get_hal()
+    result = hal.sys_mem_total_mb()
+    assert isinstance(result, int)
+    assert result > 0
+
+
+def test_mock_mem_used_does_not_exceed_total():
+    hal = get_hal()
+    used  = hal.sys_memory_mb()
+    total = hal.sys_mem_total_mb()
+    assert used <= total
