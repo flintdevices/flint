@@ -7,6 +7,27 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.12] - 2026-06-08
+
+### roadmap
+- **New:** Add Issue column with GitHub issue links for all Planned/Partial features
+
+### web
+- **New:** Implement shared runtime state for web server and enhance web server tool with autostart functionality
+- **New:** Add credential form to web_server_tool with FocusRing and AuthManager
+- **New:** Add auth middleware, /api/auth/* endpoints to FlintWebServer
+- **New:** Split index.html into app.css / app.js; add login.html
+- **New:** Add AuthManager with PBKDF2 credentials, session tokens, rate limiting
+- **New:** Add FILES tab with full file manager — navigate, download, upload, rename, delete, new folder
+- **New:** Add download, delete, rename, mkdir, upload endpoints with tests
+- **New:** Add file API module with directory listing
+- **New:** Update function button labels from KEY1/KEY2/KEY3 to F1/F2/F3 and adjust styles
+- **New:** Add /api/sysinfo endpoint and system monitor panel
+- **New:** Add browser terminal via xterm.js + PTY WebSocket
+- **New:** Add KEY1/KEY2/KEY3 function buttons to web UI
+
+---
+
 ## [0.0.11] - 2026-06-07
 
 ### System
