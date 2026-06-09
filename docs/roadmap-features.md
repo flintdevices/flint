@@ -281,7 +281,7 @@
 
 ---
 
-## 20. SubGHz — Momentum Firmware
+## 20. SubGHz — Extended
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
@@ -293,7 +293,7 @@
 
 ---
 
-## 21. IR — Momentum Firmware
+## 21. IR — Extended
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
@@ -303,7 +303,7 @@
 
 ---
 
-## 22. HID — Momentum Firmware
+## 22. HID — Extended
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
@@ -313,7 +313,7 @@
 
 ---
 
-## 23. NFC — Momentum Firmware
+## 23. NFC — Extended
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
@@ -325,7 +325,7 @@
 
 ---
 
-## 24. RFID LF (Low Frequency) — Momentum Firmware
+## 24. RFID LF (Low Frequency) — Extended
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
@@ -335,7 +335,7 @@
 
 ---
 
-## 25. GPIO / Hardware Interface — Momentum Firmware
+## 25. GPIO / Hardware Interface — Extended
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
@@ -353,7 +353,7 @@
 
 ---
 
-## 28. JavaScript / Scripting Engine — Momentum Addenda
+## 28. JavaScript / Scripting Engine — Extended
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
@@ -369,7 +369,7 @@
 | Feature | Gap |
 |---------|-----|
 | TV-B-Gone | 17 codes implemented vs ~279 in full database (94% missing) |
-| BLE Scan | Missing AirTag, Flipper, Meta Ray-Ban detection |
+| BLE Scan | Missing AirTag, Meta Ray-Ban detection |
 | PMKID Capture | Only passive; active injection mode missing |
 | BadUSB | HAL exists but no file browser/selector UI |
 | WebUI | Partial — needs richer UI |
