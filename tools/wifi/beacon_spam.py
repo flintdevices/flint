@@ -23,12 +23,12 @@ _ASSETS = Path(__file__).parent / "assets"
 _HEADER_H = 18
 
 _WARN_LINES = [
-    "LEGAL WARNING",
+    "AUTHORIZED USE ONLY",
     "",
-    "Beacon spam floods the 2.4/5 GHz",
-    "spectrum with fake SSIDs. This",
-    "disrupts nearby Wi-Fi and is",
-    "illegal without authorization.",
+    "Use only in lab environments",
+    "or on networks you own or have",
+    "explicit written permission",
+    "to test. Unauthorized use is illegal.",
 ]
 
 

@@ -291,7 +291,7 @@ def _make_intro_frames() -> list[Image.Image]:
         bbox = d.textbbox((0, 0), "flint", font=font_big)
         tw = bbox[2] - bbox[0]
         d.text(((CANVAS_W - tw) // 2, cy + text_offset_y), "flint", font=font_big, fill=CYAN_500)
-        tagline = "offensive security toolkit"
+        tagline = "security research toolkit"
         bbox2 = d.textbbox((0, 0), tagline, font=font_small)
         tw2 = bbox2[2] - bbox2[0]
         d.text(((CANVAS_W - tw2) // 2, cy + text_offset_y + 140), tagline, font=font_small, fill=TEXT_PRIMARY)
@@ -339,7 +339,7 @@ def _make_outro_frames() -> list[Image.Image]:
     d.text(((LAND_W - tw) // 2, y), "flint", font=font_big, fill=CYAN_500)
     y += int(bbox[3] - bbox[1]) + 32
 
-    tagline = "offensive security toolkit"
+    tagline = "security research toolkit"
     bbox2 = d.textbbox((0, 0), tagline, font=font_small)
     tw2 = bbox2[2] - bbox2[0]
     d.text(((LAND_W - tw2) // 2, y), tagline, font=font_small, fill=TEXT_PRIMARY)

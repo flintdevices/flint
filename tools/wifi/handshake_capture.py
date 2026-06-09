@@ -28,12 +28,12 @@ _LOOT_DIR = Path("/root/loot/Handshakes")
 _LOOT_DIR_FALLBACK = Path.home() / "loot" / "Handshakes"
 
 _WARN_LINES = [
-    "LEGAL WARNING",
+    "AUTHORIZED USE ONLY",
     "",
-    "Capturing handshakes and sending",
-    "deauth frames may be illegal",
-    "without explicit authorization.",
-    "Use only on networks you own.",
+    "Use only on networks you own",
+    "or have explicit written",
+    "permission to test.",
+    "Unauthorized use is illegal.",
 ]
 
 

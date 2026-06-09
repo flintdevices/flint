@@ -2,7 +2,8 @@
 
 ## Quick orientation
 
-Flint is offensive security firmware for the M5Stack CardputerZero (and RPi 3B), written in Python.
+Flint is security research firmware for the M5Stack CardputerZero (and RPi 3B), written in Python.
+It is intended for authorized security testing, penetration testing on networks you own or have explicit written permission to test, and educational research.
 The stack has a pygame emulator for development — no hardware needed to start contributing.
 
 ```

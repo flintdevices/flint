@@ -1,6 +1,7 @@
 # Tool Development: Guidelines & Best Practices
 
-All offensive security tools in `flint` live in this directory and must adhere to the tool contract defined in `flint/core/tool.py`.
+All security research tools in `flint` live in this directory and must adhere to the tool contract defined in `flint/core/tool.py`.
+These tools are intended for authorized security testing, penetration testing on networks you own or have explicit written permission to test, and educational research.
 
 ## Add a new tool (5 steps)
 

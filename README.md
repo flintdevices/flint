@@ -1,10 +1,13 @@
 <div align="center">
   <img src="docs/flint_logo.png" alt="Flint" width="320" />
-  <h1>Flint | Offensive Security Firmware</h1>
+  <h1>Flint | Security Research Firmware</h1>
 </div>
 
-Offensive security firmware for the M5Stack CardputerZero, written in Python.
+Security research firmware for the M5Stack CardputerZero, written in Python.
+Intended for authorized security testing, penetration testing on networks you own or have explicit written permission to test, and educational research.
 Pure Python stack with a pygame emulator for development and a framebuffer/evdev runtime for hardware targets.
+
+> **Legal notice:** Use of the tools in this firmware on networks or devices without explicit authorization from the owner is illegal in most jurisdictions. This project is intended solely for legitimate security research, authorized penetration testing, and educational purposes.
 
 ## Installation
 

@@ -17,12 +17,12 @@ from flint.ui.key_hints import render_key_hints
 _HEADER_H = 18
 
 _WARN_LINES = [
-    "LEGAL WARNING",
+    "AUTHORIZED USE ONLY",
     "",
-    "Sending deauth frames disrupts",
-    "Wi-Fi service for all nearby",
-    "clients. Unauthorized use is",
-    "illegal in most jurisdictions.",
+    "Use only on networks you own",
+    "or have explicit written",
+    "permission to test.",
+    "Unauthorized use is illegal.",
 ]
 
 

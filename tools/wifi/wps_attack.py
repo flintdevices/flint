@@ -23,12 +23,12 @@ _PAD_Y = 2
 _ROW_H = 13
 
 _WARN_LINES = [
-    "LEGAL WARNING",
+    "AUTHORIZED USE ONLY",
     "",
-    "WPS attacks may violate laws",
-    "without explicit permission.",
-    "Use on networks you own or",
-    "have written authorisation.",
+    "Use only on networks you own",
+    "or have explicit written",
+    "permission to test.",
+    "Unauthorized use is illegal.",
 ]
 
 _PIN_RE = re.compile(r"WPS PIN[:\s]+['\"]?(\d{4,8})['\"]?", re.I)
