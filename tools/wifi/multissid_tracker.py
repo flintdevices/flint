@@ -134,7 +134,7 @@ class MultiSSIDTracker(NavigationMixin):
 
     def _sniff_worker(self, iface: str) -> None:
         try:
-            self._ctx.hal.wifi_sniff_probes(iface, self._on_probe)
+            self._ctx.hal.wifi_sniff_probes(iface, self._on_probe, lambda: not self._running)
         except Exception as e:
             self._error = str(e)[:48]
         finally:

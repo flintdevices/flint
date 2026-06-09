@@ -41,13 +41,17 @@ class FlintHAL(ABC):
     def wifi_disable_monitor_mode(self, interface: str) -> None: ...
 
     @abstractmethod
-    def wifi_sniff_probes(self, interface: str, callback: "Callable[[str, str, int | None], None]") -> None:
+    def wifi_sniff_probes(
+        self,
+        interface: str,
+        callback: "Callable[[str, str, int | None], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
         """Start sniffing Probe Request frames on *interface* (must be in monitor mode).
 
         For each captured frame, invokes callback(mac, ssid, rssi).
         ssid is "" for wildcard probes. rssi is None if unavailable.
-        Blocking -- call from a worker thread. Returns when the caller sets the
-        stop flag the callback checks, or when scapy raises.
+        Blocking — call from a worker thread. Returns when stop_flag() is True.
         """
         ...
 

@@ -135,7 +135,7 @@ def test_on_key_key1_toggles_monitoring_flag(tool, ctx):
     barrier = threading.Event()
     def _noop_monitor(iface):
         return iface
-    def _blocking_sniff(iface, cb):
+    def _blocking_sniff(iface, cb, stop_flag):
         barrier.wait(timeout=2)
     with unittest.mock.patch.object(ctx.hal, "wifi_monitor_mode", _noop_monitor), \
          unittest.mock.patch.object(ctx.hal, "wifi_sniff_probes", _blocking_sniff):

@@ -67,6 +67,7 @@ class MockWifiHAL:
         self,
         interface: str,
         callback: Callable[[str, str, "int | None"], None],
+        stop_flag: Callable[[], bool],
     ) -> None:
         _MOCK_PROBES = [
             ("AA:11:22:33:44:01", "HomeNetwork",       -52),
@@ -78,9 +79,12 @@ class MockWifiHAL:
             ("AA:11:22:33:44:07", "FBI_Surveillance",  -70),
             ("AA:11:22:33:44:08", "",                   -85),
         ]
-        for mac, ssid, rssi in _MOCK_PROBES:
+        i = 0
+        while not stop_flag():
+            mac, ssid, rssi = _MOCK_PROBES[i % len(_MOCK_PROBES)]
             callback(mac, ssid, rssi)
             time.sleep(0.01)
+            i += 1
 
     def sniff_packets(
         self,

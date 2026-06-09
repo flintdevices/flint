@@ -137,19 +137,16 @@ class RealWifiHAL:
         self,
         interface: str,
         callback: Callable[[str, str, "int | None"], None],
+        stop_flag: Callable[[], bool],
     ) -> None:
         """Sniff Probe Request frames on *interface* using scapy.
 
-        Blocking. Caller must run this in a thread and signal stop via the
-        callback raising StopIteration or by setting a flag checked inside
-        the stop_filter lambda.
+        Blocking. Returns when stop_flag() is True.
         """
         try:
             from scapy.all import Dot11, Dot11Elt, sniff as scapy_sniff  # type: ignore[attr-defined]
         except ImportError as exc:
             raise FlintHWUnavailableError("scapy is not installed") from exc
-
-        self._sniff_running = True
 
         def _handler(pkt: object) -> None:
             dot11 = getattr(pkt, "getlayer", lambda _: None)(Dot11)
@@ -173,7 +170,7 @@ class RealWifiHAL:
             iface=interface,
             prn=_handler,
             filter="type mgt subtype probe-req",
-            stop_filter=lambda _: not self._sniff_running,
+            stop_filter=lambda _: stop_flag(),
             store=0,
         )
 

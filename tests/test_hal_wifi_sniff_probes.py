@@ -15,6 +15,19 @@ def test_sniff_probes_on_base():
     )
 
 
+def _stop_after(n: int):
+    """Returns a stop_flag that becomes True after n checks."""
+    calls = [0]
+
+    def f() -> bool:
+        if calls[0] >= n:
+            return True
+        calls[0] += 1
+        return False
+
+    return f
+
+
 def test_mock_sniff_probes_calls_callback():
     hal = get_hal()
     results: list[tuple[str, str, object]] = []
@@ -22,7 +35,7 @@ def test_mock_sniff_probes_calls_callback():
     def cb(mac: str, ssid: str, rssi: object) -> None:
         results.append((mac, ssid, rssi))
 
-    hal.wifi_sniff_probes("wlan0mon", cb)
+    hal.wifi_sniff_probes("wlan0mon", cb, _stop_after(8))
 
     assert len(results) > 0
     mac, ssid, rssi = results[0]
@@ -41,7 +54,7 @@ def test_mock_sniff_probes_includes_named_ssids():
         if ssid:
             ssids.add(ssid)
 
-    hal.wifi_sniff_probes("wlan0mon", cb)
+    hal.wifi_sniff_probes("wlan0mon", cb, _stop_after(8))
     assert len(ssids) >= 3
 
 
@@ -54,5 +67,5 @@ def test_mock_sniff_probes_includes_empty_ssid():
         if ssid == "":
             empty_seen = True
 
-    hal.wifi_sniff_probes("wlan0mon", cb)
+    hal.wifi_sniff_probes("wlan0mon", cb, _stop_after(8))
     assert empty_seen

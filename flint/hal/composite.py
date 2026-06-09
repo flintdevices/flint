@@ -36,7 +36,7 @@ class CompositeHAL(FlintHAL):
     def wifi_status(self) -> dict:                                         return self._wifi.status()
     def wifi_monitor_mode(self, interface):                                return self._wifi.monitor_mode(interface)
     def wifi_disable_monitor_mode(self, interface):                        return self._wifi.disable_monitor_mode(interface)
-    def wifi_sniff_probes(self, interface, callback):                      return self._wifi.sniff_probes(interface, callback)
+    def wifi_sniff_probes(self, interface, callback, stop_flag):           return self._wifi.sniff_probes(interface, callback, stop_flag)
     def wifi_sniff_packets(self, interface, on_tick, stop_flag):           return self._wifi.sniff_packets(interface, on_tick, stop_flag)
     def wifi_sniff_beacons(self, interface, on_beacon, stop_flag):         return self._wifi.sniff_beacons(interface, on_beacon, stop_flag)
     def wifi_sniff_eapol(self, interface, on_frame, stop_flag):            return self._wifi.sniff_eapol(interface, on_frame, stop_flag)

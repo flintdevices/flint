@@ -427,7 +427,7 @@ class KarmaTool(NavigationMixin):
     def _sniff_worker(self) -> None:
         try:
             mon_iface = self._ctx.hal.wifi_monitor_mode(self._iface)
-            self._ctx.hal.wifi_sniff_probes(mon_iface, self._on_probe)
+            self._ctx.hal.wifi_sniff_probes(mon_iface, self._on_probe, lambda: not self._monitoring)
         except Exception as e:
             self._error = str(e)[:48]
         finally:

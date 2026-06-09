@@ -49,7 +49,7 @@ class MACTracker:
             ifaces = self._ctx.hal.sys_net_interfaces()
             wlan = next((i for i in ifaces if i.startswith("wlan")), "wlan0")
             mon_iface = self._ctx.hal.wifi_monitor_mode(wlan)
-            self._ctx.hal.wifi_sniff_probes(mon_iface, self._on_frame)
+            self._ctx.hal.wifi_sniff_probes(mon_iface, self._on_frame, lambda: not self._running)
         except Exception as e:
             with self._lock:
                 self._error = str(e)
