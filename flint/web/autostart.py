@@ -13,10 +13,16 @@ if TYPE_CHECKING:
 
 def _run(registry: Registry, screen_cast: ScreenCast, remote_input, hal: "FlintHAL | None" = None) -> None:
     from flint.web.server import FlintWebServer
+    from flint.web.auth import AuthManager
+    from flint.web.runtime import RUNTIME
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     screen_cast.set_loop(loop)
+
+    # Honor on-device credentials: autostart must not be an unauthenticated
+    # bypass of the login the Web Server tool configures.
+    auth = AuthManager(hal) if hal is not None else None
 
     srv = FlintWebServer(
         registry=registry,
@@ -24,6 +30,7 @@ def _run(registry: Registry, screen_cast: ScreenCast, remote_input, hal: "FlintH
         port=WEB_PORT,
         screen_cast=screen_cast,
         hal=hal,
+        auth=auth,
     )
 
     loop.run_until_complete(srv.start())
@@ -36,8 +43,12 @@ def _run(registry: Registry, screen_cast: ScreenCast, remote_input, hal: "FlintH
         ip = "127.0.0.1"
 
     print(f"[web] http://{ip}:{srv.port}", flush=True)
-    loop.run_forever()
-    loop.run_until_complete(srv.stop())
+    RUNTIME.mark_running(loop, ip, srv.port)
+    try:
+        loop.run_forever()
+        loop.run_until_complete(srv.stop())
+    finally:
+        RUNTIME.mark_stopped()
 
 
 def start(registry: Registry, screen_cast: ScreenCast, remote_input, hal: "FlintHAL | None" = None) -> None:

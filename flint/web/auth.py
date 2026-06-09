@@ -45,6 +45,11 @@ class AuthManager:
         with self._lock:
             return self._credential is not None
 
+    @property
+    def username(self) -> str | None:
+        with self._lock:
+            return self._username
+
     def set_credential(self, username: str, password: str) -> None:
         salt = os.urandom(16)
         dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 100_000)

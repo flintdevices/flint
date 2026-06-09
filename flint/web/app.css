@@ -69,6 +69,15 @@ body {
 }
 #conn-dot.live { color: var(--color-success); }
 
+#logout-btn {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--color-stone-400);
+  cursor: pointer;
+  transition: color var(--fast);
+}
+#logout-btn:hover { color: var(--color-cyan-500); }
+
 /* ── Tabs ── */
 #tabs {
   display: flex;

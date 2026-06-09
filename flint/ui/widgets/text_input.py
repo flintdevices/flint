@@ -31,6 +31,7 @@ class TextInput:
     """
     label: str
     value: str = ""
+    mask: bool = False
     _editor: StringEditor | None = field(default=None, init=False, repr=False)
 
     def is_editing(self) -> bool:
@@ -87,22 +88,20 @@ class TextInput:
         )
 
         if self._editor is not None:
+            # Show the real value while editing so directional (no-keyboard)
+            # char cycling stays usable, even on masked fields.
             display_val = self._editor.display
             text_color = accent
         else:
-            display_val = self.value or ""
+            raw = self.value or ""
+            display_val = ("*" * len(raw)) if self.mask else raw
             text_color = TEXT_PRIMARY if focused else muted
 
-        draw.text((field_x + 3, y + 2), display_val, fill=text_color, font=font)
-
-        if focused and self._editor is None:
-            hint_font = _default_font(TEXT_SIZE["xs"])
-            hint = "type to edit" if has_keyboard else "[OK] edit"
-            try:
-                hint_w = draw._draw.textlength(hint, font=hint_font)
-            except Exception:
-                hint_w = len(hint) * 5
-            draw.text(
-                (field_x + field_w - hint_w - 3, y + h - TEXT_SIZE["xs"] - 1),
-                hint, fill=muted, font=hint_font,
-            )
+        # Empty + focused + not editing → show an inline placeholder on the
+        # value line instead of the real value. Keeps the hint aligned with the
+        # field text rather than floating in a corner.
+        if focused and self._editor is None and not display_val:
+            placeholder = "type to edit" if has_keyboard else "[OK] edit"
+            draw.text((field_x + 3, y + 2), placeholder, fill=muted, font=font)
+        else:
+            draw.text((field_x + 3, y + 2), display_val, fill=text_color, font=font)

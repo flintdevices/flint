@@ -199,6 +199,12 @@ class FlintWebServer:
             if base_path == "/login.html":
                 return _ok("text/html; charset=utf-8", LOGIN_HTML.read_bytes())
 
+            # ── Public: auth POST endpoints live on the aiohttp app (this WS
+            #    server can't read POST bodies). Tell the login page which port
+            #    to target. Must stay before the auth gate so login is reachable.
+            if base_path == "/api/auth/port":
+                return _ok("application/json", json.dumps({"port": self._file_api_port}).encode())
+
             # ── No auth configured → pass through (backward compat) ─────────
             if self._auth is None:
                 return await self._dispatch(path, base_path, request)

@@ -23,6 +23,25 @@ function wsUrl(path) {
   return `ws://${location.host}${path}${token ? sep + 'token=' + token : ''}`;
 }
 
+async function logout() {
+  // Auth endpoints live on the aiohttp port (the WS server can't handle POST).
+  // Best-effort token revocation; clear local session regardless of outcome.
+  try {
+    const pd = await (await fetch('/api/auth/port')).json();
+    const base = pd.port ? `http://${location.hostname}:${pd.port}` : '';
+    await fetch(base + '/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + getToken() },
+    });
+  } catch (e) { /* best effort */ }
+  localStorage.removeItem('flint_session');
+  document.cookie = 'session=; path=/; max-age=0';
+  location.href = '/login.html';
+}
+
+const logoutBtn = document.getElementById('logout-btn');
+if (logoutBtn) logoutBtn.addEventListener('click', logout);
+
 // ── Clock ──
 function updateClock() {
   const now = new Date();

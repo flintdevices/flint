@@ -97,10 +97,19 @@ def main():
 
     shell    = Shell(ctx, registry)
 
-    if WEB_AUTO:
+    from flint.web.runtime import RUNTIME
+    RUNTIME.bind_status_icons(ctx.status_icons)  # globe icon reflects server state
+
+    web_auto = WEB_AUTO
+    if not web_auto:
+        # Persisted on-device toggle (set from the Web Server tool screen).
+        try:
+            web_auto = ctx.hal.storage_get(None, "web_server", "autostart") == "1"
+        except Exception:
+            web_auto = False
+    if web_auto:
         from flint.web.autostart import start as web_start
         web_start(registry, screen_cast, remote_input, hal=ctx.hal)
-        ctx.status_icons.append(chr(0xF0AC))  # fa-globe — mirrors WebServerTool._STATUS_ICON
 
     shutdown = threading.Event()
 

@@ -4,15 +4,22 @@ import threading
 from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import SUCCESS, TEXT_MUTED, CYAN_500
+from flint.display.theme import SUCCESS, TEXT_MUTED, WARNING, ERROR
+from flint.web.auth import AuthManager
+from flint.web.runtime import RUNTIME
 from flint.ui.key_hints import render_key_hints
 from flint.ui.focus import FocusRing
 from flint.ui.widgets.text_input import TextInput
+from flint.ui.widgets.select_field import SelectField
 from flint.ui.widgets.button import Button
 
 _FOCUS_USER = 0
 _FOCUS_PASS = 1
-_FOCUS_SAVE = 2
+_FOCUS_AUTO = 2
+_FOCUS_SAVE = 3
+_FOCUS_START = 4
+
+_AUTOSTART_KEY = "autostart"
 
 
 @flint_tool
@@ -23,174 +30,226 @@ class WebServerTool:
     icon = chr(0xF120)  # fa-terminal
 
     def __init__(self):
-        self._running = False
-        self._port = 8080
-        self._ip = ""
+        self._port = 8080  # bind target; RUNTIME.port reflects the live server
+        self._error_msg: str = ""
         self._thread: threading.Thread | None = None
-        self._loop: asyncio.AbstractEventLoop | None = None
-        self._auth = None  # AuthManager, created in init()
+        self._auth: AuthManager | None = None  # created in init()
 
-        self._focus = FocusRing(3)
+        self._focus = FocusRing(5)
         self._inp_user = TextInput(label="USERNAME", value="")
-        self._inp_pass = TextInput(label="PASSWORD", value="")
+        self._inp_pass = TextInput(label="PASSWORD", value="", mask=True)
+        self._sel_auto = SelectField(label="AUTOSTART", choices=["OFF", "ON"])
         self._btn_save = Button(label="SAVE")
+        self._btn_start = Button(label="START")
         self._save_msg: str = ""
+        self._save_color = SUCCESS
 
     def init(self, ctx) -> None:
         self._ctx = ctx
-        from flint.web.auth import AuthManager
         self._auth = AuthManager(ctx.hal)
+        RUNTIME.bind_status_icons(ctx.status_icons)
+        # Reflect persisted state so the form never contradicts storage.
+        self._inp_user.value = self._auth.username or ""
+        self._sel_auto.value = "ON" if self._read_autostart() else "OFF"
 
     def deinit(self, ctx) -> None:
         pass
 
-    _STATUS_ICON = chr(0xF0AC)  # fa-globe
-
-    def _stop_server(self) -> None:
-        if self._loop and self._running:
-            self._loop.call_soon_threadsafe(self._loop.stop)
-            self._running = False
-        if self._ctx.screen_cast:
-            self._ctx.screen_cast.set_loop(None)
+    def _read_autostart(self) -> bool:
         try:
-            self._ctx.status_icons.remove(self._STATUS_ICON)
-        except ValueError:
-            pass
+            return self._ctx.hal.storage_get(None, self.id, _AUTOSTART_KEY) == "1"
+        except Exception:
+            return False
+
+    def _set_msg(self, text: str, color: tuple[int, int, int]) -> None:
+        self._save_msg = text
+        self._save_color = color
+
+    def _start_server(self) -> None:
+        if RUNTIME.running or (self._thread and self._thread.is_alive()):
+            self._set_msg("ALREADY RUNNING", WARNING)
+            return
+        if not (self._auth and self._auth.is_configured()):
+            self._set_msg("NOT SET: WEB SETUP ON 1ST LOGIN", WARNING)
+        self._thread = threading.Thread(target=self._run_server, daemon=True)
+        self._thread.start()
 
     def _run_server(self) -> None:
+        # Deferred imports: the registry discovers this tool, so importing the
+        # server/registry at module load would be circular.
         from flint.web.server import FlintWebServer
         from flint.core.registry import Registry
         screen_cast = self._ctx.screen_cast
         remote_input = self._ctx.remote_input
 
-        self._loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(self._loop)
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
 
         if screen_cast is not None:
-            screen_cast.set_loop(self._loop)
+            screen_cast.set_loop(loop)
 
-        reg = Registry()
-        reg.discover("tools")
-        srv = FlintWebServer(
-            registry=reg,
-            remote_input=remote_input,
-            port=self._port,
-            screen_cast=screen_cast,
-            hal=self._ctx.hal,
-            auth=self._auth,
-        )
-
-        self._loop.run_until_complete(srv.start())
-        self._port = srv.port
         try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-                s.connect(("8.8.8.8", 80))
-                self._ip = s.getsockname()[0]
-        except OSError:
-            self._ip = "127.0.0.1"
-        self._running = True
-        if self._STATUS_ICON not in self._ctx.status_icons:
-            self._ctx.status_icons.append(self._STATUS_ICON)
-        self._loop.run_forever()
-        self._loop.run_until_complete(srv.stop())
-        self._running = False
-        try:
-            self._ctx.status_icons.remove(self._STATUS_ICON)
-        except ValueError:
-            pass
+            reg = Registry()
+            reg.discover("tools")
+            srv = FlintWebServer(
+                registry=reg,
+                remote_input=remote_input,
+                port=self._port,
+                screen_cast=screen_cast,
+                hal=self._ctx.hal,
+                auth=self._auth,
+            )
+            loop.run_until_complete(srv.start())
+            try:
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                    s.connect(("8.8.8.8", 80))
+                    ip = s.getsockname()[0]
+            except OSError:
+                ip = "127.0.0.1"
+            self._error_msg = ""
+            RUNTIME.mark_running(loop, ip, srv.port)
+            try:
+                loop.run_forever()
+                loop.run_until_complete(srv.stop())
+            finally:
+                RUNTIME.mark_stopped()
+        except Exception as exc:
+            self._error_msg = str(exc)
+        finally:
+            if screen_cast is not None:
+                screen_cast.set_loop(None)
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         t = theme
-        y = t.status_bar_h + t.padding_y + 4
+        y0 = t.status_bar_h + t.padding_y + 4
         font_base = _default_font(t.font_size_sm)
         font_mono = _default_font(t.font_size_xs)
         has_kb = getattr(self._ctx.capabilities, "has_keyboard", True)
 
-        if self._running:
-            draw.text((t.padding_x, y), "STATUS: RUNNING", fill=SUCCESS, font=font_base)
-            draw.text((t.padding_x, y + 20), f"IP: {self._ip}", fill=t.fg, font=font_base)
-            draw.text((t.padding_x, y + 40), f"PORT: [{self._port}]", fill=t.fg, font=font_base)
-            cred_label = "CREDENTIALS: SET" if self._auth and self._auth.is_configured() else "CREDENTIALS: NOT SET"
-            draw.text((t.padding_x, y + 60), cred_label, fill=TEXT_MUTED, font=font_mono)
-            render_key_hints(draw, img, [("OK", "Stop")])
+        configured = bool(self._auth and self._auth.is_configured())
+        cred_label = "CREDENTIALS: SET" if configured else "CREDENTIALS: NOT SET"
+        cred_color = TEXT_MUTED if configured else WARNING
+
+        if RUNTIME.running:
+            draw.text((t.padding_x, y0), "STATUS: RUNNING", fill=SUCCESS, font=font_base)
+            draw.text((t.padding_x, y0 + 16), f"IP: {RUNTIME.ip}", fill=t.fg, font=font_base)
+            draw.text((t.padding_x, y0 + 32), f"PORT: {RUNTIME.port}", fill=t.fg, font=font_base)
+            draw.text((t.padding_x, y0 + 52), cred_label, fill=cred_color, font=font_mono)
+            render_key_hints(draw, img, [("OK", "Stop"), ("BACK", "Exit")])
+            return
+
+        if self._error_msg:
+            err = f"ERR: {self._error_msg}"
+            if len(err) > 48:
+                err = err[:45] + "..."
+            draw.text((t.padding_x, y0), err, fill=ERROR, font=font_mono)
         else:
-            draw.text((t.padding_x, y), "STATUS: STOPPED", fill=TEXT_MUTED, font=font_base)
-            y += 20
+            draw.text((t.padding_x, y0), "STATUS: STOPPED", fill=TEXT_MUTED, font=font_base)
 
-            field_w = img.width - t.padding_x * 2
-            row_h = 18
+        fy = y0 + 16
+        field_w = img.width - t.padding_x * 2
+        row_h = 18
 
-            self._inp_user.render(
-                draw, img,
-                rect=(t.padding_x, y, field_w, row_h),
-                focused=self._focus.is_focused(_FOCUS_USER),
-                has_keyboard=has_kb,
-            )
+        self._inp_user.render(
+            draw, img,
+            rect=(t.padding_x, fy, field_w, row_h),
+            focused=self._focus.is_focused(_FOCUS_USER),
+            has_keyboard=has_kb,
+        )
+        self._inp_pass.render(
+            draw, img,
+            rect=(t.padding_x, fy + 20, field_w, row_h),
+            focused=self._focus.is_focused(_FOCUS_PASS),
+            has_keyboard=has_kb,
+        )
+        self._sel_auto.render(
+            draw, img,
+            rect=(t.padding_x, fy + 40, field_w, row_h),
+            focused=self._focus.is_focused(_FOCUS_AUTO),
+        )
 
-            # Render password as masked value when not editing
-            orig_val = self._inp_pass.value
-            if not self._inp_pass.is_editing():
-                self._inp_pass.value = "*" * len(orig_val)
-            self._inp_pass.render(
-                draw, img,
-                rect=(t.padding_x, y + 22, field_w, row_h),
-                focused=self._focus.is_focused(_FOCUS_PASS),
-                has_keyboard=has_kb,
-            )
-            self._inp_pass.value = orig_val
+        btn_w = 60
+        gap = 12
+        btn_x = t.padding_x + (field_w - (btn_w * 2 + gap)) // 2
+        btn_y = fy + 60
+        self._btn_save.render(
+            draw, img,
+            rect=(btn_x, btn_y, btn_w, 14),
+            focused=self._focus.is_focused(_FOCUS_SAVE),
+        )
+        self._btn_start.render(
+            draw, img,
+            rect=(btn_x + btn_w + gap, btn_y, btn_w, 14),
+            focused=self._focus.is_focused(_FOCUS_START),
+        )
 
-            btn_w = 60
-            btn_x = t.padding_x + (field_w - btn_w) // 2
-            self._btn_save.render(
-                draw, img,
-                rect=(btn_x, y + 46, btn_w, 16),
-                focused=self._focus.is_focused(_FOCUS_SAVE),
-            )
+        if self._save_msg:
+            draw.text((t.padding_x, fy + 80), self._save_msg, fill=self._save_color, font=font_mono)
 
-            if self._save_msg:
-                draw.text((t.padding_x, y + 68), self._save_msg, fill=CYAN_500, font=font_mono)
+        draw.text((t.padding_x, fy + 92), cred_label, fill=cred_color, font=font_mono)
 
-            cred_label = "CREDENTIALS: SET" if self._auth and self._auth.is_configured() else "CREDENTIALS: NOT SET"
-            draw.text((t.padding_x, y + 84), cred_label, fill=TEXT_MUTED, font=font_mono)
-            draw.text((t.padding_x, y + 100), "PRESS [OK] TO START", fill=t.accent, font=font_base)
-
-            render_key_hints(draw, img, [("OK", "Start / Select"), ("UP/DN", "Focus")])
+        render_key_hints(draw, img, [("▲▼", "Focus"), ("OK", "Select"), ("BACK", "Exit")])
 
     def on_key(self, ctx, key: str) -> str | None:
         if key == "BACK":
             return "BACK"
 
-        if self._running:
+        if RUNTIME.running:
             if key == "OK":
-                self._stop_server()
+                RUNTIME.request_stop()
+            return None
+
+        if key == "KEY1":  # quick-start shortcut (backend-only key, not shown)
+            self._start_server()
             return None
 
         if self._focus.wrap(key):
+            self._save_msg = ""
             return None
 
         idx = self._focus.index
+
+        # SAVE and START sit side by side — LEFT/RIGHT moves between them.
+        if idx == _FOCUS_SAVE and key == "RIGHT":
+            self._focus.select(_FOCUS_START)
+            self._save_msg = ""
+            return None
+        if idx == _FOCUS_START and key == "LEFT":
+            self._focus.select(_FOCUS_SAVE)
+            self._save_msg = ""
+            return None
+
+        has_kb = getattr(ctx.capabilities, "has_keyboard", True)
         if idx == _FOCUS_USER:
-            self._inp_user.on_key(key, has_keyboard=getattr(ctx.capabilities, "has_keyboard", True))
+            if self._inp_user.on_key(key, has_keyboard=has_kb):
+                self._save_msg = ""
         elif idx == _FOCUS_PASS:
-            self._inp_pass.on_key(key, has_keyboard=getattr(ctx.capabilities, "has_keyboard", True))
+            if self._inp_pass.on_key(key, has_keyboard=has_kb):
+                self._save_msg = ""
+        elif idx == _FOCUS_AUTO:
+            if self._sel_auto.on_key(key):
+                self._persist_autostart()
         elif idx == _FOCUS_SAVE:
             if self._btn_save.on_key(key):
                 self._save_credentials()
-        else:
-            if key == "OK":
-                self._thread = threading.Thread(target=self._run_server, daemon=True)
-                self._thread.start()
+        elif idx == _FOCUS_START:
+            if self._btn_start.on_key(key):
+                self._start_server()
 
         return None
+
+    def _persist_autostart(self) -> None:
+        value = "1" if self._sel_auto.value == "ON" else "0"
+        self._ctx.hal.storage_set(None, self.id, _AUTOSTART_KEY, value)
 
     def _save_credentials(self) -> None:
         username = self._inp_user.value.strip()
         password = self._inp_pass.value
         if not username or not password:
-            self._save_msg = "USERNAME AND PASSWORD REQUIRED"
+            self._set_msg("USER + PASS REQUIRED", ERROR)
             return
         if self._auth:
             self._auth.set_credential(username, password)
-            self._save_msg = "SAVED"
+            self._set_msg("SAVED", SUCCESS)
         else:
-            self._save_msg = "ERROR: AUTH NOT READY"
+            self._set_msg("ERROR: AUTH NOT READY", ERROR)

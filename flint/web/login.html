@@ -89,7 +89,16 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
   const endpoint = isSetup ? '/api/auth/setup' : '/api/auth/login';
   btn.disabled = true;
   try {
-    const r = await fetch(endpoint, {
+    // Auth POST endpoints are served by the aiohttp app on a separate port
+    // (the public WS server can't read POST bodies). Discover it.
+    let base = '';
+    try {
+      const pr = await fetch('/api/auth/port');
+      const pd = await pr.json();
+      if (pd.port) base = `http://${location.hostname}:${pd.port}`;
+    } catch (e) { /* fall back to same-origin */ }
+
+    const r = await fetch(base + endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
@@ -97,6 +106,9 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
     const data = await r.json();
     if (r.ok) {
       localStorage.setItem('flint_session', data.token);
+      // Cookie so the plain navigation to '/' carries the session — the server
+      // reads the token from the Cookie header (localStorage isn't sent).
+      document.cookie = 'session=' + data.token + '; path=/; max-age=86400; SameSite=Lax';
       location.href = '/';
     } else if (r.status === 409) {
       showMsg('Already configured. Go to login.', true);

@@ -228,8 +228,29 @@ async def handle_upload(request: web.Request) -> web.Response:
                         body=json.dumps({"ok": True, "uploaded": uploaded}).encode())
 
 
+@web.middleware
+async def _cors_mw(request: web.Request, handler):
+    """Allow the login page / app (served on the public WS port) to call this
+    aiohttp app, which lives on a different port — i.e. a different origin.
+
+    Without this, browsers block the cross-origin auth POST and file-API fetch,
+    and a JSON POST preflight (OPTIONS) gets a 405 instead of 204.
+    """
+    if request.method == "OPTIONS":
+        resp: web.StreamResponse = web.Response(status=204)
+    else:
+        try:
+            resp = await handler(request)
+        except web.HTTPException as exc:
+            resp = exc
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+    return resp
+
+
 def make_file_app() -> web.Application:
-    app = web.Application(client_max_size=100 * 1024 * 1024)  # 100 MB
+    app = web.Application(client_max_size=100 * 1024 * 1024, middlewares=[_cors_mw])  # 100 MB
     app.router.add_get("/api/files", handle_list)
     app.router.add_get("/api/files/download", handle_download)
     app.router.add_delete("/api/files", handle_delete)
