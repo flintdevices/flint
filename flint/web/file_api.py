@@ -4,9 +4,12 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import aiohttp.web as web
+
+if TYPE_CHECKING:
+    from flint.web.auth import AuthManager
 
 
 def _safe_path(raw: str) -> Optional[Path]:
@@ -228,6 +231,34 @@ async def handle_upload(request: web.Request) -> web.Response:
                         body=json.dumps({"ok": True, "uploaded": uploaded}).encode())
 
 
+def _extract_token(request: web.Request) -> Optional[str]:
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        return auth[7:]
+    cookie = request.headers.get("Cookie", "")
+    for part in cookie.split(";"):
+        part = part.strip()
+        if part.startswith("session="):
+            return part[8:]
+    return None
+
+
+def _make_auth_mw(auth_manager: "AuthManager"):
+    @web.middleware
+    async def _auth_mw(request: web.Request, handler):
+        if request.path.startswith("/api/auth/"):
+            return await handler(request)
+        token = _extract_token(request)
+        if not token or not auth_manager.verify_token(token):
+            return web.Response(
+                status=401,
+                content_type="application/json",
+                body=json.dumps({"error": "unauthorized"}).encode(),
+            )
+        return await handler(request)
+    return _auth_mw
+
+
 @web.middleware
 async def _cors_mw(request: web.Request, handler):
     """Allow the login page / app (served on the public WS port) to call this
@@ -249,8 +280,11 @@ async def _cors_mw(request: web.Request, handler):
     return resp
 
 
-def make_file_app() -> web.Application:
-    app = web.Application(client_max_size=100 * 1024 * 1024, middlewares=[_cors_mw])  # 100 MB
+def make_file_app(auth_manager: "Optional[AuthManager]" = None) -> web.Application:
+    middlewares: list = [_cors_mw]
+    if auth_manager is not None:
+        middlewares.append(_make_auth_mw(auth_manager))
+    app = web.Application(client_max_size=100 * 1024 * 1024, middlewares=middlewares)  # 100 MB
     app.router.add_get("/api/files", handle_list)
     app.router.add_get("/api/files/download", handle_download)
     app.router.add_delete("/api/files", handle_delete)

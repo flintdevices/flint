@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from unittest.mock import MagicMock
 
 os.environ["FLINT_MOCK_HAL"] = "1"
 
@@ -247,3 +248,66 @@ async def test_upload_to_nonexistent_dir_returns_404(client):
     data.add_field("file", b"x", filename="x.txt", content_type="text/plain")
     resp = await client.post("/api/files/upload?path=/no_such_dir_xyz", data=data)
     assert resp.status == 404
+
+
+# ── Auth middleware ──
+
+def _make_auth_manager(valid_token: str = "good-token"):
+    auth = MagicMock()
+    auth.verify_token.side_effect = lambda t: t == valid_token
+    return auth
+
+
+@pytest.fixture
+async def authed_client(tmp_dir, aiohttp_client):
+    app = make_file_app(auth_manager=_make_auth_manager())
+    return await aiohttp_client(app)
+
+
+@pytest.mark.asyncio
+async def test_file_api_rejects_unauthenticated_request(authed_client, tmp_dir):
+    resp = await authed_client.get(f"/api/files?path={tmp_dir}")
+    assert resp.status == 401
+
+
+@pytest.mark.asyncio
+async def test_file_api_rejects_wrong_token(authed_client, tmp_dir):
+    resp = await authed_client.get(
+        f"/api/files?path={tmp_dir}",
+        headers={"Authorization": "Bearer wrong-token"},
+    )
+    assert resp.status == 401
+
+
+@pytest.mark.asyncio
+async def test_file_api_accepts_valid_bearer_token(authed_client, tmp_dir):
+    resp = await authed_client.get(
+        f"/api/files?path={tmp_dir}",
+        headers={"Authorization": "Bearer good-token"},
+    )
+    assert resp.status == 200
+
+
+@pytest.mark.asyncio
+async def test_file_api_accepts_valid_session_cookie(authed_client, tmp_dir):
+    resp = await authed_client.get(
+        f"/api/files?path={tmp_dir}",
+        headers={"Cookie": "session=good-token"},
+    )
+    assert resp.status == 200
+
+
+@pytest.mark.asyncio
+async def test_auth_routes_bypass_middleware(authed_client):
+    resp = await authed_client.post(
+        "/api/auth/login",
+        json={"username": "x", "password": "y"},
+    )
+    # No auth routes registered — 404 is expected, but NOT 401
+    assert resp.status != 401
+
+
+@pytest.mark.asyncio
+async def test_options_preflight_bypasses_auth(authed_client, tmp_dir):
+    resp = await authed_client.options(f"/api/files?path={tmp_dir}")
+    assert resp.status == 204

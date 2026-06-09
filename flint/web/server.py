@@ -246,7 +246,7 @@ class FlintWebServer:
         if sockets:
             self.port = sockets[0].getsockname()[1]
 
-        file_app = make_file_app()
+        file_app = make_file_app(self._auth)
         if self._auth is not None:
             _add_auth_routes(file_app, self._auth)
         self._file_runner = _aio_web.AppRunner(file_app)
