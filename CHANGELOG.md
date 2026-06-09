@@ -1,87 +1,65 @@
 # Changelog
 
-All notable changes to this project will be documented here.
+All notable changes to this project are documented here, written for the people who use flint.
 
-Format: English only, grouped by tool/scope.
 See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
 ## [0.0.12] - 2026-06-08
 
-### roadmap
-- **New:** Add Issue column with GitHub issue links for all Planned/Partial features
+### Web
+- **New:** Password-protected web interface — log in with your own credentials, with session timeouts and brute-force protection
+- **New:** Browse, upload, download, rename and delete files directly from your browser
+- **New:** Full terminal access from the browser
+- **New:** Live system monitor showing device status at a glance
+- **New:** The web server can now start automatically on boot
+- **Improved:** On-screen function buttons relabeled F1/F2/F3 to match the keyboard
 
-### web
-- **New:** Implement shared runtime state for web server and enhance web server tool with autostart functionality
-- **New:** Add credential form to web_server_tool with FocusRing and AuthManager
-- **New:** Add auth middleware, /api/auth/* endpoints to FlintWebServer
-- **New:** Split index.html into app.css / app.js; add login.html
-- **New:** Add AuthManager with PBKDF2 credentials, session tokens, rate limiting
-- **New:** Add FILES tab with full file manager — navigate, download, upload, rename, delete, new folder
-- **New:** Add download, delete, rename, mkdir, upload endpoints with tests
-- **New:** Add file API module with directory listing
-- **New:** Update function button labels from KEY1/KEY2/KEY3 to F1/F2/F3 and adjust styles
-- **New:** Add /api/sysinfo endpoint and system monitor panel
-- **New:** Add browser terminal via xterm.js + PTY WebSocket
-- **New:** Add KEY1/KEY2/KEY3 function buttons to web UI
+### Roadmap
+- **New:** The feature roadmap now links each planned item to its GitHub issue, so you can follow progress
 
 ---
 
 ## [0.0.11] - 2026-06-07
 
-### System
-- **New:** Implement live MJPEG streaming and enhance camera detail view in CCTV scanner
-- **New:** Add allow_internet parameter to EvilPortalTool for network configuration
-- **New:** Enhance error handling and improve network setup in EvilPortalTool
-- **New:** Add version display to status bar and include version in status API response
+### General
+- **New:** Evil Portal can now share the device's internet connection with connected clients
+- **Improved:** CCTV scanner shows a live video stream and a richer camera detail view
+- **Improved:** Evil Portal handles network setup and errors more reliably
+- **Improved:** The current version is now shown in the status bar
 
 ---
 
 ## [0.0.9] - 2026-06-07
 
-### System
-- **New:** Enhance publish workflow by adding screenshots and icon
-- **New:** Add workflow for publishing to CardputerZero Registry and update maintainer information
+### General
+- **New:** flint can now be published to the CardputerZero Registry, with screenshots and an app icon
 
 ---
 
 ## [0.0.5] - 2026-06-07
 
-### evil_portal
-- **Fixed:** Prevent multiple portal instances and improve error handling for HTTP server
-
-### main
-- **New:** Add status icon for web auto start in context
+### General
+- **New:** A status icon now shows when the web server is set to auto-start
+- **Fixed:** Evil Portal no longer fails when started more than once
 
 ---
 
 ## [0.0.4] - 2026-06-06
 
-### desktop
-- **Fixed:** Set Terminal to true for flint application
-
-### packaging
-- **New:** Add support for armhf architecture and update dependencies
-- **New:** Update dependencies for armhf and arm64 architectures
-- **Fixed:** Update post-install script to install pip dependencies correctly
-- **Fixed:** Add python3-setuptools dependency to control files
-
-### System
-- **Docs:** Update installation instructions and add keyboard input permissions note
+### General
+- **New:** Installable packages now support armhf and arm64 devices
+- **Fixed:** The app now launches correctly in a terminal window
+- **Fixed:** Package installation now pulls in all required dependencies automatically
+- **Docs:** Added setup instructions and a note on keyboard input permissions
 
 ---
 
 ## [0.0.3] - 2026-06-06
 
-### makefile
-- **New:** add run-cgroup target with memory limit
-
-### readme
-- **Docs:** update installation instructions and APPLaunch integration details
-- **Docs:** add installation section with .deb and from-source instructions
-
-### theme
-- **New:** implement dynamic font directory resolution for asset loading
+### General
+- **New:** Fonts now load correctly regardless of where flint is installed
+- **Docs:** Added installation instructions for both the `.deb` package and building from source
 
 ---
