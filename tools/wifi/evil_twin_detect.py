@@ -78,7 +78,7 @@ class EvilTwinDetect:
 
     def _worker(self) -> None:
         try:
-            self._ctx.hal.wifi_monitor_mode(self._iface)
+            self._iface = self._ctx.hal.wifi_monitor_mode(self._iface)
             self._ctx.hal.wifi_sniff_beacons(
                 self._iface,
                 self._process_beacon,

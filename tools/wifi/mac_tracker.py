@@ -18,8 +18,6 @@ _HEADER_H = 18
 _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = 14
-_IFACE = "wlan0mon"
-
 
 @flint_tool
 class MACTracker:
@@ -48,9 +46,10 @@ class MACTracker:
 
     def _worker(self) -> None:
         try:
-            iface = _IFACE
-            self._ctx.hal.wifi_monitor_mode(iface)
-            self._ctx.hal.wifi_sniff_probes(iface, self._on_frame)
+            ifaces = self._ctx.hal.sys_net_interfaces()
+            wlan = next((i for i in ifaces if i.startswith("wlan")), "wlan0")
+            mon_iface = self._ctx.hal.wifi_monitor_mode(wlan)
+            self._ctx.hal.wifi_sniff_probes(mon_iface, self._on_frame)
         except Exception as e:
             with self._lock:
                 self._error = str(e)

@@ -396,7 +396,7 @@ class EvilTwinTool(NavigationMixin):
         with self._lock:
             self._status_msg = "Enabling monitor mode..."
 
-        hal.wifi_monitor_mode(self._deauth_iface)
+        self._deauth_iface = hal.wifi_monitor_mode(self._deauth_iface)
 
         # Start continuous deauth in background thread
         threading.Thread(

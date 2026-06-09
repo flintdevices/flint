@@ -187,10 +187,24 @@ def test_monitor_mode_uses_airmon_ng_when_available():
         return (0, "")
 
     hal = RealWifiHAL(exec_fn=exec_fn)
-    hal.monitor_mode("wlan0")
+    result = hal.monitor_mode("wlan0")
 
     cmds = [" ".join(c) for c in calls]
     assert any("airmon-ng start wlan0" in c for c in cmds)
+    assert result == "wlan0mon"
+
+
+def test_monitor_mode_airmon_returns_fallback_when_output_unparseable():
+    def exec_fn(argv: list[str]) -> tuple[int, str]:
+        if argv[:2] == ["which", "airmon-ng"]:
+            return (0, "/usr/sbin/airmon-ng\n")
+        if argv[:3] == ["airmon-ng", "start", "wlan0"]:
+            return (0, "some unexpected output\n")
+        return (0, "")
+
+    hal = RealWifiHAL(exec_fn=exec_fn)
+    result = hal.monitor_mode("wlan0")
+    assert result == "wlan0mon"
 
 
 def test_monitor_mode_falls_back_to_iw_when_airmon_missing():
@@ -203,11 +217,12 @@ def test_monitor_mode_falls_back_to_iw_when_airmon_missing():
         return (0, "")
 
     hal = RealWifiHAL(exec_fn=exec_fn)
-    hal.monitor_mode("wlan0")
+    result = hal.monitor_mode("wlan0")
 
     cmds = [" ".join(c) for c in calls]
     assert any("iw dev wlan0 set type monitor" in c for c in cmds)
     assert any("ip link set wlan0 up" in c for c in cmds)
+    assert result == "wlan0"
 
 
 def test_disable_monitor_mode_uses_airmon_ng_when_available():

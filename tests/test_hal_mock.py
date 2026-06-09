@@ -3,7 +3,6 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 import pytest
 from flint.hal.factory import get_hal
-from flint.core.errors import FlintHWLimitationError
 
 
 @pytest.fixture
@@ -23,9 +22,9 @@ def test_wifi_scan_returns_list(hal):
     assert "security" in ap
 
 
-def test_wifi_monitor_mode_raises(hal):
-    with pytest.raises(FlintHWLimitationError):
-        hal.wifi_monitor_mode("wlan0")
+def test_wifi_monitor_mode_returns_interface_name(hal):
+    result = hal.wifi_monitor_mode("wlan0")
+    assert result == "wlan0"
 
 
 def test_bt_scan_returns_list(hal):

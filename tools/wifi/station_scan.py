@@ -185,16 +185,14 @@ class StationScanTool(NavigationMixin):
                 self._running = False
                 return
 
-            ctx.hal.wifi_monitor_mode(wlan)
-            mon = wlan + "mon" if not wlan.endswith("mon") else wlan
-            self._mon_iface = mon
+            self._mon_iface = ctx.hal.wifi_monitor_mode(wlan)
 
             with self._lock:
                 self._status = "Scanning..."
 
             self._proc = subprocess.Popen(
                 [
-                    "airodump-ng", mon,
+                    "airodump-ng", self._mon_iface,
                     "--write", self._csv_prefix,
                     "--output-format", "csv",
                     "-a",

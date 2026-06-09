@@ -87,13 +87,17 @@ class RealWifiHAL:
     # monitor mode
     # ------------------------------------------------------------------
 
-    def monitor_mode(self, interface: str) -> None:
+    def monitor_mode(self, interface: str) -> str:
         if self._airmon_available():
             code, out = self._exec(["airmon-ng", "start", interface])
             if code != 0:
                 raise FlintHWUnavailableError(
                     f"airmon-ng start failed (Operation not permitted?): {out.strip()}"
                 )
+            # airmon-ng renames the interface (e.g. wlan0 → wlan0mon); parse output
+            import re
+            m = re.search(r'\bon\s+(?:\[\w+\])?(\w+mon\b)', out, re.IGNORECASE)
+            return m.group(1) if m else interface + "mon"
         else:
             code, out = self._exec(["ip", "link", "set", interface, "down"])
             if code != 0:
@@ -106,6 +110,8 @@ class RealWifiHAL:
                     f"iw set monitor failed — user needs 'netdev' group or root: {out.strip()}"
                 )
             self._exec(["ip", "link", "set", interface, "up"])
+            # iw path does not rename the interface
+            return interface
 
     def disable_monitor_mode(self, interface: str) -> None:
         if self._airmon_available():

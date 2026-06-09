@@ -130,11 +130,11 @@ def test_on_key_key1_toggles_monitoring_flag(tool, ctx):
     tool.init(ctx)
     tool._nav_push("PROBES")
     assert tool._monitoring is False
-    # Patch both monitor_mode (raises in mock) and sniff_probes so the worker
-    # thread blocks long enough for us to assert the intermediate state.
+    # Patch wifi_monitor_mode and sniff_probes so the worker thread blocks
+    # long enough for us to assert the intermediate state.
     barrier = threading.Event()
     def _noop_monitor(iface):
-        pass
+        return iface
     def _blocking_sniff(iface, cb):
         barrier.wait(timeout=2)
     with unittest.mock.patch.object(ctx.hal, "wifi_monitor_mode", _noop_monitor), \

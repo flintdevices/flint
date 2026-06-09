@@ -57,11 +57,8 @@ class MockWifiHAL:
             "ip": ip,
         }
 
-    def monitor_mode(self, interface: str) -> None:
-        from flint.core.errors import FlintHWLimitationError
-        raise FlintHWLimitationError(
-            f"Monitor mode not supported on {interface} (CYW43438 limitation)"
-        )
+    def monitor_mode(self, interface: str) -> str:
+        return interface
 
     def disable_monitor_mode(self, interface: str) -> None:
         pass

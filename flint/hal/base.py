@@ -29,8 +29,12 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
-    def wifi_monitor_mode(self, interface: str) -> None:
-        """Raises FlintHWLimitationError on hardware without monitor mode."""
+    def wifi_monitor_mode(self, interface: str) -> str:
+        """Enable monitor mode and return the resulting interface name.
+
+        The name may differ from *interface* (e.g. airmon-ng renames wlan0 → wlan0mon).
+        Raises FlintHWLimitationError on hardware without monitor mode support.
+        """
         ...
 
     @abstractmethod
