@@ -33,7 +33,7 @@ install -d -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 /var/lib/flint
 
 # /dev/fb0 is root:video, /dev/input/event* are root:input — grant access so the
 # framebuffer display and evdev keyboard work for an unprivileged launch.
-for grp in video input; do
+for grp in video input tty; do
   if getent group "$grp" >/dev/null; then
     usermod -aG "$grp" "$TARGET_USER" || true
   fi
@@ -50,13 +50,13 @@ if command -v systemctl >/dev/null 2>&1; then
 Description=Detach the Linux text console (fbcon) from the flint SPI panel
 DefaultDependencies=no
 After=local-fs.target
-Before=getty.target
+Before=getty.target APPLaunch.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c 'for v in /sys/class/vtconsole/vtcon*; do grep -q "frame buffer" "$v/name" 2>/dev/null && echo 0 > "$v/bind"; done; true'
-ExecStop=/bin/sh -c 'for v in /sys/class/vtconsole/vtcon*; do grep -q "frame buffer" "$v/name" 2>/dev/null && echo 1 > "$v/bind"; done; true'
+ExecStart=/bin/sh -c 'for v in /sys/class/vtconsole/vtcon*; do echo 0 > "$v/bind" 2>/dev/null; done; true'
+ExecStop=/bin/sh -c 'for v in /sys/class/vtconsole/vtcon*; do echo 1 > "$v/bind" 2>/dev/null; done; true'
 
 [Install]
 WantedBy=multi-user.target

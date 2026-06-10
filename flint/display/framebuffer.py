@@ -54,16 +54,21 @@ class FramebufferDisplay(Display):
     def _claim_console(self) -> None:
         # /dev/tty0 always refers to the active foreground VT; KD_GRAPHICS stops fbcon
         # from overwriting the framebuffer while flint owns it.
+        # /dev/tty0 is crw--w---- (root:tty, 0620): root can O_RDWR, tty-group members
+        # can only O_WRONLY, others cannot open it at all.  O_WRONLY suffices for ioctls.
         try:
-            fd = os.open("/dev/tty0", os.O_RDWR)
+            fd = os.open("/dev/tty0", os.O_WRONLY)
         except Exception:
+            # No tty group membership or not running from a VT — fall back to the
+            # boot-time flint-console.service vtconsole unbind.
             return
         try:
             fcntl.ioctl(fd, _KDSETMODE, _KD_GRAPHICS)
             self._tty_fd = fd
         except PermissionError:
-            # Expected when flint runs unprivileged: the boot-time
-            # flint-console.service detaches fbcon from the panel instead.
+            # No CAP_SYS_TTY_CONFIG and tty is not our controlling terminal
+            # (e.g. launched from APPLaunch service with no controlling tty).
+            # The boot-time flint-console.service vtconsole unbind handles this case.
             os.close(fd)
         except Exception as e:
             print(f"flint: could not set KD_GRAPHICS on /dev/tty0: {e}", flush=True)
