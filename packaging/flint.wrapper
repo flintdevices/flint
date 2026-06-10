@@ -1,3 +1,6 @@
 #!/usr/bin/env bash
 export FLINT_TARGET="${FLINT_TARGET:-cardputer}"
+# Keep persistent state in a fixed system path so it does not depend on the
+# invoking user's $HOME (which gets root-owned if flint is ever run via sudo).
+export FLINT_STORAGE_PATH="${FLINT_STORAGE_PATH:-/var/lib/flint/storage.db}"
 exec /opt/flint/.venv/bin/python -m flint "$@"

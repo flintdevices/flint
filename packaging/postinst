@@ -21,3 +21,20 @@ if [ -d /usr/share/APPLaunch ]; then
   mkdir -p /usr/share/APPLaunch/share/images
   cp "$INSTALL_DIR/share/images/flint.png" /usr/share/APPLaunch/share/images/flint.png
 fi
+
+# APPLaunch starts flint as the device's primary login user (not root), so flint
+# must be able to write its storage and reach the framebuffer/input devices
+# without sudo. Resolve that user (uid 1000) and provision accordingly.
+TARGET_USER="$(getent passwd 1000 | cut -d: -f1)"
+[ -n "$TARGET_USER" ] || TARGET_USER=pi
+
+# Persistent storage dir referenced by FLINT_STORAGE_PATH in the wrapper.
+install -d -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 /var/lib/flint
+
+# /dev/fb0 is root:video, /dev/input/event* are root:input — grant access so the
+# framebuffer display and evdev keyboard work for an unprivileged launch.
+for grp in video input; do
+  if getent group "$grp" >/dev/null; then
+    usermod -aG "$grp" "$TARGET_USER" || true
+  fi
+done
