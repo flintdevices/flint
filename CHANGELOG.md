@@ -6,6 +6,30 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.15] - 2026-06-10
+
+### Core
+- **Improved:** Tool errors no longer crash the entire shell—individual tool faults now display as error overlays
+- **Fixed:** Race condition where tool cleanup could leave subprocesses running
+
+### Display
+- **New:** Console claiming for framebuffer display
+
+### HAL
+- **Improved:** Wi-Fi monitor mode now works reliably across different driver types
+- **Fixed:** Wi-Fi probe sniffing no longer leaks threads when stopped
+
+### Storage
+- **New:** Persistent storage backed by SQLite
+
+### Web
+- **Fixed:** File API now requires authentication—prevents unauthorized file access from the network
+
+### Docs
+- **Docs:** Clarified authorized-use and legal context throughout documentation and tool warnings
+
+---
+
 ## [0.0.12] - 2026-06-08
 
 ### Web
