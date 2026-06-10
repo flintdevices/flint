@@ -4,7 +4,6 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 import threading
 import time
 
-import pytest
 from flint.hal.factory import get_hal
 from flint.hal.real.sys_ import RealSysHAL
 from flint.hal.mock.sys_ import MockSysHAL
@@ -25,7 +24,7 @@ class TestRealSysHALSpawn:
         lines: list[str] = []
         rc = self.hal.spawn(["echo", "hello"], lines.append, lambda: False)
         assert rc == 0
-        assert any("hello" in l for l in lines)
+        assert any("hello" in line for line in lines)
 
     def test_exit_code_propagates(self):
         rc = self.hal.spawn(["sh", "-c", "exit 42"], lambda _: None, lambda: False)
@@ -45,7 +44,7 @@ class TestRealSysHALSpawn:
             stop.is_set,
         )
         assert rc != 0  # killed
-        assert any("first" in l for l in collected)
+        assert any("first" in line for line in collected)
 
     def test_multiline_output(self):
         lines: list[str] = []
@@ -73,12 +72,12 @@ class TestMockSysHALSpawn:
         lines: list[str] = []
         rc = self.hal.spawn(["nmap", "192.168.1.0/24"], lines.append, lambda: False)
         assert rc == 0
-        assert any("Nmap" in l for l in lines)
+        assert any("Nmap" in line for line in lines)
 
     def test_fixture_airodump_returns_scripted_lines(self):
         lines: list[str] = []
         self.hal.spawn(["airodump-ng", "wlan0mon"], lines.append, lambda: False)
-        assert any("BSSID" in l for l in lines)
+        assert any("BSSID" in line for line in lines)
 
     def test_stop_flag_stops_fixture_delivery(self):
         collected: list[str] = []
@@ -96,12 +95,12 @@ class TestMockSysHALSpawn:
         lines: list[str] = []
         rc = self.hal.spawn(["echo", "mock_test"], lines.append, lambda: False)
         assert rc == 0
-        assert any("mock_test" in l for l in lines)
+        assert any("mock_test" in line for line in lines)
 
     def test_ping_fixture(self):
         lines: list[str] = []
         self.hal.spawn(["ping", "8.8.8.8"], lines.append, lambda: False)
-        assert any("PING" in l for l in lines)
+        assert any("PING" in line for line in lines)
 
 
 # ---------------------------------------------------------------------------
@@ -112,7 +111,7 @@ def test_composite_hal_delegates_sys_spawn():
     hal = get_hal()
     lines: list[str] = []
     hal.sys_spawn(["nmap", "target"], lines.append, lambda: False)
-    assert any("Nmap" in l for l in lines)
+    assert any("Nmap" in line for line in lines)
 
 
 # ---------------------------------------------------------------------------
@@ -124,7 +123,6 @@ def test_shell_tool_run_uses_hal_spawn():
     from flint.shell.shell_tool import ShellTool
     from flint.core.tool import flint_tool
     from flint.core.context import FlintContext
-    from PIL import Image
 
     ECHO_YAML = Path(__file__).parent / "fixtures" / "echo_tool.yaml"
 
