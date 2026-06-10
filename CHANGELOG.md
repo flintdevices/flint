@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.23] - 2026-06-10
+
+### Display
+- **Fixed:** Screen flickering when running on CardputerZero — flint now renders as a native Wayland surface, eliminating competition with the system compositor that caused frames to strobe
+
+---
+
 ## [0.0.21] - 2026-06-10
 
 ### General
