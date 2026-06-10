@@ -57,3 +57,14 @@ def test_creates_parent_directory_if_missing(tmp_path):
     hal = RealStorageHAL(db_path=db)
     hal.set(None, "web_server", "k", "v")
     assert Path(db).exists()
+
+
+def test_flint_storage_path_env_var_overrides_default(tmp_path, monkeypatch):
+    from flint.hal.real.storage import RealStorageHAL
+
+    db = str(tmp_path / "env_storage.db")
+    monkeypatch.setenv("FLINT_STORAGE_PATH", db)
+    hal = RealStorageHAL()
+    hal.set(None, "tool", "k", "v")
+    assert hal.get(None, "tool", "k") == "v"
+    assert Path(db).exists()

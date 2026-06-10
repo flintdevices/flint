@@ -14,8 +14,6 @@ python3 -m pip install --quiet --prefix="$VENV" \
     websockets bleak scapy pyyaml quickjs \
     "$INSTALL_DIR"
 
-mkdir -p /opt/flint/data
-chmod 700 /opt/flint/data
 
 if [ -d /usr/share/APPLaunch ]; then
   mkdir -p "$APPLAUNCH_DIR"

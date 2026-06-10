@@ -1,10 +1,14 @@
+import os
 import sqlite3
 import threading
 from pathlib import Path
 
 
 class RealStorageHAL:
-    def __init__(self, db_path: str = "/opt/flint/data/storage.db"):
+    def __init__(self, db_path: str | None = None):
+        if db_path is None:
+            env = os.environ.get("FLINT_STORAGE_PATH")
+            db_path = env if env else str(Path.home() / ".local" / "share" / "flint" / "storage.db")
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._lock = threading.Lock()
