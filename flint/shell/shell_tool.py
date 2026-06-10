@@ -110,7 +110,6 @@ class ShellTool:
         if self._worker and self._worker.is_alive():
             self._worker.join(timeout=2.0)
         self._worker = None
-        self._killed = False
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         if self._active == "PARAMS":
