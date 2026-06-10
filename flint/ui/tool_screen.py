@@ -57,6 +57,12 @@ class ToolScreen:
             self._error = exc
             _render_error(draw, img, self._tool.name, exc)
 
+    def is_text_editing(self) -> bool:
+        fn = getattr(self._tool, "is_text_editing", None)
+        if callable(fn):
+            return bool(fn(self._ctx))
+        return False
+
     def on_key(self, key: str) -> str | None:
         on_key = getattr(self._tool, "on_key", None)
         if callable(on_key):

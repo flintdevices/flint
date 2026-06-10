@@ -146,6 +146,9 @@ class Nrf24MousejackTool:
             draw.text((_PAD_X, top + 16), "Text:", font=font_xs, fill=TEXT_SECONDARY)
             draw.text((_PAD_X, top + 28), display[:40], font=font_sm, fill=TEXT_PRIMARY)
 
+    def is_text_editing(self, ctx) -> bool:
+        return self._editor is not None
+
     def on_key(self, ctx, key: str) -> str | None:
         if self._state == _STATE_SCANNING:
             if key == "BACK":

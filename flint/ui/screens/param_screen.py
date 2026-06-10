@@ -48,6 +48,9 @@ class ParamScreen:
     def at_run_button(self) -> bool:
         return self._index == len(self._params)
 
+    def is_text_editing(self) -> bool:
+        return self._editor is not None
+
     def on_key(self, key: str) -> str | None:
         """Returns 'RUN' when user confirms run, else None."""
         if self._editor is not None:

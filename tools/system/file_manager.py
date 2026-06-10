@@ -88,6 +88,13 @@ class FileManagerTool:
         self._browser = None
         self._state = _State.BROWSE
 
+    def is_text_editing(self, ctx) -> bool:
+        return (
+            self._rename_editor is not None
+            or self._mkdir_editor is not None
+            or self._line_editor is not None
+        )
+
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if self._modal and self._modal.active:
             self._modal.on_key(key)

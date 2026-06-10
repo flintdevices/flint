@@ -190,6 +190,9 @@ class WebServerTool:
 
         render_key_hints(draw, img, [("▲▼", "Focus"), ("OK", "Select"), ("BACK", "Exit")])
 
+    def is_text_editing(self, ctx) -> bool:
+        return self._inp_user.is_editing() or self._inp_pass.is_editing()
+
     def on_key(self, ctx, key: str) -> str | None:
         if key == "BACK":
             return "BACK"

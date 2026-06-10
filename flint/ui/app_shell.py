@@ -21,6 +21,11 @@ class AppShell:
         ctx.theme = theme
         self._status_bar = StatusBar()
 
+    def is_text_editing(self) -> bool:
+        top = self._stack.top()
+        fn = getattr(top, "is_text_editing", None)
+        return callable(fn) and bool(fn())
+
     def on_key(self, key: str) -> str | None:
         top = self._stack.top()
         if top is not None:

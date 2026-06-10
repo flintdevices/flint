@@ -2,7 +2,7 @@ import signal
 import threading
 import time
 
-from flint.config import FLINT_TARGET, TARGET_EMULATOR, TARGET_FLIPPERONE, WEB_AUTO, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT
+from flint.config import FLINT_TARGET, TARGET_CARDPUTER, TARGET_EMULATOR, TARGET_FLIPPERONE, WEB_AUTO, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.context import FlintContext
 from flint.core.dependency import collect_deps
 from flint.core.registry import Registry
@@ -95,6 +95,15 @@ def main():
             return
 
         shell    = Shell(ctx, registry)
+
+        if FLINT_TARGET == TARGET_CARDPUTER:
+            from flint.input.evdev_input import EvdevInput
+            from flint.input.cardputer_nav_filter import CardputerNavFilter
+            inputs = [
+                CardputerNavFilter(inp, shell._app_shell.is_text_editing)
+                if isinstance(inp, EvdevInput) else inp
+                for inp in inputs
+            ]
 
         from flint.web.runtime import RUNTIME
         RUNTIME.bind_status_icons(ctx.status_icons)  # globe icon reflects server state

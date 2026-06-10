@@ -111,6 +111,11 @@ class ShellTool:
             self._worker.join(timeout=2.0)
         self._worker = None
 
+    def is_text_editing(self, ctx) -> bool:
+        if self._active == "PARAMS" and self._param_screen is not None:
+            return self._param_screen.is_text_editing()
+        return False
+
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         if self._active == "PARAMS":
             if self._param_screen is None:

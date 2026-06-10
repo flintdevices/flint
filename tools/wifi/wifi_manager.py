@@ -181,6 +181,9 @@ class WifiManagerTool(NavigationMixin):
     # Input
     # ------------------------------------------------------------------
 
+    def is_text_editing(self, ctx) -> bool:
+        return self._editor is not None
+
     def on_key(self, ctx, key: str) -> str | None:
         if self._modal and self._modal.active:
             self._modal.on_key(key)
