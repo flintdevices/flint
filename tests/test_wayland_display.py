@@ -2,8 +2,6 @@ import os
 import sys
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 
