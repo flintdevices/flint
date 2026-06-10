@@ -4,3 +4,10 @@ rm -rf /opt/flint/.venv
 rm -f /usr/local/bin/flint
 rm -f /usr/share/APPLaunch/applications/flint.desktop
 rm -f /usr/share/APPLaunch/share/images/flint.png
+
+# Tear down the console-detach service and rebind fbcon (restore text console).
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl disable --now flint-console.service || true   # ExecStop rebinds fbcon
+  rm -f /etc/systemd/system/flint-console.service
+  systemctl daemon-reload || true
+fi

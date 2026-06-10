@@ -38,3 +38,29 @@ for grp in video input; do
     usermod -aG "$grp" "$TARGET_USER" || true
   fi
 done
+
+# Dedicate the SPI panel to flint (stop the flint/console flicker).
+# The Linux text console (fbcon) renders to the same framebuffer flint draws to,
+# so getty and kernel messages fight flint's frames. flint runs unprivileged and
+# cannot detach the console itself, so a boot-time oneshot unbinds fbcon from the
+# framebuffer. Serial/SSH consoles are unaffected.
+if command -v systemctl >/dev/null 2>&1; then
+  cat > /etc/systemd/system/flint-console.service <<'EOF'
+[Unit]
+Description=Detach the Linux text console (fbcon) from the flint SPI panel
+DefaultDependencies=no
+After=local-fs.target
+Before=getty.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'for v in /sys/class/vtconsole/vtcon*; do grep -q "frame buffer" "$v/name" 2>/dev/null && echo 0 > "$v/bind"; done; true'
+ExecStop=/bin/sh -c 'for v in /sys/class/vtconsole/vtcon*; do grep -q "frame buffer" "$v/name" 2>/dev/null && echo 1 > "$v/bind"; done; true'
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload || true
+  systemctl enable --now flint-console.service || true
+fi

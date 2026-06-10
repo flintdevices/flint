@@ -61,6 +61,10 @@ class FramebufferDisplay(Display):
         try:
             fcntl.ioctl(fd, _KDSETMODE, _KD_GRAPHICS)
             self._tty_fd = fd
+        except PermissionError:
+            # Expected when flint runs unprivileged: the boot-time
+            # flint-console.service detaches fbcon from the panel instead.
+            os.close(fd)
         except Exception as e:
             print(f"flint: could not set KD_GRAPHICS on /dev/tty0: {e}", flush=True)
             os.close(fd)
