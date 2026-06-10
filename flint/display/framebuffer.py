@@ -1,3 +1,4 @@
+import fcntl
 import os
 import mmap
 import numpy as np
@@ -6,6 +7,11 @@ from flint.display.base import Display
 from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 
 FB_SIZE = DISPLAY_WIDTH * DISPLAY_HEIGHT * 2  # RGB565 = 2 bytes/pixel
+
+# Linux VT ioctl: put the active console into graphics mode so fbcon stops writing to fb
+_KDSETMODE = 0x4B3A
+_KD_TEXT = 0x00
+_KD_GRAPHICS = 0x01
 
 
 def _auto_detect_fb() -> str:
@@ -42,6 +48,22 @@ class FramebufferDisplay(Display):
         self._mmap = mmap.mmap(
             self._fd, FB_SIZE, mmap.MAP_SHARED, mmap.PROT_WRITE | mmap.PROT_READ
         )
+        self._tty_fd = None
+        self._claim_console()
+
+    def _claim_console(self) -> None:
+        # /dev/tty0 always refers to the active foreground VT; KD_GRAPHICS stops fbcon
+        # from overwriting the framebuffer while flint owns it.
+        try:
+            fd = os.open("/dev/tty0", os.O_RDWR)
+        except Exception:
+            return
+        try:
+            fcntl.ioctl(fd, _KDSETMODE, _KD_GRAPHICS)
+            self._tty_fd = fd
+        except Exception as e:
+            print(f"flint: could not set KD_GRAPHICS on /dev/tty0: {e}", flush=True)
+            os.close(fd)
 
     def show(self, img: Image.Image) -> None:
         data = _rgb888_to_rgb565(img)
@@ -49,5 +71,12 @@ class FramebufferDisplay(Display):
         self._mmap.write(data)
 
     def close(self) -> None:
+        if self._tty_fd is not None:
+            try:
+                fcntl.ioctl(self._tty_fd, _KDSETMODE, _KD_TEXT)
+            except Exception:
+                pass
+            os.close(self._tty_fd)
+            self._tty_fd = None
         self._mmap.close()
         os.close(self._fd)

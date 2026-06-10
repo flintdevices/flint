@@ -1,5 +1,4 @@
 import signal
-import sys
 import threading
 import time
 
@@ -91,39 +90,38 @@ def main():
     display = _build_display()
     inputs  = _build_inputs(remote_input)
 
-    if not _run_bootstrap(display, inputs, registry):
-        display.close()
-        sys.exit(0)
-
-    shell    = Shell(ctx, registry)
-
-    from flint.web.runtime import RUNTIME
-    RUNTIME.bind_status_icons(ctx.status_icons)  # globe icon reflects server state
-
-    web_auto = WEB_AUTO
-    if not web_auto:
-        # Persisted on-device toggle (set from the Web Server tool screen).
-        try:
-            web_auto = ctx.hal.storage_get(None, "web_server", "autostart") == "1"
-        except Exception:
-            web_auto = False
-    if web_auto:
-        from flint.web.autostart import start as web_start
-        web_start(registry, screen_cast, remote_input, hal=ctx.hal)
-
-    shutdown = threading.Event()
-
-    def _sigint(sig, frame):
-        shell.exit()
-        shutdown.set()
-
-    signal.signal(signal.SIGINT, _sigint)
-    signal.signal(signal.SIGTERM, _sigint)
-
-    TARGET_FPS = 30
-    frame_time = 1.0 / TARGET_FPS
-
     try:
+        if not _run_bootstrap(display, inputs, registry):
+            return
+
+        shell    = Shell(ctx, registry)
+
+        from flint.web.runtime import RUNTIME
+        RUNTIME.bind_status_icons(ctx.status_icons)  # globe icon reflects server state
+
+        web_auto = WEB_AUTO
+        if not web_auto:
+            # Persisted on-device toggle (set from the Web Server tool screen).
+            try:
+                web_auto = ctx.hal.storage_get(None, "web_server", "autostart") == "1"
+            except Exception:
+                web_auto = False
+        if web_auto:
+            from flint.web.autostart import start as web_start
+            web_start(registry, screen_cast, remote_input, hal=ctx.hal)
+
+        shutdown = threading.Event()
+
+        def _sigint(sig, frame):
+            shell.exit()
+            shutdown.set()
+
+        signal.signal(signal.SIGINT, _sigint)
+        signal.signal(signal.SIGTERM, _sigint)
+
+        TARGET_FPS = 30
+        frame_time = 1.0 / TARGET_FPS
+
         while not shutdown.is_set() and shell._running:
             t0 = time.monotonic()
 
@@ -148,6 +146,8 @@ def main():
             sleep   = frame_time - elapsed
             if sleep > 0:
                 time.sleep(sleep)
+    except KeyboardInterrupt:
+        pass
     finally:
         display.close()
 
