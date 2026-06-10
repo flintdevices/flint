@@ -1,4 +1,3 @@
-import subprocess
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -56,7 +55,6 @@ class HandshakeCapture(NavigationMixin):
         self._status = ""
         self._eapol_count = 0
         self._cap_file: str | None = None
-        self._airodump_proc: subprocess.Popen | None = None  # type: ignore[type-arg]
         self._stop_event = threading.Event()
 
     def init(self, ctx: Any) -> None:
@@ -72,12 +70,6 @@ class HandshakeCapture(NavigationMixin):
     def deinit(self, ctx: Any) -> None:
         self._running = False
         self._stop_event.set()
-        if self._airodump_proc is not None:
-            try:
-                self._airodump_proc.terminate()
-            except Exception:
-                pass
-            self._airodump_proc = None
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
@@ -229,27 +221,12 @@ class HandshakeCapture(NavigationMixin):
                     target=self._deauth_worker, args=(bssid,), daemon=True
                 ).start()
 
-            try:
-                self._airodump_proc = subprocess.Popen(  # type: ignore[assignment]
-                    argv,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                )
-                # Count EAPOL lines in airodump output as a handshake proxy
-                assert self._airodump_proc is not None
-                assert self._airodump_proc.stdout is not None
-                for raw_line in self._airodump_proc.stdout:
-                    if self._stop_event.is_set():
-                        break
-                    line = raw_line.decode("utf-8", errors="replace")
-                    if "EAPOL" in line or "WPA handshake" in line:
-                        self._eapol_count += 1
-                        self._status = f"Handshake! ({self._eapol_count})"
-                if self._airodump_proc:
-                    self._airodump_proc.wait(timeout=3)
-            except FileNotFoundError:
-                # Binary not installed — fall through HAL (mock will sleep)
-                self._ctx.hal.sys_exec(argv)
+            def _on_capture_line(line: str) -> None:
+                if "EAPOL" in line or "WPA handshake" in line:
+                    self._eapol_count += 1
+                    self._status = f"Handshake! ({self._eapol_count})"
+
+            self._ctx.hal.sys_spawn(argv, _on_capture_line, self._stop_event.is_set)
 
             prefix = str(v.get("write_prefix", "")).strip()
             if prefix:

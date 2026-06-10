@@ -1,5 +1,4 @@
 import re
-import signal
 import threading
 from pathlib import Path
 from typing import Any
@@ -77,7 +76,6 @@ class WpaCrack:
         # cracking live state (written by worker thread, read by render)
         self._lock = threading.Lock()
         self._running = False
-        self._crack_proc: Any = None
         self._keys_tested = 0
         self._speed = ""
         self._elapsed = 0
@@ -102,7 +100,6 @@ class WpaCrack:
         self._error = None
         self._found_key = ""
         self._status = "Scanning..."
-        self._crack_proc = None
         self._targets = self._scan_targets()
         self._wordlists = self._find_wordlists()
         self._file_table = self._build_file_table()
@@ -110,7 +107,6 @@ class WpaCrack:
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
-        self._kill_proc()
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
@@ -344,8 +340,7 @@ class WpaCrack:
 
     def _on_key_cracking(self, ctx: Any, key: str) -> None:
         if key in ("KEY1", "TAB", "BACK"):
-            self._running = False
-            self._kill_proc()
+            self._running = False  # stop_flag triggers sys_spawn to kill the proc
             with self._lock:
                 self._status = "Stopped"
             self._phase = "results"
@@ -374,7 +369,6 @@ class WpaCrack:
         threading.Thread(target=self._crack_worker, daemon=True).start()
 
     def _crack_worker(self) -> None:
-        import subprocess
         import time
 
         if not self._target_path or not self._wordlist_path:
@@ -388,33 +382,17 @@ class WpaCrack:
         start = time.monotonic()
 
         try:
-            proc = subprocess.Popen(
-                argv,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-            )
-            self._crack_proc = proc
-
-            while self._running:
-                assert proc.stdout is not None
-                line = proc.stdout.readline()
-                if not line and proc.poll() is not None:
-                    break
-                if not line:
-                    continue
+            def _on_line(line: str) -> None:
                 line = line.rstrip()
                 with self._lock:
                     self._elapsed = int(time.monotonic() - start)
-
                 key = self._parse_key_found(line)
                 if key:
                     with self._lock:
                         self._found_key = key
                         self._status = "KEY FOUND!"
-                    break
-
+                    self._running = False
+                    return
                 keys, speed = self._parse_progress(line)
                 if keys:
                     with self._lock:
@@ -422,12 +400,11 @@ class WpaCrack:
                         self._speed = speed
                         self._status = "Cracking..."
 
-            proc.wait(timeout=5)
+            self._ctx.hal.sys_spawn(argv, _on_line, lambda: not self._running)
         except Exception as exc:
             with self._lock:
                 self._error = str(exc)[:40]
         finally:
-            self._crack_proc = None
             self._running = False
             with self._lock:
                 self._elapsed = int(time.monotonic() - start)
@@ -435,20 +412,6 @@ class WpaCrack:
                     self._phase = "results"
                     if not self._found_key and not self._error:
                         self._status = "Not found"
-
-    def _kill_proc(self) -> None:
-        proc = self._crack_proc
-        if proc is None:
-            return
-        try:
-            proc.send_signal(signal.SIGTERM)
-            proc.wait(timeout=3)
-        except Exception:
-            try:
-                proc.kill()
-            except Exception:
-                pass
-        self._crack_proc = None
 
     # ------------------------------------------------------------------
     # Rendering helpers

@@ -1,5 +1,4 @@
 from __future__ import annotations
-import subprocess
 import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -43,8 +42,9 @@ class ShellTool:
         self._output_screens: list = []
         self._screen_idx: int = 0
         self._active: str = "PARAMS"
-        self._proc: subprocess.Popen | None = None
         self._worker: threading.Thread | None = None
+        self._ctx: "FlintContext | None" = None
+        self._killed: bool = False
         # Eagerly load name/category/dependencies so registry validation works before init()
         if self.tool_yaml and not self.name:
             try:
@@ -70,6 +70,7 @@ class ShellTool:
         return _yaml_cache[key]
 
     def init(self, ctx: "FlintContext") -> None:
+        self._ctx = ctx
         data = self._load_yaml()
         self.name = data["name"]
         self.category = data["category"]
@@ -105,12 +106,11 @@ class ShellTool:
         self._active = "PARAMS"
 
     def deinit(self, ctx: "FlintContext") -> None:
-        if self._proc and self._proc.poll() is None:
-            self._proc.kill()
+        self._killed = True
         if self._worker and self._worker.is_alive():
             self._worker.join(timeout=2.0)
-        self._proc = None
         self._worker = None
+        self._killed = False
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         if self._active == "PARAMS":
@@ -144,30 +144,28 @@ class ShellTool:
 
     def _start_run(self) -> None:
         assert self._param_screen is not None
+        assert self._ctx is not None
         argv = self._param_screen.build_argv()
         self._output_screens = [OutputScreen(self.name, display_parser=self.display_parser)]
         self._screen_idx = 0
         self._active = "OUTPUT"
+        self._killed = False
 
         def _run() -> None:
+            screens = self._output_screens
+
+            def on_line(line: str) -> None:
+                for screen in screens:
+                    if hasattr(screen, "push_line"):
+                        screen.push_line(line)
+
             try:
-                self._proc = subprocess.Popen(
-                    argv,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                )
-                assert self._proc.stdout is not None
-                for line in iter(self._proc.stdout.readline, ""):
-                    for screen in self._output_screens:
-                        if hasattr(screen, "push_line"):
-                            screen.push_line(line)
-                self._proc.wait()
-                for screen in self._output_screens:
+                rc = self._ctx.hal.sys_spawn(argv, on_line, lambda: self._killed)  # type: ignore[union-attr]
+                for screen in screens:
                     if hasattr(screen, "finish"):
-                        screen.finish(self._proc.returncode)
+                        screen.finish(rc)
             except Exception as e:
-                for screen in self._output_screens:
+                for screen in screens:
                     if hasattr(screen, "push_line"):
                         screen.push_line(f"error: {e}")
                     if hasattr(screen, "finish"):
@@ -177,7 +175,6 @@ class ShellTool:
         self._worker.start()
 
     def _kill_proc(self) -> None:
-        if self._proc and self._proc.poll() is None:
-            self._proc.kill()
+        self._killed = True
         if self._worker and self._worker.is_alive():
             self._worker.join(timeout=1.0)

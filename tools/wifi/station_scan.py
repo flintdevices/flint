@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import subprocess
 import threading
 import time
 from typing import TYPE_CHECKING
@@ -152,7 +151,7 @@ class StationScanTool(NavigationMixin):
         self._sort_mode = "packets"
         self._detail_scroll = 0
         self._lock = threading.Lock()
-        self._proc: subprocess.Popen | None = None
+        self._spawn_thread: threading.Thread | None = None
         self._csv_prefix = "/tmp/flint_stascan"
         self._mon_iface: str | None = None
         self._table: ScrollableTable | None = None
@@ -192,16 +191,19 @@ class StationScanTool(NavigationMixin):
             with self._lock:
                 self._status = "Scanning..."
 
-            self._proc = subprocess.Popen(
-                [
-                    "airodump-ng", mon,
-                    "--write", self._csv_prefix,
-                    "--output-format", "csv",
-                    "-a",
-                ],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+            argv = [
+                "airodump-ng", mon,
+                "--write", self._csv_prefix,
+                "--output-format", "csv",
+                "-a",
+            ]
+            # airodump-ng writes to CSV files; discard stdout output via on_line=noop.
+            self._spawn_thread = threading.Thread(
+                target=ctx.hal.sys_spawn,
+                args=(argv, lambda _: None, lambda: not self._running),
+                daemon=True,
             )
+            self._spawn_thread.start()
 
             while self._running:
                 csv_files = sorted(glob.glob(self._csv_prefix + "*.csv"))
@@ -220,13 +222,9 @@ class StationScanTool(NavigationMixin):
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._running = False
-        if self._proc is not None:
-            try:
-                self._proc.terminate()
-                self._proc.wait(timeout=5)
-            except Exception:
-                pass
-            self._proc = None
+        if self._spawn_thread and self._spawn_thread.is_alive():
+            self._spawn_thread.join(timeout=5.0)
+        self._spawn_thread = None
         if self._mon_iface:
             try:
                 ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
