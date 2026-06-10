@@ -17,6 +17,7 @@ def build_context(screen_cast=None, remote_input=None) -> FlintContext:
 
 
 def _build_display():
+    import os
     if HEADLESS:
         from flint.display.null_display import NullDisplay
         return NullDisplay()
@@ -25,6 +26,9 @@ def _build_display():
     if FLINT_TARGET == TARGET_EMULATOR:
         from flint.display.pygame_display import PygameDisplay
         return PygameDisplay()
+    if os.environ.get("WAYLAND_DISPLAY"):
+        from flint.display.wayland_sdl_display import WaylandSDLDisplay
+        return WaylandSDLDisplay()
     from flint.display.framebuffer import FramebufferDisplay
     return FramebufferDisplay()
 
