@@ -66,14 +66,9 @@ jobs:
           git commit -m "publish: flint ${VERSION}"
           git push --force origin "flint-${VERSION}"
 
-      - name: Open pull request
+      - name: Print pull request URL
         run: |
           VERSION=${{ steps.version.outputs.value }}
-          gh pr create \
-            --repo CardputerZero/packages \
-            --head "flintdevices:flint-${VERSION}" \
-            --base main \
-            --title "publish: flint ${VERSION}" \
-            --body "$(printf 'flint v%s\n\nOffensive security firmware for the M5Stack CardputerZero.\n\nWebsite: https://flintdevices.dev' "${VERSION}")"
-        env:
-          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
+          BODY=$(python3 -c "import urllib.parse; print(urllib.parse.quote('flint v${VERSION}\n\nOffensive security firmware for the M5Stack CardputerZero.\n\nWebsite: https://flintdevices.dev'))")
+          echo "✅ Branch pushed. Open the PR here:"
+          echo "https://github.com/CardputerZero/packages/compare/main...flintdevices:cardputer-zero-packages:flint-${VERSION}?quick_pull=1&title=publish%3A+flint+${VERSION}&body=${BODY}"
