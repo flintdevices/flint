@@ -50,9 +50,9 @@ def build_real_subhals(profile) -> dict:
     from flint.hal.real.rf      import RealRfHAL
     from flint.hal.real.nfc     import RealNfcHAL
     from flint.hal.real.lora    import RealLoraHAL
+    from flint.hal.real.storage import RealStorageHAL
     from flint.hal.mock.bt      import MockBtHAL
     from flint.hal.mock.ir      import MockIrHAL
-    from flint.hal.mock.storage import MockStorageHAL
     from flint.hal.mock.nrf24   import MockNrf24HAL
 
     from flint.core.hw_config import HwConfigStore
@@ -88,7 +88,7 @@ def build_real_subhals(profile) -> dict:
         wifi    = RealWifiHAL(exec_fn=sys_hal.exec),
         bt      = MockBtHAL(),       # PENDING: no real BT implementation
         ir      = ir_hal,
-        storage = MockStorageHAL(),  # PENDING: no real storage implementation
+        storage = RealStorageHAL(),
         sys     = sys_hal,
         hid     = RealHidHAL(),
         rf      = rf_hal,
