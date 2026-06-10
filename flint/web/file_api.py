@@ -240,6 +240,9 @@ def _extract_token(request: web.Request) -> Optional[str]:
         part = part.strip()
         if part.startswith("session="):
             return part[8:]
+    qs_token = request.rel_url.query.get("token", "")
+    if qs_token:
+        return qs_token
     return None
 
 

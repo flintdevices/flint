@@ -358,6 +358,20 @@ setInterval(fetchSysinfo, 4000);
 let fileApiBase = '';
 let fileCwd = '';
 
+function fileApiFetch(path, opts) {
+  opts = opts || {};
+  opts.headers = opts.headers || {};
+  const token = getToken();
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  return fetch(fileApiBase + path, opts).then(r => {
+    if (r.status === 401 || r.status === 403) {
+      localStorage.removeItem('flint_session');
+      location.href = '/login.html';
+    }
+    return r;
+  });
+}
+
 function filesShowError(msg) {
   const banner = document.getElementById('files-error-banner');
   banner.textContent = msg;
@@ -379,7 +393,7 @@ function filesFormatDate(ts) {
 }
 
 function filesLoad(path) {
-  fetch(`${fileApiBase}/api/files?path=${encodeURIComponent(path)}`)
+  fileApiFetch(`/api/files?path=${encodeURIComponent(path)}`)
     .then(r => r.json())
     .then(data => {
       if (data.error) { filesShowError(data.error); return; }
@@ -445,7 +459,10 @@ function filesRender(entries) {
         dlBtn.textContent = '↓';
         const fullPath = fileCwd.replace(/\/+$/, '') + '/' + entry.name;
         dlBtn.onclick = () => {
-          window.location = `${fileApiBase}/api/files/download?path=${encodeURIComponent(fullPath)}`;
+          const dlToken = getToken();
+          const dlUrl = `${fileApiBase}/api/files/download?path=${encodeURIComponent(fullPath)}` +
+            (dlToken ? '&token=' + encodeURIComponent(dlToken) : '');
+          window.location = dlUrl;
         };
         tdAct.appendChild(dlBtn);
       }
@@ -471,7 +488,7 @@ function filesNavigateUp() {
 
 function filesDelete(path, name) {
   if (!confirm('Delete "' + name + '"? This cannot be undone.')) return;
-  fetch(`${fileApiBase}/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' })
+  fileApiFetch(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' })
     .then(r => r.json())
     .then(data => {
       if (data.error) { filesShowError(data.error); return; }
@@ -495,7 +512,7 @@ function filesStartRename(span, oldName) {
       return;
     }
     const fromPath = fileCwd.replace(/\/+$/, '') + '/' + oldName;
-    fetch(`${fileApiBase}/api/files/rename`, {
+    fileApiFetch(`/api/files/rename`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: fromPath, to: newName }),
@@ -534,7 +551,7 @@ document.getElementById('files-mkdir-cancel').addEventListener('click', () => {
 document.getElementById('files-mkdir-confirm').addEventListener('click', () => {
   const name = document.getElementById('files-mkdir-input').value.trim();
   if (!name) return;
-  fetch(`${fileApiBase}/api/files/mkdir`, {
+  fileApiFetch(`/api/files/mkdir`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path: fileCwd, name }),
@@ -571,6 +588,8 @@ document.getElementById('files-upload-input').addEventListener('change', async f
     await new Promise((resolve) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${fileApiBase}/api/files/upload?path=${encodeURIComponent(fileCwd)}`);
+      const _tok = getToken();
+      if (_tok) xhr.setRequestHeader('Authorization', 'Bearer ' + _tok);
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) bar.style.width = Math.round(e.loaded / e.total * 100) + '%';
       };
