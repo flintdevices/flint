@@ -1,11 +1,9 @@
 name: Publish to CardputerZero Registry
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version to publish (e.g. 0.0.8)'
-        required: true
+  push:
+    tags:
+      - 'v*'
 
 jobs:
   publish:
@@ -14,14 +12,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Extract version from tag
+        id: version
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
       - name: Install git-lfs and dpkg
         run: sudo apt-get install -y git-lfs dpkg
 
       - name: Download arm64 .deb from GitHub Release
         run: |
-          gh release download v${{ inputs.version }} \
+          gh release download ${{ github.ref_name }} \
             --repo ${{ github.repository }} \
-            --pattern "flint_${{ inputs.version }}_arm64.deb" \
+            --pattern "flint_${{ steps.version.outputs.value }}_arm64.deb" \
             --dir dist/
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -39,12 +41,13 @@ jobs:
 
       - name: Create branch and add package
         run: |
+          VERSION=${{ steps.version.outputs.value }}
           cd registry
-          git checkout -b "flint-${{ inputs.version }}"
+          git checkout -b "flint-${VERSION}"
 
           mkdir -p pool/main/flint/screenshots
 
-          cp ../dist/flint_${{ inputs.version }}_arm64.deb pool/main/flint/
+          cp ../dist/flint_${VERSION}_arm64.deb pool/main/flint/
           cp ../share/images/flint.png pool/main/flint/
           cp ../docs/screenshots/1x/*.png pool/main/flint/screenshots/
 
@@ -53,12 +56,13 @@ jobs:
           fi
 
           git add pool/main/flint/
-          git commit -m "publish: flint ${{ inputs.version }}"
-          git push --force origin "flint-${{ inputs.version }}"
+          git commit -m "publish: flint ${VERSION}"
+          git push --force origin "flint-${VERSION}"
 
       - name: Print pull request URL
         run: |
-          TITLE="publish%3A+flint+${{ inputs.version }}"
-          BODY="Release+of+flint+v${{ inputs.version }}"
+          VERSION=${{ steps.version.outputs.value }}
+          TITLE="publish%3A+flint+${VERSION}"
+          BODY="## flint+v${VERSION}%0A%0AOffensive+security+firmware+for+the+M5Stack+CardputerZero.%0A%0A**Website:**+https%3A%2F%2Fflintdevices.dev"
           echo "✅ Branch pushed. Open the PR here:"
-          echo "https://github.com/CardputerZero/packages/compare/main...flintdevices:cardputer-zero-packages:flint-${{ inputs.version }}?quick_pull=1&title=${TITLE}&body=${BODY}"
+          echo "https://github.com/CardputerZero/packages/compare/main...flintdevices:cardputer-zero-packages:flint-${VERSION}?quick_pull=1&title=${TITLE}&body=${BODY}"
