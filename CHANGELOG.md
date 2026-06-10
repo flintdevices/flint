@@ -6,6 +6,17 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.21] - 2026-06-10
+
+### General
+- **Fixed:** Display flickering on SPI panel
+- **New:** Customizable keyboard navigation remapping for Cardputer devices
+- **New:** Reaver tool for WPA/WPA2 password security testing
+- **Improved:** Installation script now properly configures persistent storage and user permissions
+- **Improved:** Database path configuration via environment variable for flexible deployments
+
+---
+
 ## [0.0.15] - 2026-06-10
 
 ### Core
