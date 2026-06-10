@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import subprocess
+import threading
 import time
+from typing import Callable
 
 
 _prev_cpu: tuple[int, int] | None = None
@@ -17,6 +19,49 @@ class RealSysHAL:
             return (result.returncode, result.stdout + result.stderr)
         except Exception as e:
             return (-1, str(e))
+
+    def spawn(
+        self,
+        argv: list[str],
+        on_line: Callable[[str], None],
+        stop_flag: Callable[[], bool],
+    ) -> int:
+        if not argv:
+            return -1
+        try:
+            proc = subprocess.Popen(
+                argv,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+        except Exception:
+            return -1
+
+        done = threading.Event()
+
+        def _monitor() -> None:
+            while not done.wait(0.05):
+                if stop_flag() and proc.poll() is None:
+                    proc.kill()
+                    return
+
+        monitor = threading.Thread(target=_monitor, daemon=True)
+        monitor.start()
+        try:
+            assert proc.stdout is not None
+            for line in iter(proc.stdout.readline, ""):
+                on_line(line)
+            proc.wait()
+            return proc.returncode
+        except Exception:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait()
+            return -1
+        finally:
+            done.set()
+            monitor.join(timeout=0.2)
 
     def _read_meminfo(self) -> dict[str, int]:
         info: dict[str, int] = {}

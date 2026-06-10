@@ -61,7 +61,7 @@ run-real:
 	FLINT_TARGET=cardputer $(PYTHON) -m flint
 
 test:
-	FLINT_MOCK_HAL=1 $(PYTEST) tests/ -v
+	FLINT_MOCK_HAL=1 PYTHONPATH=$(CURDIR) $(PYTEST) tests/ -v
 
 lint:
 	$(RUFF) check . && $(MYPY) flint/ tools/

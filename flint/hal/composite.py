@@ -62,6 +62,7 @@ class CompositeHAL(FlintHAL):
 
     # System
     def sys_exec(self, argv):                                              return self._sys.exec(argv)
+    def sys_spawn(self, argv, on_line, stop_flag):                         return self._sys.spawn(argv, on_line, stop_flag)
     def sys_memory_mb(self):                                               return self._sys.memory_mb()
     def sys_mem_total_mb(self):                                            return self._sys.mem_total_mb()
     def sys_cpu_percent(self):                                             return self._sys.cpu_percent()

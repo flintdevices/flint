@@ -171,6 +171,20 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
+    def sys_spawn(
+        self,
+        argv: list[str],
+        on_line: "Callable[[str], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> int:
+        """Start argv[], call on_line for each stdout line, block until done or stop_flag().
+
+        Returns exit code. Must be called from a worker thread — never from the main thread.
+        No shell interpolation. argv[] only.
+        """
+        ...
+
+    @abstractmethod
     def sys_memory_mb(self) -> int: ...
 
     @abstractmethod

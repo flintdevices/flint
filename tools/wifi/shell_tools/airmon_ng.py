@@ -1,5 +1,4 @@
 from __future__ import annotations
-import subprocess
 import threading
 
 from flint.shell.shell_tool import ShellTool
@@ -17,6 +16,7 @@ class AirmonNgTool(ShellTool):
 
     def _start_run(self) -> None:
         assert self._param_screen is not None
+        assert self._ctx is not None
         v = self._param_screen.values
         action = str(v.get("action", "start")).strip()
         interface = str(v.get("interface", "")).strip()
@@ -31,26 +31,23 @@ class AirmonNgTool(ShellTool):
         self._output_screens = [OutputScreen(self.name, display_parser=self.display_parser)]
         self._screen_idx = 0
         self._active = "OUTPUT"
+        self._killed = False
 
         def _run() -> None:
+            screens = self._output_screens
+
+            def on_line(line: str) -> None:
+                for screen in screens:
+                    if hasattr(screen, "push_line"):
+                        screen.push_line(line)
+
             try:
-                self._proc = subprocess.Popen(
-                    argv,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                )
-                assert self._proc.stdout is not None
-                for line in iter(self._proc.stdout.readline, ""):
-                    for screen in self._output_screens:
-                        if hasattr(screen, "push_line"):
-                            screen.push_line(line)
-                self._proc.wait()
-                for screen in self._output_screens:
+                rc = self._ctx.hal.sys_spawn(argv, on_line, lambda: self._killed)  # type: ignore[union-attr]
+                for screen in screens:
                     if hasattr(screen, "finish"):
-                        screen.finish(self._proc.returncode)
+                        screen.finish(rc)
             except Exception as e:
-                for screen in self._output_screens:
+                for screen in screens:
                     if hasattr(screen, "push_line"):
                         screen.push_line(f"error: {e}")
                     if hasattr(screen, "finish"):
