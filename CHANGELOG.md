@@ -6,6 +6,16 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.24] - 2026-06-11
+
+### Hardware
+- **New:** Infrared (IR) transmit and receive support, enabling tools to send and receive remote control signals and sniff IR protocols
+
+### Input
+- **Improved:** Cardputer keyboard responsiveness through improved keyboard mapping
+
+---
+
 ## [0.0.23] - 2026-06-10
 
 ### Display
