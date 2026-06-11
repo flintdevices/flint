@@ -65,11 +65,13 @@ def build_real_subhals(profile) -> dict:
     # IR: select sub-HAL based on hw_config
     ir_slot = hw_cfg.ir
     if ir_slot.source == "onboard" and profile.ir_pins is not None:
-        ir_hal = MockIrHAL()   # PENDING: real IR HAL — swap when implemented
+        from flint.hal.real.ir import RealIrHAL
+        ir_hal: MockIrHAL = RealIrHAL(tx_dev="/dev/lirc0", rx_dev="/dev/lirc1")  # type: ignore[assignment]
     elif ir_slot.source == "external" and ir_slot.pins:
-        ir_hal = MockIrHAL()   # PENDING: real IR HAL with external pins
+        from flint.hal.real.ir import RealIrHAL
+        ir_hal = RealIrHAL(tx_dev="/dev/lirc0", rx_dev="/dev/lirc1")  # type: ignore[assignment]
     else:
-        ir_hal = MockIrHAL()   # not configured
+        ir_hal = MockIrHAL()
 
     # GPS pins: prefer hw_config external override, else use board onboard
     gps_slot = hw_cfg.gps
