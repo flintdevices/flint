@@ -1,5 +1,5 @@
 """BoardProfile for M5Stack CardputerZero / Cardputer-Adv."""
-from flint.hal.boards.profile import BoardProfile, GpsPins, RfPins, NfcPins, LoraPins
+from flint.hal.boards.profile import BoardProfile, GpsPins, IrPins, RfPins, NfcPins, LoraPins
 from flint.hal.capabilities import DeviceCapabilities
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 
@@ -9,7 +9,7 @@ CARDPUTER_PROFILE = BoardProfile(
         display_width=DISPLAY_WIDTH,
         display_height=DISPLAY_HEIGHT,
     ),
-    ir_pins=None,      # onboard IR GPIO not yet confirmed from schematics
+    ir_pins=IrPins(tx_gpio=12, rx_gpio=13),
     gps_pins=GpsPins(
         uart_port="/dev/ttyS1",
         uart_baud=115200,

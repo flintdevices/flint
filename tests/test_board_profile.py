@@ -143,9 +143,12 @@ def test_lora_pins_has_no_gps_fields():
     assert "gps_baud" not in field_names
 
 
-def test_cardputer_ir_pins_is_none():
+def test_cardputer_ir_pins():
+    from flint.hal.boards.profile import IrPins
     profile = select_board("cardputer")
-    assert profile.ir_pins is None  # onboard IR GPIO not yet confirmed
+    assert isinstance(profile.ir_pins, IrPins)
+    assert profile.ir_pins.tx_gpio == 12
+    assert profile.ir_pins.rx_gpio == 13
 
 
 def test_cardputer_gps_pins():
