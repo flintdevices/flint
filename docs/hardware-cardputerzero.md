@@ -435,6 +435,8 @@ SPI0 signals: `G8_SPI0_CS0`, `G7_SPI0_CS1`, `G9_SPI0_MISO`, `G10_SPI0_MOSI`, `G1
 | G9 | `G9_SPI0_MISO` | SPI0 MISO |
 | G10 | `G10_SPI0_MOSI` | SPI0 MOSI / Display MOSI |
 | G11 | `G11_SPI0_CLK` | SPI0 CLK / Display SCK |
+| G12 | `G12_IR_TX` | IR transmitter (pwm-ir-tx, alt4 = PWM0) |
+| G13 | `G13_IR_RX` | IR receiver (gpio-ir, pull-up) |
 | G14 | `G14_UART_TXD` | UART TX (Grove / HAT) |
 | G15 | `G15_UART_RXD` | UART RX (Grove / HAT) |
 | G16 | `G16_CAM_EN` | Camera enable |
@@ -493,7 +495,8 @@ SPI0 signals: `G8_SPI0_CS0`, `G7_SPI0_CS1`, `G9_SPI0_MISO`, `G10_SPI0_MOSI`, `G1
 | HDMI | CM0 HDMI | — | Handled by kernel / DRM |
 | Grove port | FSW7227 + G4 | ⚠️ Pending | Mode switch G4 not implemented |
 | HAT port | FSW7227 + PYG1 | ⚠️ Pending | PY32 switch not implemented |
-| IR | — | ⚠️ Pending | GPIO not present on baseboard schematic |
+| IR TX | G12 (PWM, func=4) | ⚠️ Pending | `pwm-ir-tx` overlay; GPIO12 alt4 = PWM0 |
+| IR RX | G13 (gpio-ir, pull=up) | ⚠️ Pending | `gpio-ir` overlay; GPIO13 |
 | NFC | SPI1 (expansion) | ✅ Partial | Pins from board profile |
 | LoRa | SPI1 (expansion) | ✅ Partial | Pins from board profile |
 | RF CC1101 | SPI1 (expansion) | ✅ Partial | Pins from board profile |
