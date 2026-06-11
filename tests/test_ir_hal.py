@@ -210,3 +210,43 @@ def test_lirc_receive_zero_carrier(monkeypatch):
 
     assert result is not None
     assert result["freq"] == 38000
+
+
+def test_real_ir_hal_send_delegates_to_lirc(monkeypatch):
+    """RealIrHAL.send delegates to lirc_send with correct args."""
+    from unittest.mock import patch
+
+    calls = []
+
+    with patch("flint.hal.real.ir.lirc_send", lambda dev, pattern, freq_hz: calls.append((dev, pattern, freq_hz))):
+        from flint.hal.real.ir import RealIrHAL
+        hal = RealIrHAL(tx_dev="/dev/lirc0", rx_dev="/dev/lirc1")
+        hal.send(b"\x00\x23\x00\xff", freq_hz=56000)
+
+    assert calls == [("/dev/lirc0", b"\x00\x23\x00\xff", 56000)]
+
+
+def test_real_ir_hal_receive_delegates_to_lirc(monkeypatch):
+    """RealIrHAL.receive delegates to lirc_receive and returns its result."""
+    from unittest.mock import patch
+
+    expected = {"freq": 38000, "data": b"\x00\x64"}
+
+    with patch("flint.hal.real.ir.lirc_receive", return_value=expected):
+        from flint.hal.real.ir import RealIrHAL
+        hal = RealIrHAL(tx_dev="/dev/lirc0", rx_dev="/dev/lirc1")
+        result = hal.receive(timeout=2.0)
+
+    assert result == expected
+
+
+def test_real_ir_hal_receive_timeout_returns_none(monkeypatch):
+    """RealIrHAL.receive returns None when lirc_receive returns None."""
+    from unittest.mock import patch
+
+    with patch("flint.hal.real.ir.lirc_receive", return_value=None):
+        from flint.hal.real.ir import RealIrHAL
+        hal = RealIrHAL(tx_dev="/dev/lirc0", rx_dev="/dev/lirc1")
+        result = hal.receive(timeout=0.1)
+
+    assert result is None
