@@ -1,5 +1,4 @@
 """Tests for IR HAL contract and LIRC2 implementation."""
-import pytest
 
 
 def test_mock_ir_receive_returns_dict():
@@ -31,7 +30,7 @@ def test_mock_ir_send_accepts_bytes():
 def test_lirc_send_writes_correct_array(monkeypatch):
     """TX: verifies LIRC2 uint32 array shape and mark/space type bits."""
     import array
-    from unittest.mock import patch, call
+    from unittest.mock import patch
 
     written = []
 
@@ -87,7 +86,6 @@ def test_lirc_send_sets_carrier_frequency(monkeypatch):
 
 def test_lirc_receive_burst(monkeypatch):
     """RX: verifies parsing of LIRC2 uint32 words into dict."""
-    import array
     import struct
     from unittest.mock import patch
 
