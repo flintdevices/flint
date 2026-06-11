@@ -25,3 +25,9 @@ class MockBtHAL:
 
     def stop_advertise(self) -> None:
         pass
+
+    def findmy_advertise(self, payload: bytes, mac: str, interval_ms: int = 2000) -> None:
+        pass
+
+    def findmy_stop(self) -> None:
+        pass
