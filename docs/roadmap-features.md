@@ -277,7 +277,7 @@
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
-| 19.1 | Apple FindMy Beacon (Configurable) | 🔲 | 🟡 | `tools/ble/findmy_beacon.py` |
+| 19.1 | Apple FindMy Beacon (Configurable) | ✅ | 🟡 | `tools/ble/findmy_beacon.py` |
 
 ---
 
@@ -349,7 +349,7 @@
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
-| 27.1 | Apple FindMy Beacon (Configurable) | 🔲 | 🟡 | `tools/ble/findmy_beacon.py` | [#137](https://github.com/flintdevices/flint/issues/137) |
+| 27.1 | Apple FindMy Beacon (Configurable) | ✅ | 🟡 | `tools/ble/findmy_beacon.py` | [#137](https://github.com/flintdevices/flint/issues/137) |
 
 ---
 

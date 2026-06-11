@@ -26,7 +26,6 @@ from flint.display.theme import (
     WARNING,
     load_font,
 )
-from flint.ui.theme import Theme
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.widgets import ScrollableTable, StatCard, StatsGrid
@@ -105,10 +104,13 @@ class AnomalyDetectorTool:
     def __init__(self) -> None:
         self._monitoring = False
         self._stop = False
+        self._sniff_running = False
+        self._detect_running = False
         self._model = None
         self._trained = False
         self._training = False
         self._train_samples: int = 0
+        self._train_error: str = ""
         self._features = TrafficFeatures()
         self._alerts: deque[dict] = deque(maxlen=100)
         self._stats: dict = {"packets": 0, "anomalies": 0, "last_score": 0.0}
@@ -127,11 +129,12 @@ class AnomalyDetectorTool:
         self._stop = False
         ifaces = ctx.hal.sys_net_interfaces()
         self._iface = ifaces[0] if ifaces else "eth0"
-        self._load_model(ctx)
+        threading.Thread(target=self._load_model, args=(ctx,), daemon=True).start()
 
     def deinit(self, ctx: FlintContext) -> None:
         self._stop = True
         self._monitoring = False
+        self._train_error = ""
         self._ctx = None
 
     def _load_model(self, ctx: FlintContext) -> bool:
@@ -160,80 +163,83 @@ class AnomalyDetectorTool:
             sock.bind((self._iface, 0))
             sock.settimeout(1.0)
         except Exception:
+            self._monitoring = False
+            self._sniff_running = False
             return
 
-        while self._monitoring and not self._stop:
-            try:
-                raw, _ = sock.recvfrom(65535)
-                if len(raw) < 34:
-                    continue
-                eth_proto = struct.unpack("!H", raw[12:14])[0]
-                if eth_proto != 0x0800:
-                    continue
-                ip_hdr = raw[14:34]
-                proto = ip_hdr[9]
-                total_len = struct.unpack("!H", ip_hdr[2:4])[0]
-                ihl = (ip_hdr[0] & 0x0F) * 4
-                transport = raw[14 + ihl:]
-                src_port = dst_port = 0
-                flags = 0
-                if proto == 6 and len(transport) >= 14:
-                    src_port = struct.unpack("!H", transport[0:2])[0]
-                    dst_port = struct.unpack("!H", transport[2:4])[0]
-                    flags = transport[13]
-                elif proto == 17 and len(transport) >= 8:
-                    src_port = struct.unpack("!H", transport[0:2])[0]
-                    dst_port = struct.unpack("!H", transport[2:4])[0]
-                self._features.add_packet(total_len, proto, src_port, dst_port, flags)
-                with self._lock:
-                    self._stats["packets"] += 1
-            except socket.timeout:
-                continue
-            except Exception:
-                continue
-
         try:
-            sock.close()
-        except Exception:
-            pass
-
-    def _detect_worker(self) -> None:
-        while self._monitoring and not self._stop:
-            time.sleep(2)
-            if not self._trained or self._model is None:
-                continue
-            features = self._features.get_features()
-            if features is None:
-                continue
+            while self._monitoring and not self._stop:
+                try:
+                    raw, _ = sock.recvfrom(65535)
+                    if len(raw) < 34:
+                        continue
+                    eth_proto = struct.unpack("!H", raw[12:14])[0]
+                    if eth_proto != 0x0800:
+                        continue
+                    ip_hdr = raw[14:34]
+                    proto = ip_hdr[9]
+                    total_len = struct.unpack("!H", ip_hdr[2:4])[0]
+                    ihl = (ip_hdr[0] & 0x0F) * 4
+                    transport = raw[14 + ihl:]
+                    src_port = dst_port = 0
+                    flags = 0
+                    if proto == 6 and len(transport) >= 14:
+                        src_port = struct.unpack("!H", transport[0:2])[0]
+                        dst_port = struct.unpack("!H", transport[2:4])[0]
+                        flags = transport[13]
+                    elif proto == 17 and len(transport) >= 8:
+                        src_port = struct.unpack("!H", transport[0:2])[0]
+                        dst_port = struct.unpack("!H", transport[2:4])[0]
+                    self._features.add_packet(total_len, proto, src_port, dst_port, flags)
+                    with self._lock:
+                        self._stats["packets"] += 1
+                except socket.timeout:
+                    continue
+                except Exception:
+                    continue
+        finally:
+            self._sniff_running = False
             try:
-                import numpy as np
-                X = np.array([features])
-                score = float(self._model.decision_function(X)[0])
-                pred = int(self._model.predict(X)[0])
-                with self._lock:
-                    self._stats["last_score"] = score
-                if pred == -1:
-                    with self._lock:
-                        self._stats["anomalies"] += 1
-                    alert = {
-                        "time": time.strftime("%H:%M:%S"),
-                        "score": f"{score:.3f}",
-                        "pps": f"{features[0]:.0f}",
-                        "avg_size": f"{features[1]:.0f}",
-                        "syn_ratio": f"{features[10]:.2f}",
-                        "ports": f"{int(features[8])}",
-                    }
-                    with self._lock:
-                        self._alerts.appendleft(alert)
-                        self._alert_table.rows = [
-                            [a["time"], a["pps"], a["ports"], a["syn_ratio"]]
-                            for a in self._alerts
-                        ]
+                sock.close()
             except Exception:
                 pass
 
+    def _detect_worker(self) -> None:
+        try:
+            while self._monitoring and not self._stop:
+                time.sleep(2)
+                if not self._trained or self._model is None:
+                    continue
+                features = self._features.get_features()
+                if features is None:
+                    continue
+                try:
+                    import numpy as np
+                    X = np.array([features])
+                    score = float(self._model.decision_function(X)[0])
+                    pred = int(self._model.predict(X)[0])
+                    with self._lock:
+                        self._stats["last_score"] = score
+                    if pred == -1:
+                        alert = {
+                            "time": time.strftime("%H:%M:%S"),
+                            "score": f"{score:.3f}",
+                            "pps": f"{features[0]:.0f}",
+                            "avg_size": f"{features[1]:.0f}",
+                            "syn_ratio": f"{features[10]:.2f}",
+                            "ports": f"{int(features[8])}",
+                        }
+                        with self._lock:
+                            self._alerts.appendleft(alert)
+                            self._stats["anomalies"] += 1
+                except Exception:
+                    pass
+        finally:
+            self._detect_running = False
+
     def _train_worker(self) -> None:
         self._training = True
+        self._train_error = ""
         try:
             import numpy as np
             from sklearn.ensemble import IsolationForest
@@ -248,6 +254,7 @@ class AnomalyDetectorTool:
                 time.sleep(0.5)
 
             if len(samples) < 10:
+                self._train_error = f"Not enough traffic ({len(samples)} samples, need 10)"
                 return
 
             X = np.array(samples)
@@ -259,13 +266,12 @@ class AnomalyDetectorTool:
                 self._train_samples = len(samples)
             if self._ctx is not None:
                 self._save_model(self._ctx)
-        except Exception:
-            pass
+        except Exception as e:
+            self._train_error = f"Training failed: {e}"
         finally:
             self._training = False
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        _t = theme or Theme()
+    def render(self, draw: ScaledDraw, img: Image.Image) -> None:
         w, h = img.width, img.height
 
         font_sm = load_font("sm")
@@ -298,9 +304,9 @@ class AnomalyDetectorTool:
             render_key_hints(draw, img, hints=[
                 ("OK", "Start/Stop"), ("F2", "Clear"), ("◄ ►", "Switch"), ("BACK", "Exit"),
             ])
-        elif view == "Live" and self._monitoring:
+        elif self._monitoring:
             render_key_hints(draw, img, hints=[
-                ("OK", "Stop"), ("TAB", "Train"), ("F2", "Clear"), ("BACK", "Exit"),
+                ("OK", "Stop"), ("TAB", "Train"), ("F2", "Clear"), ("◄ ►", "Switch"), ("BACK", "Exit"),
             ])
         else:
             render_key_hints(draw, img, hints=[
@@ -326,6 +332,10 @@ class AnomalyDetectorTool:
         draw.text((_PAD_X, y), mon_label, font=font_sm, fill=mon_color)
         draw.text((180, y), trained_label, font=font_xs, fill=trained_color)
         y += _ROW_H
+
+        if self._train_error:
+            draw.text((_PAD_X, y), self._train_error[:42], font=font_xs, fill=ERROR)
+            y += _ROW_H
 
         draw.line([(0, y), (img.width, y)], fill=STONE_700, width=1)
         y += 3
@@ -360,10 +370,11 @@ class AnomalyDetectorTool:
 
     def _render_alerts(self, draw, img, top, bottom, font_xs) -> None:
         with self._lock:
-            has_alerts = bool(self._alerts)
-        if not has_alerts:
-            draw.text((_PAD_X, top + 20), "No alerts", font=font_xs, fill=TEXT_MUTED)
-            return
+            if not self._alerts:
+                draw.text((_PAD_X, top + 20), "No alerts", font=font_xs, fill=TEXT_MUTED)
+                return
+            rows = [[a["time"], a["pps"], a["ports"], a["syn_ratio"]] for a in self._alerts]
+        self._alert_table.rows = rows
         rect = (_PAD_X, top, img.width - _PAD_X * 2, bottom - top)
         self._alert_table.scroll_offset = self._scroll
         self._alert_table.render(draw, img, rect)
@@ -388,12 +399,16 @@ class AnomalyDetectorTool:
         if key == "OK":
             if self._monitoring:
                 self._monitoring = False
-            else:
+            elif not self._sniff_running and not self._detect_running:
                 self._monitoring = True
+                self._sniff_running = True
+                self._detect_running = True
                 with self._lock:
-                    self._stats["packets"] = 0
-                threading.Thread(target=self._sniff_worker, daemon=True).start()
-                threading.Thread(target=self._detect_worker, daemon=True).start()
+                    self._stats = {"packets": 0, "anomalies": 0, "last_score": 0.0}
+                    self._features.packets.clear()
+                self._train_error = ""
+                threading.Thread(target=self._sniff_worker, daemon=True, name="flint-sniff").start()
+                threading.Thread(target=self._detect_worker, daemon=True, name="flint-detect").start()
 
         elif key in ("KEY1", "TAB") and self._monitoring and not self._training:
             threading.Thread(target=self._train_worker, daemon=True).start()
@@ -401,8 +416,8 @@ class AnomalyDetectorTool:
         elif key in ("KEY2", "F2"):
             with self._lock:
                 self._alerts.clear()
-                self._alert_table.rows = []
                 self._stats["anomalies"] = 0
+            self._scroll = 0
 
         elif key == "RIGHT":
             self._view_idx = (self._view_idx + 1) % len(_VIEWS)
