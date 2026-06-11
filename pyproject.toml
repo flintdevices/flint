@@ -15,6 +15,7 @@ dependencies = [
     "pyyaml",
     "quickjs",
     "numpy",
+    "cryptography",
 ]
 
 [project.optional-dependencies]
