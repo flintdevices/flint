@@ -30,6 +30,13 @@ _EVDEV_KEY_MAP = {
     30: "a", 31: "s", 32: "d", 33: "f", 34: "g", 35: "h", 36: "j", 37: "k", 38: "l",
     44: "z", 45: "x", 46: "c", 47: "v", 48: "b", 49: "n", 50: "m",
     52: ".", 12: "-", 13: "=", 26: "[", 27: "]", 39: ";", 40: "'", 41: "`", 43: "\\", 51: ",", 53: "/",
+    # Modifier and special keys from DTS cardputerzero-overlay.dts
+    29:  "LCTRL",
+    42:  "LSHIFT",
+    56:  "LALT",
+    58:  "CAPSLOCK",
+    102: "HOME",
+    110: "INSERT",
 }
 
 

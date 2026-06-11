@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 from flint.input.keycodes import evdev_to_char, SYM_LAYER, FN_LAYER
+from flint.input.evdev_input import _EVDEV_KEY_MAP
 
 
 # ---------------------------------------------------------------------------
@@ -113,3 +114,24 @@ def test_sym_layer_dict_exported():
 def test_fn_layer_dict_exported():
     assert isinstance(FN_LAYER, dict)
     assert len(FN_LAYER) >= 10
+
+
+# ---------------------------------------------------------------------------
+# _EVDEV_KEY_MAP: normal-layer keycodes from DTS cardputerzero-overlay.dts
+# Row 3: HOME (0x66=102) and INSERT (0x6e=110) are direct keycodes
+# Modifier keys: LSHIFT (42), LCTRL (29), LALT (56), CAPSLOCK (58)
+# ---------------------------------------------------------------------------
+
+def test_evdev_key_map_has_home_and_insert():
+    assert _EVDEV_KEY_MAP[102] == "HOME"
+    assert _EVDEV_KEY_MAP[110] == "INSERT"
+
+
+def test_evdev_key_map_has_modifier_keys():
+    assert _EVDEV_KEY_MAP[42] == "LSHIFT"
+    assert _EVDEV_KEY_MAP[29] == "LCTRL"
+    assert _EVDEV_KEY_MAP[56] == "LALT"
+
+
+def test_evdev_key_map_has_capslock():
+    assert _EVDEV_KEY_MAP[58] == "CAPSLOCK"
