@@ -145,3 +145,9 @@ When planning: written plan only, no code, no file modifications unless explicit
 When implementing: code must pass `make lint` and `make test`. Do not add abstractions without a current consumer. Do not modify the tool contract for infrastructure reasons.
 
 When something about the target hardware is unknown: say so explicitly. Do not fill hardware gaps with assumptions.
+
+## ADRs
+
+Consult `adr/INDEX.md` before architectural decisions, library choices, infrastructure changes, or anything with lasting impact.
+Use the `adr-reader` skill to load only the relevant context.
+Use the `adr-writer` skill to record new decisions.

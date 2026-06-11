@@ -44,3 +44,9 @@ When adding or modifying tools:
 - `docs/architecture.md`: Detailed threading model and layer decisions.
 - `docs/tool-development.md`: Step-by-step guide for tool creation.
 - `docs/contributing.md`: PR process and coding style.
+
+## ADRs
+
+Consult `adr/INDEX.md` before architectural decisions, library choices, infrastructure changes, or anything with lasting impact.
+Use the `adr-reader` skill to load only the relevant context.
+Use the `adr-writer` skill to record new decisions.
