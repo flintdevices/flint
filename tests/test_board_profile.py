@@ -55,36 +55,40 @@ def test_emulator_caps_has_keyboard():
 
 
 def test_cardputer_rf_pins_are_cardputer_values():
+    # Cap-CC1101 via EXT 2.54-14P: Cap-Bus → CM0 GPIO
     profile = select_board("cardputer")
     pins = profile.rf_pins
     assert isinstance(pins, RfPins)
-    assert pins.cs_pin == 5   # G5 per rf.py docstring
-    assert pins.sw0_pin == 13  # G13
-    assert pins.g0_pin == 15   # G15
-    assert pins.spi_bus == 1
+    assert pins.cs_pin == 14   # G14 (EXT 14R) — CC1101_CS
+    assert pins.sw0_pin == 23  # G23 (EXT 3L)  — CC1101_RF_SW0
+    assert pins.g0_pin == 26   # G26 (EXT 1L)  — CC1101_GDO0
+    assert pins.spi_bus == 0
     assert pins.spi_dev == 0
 
 
 def test_cardputer_nfc_pins_are_cardputer_values():
+    # Cap-CC1101 NFC (ST25R3916) via EXT 2.54-14P
     profile = select_board("cardputer")
     pins = profile.nfc_pins
     assert isinstance(pins, NfcPins)
-    assert pins.cs_pin == 6    # G6 per nfc.py docstring
-    assert pins.irq_pin == 4   # G4
-    assert pins.spi_bus == 1
+    assert pins.cs_pin == 3    # G3 (EXT 10R) — NFC_CS
+    assert pins.irq_pin == 2   # G2 (EXT 8R)  — NFC_IRQ
+    assert pins.spi_bus == 0
     assert pins.spi_dev == 1
 
 
 def test_cardputer_lora_pins_are_cardputer_values():
+    # Cap-LoRa-1262 (SX1262) via EXT 2.54-14P
     profile = select_board("cardputer")
     pins = profile.lora_pins
     assert isinstance(pins, LoraPins)
-    assert pins.nss_pin == 5   # G5 per lora.py docstring
-    assert pins.rst_pin == 3   # G3
-    assert pins.irq_pin == 4   # G4
-    assert pins.busy_pin == 6  # G6
-    assert pins.spi_bus == 1
+    assert pins.nss_pin == 14  # G14 (EXT 14R) — LoRa_NSS
+    assert pins.rst_pin == 11  # G11 (EXT 7L)  — LoRa_RST
+    assert pins.irq_pin == 2   # G2  (EXT 8R)  — LoRa_IRQ / DIO1
+    assert pins.busy_pin == 3  # G3  (EXT 10R) — LoRa_BUSY
+    assert pins.spi_bus == 0
     assert pins.spi_dev == 0
+    assert pins.i2c_bus is None  # PI4IOE SDA has no GPIO on CardputerZero EXT
 
 
 def test_rpi3b_rf_pins_is_placeholder():

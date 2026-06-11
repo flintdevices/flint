@@ -415,8 +415,11 @@ SPI0 signals: `G8_SPI0_CS0`, `G7_SPI0_CS1`, `G9_SPI0_MISO`, `G10_SPI0_MOSI`, `G1
 |--------|----|-------|
 | ST7789 display | G8 (CS0) | DC on G25; RST via PY32/PYG5 |
 | MicroSD | G7 (CS1) | CLK/MOSI/MISO shared with display |
+| CC1101 (Cap) | G14 (EXT 14R) | Via EXT connector; one Cap at a time |
+| NFC ST25R3916 (Cap) | G3 (EXT 10R) | Via EXT connector |
+| LoRa SX1262 (Cap) | G14 (EXT 14R) | Via EXT connector; same position as CC1101 |
 
-> RF / NFC / LoRa use SPI bus 1 (defined in `flint/hal/boards/cardputer.py`) — these are expansion modules, not on the main baseboard.
+> Cap expansion modules (Cap-CC1101 and Cap-LoRa-1262) connect via the EXT 2.54-14P connector and share SPI0. Only one Cap can be installed at a time.
 
 ---
 
@@ -472,6 +475,61 @@ SPI0 signals: `G8_SPI0_CS0`, `G7_SPI0_CS1`, `G9_SPI0_MISO`, `G10_SPI0_MOSI`, `G1
 
 ---
 
+## Cap Expansion Modules
+
+The CardputerZero EXT 2.54-14P connector is physically compatible with M5Stack Cap modules (Cap-CC1101 and Cap-LoRa-1262). Only one Cap can be installed at a time.
+
+### EXT 2.54-14P ↔ Cap-Bus pin mapping
+
+The Cap-Bus connector uses the same 14-pin layout. Pin positions map 1:1 between EXT and Cap-Bus.
+
+| EXT PIN | CM0 GPIO | Cap-Bus signal (CC1101) | Cap-Bus signal (LoRa) |
+|---------|----------|-------------------------|-----------------------|
+| 1L | G26 | CC1101_G0 (GDO0) | GPS_TX |
+| 3L | G23 | CC1101_RF_SW0 | GPS_RX |
+| 5L | G22 | — | SCL (PI4IOE) |
+| 6R | 5VOUT | 5VOUT | 5VOUT |
+| 4R | GND | GND | **SDA (PI4IOE) — NO GPIO** |
+| 7L | G11 (SPI0_CLK) | POWER_EN / SPI_SCLK | LoRa_RST / SPI_SCLK |
+| 8R | G2 (I²C1_SDA) | NFC_IRQ | LoRa_IRQ |
+| 9L | G10 (SPI0_MOSI) | SPI_MOSI | LoRa_MOSI |
+| 10R | G3 (I²C1_SCL) | NFC_CS | LoRa_BUSY |
+| 11L | G9 (SPI0_MISO) | SPI_MISO | LoRa_MISO |
+| 13L | G7 (SPI0_CS1) | SPI_MISO (MicroSD) | — |
+| 14R | G14 (UART_TXD) | CC1101_CS | LoRa_NSS |
+
+### Cap-CC1101 GPIO summary
+
+| Signal | CM0 GPIO | Notes |
+|--------|----------|-------|
+| CC1101_CS | G14 | SPI CS |
+| SPI_CLK | G11 | SPI0 shared |
+| SPI_MOSI | G10 | SPI0 shared |
+| SPI_MISO | G9 | SPI0 shared |
+| CC1101_RF_SW0 | G23 | Band select: SW0=0,SW1=1→315 MHz; SW0=1,SW1=0→433 MHz; SW0=1,SW1=1→868/915 MHz |
+| CC1101_GDO0 | G26 | Interrupt / data signal |
+| NFC_CS | G3 | ST25R3916 CS |
+| NFC_IRQ | G2 | ST25R3916 interrupt |
+| POWER_EN | G11 | Drives Cap 3.3V rail; must be HIGH before SPI; shared with SPI0_CLK |
+
+### Cap-LoRa-1262 GPIO summary
+
+| Signal | CM0 GPIO | Notes |
+|--------|----------|-------|
+| LoRa_NSS | G14 | SPI CS |
+| SPI_CLK | G11 | SPI0 shared |
+| SPI_MOSI | G10 | SPI0 shared |
+| SPI_MISO | G9 | SPI0 shared |
+| LoRa_RST | G11 | Shared with SPI0_CLK — safe only when SPI bus is idle |
+| LoRa_IRQ (DIO1) | G2 | Interrupt |
+| LoRa_BUSY | G3 | Busy signal |
+| GPS_TX | G26 | ATGM336H UART TX → CM0 RX |
+| GPS_RX | G23 | ATGM336H UART RX → CM0 TX |
+
+> **Known gap — PI4IOE antenna switch:** The Cap-LoRa-1262 includes a PI4IOE5V6408 I²C GPIO expander to control the LoRa RF antenna switch. Its SCL connects to G22 (EXT 5L), but SDA falls on EXT PIN 4L = GND on the CardputerZero — there is no GPIO available for SDA. The PI4IOE cannot be driven via the HAL. The antenna switch is non-functional unless the Cap firmware pre-configures it, or M5Stack releases a revised Cap pinout.
+
+---
+
 ## HAL Implementation Status
 
 | Peripheral | Component | HAL Status | Blocking issue |
@@ -497,6 +555,6 @@ SPI0 signals: `G8_SPI0_CS0`, `G7_SPI0_CS1`, `G9_SPI0_MISO`, `G10_SPI0_MOSI`, `G1
 | HAT port | FSW7227 + PYG1 | ⚠️ Pending | PY32 switch not implemented |
 | IR TX | G12 (PWM, func=4) | ⚠️ Pending | `pwm-ir-tx` overlay; GPIO12 alt4 = PWM0 |
 | IR RX | G13 (gpio-ir, pull=up) | ⚠️ Pending | `gpio-ir` overlay; GPIO13 |
-| NFC | SPI1 (expansion) | ✅ Partial | Pins from board profile |
-| LoRa | SPI1 (expansion) | ✅ Partial | Pins from board profile |
-| RF CC1101 | SPI1 (expansion) | ✅ Partial | Pins from board profile |
+| NFC ST25R3916 | SPI0/G3,G2 (Cap-CC1101) | ✅ Partial | Pins corrected; POWER_EN shares G11 |
+| LoRa SX1262 | SPI0/G14,G2,G3 (Cap-LoRa) | ⚠️ Partial | PI4IOE antenna switch non-functional (SDA=GND on EXT) |
+| RF CC1101 | SPI0/G14,G23,G26 (Cap-CC1101) | ✅ Partial | Pins corrected |

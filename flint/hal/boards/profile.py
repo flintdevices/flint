@@ -50,7 +50,7 @@ class LoraPins:
     rst_pin:  int
     irq_pin:  int
     busy_pin: int
-    i2c_bus:  int    # PI4IOE I/O expander controlling SX1262 antenna switch
+    i2c_bus:  int | None    # PI4IOE I/O expander controlling SX1262 antenna switch; None if not wired
 
 
 @dataclass(frozen=True)
