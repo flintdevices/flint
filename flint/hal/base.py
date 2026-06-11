@@ -146,7 +146,13 @@ class FlintHAL(ABC):
     def ir_send(self, pattern: bytes, freq_hz: int = 38000) -> None: ...
 
     @abstractmethod
-    def ir_receive(self, timeout: float) -> bytes: ...
+    def ir_receive(self, timeout: float) -> "dict | None":
+        """Returns {"freq": int, "data": bytes} or None on timeout.
+
+        data: timings as uint16 big-endian (mark, space, ...) in microseconds.
+        freq: carrier frequency in Hz; defaults to 38000 if driver does not report.
+        """
+        ...
 
     # Storage -- scoped by tool_id
     @abstractmethod
