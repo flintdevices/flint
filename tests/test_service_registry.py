@@ -2,7 +2,6 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import pytest
 from flint.core.service_registry import ServiceRegistry, flint_background_service
 from flint.core.background_service import BackgroundServiceRuntime
 

@@ -3,6 +3,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 from flint.core.background_service import BackgroundServiceRuntime
+from flint.core.service_registry import ServiceRegistry, flint_background_service
 
 
 class _ConcreteService(BackgroundServiceRuntime):
@@ -13,6 +14,10 @@ class _ConcreteService(BackgroundServiceRuntime):
 
     def autostart(self, ctx) -> None:
         pass
+
+
+def setup_function():
+    ServiceRegistry._instances.clear()
 
 
 def test_add_icon_appends():
@@ -56,13 +61,6 @@ def test_no_icons_bound_add_does_nothing():
 def test_no_icons_bound_remove_does_nothing():
     svc = _ConcreteService()
     svc._remove_icon()  # no list bound — should not raise
-
-
-from flint.core.service_registry import ServiceRegistry, flint_background_service
-
-
-def setup_function():
-    ServiceRegistry._instances.clear()
 
 
 def test_decorated_subclass_auto_registers():

@@ -2,9 +2,11 @@ import os
 
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+from unittest.mock import MagicMock, patch
 import pytest
 
 from flint.ble.findmy_runtime import FINDMY_RUNTIME, FindMyRuntime
+from flint.core.service_registry import ServiceRegistry
 
 
 @pytest.fixture
@@ -15,6 +17,10 @@ def runtime():
     # Clean up active state
     r._active = False
     r._status_icons = None
+
+
+def setup_function():
+    ServiceRegistry._instances.clear()
 
 
 def test_initially_not_active(runtime):
@@ -53,14 +59,6 @@ def test_mark_stopped_without_active_is_safe(runtime):
 
 def test_singleton_is_findmy_runtime():
     assert isinstance(FINDMY_RUNTIME, FindMyRuntime)
-
-
-from unittest.mock import MagicMock, patch
-from flint.core.service_registry import ServiceRegistry
-
-
-def setup_function():
-    ServiceRegistry._instances.clear()
 
 
 def _ctx(beacon_val="0"):

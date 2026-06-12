@@ -2,7 +2,7 @@ import signal
 import threading
 import time
 
-from flint.config import FLINT_TARGET, TARGET_CARDPUTER, TARGET_EMULATOR, TARGET_FLIPPERONE, WEB_AUTO, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT
+from flint.config import FLINT_TARGET, TARGET_CARDPUTER, TARGET_EMULATOR, TARGET_FLIPPERONE, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.context import FlintContext
 from flint.core.dependency import collect_deps
 from flint.core.registry import Registry
@@ -82,6 +82,46 @@ def _run_bootstrap(display, inputs, registry) -> bool:
     return not screen.aborted
 
 
+def _run_loop(shell, display, inputs, screen_cast) -> bool:
+    shutdown = threading.Event()
+
+    def _sigint(sig, frame):
+        shell.exit()
+        shutdown.set()
+
+    signal.signal(signal.SIGINT, _sigint)
+    signal.signal(signal.SIGTERM, _sigint)
+
+    TARGET_FPS = 30
+    frame_time = 1.0 / TARGET_FPS
+
+    while not shutdown.is_set() and shell._running:
+        t0 = time.monotonic()
+
+        for inp in inputs:
+            key = inp.get_key()
+            if key:
+                shell.on_key(key)
+
+        if FLINT_TARGET == TARGET_EMULATOR and not HEADLESS:
+            try:
+                import pygame
+                for event in pygame.event.get(pygame.QUIT):
+                    shutdown.set()
+            except Exception:
+                pass
+
+        img = shell.render()
+        display.show(img)
+        screen_cast.broadcast_sync(img)
+
+        elapsed = time.monotonic() - t0
+        sleep   = frame_time - elapsed
+        if sleep > 0:
+            time.sleep(sleep)
+    return True
+
+
 def main():
     from flint.input.remote_input import RemoteInput
     remote_input = RemoteInput()
@@ -109,67 +149,14 @@ def main():
                 for inp in inputs
             ]
 
-        from flint.web.runtime import RUNTIME
-        RUNTIME.bind_status_icons(ctx.status_icons)  # globe icon reflects server state
+        ctx.registry = registry
 
-        from flint.ble.findmy_runtime import FINDMY_RUNTIME
-        FINDMY_RUNTIME.bind_status_icons(ctx.status_icons)
+        from flint.core.service_registry import ServiceRegistry
+        ServiceRegistry.bind_status_icons(ctx.status_icons)
+        ServiceRegistry.autostart_all(ctx)
 
-        web_auto = WEB_AUTO
-        if not web_auto:
-            # Persisted on-device toggle (set from the Web Server tool screen).
-            try:
-                web_auto = ctx.hal.storage_get(None, "web_server", "autostart") == "1"
-            except Exception:
-                web_auto = False
-        if web_auto:
-            from flint.web.autostart import start as web_start
-            web_start(registry, screen_cast, remote_input, hal=ctx.hal)
+        _run_loop(shell, display, inputs, screen_cast)
 
-        try:
-            _beacon_auto = ctx.hal.storage_get(None, "findmy_beacon", "beacon_active") == "1"
-        except Exception:
-            _beacon_auto = False
-        if _beacon_auto:
-            from flint.ble.findmy_autostart import start as findmy_start
-            findmy_start(ctx.hal)
-
-        shutdown = threading.Event()
-
-        def _sigint(sig, frame):
-            shell.exit()
-            shutdown.set()
-
-        signal.signal(signal.SIGINT, _sigint)
-        signal.signal(signal.SIGTERM, _sigint)
-
-        TARGET_FPS = 30
-        frame_time = 1.0 / TARGET_FPS
-
-        while not shutdown.is_set() and shell._running:
-            t0 = time.monotonic()
-
-            for inp in inputs:
-                key = inp.get_key()
-                if key:
-                    shell.on_key(key)
-
-            if FLINT_TARGET == TARGET_EMULATOR and not HEADLESS:
-                try:
-                    import pygame
-                    for event in pygame.event.get(pygame.QUIT):
-                        shutdown.set()
-                except Exception:
-                    pass
-
-            img = shell.render()
-            display.show(img)
-            screen_cast.broadcast_sync(img)
-
-            elapsed = time.monotonic() - t0
-            sleep   = frame_time - elapsed
-            if sleep > 0:
-                time.sleep(sleep)
     except KeyboardInterrupt:
         pass
     finally:
