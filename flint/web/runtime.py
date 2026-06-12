@@ -12,9 +12,12 @@ from __future__ import annotations
 
 import asyncio
 
+from flint.config import WEB_AUTO
 from flint.core.background_service import BackgroundServiceRuntime
+from flint.core.service_registry import flint_background_service
 
 
+@flint_background_service
 class WebServerRuntime(BackgroundServiceRuntime):
     _ICON = chr(0xF0AC)  # fa-globe
 
@@ -44,6 +47,18 @@ class WebServerRuntime(BackgroundServiceRuntime):
     def request_stop(self) -> None:
         if self._loop and self._running:
             self._loop.call_soon_threadsafe(self._loop.stop)
+
+    def should_autostart(self, ctx) -> bool:
+        if WEB_AUTO:
+            return True
+        try:
+            return ctx.hal.storage_get(None, "web_server", "autostart") == "1"
+        except Exception:
+            return False
+
+    def autostart(self, ctx) -> None:
+        from flint.web.autostart import start as web_start
+        web_start(ctx.registry, ctx.screen_cast, ctx.remote_input, hal=ctx.hal)
 
 
 RUNTIME = WebServerRuntime()
