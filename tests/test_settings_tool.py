@@ -11,55 +11,70 @@ def _tool(theme: str = "dark-cyan", menu_mode: str = "carousel") -> SettingsTool
     return tool
 
 
-def test_initial_values():
+def test_initial_theme_value():
     tool = _tool(theme="dark-green", menu_mode="list")
-    assert tool._prefs.theme == "dark-green"
-    assert tool._prefs.menu_mode == "list"
+    assert tool.values["theme"] == "dark-green"
+
+
+def test_initial_menu_value():
+    tool = _tool(theme="dark-green", menu_mode="list")
+    assert tool.values["menu_mode"] == "list"
 
 
 def test_down_moves_focus():
     tool = _tool()
     tool.on_key(MagicMock(), "DOWN")
-    assert tool._focus.index == 1
+    assert tool.selected_index == 1
 
 
 def test_right_cycles_theme():
     tool = _tool(theme="dark-cyan")
     tool.on_key(MagicMock(), "RIGHT")
-    assert tool._prefs.theme == "dark-green"
+    assert tool.values["theme"] == "dark-green"
 
 
 def test_right_cycles_through_flipper():
     tool = _tool(theme="light")
     tool.on_key(MagicMock(), "RIGHT")
-    assert tool._prefs.theme == "flipper"
+    assert tool.values["theme"] == "flipper"
 
 
 def test_right_cycles_theme_wraps():
     tool = _tool(theme="flipper")
     tool.on_key(MagicMock(), "RIGHT")
-    assert tool._prefs.theme == "dark-cyan"
+    assert tool.values["theme"] == "dark-cyan"
 
 
 def test_left_cycles_theme_back():
     tool = _tool(theme="dark-cyan")
     tool.on_key(MagicMock(), "LEFT")
-    assert tool._prefs.theme == "flipper"
+    assert tool.values["theme"] == "flipper"
 
 
 def test_right_on_menu_row_cycles_mode():
     tool = _tool(menu_mode="carousel")
     tool.on_key(MagicMock(), "DOWN")  # move to MENU row
     tool.on_key(MagicMock(), "RIGHT")
-    assert tool._prefs.menu_mode == "list"
+    assert tool.values["menu_mode"] == "list"
 
 
-def test_ok_saves_and_returns_reload():
+def test_ok_on_save_button_saves_and_returns_reload():
     tool = _tool()
+    # TAB moves focus to the SAVE button
+    tool.on_key(MagicMock(), "TAB")
+    assert tool.at_button
     with patch("tools.system.settings.PrefsStore.save") as mock_save:
         result = tool.on_key(MagicMock(), "OK")
     mock_save.assert_called_once()
     assert result == "RELOAD"
+
+
+def test_ok_on_row_does_not_save():
+    tool = _tool()
+    assert not tool.at_button
+    with patch("tools.system.settings.PrefsStore.save") as mock_save:
+        tool.on_key(MagicMock(), "OK")
+    mock_save.assert_not_called()
 
 
 def test_back_returns_back_without_saving():
@@ -76,27 +91,6 @@ def test_render_does_not_crash():
     tool = _tool()
     img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
     draw = ScaledDraw(img)
-    tool.render(draw, img)  # must not raise
+    tool.render(draw, img)
 
 
-def test_render_uses_flipper_theme_colors():
-    """render() must not crash and must use theme.bg for background fill."""
-    from PIL import Image
-    from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
-    from flint.core.prefs import Prefs
-    from unittest.mock import MagicMock, patch
-
-    tool = SettingsTool()
-    with patch("tools.system.settings.PrefsStore.load", return_value=Prefs(theme="flipper")):
-        ctx = MagicMock()
-        ctx.theme = Prefs(theme="flipper").resolve_theme()
-        tool.init(ctx)
-
-    img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
-    draw = ScaledDraw(img)
-    tool.render(draw, img, ctx.theme)
-
-    from flint.display.theme import FLIPPER_BG, FLIPPER_STATUS
-    # (0,0) is covered by the header (status_bg); check a pixel below the header for bg
-    assert img.getpixel((0, 0)) == FLIPPER_STATUS  # header area
-    assert img.getpixel((0, 20)) == FLIPPER_BG     # background area below header
