@@ -249,14 +249,16 @@ class FindMyBeaconTool(FormScreenBase):
             self._error = str(e)
 
     def _regen_key(self) -> None:
-        threading.Thread(target=self._generate_key, daemon=True).start()
         if FINDMY_RUNTIME.active and self._ctx is not None:
             try:
                 self._ctx.hal.bt_findmy_stop()
                 FINDMY_RUNTIME.mark_stopped()
-                threading.Thread(target=self._toggle_beacon, daemon=True).start()
             except Exception as e:
                 self._error = str(e)
+                return
+            threading.Thread(target=self._generate_key_and_resume, args=(self._ctx,), daemon=True).start()
+        else:
+            threading.Thread(target=self._generate_key, daemon=True).start()
 
     def _toggle_beacon(self) -> None:
         if self._ctx is None:

@@ -83,7 +83,6 @@ class HwSettingsBase(FormScreenBase):
             self._last_source = new_source
             choices = self._rows[0].choices  # preserve current choices list
             self._set_rows(self._build_rows(choices, new_source))
-            self._index = 0
         return None
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:

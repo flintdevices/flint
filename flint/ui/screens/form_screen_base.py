@@ -116,10 +116,12 @@ class FormScreenBase:
             btn_reserve = (_ROW_H + _PAD_Y * 2) if self._button_label is not None else 0
             content_h = DISPLAY_HEIGHT - HEADER_H - HINT_H - _PAD_Y * 2 - btn_reserve
             visible_count = max(1, content_h // _ROW_H)
-        if self._index < self._scroll_offset:
-            self._scroll_offset = self._index
-        elif self._index >= self._scroll_offset + visible_count:
-            self._scroll_offset = self._index - visible_count + 1
+        # Clamp to the last row index: the button lives outside the scrollable area.
+        row_idx = min(self._index, max(0, len(self._rows) - 1))
+        if row_idx < self._scroll_offset:
+            self._scroll_offset = row_idx
+        elif row_idx >= self._scroll_offset + visible_count:
+            self._scroll_offset = row_idx - visible_count + 1
 
     def on_key(self, key: str) -> str | None:
         # String editor intercepts all keys
@@ -223,10 +225,11 @@ class FormScreenBase:
             label_color = t.accent if selected else TEXT_SECONDARY
             draw.text((label_x, y + 2), row.label.upper(), fill=label_color, font=font_xs)
 
-            if selected:
+            if row.type != "readonly":
+                box_color = t.accent if selected else STONE_700
                 draw.rectangle(
                     [label_x + label_w - 2, y, value_right, y + _ROW_H - 2],
-                    fill=None, outline=STONE_700, width=1,
+                    fill=None, outline=box_color, width=1,
                 )
 
             val = self._values.get(row.key, "")
@@ -257,12 +260,6 @@ class FormScreenBase:
             visible=visible_count,
             offset=self._scroll_offset,
         )
-
-        # Scroll arrows
-        if self._scroll_offset > 0:
-            draw.text((scrollbar_x, content_top), "▲", font=font_xs, fill=TEXT_MUTED)
-        if self._scroll_offset + visible_count < len(self._rows):
-            draw.text((scrollbar_x, content_top + content_h - _ROW_H), "▼", font=font_xs, fill=TEXT_MUTED)
 
         # Button row
         if self._button_label:
