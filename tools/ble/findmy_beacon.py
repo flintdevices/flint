@@ -200,7 +200,7 @@ class FindMyBeaconTool(FormScreenBase):
     # --- key hints -----------------------------------------------------------
 
     def _key_hints(self) -> list[tuple[str, str]]:
-        return [("TAB", "Toggle"), ("◄►", "Change"), ("▲▼", "Move"), ("BACK", "Exit")]
+        return [("TAB", "Toggle"), ("◄ ►", "Change"), ("▲▼", "Move"), ("BACK", "Exit")]
 
     # --- internals -----------------------------------------------------------
 

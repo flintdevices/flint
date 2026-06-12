@@ -109,7 +109,7 @@ class FormScreenBase:
         return len(self._rows) + (1 if self._button_label is not None else 0)
 
     def _key_hints(self) -> list[tuple[str, str]]:
-        return [("▲▼", "Move"), ("◄►", "Change"), ("BACK", "Back")]
+        return [("▲▼", "Move"), ("◄ ►", "Change"), ("BACK", "Back")]
 
     def _follow_selection(self, visible_count: int = 0) -> None:
         if visible_count == 0:
