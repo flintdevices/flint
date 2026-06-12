@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from flint.web.screen_cast import ScreenCast
     from flint.ui.theme import Theme as ThemeType
     from flint.ui.nav_stack import NavStack
+    from flint.core.registry import Registry
 
 
 @dataclass
@@ -18,6 +19,7 @@ class FlintContext:
     _extra: dict = field(default_factory=dict)
     screen_cast: Optional["ScreenCast"] = None
     remote_input: Optional["RemoteInput"] = None
+    registry: Optional["Registry"] = None
     theme: "ThemeType" = field(default_factory=lambda: _default_theme())
     status_icons: list = field(default_factory=list)
     nav: Optional["NavStack"] = None
