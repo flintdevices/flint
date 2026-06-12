@@ -6,6 +6,30 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.25] - 2026-06-12
+
+### Anomaly Detector
+- **Fixed:** Fixed 9 concurrency and state management bugs including duplicate monitoring threads, missing error reporting, and proper state cleanup
+
+### Bluetooth
+- **New:** FindMy Beacon tool for Apple AirTag-compatible tracking using OpenHaystack BLE advertising, with automatic startup on boot and persistent beacon state
+
+### Core Infrastructure
+- **New:** Services can now start automatically on boot through the new ServiceRegistry system
+
+### Documentation
+- **New:** Added Architecture Decision Records (ADRs) for Hardware Abstraction Layer and GitHub Actions CI/CD pipeline
+- **Docs:** Expanded documentation for service registry, form screen components, and FindMy beacon implementation
+
+### Interface
+- **Improved:** Form-based screens now display borders on all editable rows and have more accurate scrollbar positioning
+- **Fixed:** Corrected scrolling bug where rapid control changes could misposition the scroll view
+
+### Web Server
+- **Improved:** Web server can now start automatically on boot
+
+---
+
 ## [0.0.24] - 2026-06-11
 
 ### Hardware
