@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import hashlib
 import threading
 import time
@@ -12,13 +13,13 @@ from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    BG_ELEVATED, BG_SECONDARY, CYAN_500, STONE_700, TEXT_INVERSE, TEXT_MUTED,
-    TEXT_PRIMARY, TEXT_SIZE, VOID,
+    BG_ELEVATED, BG_SECONDARY, TEXT_INVERSE,
 )
 from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints, HINT_H as _HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H, draw_alert
 from flint.ui.screens.file_browser_screen import FileBrowserScreen
+from flint.ui.theme import Theme
 from flint.ui.widgets.modal import Modal
 from flint.ui.widgets.stat_card import StatCard
 from flint.ui.widgets.stats_grid import StatsGrid
@@ -26,7 +27,6 @@ from flint.ui.widgets.string_editor import StringEditor
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
-    from flint.ui.theme import Theme
 
 
 class _State(Enum):
@@ -298,7 +298,7 @@ class FileManagerTool:
             self._editor_dirty = False
             self._state = _State.BROWSE
 
-    def _render_editor(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
+    def _render_editor(self, draw: ScaledDraw, img: Image.Image, t: Theme) -> None:
         w, h = img.width, img.height
         title = (self._editor_path.name if self._editor_path else "EDITOR")
         if self._editor_dirty:
@@ -307,15 +307,15 @@ class FileManagerTool:
             title += "  [truncated]"
         draw_tool_header(draw, img, title)
 
-        font = _default_font(TEXT_SIZE["xs"])
+        font = _default_font(t.font_size_xs)
         top = HEADER_H + 2
-        row_h = TEXT_SIZE["xs"] + 3
+        row_h = t.font_size_xs + 3
         visible = max(1, (h - top - _HINT_H - 2) // row_h)
 
         if self._editor_error:
             draw_alert(img, (0, top, w, top + 16), self._editor_error, variant="error")
         elif not self._lines_ready:
-            draw.text((4, top + 4), "Loading…", fill=TEXT_MUTED, font=font)
+            draw.text((4, top + 4), "Loading…", fill=t.muted, font=font)
         else:
             scroll = max(0, self._editor_focus.index - visible + 1)
             for i in range(visible):
@@ -332,14 +332,13 @@ class FileManagerTool:
                     if (focused and self._line_editor)
                     else self._lines[abs_i]
                 )
-                draw.text((2, y), num, fill=TEXT_MUTED, font=font)
-                fg = getattr(theme, "fg", TEXT_PRIMARY)
-                draw.text((26, y), line_text, fill=CYAN_500 if focused else fg, font=font)
+                draw.text((2, y), num, fill=t.muted, font=font)
+                draw.text((26, y), line_text, fill=t.accent if focused else t.fg, font=font)
 
         if self._line_editor:
-            render_key_hints(draw, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("BACK", "Cancel")])
+            render_key_hints(draw, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("BACK", "Cancel")], text_color=t.muted)
         else:
-            render_key_hints(draw, img, hints=[("▲▼", "Line"), ("OK", "Edit"), ("F2", "Save"), ("BACK", "Cancel")])
+            render_key_hints(draw, img, hints=[("▲▼", "Line"), ("OK", "Edit"), ("F2", "Save"), ("BACK", "Cancel")], text_color=t.muted)
 
     def _enter_details(self, path: Path) -> None:
         self._details_path = path
@@ -383,12 +382,12 @@ class FileManagerTool:
             self._state = _State.BROWSE
         return None
 
-    def _render_details(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
+    def _render_details(self, draw: ScaledDraw, img: Image.Image, t: Theme) -> None:
         draw_tool_header(draw, img, "DETAILS")
         w, h = img.width, img.height
-        font = _default_font(TEXT_SIZE["sm"])
+        font = _default_font(t.font_size_sm)
         name = self._details_path.name if self._details_path else ""
-        draw.text((4, HEADER_H + 3), name, fill=CYAN_500, font=font)
+        draw.text((4, HEADER_H + 3), name, fill=t.accent, font=font)
 
         md5_display = (self._details_md5[:8] + "…") if self._details_md5 else "Computing…"
 
@@ -398,10 +397,10 @@ class FileManagerTool:
             StatCard("MD5",      md5_display),
             StatCard("CREATED",  self._details_ctime),
         ])
-        top = HEADER_H + TEXT_SIZE["sm"] + 8
+        top = HEADER_H + t.font_size_sm + 8
         grid.render(draw, img, rect=(4, top, w - 8, h - top - _HINT_H - 4))
 
-        render_key_hints(draw, img, hints=[("BACK", "Back")])
+        render_key_hints(draw, img, hints=[("BACK", "Back")], text_color=t.muted)
 
     def _on_key_move(self, ctx: FlintContext, key: str) -> str | None:
         assert self._move_browser is not None
@@ -417,7 +416,6 @@ class FileManagerTool:
             try:
                 self._move_target.rename(new_path)
             except OSError as exc:
-                import errno
                 if exc.errno == errno.EXDEV:
                     self._error = "Cannot move across devices"
                 else:
@@ -485,75 +483,74 @@ class FileManagerTool:
         self._mkdir_editor.on_key(key)
         return None
 
-    def _render_new_folder(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
+    def _render_new_folder(self, draw: ScaledDraw, img: Image.Image, t: Theme) -> None:
         assert self._mkdir_editor is not None
         w, h = img.width, img.height
         pad_x, pad_y = 30, 45
         box_x0, box_y0 = pad_x, pad_y
         box_x1, box_y1 = w - pad_x, h - pad_y
 
-        draw.rectangle([0, 0, w, h], fill=VOID)
+        draw.rectangle([0, 0, w, h], fill=t.bg)
         draw.rectangle([box_x0, box_y0, box_x1, box_y1], fill=BG_ELEVATED)
-        draw.rectangle([box_x0, box_y0, box_x1, box_y1], outline=STONE_700, width=1)
+        draw.rectangle([box_x0, box_y0, box_x1, box_y1], outline=t.muted, width=1)
 
-        font = _default_font(TEXT_SIZE["sm"])
-        draw.text((box_x0 + 8, box_y0 + 4), "NEW FOLDER", fill=CYAN_500, font=font)
-        draw.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=STONE_700, width=1)
-        draw.text((box_x0 + 8, box_y0 + 22), self._mkdir_editor.display, fill=TEXT_PRIMARY, font=font)
+        font = _default_font(t.font_size_sm)
+        draw.text((box_x0 + 8, box_y0 + 4), "NEW FOLDER", fill=t.accent, font=font)
+        draw.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=t.muted, width=1)
+        draw.text((box_x0 + 8, box_y0 + 22), self._mkdir_editor.display, fill=t.fg, font=font)
 
-        render_key_hints(draw, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Create"), ("BACK", "Cancel")])
+        render_key_hints(draw, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Create"), ("BACK", "Cancel")], text_color=t.muted)
 
-    def _render_action_menu(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
+    def _render_action_menu(self, draw: ScaledDraw, img: Image.Image, t: Theme) -> None:
         w, h = img.width, img.height
         pad_x, pad_y = 40, 30
         box_x0, box_y0 = pad_x, pad_y
         box_x1, box_y1 = w - pad_x, h - pad_y
 
-        draw.rectangle([0, 0, w, h], fill=VOID)
+        draw.rectangle([0, 0, w, h], fill=t.bg)
         draw.rectangle([box_x0, box_y0, box_x1, box_y1], fill=BG_ELEVATED)
-        draw.rectangle([box_x0, box_y0, box_x1, box_y1], outline=STONE_700, width=1)
+        draw.rectangle([box_x0, box_y0, box_x1, box_y1], outline=t.muted, width=1)
 
-        font = _default_font(TEXT_SIZE["sm"])
-        draw.text((box_x0 + 8, box_y0 + 4), "ACTIONS", fill=CYAN_500, font=font)
-        draw.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=STONE_700, width=1)
+        font = _default_font(t.font_size_sm)
+        draw.text((box_x0 + 8, box_y0 + 4), "ACTIONS", fill=t.accent, font=font)
+        draw.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=t.muted, width=1)
 
-        row_h = TEXT_SIZE["sm"] + 4
+        row_h = t.font_size_sm + 4
         y = box_y0 + 20
         for i, item in enumerate(self._action_items):
             focused = self._action_focus.is_focused(i)
             if focused:
-                draw.rectangle([box_x0 + 2, y - 1, box_x1 - 2, y + row_h - 1], fill=CYAN_500)
+                draw.rectangle([box_x0 + 2, y - 1, box_x1 - 2, y + row_h - 1], fill=t.accent)
             draw.text(
                 (box_x0 + 8, y),
                 item,
                 font=font,
-                fill=TEXT_INVERSE if focused else TEXT_PRIMARY,
+                fill=TEXT_INVERSE if focused else t.fg,
             )
             y += row_h
 
-        render_key_hints(draw, img, hints=[("▲▼", "Select"), ("OK", "Confirm"), ("BACK", "Cancel")])
+        render_key_hints(draw, img, hints=[("▲▼", "Select"), ("OK", "Confirm"), ("BACK", "Cancel")], text_color=t.muted)
 
-    def _render_rename(self, draw: ScaledDraw, img: Image.Image, theme: object) -> None:
+    def _render_rename(self, draw: ScaledDraw, img: Image.Image, t: Theme) -> None:
         assert self._rename_editor is not None
         w, h = img.width, img.height
         pad_x, pad_y = 30, 45
         box_x0, box_y0 = pad_x, pad_y
         box_x1, box_y1 = w - pad_x, h - pad_y
 
-        draw.rectangle([0, 0, w, h], fill=VOID)
+        draw.rectangle([0, 0, w, h], fill=t.bg)
         draw.rectangle([box_x0, box_y0, box_x1, box_y1], fill=BG_ELEVATED)
-        draw.rectangle([box_x0, box_y0, box_x1, box_y1], outline=STONE_700, width=1)
+        draw.rectangle([box_x0, box_y0, box_x1, box_y1], outline=t.muted, width=1)
 
-        font = _default_font(TEXT_SIZE["sm"])
-        draw.text((box_x0 + 8, box_y0 + 4), "RENAME", fill=CYAN_500, font=font)
-        draw.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=STONE_700, width=1)
-        draw.text((box_x0 + 8, box_y0 + 22), self._rename_editor.display, fill=TEXT_PRIMARY, font=font)
+        font = _default_font(t.font_size_sm)
+        draw.text((box_x0 + 8, box_y0 + 4), "RENAME", fill=t.accent, font=font)
+        draw.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=t.muted, width=1)
+        draw.text((box_x0 + 8, box_y0 + 22), self._rename_editor.display, fill=t.fg, font=font)
 
-        render_key_hints(draw, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Save"), ("BACK", "Cancel")])
+        render_key_hints(draw, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Save"), ("BACK", "Cancel")], text_color=t.muted)
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme | None = None) -> None:
-        from flint.ui.theme import Theme as _Theme
-        t = theme or _Theme()
+        t = theme or Theme()
         if self._state == _State.BROWSE:
             assert self._browser is not None
             self._browser.render(draw, img, t, hints=[("▲▼", "Scroll"), ("OK", "Open"), ("F2", "Actions"), ("BACK", "Back")])

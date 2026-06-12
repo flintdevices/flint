@@ -8,16 +8,14 @@ from typing import TYPE_CHECKING, Any
 from PIL import Image
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
+from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    VOID,
-    TEXT_PRIMARY,
     WARNING, ERROR, SUCCESS,
-    load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.screens.file_browser_screen import FileBrowserScreen
+from flint.ui.theme import Theme
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -201,20 +199,18 @@ class JsRunnerTool:
             self._output_scroll += 1
         return None
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, draw: ScaledDraw, img: Image.Image, theme: Theme | None = None) -> None:
+        _t = theme or Theme()
         if self._browser_requested:
-            if theme is None:
-                from flint.ui.theme import Theme
-                theme = Theme()
-            self._get_browser().render(draw, img, theme)
+            self._get_browser().render(draw, img, _t)
             return
         w, h = img.width, img.height
-        font = load_font("sm")
+        font = _default_font(_t.font_size_sm)
 
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
-        self._render_output(draw, img, w, h, font)
+        draw.rectangle([(0, 0), (w, h)], fill=_t.bg)
+        self._render_output(draw, img, w, h, font, _t)
 
-    def _render_output(self, draw: ScaledDraw, img: Image.Image, w: int, h: int, font) -> None:
+    def _render_output(self, draw: ScaledDraw, img: Image.Image, w: int, h: int, font, _t: Theme) -> None:
         title = self._current_script or "JS OUTPUT"
         status_color = WARNING if self._running else (ERROR if self._error else SUCCESS)
         status = "RUN" if self._running else ("ERR" if self._error else "OK")
@@ -234,8 +230,8 @@ class JsRunnerTool:
 
         for i, line in enumerate(lines[self._output_scroll:self._output_scroll + visible_rows]):
             y = content_top + i * _ROW_H
-            color = ERROR if line.startswith("ERROR") else TEXT_PRIMARY
+            color = ERROR if line.startswith("ERROR") else _t.fg
             draw.text((_PAD_X, y + 1), line[:52], font=font, fill=color)
 
         hints: list[tuple[str, str]] = [("▲▼", "Scroll"), ("OK", "Re-run"), ("BACK", "Exit")]
-        render_key_hints(draw, img, hints=hints)
+        render_key_hints(draw, img, hints=hints, text_color=_t.muted)

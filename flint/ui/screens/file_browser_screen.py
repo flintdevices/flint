@@ -6,8 +6,7 @@ from typing import Callable, TYPE_CHECKING
 
 from flint.display.config import _default_font
 from flint.display.theme import (
-    BG_SECONDARY, CYAN_500,
-    TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED,
+    BG_SECONDARY,
     load_icon_font as _load_icon_font,
 )
 from flint.ui.focus import FocusRing
@@ -137,21 +136,23 @@ class FileBrowserScreen:
         self,
         draw: "ScaledDraw",
         img: "Image.Image",
-        theme: "Theme",
+        theme: "Theme | None" = None,
         hints: list[tuple[str, str]] | None = None,
     ) -> None:
+        from flint.ui.theme import Theme as _Theme
+        _t = theme or _Theme()
         w, h = img.width, img.height
-        font = _default_font(theme.font_size_sm)
-        icon_font = _load_icon_font(theme.font_size_sm)
+        font = _default_font(_t.font_size_sm)
+        icon_font = _load_icon_font(_t.font_size_sm)
 
         draw_tool_header(draw, img, self._title)
 
-        crumb_h = theme.font_size_sm + theme.padding_y
-        self._render_breadcrumb(draw, font, w, HEADER_H, crumb_h)
+        crumb_h = _t.font_size_sm + _t.padding_y
+        self._render_breadcrumb(draw, font, w, HEADER_H, crumb_h, _t)
 
-        row_h = theme.font_size_sm + theme.padding_y + 4
-        top = HEADER_H + crumb_h + theme.padding_y
-        bottom = h - HINT_H - theme.padding_y
+        row_h = _t.font_size_sm + _t.padding_y + 4
+        top = HEADER_H + crumb_h + _t.padding_y
+        bottom = h - HINT_H - _t.padding_y
         content_h = bottom - top
         visible = max(1, content_h // row_h)
 
@@ -160,9 +161,9 @@ class FileBrowserScreen:
         if self._error:
             draw_alert(img, (0, top, w, top + 16), self._error, variant="error")
         elif not self._entries:
-            self._render_empty(draw, font, top, bottom, w)
+            self._render_empty(draw, font, top, bottom, w, _t)
         else:
-            self._render_entries(draw, font, icon_font, top, row_h, visible, w)
+            self._render_entries(draw, font, icon_font, top, row_h, visible, w, _t)
             draw_scrollbar(
                 draw,
                 x=w - 4,
@@ -171,21 +172,21 @@ class FileBrowserScreen:
                 total=len(self._entries),
                 visible=visible,
                 offset=self._scroll,
-                accent=theme.accent,
+                accent=_t.accent,
             )
 
         footer = hints if hints is not None else [("▲▼", "Scroll"), ("OK", "Open"), ("BACK", "Back")]
-        render_key_hints(draw, img, hints=footer)
+        render_key_hints(draw, img, hints=footer, text_color=_t.muted)
 
-    def _render_breadcrumb(self, draw: "ScaledDraw", font, w: int, y_top: int, crumb_h: int) -> None:
+    def _render_breadcrumb(self, draw: "ScaledDraw", font, w: int, y_top: int, crumb_h: int, _t: "Theme") -> None:
         crumb = str(self._cwd)
         max_chars = (w - 8) // 6
         if len(crumb) > max_chars:
             crumb = "…" + crumb[-(max_chars - 1):]
         y = y_top + (crumb_h - font.size) // 2
-        draw.text((4, y), crumb, font=font, fill=TEXT_SECONDARY)
+        draw.text((4, y), crumb, font=font, fill=_t.muted)
 
-    def _render_empty(self, draw: "ScaledDraw", font, top: int, bottom: int, w: int) -> None:
+    def _render_empty(self, draw: "ScaledDraw", font, top: int, bottom: int, w: int, _t: "Theme") -> None:
         msg = "Empty directory"
         try:
             tw = draw.textlength(msg, font=font)
@@ -193,9 +194,9 @@ class FileBrowserScreen:
             tw = len(msg) * 6
         x = (w - tw) // 2
         y = top + (bottom - top) // 2
-        draw.text((x, y), msg, font=font, fill=TEXT_MUTED)
+        draw.text((x, y), msg, font=font, fill=_t.muted)
 
-    def _render_entries(self, draw: "ScaledDraw", font, icon_font, top: int, row_h: int, visible: int, w: int) -> None:
+    def _render_entries(self, draw: "ScaledDraw", font, icon_font, top: int, row_h: int, visible: int, w: int, _t: "Theme") -> None:
         for i in range(visible):
             abs_i = self._scroll + i
             if abs_i >= len(self._entries):
@@ -207,7 +208,7 @@ class FileBrowserScreen:
             if focused:
                 draw.rectangle([0, y - 2, w, y + row_h - 2], fill=BG_SECONDARY)
 
-            color = CYAN_500 if focused else (TEXT_SECONDARY if entry.is_dir else TEXT_PRIMARY)
+            color = _t.accent if focused else (_t.muted if entry.is_dir else _t.fg)
             icon = _ICON_DIR if entry.is_dir else _ICON_FILE
             label = (entry.name + "/") if entry.is_dir else entry.name
 
