@@ -70,11 +70,20 @@ const screen   = document.getElementById('screen');
 const connDot  = document.getElementById('conn-dot');
 const statusLive = document.getElementById('status-live');
 
-const scale = new URLSearchParams(location.search).get('scale') === '2' ? 2 : 1;
-if (scale === 2) {
-  screen.width  = 640;
-  screen.height = 340;
+const _logicalW = 320;
+const _logicalH = 170;
+const _forcedScale = parseInt(new URLSearchParams(location.search).get('scale') || '1', 10);
+
+function setupHiDPI() {
+  const DPR = Math.max(1, Math.floor(window.devicePixelRatio || 1));
+  const ctx = screen.getContext('2d');
+  screen.width  = _logicalW * _forcedScale * DPR;
+  screen.height = _logicalH * _forcedScale * DPR;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 }
+setupHiDPI();
+window.addEventListener('resize', setupHiDPI);
 
 let ws = null;
 let reconnectTimer = null;
@@ -97,7 +106,7 @@ function setLive(live) {
 
 function connect() {
   if (ws) return;
-  const wsPath = scale === 2 ? '/ws/screen?scale=2' : '/ws/screen';
+  const wsPath = _forcedScale === 2 ? '/ws/screen?scale=2' : '/ws/screen';
   ws = new WebSocket(wsUrl(wsPath));
   ws.binaryType = 'arraybuffer';
 
