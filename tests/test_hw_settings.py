@@ -44,13 +44,16 @@ def test_init_loads_hw_config(tmp_path, monkeypatch):
 def test_source_choices_no_onboard():
     tool = _TestSettings()
     tool.init(_make_ctx(ir_pins=None))
-    assert "Onboard" not in tool._source_field.choices
+    # Source row is rows[0]; its choices should not contain "Onboard"
+    source_row = tool._rows[0]
+    assert "Onboard" not in source_row.choices
 
 
 def test_source_choices_with_onboard():
     tool = _TestSettings()
     tool.init(_make_ctx(ir_pins=IrPins(tx_gpio=12)))
-    assert "Onboard" in tool._source_field.choices
+    source_row = tool._rows[0]
+    assert "Onboard" in source_row.choices
 
 
 def test_on_key_left_right_changes_source(tmp_path, monkeypatch):
@@ -58,9 +61,12 @@ def test_on_key_left_right_changes_source(tmp_path, monkeypatch):
     tool = _TestSettings()
     ctx = _make_ctx(ir_pins=None)
     tool.init(ctx)
-    initial = tool._source_field.value
+    initial = tool.values.get("source")
     tool.on_key(ctx, "RIGHT")
-    assert tool._source_field.value != initial or len(tool._source_field.choices) == 1
+    # Only meaningful if more than one choice
+    source_row = tool._rows[0]
+    if len(source_row.choices) > 1:
+        assert tool.values.get("source") != initial
 
 
 def test_on_key_back_returns_back(tmp_path, monkeypatch):
@@ -77,8 +83,8 @@ def test_on_key_ok_saves_and_returns_back(tmp_path, monkeypatch):
     tool = _TestSettings()
     ctx = _make_ctx()
     tool.init(ctx)
-    # Navigate to Save button (focus index past all pin fields)
-    tool._focus_idx = tool._save_focus_idx()
+    # Navigate to Save button
+    tool._index = tool._total_items() - 1
     result = tool.on_key(ctx, "OK")
     assert result == "BACK"
     loaded = HwConfigStore.load()
@@ -102,4 +108,4 @@ def test_deinit_is_idempotent(tmp_path, monkeypatch):
     ctx = _make_ctx()
     tool.init(ctx)
     tool.deinit(ctx)
-    tool.deinit(ctx)  # must not raise
+    tool.deinit(ctx)
