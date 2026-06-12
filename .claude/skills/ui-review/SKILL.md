@@ -18,6 +18,7 @@ Read these files to have the current ground truth in context:
 2. `flint/display/theme.py` — all available color and size tokens
 3. `flint/shell/widgets/__init__.py` — exported generic widgets
 4. `flint/shell/rich_output_screen.py` — paginated layout helper
+5. `flint/ui/screens/form_screen_base.py` — FormRow types, FormScreenBase API, button_label semantics
 
 Do not skip any of these. They are the audit baseline.
 
@@ -90,6 +91,16 @@ For each FAIL, write one line: what is wrong and the exact fix.
 | H2 | No string-interpolated config written inline — configs go to `tools/<cat>/assets/` | |
 | H3 | No decoration: no gradients, no heavy shadows, rounded corners only at `radius-sm` (2px) | |
 | H4 | No verbose status messages — labels are short, operational, uppercase or title-case | |
+
+### 3F — Form Screens
+
+| # | Check | Result |
+|---|-------|--------|
+| F1 | Any tool screen with key-value rows + a submit action extends `FormScreenBase` from `flint.ui.screens.form_screen_base` — custom row rendering in `render()` is a violation | |
+| F2 | No hardcoded `"[OK] RUN"`, `"[  SAVE  ]"`, or similar inline button strings in `render()` — button row comes from `button_label` param | |
+| F3 | No direct `render_key_hints()` call inside a `FormScreenBase` subclass `render()` — call `super().render()` and override `_key_hints()` instead | |
+| F4 | `button_label=None` used when action is triggered by a key hint (TAB, KEY1) rather than a focused submit row | |
+| F5 | `readonly` FormRow type used for display-only fields that must not respond to LEFT/RIGHT | |
 
 ---
 

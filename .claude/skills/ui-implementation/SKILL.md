@@ -53,11 +53,61 @@ Before drawing a single pixel, pick the right widget:
 | Multi-page dashboard | `RichOutputScreen` + `WidgetLayout` |
 | String editing in-place | `StringEditor` |
 | Confirmation overlay | `Modal` |
-| Form with multiple fields + RUN | `ParamScreen` |
+| Form with key-value fields + action button | `FormScreenBase` (or `ParamScreen` for YAML-driven ShellTools) |
 | Scrollable text output | `OutputScreen` |
 | Tool-specific, unreusable | inline `render()` — still use tokens |
 
 **Rule:** If your layout matches a widget, use it. Never re-implement what already exists.
+
+### Step 3B — FormScreenBase quick guide
+
+Use `FormScreenBase` when your tool needs a scrollable key-value form with an optional action button.
+
+```python
+from flint.ui.screens.form_screen_base import FormRow, FormScreenBase
+from flint.core.tool import flint_tool
+
+@flint_tool
+class MyTool(FormScreenBase):
+    id = "my_tool"
+    name = "My Tool"
+    category = "System"
+    icon = None
+
+    def __init__(self):
+        rows = [
+            FormRow("host",    "Host",    "string", ""),
+            FormRow("timeout", "Timeout", "int",    5, min=1, max=60),
+            FormRow("proto",   "Proto",   "enum",   "tcp", choices=["tcp","udp"]),
+            FormRow("status",  "Status",  "readonly", "idle"),
+        ]
+        super().__init__("MY TOOL", rows, button_label="RUN")
+
+    def _key_hints(self):
+        return [("TAB", "Start")] + super()._key_hints()
+
+    def init(self, ctx): pass
+    def deinit(self, ctx): pass
+
+    def on_key(self, ctx, key):
+        if key == "TAB":
+            self._start()
+            return None
+        result = super().on_key(key)   # passes only `key`, not `ctx`
+        if result == "SUBMIT":
+            self._start()
+        return result
+
+    def render(self, draw, img, theme=None):
+        super().render(draw, img, theme)
+        # draw overlays here (badges, status text) after super call
+```
+
+**FormRow types:** `string` (StringEditor on OK), `int` (LEFT/RIGHT ±1, min/max), `bool` (LEFT/RIGHT toggle), `enum`/`iface` (LEFT/RIGHT cycle choices), `readonly` (display only, no LEFT/RIGHT).
+
+**`button_label=None`:** suppresses the submit row. Use when action is key-triggered (TAB/KEY1).
+
+**`on_key` signature note:** `FormScreenBase.on_key(key)` takes only `key`. Tool `on_key(ctx, key)` should call `super().on_key(key)` — not `super().on_key(ctx, key)`.
 
 ---
 
