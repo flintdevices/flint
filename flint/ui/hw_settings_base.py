@@ -70,7 +70,7 @@ class HwSettingsBase(FormScreenBase):
     def deinit(self, ctx: Any) -> None:
         pass
 
-    def on_key(self, ctx: Any, key: str) -> str | None:
+    def on_key(self, ctx: Any, key: str) -> str | None:  # type: ignore[override]
         result = super().on_key(key)
         if result == "SUBMIT":
             self._save(ctx)

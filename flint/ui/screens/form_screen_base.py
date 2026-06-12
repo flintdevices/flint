@@ -5,9 +5,8 @@ from typing import Any
 
 from PIL import Image
 
-from flint.display.config import DISPLAY_HEIGHT, DISPLAY_WIDTH, ScaledDraw, _default_font
+from flint.display.config import DISPLAY_HEIGHT, ScaledDraw, _default_font
 from flint.display.theme import (
-    CYAN_500,
     STONE_700,
     TEXT_MUTED,
     TEXT_PRIMARY,

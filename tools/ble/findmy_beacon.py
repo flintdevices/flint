@@ -6,318 +6,300 @@ from typing import Any
 from PIL import Image
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import (
-    BG_SECONDARY,
-    CYAN_500,
-    ERROR,
-    STONE_700,
-    SUCCESS,
-    TEXT_MUTED,
-    TEXT_PRIMARY,
-    TEXT_SECONDARY,
-    WARNING,
-    BG_ELEVATED,
-    VOID,
-    TEXT_SIZE,
-)
-from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.display.config import ScaledDraw
+from flint.display.theme import ERROR, WARNING, TEXT_SIZE
+from flint.ui.key_hints import HINT_H
+from flint.ui.primitives import HEADER_H, draw_badge
+from flint.ui.screens.form_screen_base import FormRow, FormScreenBase
 from flint.ble.findmy_runtime import FINDMY_RUNTIME
 
-_HEADER_H = 18
-_PAD_X = 4
-_PAD_Y = 4
-_ROW_H = 14
-
-# Tag type definitions: (label, payload_size, company_id_bytes, type_bytes)
-# AirTag and Samsung use 31-byte Apple Nearby Info; Tile uses its own 21-byte format.
-_TAG_APPLE = "AirTag"
+_TAG_APPLE   = "AirTag"
 _TAG_SAMSUNG = "Samsung"
-_TAG_TILE = "Tile"
+_TAG_TILE    = "Tile"
 
 
 def _build_apple_payload(pub_key_x: bytes) -> bytes:
-    """Build a 31-byte OpenHaystack Apple FindMy advertisement payload."""
     adv = bytearray(31)
-    adv[0] = 0x1E       # length (30 follows)
-    adv[1] = 0xFF       # AD type: manufacturer specific
-    adv[2] = 0x4C       # Apple company ID low byte
-    adv[3] = 0x00       # Apple company ID high byte
-    adv[4] = 0x12       # FindMy type
-    adv[5] = 0x19       # length: 25
-    adv[6] = 0x00       # status
-    # bytes 7-28: public key bytes 6-27
+    adv[0] = 0x1E
+    adv[1] = 0xFF
+    adv[2] = 0x4C
+    adv[3] = 0x00
+    adv[4] = 0x12
+    adv[5] = 0x19
+    adv[6] = 0x00
     adv[7:29] = pub_key_x[6:28]
-    # byte 29: top 2 bits of key byte 0
     adv[29] = (pub_key_x[0] >> 6) & 0x03
     adv[30] = 0x00
     return bytes(adv)
 
 
 def _build_samsung_payload(pub_key_x: bytes) -> bytes:
-    """Build a 31-byte Samsung SmartTag-style advertisement."""
     adv = bytearray(31)
     adv[0] = 0x1E
     adv[1] = 0xFF
-    adv[2] = 0x75       # Samsung company ID low byte
-    adv[3] = 0x00       # Samsung company ID high byte
-    adv[4] = 0x42       # SmartTag type
-    adv[5] = 0x09       # length
-    adv[6:12] = pub_key_x[:6]
-    return bytes(adv)
-
-
-def _build_tile_payload(pub_key_x: bytes) -> bytes:
-    """Build a 21-byte Tile SmartTag-style advertisement."""
-    adv = bytearray(21)
-    adv[0] = 0x14
-    adv[1] = 0xFF
-    adv[2] = 0x80       # Tile company ID low byte
-    adv[3] = 0x03       # Tile company ID high byte
-    adv[4] = 0x02       # version
+    adv[2] = 0x75
+    adv[3] = 0x00
+    adv[4] = 0x42
     adv[5:11] = pub_key_x[:6]
     return bytes(adv)
 
 
+def _build_tile_payload(pub_key_x: bytes) -> bytes:
+    adv = bytearray(21)
+    adv[0] = 0x14
+    adv[1] = 0xFF
+    adv[2] = 0xE0
+    adv[3] = 0x05
+    adv[4:10] = pub_key_x[:6]
+    return bytes(adv)
+
+
 def _mac_from_key(pub_key_x: bytes) -> str:
-    """Derive the beacon MAC from the first 6 bytes of the public key X coordinate."""
     mac_bytes = bytearray(pub_key_x[:6])
-    mac_bytes[0] |= 0xC0  # set top 2 bits (static random address)
+    mac_bytes[0] |= 0xC0
     return ":".join(f"{b:02X}" for b in mac_bytes)
 
 
 def _generate_keypair() -> tuple[bytes, bytes]:
-    """Generate a P-224 ECDH key pair; returns (private_key_bytes, public_key_x_bytes)."""
     from cryptography.hazmat.backends import default_backend
     from cryptography.hazmat.primitives.asymmetric import ec
-
     private_key = ec.generate_private_key(ec.SECP224R1(), default_backend())
     pub_x = private_key.public_key().public_numbers().x.to_bytes(28, byteorder="big")
     priv_bytes = private_key.private_numbers().private_value.to_bytes(28, byteorder="big")
     return priv_bytes, pub_x
 
 
+_TAG_TYPES  = [_TAG_APPLE, _TAG_SAMSUNG, _TAG_TILE]
+_INTERVALS  = [1, 2, 5, 10]
+_TX_POWERS  = [0, -4, -8, -12]
+_TX_LABELS  = ["+0 dBm", "-4 dBm", "-8 dBm", "-12 dBm"]
+
+
 @flint_tool
-class FindMyBeaconTool:
-    id = "findmy_beacon"
-    name = "FindMy Beacon"
+class FindMyBeaconTool(FormScreenBase):
+    id       = "findmy_beacon"
+    name     = "FindMy Beacon"
     category = "Bluetooth"
-    icon = chr(0xF3C5)  # fa-location-dot
-
-    _TAG_TYPES = [_TAG_APPLE, _TAG_SAMSUNG, _TAG_TILE]
-    _INTERVALS = [1, 2, 5, 10]  # seconds
-    _TX_POWERS = [0, -4, -8, -12]  # dBm offsets
-
-    _num_rows = 4  # tag type, interval, tx power, mac display
+    icon     = chr(0xF3C5)
 
     def __init__(self) -> None:
-        self._tag_type_idx: int = 0
-        self._interval_idx: int = 1  # 2s default
-        self._tx_idx: int = 0
-        self._pub_key_x: bytes | None = None
-        self._mac: str = "??:??:??:??:??:??"
-        self._error: str | None = None
-        self._cursor: int = 0
-        self._ctx: Any = None
+        rows = [
+            FormRow("tag_type",     "TAG TYPE", "enum",     _TAG_APPLE,  choices=list(_TAG_TYPES)),
+            FormRow("interval_idx", "INTERVAL", "enum",     "2s",        choices=["1s", "2s", "5s", "10s"]),
+            FormRow("tx_idx",       "TX POWER", "enum",     "+0 dBm",    choices=list(_TX_LABELS)),
+            FormRow("mac",          "MAC",       "readonly", "GENERATING..."),
+        ]
+        super().__init__("FINDMY BEACON", rows, button_label=None)
         self._lock = threading.Lock()
+        self._pub_key_x: bytes | None = None
+        self._error: str | None = None
+        self._ctx: Any = None
 
-    def init(self, ctx) -> None:
-        from flint.ble.findmy_runtime import FINDMY_RUNTIME
+    # --- compat properties (tests access these directly) ---------------------
+
+    @property
+    def _cursor(self) -> int:
+        return self._index
+
+    @_cursor.setter
+    def _cursor(self, v: int) -> None:
+        self._index = v
+
+    @property
+    def _num_rows(self) -> int:
+        return len(self._rows)
+
+    @property
+    def _tag_type_idx(self) -> int:
+        tag = self.values.get("tag_type", _TAG_APPLE)
+        try:
+            return _TAG_TYPES.index(tag)
+        except ValueError:
+            return 0
+
+    @_tag_type_idx.setter
+    def _tag_type_idx(self, v: int) -> None:
+        self.set_value("tag_type", _TAG_TYPES[v % len(_TAG_TYPES)])
+
+    @property
+    def _interval_idx(self) -> int:
+        label = self.values.get("interval_idx", "2s")
+        labels = ["1s", "2s", "5s", "10s"]
+        try:
+            return labels.index(label)
+        except ValueError:
+            return 1
+
+    @_interval_idx.setter
+    def _interval_idx(self, v: int) -> None:
+        labels = ["1s", "2s", "5s", "10s"]
+        self.set_value("interval_idx", labels[v % len(labels)])
+
+    @property
+    def _tx_idx(self) -> int:
+        label = self.values.get("tx_idx", "+0 dBm")
+        try:
+            return _TX_LABELS.index(label)
+        except ValueError:
+            return 0
+
+    @_tx_idx.setter
+    def _tx_idx(self, v: int) -> None:
+        self.set_value("tx_idx", _TX_LABELS[v % len(_TX_LABELS)])
+
+    # --- tool contract -------------------------------------------------------
+
+    def init(self, ctx: Any) -> None:
         self._ctx = ctx
-        self._error = None
-        FINDMY_RUNTIME.bind_status_icons(ctx.status_icons)
+        tag_idx      = int(ctx.hal.storage_get(None, "findmy_beacon", "tag_type")      or "0")
+        interval_idx = int(ctx.hal.storage_get(None, "findmy_beacon", "interval_idx")  or "1")
+        tx_idx       = int(ctx.hal.storage_get(None, "findmy_beacon", "tx_power_idx")  or "0")
+        self._tag_type_idx  = tag_idx
+        self._interval_idx  = interval_idx
+        self._tx_idx        = tx_idx
 
-        # Load persisted config.
-        def _load_int(key: str, default: int) -> int:
-            try:
-                return int(ctx.hal.storage_get(None, self.id, key) or default)
-            except (TypeError, ValueError):
-                return default
+        was_active = ctx.hal.storage_get(None, "findmy_beacon", "beacon_active") == "1"
 
-        self._tag_type_idx = _load_int("tag_type", 0)
-        self._interval_idx = _load_int("interval_idx", 1)
-        self._tx_idx = _load_int("tx_power_idx", 0)
-
-        # If beacon was active before exit but not currently advertising, re-arm.
-        beacon_was_active = ctx.hal.storage_get(None, self.id, "beacon_active") == "1"
-        if beacon_was_active and not FINDMY_RUNTIME.active:
-            self._pub_key_x = None
-            self._mac = "GENERATING..."
-            threading.Thread(target=self._generate_key_and_resume, daemon=True).start()
-        elif not FINDMY_RUNTIME.active:
-            self._pub_key_x = None
-            self._mac = "GENERATING..."
+        if was_active and not FINDMY_RUNTIME.active:
+            threading.Thread(target=self._generate_key_and_resume, args=(ctx,), daemon=True).start()
+        else:
             threading.Thread(target=self._generate_key, daemon=True).start()
-        # else: beacon already running from autostart — pub_key unknown in this
-        # session but MAC display will show placeholder until user regenerates.
+
+        if hasattr(ctx, "status_icons") and isinstance(ctx.status_icons, list):
+            if FINDMY_RUNTIME.active and self.icon not in ctx.status_icons:
+                ctx.status_icons.append(self.icon)
+
+    def deinit(self, ctx: Any) -> None:
+        pass  # beacon outlives the tool screen by design
+
+    def on_key(self, ctx: Any, key: str) -> str | None:
+        if key in ("TAB", "KEY1"):
+            self._toggle_beacon()
+            return None
+        if key in ("LEFT", "RIGHT") and self.at_row("mac"):
+            self._regen_key()
+            return None
+        # LEFT/RIGHT on enum rows — persist after change
+        prev_tag      = self._tag_type_idx
+        prev_interval = self._interval_idx
+        prev_tx       = self._tx_idx
+        result = super().on_key(key)
+        if self._tag_type_idx != prev_tag:
+            ctx.hal.storage_set(None, "findmy_beacon", "tag_type", str(self._tag_type_idx))
+        if self._interval_idx != prev_interval:
+            ctx.hal.storage_set(None, "findmy_beacon", "interval_idx", str(self._interval_idx))
+        if self._tx_idx != prev_tx:
+            ctx.hal.storage_set(None, "findmy_beacon", "tx_power_idx", str(self._tx_idx))
+        return result
+
+    def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:
+        super().render(draw, img, theme)
+        self._draw_status_badge(draw, img)
+        self._draw_hints_overlay(draw, img)
+
+    # --- key hints -----------------------------------------------------------
+
+    def _key_hints(self) -> list[tuple[str, str]]:
+        return [("TAB", "Toggle"), ("◄►", "Change"), ("▲▼", "Move"), ("BACK", "Exit")]
+
+    # --- internals -----------------------------------------------------------
+
+    def _draw_status_badge(self, draw: ScaledDraw, img: Image.Image) -> None:
+        active = FINDMY_RUNTIME.active
+        label = "ACTIVE" if active else "IDLE"
+        variant = "success" if active else "muted"
+        badge_w = len(label) * 6 + 8
+        w = img.width
+        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), label, variant=variant)
+
+    def _draw_hints_overlay(self, draw: ScaledDraw, img: Image.Image) -> None:
+        from flint.display.config import _default_font
+        font_xs = _default_font(TEXT_SIZE["xs"])
+        h = img.height
+        if self._error:
+            draw.text((4, h - HINT_H - 14), self._error[:48], font=font_xs, fill=ERROR)
+        if self.at_row("mac"):
+            draw.text((4, h - HINT_H - 28), "◄ ► regen key", font=font_xs, fill=WARNING)
 
     def _generate_key(self) -> None:
         try:
             _, pub_x = _generate_keypair()
             with self._lock:
                 self._pub_key_x = pub_x
-                self._mac = _mac_from_key(pub_x)
+                self.set_value("mac", _mac_from_key(pub_x))
+            self._error = None
         except Exception as e:
             self._error = f"keygen: {e}"
 
-    def _generate_key_and_resume(self) -> None:
-        """Generate keypair, advertise, and mark runtime active."""
+    def _generate_key_and_resume(self, ctx: Any) -> None:
         try:
             _, pub_x = _generate_keypair()
             with self._lock:
                 self._pub_key_x = pub_x
-                self._mac = _mac_from_key(pub_x)
+                self.set_value("mac", _mac_from_key(pub_x))
             mac, payload = self._build_beacon_for_tag(self._tag_type_idx)
-            interval_ms = self._INTERVALS[self._interval_idx] * 1000
-            self._ctx.hal.bt_findmy_advertise(payload, mac, interval_ms)
-            from flint.ble.findmy_runtime import FINDMY_RUNTIME
+            interval_ms = _INTERVALS[self._interval_idx] * 1000
+            ctx.hal.bt_findmy_advertise(payload, mac, interval_ms)
             FINDMY_RUNTIME.mark_active()
+            if hasattr(ctx, "status_icons") and isinstance(ctx.status_icons, list):
+                if self.icon not in ctx.status_icons:
+                    ctx.status_icons.append(self.icon)
             self._error = None
         except Exception as e:
             self._error = str(e)
 
-    def deinit(self, ctx) -> None:
-        # UI-only reset. Radio keeps running.
-        self._error = None
-        self._cursor = 0
-
-    def _build_beacon_for_tag(self, tag_idx: int) -> tuple[str, bytes]:
-        """Return (mac_str, payload_bytes) for the current key and tag type."""
-        if self._pub_key_x is None:
-            raise RuntimeError("no key pair generated")
-        tag = self._TAG_TYPES[tag_idx]
-        if tag == _TAG_APPLE:
-            payload = _build_apple_payload(self._pub_key_x)
-        elif tag == _TAG_SAMSUNG:
-            payload = _build_samsung_payload(self._pub_key_x)
-        else:
-            payload = _build_tile_payload(self._pub_key_x)
-        return self._mac, payload
+    def _regen_key(self) -> None:
+        threading.Thread(target=self._generate_key, daemon=True).start()
+        if FINDMY_RUNTIME.active and self._ctx is not None:
+            try:
+                self._ctx.hal.bt_findmy_stop()
+                FINDMY_RUNTIME.mark_stopped()
+                threading.Thread(target=self._toggle_beacon, daemon=True).start()
+            except Exception as e:
+                self._error = str(e)
 
     def _toggle_beacon(self) -> None:
-        from flint.ble.findmy_runtime import FINDMY_RUNTIME
-        with self._lock:
-            if FINDMY_RUNTIME.active:
-                try:
-                    self._ctx.hal.bt_findmy_stop()
-                except Exception as e:
-                    self._error = str(e)
+        if self._ctx is None:
+            return
+        if FINDMY_RUNTIME.active:
+            try:
+                self._ctx.hal.bt_findmy_stop()
                 FINDMY_RUNTIME.mark_stopped()
-                self._ctx.hal.storage_set(None, self.id, "beacon_active", "0")
-            else:
-                try:
-                    mac, payload = self._build_beacon_for_tag(self._tag_type_idx)
-                    interval_ms = self._INTERVALS[self._interval_idx] * 1000
-                    self._ctx.hal.bt_findmy_advertise(payload, mac, interval_ms)
-                    FINDMY_RUNTIME.mark_active()
-                    self._ctx.hal.storage_set(None, self.id, "beacon_active", "1")
-                    self._error = None
-                except Exception as e:
-                    self._error = str(e)
+                self._ctx.hal.storage_set(None, "findmy_beacon", "beacon_active", "0")
+                if hasattr(self._ctx, "status_icons") and isinstance(self._ctx.status_icons, list):
+                    if self.icon in self._ctx.status_icons:
+                        self._ctx.status_icons.remove(self.icon)
+            except Exception as e:
+                self._error = str(e)
+        else:
+            with self._lock:
+                if self._pub_key_x is None:
+                    self._error = "key not ready"
+                    return
+            try:
+                mac, payload = self._build_beacon_for_tag(self._tag_type_idx)
+                interval_ms = _INTERVALS[self._interval_idx] * 1000
+                self._ctx.hal.bt_findmy_advertise(payload, mac, interval_ms)
+                FINDMY_RUNTIME.mark_active()
+                self._ctx.hal.storage_set(None, "findmy_beacon", "beacon_active", "1")
+                if hasattr(self._ctx, "status_icons") and isinstance(self._ctx.status_icons, list):
+                    if self.icon not in self._ctx.status_icons:
+                        self._ctx.status_icons.append(self.icon)
+                self._error = None
+            except Exception as e:
+                self._error = str(e)
 
-    def on_key(self, ctx, key: str) -> str | None:
-        if key == "BACK":
-            return "BACK"
-
-        if key in ("TAB", "KEY1"):
-            self._toggle_beacon()
-            return None
-
-        if key == "DOWN":
-            self._cursor = (self._cursor + 1) % self._num_rows
-        elif key == "UP":
-            self._cursor = (self._cursor - 1) % self._num_rows
-        elif key in ("LEFT", "RIGHT"):
-            delta = 1 if key == "RIGHT" else -1
-            if self._cursor == 0:
-                self._tag_type_idx = (self._tag_type_idx + delta) % len(self._TAG_TYPES)
-                self._ctx.hal.storage_set(None, self.id, "tag_type", str(self._tag_type_idx))
-            elif self._cursor == 1:
-                self._interval_idx = (self._interval_idx + delta) % len(self._INTERVALS)
-                self._ctx.hal.storage_set(None, self.id, "interval_idx", str(self._interval_idx))
-            elif self._cursor == 2:
-                self._tx_idx = (self._tx_idx + delta) % len(self._TX_POWERS)
-                self._ctx.hal.storage_set(None, self.id, "tx_power_idx", str(self._tx_idx))
-            # row 3 is MAC display — read-only, LEFT/RIGHT regenerates the key
-            elif self._cursor == 3:
-                try:
-                    _, pub_x = _generate_keypair()
-                    with self._lock:
-                        self._pub_key_x = pub_x
-                        self._mac = _mac_from_key(pub_x)
-                    from flint.ble.findmy_runtime import FINDMY_RUNTIME
-                    if FINDMY_RUNTIME.active:
-                        self._ctx.hal.bt_findmy_stop()
-                        FINDMY_RUNTIME.mark_stopped()
-                        self._toggle_beacon()
-                except Exception as e:
-                    self._error = str(e)
-
-        return None
-
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        w, h = img.width, img.height
-        font_sm = _default_font(TEXT_SIZE["sm"])
-        font_xs = _default_font(TEXT_SIZE["xs"])
-
-        # Background
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
-
-        # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        status_color = SUCCESS if FINDMY_RUNTIME.active else TEXT_MUTED
-        status_text = "ACTIVE" if FINDMY_RUNTIME.active else "IDLE"
-        draw.text((_PAD_X, 4), "FINDMY BEACON", font=font_sm, fill=TEXT_PRIMARY)
-        draw.text((w - 52, 4), status_text, font=font_sm, fill=status_color)
-
-        # Separator
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
-
-        # Content area
-        content_top = _HEADER_H + _PAD_Y
-        content_bottom = h - HINT_H - _PAD_Y
-
-        rows = [
-            ("TAG TYPE", self._TAG_TYPES[self._tag_type_idx]),
-            ("INTERVAL", f"{self._INTERVALS[self._interval_idx]}s"),
-            ("TX POWER", f"{self._TX_POWERS[self._tx_idx]:+d} dBm"),
-            ("MAC", self._mac),
-        ]
-
-        y = content_top
-        for i, (label, value) in enumerate(rows):
-            is_selected = i == self._cursor
-            if is_selected:
-                draw.rectangle(
-                    [(_PAD_X - 2, y - 1), (w - _PAD_X + 2, y + _ROW_H - 1)],
-                    fill=BG_ELEVATED,
-                )
-            label_color = CYAN_500 if is_selected else TEXT_SECONDARY
-            value_color = TEXT_PRIMARY if is_selected else TEXT_MUTED
-            draw.text((_PAD_X, y), label, font=font_xs, fill=label_color)
-            draw.text((_PAD_X + 80, y), value, font=font_xs, fill=value_color)
-            y += _ROW_H
-
-        # Error line
-        if self._error:
-            draw.text(
-                (_PAD_X, content_bottom - _ROW_H),
-                self._error[:48],
-                font=font_xs,
-                fill=ERROR,
-            )
-
-        # Row 3 hint
-        if self._cursor == 3:
-            draw.text(
-                (_PAD_X, content_bottom - _ROW_H - (4 if not self._error else _ROW_H + 4)),
-                "◄ ► regen key",
-                font=font_xs,
-                fill=WARNING,
-            )
-
-        render_key_hints(
-            draw,
-            img,
-            hints=[("TAB", "Toggle"), ("◄ ►", "Change"), ("▲▼", "Move"), ("BACK", "Exit")],
-        )
+    def _build_beacon_for_tag(self, tag_idx: int) -> tuple[str, bytes]:
+        with self._lock:
+            if self._pub_key_x is None:
+                raise RuntimeError("no public key yet")
+            pub_x = self._pub_key_x
+        tag = _TAG_TYPES[tag_idx % len(_TAG_TYPES)]
+        if tag == _TAG_APPLE:
+            payload = _build_apple_payload(pub_x)
+        elif tag == _TAG_SAMSUNG:
+            payload = _build_samsung_payload(pub_x)
+        else:
+            payload = _build_tile_payload(pub_x)
+        mac = _mac_from_key(pub_x)
+        return mac, payload
