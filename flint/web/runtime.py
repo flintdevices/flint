@@ -12,20 +12,18 @@ from __future__ import annotations
 
 import asyncio
 
-_ICON = chr(0xF0AC)  # fa-globe
+from flint.core.background_service import BackgroundServiceRuntime
 
 
-class WebServerRuntime:
+class WebServerRuntime(BackgroundServiceRuntime):
+    _ICON = chr(0xF0AC)  # fa-globe
+
     def __init__(self) -> None:
+        super().__init__()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._running = False
         self.ip = ""
         self.port = 0
-        self._status_icons: list | None = None
-
-    def bind_status_icons(self, icons: list) -> None:
-        """Register the status-bar icon list so the globe reflects server state."""
-        self._status_icons = icons
 
     @property
     def running(self) -> bool:
@@ -36,17 +34,12 @@ class WebServerRuntime:
         self.ip = ip
         self.port = port
         self._running = True
-        if self._status_icons is not None and _ICON not in self._status_icons:
-            self._status_icons.append(_ICON)
+        self._add_icon()
 
     def mark_stopped(self) -> None:
         self._running = False
         self._loop = None
-        if self._status_icons is not None:
-            try:
-                self._status_icons.remove(_ICON)
-            except ValueError:
-                pass
+        self._remove_icon()
 
     def request_stop(self) -> None:
         if self._loop and self._running:
