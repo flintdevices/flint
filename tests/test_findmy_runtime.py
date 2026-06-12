@@ -53,3 +53,48 @@ def test_mark_stopped_without_active_is_safe(runtime):
 
 def test_singleton_is_findmy_runtime():
     assert isinstance(FINDMY_RUNTIME, FindMyRuntime)
+
+
+from unittest.mock import MagicMock, patch
+from flint.core.service_registry import ServiceRegistry
+
+
+def setup_function():
+    ServiceRegistry._instances.clear()
+
+
+def _ctx(beacon_val="0"):
+    ctx = MagicMock()
+    ctx.hal.storage_get.return_value = beacon_val
+    return ctx
+
+
+def test_should_autostart_false_by_default():
+    r = FindMyRuntime()
+    assert not r.should_autostart(_ctx("0"))
+
+
+def test_should_autostart_true_when_storage_set():
+    r = FindMyRuntime()
+    assert r.should_autostart(_ctx("1"))
+
+
+def test_should_autostart_returns_false_on_exception():
+    r = FindMyRuntime()
+    ctx = MagicMock()
+    ctx.hal.storage_get.side_effect = OSError("no storage")
+    assert not r.should_autostart(ctx)
+
+
+def test_autostart_calls_findmy_start():
+    r = FindMyRuntime()
+    ctx = _ctx("1")
+    with patch("flint.ble.findmy_autostart.start") as mock_start:
+        r.autostart(ctx)
+    mock_start.assert_called_once_with(ctx.hal)
+
+
+def test_findmy_runtime_registered_in_service_registry():
+    # Instantiate a new one to verify auto-registration works
+    r = FindMyRuntime()
+    assert r in ServiceRegistry._instances
