@@ -141,6 +141,21 @@ class FlintHAL(ABC):
     @abstractmethod
     def bt_stop_advertise(self) -> None: ...
 
+    @abstractmethod
+    def bt_findmy_advertise(self, payload: bytes, mac: str, interval_ms: int = 2000) -> None:
+        """Start a raw BLE advertisement with a custom payload and spoofed MAC address.
+
+        payload: raw advertisement bytes (max 31 bytes, OpenHaystack format)
+        mac: colon-separated MAC string, e.g. "C0:11:22:33:44:55"
+        interval_ms: advertisement interval in milliseconds (default 2000)
+        """
+        ...
+
+    @abstractmethod
+    def bt_findmy_stop(self) -> None:
+        """Stop the FindMy raw BLE advertisement started by bt_findmy_advertise."""
+        ...
+
     # IR
     @abstractmethod
     def ir_send(self, pattern: bytes, freq_hz: int = 38000) -> None: ...

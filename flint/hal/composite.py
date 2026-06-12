@@ -47,6 +47,8 @@ class CompositeHAL(FlintHAL):
     def bt_scan(self):                                                     return self._bt.scan()
     def bt_advertise(self, name):                                          return self._bt.advertise(name)
     def bt_stop_advertise(self):                                           return self._bt.stop_advertise()
+    def bt_findmy_advertise(self, payload, mac, interval_ms=2000):         return self._bt.findmy_advertise(payload, mac, interval_ms)
+    def bt_findmy_stop(self):                                              return self._bt.findmy_stop()
 
     # IR
     def ir_send(self, pattern, freq_hz=38000):                             return self._ir.send(pattern, freq_hz)
