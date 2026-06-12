@@ -172,7 +172,7 @@ class FindMyBeaconTool(FormScreenBase):
     def deinit(self, ctx: Any) -> None:
         pass  # beacon outlives the tool screen by design
 
-    def on_key(self, ctx: Any, key: str) -> str | None:
+    def on_key(self, ctx: Any, key: str) -> str | None:  # type: ignore[override]
         if key in ("TAB", "KEY1"):
             self._toggle_beacon()
             return None

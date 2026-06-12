@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Any
-
 from flint.ui.screens.form_screen_base import FormRow, FormScreenBase
 
 # ParamDef alias re-exported here for backward compat — ShellTool imports it
