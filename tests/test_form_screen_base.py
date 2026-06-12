@@ -1,0 +1,240 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+from PIL import Image
+from flint.display.config import ScaledDraw
+from flint.ui.screens.form_screen_base import FormScreenBase, FormRow
+
+ROWS = [
+    FormRow(key="host",  label="Host",  type="string", default="8.8.8.8"),
+    FormRow(key="count", label="Count", type="int",    default=4, min=1, max=99),
+    FormRow(key="proto", label="Proto", type="enum",   default="tcp", choices=["tcp", "udp", "icmp"]),
+    FormRow(key="ipv6",  label="IPv6",  type="bool",   default=False),
+    FormRow(key="info",  label="Info",  type="readonly", default="n/a"),
+]
+
+
+def _screen(**kw):
+    return FormScreenBase("Test", ROWS, **kw)
+
+
+# --- values ------------------------------------------------------------------
+
+def test_values_returns_defaults():
+    s = _screen()
+    assert s.values["host"] == "8.8.8.8"
+    assert s.values["count"] == 4
+    assert s.values["proto"] == "tcp"
+    assert s.values["ipv6"] is False
+
+
+def test_set_value_updates_dict():
+    s = _screen()
+    s.set_value("host", "1.1.1.1")
+    assert s.values["host"] == "1.1.1.1"
+
+
+# --- navigation --------------------------------------------------------------
+
+def test_initial_index_is_zero():
+    assert _screen().selected_index == 0
+
+
+def test_down_increments():
+    s = _screen()
+    s.on_key("DOWN")
+    assert s.selected_index == 1
+
+
+def test_up_clamps_at_zero():
+    s = _screen()
+    s.on_key("UP")
+    assert s.selected_index == 0
+
+
+def test_down_reaches_button():
+    s = _screen()
+    for _ in range(len(ROWS)):
+        s.on_key("DOWN")
+    assert s.at_button
+
+
+def test_down_does_not_pass_button():
+    s = _screen()
+    for _ in range(len(ROWS) + 10):
+        s.on_key("DOWN")
+    assert s.at_button
+
+
+def test_up_from_button_reaches_last_row():
+    s = _screen()
+    for _ in range(len(ROWS)):
+        s.on_key("DOWN")
+    s.on_key("UP")
+    assert not s.at_button
+    assert s.selected_index == len(ROWS) - 1
+
+
+def test_tab_jumps_to_button():
+    s = _screen()
+    s.on_key("TAB")
+    assert s.at_button
+
+
+def test_tab_from_button_jumps_to_first():
+    s = _screen()
+    for _ in range(len(ROWS)):
+        s.on_key("DOWN")
+    s.on_key("TAB")
+    assert s.selected_index == 0
+
+
+# --- button_label=None -------------------------------------------------------
+
+def test_no_button_down_clamps_at_last_row():
+    s = FormScreenBase("T", ROWS, button_label=None)
+    for _ in range(len(ROWS) + 5):
+        s.on_key("DOWN")
+    assert s.selected_index == len(ROWS) - 1
+    assert not s.at_button
+
+
+# --- on_key signals ----------------------------------------------------------
+
+def test_submit_returned_on_ok_at_button():
+    s = _screen()
+    for _ in range(len(ROWS)):
+        s.on_key("DOWN")
+    assert s.on_key("OK") == "SUBMIT"
+
+
+def test_back_returned_on_back_key():
+    assert _screen().on_key("BACK") == "BACK"
+
+
+def test_ok_on_row_does_not_submit():
+    s = _screen()
+    # index 0 is a string row — OK opens editor, not submit
+    result = s.on_key("OK")
+    assert result != "SUBMIT"
+
+
+# --- int row -----------------------------------------------------------------
+
+def test_int_right_increments():
+    s = _screen()
+    s.on_key("DOWN")  # count row (index 1)
+    s.on_key("RIGHT")
+    assert s.values["count"] == 5
+
+
+def test_int_left_decrements():
+    s = _screen()
+    s.on_key("DOWN")
+    s.on_key("LEFT")
+    assert s.values["count"] == 3
+
+
+def test_int_clamps_min():
+    s = _screen()
+    s.on_key("DOWN")
+    for _ in range(20):
+        s.on_key("LEFT")
+    assert s.values["count"] == 1
+
+
+def test_int_clamps_max():
+    s = _screen()
+    s.on_key("DOWN")
+    for _ in range(200):
+        s.on_key("RIGHT")
+    assert s.values["count"] == 99
+
+
+# --- enum row ----------------------------------------------------------------
+
+def test_enum_right_cycles():
+    s = _screen()
+    s.on_key("DOWN")  # count
+    s.on_key("DOWN")  # proto
+    s.on_key("RIGHT")
+    assert s.values["proto"] == "udp"
+
+
+def test_enum_wraps():
+    s = _screen()
+    s.on_key("DOWN")
+    s.on_key("DOWN")
+    s.on_key("LEFT")  # wrap from tcp → icmp
+    assert s.values["proto"] == "icmp"
+
+
+# --- bool row ----------------------------------------------------------------
+
+def test_bool_right_toggles():
+    s = _screen()
+    for _ in range(3):
+        s.on_key("DOWN")  # ipv6 row (index 3)
+    s.on_key("RIGHT")
+    assert s.values["ipv6"] is True
+    s.on_key("RIGHT")
+    assert s.values["ipv6"] is False
+
+
+# --- readonly row ------------------------------------------------------------
+
+def test_readonly_left_right_does_nothing():
+    s = _screen()
+    for _ in range(4):
+        s.on_key("DOWN")  # info row (index 4)
+    original = s.values["info"]
+    s.on_key("LEFT")
+    s.on_key("RIGHT")
+    assert s.values["info"] == original
+
+
+# --- at_row ------------------------------------------------------------------
+
+def test_at_row_true_when_focused():
+    s = _screen()
+    assert s.at_row("host")
+
+
+def test_at_row_false_when_not_focused():
+    s = _screen()
+    assert not s.at_row("count")
+
+
+def test_at_row_false_when_at_button():
+    s = _screen()
+    for _ in range(len(ROWS)):
+        s.on_key("DOWN")
+    assert not s.at_row("host")
+
+
+# --- _set_rows ---------------------------------------------------------------
+
+def test_set_rows_resets_state():
+    s = _screen()
+    s.on_key("DOWN")
+    s.on_key("DOWN")
+    new_rows = [FormRow("x", "X", "int", 7)]
+    s._set_rows(new_rows)
+    assert s.selected_index == 0
+    assert s.values == {"x": 7}
+
+
+# --- render ------------------------------------------------------------------
+
+def test_render_does_not_crash():
+    s = _screen()
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    s.render(draw, img)
+
+
+def test_render_no_button_does_not_crash():
+    s = FormScreenBase("T", ROWS, button_label=None)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    s.render(draw, img)

@@ -5,6 +5,7 @@ from pathlib import Path
 # latency which is significant on WSL2.
 import flint.display.config  # noqa: F401
 import flint.ui.screens.param_screen  # noqa: F401
+import flint.ui.screens.form_screen_base  # noqa: F401
 
 # Pre-warm the ShellTool YAML cache so init() timing tests don't include
 # yaml.safe_load() I/O cost (also significant on WSL2).
