@@ -6,6 +6,7 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 import pytest
 from PIL import Image
 
+from flint.ble.findmy_runtime import FINDMY_RUNTIME
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.display.config import ScaledDraw
@@ -21,6 +22,15 @@ def ctx():
 def tool():
     from tools.ble.findmy_beacon import FindMyBeaconTool
     return FindMyBeaconTool()
+
+
+@pytest.fixture(autouse=True)
+def _reset_runtime():
+    FINDMY_RUNTIME._active = False
+    FINDMY_RUNTIME._status_icons = None
+    yield
+    FINDMY_RUNTIME._active = False
+    FINDMY_RUNTIME._status_icons = None
 
 
 def test_tool_registered():
@@ -74,11 +84,11 @@ def test_on_key_back_returns_back(tool, ctx):
 def test_on_key_tab_toggles_beacon(tool, ctx):
     tool.init(ctx)
     time.sleep(0.15)  # wait for key generation
-    assert not tool._beacon_active
+    assert not FINDMY_RUNTIME.active
     tool.on_key(ctx, "TAB")
-    assert tool._beacon_active
+    assert FINDMY_RUNTIME.active
     tool.on_key(ctx, "TAB")
-    assert not tool._beacon_active
+    assert not FINDMY_RUNTIME.active
     tool.deinit(ctx)
 
 
@@ -86,7 +96,81 @@ def test_on_key_key1_toggles_beacon(tool, ctx):
     tool.init(ctx)
     time.sleep(0.15)
     tool.on_key(ctx, "KEY1")
-    assert tool._beacon_active
+    assert FINDMY_RUNTIME.active
+    tool.deinit(ctx)
+
+
+def test_deinit_does_not_stop_beacon(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.15)
+    tool.on_key(ctx, "TAB")
+    assert FINDMY_RUNTIME.active
+    tool.deinit(ctx)
+    assert FINDMY_RUNTIME.active  # radio keeps running
+
+
+def test_config_persisted_on_tag_change(tool, ctx):
+    tool.init(ctx)
+    tool._cursor = 0
+    tool.on_key(ctx, "RIGHT")
+    saved = ctx.hal.storage_get(None, "findmy_beacon", "tag_type")
+    assert saved == str(tool._tag_type_idx)
+    tool.deinit(ctx)
+
+
+def test_config_persisted_on_interval_change(tool, ctx):
+    tool.init(ctx)
+    tool._cursor = 1
+    tool.on_key(ctx, "RIGHT")
+    saved = ctx.hal.storage_get(None, "findmy_beacon", "interval_idx")
+    assert saved == str(tool._interval_idx)
+    tool.deinit(ctx)
+
+
+def test_config_persisted_on_tx_power_change(tool, ctx):
+    tool.init(ctx)
+    tool._cursor = 2
+    tool.on_key(ctx, "RIGHT")
+    saved = ctx.hal.storage_get(None, "findmy_beacon", "tx_power_idx")
+    assert saved == str(tool._tx_idx)
+    tool.deinit(ctx)
+
+
+def test_config_loaded_on_reinit(tool, ctx):
+    ctx.hal.storage_set(None, "findmy_beacon", "tag_type", "2")
+    ctx.hal.storage_set(None, "findmy_beacon", "interval_idx", "3")
+    ctx.hal.storage_set(None, "findmy_beacon", "tx_power_idx", "1")
+    tool.init(ctx)
+    assert tool._tag_type_idx == 2
+    assert tool._interval_idx == 3
+    assert tool._tx_idx == 1
+    tool.deinit(ctx)
+
+
+def test_beacon_active_persisted_on_toggle(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.15)
+    tool.on_key(ctx, "TAB")
+    assert ctx.hal.storage_get(None, "findmy_beacon", "beacon_active") == "1"
+    tool.on_key(ctx, "TAB")
+    assert ctx.hal.storage_get(None, "findmy_beacon", "beacon_active") == "0"
+    tool.deinit(ctx)
+
+
+def test_beacon_resumes_on_init_if_was_active(tool, ctx):
+    ctx.hal.storage_set(None, "findmy_beacon", "beacon_active", "1")
+    tool.init(ctx)
+    time.sleep(0.15)
+    assert FINDMY_RUNTIME.active
+    tool.deinit(ctx)
+
+
+def test_status_icon_bound_on_init(tool, ctx):
+    ctx.status_icons = []
+    tool.init(ctx)
+    time.sleep(0.15)
+    tool.on_key(ctx, "TAB")
+    assert chr(0xF3C5) in ctx.status_icons
     tool.deinit(ctx)
 
 

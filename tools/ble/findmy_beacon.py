@@ -108,7 +108,6 @@ class FindMyBeaconTool:
     _num_rows = 4  # tag type, interval, tx power, mac display
 
     def __init__(self) -> None:
-        self._beacon_active: bool = False
         self._tag_type_idx: int = 0
         self._interval_idx: int = 1  # 2s default
         self._tx_idx: int = 0
@@ -120,11 +119,34 @@ class FindMyBeaconTool:
         self._lock = threading.Lock()
 
     def init(self, ctx) -> None:
+        from flint.ble.findmy_runtime import FINDMY_RUNTIME
         self._ctx = ctx
         self._error = None
-        self._pub_key_x = None
-        self._mac = "GENERATING..."
-        threading.Thread(target=self._generate_key, daemon=True).start()
+        FINDMY_RUNTIME.bind_status_icons(ctx.status_icons)
+
+        # Load persisted config.
+        def _load_int(key: str, default: int) -> int:
+            try:
+                return int(ctx.hal.storage_get(None, self.id, key) or default)
+            except (TypeError, ValueError):
+                return default
+
+        self._tag_type_idx = _load_int("tag_type", 0)
+        self._interval_idx = _load_int("interval_idx", 1)
+        self._tx_idx = _load_int("tx_power_idx", 0)
+
+        # If beacon was active before exit but not currently advertising, re-arm.
+        beacon_was_active = ctx.hal.storage_get(None, self.id, "beacon_active") == "1"
+        if beacon_was_active and not FINDMY_RUNTIME.active:
+            self._pub_key_x = None
+            self._mac = "GENERATING..."
+            threading.Thread(target=self._generate_key_and_resume, daemon=True).start()
+        elif not FINDMY_RUNTIME.active:
+            self._pub_key_x = None
+            self._mac = "GENERATING..."
+            threading.Thread(target=self._generate_key, daemon=True).start()
+        # else: beacon already running from autostart — pub_key unknown in this
+        # session but MAC display will show placeholder until user regenerates.
 
     def _generate_key(self) -> None:
         try:
@@ -135,13 +157,26 @@ class FindMyBeaconTool:
         except Exception as e:
             self._error = f"keygen: {e}"
 
+    def _generate_key_and_resume(self) -> None:
+        """Generate keypair, advertise, and mark runtime active."""
+        try:
+            _, pub_x = _generate_keypair()
+            with self._lock:
+                self._pub_key_x = pub_x
+                self._mac = _mac_from_key(pub_x)
+            mac, payload = self._build_beacon_for_tag(self._tag_type_idx)
+            interval_ms = self._INTERVALS[self._interval_idx] * 1000
+            self._ctx.hal.bt_findmy_advertise(payload, mac, interval_ms)
+            from flint.ble.findmy_runtime import FINDMY_RUNTIME
+            FINDMY_RUNTIME.mark_active()
+            self._error = None
+        except Exception as e:
+            self._error = str(e)
+
     def deinit(self, ctx) -> None:
-        if self._beacon_active:
-            try:
-                ctx.hal.bt_findmy_stop()
-            except Exception:
-                pass
-        self._beacon_active = False
+        # UI-only reset. Radio keeps running.
+        self._error = None
+        self._cursor = 0
 
     def _build_beacon_for_tag(self, tag_idx: int) -> tuple[str, bytes]:
         """Return (mac_str, payload_bytes) for the current key and tag type."""
@@ -157,19 +192,22 @@ class FindMyBeaconTool:
         return self._mac, payload
 
     def _toggle_beacon(self) -> None:
+        from flint.ble.findmy_runtime import FINDMY_RUNTIME
         with self._lock:
-            if self._beacon_active:
+            if FINDMY_RUNTIME.active:
                 try:
                     self._ctx.hal.bt_findmy_stop()
                 except Exception as e:
                     self._error = str(e)
-                self._beacon_active = False
+                FINDMY_RUNTIME.mark_stopped()
+                self._ctx.hal.storage_set(None, self.id, "beacon_active", "0")
             else:
                 try:
                     mac, payload = self._build_beacon_for_tag(self._tag_type_idx)
                     interval_ms = self._INTERVALS[self._interval_idx] * 1000
                     self._ctx.hal.bt_findmy_advertise(payload, mac, interval_ms)
-                    self._beacon_active = True
+                    FINDMY_RUNTIME.mark_active()
+                    self._ctx.hal.storage_set(None, self.id, "beacon_active", "1")
                     self._error = None
                 except Exception as e:
                     self._error = str(e)
@@ -190,20 +228,24 @@ class FindMyBeaconTool:
             delta = 1 if key == "RIGHT" else -1
             if self._cursor == 0:
                 self._tag_type_idx = (self._tag_type_idx + delta) % len(self._TAG_TYPES)
+                self._ctx.hal.storage_set(None, self.id, "tag_type", str(self._tag_type_idx))
             elif self._cursor == 1:
                 self._interval_idx = (self._interval_idx + delta) % len(self._INTERVALS)
+                self._ctx.hal.storage_set(None, self.id, "interval_idx", str(self._interval_idx))
             elif self._cursor == 2:
                 self._tx_idx = (self._tx_idx + delta) % len(self._TX_POWERS)
+                self._ctx.hal.storage_set(None, self.id, "tx_power_idx", str(self._tx_idx))
             # row 3 is MAC display — read-only, LEFT/RIGHT regenerates the key
             elif self._cursor == 3:
                 try:
                     _, pub_x = _generate_keypair()
-                    self._pub_key_x = pub_x
-                    self._mac = _mac_from_key(pub_x)
-                    # if beacon is active, restart with new key
-                    if self._beacon_active:
+                    with self._lock:
+                        self._pub_key_x = pub_x
+                        self._mac = _mac_from_key(pub_x)
+                    from flint.ble.findmy_runtime import FINDMY_RUNTIME
+                    if FINDMY_RUNTIME.active:
                         self._ctx.hal.bt_findmy_stop()
-                        self._beacon_active = False
+                        FINDMY_RUNTIME.mark_stopped()
                         self._toggle_beacon()
                 except Exception as e:
                     self._error = str(e)
@@ -212,6 +254,7 @@ class FindMyBeaconTool:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         from flint.ui.theme import Theme
+        from flint.ble.findmy_runtime import FINDMY_RUNTIME
 
         t = theme or Theme()
         w, h = img.width, img.height
@@ -223,8 +266,8 @@ class FindMyBeaconTool:
 
         # Header
         draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        status_color = SUCCESS if self._beacon_active else TEXT_MUTED
-        status_text = "ACTIVE" if self._beacon_active else "IDLE"
+        status_color = SUCCESS if FINDMY_RUNTIME.active else TEXT_MUTED
+        status_text = "ACTIVE" if FINDMY_RUNTIME.active else "IDLE"
         draw.text((_PAD_X, 4), "FINDMY BEACON", font=font_sm, fill=TEXT_PRIMARY)
         draw.text((w - 52, 4), status_text, font=font_sm, fill=status_color)
 
