@@ -93,7 +93,7 @@ ServiceRegistry.autostart_all(ctx)
 
 ## Context object
 
-`autostart(ctx)` receives `FlintContext`. Web server autostart also needs `registry`, `screen_cast`, and `remote_input` — these are already attributes of `FlintContext` or passed alongside it in `main.py`. If they are not on `FlintContext` today, `WebServerRuntime` can store them at bind time via a new `bind_runtime_deps(registry, screen_cast, remote_input)` call in `main.py`, keeping the `autostart(ctx)` signature uniform.
+`autostart(ctx)` receives `FlintContext`. `screen_cast` and `remote_input` are already fields on `FlintContext`. `registry` is not — `WebServerRuntime` needs it for `web/autostart.start()`. Solution: add `registry` as an optional field to `FlintContext` (set in `main.py` after `Registry.discover()`), so all services receive a fully populated context and no separate bind call is needed.
 
 ## Error handling
 
