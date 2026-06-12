@@ -113,39 +113,60 @@ class MyTool(FormScreenBase):
 
 ## Step 4 — Color contract (write this before coding)
 
-Map every visual element to a token. No raw RGB tuples anywhere.
+**All colors and font sizes must come from the `Theme` object, not raw constants.**
 
-| Element | Token to use |
-|---------|-------------|
-| Screen background | `VOID` or `BG_PRIMARY` |
-| Header / footer bar | `BG_SECONDARY` or `STONE_900` |
-| Separator lines | `STONE_700` |
-| Table header rows | `STONE_800` |
-| Primary text | `TEXT_PRIMARY` |
-| Secondary / dimmed text | `TEXT_SECONDARY` or `TEXT_MUTED` |
-| Accent / focus / active | `CYAN_500` (or `CYAN_400`/`CYAN_600`) |
-| Success state | `SUCCESS` |
-| Warning state | `WARNING` |
-| Error state | `ERROR` |
-| Info state | `INFO` |
+Resolve the theme at the top of `render()` and pass it to every helper:
+```python
+def render(self, draw, img, theme=None):
+    _t = theme or Theme()   # NEVER `_t = theme` — tests call render() without arg
+    ...
+    self._render_something(draw, img, _t)
 
-**Forbidden:** Any `(R, G, B)` tuple that doesn't come from `flint.display.theme`.
+def _render_something(self, draw, img, _t):
+    ...
+```
+
+Map every visual element to a `Theme` attribute:
+
+| Element | `Theme` attribute | Raw constant it replaces |
+|---------|-------------------|--------------------------|
+| Screen background | `_t.bg` | `VOID` / `BG_PRIMARY` |
+| Header / status bar | `_t.status_bg` | `BG_SECONDARY` / `STONE_900` / `STONE_800` |
+| Separator lines | `_t.muted` | `STONE_700` |
+| Primary text | `_t.fg` | `TEXT_PRIMARY` |
+| Secondary / dimmed text | `_t.muted` | `TEXT_SECONDARY` / `TEXT_MUTED` |
+| Accent / focus / active | `_t.accent` | `CYAN_500` / `CYAN_400` / `CYAN_600` |
+| Success state | `SUCCESS` | `SUCCESS` (import directly — semantic constant) |
+| Warning state | `WARNING` | `WARNING` |
+| Error state | `ERROR` | `ERROR` |
+| Info state | `INFO` | `INFO` |
+
+**Forbidden:**
+- Any `(R, G, B)` tuple not from `flint.display.theme`
+- Using flat constants (`VOID`, `BG_SECONDARY`, `TEXT_MUTED`, `CYAN_500`) for anything in the table above — use the `Theme` attribute instead
+- Passing `theme` through without resolving it (`_t = theme` is wrong; it will be `None` in tests)
 
 ---
 
 ## Step 5 — Typography contract
 
-| Use case | Token |
-|----------|-------|
-| Tool title / header | `TEXT_SIZE["sm"]` via `load_font("sm")` |
-| Body / content | `TEXT_SIZE["base"]` via `load_font("base")` or `load_font("sm")` |
-| Metric values (large) | `TEXT_SIZE["md"]` or `TEXT_SIZE["lg"]` |
-| Footer hints | `TEXT_SIZE["xs"]` |
+| Use case | `Theme` attribute | Old pattern |
+|----------|-------------------|-------------|
+| Tool title / header | `_default_font(_t.font_size_sm)` | `load_font("sm")` |
+| Body / content | `_default_font(_t.font_size_sm)` or `_default_font(_t.font_size_md)` | `load_font("base")` |
+| Metric values (large) | `_default_font(_t.font_size_lg)` | `load_font("lg")` |
+| Footer hints / dense rows | `_default_font(_t.font_size_xs)` | `load_font("xs")` / `TEXT_SIZE["xs"]` |
+
+Import:
+```python
+from flint.display.config import _default_font
+from flint.ui.theme import Theme
+```
 
 Rules:
 - Max 2 distinct font sizes per screen.
-- Always use `load_font(size_key)` — never `ImageFont.truetype(...)` inline.
-- Import from `flint.display.theme`: `from flint.display.theme import load_font, TEXT_SIZE`.
+- Always use `_default_font(_t.font_size_*)` — never `load_font(key)`, never `ImageFont.truetype(...)` inline.
+- **Never** import `load_font` or `TEXT_SIZE` for use in tools — those are now accessed via the Theme object.
 
 ---
 
@@ -185,11 +206,11 @@ Every screen that accepts input **must** render a footer hint bar using `render_
 content_bottom = img.height - HINT_H - _PAD_Y
 
 # Render — always the last draw call in render()
-render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Exit")])
+render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Exit")], text_color=_t.muted)
 
 # With keyboard awareness
 render_key_hints(draw, img, hints=[("OK", "Save"), ("BACK", "Cancel")],
-                 has_keyboard=ctx.capabilities.has_keyboard)
+                 has_keyboard=ctx.capabilities.has_keyboard, text_color=_t.muted)
 ```
 
 ---
@@ -223,13 +244,10 @@ content_right  = img.width - _PAD_X
 Now write the code. Follow this template:
 
 ```python
-from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700, STONE_800,
-    TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
-    CYAN_500, SUCCESS, WARNING, ERROR,
-    load_font, TEXT_SIZE, SPACE,
-)
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import SUCCESS, WARNING, ERROR, INFO  # semantic only
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.theme import Theme
 from flint.ui.widgets import StatCard, StatsGrid, ScrollableTable  # as needed
 
 _HEADER_H = 18
@@ -237,28 +255,31 @@ _PAD_X    = 4
 _PAD_Y    = 2
 
 class MyTool:
-    def render(self, draw, img, theme=None):
-        from flint.ui.theme import Theme
-        t = theme or Theme()     # NEVER `t = theme` — tests call render() without a theme arg
+    def render(self, draw: ScaledDraw, img, theme=None):
+        _t = theme or Theme()   # NEVER `_t = theme` — tests call render() without a theme arg
         w, h = img.width, img.height
-        font_sm   = load_font("sm")
-        font_base = load_font("base")
+        font_sm = _default_font(_t.font_size_sm)
 
         # Background
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        draw.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
         # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((4, 3), "MY TOOL", font=font_sm, fill=TEXT_PRIMARY)
+        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=_t.status_bg)
+        draw.text((4, 3), "MY TOOL", font=font_sm, fill=_t.accent)
 
         # Separator
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=_t.muted)
 
         # Content — use a widget here
         # ...
 
-        # Footer hints
-        render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Exit")])
+        # Footer hints — always pass text_color=_t.muted
+        render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Exit")], text_color=_t.muted)
+
+    def _render_something(self, draw: ScaledDraw, img, _t: Theme) -> None:
+        # Helpers always receive _t as a parameter — never re-resolve theme here
+        font_xs = _default_font(_t.font_size_xs)
+        draw.text((4, 20), "info", fill=_t.muted, font=font_xs)
 ```
 
 ---
@@ -268,14 +289,17 @@ class MyTool:
 Run the ui-review checklist mentally before `make lint && make test`:
 
 - [ ] `render()` signature is `(self, draw, img, theme=None)` — never `(self, draw, img)`
-- [ ] Theme is resolved as `t = theme or Theme()` — never `t = theme` (tests pass `None`)
+- [ ] Theme resolved as `_t = theme or Theme()` at top of `render()` — never `_t = theme`
+- [ ] `_t` passed as explicit parameter to every `_render_*()` helper — never re-resolved inside helpers
 - [ ] No hardcoded RGB tuples
-- [ ] Background uses `VOID` / `BG_PRIMARY` / `BG_SECONDARY` / `BG_ELEVATED`
-- [ ] Status colors use `SUCCESS` / `WARNING` / `ERROR` / `INFO`
-- [ ] Text uses `TEXT_PRIMARY` / `TEXT_SECONDARY` / `TEXT_MUTED` / `TEXT_ACCENT`
-- [ ] Focus/accent uses `CYAN_500` family
-- [ ] Separators use `STONE_700`
-- [ ] Font sizes use `TEXT_SIZE` keys, loaded via `load_font()`
+- [ ] Background uses `_t.bg` — never raw `VOID` / `BG_PRIMARY`
+- [ ] Header/status bar uses `_t.status_bg` — never raw `BG_SECONDARY` / `STONE_900`
+- [ ] Separator lines use `_t.muted` — never raw `STONE_700`
+- [ ] Primary text uses `_t.fg` — never raw `TEXT_PRIMARY`
+- [ ] Dimmed/secondary text uses `_t.muted` — never raw `TEXT_MUTED` / `TEXT_SECONDARY`
+- [ ] Accent/focus uses `_t.accent` — never raw `CYAN_500`
+- [ ] Semantic states use direct constants: `SUCCESS` / `WARNING` / `ERROR` / `INFO`
+- [ ] Fonts use `_default_font(_t.font_size_*)` — never `load_font()` or `TEXT_SIZE[]`
 - [ ] Max 2 font sizes on screen
 - [ ] Header / content / footer structure present
 - [ ] Heights use constants, not magic numbers
@@ -286,6 +310,7 @@ Run the ui-review checklist mentally before `make lint && make test`:
 - [ ] No decoration (no gradients, no heavy shadows, radius ≤ 2px)
 - [ ] Labels are short, uppercase or title-case
 - [ ] Footer uses `render_key_hints()` — not a hand-drawn bar
+- [ ] `render_key_hints()` called with `text_color=_t.muted`
 - [ ] Footer `HINT_H` space is subtracted from content bottom
 - [ ] Key labels are hardware-agnostic: `TAB`, `F2`, `OK`, `BACK`, `▲▼`, `◄ ►` — never `KEY1`…`KEY5`, never `↑↓←→`, never plain words
 - [ ] Hint descriptions are verb, title-case, ≤ 10 chars
@@ -305,15 +330,16 @@ Both must pass clean before the screen is considered done.
 ## Quick imports reference
 
 ```python
-# Tokens
-from flint.display.theme import (
-    VOID, BG_PRIMARY, BG_SECONDARY, BG_ELEVATED,
-    STONE_700, STONE_800, STONE_400,
-    TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
-    CYAN_500, CYAN_400, CYAN_600,
-    SUCCESS, WARNING, ERROR, INFO,
-    load_font, TEXT_SIZE, SPACE, THEME,
-)
+# Theme object (preferred — use _t.bg, _t.fg, _t.muted, _t.accent, _t.status_bg, _t.font_size_*)
+from flint.ui.theme import Theme
+from flint.display.config import ScaledDraw, _default_font
+
+# Semantic state constants (import directly — not on Theme)
+from flint.display.theme import SUCCESS, WARNING, ERROR, INFO
+
+# Raw constants — only import these when Theme attributes don't cover it
+# (e.g. BG_ELEVATED for alternating table rows)
+from flint.display.theme import BG_ELEVATED
 
 # Widgets
 from flint.ui.widgets import (

@@ -6,11 +6,8 @@ from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import (
-    VOID, BG_SECONDARY,
-    CYAN_500, ERROR, SUCCESS, WARNING, INFO, TEXT_PRIMARY, TEXT_MUTED,
-    TEXT_SIZE,
-)
+from flint.display.theme import ERROR, SUCCESS, WARNING, INFO
+from flint.ui.theme import Theme
 from flint.ui.screens.param_screen import ParamScreen, ParamDef
 from flint.ui.key_hints import render_key_hints
 
@@ -53,13 +50,14 @@ class WifiDeauth(NavigationMixin):
         self._running = False
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        draw.rectangle([0, 0, img.width, img.height], fill=VOID)
+        _t = theme or Theme()
+        draw.rectangle([0, 0, img.width, img.height], fill=_t.bg)
         if self.current_view == "WARN":
-            self._render_warn(draw, img)
+            self._render_warn(draw, img, _t)
         elif self.current_view == "CONFIG":
-            self._render_config(draw, img)
+            self._render_config(draw, img, _t)
         else:
-            self._render_status(draw, img)
+            self._render_status(draw, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self.current_view == "WARN":
@@ -171,35 +169,35 @@ class WifiDeauth(NavigationMixin):
     # Rendering
     # ------------------------------------------------------------------
 
-    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str) -> None:
-        font = _default_font(TEXT_SIZE["xs"])
-        draw.rectangle([0, 0, img.width, _HEADER_H], fill=BG_SECONDARY)
-        draw.text((4, 3), title, fill=CYAN_500, font=font)
+    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str, _t: Theme) -> None:
+        font = _default_font(_t.font_size_xs)
+        draw.rectangle([0, 0, img.width, _HEADER_H], fill=_t.status_bg)
+        draw.text((4, 3), title, fill=_t.accent, font=font)
 
-    def _render_warn(self, draw: ScaledDraw, img: Image.Image) -> None:
-        font_sm = _default_font(TEXT_SIZE["xs"])
-        self._render_header(draw, img, "DEAUTH")
+    def _render_warn(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+        font_sm = _default_font(_t.font_size_xs)
+        self._render_header(draw, img, "DEAUTH", _t)
         y = _HEADER_H + 6
         for i, line in enumerate(_WARN_LINES):
             if not line:
                 y += 8
                 continue
-            color = WARNING if i == 0 else TEXT_PRIMARY
+            color = WARNING if i == 0 else _t.fg
             draw.text((4, y), line, fill=color, font=font_sm)
             y += 13
         render_key_hints(draw, img, [("OK", "I understand"), ("BACK", "Exit")])
 
-    def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
-        self._render_header(draw, img, "DEAUTH")
+    def _render_config(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+        self._render_header(draw, img, "DEAUTH", _t)
         if self._param_screen is not None:
-            self._param_screen.render(draw, img)
+            self._param_screen.render(draw, img, _t)
 
-    def _render_status(self, draw: ScaledDraw, img: Image.Image) -> None:
-        font_sm = _default_font(TEXT_SIZE["xs"])
-        self._render_header(draw, img, "DEAUTH")
+    def _render_status(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+        font_sm = _default_font(_t.font_size_xs)
+        self._render_header(draw, img, "DEAUTH", _t)
 
         y = _HEADER_H + 6
-        status_color = INFO if self._running else TEXT_MUTED
+        status_color = INFO if self._running else _t.muted
         status_text = "RUNNING" if self._running else "STOPPED"
         draw.text((4, y), f"Status: {status_text}", fill=status_color, font=font_sm)
         y += 14
@@ -209,12 +207,12 @@ class WifiDeauth(NavigationMixin):
             bssid = str(v.get("bssid", "")).strip() or "FF:FF:FF:FF:FF:FF"
             client = str(v.get("client", "")).strip()
             iface = str(v.get("iface", ""))
-            draw.text((4, y), f"AP:     {bssid}", fill=TEXT_PRIMARY, font=font_sm)
+            draw.text((4, y), f"AP:     {bssid}", fill=_t.fg, font=font_sm)
             y += 13
             if client:
-                draw.text((4, y), f"Client: {client}", fill=TEXT_PRIMARY, font=font_sm)
+                draw.text((4, y), f"Client: {client}", fill=_t.fg, font=font_sm)
                 y += 13
-            draw.text((4, y), f"Iface:  {iface}", fill=TEXT_MUTED, font=font_sm)
+            draw.text((4, y), f"Iface:  {iface}", fill=_t.muted, font=font_sm)
             y += 13
 
         draw.text((4, y), f"Packets: {self._packets}", fill=SUCCESS, font=font_sm)
@@ -224,4 +222,4 @@ class WifiDeauth(NavigationMixin):
             draw.text((4, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font_sm)
 
         hint = [("OK", "Stop")] if self._running else [("OK", "Back")]
-        render_key_hints(draw, img, hint)
+        render_key_hints(draw, img, hint, text_color=_t.muted)

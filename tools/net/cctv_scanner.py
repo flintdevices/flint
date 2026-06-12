@@ -21,13 +21,12 @@ from PIL import Image
 from flint.config import DISPLAY_HEIGHT, DISPLAY_WIDTH
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
+from flint.display.config import _default_font
 from flint.display.theme import (
-    VOID, BG_SECONDARY, BG_ELEVATED,
-    STONE_400, STONE_500, STONE_700, STONE_800,
-    TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED,
-    CYAN_500, WARNING, SUCCESS,
-    load_font,
+    BG_ELEVATED, BG_SECONDARY, STONE_400,
+    WARNING, SUCCESS,
 )
+from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import HEADER_H
 from flint.ui.widgets import StatCard, StatsGrid
@@ -687,6 +686,7 @@ class CctvScannerTool:
     # ------------------------------------------------------------------
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+        _t = theme or Theme()
         with self._lock:
             mode       = _MODES[self._mode_idx]
             scanning   = self._scanning
@@ -700,25 +700,26 @@ class CctvScannerTool:
             frame      = self._frame
             stream_st  = self._stream_status
 
-        draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
+        draw.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
 
         if view == _VIEW_STATS:
-            self._render_stats(draw, img, mode, scanning, status, stats, cameras)
+            self._render_stats(draw, img, _t, mode, scanning, status, stats, cameras)
         elif view == _VIEW_CAMERAS:
-            self._render_cameras(draw, img, cameras, scroll, sel_idx)
+            self._render_cameras(draw, img, _t, cameras, scroll, sel_idx)
         elif view == _VIEW_STREAM:
-            self._render_stream(draw, img, frame, stream_st)
+            self._render_stream(draw, img, _t, frame, stream_st)
         else:  # _VIEW_DETAIL
             cam = cameras[sel_idx] if cameras and sel_idx < len(cameras) else None
             if cam:
-                self._render_detail(draw, img, cam, det_scroll)
+                self._render_detail(draw, img, _t, cam, det_scroll)
             else:
-                self._render_cameras(draw, img, cameras, scroll, sel_idx)
+                self._render_cameras(draw, img, _t, cameras, scroll, sel_idx)
 
     def _render_stats(
         self,
         draw: ScaledDraw,
         img: Image.Image,
+        _t: Theme,
         mode: str,
         scanning: bool,
         status: str,
@@ -726,37 +727,37 @@ class CctvScannerTool:
         cameras: list[dict],
     ) -> None:
         w, h = img.width, img.height
-        font_xs = load_font("xs")
+        font_xs = _default_font(_t.font_size_xs)
 
         content_top = _HEADER_H + _PAD_Y
         footer_y    = h - HINT_H
 
         # Mode badge + scanning dot
-        dot_color = WARNING if scanning else TEXT_MUTED
+        dot_color = WARNING if scanning else _t.muted
         dot_x = w - _PAD_X - 7
         draw.ellipse(
             [(dot_x, content_top + 1), (dot_x + 7, content_top + 8)],
             fill=dot_color,
         )
-        draw.text((_PAD_X, content_top), f"[{mode}]", font=font_xs, fill=TEXT_SECONDARY)
+        draw.text((_PAD_X, content_top), f"[{mode}]", font=font_xs, fill=_t.muted)
         content_top += _ROW_H
 
         # Stats grid
         _GRID_H = 80
         grid = StatsGrid(cards=[
             StatCard(label="SCN",  value=str(stats["scanned"]),
-                     color=CYAN_500 if stats["scanned"] > 0 else TEXT_MUTED),
+                     color=_t.accent if stats["scanned"] > 0 else _t.muted),
             StatCard(label="CAM",  value=str(stats["cameras"]),
-                     color=CYAN_500 if stats["cameras"] > 0 else TEXT_MUTED),
+                     color=_t.accent if stats["cameras"] > 0 else _t.muted),
             StatCard(label="STR",  value=str(stats["streams"]),
-                     color=CYAN_500 if stats["streams"] > 0 else TEXT_MUTED),
+                     color=_t.accent if stats["streams"] > 0 else _t.muted),
             StatCard(label="CRED", value=str(stats["creds"]),
-                     color=SUCCESS  if stats["creds"]   > 0 else TEXT_MUTED),
+                     color=SUCCESS  if stats["creds"]   > 0 else _t.muted),
         ])
         grid.render(draw, img, (_PAD_X, content_top, w - _PAD_X * 2, _GRID_H))
 
         divider_y = content_top + _GRID_H + 4
-        draw.line([(0, divider_y), (w, divider_y)], fill=STONE_700)
+        draw.line([(0, divider_y), (w, divider_y)], fill=_t.muted)
 
         # Mini camera list (preview, 3 rows max)
         list_top    = divider_y + _PAD_Y
@@ -769,18 +770,18 @@ class CctvScannerTool:
                 cred_mark = "*" if cam["creds"] else ""
                 label = f"{cam['ip']}  {cam['brand'][:8]}{cred_mark}"
                 draw.text((_PAD_X, list_top + i * _ROW_H), label,
-                          font=font_xs, fill=TEXT_SECONDARY)
+                          font=font_xs, fill=_t.muted)
             if len(cameras) > max_preview:
                 draw.text(
                     (_PAD_X, list_top + max_preview * _ROW_H),
                     f"+{len(cameras) - max_preview} more  ▶",
-                    font=font_xs, fill=TEXT_MUTED,
+                    font=font_xs, fill=_t.muted,
                 )
         else:
             draw.text((_PAD_X, list_top), "No cameras found yet",
-                      font=font_xs, fill=TEXT_MUTED)
+                      font=font_xs, fill=_t.muted)
 
-        draw.text((_PAD_X, status_y), status[:42], font=font_xs, fill=TEXT_SECONDARY)
+        draw.text((_PAD_X, status_y), status[:42], font=font_xs, fill=_t.muted)
 
         render_key_hints(
             draw, img,
@@ -790,36 +791,38 @@ class CctvScannerTool:
                 ("▶", "Cams"),
                 ("BACK", "Exit"),
             ],
+            text_color=_t.muted,
         )
 
     def _render_cameras(
         self,
         draw: ScaledDraw,
         img: Image.Image,
+        _t: Theme,
         cameras: list[dict],
         scroll: int,
         selected_idx: int,
     ) -> None:
         w, h = img.width, img.height
-        font_xs = load_font("xs")
+        font_xs = _default_font(_t.font_size_xs)
 
         content_top = _HEADER_H + _PAD_Y
         footer_y    = h - HINT_H
 
         # Page title
         draw.text((_PAD_X, content_top), f"Cameras ({len(cameras)})",
-                  font=font_xs, fill=TEXT_PRIMARY)
+                  font=font_xs, fill=_t.fg)
         content_top += _ROW_H
-        draw.line([(0, content_top), (w, content_top)], fill=STONE_700)
+        draw.line([(0, content_top), (w, content_top)], fill=_t.muted)
         content_top += _PAD_Y
 
         if cameras:
             # Column header row
             draw.rectangle([(0, content_top), (w, content_top + _ROW_H - 1)],
-                           fill=STONE_800)
-            draw.text((_PAD_X,       content_top + 2), "IP",    font=font_xs, fill=TEXT_MUTED)
-            draw.text((_PAD_X + 100, content_top + 2), "BRAND", font=font_xs, fill=TEXT_MUTED)
-            draw.text((_PAD_X + 210, content_top + 2), "INFO",  font=font_xs, fill=TEXT_MUTED)
+                           fill=_t.status_bg)
+            draw.text((_PAD_X,       content_top + 2), "IP",    font=font_xs, fill=_t.muted)
+            draw.text((_PAD_X + 100, content_top + 2), "BRAND", font=font_xs, fill=_t.muted)
+            draw.text((_PAD_X + 210, content_top + 2), "INFO",  font=font_xs, fill=_t.muted)
             content_top += _ROW_H
 
             max_rows = (footer_y - content_top) // _ROW_H
@@ -829,9 +832,9 @@ class CctvScannerTool:
                 abs_idx     = scroll + i
                 ry          = content_top + i * _ROW_H
                 is_selected = abs_idx == selected_idx
-                bg = STONE_500 if is_selected else (BG_ELEVATED if i % 2 == 0 else BG_SECONDARY)
+                bg = _t.accent if is_selected else (BG_ELEVATED if i % 2 == 0 else BG_SECONDARY)
                 draw.rectangle([(0, ry), (w - 1, ry + _ROW_H - 1)], fill=bg)
-                tc = CYAN_500 if is_selected else TEXT_SECONDARY
+                tc = _t.accent if is_selected else _t.muted
                 cred_mark = "*" if cam["creds"] else ""
                 info = (f"p:{len(cam['open_ports'])} "
                         f"s:{len(cam['streams']) + len(cam['mjpeg_urls'])}")
@@ -840,34 +843,36 @@ class CctvScannerTool:
                 draw.text((_PAD_X + 210, ry + 2), info,                         font=font_xs, fill=tc)
         else:
             draw.text((_PAD_X, content_top), "No cameras found yet",
-                      font=font_xs, fill=TEXT_MUTED)
+                      font=font_xs, fill=_t.muted)
 
         render_key_hints(
             draw, img,
             hints=[("OK", "Detail"), ("▲▼", "Move"), ("◀", "Stats"), ("BACK", "Exit")],
+            text_color=_t.muted,
         )
 
     def _render_detail(
         self,
         draw: ScaledDraw,
         img: Image.Image,
+        _t: Theme,
         cam: dict,
         scroll: int,
     ) -> None:
         w, h = img.width, img.height
-        font_xs = load_font("xs")
-        font_sm = load_font("sm")
+        font_xs = _default_font(_t.font_size_xs)
+        font_sm = _default_font(_t.font_size_sm)
 
         content_top = _HEADER_H + _PAD_Y
         footer_y    = h - HINT_H
 
         # Header bar: IP on left, brand on right
-        draw.rectangle([(0, 0), (w, _HEADER_H - 1)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 4), cam["ip"], font=font_sm, fill=CYAN_500)
+        draw.rectangle([(0, 0), (w, _HEADER_H - 1)], fill=_t.status_bg)
+        draw.text((_PAD_X, 4), cam["ip"], font=font_sm, fill=_t.accent)
         brand_str = cam["brand"].upper()[:10]
         brand_x   = w - _PAD_X - len(brand_str) * 6
-        draw.text((brand_x, 4), brand_str, font=font_sm, fill=TEXT_MUTED)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        draw.text((brand_x, 4), brand_str, font=font_sm, fill=_t.muted)
+        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=_t.muted)
 
         lines      = self._build_detail_lines(cam)
         max_visible = (footer_y - content_top) // _ROW_H
@@ -884,9 +889,9 @@ class CctvScannerTool:
 
             # Highlight credential rows
             is_cred = label in ("User", "Pass")
-            val_color = SUCCESS if is_cred else TEXT_PRIMARY
+            val_color = SUCCESS if is_cred else _t.fg
 
-            draw.text((_PAD_X,         ry + 2), label[:5].upper(), font=font_xs, fill=TEXT_MUTED)
+            draw.text((_PAD_X,         ry + 2), label[:5].upper(), font=font_xs, fill=_t.muted)
             draw.text((_DETAIL_LABEL_W, ry + 2), value[:avail_chars], font=font_xs, fill=val_color)
 
         # Scrollbar
@@ -900,12 +905,13 @@ class CctvScannerTool:
         if cam["mjpeg_urls"]:
             hints.append(("OK", "Live"))
         hints.append(("BACK", "List"))
-        render_key_hints(draw, img, hints=hints)
+        render_key_hints(draw, img, hints=hints, text_color=_t.muted)
 
     def _render_stream(
         self,
         draw: ScaledDraw,
         img: Image.Image,
+        _t: Theme,
         frame: Image.Image | None,
         status: str,
     ) -> None:
@@ -913,10 +919,10 @@ class CctvScannerTool:
             img.paste(frame, (0, 0))
         else:
             w, h = img.width, img.height
-            font_sm = load_font("sm")
+            font_sm = _default_font(_t.font_size_sm)
             msg = status or "Connecting..."
             tw = len(msg) * 6
             draw.text(((w - tw) // 2, h // 2 - 6), msg,
-                      font=font_sm, fill=TEXT_SECONDARY)
+                      font=font_sm, fill=_t.muted)
 
-        render_key_hints(draw, img, hints=[("BACK", "Detail")])
+        render_key_hints(draw, img, hints=[("BACK", "Detail")], text_color=_t.muted)

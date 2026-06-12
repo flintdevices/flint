@@ -26,21 +26,15 @@ from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
+from flint.display.config import _default_font
 from flint.display.theme import (
-    BG_SECONDARY,
-    CYAN_500,
     ERROR,
     INFO,
     STONE_700,
-    STONE_800,
     SUCCESS,
-    TEXT_MUTED,
-    TEXT_PRIMARY,
-    TEXT_SECONDARY,
-    VOID,
     WARNING,
-    load_font,
 )
+from flint.ui.theme import Theme
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.screens.param_screen import ParamDef, ParamScreen
 from flint.ui.widgets import ScrollableTable
@@ -181,13 +175,14 @@ class KarmaTool(NavigationMixin):
         self._stop_ap()
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
+        _t = theme or Theme()
+        draw.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
         if self.current_view == "CONFIG":
-            self._render_config(draw, img)
+            self._render_config(draw, img, _t)
         elif self.current_view == "PROBES":
-            self._render_probes(draw, img)
+            self._render_probes(draw, img, _t)
         else:
-            self._render_attack(draw, img)
+            self._render_attack(draw, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self.current_view == "CONFIG":
@@ -218,16 +213,16 @@ class KarmaTool(NavigationMixin):
             return self._nav_pop()
         return None
 
-    def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def _render_config(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
         if self._error:
-            font = load_font("xs")
-            self._render_header(draw, img, "KARMA ATTACK")
+            font = _default_font(_t.font_size_xs)
+            self._render_header(draw, img, "KARMA ATTACK", _t)
             y = _HEADER_H + _PAD_Y + 4
             draw.text((_PAD_X, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font)
-            render_key_hints(draw, img, [("OK", "Retry"), ("BACK", "Exit")])
+            render_key_hints(draw, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
         if self._param_screen is not None:
-            self._param_screen.render(draw, img)
+            self._param_screen.render(draw, img, _t)
 
     # ------------------------------------------------------------------
     # PROBES
@@ -259,16 +254,16 @@ class KarmaTool(NavigationMixin):
             self._nav_pop()
         return None
 
-    def _render_probes(self, draw: ScaledDraw, img: Image.Image) -> None:
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+    def _render_probes(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
 
-        self._render_header(draw, img, "KARMA — PROBES")
+        self._render_header(draw, img, "KARMA — PROBES", _t)
 
         with self._lock:
             monitoring = self._monitoring
 
-        status_color = INFO if monitoring else TEXT_MUTED
+        status_color = INFO if monitoring else _t.muted
         status = "MONITORING" if monitoring else "IDLE"
         draw.text((img.width - 80, 4), status, fill=status_color, font=font_sm)
 
@@ -278,7 +273,7 @@ class KarmaTool(NavigationMixin):
         ssids = self._sorted_ssids()
         if not ssids:
             msg = "Scanning..." if monitoring else "TAB: start monitor"
-            color = WARNING if monitoring else TEXT_MUTED
+            color = WARNING if monitoring else _t.muted
             draw.text((_PAD_X, content_top + 20), msg, fill=color, font=font_xs)
         else:
             self._refresh_table()
@@ -289,7 +284,7 @@ class KarmaTool(NavigationMixin):
             hints = [("TAB", "Stop"), ("OK", "Launch AP"), ("▲▼", "Select")]
         else:
             hints = [("TAB", "Monitor"), ("OK", "Launch AP"), ("BACK", "Back")]
-        render_key_hints(draw, img, hints)
+        render_key_hints(draw, img, hints, text_color=_t.muted)
 
     # ------------------------------------------------------------------
     # ATTACK
@@ -316,17 +311,17 @@ class KarmaTool(NavigationMixin):
             self._creds_scroll = max(0, self._creds_scroll - 1)
         return None
 
-    def _render_attack(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def _render_attack(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
         if self._attack_tab == 0:
-            self._render_attack_status(draw, img)
+            self._render_attack_status(draw, img, _t)
         else:
-            self._render_creds_table(draw, img)
+            self._render_creds_table(draw, img, _t)
 
-    def _render_attack_status(self, draw: ScaledDraw, img: Image.Image) -> None:
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+    def _render_attack_status(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
         tab_indicator = "●○" if self._attack_tab == 0 else "○●"
-        self._render_header(draw, img, f"KARMA — AP {tab_indicator}")
+        self._render_header(draw, img, f"KARMA — AP {tab_indicator}", _t)
 
         y = _HEADER_H + _PAD_Y + 4
         ap_color = SUCCESS if self._ap_running else ERROR
@@ -335,17 +330,17 @@ class KarmaTool(NavigationMixin):
         y += _ROW_H
 
         ssid_label = self._active_ssid or "—"
-        draw.text((_PAD_X, y), f"SSID:   {ssid_label}", fill=TEXT_PRIMARY, font=font_xs)
+        draw.text((_PAD_X, y), f"SSID:   {ssid_label}", fill=_t.fg, font=font_xs)
         y += _ROW_H
 
-        draw.text((_PAD_X, y), f"Portal: {self._template}", fill=TEXT_SECONDARY, font=font_xs)
+        draw.text((_PAD_X, y), f"Portal: {self._template}", fill=_t.muted, font=font_xs)
         y += _ROW_H
 
         with self._lock:
             cred_count = len(self._credentials)
             last = self._credentials[-1] if self._credentials else None
 
-        cred_color = WARNING if cred_count else TEXT_MUTED
+        cred_color = WARNING if cred_count else _t.muted
         draw.text((_PAD_X, y), f"Creds:  {cred_count}", fill=cred_color, font=font_xs)
         y += _ROW_H
 
@@ -360,20 +355,20 @@ class KarmaTool(NavigationMixin):
             draw.text((_PAD_X, img.height - HINT_H - _ROW_H - 2),
                       f"ERR: {self._error[:40]}", fill=ERROR, font=font_xs)
 
-        render_key_hints(draw, img, [("OK", "Stop AP"), ("◄ ►", "Screens")])
+        render_key_hints(draw, img, [("OK", "Stop AP"), ("◄ ►", "Screens")], text_color=_t.muted)
 
-    def _render_creds_table(self, draw: ScaledDraw, img: Image.Image) -> None:
-        font_xs = load_font("xs")
+    def _render_creds_table(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+        font_xs = _default_font(_t.font_size_xs)
         tab_indicator = "○●"
-        self._render_header(draw, img, f"KARMA — CREDS {tab_indicator}")
+        self._render_header(draw, img, f"KARMA — CREDS {tab_indicator}", _t)
 
         content_y = _HEADER_H
         content_h = img.height - _HEADER_H - HINT_H
 
-        draw.rectangle([0, content_y, img.width, content_y + _ROW_H], fill=STONE_800)
-        draw.text((_PAD_X, content_y + 2), "IP", fill=TEXT_MUTED, font=font_xs)
-        draw.text((84, content_y + 2), "FIELD", fill=TEXT_MUTED, font=font_xs)
-        draw.text((164, content_y + 2), "VALUE", fill=TEXT_MUTED, font=font_xs)
+        draw.rectangle([0, content_y, img.width, content_y + _ROW_H], fill=_t.status_bg)
+        draw.text((_PAD_X, content_y + 2), "IP", fill=_t.muted, font=font_xs)
+        draw.text((84, content_y + 2), "FIELD", fill=_t.muted, font=font_xs)
+        draw.text((164, content_y + 2), "VALUE", fill=_t.muted, font=font_xs)
         content_y += _ROW_H
 
         with self._lock:
@@ -391,26 +386,26 @@ class KarmaTool(NavigationMixin):
         from flint.display.theme import BG_ELEVATED
         for i, (ip, field, val) in enumerate(visible):
             ry = content_y + i * _ROW_H
-            bg = BG_ELEVATED if i % 2 == 0 else STONE_800
+            bg = BG_ELEVATED if i % 2 == 0 else _t.status_bg
             draw.rectangle([0, ry, img.width - 3, ry + _ROW_H - 1], fill=bg)
-            draw.text((_PAD_X, ry + 2), ip, fill=TEXT_PRIMARY, font=font_xs)
-            draw.text((84, ry + 2), field, fill=TEXT_PRIMARY, font=font_xs)
+            draw.text((_PAD_X, ry + 2), ip, fill=_t.fg, font=font_xs)
+            draw.text((84, ry + 2), field, fill=_t.fg, font=font_xs)
             draw.text((164, ry + 2), val, fill=WARNING, font=font_xs)
 
         if not rows:
-            draw.text((_PAD_X, content_y + 6), "No credentials yet.", fill=TEXT_MUTED, font=font_xs)
+            draw.text((_PAD_X, content_y + 6), "No credentials yet.", fill=_t.muted, font=font_xs)
 
-        render_key_hints(draw, img, [("◄ ►", "Screens"), ("▲▼", "Scroll")])
+        render_key_hints(draw, img, [("◄ ►", "Screens"), ("▲▼", "Scroll")], text_color=_t.muted)
 
     # ------------------------------------------------------------------
     # Shared header
     # ------------------------------------------------------------------
 
-    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str) -> None:
-        font = load_font("sm")
-        draw.rectangle([(0, 0), (img.width, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), title, fill=CYAN_500, font=font)
-        draw.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=STONE_700)
+    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str, _t: Theme) -> None:
+        font = _default_font(_t.font_size_sm)
+        draw.rectangle([(0, 0), (img.width, _HEADER_H)], fill=_t.status_bg)
+        draw.text((_PAD_X, 3), title, fill=_t.accent, font=font)
+        draw.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=_t.muted)
 
     # ------------------------------------------------------------------
     # Probe collection

@@ -20,18 +20,11 @@ from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
+from flint.display.config import _default_font
 from flint.display.theme import (
-    BG_SECONDARY,
-    CYAN_500,
     ERROR,
-    STONE_700,
     SUCCESS,
-    STONE_400,
-    TEXT_MUTED,
-    TEXT_PRIMARY,
-    VOID,
     WARNING,
-    load_font,
 )
 from flint.ui.key_hints import render_key_hints
 from flint.ui.screens.param_screen import ParamDef, ParamScreen
@@ -139,12 +132,12 @@ class DNSSpoofTool(NavigationMixin):
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:
         from flint.ui.theme import Theme  # noqa: PLC0415
         _t = theme or Theme()
-        draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
+        draw.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
 
         if self.current_view == "CONFIG":
-            self._render_config(draw, img)
+            self._render_config(draw, img, _t)
         else:
-            self._render_status(draw, img)
+            self._render_status(draw, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self.current_view == "CONFIG":
@@ -172,22 +165,22 @@ class DNSSpoofTool(NavigationMixin):
             return self._nav_pop()
         return None
 
-    def _render_config(self, draw: ScaledDraw, img: Image.Image) -> None:
-        self._render_header(draw, img, "DNS SPOOF")
+    def _render_config(self, draw: ScaledDraw, img: Image.Image, _t: Any) -> None:
+        self._render_header(draw, img, "DNS SPOOF", _t)
 
         if self._error:
-            font_xs = load_font("xs")
+            font_xs = _default_font(_t.font_size_xs)
             y = _HEADER_H + _PAD_Y + 4
             draw.text((_PAD_X, y), "ERROR:", fill=ERROR, font=font_xs)
             y += _ROW_H
             for chunk in [self._error[i : i + 44] for i in range(0, min(len(self._error), 88), 44)]:
                 draw.text((_PAD_X, y), chunk, fill=ERROR, font=font_xs)
                 y += _ROW_H - 2
-            render_key_hints(draw, img, [("OK", "Retry"), ("BACK", "Exit")])
+            render_key_hints(draw, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         if self._param_screen is not None:
-            self._param_screen.render(draw, img)
+            self._param_screen.render(draw, img, _t)
 
     # ------------------------------------------------------------------
     # Status screen
@@ -199,28 +192,28 @@ class DNSSpoofTool(NavigationMixin):
             self._nav_pop()
         return None
 
-    def _render_status(self, draw: ScaledDraw, img: Image.Image) -> None:
-        font_xs = load_font("xs")
-        self._render_header(draw, img, "DNS SPOOF ●")
+    def _render_status(self, draw: ScaledDraw, img: Image.Image, _t: Any) -> None:
+        font_xs = _default_font(_t.font_size_xs)
+        self._render_header(draw, img, "DNS SPOOF ●", _t)
 
         y = _HEADER_H + _PAD_Y + 4
-        status_color = SUCCESS if self._running else STONE_400
+        status_color = SUCCESS if self._running else _t.muted
         status_text = "RUNNING" if self._running else "STOPPED"
 
-        draw.text((_PAD_X, y), "Status:", fill=TEXT_MUTED, font=font_xs)
+        draw.text((_PAD_X, y), "Status:", fill=_t.muted, font=font_xs)
         draw.text((60, y), status_text, fill=status_color, font=font_xs)
         y += _ROW_H
 
-        draw.text((_PAD_X, y), "Iface:", fill=TEXT_MUTED, font=font_xs)
-        draw.text((60, y), self._iface[:24], fill=TEXT_PRIMARY, font=font_xs)
+        draw.text((_PAD_X, y), "Iface:", fill=_t.muted, font=font_xs)
+        draw.text((60, y), self._iface[:24], fill=_t.fg, font=font_xs)
         y += _ROW_H
 
-        draw.text((_PAD_X, y), "Site:", fill=TEXT_MUTED, font=font_xs)
-        draw.text((60, y), self._site[:28], fill=CYAN_500, font=font_xs)
+        draw.text((_PAD_X, y), "Site:", fill=_t.muted, font=font_xs)
+        draw.text((60, y), self._site[:28], fill=_t.accent, font=font_xs)
         y += _ROW_H
 
         if self._error:
-            draw.line([(0, y), (img.width, y)], fill=STONE_700)
+            draw.line([(0, y), (img.width, y)], fill=_t.muted)
             y += _PAD_Y + 2
             draw.text((_PAD_X, y), "ERR:", fill=ERROR, font=font_xs)
             draw.text((36, y), self._error[:40], fill=ERROR, font=font_xs)
@@ -231,17 +224,17 @@ class DNSSpoofTool(NavigationMixin):
             draw.text((_PAD_X, y), "Intercepting DNS queries →", fill=WARNING, font=font_xs)
 
         action = "Stop" if self._running else "Back"
-        render_key_hints(draw, img, [("OK", action), ("BACK", "Exit")])
+        render_key_hints(draw, img, [("OK", action), ("BACK", "Exit")], text_color=_t.muted)
 
     # ------------------------------------------------------------------
     # Common
     # ------------------------------------------------------------------
 
-    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str) -> None:
-        font_sm = load_font("sm")
-        draw.rectangle([(0, 0), (img.width, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), title, fill=CYAN_500, font=font_sm)
-        draw.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=STONE_700)
+    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str, _t: Any) -> None:
+        font_sm = _default_font(_t.font_size_sm)
+        draw.rectangle([(0, 0), (img.width, _HEADER_H)], fill=_t.status_bg)
+        draw.text((_PAD_X, 3), title, fill=_t.accent, font=font_sm)
+        draw.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=_t.muted)
 
     # ------------------------------------------------------------------
     # Attack lifecycle

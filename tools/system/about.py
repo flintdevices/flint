@@ -6,14 +6,10 @@ from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
-from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
-    TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
-    CYAN_500, CYAN_600,
-    load_font, TEXT_SIZE,
-)
+from flint.display.config import _default_font
+from flint.display.theme import STONE_700
 from flint.config import VERSION as _VERSION
-from flint.ui.key_hints import render_key_hints, _HINT_H
+from flint.ui.key_hints import render_key_hints, HINT_H
 
 _HEADER_H = 18
 _PAD_X = 6
@@ -67,48 +63,51 @@ class AboutTool:
         pass
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+        from flint.ui.theme import Theme
+        _t = theme or Theme()
         w, h = img.width, img.height
-        font_xs = load_font("xs")
-        font_sm = load_font("sm")
+        font_xs = _default_font(_t.font_size_xs)
+        font_sm = _default_font(_t.font_size_sm)
 
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        draw.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
         # --- Header ---
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 4), "ABOUT", font=font_sm, fill=TEXT_ACCENT)
+        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=_t.status_bg)
+        draw.text((_PAD_X, 4), "ABOUT", font=font_sm, fill=_t.accent)
 
         # Tab dots centered
         total_w = len(_TABS) * 40
         tab_x = (w - total_w) // 2
         for i, label in enumerate(_TABS):
             active = i == self._tab
-            color = CYAN_500 if active else TEXT_MUTED
+            color = _t.accent if active else _t.muted
             draw.text((tab_x + i * 40, 4), label, font=font_xs, fill=color)
             if active:
                 dot_cx = tab_x + i * 40 + 10
                 draw.rectangle(
                     [(dot_cx, _HEADER_H - 2), (dot_cx + 20, _HEADER_H - 1)],
-                    fill=CYAN_600,
+                    fill=_t.accent,
                 )
 
         draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700, width=1)
 
         # --- Content ---
         content_top = _HEADER_H + _PAD_Y
-        content_bottom = h - _HINT_H - _PAD_Y
+        content_bottom = h - HINT_H - _PAD_Y
 
         if self._tab == 0:
-            self._render_info(draw, img, content_top, content_bottom, font_sm, font_xs)
+            self._render_info(draw, img, content_top, content_bottom, font_sm, font_xs, _t)
         else:
-            self._render_contributors(draw, img, content_top, content_bottom, font_sm, font_xs)
+            self._render_contributors(draw, img, content_top, content_bottom, font_sm, font_xs, _t)
 
         # --- Footer ---
-        render_key_hints(draw, img, hints=[("◄ ►", "Switch"), ("BACK", "Exit")])
+        render_key_hints(draw, img, hints=[("◄ ►", "Switch"), ("BACK", "Exit")], text_color=_t.muted)
 
     def _render_info(
         self, draw: ScaledDraw, img: Image.Image,
         top: int, bottom: int,
         font_sm, font_xs,
+        _t,
     ) -> None:
         logo = _get_logo()
         logo_x = _PAD_X
@@ -120,13 +119,13 @@ class AboutTool:
         text_x = logo_x + _LOGO_SIZE + _PAD_X + 4
         y = logo_y
 
-        draw.text((text_x, y), "FLINT", font=font_sm, fill=TEXT_ACCENT)
-        y += TEXT_SIZE["sm"] + 4
+        draw.text((text_x, y), "FLINT", font=font_sm, fill=_t.accent)
+        y += _t.font_size_sm + 4
 
-        draw.text((text_x, y), f"v{_VERSION}", font=font_sm, fill=TEXT_PRIMARY)
-        y += TEXT_SIZE["sm"] + 4
+        draw.text((text_x, y), f"v{_VERSION}", font=font_sm, fill=_t.fg)
+        y += _t.font_size_sm + 4
 
-        draw.text((text_x, y), _PLATFORM, font=font_xs, fill=TEXT_SECONDARY)
+        draw.text((text_x, y), _PLATFORM, font=font_xs, fill=_t.muted)
 
         # Separator below logo area
         sep_y = logo_y + _LOGO_SIZE + 6
@@ -141,18 +140,19 @@ class AboutTool:
         row_y = sep_y + _PAD_Y + 4
         row_h = 14
         for label, value in rows:
-            draw.text((_PAD_X, row_y), label.upper(), font=font_xs, fill=TEXT_MUTED)
-            draw.text((_PAD_X + 40, row_y), value, font=font_xs, fill=TEXT_PRIMARY)
+            draw.text((_PAD_X, row_y), label.upper(), font=font_xs, fill=_t.muted)
+            draw.text((_PAD_X + 40, row_y), value, font=font_xs, fill=_t.fg)
             row_y += row_h
 
     def _render_contributors(
         self, draw: ScaledDraw, img: Image.Image,
         top: int, bottom: int,
         font_sm, font_xs,
+        _t,
     ) -> None:
         y = top + 4
-        draw.text((_PAD_X, y), "CONTRIBUTORS", font=font_sm, fill=TEXT_ACCENT)
-        y += TEXT_SIZE["sm"] + 6
+        draw.text((_PAD_X, y), "CONTRIBUTORS", font=font_sm, fill=_t.accent)
+        y += _t.font_size_sm + 6
 
         draw.line([(0, y), (img.width, y)], fill=STONE_700, width=1)
         y += _PAD_Y + 2
@@ -160,7 +160,7 @@ class AboutTool:
         for name in _CONTRIBUTORS:
             if y + 12 > bottom:
                 break
-            draw.text((_PAD_X + 8, y), name, font=font_xs, fill=TEXT_PRIMARY)
+            draw.text((_PAD_X + 8, y), name, font=font_xs, fill=_t.fg)
             y += 14
 
     def on_key(self, ctx, key: str) -> str | None:

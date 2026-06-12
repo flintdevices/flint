@@ -40,26 +40,38 @@ Focus on every method that draws to screen:
 Go through each item. Mark **PASS**, **FAIL**, or **N/A**.
 For each FAIL, write one line: what is wrong and the exact fix.
 
-### 3A — Colors
+### 3A — Theme object usage (NEW — highest priority)
 
 | # | Check | Result |
 |---|-------|--------|
-| C1 | No hardcoded RGB tuples — every color comes from `flint.display.theme` tokens | |
-| C2 | Background uses `VOID`, `BG_PRIMARY`, `BG_SECONDARY`, or `BG_ELEVATED` — not a raw tuple | |
-| C3 | Status/feedback colors use `SUCCESS`, `WARNING`, `ERROR`, `INFO` — not ad-hoc greens/reds | |
-| C4 | Text uses `TEXT_PRIMARY`, `TEXT_SECONDARY`, `TEXT_MUTED`, `TEXT_ACCENT` — not `STONE_*` for prose | |
-| C5 | Accent / focus / active state uses `CYAN_500` (or `CYAN_400`/`CYAN_600`) — not arbitrary cyan | |
-| C6 | Structural separators use `STONE_700` — not a lighter or darker raw value | |
+| TH1 | `render()` resolves theme as `_t = theme or Theme()` — never `_t = theme` (tests pass `None`) | |
+| TH2 | `_t` passed explicitly to every `_render_*()` helper — never re-resolved inside helpers | |
+| TH3 | Background uses `_t.bg` — not raw `VOID` / `BG_PRIMARY` | |
+| TH4 | Header/status bar uses `_t.status_bg` — not raw `BG_SECONDARY` / `STONE_900` / `STONE_800` | |
+| TH5 | Separator lines use `_t.muted` — not raw `STONE_700` | |
+| TH6 | Primary text uses `_t.fg` — not raw `TEXT_PRIMARY` | |
+| TH7 | Dimmed/secondary text uses `_t.muted` — not raw `TEXT_MUTED` / `TEXT_SECONDARY` | |
+| TH8 | Accent/focus/active uses `_t.accent` — not raw `CYAN_500` / `CYAN_400` | |
+| TH9 | Semantic states (`SUCCESS`, `WARNING`, `ERROR`, `INFO`) imported directly — these are the exception | |
+| TH10 | `render_key_hints()` called with `text_color=_t.muted` | |
 
-### 3B — Typography
+### 3B — Colors (legacy / raw tuple check)
 
 | # | Check | Result |
 |---|-------|--------|
-| T1 | Font sizes come from `TEXT_SIZE["xs"/"sm"/"base"/"md"/"lg"]` — no bare integers | |
-| T2 | `_default_font(size)` is used — not `ImageFont.truetype(...)` called inline | |
+| C1 | No hardcoded RGB tuples — every color comes from Theme attributes or named constants | |
+| C2 | No raw `VOID`, `BG_SECONDARY`, `TEXT_PRIMARY`, `TEXT_MUTED`, `CYAN_500` used as fill/text colors where Theme attributes exist | |
+| C3 | `BG_ELEVATED` allowed for alternating table row backgrounds (not yet on Theme) | |
+
+### 3C — Typography
+
+| # | Check | Result |
+|---|-------|--------|
+| T1 | Fonts loaded via `_default_font(_t.font_size_*)` — never `load_font(key)` or `TEXT_SIZE[key]` | |
+| T2 | `_default_font` imported from `flint.display.config` — not from theme | |
 | T3 | No more than 2 distinct font sizes on a single screen | |
 
-### 3C — Layout
+### 3D — Layout
 
 | # | Check | Result |
 |---|-------|--------|
@@ -73,7 +85,7 @@ For each FAIL, write one line: what is wrong and the exact fix.
 | L8 | Key name shown in hints is hardware-agnostic and intuitive: use `TAB` (primary action alternate), `F2` (secondary action), `OK`, `BACK`, `◄ ►` (horizontal nav), `▲▼` (vertical nav), `▲▼◄ ►` (all-dir nav) — never `KEY1`…`KEY5` in display labels (those are backend-only), never `↑ ↓ ← →` Unicode arrows, never plain English words like "left" or "right" | |
 | L9 | Hint descriptions are verb, title-case, ≤ 10 chars (e.g. `Run`, `Exit`, `Scroll`, `Cancel`) | |
 
-### 3D — Widget reuse
+### 3E — Widget reuse
 
 | # | Check | Result |
 |---|-------|--------|
@@ -83,7 +95,7 @@ For each FAIL, write one line: what is wrong and the exact fix.
 | W4 | Paginated multi-screen layout: uses `RichOutputScreen` + `WidgetLayout` instead of manual `_screen_idx` + per-screen render methods | |
 | W5 | Any new pattern that repeats across 2+ tools → extracted to a widget in `flint/shell/widgets/` | |
 
-### 3E — Code hygiene
+### 3F — Code hygiene
 
 | # | Check | Result |
 |---|-------|--------|
@@ -92,7 +104,7 @@ For each FAIL, write one line: what is wrong and the exact fix.
 | H3 | No decoration: no gradients, no heavy shadows, rounded corners only at `radius-sm` (2px) | |
 | H4 | No verbose status messages — labels are short, operational, uppercase or title-case | |
 
-### 3F — Form Screens
+### 3G — Form Screens
 
 | # | Check | Result |
 |---|-------|--------|
@@ -175,24 +187,30 @@ from flint.shell.rich_output_screen import RichOutputScreen, WidgetLayout
 | Multi-page dashboard | `RichOutputScreen` + `WidgetLayout` |
 | Tool-specific, unreusable | inline `render()` — still use tokens |
 
-### Color tokens cheatsheet
+### Theme attribute cheatsheet
 ```python
-# Backgrounds
-VOID, BG_PRIMARY, BG_SECONDARY, BG_ELEVATED
+from flint.ui.theme import Theme
+from flint.display.config import _default_font
+from flint.display.theme import SUCCESS, WARNING, ERROR, INFO  # semantic only
 
-# Structure
-STONE_700  # separators / borders
-STONE_800  # table headers / elevated rows
-STONE_400  # scrollbars / dimmed elements
+_t = theme or Theme()
 
-# Text
-TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT
+# Colors via Theme
+_t.bg          # screen background  (replaces VOID / BG_PRIMARY)
+_t.status_bg   # header / status bar (replaces BG_SECONDARY / STONE_900)
+_t.fg          # primary text        (replaces TEXT_PRIMARY)
+_t.muted       # secondary/dim text, separators (replaces TEXT_MUTED / STONE_700)
+_t.accent      # accent / focus      (replaces CYAN_500)
 
-# Semantic
-SUCCESS, WARNING, ERROR, INFO
+# Fonts via Theme
+_default_font(_t.font_size_xs)   # replaces load_font("xs") / TEXT_SIZE["xs"]
+_default_font(_t.font_size_sm)   # replaces load_font("sm")
+_default_font(_t.font_size_md)   # replaces load_font("base")
+_default_font(_t.font_size_lg)   # replaces load_font("lg")
 
-# Accent / focus
-CYAN_500, CYAN_400, CYAN_600
+# Still import directly (not on Theme)
+BG_ELEVATED   # alternating table rows
+SUCCESS, WARNING, ERROR, INFO  # semantic state colors
 ```
 
 ### Screen layout constants
