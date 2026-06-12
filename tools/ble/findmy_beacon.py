@@ -18,13 +18,16 @@ from flint.display.theme import (
     TEXT_SECONDARY,
     WARNING,
     BG_ELEVATED,
+    VOID,
+    TEXT_SIZE,
 )
 from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.ble.findmy_runtime import FINDMY_RUNTIME
 
 _HEADER_H = 18
 _PAD_X = 4
-_PAD_Y = 2
-_ROW_H = 16
+_PAD_Y = 4
+_ROW_H = 14
 
 # Tag type definitions: (label, payload_size, company_id_bytes, type_bytes)
 # AirTag and Samsung use 31-byte Apple Nearby Info; Tile uses its own 21-byte format.
@@ -40,7 +43,7 @@ def _build_apple_payload(pub_key_x: bytes) -> bytes:
     adv[1] = 0xFF       # AD type: manufacturer specific
     adv[2] = 0x4C       # Apple company ID low byte
     adv[3] = 0x00       # Apple company ID high byte
-    adv[4] = 0x12       # type: FindMy
+    adv[4] = 0x12       # FindMy type
     adv[5] = 0x19       # length: 25
     adv[6] = 0x00       # status
     # bytes 7-28: public key bytes 6-27
@@ -98,7 +101,7 @@ def _generate_keypair() -> tuple[bytes, bytes]:
 class FindMyBeaconTool:
     id = "findmy_beacon"
     name = "FindMy Beacon"
-    category = "BLE"
+    category = "Bluetooth"
     icon = chr(0xF3C5)  # fa-location-dot
 
     _TAG_TYPES = [_TAG_APPLE, _TAG_SAMSUNG, _TAG_TILE]
@@ -253,16 +256,12 @@ class FindMyBeaconTool:
         return None
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        from flint.ui.theme import Theme
-        from flint.ble.findmy_runtime import FINDMY_RUNTIME
-
-        t = theme or Theme()
         w, h = img.width, img.height
-        font_sm = _default_font(t.font_size_sm)
-        font_xs = _default_font(max(t.font_size_sm - 2, 8))
+        font_sm = _default_font(TEXT_SIZE["sm"])
+        font_xs = _default_font(TEXT_SIZE["xs"])
 
         # Background
-        draw.rectangle([(0, 0), (w, h)], fill=(7, 8, 16))
+        draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
         # Header
         draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
@@ -275,7 +274,7 @@ class FindMyBeaconTool:
         draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         # Content area
-        content_top = _HEADER_H + _PAD_Y + 4
+        content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
 
         rows = [
@@ -288,11 +287,10 @@ class FindMyBeaconTool:
         y = content_top
         for i, (label, value) in enumerate(rows):
             is_selected = i == self._cursor
-            row_fill = BG_ELEVATED if is_selected else None
-            if row_fill:
+            if is_selected:
                 draw.rectangle(
-                    [(_PAD_X - 2, y - 1), (w - _PAD_X + 2, y + _ROW_H - 2)],
-                    fill=row_fill,
+                    [(_PAD_X - 2, y - 1), (w - _PAD_X + 2, y + _ROW_H - 1)],
+                    fill=BG_ELEVATED,
                 )
             label_color = CYAN_500 if is_selected else TEXT_SECONDARY
             value_color = TEXT_PRIMARY if is_selected else TEXT_MUTED
@@ -312,7 +310,7 @@ class FindMyBeaconTool:
         # Row 3 hint
         if self._cursor == 3:
             draw.text(
-                (_PAD_X, content_bottom - _ROW_H - (2 if not self._error else _ROW_H + 2)),
+                (_PAD_X, content_bottom - _ROW_H - (4 if not self._error else _ROW_H + 4)),
                 "◄ ► regen key",
                 font=font_xs,
                 fill=WARNING,

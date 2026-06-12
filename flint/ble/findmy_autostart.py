@@ -12,10 +12,9 @@ if TYPE_CHECKING:
     from flint.hal.base import FlintHAL
 
 
-def _resume(hal: "FlintHAL", tag_type_idx: int, interval_ms: int) -> None:
+def _resume(hal: "FlintHAL", tag_type_idx: int, interval_idx: int) -> None:
     from tools.ble.findmy_beacon import (
         _generate_keypair,
-        _mac_from_key,
         _build_apple_payload,
         _build_samsung_payload,
         _build_tile_payload,
@@ -39,35 +38,26 @@ def _resume(hal: "FlintHAL", tag_type_idx: int, interval_ms: int) -> None:
         else:
             payload = _build_tile_payload(pub_x)
 
+        _INTERVALS = [1, 2, 5, 10]
+        interval_ms = _INTERVALS[interval_idx % len(_INTERVALS)] * 1000
+
         hal.bt_findmy_advertise(payload, mac, interval_ms)
         FINDMY_RUNTIME.mark_active()
-        print("[findmy] beacon resumed at boot", flush=True)
-    except Exception as e:
-        print(f"[findmy] autostart failed: {e}", flush=True)
+    except Exception:
+        pass
 
 
 def start(hal: "FlintHAL") -> None:
     """Resume beacon if it was active when the tool screen last exited."""
     try:
-        active = hal.storage_get(None, "findmy_beacon", "beacon_active") == "1"
-    except Exception:
-        active = False
-
-    if not active:
-        return
-
-    try:
-        tag_type_idx = int(hal.storage_get(None, "findmy_beacon", "tag_type_idx") or "0")
-    except Exception:
+        tag_type_idx = int(hal.storage_get(None, "findmy_beacon", "tag_type") or "0")
+        interval_idx = int(hal.storage_get(None, "findmy_beacon", "interval_idx") or "1")
+    except (TypeError, ValueError):
         tag_type_idx = 0
-
-    try:
-        interval_s = int(hal.storage_get(None, "findmy_beacon", "interval_s") or "2")
-    except Exception:
-        interval_s = 2
+        interval_idx = 1
 
     threading.Thread(
         target=_resume,
-        args=(hal, tag_type_idx, interval_s * 1000),
+        args=(hal, tag_type_idx, interval_idx),
         daemon=True,
     ).start()

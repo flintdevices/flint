@@ -112,6 +112,9 @@ def main():
         from flint.web.runtime import RUNTIME
         RUNTIME.bind_status_icons(ctx.status_icons)  # globe icon reflects server state
 
+        from flint.ble.findmy_runtime import FINDMY_RUNTIME
+        FINDMY_RUNTIME.bind_status_icons(ctx.status_icons)
+
         web_auto = WEB_AUTO
         if not web_auto:
             # Persisted on-device toggle (set from the Web Server tool screen).
@@ -122,6 +125,14 @@ def main():
         if web_auto:
             from flint.web.autostart import start as web_start
             web_start(registry, screen_cast, remote_input, hal=ctx.hal)
+
+        try:
+            _beacon_auto = ctx.hal.storage_get(None, "findmy_beacon", "beacon_active") == "1"
+        except Exception:
+            _beacon_auto = False
+        if _beacon_auto:
+            from flint.ble.findmy_autostart import start as findmy_start
+            findmy_start(ctx.hal)
 
         shutdown = threading.Event()
 

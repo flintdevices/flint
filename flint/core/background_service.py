@@ -6,7 +6,7 @@ Owns icon list binding and add/remove so every background service
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import ABC
 
 
 class BackgroundServiceRuntime(ABC):
