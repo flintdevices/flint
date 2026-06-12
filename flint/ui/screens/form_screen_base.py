@@ -6,13 +6,7 @@ from typing import Any
 from PIL import Image
 
 from flint.display.config import DISPLAY_HEIGHT, ScaledDraw, _default_font
-from flint.display.theme import (
-    STONE_700,
-    TEXT_MUTED,
-    TEXT_PRIMARY,
-    TEXT_SECONDARY,
-    TEXT_SIZE,
-)
+from flint.display.theme import STONE_700
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_tool_header
 from flint.ui.widgets.scrollbar import draw_scrollbar
@@ -200,10 +194,10 @@ class FormScreenBase:
         w, h = img.width, img.height
 
         draw.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(draw, img, self._title)
+        draw_tool_header(draw, img, self._title, title_color=t.fg, bg_color=t.status_bg)
 
-        font_sm = _default_font(TEXT_SIZE["sm"])
-        font_xs = _default_font(TEXT_SIZE["xs"])
+        font_sm = _default_font(t.font_size_sm)
+        font_xs = _default_font(t.font_size_xs)
 
         btn_reserve = (_ROW_H + _PAD_Y * 2) if self._button_label else 0
         content_top = HEADER_H + _PAD_Y
@@ -222,7 +216,7 @@ class FormScreenBase:
             abs_i = self._scroll_offset + rel_i
             selected = (abs_i == self._index) and not self.at_button
 
-            label_color = t.accent if selected else TEXT_SECONDARY
+            label_color = t.accent if selected else t.muted
             draw.text((label_x, y + 2), row.label.upper(), fill=label_color, font=font_xs)
 
             if row.type != "readonly":
@@ -240,7 +234,7 @@ class FormScreenBase:
             else:
                 val_display = str(val)
 
-            val_color = TEXT_PRIMARY if selected else TEXT_MUTED
+            val_color = t.fg if selected else t.muted
             try:
                 vw = int(draw._draw.textlength(val_display, font=font_sm))
             except Exception:
@@ -259,12 +253,13 @@ class FormScreenBase:
             total=len(self._rows),
             visible=visible_count,
             offset=self._scroll_offset,
+            accent=t.accent,
         )
 
         # Button row
         if self._button_label:
             by = h - HINT_H - btn_reserve + _PAD_Y
-            btn_color = t.accent if self.at_button else TEXT_MUTED
+            btn_color = t.accent if self.at_button else t.muted
             btn_outline = t.accent if self.at_button else STONE_700
             bx0 = w // 4
             bx1 = w * 3 // 4
@@ -275,4 +270,4 @@ class FormScreenBase:
                 tw = len(self._button_label) * 6
             draw.text((w // 2 - tw // 2, by + 2), self._button_label, fill=btn_color, font=font_sm)
 
-        render_key_hints(draw, img, self._key_hints())
+        render_key_hints(draw, img, self._key_hints(), text_color=t.muted)

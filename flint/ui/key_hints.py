@@ -16,6 +16,8 @@ def render_key_hints(
     img: "Image.Image",
     hints: list[tuple[str, str]],
     has_keyboard: bool = False,
+    sep_color: tuple[int, int, int] = STONE_700,
+    text_color: tuple[int, int, int] = TEXT_MUTED,
 ) -> None:
     """Render a footer bar with key-action pairs.
 
@@ -26,14 +28,14 @@ def render_key_hints(
     this space in their content layout (subtract _HINT_H from content height).
     """
     y0 = DISPLAY_HEIGHT - _HINT_H
-    draw.line([(0, y0), (DISPLAY_WIDTH, y0)], fill=STONE_700, width=1)
+    draw.line([(0, y0), (DISPLAY_WIDTH, y0)], fill=sep_color, width=1)
 
     font = _default_font(TEXT_SIZE["xs"])
     x = 4
     for key_name, description in hints:
         label = f"[{key_name}]" if has_keyboard else f"[{key_name}]"
         text = f"{label} {description}"
-        draw.text((x, y0 + 2), text, fill=TEXT_MUTED, font=font)
+        draw.text((x, y0 + 2), text, fill=text_color, font=font)
         try:
             x += int(draw._draw.textlength(text, font=font)) + 10
         except Exception:

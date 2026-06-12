@@ -142,9 +142,9 @@ class ShellTool:
 
     def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme | None" = None) -> None:
         if self._active == "PARAMS" and self._param_screen is not None:
-            self._param_screen.render(draw, img)
+            self._param_screen.render(draw, img, theme)
         elif self._active == "OUTPUT" and self._output_screens:
-            self._output_screens[self._screen_idx].render(draw, img)
+            self._output_screens[self._screen_idx].render(draw, img, theme)
 
     def _start_run(self) -> None:
         assert self._param_screen is not None

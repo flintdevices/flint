@@ -253,6 +253,8 @@ def draw_tool_header(
     title: str,
     *,
     title_color: tuple[int, int, int] = TEXT_PRIMARY,
+    bg_color: tuple[int, int, int] = BG_SECONDARY,
+    sep_color: tuple[int, int, int] = STONE_700,
 ) -> int:
     """Draw header strip + title + separator line.
 
@@ -261,9 +263,9 @@ def draw_tool_header(
     added by the caller after this call.
     """
     w = img.width
-    draw.rectangle([(0, 0), (w, HEADER_H)], fill=BG_SECONDARY)
+    draw.rectangle([(0, 0), (w, HEADER_H)], fill=bg_color)
     draw.text((4, 3), title, font=load_font("sm"), fill=title_color)
-    draw.line([(0, HEADER_H), (w, HEADER_H)], fill=STONE_700, width=1)
+    draw.line([(0, HEADER_H), (w, HEADER_H)], fill=sep_color, width=1)
     return HEADER_H
 
 
