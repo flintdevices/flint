@@ -10,6 +10,29 @@ from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
+from flint.wifi.evil_portal_runtime import EVIL_PORTAL_RUNTIME
+
+
+@pytest.fixture(autouse=True)
+def reset_runtime():
+    """Reset the process-wide singleton between tests."""
+    EVIL_PORTAL_RUNTIME._running = False
+    EVIL_PORTAL_RUNTIME._ssid = ""
+    EVIL_PORTAL_RUNTIME._iface = ""
+    EVIL_PORTAL_RUNTIME._template_key = ""
+    EVIL_PORTAL_RUNTIME._template_html = ""
+    EVIL_PORTAL_RUNTIME._allow_internet = False
+    EVIL_PORTAL_RUNTIME._credentials = []
+    EVIL_PORTAL_RUNTIME._error = None
+    EVIL_PORTAL_RUNTIME._http_server = None
+    yield
+    EVIL_PORTAL_RUNTIME._running = False
+    if EVIL_PORTAL_RUNTIME._http_server is not None:
+        try:
+            EVIL_PORTAL_RUNTIME._http_server.server_close()
+        except Exception:
+            pass
+        EVIL_PORTAL_RUNTIME._http_server = None
 
 
 @pytest.fixture
@@ -68,7 +91,7 @@ def test_render_shows_idle_state_before_start(tool, ctx):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
-    assert not tool._running
+    assert not EVIL_PORTAL_RUNTIME.running
     tool.deinit(ctx)
 
 
@@ -100,7 +123,6 @@ def test_on_key_up_does_not_go_below_zero(tool, ctx):
 
 def test_on_key_down_stops_at_run_button(tool, ctx):
     tool.init(ctx)
-    # 3 fields + 1 run button
     for _ in range(10):
         tool.on_key(ctx, "DOWN")
     assert tool._param_screen.at_run_button
@@ -117,8 +139,8 @@ def test_tab_jumps_to_run_button(tool, ctx):
 
 def test_tab_from_run_button_goes_to_first_field(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "TAB")  # go to RUN button
-    tool.on_key(ctx, "TAB")  # back to first field
+    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "TAB")
     assert tool._param_screen.selected_index == 0
     assert not tool._param_screen.at_run_button
     tool.deinit(ctx)
@@ -126,7 +148,6 @@ def test_tab_from_run_button_goes_to_first_field(tool, ctx):
 
 def test_on_key_left_right_cycles_template(tool, ctx):
     tool.init(ctx)
-    # Move to template field (index 1)
     tool.on_key(ctx, "DOWN")
     initial = tool._param_screen.values["template"]
     tool.on_key(ctx, "RIGHT")
@@ -138,7 +159,6 @@ def test_on_key_left_right_cycles_template(tool, ctx):
 
 def test_on_key_left_right_cycles_iface(tool, ctx):
     tool.init(ctx)
-    # Move to iface field (index 2)
     tool.on_key(ctx, "DOWN")
     tool.on_key(ctx, "DOWN")
     ifaces = ctx.hal.sys_net_interfaces()
@@ -152,7 +172,7 @@ def test_on_key_left_right_cycles_iface(tool, ctx):
 
 def test_ok_on_ssid_field_enters_edit_mode(tool, ctx):
     tool.init(ctx)
-    assert tool._param_screen.selected_index == 0  # SSID is first field
+    assert tool._param_screen.selected_index == 0
     tool.on_key(ctx, "OK")
     assert tool._param_screen._editor is not None
     tool.deinit(ctx)
@@ -160,10 +180,10 @@ def test_ok_on_ssid_field_enters_edit_mode(tool, ctx):
 
 def test_edit_mode_ok_commits_ssid(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "OK")   # enter edit
+    tool.on_key(ctx, "OK")
     assert tool._param_screen._editor is not None
     tool.on_key(ctx, "a")
-    tool.on_key(ctx, "OK")   # commit
+    tool.on_key(ctx, "OK")
     assert tool._param_screen._editor is None
     assert "a" in tool._param_screen.values["ssid"]
     tool.deinit(ctx)
@@ -172,9 +192,9 @@ def test_edit_mode_ok_commits_ssid(tool, ctx):
 def test_edit_mode_back_cancels_without_changing_ssid(tool, ctx):
     tool.init(ctx)
     original = tool._param_screen.values["ssid"]
-    tool.on_key(ctx, "OK")  # enter edit
+    tool.on_key(ctx, "OK")
     tool.on_key(ctx, "x")
-    tool.on_key(ctx, "BACK")  # cancel
+    tool.on_key(ctx, "BACK")
     assert tool._param_screen._editor is None
     assert tool._param_screen.values["ssid"] == original
     tool.deinit(ctx)
@@ -182,23 +202,23 @@ def test_edit_mode_back_cancels_without_changing_ssid(tool, ctx):
 
 def test_render_shows_cursor_in_edit_mode(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "OK")  # enter edit
+    tool.on_key(ctx, "OK")
     assert tool._param_screen._editor is not None
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
-    tool.render(draw, img)  # must not raise
+    tool.render(draw, img)
     tool.deinit(ctx)
 
 
 def test_ok_on_run_button_starts_portal(tool, ctx):
     tool.init(ctx)
-    # Navigate to run button
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
     assert tool._param_screen.at_run_button
-    with unittest.mock.patch.object(tool, "_start_portal"):
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
+        mock_start.side_effect = lambda **kw: setattr(EVIL_PORTAL_RUNTIME, "_running", True)
         tool.on_key(ctx, "OK")
-    assert tool._running
+    assert EVIL_PORTAL_RUNTIME.running
     tool.deinit(ctx)
 
 
@@ -207,8 +227,14 @@ def test_ssid_used_from_param_screen_values_when_starting(tool, ctx):
     tool._param_screen.values["ssid"] = "TestNet"
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
-    assert tool._ssid == "TestNet"
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
+        captured: dict = {}
+        def capture(**kw):
+            captured.update(kw)
+            EVIL_PORTAL_RUNTIME._running = True
+        mock_start.side_effect = capture
+        tool.on_key(ctx, "OK")
+    assert captured.get("ssid") == "TestNet"
     tool.deinit(ctx)
 
 
@@ -218,8 +244,14 @@ def test_template_used_from_param_screen_values_when_starting(tool, ctx):
     tool._param_screen.values["template"] = _TEMPLATE_KEYS[0]
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
-    assert tool._template == _TEMPLATE_KEYS[0]
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
+        captured: dict = {}
+        def capture(**kw):
+            captured.update(kw)
+            EVIL_PORTAL_RUNTIME._running = True
+        mock_start.side_effect = capture
+        tool.on_key(ctx, "OK")
+    assert captured.get("template_key") == _TEMPLATE_KEYS[0]
     tool.deinit(ctx)
 
 
@@ -231,7 +263,9 @@ def test_active_switches_to_status_after_start(tool, ctx):
     tool.init(ctx)
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
+        mock_start.side_effect = lambda **kw: setattr(EVIL_PORTAL_RUNTIME, "_running", True)
+        tool.on_key(ctx, "OK")
     assert tool.current_view == "STATUS"
     tool.deinit(ctx)
 
@@ -240,7 +274,9 @@ def test_left_right_switches_screen_in_status(tool, ctx):
     tool.init(ctx)
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
+        mock_start.side_effect = lambda **kw: setattr(EVIL_PORTAL_RUNTIME, "_running", True)
+        tool.on_key(ctx, "OK")
     assert tool._screen_idx == 0
     tool.on_key(ctx, "RIGHT")
     assert tool._screen_idx == 1
@@ -251,16 +287,16 @@ def test_left_right_switches_screen_in_status(tool, ctx):
 
 def test_up_down_scrolls_creds_table(tool, ctx):
     tool.init(ctx)
-    tool._capture_credential("10.0.0.1", {"user": "a", "pass": "b"})
-    tool._capture_credential("10.0.0.2", {"user": "c", "pass": "d"})
-    tool._capture_credential("10.0.0.3", {"user": "e", "pass": "f"})
+    EVIL_PORTAL_RUNTIME.add_credential("10.0.0.1", {"user": "a", "pass": "b"}, ctx)
+    EVIL_PORTAL_RUNTIME.add_credential("10.0.0.2", {"user": "c", "pass": "d"}, ctx)
+    EVIL_PORTAL_RUNTIME.add_credential("10.0.0.3", {"user": "e", "pass": "f"}, ctx)
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
-    # Switch to creds table (screen 1)
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
+        mock_start.side_effect = lambda **kw: setattr(EVIL_PORTAL_RUNTIME, "_running", True)
+        tool.on_key(ctx, "OK")
     tool.on_key(ctx, "RIGHT")
     assert tool._screen_idx == 1
-    # UP/DOWN scroll the creds table
     initial_offset = tool._creds_scroll
     tool.on_key(ctx, "DOWN")
     assert tool._creds_scroll >= initial_offset
@@ -271,49 +307,22 @@ def test_ok_in_status_stops_portal(tool, ctx):
     tool.init(ctx)
     for _ in range(4):
         tool.on_key(ctx, "DOWN")
-    with unittest.mock.patch.object(tool, "_start_portal"):
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
+        mock_start.side_effect = lambda **kw: setattr(EVIL_PORTAL_RUNTIME, "_running", True)
         tool.on_key(ctx, "OK")
-    assert tool._running
-    tool.on_key(ctx, "OK")
-    assert not tool._running
+    assert EVIL_PORTAL_RUNTIME.running
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "stop") as mock_stop:
+        tool.on_key(ctx, "OK")
+    mock_stop.assert_called_once()
     tool.deinit(ctx)
 
 
-# ---------------------------------------------------------------------------
-# hostapd not-found sets a clean error message
-# ---------------------------------------------------------------------------
-
-def test_hostapd_exec_failure_raises_runtime_error(tool, ctx):
-    """sys_exec returning non-zero for hostapd must raise RuntimeError."""
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
-    tool.init(ctx)
-    tool._ctx = ctx
-    def mock_exec(argv: list) -> tuple:
-        if argv and argv[0] == "hostapd":
-            return (1, "hostapd: command not found")
-        return (0, "")
-    ctx.hal.sys_exec = mock_exec
-    with pytest.raises(RuntimeError) as exc_info:
-        tool._setup_network()
-    assert "hostapd" in str(exc_info.value).lower()
-    tool.deinit(ctx)
-
-
-def test_dnsmasq_exec_failure_raises_runtime_error(tool, ctx):
-    """sys_exec returning non-zero for dnsmasq must raise RuntimeError."""
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
-    tool.init(ctx)
-    tool._ctx = ctx
-    def mock_exec(argv: list) -> tuple:
-        if argv and argv[0] == "dnsmasq":
-            return (1, "dnsmasq: command not found")
-        return (0, "")
-    ctx.hal.sys_exec = mock_exec
-    with pytest.raises(RuntimeError) as exc_info:
-        tool._setup_network()
-    assert "dnsmasq" in str(exc_info.value).lower()
+def test_back_in_status_keeps_portal_running(tool, ctx):
+    """BACK in STATUS must exit the screen WITHOUT stopping the portal."""
+    EVIL_PORTAL_RUNTIME._running = True
+    tool._nav_init("STATUS")
+    tool.on_key(ctx, "BACK")
+    assert EVIL_PORTAL_RUNTIME.running is True, "portal must still be running after BACK"
     tool.deinit(ctx)
 
 
@@ -323,46 +332,34 @@ def test_dnsmasq_exec_failure_raises_runtime_error(tool, ctx):
 
 def test_credentials_list_starts_empty(tool, ctx):
     tool.init(ctx)
-    assert isinstance(tool._credentials, list)
-    assert len(tool._credentials) == 0
-    tool.deinit(ctx)
-
-
-def test_ssid_default_not_empty(tool, ctx):
-    tool.init(ctx)
-    assert isinstance(tool._ssid, str)
-    assert len(tool._ssid) > 0
-    tool.deinit(ctx)
-
-
-def test_template_default_is_google(tool, ctx):
-    tool.init(ctx)
-    assert tool._template in ("google", "router_update", "wifi_login")
+    assert EVIL_PORTAL_RUNTIME.credentials == []
     tool.deinit(ctx)
 
 
 def test_capture_credential_stores_entry(tool, ctx):
     tool.init(ctx)
-    tool._capture_credential("192.168.1.100", {"email": "victim@example.com", "password": "secret123"})
-    assert len(tool._credentials) == 1
-    entry = tool._credentials[0]
-    assert entry["ip"] == "192.168.1.100"
-    assert entry["fields"]["email"] == "victim@example.com"
-    assert "timestamp" in entry
+    EVIL_PORTAL_RUNTIME.add_credential(
+        "192.168.1.100", {"email": "victim@example.com", "password": "secret123"}, ctx
+    )
+    creds = EVIL_PORTAL_RUNTIME.credentials
+    assert len(creds) == 1
+    assert creds[0]["ip"] == "192.168.1.100"
+    assert creds[0]["fields"]["email"] == "victim@example.com"
+    assert "timestamp" in creds[0]
     tool.deinit(ctx)
 
 
 def test_capture_credential_multiple(tool, ctx):
     tool.init(ctx)
-    tool._capture_credential("10.0.0.1", {"username": "alice", "password": "pw1"})
-    tool._capture_credential("10.0.0.2", {"username": "bob", "password": "pw2"})
-    assert len(tool._credentials) == 2
+    EVIL_PORTAL_RUNTIME.add_credential("10.0.0.1", {"username": "alice", "password": "pw1"}, ctx)
+    EVIL_PORTAL_RUNTIME.add_credential("10.0.0.2", {"username": "bob", "password": "pw2"}, ctx)
+    assert len(EVIL_PORTAL_RUNTIME.credentials) == 2
     tool.deinit(ctx)
 
 
 def test_render_shows_credential_count(tool, ctx):
     tool.init(ctx)
-    tool._capture_credential("1.2.3.4", {"password": "x"})
+    EVIL_PORTAL_RUNTIME.add_credential("1.2.3.4", {"password": "x"}, ctx)
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
@@ -375,8 +372,7 @@ def test_render_shows_credential_count(tool, ctx):
 
 def test_render_status_screen_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool._capture_credential("1.2.3.4", {"password": "x"})
-    # Simulate being in STATUS state
+    EVIL_PORTAL_RUNTIME.add_credential("1.2.3.4", {"password": "x"}, ctx)
     tool._nav_push("STATUS")
     tool._screen_idx = 0
     img = Image.new("RGB", (320, 170))
@@ -387,8 +383,8 @@ def test_render_status_screen_does_not_raise(tool, ctx):
 
 def test_render_creds_table_screen_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool._capture_credential("1.2.3.4", {"email": "a@b.com", "password": "x"})
-    tool._capture_credential("5.6.7.8", {"email": "c@d.com", "password": "y"})
+    EVIL_PORTAL_RUNTIME.add_credential("1.2.3.4", {"email": "a@b.com", "password": "x"}, ctx)
+    EVIL_PORTAL_RUNTIME.add_credential("5.6.7.8", {"email": "c@d.com", "password": "y"}, ctx)
     tool._nav_push("STATUS")
     tool._screen_idx = 1
     img = Image.new("RGB", (320, 170))
@@ -423,44 +419,41 @@ def test_templates_not_empty():
 def test_template_cycling_wraps_around_file_based_list(tool, ctx):
     tool.init(ctx)
     from tools.wifi.evil_portal import _TEMPLATE_KEYS
-    tool.on_key(ctx, "DOWN")  # move to template field (index 1)
-    # cycle through all templates and confirm wrap-around
+    tool.on_key(ctx, "DOWN")
     for _ in range(len(_TEMPLATE_KEYS)):
         tool.on_key(ctx, "RIGHT")
-    assert tool._template in _TEMPLATE_KEYS
+    assert tool._param_screen.values["template"] in _TEMPLATE_KEYS
     tool.deinit(ctx)
 
 
 # ---------------------------------------------------------------------------
-# Bug fix regressions — 8 issues found in logic review
+# Bug fix regressions — delegated to runtime
 # ---------------------------------------------------------------------------
 
 def test_run_http_server_raises_if_port_80_unavailable(tool, ctx):
     """No silent fallback to 8081 — port 80 failure must raise RuntimeError."""
-    tool.init(ctx)
-    tool._running = True
+    EVIL_PORTAL_RUNTIME._template_html = "<html/>"
+    EVIL_PORTAL_RUNTIME._running = True
     with unittest.mock.patch(
         "http.server.HTTPServer", side_effect=PermissionError("Permission denied")
     ):
         with pytest.raises(RuntimeError, match="port 80"):
-            tool._run_http_server()
-    tool.deinit(ctx)
+            EVIL_PORTAL_RUNTIME._run_http_server(ctx)
+    EVIL_PORTAL_RUNTIME._running = False
 
 
 def test_scroll_clamp_uses_total_rows_not_credential_count(tool, ctx):
     """DOWN on creds table must scroll past len(creds)-1 when each cred has multiple fields."""
     tool.init(ctx)
-    tool._capture_credential("10.0.0.1", {"user": "a", "pass": "1"})
-    tool._capture_credential("10.0.0.2", {"user": "b", "pass": "2"})
-    tool._capture_credential("10.0.0.3", {"user": "c", "pass": "3"})
-    # 3 creds × 2 fields = 6 rows; old clamp max = 2 (creds-1), new max = 5 (rows-1)
+    EVIL_PORTAL_RUNTIME.add_credential("10.0.0.1", {"user": "a", "pass": "1"}, ctx)
+    EVIL_PORTAL_RUNTIME.add_credential("10.0.0.2", {"user": "b", "pass": "2"}, ctx)
+    EVIL_PORTAL_RUNTIME.add_credential("10.0.0.3", {"user": "c", "pass": "3"}, ctx)
     tool._nav_push("STATUS")
     tool._screen_idx = 1
     for _ in range(10):
         tool.on_key(ctx, "DOWN")
-    assert tool._creds_scroll > len(tool._credentials) - 1, (
-        f"scroll={tool._creds_scroll} should exceed cred count-1={len(tool._credentials)-1}"
-    )
+    creds = EVIL_PORTAL_RUNTIME.credentials
+    assert tool._creds_scroll > len(creds) - 1
     tool.deinit(ctx)
 
 
@@ -481,7 +474,7 @@ def test_capture_credential_concurrent_unique_keys(tool, ctx):
 
     def do_capture(ip: str) -> None:
         barrier.wait()
-        tool._capture_credential(ip, {"pass": "x"})
+        EVIL_PORTAL_RUNTIME.add_credential(ip, {"pass": "x"}, ctx)
 
     threads = [threading.Thread(target=do_capture, args=(f"10.0.0.{i}",)) for i in range(5)]
     for t in threads:
@@ -497,8 +490,8 @@ def test_capture_credential_concurrent_unique_keys(tool, ctx):
 def test_render_status_main_shows_error_when_present(tool, ctx):
     """Error from failed portal setup must be visible on the STATUS screen."""
     tool.init(ctx)
-    tool._error = "hostapd failed: driver error"
-    tool._running = False
+    EVIL_PORTAL_RUNTIME._error = "hostapd failed: driver error"
+    EVIL_PORTAL_RUNTIME._running = False
     tool._nav_push("STATUS")
     tool._screen_idx = 0
     drawn: list = []
@@ -518,7 +511,7 @@ def test_render_status_main_shows_error_when_present(tool, ctx):
 def test_render_config_shows_param_screen_even_when_error_set(tool, ctx):
     """Param screen must remain visible after a failed run so user can fix parameters."""
     tool.init(ctx)
-    tool._error = "hostapd failed: interface wlan0 not found"
+    EVIL_PORTAL_RUNTIME._error = "hostapd failed: interface wlan0 not found"
     render_called: list = []
     original = tool._param_screen.render
     with unittest.mock.patch.object(
@@ -529,45 +522,43 @@ def test_render_config_shows_param_screen_even_when_error_set(tool, ctx):
         img = Image.new("RGB", (320, 170))
         draw = ScaledDraw(img)
         tool.render(draw, img)
-    assert render_called, "param_screen.render must be called even when _error is set"
+    assert render_called, "param_screen.render must be called even when error is set"
     tool.deinit(ctx)
 
 
 def test_stop_portal_does_not_use_pkill_f(tool, ctx):
-    """_stop_portal must kill by PID file, not pkill -f, to avoid killing system processes."""
-    tool.init(ctx)
-    tool._ctx = ctx
+    """stop must kill by PID file, not pkill -f, to avoid killing system processes."""
     exec_calls: list = []
     ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
-    tool._stop_portal()
+    EVIL_PORTAL_RUNTIME.stop(ctx)
     pkill_f = [c for c in exec_calls if c and c[0] == "pkill" and "-f" in c]
     assert not pkill_f, f"pkill -f is unsafe (kills system daemons), found: {pkill_f}"
-    tool.deinit(ctx)
 
 
 def test_setup_network_does_not_call_shutil_which(tool, ctx):
     """Binary existence check must not bypass the HAL (no direct shutil.which)."""
     import shutil as _shutil
-    tool.init(ctx)
-    tool._ctx = ctx
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = False
     with unittest.mock.patch.object(
         _shutil, "which", side_effect=AssertionError("shutil.which must not be called — use HAL")
     ):
         try:
-            tool._setup_network()
+            EVIL_PORTAL_RUNTIME._setup_network(ctx)
         except AssertionError as e:
             pytest.fail(str(e))
         except Exception:
-            pass  # RuntimeError, OSError, etc. from network setup are expected
-    tool.deinit(ctx)
+            pass
 
 
 def test_setup_network_raises_on_ip_link_failure(tool, ctx):
     """ip link failure during network setup must surface as RuntimeError."""
     from pathlib import Path as _Path
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
-    tool.init(ctx)
-    tool._ctx = ctx
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = False
 
     def mock_exec(argv: list) -> tuple:
         if argv and argv[0] == "ip":
@@ -575,9 +566,9 @@ def test_setup_network_raises_on_ip_link_failure(tool, ctx):
         return (0, "")
 
     ctx.hal.sys_exec = mock_exec
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
     with pytest.raises(RuntimeError):
-        tool._setup_network()
-    tool.deinit(ctx)
+        EVIL_PORTAL_RUNTIME._setup_network(ctx)
 
 
 # ---------------------------------------------------------------------------
@@ -586,46 +577,35 @@ def test_setup_network_raises_on_ip_link_failure(tool, ctx):
 
 def test_dnsmasq_config_includes_bind_interfaces(tool, ctx):
     """dnsmasq config must include bind-interfaces to avoid conflicting with systemd-resolved."""
-    tool.init(ctx)
-    tool._ctx = ctx
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = False
     written: dict = {}
-    def capture_write(path, content):
-        written[path] = content
-    tool._write_config = capture_write
-
-    exec_calls: list = []
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
-
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: written.update({path: content})
+    ctx.hal.sys_exec = lambda argv: (0, "")
     try:
-        tool._setup_network()
+        EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
         pass
-
     dnsmasq_conf = written.get("/tmp/flint_portal/dnsmasq.conf", "")
     assert "bind-interfaces" in dnsmasq_conf, (
         "dnsmasq config must contain 'bind-interfaces' to avoid port 53 conflicts"
     )
-    tool.deinit(ctx)
 
 
 def test_dnsmasq_config_excludes_invalid_server_wildcard(tool, ctx):
-    """dnsmasq config must not include 'server=/*/' — it is not a valid wildcard and is a no-op."""
-    tool.init(ctx)
-    tool._ctx = ctx
+    """dnsmasq config must not include 'server=/*/' — it is not a valid wildcard."""
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = False
     written: dict = {}
-    tool._write_config = lambda path, content: written.update({path: content})
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: written.update({path: content})
     ctx.hal.sys_exec = lambda argv: (0, "")
-
     try:
-        tool._setup_network()
+        EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
         pass
-
-    dnsmasq_conf = written.get("/tmp/flint_portal/dnsmasq.conf", "")
-    assert "server=/*/" not in dnsmasq_conf, (
-        "server=/*/ is not a valid dnsmasq wildcard — remove it"
-    )
-    tool.deinit(ctx)
+    assert "server=/*/" not in written.get("/tmp/flint_portal/dnsmasq.conf", "")
 
 
 # ---------------------------------------------------------------------------
@@ -644,91 +624,67 @@ def test_allow_internet_param_exists_in_config_screen(tool, ctx):
 
 
 def test_setup_network_without_internet_does_not_add_masquerade(tool, ctx):
-    """When allow_internet=False, MASQUERADE rule must NOT be added."""
     from pathlib import Path as _Path
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
-    tool.init(ctx)
-    tool._ctx = ctx
-    tool._allow_internet = False
-
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = False
     exec_calls: list = []
-    tool._write_config = lambda path, content: None
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
     ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
-
     try:
-        tool._setup_network()
+        EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
         pass
-
-    masquerade_calls = [c for c in exec_calls if "MASQUERADE" in c]
-    assert not masquerade_calls, f"MASQUERADE must not be set when allow_internet=False; got {masquerade_calls}"
-    tool.deinit(ctx)
+    assert not [c for c in exec_calls if "MASQUERADE" in c]
 
 
 def test_setup_network_without_internet_does_not_enable_ip_forward(tool, ctx):
-    """When allow_internet=False, ip_forward sysctl must NOT be called."""
     from pathlib import Path as _Path
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
-    tool.init(ctx)
-    tool._ctx = ctx
-    tool._allow_internet = False
-
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = False
     exec_calls: list = []
-    tool._write_config = lambda path, content: None
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
     ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
-
     try:
-        tool._setup_network()
+        EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
         pass
-
-    forward_calls = [c for c in exec_calls if "ip_forward" in " ".join(c)]
-    assert not forward_calls, f"ip_forward must not be set when allow_internet=False; got {forward_calls}"
-    tool.deinit(ctx)
+    assert not [c for c in exec_calls if "ip_forward" in " ".join(c)]
 
 
 def test_setup_network_with_internet_enables_ip_forward(tool, ctx):
-    """When allow_internet=True, sysctl net.ipv4.ip_forward=1 must be called."""
     from pathlib import Path as _Path
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
-    tool.init(ctx)
-    tool._ctx = ctx
-    tool._allow_internet = True
-
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = True
     exec_calls: list = []
-    tool._write_config = lambda path, content: None
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
     ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
-
     try:
-        tool._setup_network()
+        EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
         pass
-
-    forward_calls = [c for c in exec_calls if "ip_forward" in " ".join(c) and "=1" in " ".join(c)]
-    assert forward_calls, f"sysctl ip_forward=1 must be called when allow_internet=True; exec_calls={exec_calls}"
-    tool.deinit(ctx)
+    assert [c for c in exec_calls if "ip_forward" in " ".join(c) and "=1" in " ".join(c)]
 
 
 def test_setup_network_with_internet_adds_masquerade(tool, ctx):
-    """When allow_internet=True, a MASQUERADE POSTROUTING rule must be added."""
     from pathlib import Path as _Path
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
-    tool.init(ctx)
-    tool._ctx = ctx
-    tool._allow_internet = True
-
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = True
     exec_calls: list = []
-    tool._write_config = lambda path, content: None
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
     ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
-
     try:
-        tool._setup_network()
+        EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
         pass
-
-    masquerade_calls = [c for c in exec_calls if "MASQUERADE" in c]
-    assert masquerade_calls, f"MASQUERADE rule must be added when allow_internet=True; exec_calls={exec_calls}"
-    tool.deinit(ctx)
+    assert [c for c in exec_calls if "MASQUERADE" in c]
 
 
 # ---------------------------------------------------------------------------
@@ -736,39 +692,90 @@ def test_setup_network_with_internet_adds_masquerade(tool, ctx):
 # ---------------------------------------------------------------------------
 
 def test_stop_portal_restores_network_via_systemctl(tool, ctx):
-    """_stop_portal must attempt systemctl restart for NetworkManager/networking/dhcpcd."""
-    tool.init(ctx)
-    tool._ctx = ctx
-
     exec_calls: list = []
     ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
-
-    tool._stop_portal()
-
-    systemctl_restart = [
-        c for c in exec_calls
-        if c and c[0] == "systemctl" and "restart" in c
-    ]
+    EVIL_PORTAL_RUNTIME.stop(ctx)
+    systemctl_restart = [c for c in exec_calls if c and c[0] == "systemctl" and "restart" in c]
     known_services = {"NetworkManager", "networking", "dhcpcd"}
     restarted = {c[-1] for c in systemctl_restart if c}
-    assert restarted & known_services, (
-        f"_stop_portal must restart NetworkManager/networking/dhcpcd; got systemctl calls: {systemctl_restart}"
-    )
-    tool.deinit(ctx)
+    assert restarted & known_services
 
 
 def test_stop_portal_resets_ip_forward_to_zero(tool, ctx):
-    """_stop_portal must reset ip_forward to 0 to restore system routing state."""
-    tool.init(ctx)
-    tool._ctx = ctx
-    tool._allow_internet = True
-
+    EVIL_PORTAL_RUNTIME._allow_internet = True
     exec_calls: list = []
     ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
-
-    tool._stop_portal()
-
+    EVIL_PORTAL_RUNTIME.stop(ctx)
     forward_reset = [c for c in exec_calls if "ip_forward" in " ".join(c) and "=0" in " ".join(c)]
-    assert forward_reset, (
-        f"_stop_portal must call sysctl ip_forward=0 when allow_internet was True; exec_calls={exec_calls}"
-    )
+    assert forward_reset
+
+
+# ---------------------------------------------------------------------------
+# Persistence tests — portal survives screen exit
+# ---------------------------------------------------------------------------
+
+def test_init_navigates_to_status_when_portal_running(tool, ctx):
+    """Re-entering the tool while portal is active must land on STATUS."""
+    EVIL_PORTAL_RUNTIME._running = True
+    tool.init(ctx)
+    assert tool.current_view == "STATUS"
+    tool.deinit(ctx)
+
+
+def test_init_navigates_to_config_when_portal_stopped(tool, ctx):
+    """Re-entering the tool while portal is stopped must land on CONFIG."""
+    EVIL_PORTAL_RUNTIME._running = False
+    tool.init(ctx)
+    assert tool.current_view == "CONFIG"
+    tool.deinit(ctx)
+
+
+def test_deinit_does_not_stop_portal(tool, ctx):
+    """deinit must be a no-op — portal keeps running after tool screen exit."""
+    EVIL_PORTAL_RUNTIME._running = True
+    tool.init(ctx)
+    tool.deinit(ctx)
+    assert EVIL_PORTAL_RUNTIME.running is True, "portal must still be running after deinit"
+    EVIL_PORTAL_RUNTIME._running = False
+
+
+# ---------------------------------------------------------------------------
+# hostapd / dnsmasq failure tests
+# ---------------------------------------------------------------------------
+
+def test_hostapd_exec_failure_raises_runtime_error(tool, ctx):
+    from pathlib import Path as _Path
+    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = False
+
+    def mock_exec(argv):
+        if argv and argv[0] == "hostapd":
+            return (1, "hostapd: command not found")
+        return (0, "")
+
+    ctx.hal.sys_exec = mock_exec
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
+    with pytest.raises(RuntimeError) as exc_info:
+        EVIL_PORTAL_RUNTIME._setup_network(ctx)
+    assert "hostapd" in str(exc_info.value).lower()
+
+
+def test_dnsmasq_exec_failure_raises_runtime_error(tool, ctx):
+    from pathlib import Path as _Path
+    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = False
+
+    def mock_exec(argv):
+        if argv and argv[0] == "dnsmasq":
+            return (1, "dnsmasq: command not found")
+        return (0, "")
+
+    ctx.hal.sys_exec = mock_exec
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
+    with pytest.raises(RuntimeError) as exc_info:
+        EVIL_PORTAL_RUNTIME._setup_network(ctx)
+    assert "dnsmasq" in str(exc_info.value).lower()
