@@ -179,11 +179,10 @@ class SysmonTool:
             self._render_net_info(draw, img, content_top, content_bottom, font_sm, font_xs, iface_ips, _t)
 
         # Footer hints
-        hint_kwargs = dict(text_color=_t.muted)
         if view_name in ("Network", "Net Info"):
-            render_key_hints(draw, img, hints=[("◄ ►", "Switch"), ("▲▼", "Scroll"), ("OK", "Refresh"), ("BACK", "Exit")], **hint_kwargs)
+            render_key_hints(draw, img, [("◄ ►", "Switch"), ("▲▼", "Scroll"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
         else:
-            render_key_hints(draw, img, hints=[("◄ ►", "Switch"), ("OK", "Refresh"), ("BACK", "Exit")], **hint_kwargs)
+            render_key_hints(draw, img, [("◄ ►", "Switch"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
 
     def _render_dashboard(
         self, draw, img, top, bottom, font_sm, font_xs,

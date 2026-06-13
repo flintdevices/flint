@@ -59,7 +59,8 @@ class RealBtHAL:
                 "hcitool not found — install bluez: sudo apt install bluez"
             ) from e
         except subprocess.TimeoutExpired as e:
-            raw = e.stdout or ""
+            stdout = e.stdout
+            raw = stdout if isinstance(stdout, str) else (stdout.decode("utf-8", errors="replace") if stdout else "")
 
         devices: list[dict] = []
         seen: set[str] = set()
