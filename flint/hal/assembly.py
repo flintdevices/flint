@@ -45,13 +45,13 @@ def build_real_subhals(profile) -> dict:
     are impossible to miss when real hardware support is added.
     """
     from flint.hal.real.wifi    import RealWifiHAL
+    from flint.hal.real.bt      import RealBtHAL
     from flint.hal.real.hid     import RealHidHAL
     from flint.hal.real.sys_    import RealSysHAL
     from flint.hal.real.rf      import RealRfHAL
     from flint.hal.real.nfc     import RealNfcHAL
     from flint.hal.real.lora    import RealLoraHAL
     from flint.hal.real.storage import RealStorageHAL
-    from flint.hal.mock.bt      import MockBtHAL
     from flint.hal.mock.ir      import MockIrHAL
     from flint.hal.mock.nrf24   import MockNrf24HAL
 
@@ -88,7 +88,7 @@ def build_real_subhals(profile) -> dict:
 
     return dict(
         wifi    = RealWifiHAL(exec_fn=sys_hal.exec),
-        bt      = MockBtHAL(),       # PENDING: no real BT implementation
+        bt      = RealBtHAL(exec_fn=sys_hal.exec),
         ir      = ir_hal,
         storage = RealStorageHAL(),
         sys     = sys_hal,

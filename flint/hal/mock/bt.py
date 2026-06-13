@@ -31,3 +31,6 @@ class MockBtHAL:
 
     def findmy_stop(self) -> None:
         pass
+
+    def adv_once(self, adv_bytes: bytes, connectable: bool = False) -> None:
+        pass

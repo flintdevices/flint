@@ -156,6 +156,18 @@ class FlintHAL(ABC):
         """Stop the FindMy raw BLE advertisement started by bt_findmy_advertise."""
         ...
 
+    @abstractmethod
+    def bt_ble_adv_once(self, adv_bytes: bytes, connectable: bool = False) -> None:
+        """Broadcast one BLE advertisement burst with a randomized static-random MAC.
+
+        Sets a random MAC, sets advertising parameters, sets advertising data,
+        enables advertising for ~100ms, then disables it.
+        adv_bytes: raw advertisement bytes (max 31 bytes).
+        connectable: if True, uses ADV_IND (0x00); otherwise ADV_NONCONN_IND (0x03).
+        Required for Swift Pair — Windows ignores non-connectable advertisements.
+        """
+        ...
+
     # IR
     @abstractmethod
     def ir_send(self, pattern: bytes, freq_hz: int = 38000) -> None: ...

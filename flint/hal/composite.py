@@ -49,6 +49,7 @@ class CompositeHAL(FlintHAL):
     def bt_stop_advertise(self):                                           return self._bt.stop_advertise()
     def bt_findmy_advertise(self, payload, mac, interval_ms=2000):         return self._bt.findmy_advertise(payload, mac, interval_ms)
     def bt_findmy_stop(self):                                              return self._bt.findmy_stop()
+    def bt_ble_adv_once(self, adv_bytes, connectable=False):               return self._bt.adv_once(adv_bytes, connectable)
 
     # IR
     def ir_send(self, pattern, freq_hz=38000):                             return self._ir.send(pattern, freq_hz)

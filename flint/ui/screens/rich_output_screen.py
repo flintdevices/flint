@@ -1,6 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT, _default_font
 from flint.display.theme import (
@@ -45,7 +45,7 @@ class RichOutputScreen:
             return "BACK"
         return None
 
-    def render(self, draw: ScaledDraw, img: "Image.Image") -> None:
+    def render(self, draw: ScaledDraw, img: "Image.Image", theme: Any | None = None) -> None:
         self._render_header(draw, img)
         self._render_widgets(draw, img)
         self._render_footer(draw, img)
