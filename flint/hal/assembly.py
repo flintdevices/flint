@@ -6,10 +6,13 @@ build_real_subhals()  → Real* where available; explicit mock stubs where hardw
 """
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from flint.hal.capabilities import DeviceCapabilities
+
+_log = logging.getLogger(__name__)
 
 
 def build_mock_subhals() -> dict:
@@ -53,6 +56,9 @@ def build_real_subhals(profile) -> dict:
     from flint.hal.real.lora    import RealLoraHAL
     from flint.hal.real.storage import RealStorageHAL
     from flint.hal.mock.ir      import MockIrHAL
+    from flint.hal.mock.rf      import MockRfHAL
+    from flint.hal.mock.nfc     import MockNfcHAL
+    from flint.hal.mock.lora    import MockLoraHAL
     from flint.hal.mock.nrf24   import MockNrf24HAL
 
     from flint.core.hw_config import HwConfigStore
@@ -82,9 +88,26 @@ def build_real_subhals(profile) -> dict:
     else:
         resolved_gps_pins = profile.gps_pins  # None or board default
 
-    rf_hal   = RealRfHAL(exec_fn=sys_hal.exec, pins=profile.rf_pins)
-    nfc_hal  = RealNfcHAL(pins=profile.nfc_pins)
-    lora_hal = RealLoraHAL(pins=profile.lora_pins, gps_pins=resolved_gps_pins)
+    # RF, NFC, LoRa: route through pinmap guards so missing-pin boards get a
+    # clear warning and a mock fallback rather than an opaque AttributeError
+    # at first hardware access (see BoardProfile.real_*_hal() in profile.py).
+    if profile.rf_pins is not None:
+        rf_hal: MockRfHAL = RealRfHAL(exec_fn=sys_hal.exec, pins=profile.rf_pins)  # type: ignore[assignment]
+    else:
+        _log.warning("RF pinmap not configured for this board — using mock RF HAL")
+        rf_hal = MockRfHAL()
+
+    if profile.nfc_pins is not None:
+        nfc_hal: MockNfcHAL = RealNfcHAL(pins=profile.nfc_pins)  # type: ignore[assignment]
+    else:
+        _log.warning("NFC pinmap not configured for this board — using mock NFC HAL")
+        nfc_hal = MockNfcHAL()
+
+    if profile.lora_pins is not None:
+        lora_hal: MockLoraHAL = RealLoraHAL(pins=profile.lora_pins, gps_pins=resolved_gps_pins)  # type: ignore[assignment]
+    else:
+        _log.warning("LoRa pinmap not configured for this board — using mock LoRa HAL")
+        lora_hal = MockLoraHAL()
 
     return dict(
         wifi    = RealWifiHAL(exec_fn=sys_hal.exec),

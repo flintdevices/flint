@@ -33,7 +33,10 @@ class FlintHAL(ABC):
         """Enable monitor mode and return the resulting interface name.
 
         The name may differ from *interface* (e.g. airmon-ng renames wlan0 → wlan0mon).
-        Raises FlintHWLimitationError on hardware without monitor mode support.
+        Raises FlintHWUnavailableError when the interface is not found, privilege is
+        missing, or the driver rejects the mode change.
+        Raises FlintHWLimitationError when the adapter is present but fundamentally
+        incapable of monitor mode (e.g. CYW43438 on CardputerZero).
         """
         ...
 
