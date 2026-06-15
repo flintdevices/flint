@@ -36,6 +36,8 @@ class AppShell:
                     screen.destroy()
             elif result == "RELOAD":
                 return "RELOAD"
+            elif result == "QUIT":
+                return "QUIT"
         return None
 
     def render(self) -> Image.Image:

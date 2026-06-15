@@ -61,3 +61,46 @@ def test_render_does_not_crash():
     img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
     draw = ScaledDraw(img)
     screen.render(draw, img, Theme())  # must not raise
+
+
+# --- Exit item and LONG_BACK ---
+
+def test_long_back_returns_quit():
+    screen, _ = _make_screen()
+    assert screen.on_key("LONG_BACK") == "QUIT"
+
+
+def test_show_exit_appends_exit_item():
+    items = [ListMenuItem(label=f"Tool {i}") for i in range(3)]
+    screen = ListMenuScreen(items=items, on_select=lambda i: None, module_name="Home", show_exit=True)
+    assert len(screen._items) == 4
+    assert screen._items[-1].label == "Exit"
+
+
+def test_show_exit_false_does_not_append_exit_item():
+    screen, _ = _make_screen(3)
+    assert len(screen._items) == 3
+
+
+def test_selecting_exit_item_returns_quit():
+    items = [ListMenuItem(label=f"Tool {i}") for i in range(2)]
+    screen = ListMenuScreen(items=items, on_select=lambda i: None, module_name="Home", show_exit=True)
+    # navigate to last item (Exit, index 2)
+    screen.on_key("DOWN")
+    screen.on_key("DOWN")
+    result = screen.on_key("OK")
+    assert result == "QUIT"
+
+
+def test_normal_items_unaffected_with_show_exit():
+    selected = []
+    items = [ListMenuItem(label=f"Tool {i}") for i in range(2)]
+    screen = ListMenuScreen(items=items, on_select=lambda i: selected.append(i), module_name="Home", show_exit=True)
+    screen.on_key("OK")   # index 0
+    assert selected == [0]
+
+
+def test_show_exit_does_not_mutate_caller_list():
+    items = [ListMenuItem(label=f"Tool {i}") for i in range(2)]
+    ListMenuScreen(items=items, on_select=lambda i: None, module_name="Home", show_exit=True)
+    assert len(items) == 2

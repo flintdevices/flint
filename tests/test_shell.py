@@ -61,6 +61,13 @@ def test_navigate_into_tool_and_back(shell):
     assert img.size == (320, 170)
 
 
+def test_long_back_on_home_exits_shell(shell):
+    """LONG_BACK at home depth=1 must set shell._running to False."""
+    assert shell._running is True
+    shell.on_key("LONG_BACK")
+    assert shell._running is False
+
+
 def test_category_icons_module_exports_dict():
     from flint.shell.categories import CATEGORY_ICONS
     assert isinstance(CATEGORY_ICONS, dict)

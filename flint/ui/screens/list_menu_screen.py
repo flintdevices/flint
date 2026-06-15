@@ -8,6 +8,8 @@ from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.widgets.scrollbar import draw_scrollbar
 
+_EXIT_ICON = chr(0xF011)  # fa-power-off
+
 if TYPE_CHECKING:
     from PIL import Image
     from flint.display.config import ScaledDraw
@@ -26,11 +28,18 @@ class ListMenuScreen:
         items: list[ListMenuItem],
         on_select: Callable[[int], None],
         module_name: str = "",
+        show_exit: bool = False,
     ) -> None:
-        self._items = items
         self._on_select = on_select
         self._module_name = module_name
-        self._focus = FocusRing(max(1, len(items)))
+        self._show_exit = show_exit
+        self._exit_index: int | None = None
+        if show_exit:
+            self._items = list(items) + [ListMenuItem(label="Exit", icon=_EXIT_ICON)]
+            self._exit_index = len(self._items) - 1
+        else:
+            self._items = list(items)
+        self._focus = FocusRing(max(1, len(self._items)))
         self._scroll_offset = 0
 
     @property
@@ -51,9 +60,13 @@ class ListMenuScreen:
             self._focus.move_prev()
             self._follow_selection()
         elif key in ("OK", "ENTER"):
+            if self._exit_index is not None and self._focus.index == self._exit_index:
+                return "QUIT"
             self._on_select(self._focus.index)
         elif key == "BACK":
             return "BACK"
+        elif key == "LONG_BACK":
+            return "QUIT"
         return None
 
     def _follow_selection(self, visible: int = 8) -> None:
@@ -110,7 +123,9 @@ class ListMenuScreen:
             accent=theme.accent,
         )
 
-        render_key_hints(
-            draw, img,
-            hints=[("▲▼", "Scroll"), ("OK", "Open"), ("BACK", "Exit")],
-        )
+        hints = [("▲▼", "Scroll"), ("OK", "Open")]
+        if self._show_exit:
+            hints.append(("BACK 1s", "Exit app"))
+        else:
+            hints.append(("BACK", "Back"))
+        render_key_hints(draw, img, hints=hints)

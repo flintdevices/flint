@@ -27,8 +27,8 @@ except ImportError:
 
 
 _REPEAT_KEYS = {"UP", "DOWN"}
-_LONG_PRESS_KEYS = {"OK"}
-_LONG_PRESS_THRESHOLD = 0.5  # seconds
+_LONG_PRESS_KEYS = {"OK", "BACK"}
+_LONG_PRESS_THRESHOLDS: dict[str, float] = {"OK": 0.5, "BACK": 1.0}
 _REPEAT_DELAY_MS = 400
 _REPEAT_INTERVAL_MS = 80
 
@@ -47,7 +47,8 @@ def _process_pygame_event(
         mapped = _PYGAME_KEY_MAP.get(key)
         if mapped and mapped in _LONG_PRESS_KEYS:
             pressed_at = press_times.pop(key, now)
-            if now - pressed_at >= _LONG_PRESS_THRESHOLD:
+            threshold = _LONG_PRESS_THRESHOLDS.get(mapped, 0.5)
+            if now - pressed_at >= threshold:
                 pending.append(f"LONG_{mapped}")
             else:
                 pending.append(mapped)  # short press emitted on key-up

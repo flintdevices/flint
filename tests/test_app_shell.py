@@ -112,6 +112,22 @@ def test_ctx_has_theme_field(ctx):
     assert isinstance(ctx.theme, Theme)
 
 
+def test_quit_propagates_from_screen(ctx, theme):
+    class _QuitScreen:
+        module_name = "home"
+        def render(self, draw, img, theme): pass
+        def on_key(self, key):
+            if key == "LONG_BACK":
+                return "QUIT"
+            return None
+
+    stack = NavStack()
+    stack.push(_QuitScreen())
+    shell = AppShell(stack, theme, ctx)
+    result = shell.on_key("LONG_BACK")
+    assert result == "QUIT"
+
+
 def test_app_shell_sets_ctx_theme_on_init(ctx, theme):
     stack = NavStack()
     stack.push(FakeScreen())

@@ -115,3 +115,50 @@ def test_pygame_long_ok_emits_long_ok():
     reader.process_event(_KEYUP,   _K_RETURN, "", t0 + 0.6)
     assert reader.get_key() == "LONG_OK"
     assert reader.get_key() is None
+
+
+_K_ESCAPE = 27   # pygame.K_ESCAPE
+
+
+def test_pygame_short_back_emits_back():
+    reader = _make_pygame_reader()
+    t0 = 1000.0
+    reader.process_event(_KEYDOWN, _K_ESCAPE, "", t0)
+    reader.process_event(_KEYUP,   _K_ESCAPE, "", t0 + 0.5)
+    assert reader.get_key() == "BACK"
+    assert reader.get_key() is None
+
+
+def test_pygame_long_back_emits_long_back():
+    reader = _make_pygame_reader()
+    t0 = 1000.0
+    reader.process_event(_KEYDOWN, _K_ESCAPE, "", t0)
+    reader.process_event(_KEYUP,   _K_ESCAPE, "", t0 + 1.1)
+    assert reader.get_key() == "LONG_BACK"
+    assert reader.get_key() is None
+
+
+def test_pygame_back_at_exactly_threshold_emits_long_back():
+    reader = _make_pygame_reader()
+    t0 = 1000.0
+    reader.process_event(_KEYDOWN, _K_ESCAPE, "", t0)
+    reader.process_event(_KEYUP,   _K_ESCAPE, "", t0 + 1.0)
+    assert reader.get_key() == "LONG_BACK"
+
+
+def test_evdev_short_back_emits_back():
+    reader = _make_evdev_reader()
+    t0 = 1000.0
+    reader._process_event(_FakeEvent(1, 1, 1), t0)         # key-down BACK (keycode 1)
+    reader._process_event(_FakeEvent(1, 1, 0), t0 + 0.5)  # key-up < 1s
+    assert reader.get_key() == "BACK"
+    assert reader.get_key() is None
+
+
+def test_evdev_long_back_emits_long_back():
+    reader = _make_evdev_reader()
+    t0 = 1000.0
+    reader._process_event(_FakeEvent(1, 1, 1), t0)
+    reader._process_event(_FakeEvent(1, 1, 0), t0 + 1.1)
+    assert reader.get_key() == "LONG_BACK"
+    assert reader.get_key() is None

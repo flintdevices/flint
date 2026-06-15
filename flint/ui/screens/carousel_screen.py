@@ -17,6 +17,9 @@ class CarouselItem:
     icon: str | None = None
 
 
+_EXIT_ICON = chr(0xF011)  # fa-power-off
+
+
 class CarouselScreen:
     def __init__(
         self,
@@ -24,11 +27,18 @@ class CarouselScreen:
         on_select: Callable[[int], None],
         module_name: str = "",
         show_dots: bool = True,
+        show_exit: bool = False,
     ) -> None:
-        self._items = items
         self._on_select = on_select
         self._module_name = module_name
         self._show_dots = show_dots
+        self._show_exit = show_exit
+        self._exit_index: int | None = None
+        if show_exit:
+            self._items = list(items) + [CarouselItem(label="Exit", icon=_EXIT_ICON)]
+            self._exit_index = len(self._items) - 1
+        else:
+            self._items = list(items)
         self._index = 0
 
     @property
@@ -44,9 +54,13 @@ class CarouselScreen:
         elif key == "LEFT":
             self._index = (self._index - 1) % n
         elif key in ("OK", "ENTER"):
+            if self._exit_index is not None and self._index == self._exit_index:
+                return "QUIT"
             self._on_select(self._index)
         elif key == "BACK":
             return "BACK"
+        elif key == "LONG_BACK":
+            return "QUIT"
         return None
 
     def render(self, draw: ScaledDraw, img: "Image.Image", theme: "Theme") -> None:
@@ -121,7 +135,7 @@ class CarouselScreen:
                     font=_default_font(theme.font_size_xs),
                 )
 
-        render_key_hints(
-            draw, img,
-            hints=[("◄ ►", "Navigate"), ("OK", "Select")],
-        )
+        hints = [("◄ ►", "Navigate"), ("OK", "Select")]
+        if self._show_exit:
+            hints.append(("BACK 1s", "Exit app"))
+        render_key_hints(draw, img, hints=hints)

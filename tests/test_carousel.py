@@ -70,3 +70,41 @@ def test_carousel_renders_fa_icon_without_crash():
     draw = ScaledDraw(img)
     theme = Theme()
     screen.render(draw, img, theme)  # must not raise
+
+
+# --- Exit item and LONG_BACK ---
+
+def test_long_back_returns_quit():
+    c = CarouselScreen(items=make_items(3), on_select=lambda i: None, module_name="Home")
+    assert c.on_key("LONG_BACK") == "QUIT"
+
+
+def test_show_exit_appends_exit_item():
+    c = CarouselScreen(items=make_items(2), on_select=lambda i: None, module_name="Home", show_exit=True)
+    assert len(c._items) == 3
+    assert c._items[-1].label == "Exit"
+
+
+def test_show_exit_false_does_not_append_exit_item():
+    c = CarouselScreen(items=make_items(2), on_select=lambda i: None, module_name="Home")
+    assert len(c._items) == 2
+
+
+def test_selecting_exit_item_returns_quit():
+    c = CarouselScreen(items=make_items(2), on_select=lambda i: None, module_name="Home", show_exit=True)
+    c.on_key("LEFT")   # wraps to last (index 2 = Exit)
+    result = c.on_key("OK")
+    assert result == "QUIT"
+
+
+def test_normal_items_unaffected_with_show_exit():
+    selected = []
+    c = CarouselScreen(items=make_items(2), on_select=lambda i: selected.append(i), module_name="Home", show_exit=True)
+    c.on_key("OK")   # index 0 — normal item
+    assert selected == [0]
+
+
+def test_show_exit_does_not_mutate_caller_list():
+    original = make_items(2)
+    CarouselScreen(items=original, on_select=lambda i: None, module_name="Home", show_exit=True)
+    assert len(original) == 2

@@ -77,7 +77,7 @@ def _build_home_carousel(
         stack.push(CarouselScreen(items=items, on_select=open_item, module_name=cat))
 
     items = [CarouselItem(label=cat, icon=_category_icon(cat)) for cat in categories]
-    return CarouselScreen(items=items, on_select=open_category, module_name="Home")
+    return CarouselScreen(items=items, on_select=open_category, module_name="Home", show_exit=True)
 
 
 def _build_home_list(
@@ -120,7 +120,7 @@ def _build_home_list(
         stack.push(ListMenuScreen(items=items, on_select=open_item, module_name=cat))
 
     cat_items = [ListMenuItem(label=cat, icon=_category_icon(cat)) for cat in categories]
-    return ListMenuScreen(items=cat_items, on_select=open_category, module_name="Home")
+    return ListMenuScreen(items=cat_items, on_select=open_category, module_name="Home", show_exit=True)
 
 
 class Shell:
@@ -149,6 +149,8 @@ class Shell:
         result = self._app_shell.on_key(key)
         if result == "RELOAD":
             self._app_shell = self._build(self._ctx, self._registry)
+        elif result == "QUIT":
+            self.exit()
 
     def render(self) -> "Image.Image":
         return self._app_shell.render()

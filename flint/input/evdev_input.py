@@ -6,8 +6,8 @@ from flint.input.base import Input
 from flint.input.keycodes import SYM_LAYER, FN_LAYER
 
 _REPEAT_KEYS = {"UP", "DOWN"}
-_LONG_PRESS_KEYS = {"OK"}
-_LONG_PRESS_THRESHOLD = 0.5  # seconds
+_LONG_PRESS_KEYS = {"OK", "BACK"}
+_LONG_PRESS_THRESHOLDS: dict[str, float] = {"OK": 0.5, "BACK": 1.0}
 
 # TODO(cardputer): map KEY1–KEY5 to physical TCA8418 keys on Cardputer hardware.
 # The evdev keycodes depend on which physical keys are wired; update _EVDEV_KEY_MAP
@@ -75,7 +75,8 @@ def _process_key_event(
         key = _resolve(event.code)
         if key and key in _LONG_PRESS_KEYS:
             pressed_at = press_times.pop(event.code, now)
-            if now - pressed_at >= _LONG_PRESS_THRESHOLD:
+            threshold = _LONG_PRESS_THRESHOLDS.get(key, 0.5)
+            if now - pressed_at >= threshold:
                 q.put(f"LONG_{key}")
             else:
                 q.put(key)  # short press emitted on key-up
