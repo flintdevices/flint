@@ -3,16 +3,83 @@ set -e
 INSTALL_DIR=/opt/flint
 VENV=$INSTALL_DIR/.venv
 APPLAUNCH_DIR=/usr/share/APPLaunch/applications
+INSTALL_LOG=/var/log/flint-install.log
+BAR_WIDTH=20
+
+IS_TTY=false
+[ -t 1 ] && IS_TTY=true
+
+_step_start=0
+
+_bar() {
+  local filled=$1
+  local empty=$(( BAR_WIDTH - filled ))
+  local bar=""
+  local i
+  for (( i=0; i<filled; i++ )); do bar="${bar}█"; done
+  for (( i=0; i<empty;  i++ )); do bar="${bar}░"; done
+  printf '%s' "$bar"
+}
+
+_progress_begin() {
+  local step=$1 total=$2 pkg=$3
+  local filled=$(( step * BAR_WIDTH / total ))
+  local label
+  printf -v label '[%d/%d] Installing %-16s' "$step" "$total" "$pkg..."
+  _step_start=$SECONDS
+  if $IS_TTY; then
+    printf '  %s [%s]' "$label" "$(_bar "$filled")"
+  fi
+  printf '%s %s [%s]\n' "$(date -u +%T)" "$label" "$(_bar "$filled")" >> "$INSTALL_LOG"
+}
+
+_progress_ok() {
+  local elapsed=$(( SECONDS - _step_start ))
+  if $IS_TTY; then
+    printf '  OK (%ds)\n' "$elapsed"
+  fi
+  printf '%s   OK (%ds)\n' "$(date -u +%T)" "$elapsed" >> "$INSTALL_LOG"
+}
+
+_die() {
+  local msg="$1"
+  if $IS_TTY; then
+    printf '\n  ERROR: %s\n' "$msg" >&2
+  fi
+  printf '%s ERROR: %s\n' "$(date -u +%T)" "$msg" >> "$INSTALL_LOG"
+  printf 'See %s for details.\n' "$INSTALL_LOG" >&2
+  exit 1
+}
+
+PKGS=(websockets bleak scapy pyyaml quickjs)
+TOTAL=$(( ${#PKGS[@]} + 1 ))  # +1 for flint itself
 
 # Inherit system-installed packages (pillow, pygame, numpy, scapy, etc.)
 # to avoid compiling heavy native extensions from source via pip.
 python3 -m venv --system-site-packages --without-pip "$VENV"
-# Install flint + pip-only deps (websockets, bleak, scapy, quickjs, RPi.GPIO, spidev).
+
+# Install pip-only deps one by one for progress feedback.
 # Heavy native deps (pillow, pygame, numpy) come from system packages above.
-python3 -m pip install --quiet --prefix="$VENV" \
-    --no-build-isolation \
-    websockets bleak scapy pyyaml quickjs \
-    "$INSTALL_DIR"
+STEP=0
+for pkg in "${PKGS[@]}"; do
+  STEP=$(( STEP + 1 ))
+  _progress_begin "$STEP" "$TOTAL" "$pkg"
+  python3 -m pip install --quiet --prefix="$VENV" --no-build-isolation "$pkg" \
+    >> "$INSTALL_LOG" 2>&1 || _die "Failed to install $pkg"
+  _progress_ok
+done
+
+# Install flint itself last.
+STEP=$(( STEP + 1 ))
+_progress_begin "$STEP" "$TOTAL" "flint"
+python3 -m pip install --quiet --prefix="$VENV" --no-build-isolation "$INSTALL_DIR" \
+  >> "$INSTALL_LOG" 2>&1 || _die "Failed to install flint"
+_progress_ok
+
+if $IS_TTY; then
+  printf '  Done. Log: %s\n' "$INSTALL_LOG"
+fi
+printf '%s Done.\n' "$(date -u +%T)" >> "$INSTALL_LOG"
 
 
 if [ -d /usr/share/APPLaunch ]; then
