@@ -386,12 +386,16 @@ class EvilTwinTool(NavigationMixin):
         bssid = target.get("bssid", "")
 
         ifaces = hal.sys_net_interfaces()
-        # Use first two interfaces: iface[0] for deauth (monitor), iface[1] for AP
-        if len(ifaces) < 2:
-            raise RuntimeError(f"Need 2 WiFi interfaces, found {len(ifaces)}: {ifaces}")
+        wlan_ifaces = [i for i in ifaces if i.startswith("wlan")]
+        if len(wlan_ifaces) < 2:
+            raise RuntimeError(
+                f"Evil Twin requires 2 WiFi adapters (built-in + USB dongle). "
+                f"Found wlan interfaces: {wlan_ifaces}. "
+                f"All interfaces: {ifaces}"
+            )
 
-        self._deauth_iface = ifaces[0]
-        self._ap_iface = ifaces[1]
+        self._deauth_iface = wlan_ifaces[0]
+        self._ap_iface = wlan_ifaces[1]
 
         with self._lock:
             self._status_msg = "Enabling monitor mode..."

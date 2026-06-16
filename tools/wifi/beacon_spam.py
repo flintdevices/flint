@@ -176,12 +176,13 @@ class BeaconSpam(NavigationMixin):
             ssid_file = self._build_ssid_file(mode)
             argv = self._build_argv(iface=iface, channel=channel, ssid_file=ssid_file)
 
-            while self._running:
-                code, out = self._ctx.hal.sys_exec(argv)
-                self._beacons += 1
-                if code != 0:
-                    self._error = f"mdk4 exit {code}"
-                    break
+            def _on_line(line: str) -> None:
+                if line.strip():
+                    self._beacons += 1
+
+            code = self._ctx.hal.sys_spawn(argv, _on_line, lambda: not self._running)
+            if code != 0:
+                self._error = f"mdk4 exit {code}"
         except Exception as e:
             self._error = str(e)
         finally:
