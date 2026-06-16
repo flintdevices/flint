@@ -135,6 +135,8 @@ class SigMon:
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "OK":
             self._running = False
+            if self._thread and self._thread.is_alive():
+                self._thread.join(timeout=2.0)
             self._samples.clear()
             self._error = None
             self._running = True

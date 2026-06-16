@@ -26,6 +26,15 @@ _LOOT_DIR = Path("/root/loot/Handshakes")
 _LOOT_DIR_FALLBACK = Path.home() / "loot" / "Handshakes"
 
 
+def _writable_loot_dir() -> Path:
+    try:
+        _LOOT_DIR.mkdir(parents=True, exist_ok=True)
+        return _LOOT_DIR
+    except (PermissionError, OSError):
+        _LOOT_DIR_FALLBACK.mkdir(parents=True, exist_ok=True)
+        return _LOOT_DIR_FALLBACK
+
+
 @flint_tool
 class HandshakeCapture(NavigationMixin):
     id = "handshake_capture"
@@ -127,9 +136,9 @@ class HandshakeCapture(NavigationMixin):
 
     def _enter_config(self, ctx: Any) -> None:
         ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
-        default_iface = ifaces[0] if ifaces else "wlan0mon"
+        default_iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0mon")
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        default_prefix = str(_LOOT_DIR / f"hs_{ts}")
+        default_prefix = str(_writable_loot_dir() / f"hs_{ts}")
 
         self._param_screen = ParamScreen(
             title="Handshake",
@@ -191,13 +200,6 @@ class HandshakeCapture(NavigationMixin):
 
     def _capture_worker(self) -> None:
         try:
-            try:
-                _LOOT_DIR.mkdir(parents=True, exist_ok=True)
-                loot_dir = _LOOT_DIR
-            except PermissionError:
-                _LOOT_DIR_FALLBACK.mkdir(parents=True, exist_ok=True)
-                loot_dir = _LOOT_DIR_FALLBACK
-            _ = loot_dir  # used implicitly via write_prefix param
             argv = self._build_airodump_argv()
             if not argv:
                 self._error = "No parameters set"

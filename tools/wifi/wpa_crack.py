@@ -58,7 +58,7 @@ class WpaCrack:
     icon = chr(0xF084)  # fa-key
 
     def __init__(self) -> None:
-        self._phase = "files"  # files | network_select | wordlist | cracking | results
+        self._phase = "files"  # files | analyzing | network_select | wordlist | cracking | results
         self._ctx: Any = None
 
         # file list state
@@ -80,6 +80,7 @@ class WpaCrack:
         self._speed = ""
         self._elapsed = 0
         self._found_key = ""
+        self._loot_saved = False
         self._status = ""
         self._error: str | None = None
 
@@ -99,6 +100,7 @@ class WpaCrack:
         self._running = False
         self._error = None
         self._found_key = ""
+        self._loot_saved = False
         self._status = "Scanning..."
         self._targets = self._scan_targets()
         self._wordlists = self._find_wordlists()
@@ -112,6 +114,8 @@ class WpaCrack:
         draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
         if self._phase == "files":
             self._render_files(draw, img)
+        elif self._phase == "analyzing":
+            self._render_analyzing(draw, img)
         elif self._phase == "network_select":
             self._render_network_select(draw, img)
         elif self._phase == "wordlist":
@@ -126,6 +130,10 @@ class WpaCrack:
             if key == "BACK":
                 return "BACK"
             self._on_key_files(ctx, key)
+        elif self._phase == "analyzing":
+            if key == "BACK":
+                self._running = False
+                self._phase = "files"
         elif self._phase == "network_select":
             self._on_key_network_select(ctx, key)
         elif self._phase == "wordlist":
@@ -288,19 +296,35 @@ class WpaCrack:
             t = self._targets[self._selected_idx]
             self._target_path = t["path"]
             self._status = "Analyzing..."
-            self._networks = self._list_networks(t["path"])
-            if not self._networks:
-                self._status = "No valid handshake in file"
-                return
-            if len(self._networks) == 1:
-                self._bssid = self._networks[0]["bssid"]
-                self._phase = "wordlist"
-                self._selected_idx = 0
-                self._wl_table = self._build_wordlist_table()
-            else:
-                self._phase = "network_select"
-                self._selected_idx = 0
-                self._net_table = self._build_net_table()
+            self._phase = "analyzing"
+            threading.Thread(target=self._analyze_worker, daemon=True).start()
+
+    def _analyze_worker(self) -> None:
+        if not self._target_path:
+            self._phase = "files"
+            return
+        try:
+            networks = self._list_networks(self._target_path)
+        except Exception as e:
+            self._status = f"Error: {e}"
+            self._phase = "files"
+            return
+        if self._phase != "analyzing":
+            return  # cancelled via BACK
+        if not networks:
+            self._status = "No valid handshake in file"
+            self._phase = "files"
+            return
+        self._networks = networks
+        if len(networks) == 1:
+            self._bssid = networks[0]["bssid"]
+            self._phase = "wordlist"
+            self._selected_idx = 0
+            self._wl_table = self._build_wordlist_table()
+        else:
+            self._phase = "network_select"
+            self._selected_idx = 0
+            self._net_table = self._build_net_table()
 
     def _on_key_network_select(self, ctx: Any, key: str) -> None:
         if key == "BACK":
@@ -349,6 +373,7 @@ class WpaCrack:
         if key in ("OK", "BACK"):
             self._phase = "files"
             self._selected_idx = 0
+            self._loot_saved = False
             self._targets = self._scan_targets()
             self._file_table = self._build_file_table()
             self._status = f"{len(self._targets)} target(s) found"
@@ -362,6 +387,7 @@ class WpaCrack:
         self._running = True
         self._error = None
         self._found_key = ""
+        self._loot_saved = False
         self._keys_tested = 0
         self._speed = ""
         self._elapsed = 0
@@ -447,6 +473,13 @@ class WpaCrack:
             self._file_table.render(draw, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
         render_key_hints(draw, img, [("OK", "Select"), ("▲▼", "Move"), ("BACK", "Exit")])
+
+    def _render_analyzing(self, draw: ScaledDraw, img: Image.Image) -> None:
+        self._render_header(draw, img, "WPA CRACK")
+        font = _default_font(TEXT_SIZE["xs"])
+        y = _HEADER_H + _PAD_Y + 4
+        draw.text((_PAD_X, y), self._status, fill=INFO, font=font)
+        render_key_hints(draw, img, [("BACK", "Cancel")])
 
     def _render_network_select(self, draw: ScaledDraw, img: Image.Image) -> None:
         self._render_header(draw, img, "SELECT NETWORK")
@@ -536,8 +569,9 @@ class WpaCrack:
         y += 4
         draw.text((_PAD_X, y), f"Keys: {_fmt_keys(tested)}  Time: {_fmt_elapsed(elapsed)}", fill=TEXT_MUTED, font=font)
 
-        if found:
+        if found and not self._loot_saved:
             self._save_loot()
+            self._loot_saved = True
 
         render_key_hints(draw, img, [("OK", "Back"), ("BACK", "Back")])
 
