@@ -13,7 +13,7 @@ SSH_PASS     ?=
 _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 
-.PHONY: setup run run-real run-cgroup test lint clean deploy run-dev deb deb-arm64 deb-armhf release changelog check-tools
+.PHONY: setup run run-real run-cgroup test lint clean deploy run-dev deb deb-arm64 deb-armhf release changelog check-tools ship
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
@@ -106,6 +106,12 @@ release:
 changelog:
 	@test -n "$(VERSION)" || { echo "[ERROR] Usage: make changelog VERSION=1.2.3"; exit 1; }
 	claude --print --model claude-haiku-4-5-20251001 --allowedTools "Bash,Read,Write,Edit" -p "/changelog VERSION=$(VERSION) --write"
+
+ship:
+	@test -n "$(VERSION)" || { echo "[ERROR] Usage: make ship VERSION=1.2.3"; exit 1; }
+	$(MAKE) changelog VERSION=$(VERSION)
+	$(MAKE) release VERSION=$(VERSION)
+	git push origin main v$(VERSION)
 
 deb:
 	rm -rf dist/deb
