@@ -14,6 +14,21 @@ _KD_TEXT = 0x00
 _KD_GRAPHICS = 0x01
 
 
+def _vtconsole_unbound() -> bool:
+    try:
+        entries = os.listdir("/sys/class/vtconsole")
+    except Exception:
+        return False
+    for entry in entries:
+        try:
+            with open(f"/sys/class/vtconsole/{entry}/bind") as f:
+                if f.read().strip() == "1":
+                    return False
+        except Exception:
+            pass
+    return bool(entries)
+
+
 def _auto_detect_fb() -> str:
     device = os.environ.get("FLINT_FB_DEVICE", "")
     if device:
@@ -52,8 +67,15 @@ class FramebufferDisplay(Display):
         self._claim_console()
 
     def _claim_console(self) -> None:
-        # /dev/tty0 always refers to the active foreground VT; KD_GRAPHICS stops fbcon
-        # from overwriting the framebuffer while flint owns it.
+        # If the boot-time flint-console.service already unbound vtconsole from every
+        # framebuffer, fbcon cannot write to fb regardless of VT mode — KD_GRAPHICS is
+        # both redundant and harmful (the ioctl triggers a VT mode-switch that causes a
+        # visible glitch on the SPI panel, reproducible when running as root via sudo).
+        if _vtconsole_unbound():
+            return
+
+        # vtconsole is still bound: put the active VT into graphics mode so fbcon stops
+        # overwriting the framebuffer while flint owns it.
         # /dev/tty0 is crw--w---- (root:tty, 0620): root can O_RDWR, tty-group members
         # can only O_WRONLY, others cannot open it at all.  O_WRONLY suffices for ioctls.
         try:
