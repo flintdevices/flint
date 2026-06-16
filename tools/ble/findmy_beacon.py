@@ -228,8 +228,12 @@ class FindMyBeaconTool(FormScreenBase):
                 self._pub_key_x = pub_x
                 self.set_value("mac", _mac_from_key(pub_x))
             self._error = None
+        except ImportError:
+            self._error = "Missing dep: pip install cryptography"
+            self.set_value("mac", "UNAVAILABLE")
         except Exception as e:
             self._error = f"keygen: {e}"
+            self.set_value("mac", "ERROR")
 
     def _generate_key_and_resume(self, ctx: Any) -> None:
         try:
@@ -245,6 +249,9 @@ class FindMyBeaconTool(FormScreenBase):
                 if self.icon not in ctx.status_icons:
                     ctx.status_icons.append(self.icon)
             self._error = None
+        except ImportError:
+            self._error = "Missing dep: pip install cryptography"
+            self.set_value("mac", "UNAVAILABLE")
         except Exception as e:
             self._error = str(e)
 

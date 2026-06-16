@@ -66,7 +66,6 @@ class WifiDeauth(NavigationMixin):
             return self._on_key_config(ctx, key)
         else:
             return self._on_key_status(ctx, key)
-        return None
 
     # ------------------------------------------------------------------
     # Internal: state transitions

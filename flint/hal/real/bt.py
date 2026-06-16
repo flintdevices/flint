@@ -43,24 +43,23 @@ class RealBtHAL:
 
     def scan(self) -> list[dict]:
         # timeout(1) sends SIGINT after 4s so hcitool flushes its output cleanly.
-        try:
-            proc = subprocess.run(
-                [
-                    "sudo", "timeout", "-s", "INT", "4",
-                    "hcitool", "-i", self._hci_dev, "lescan", "--passive",
-                ],
-                capture_output=True,
-                text=True,
-                timeout=6,
-            )
-            raw = proc.stdout
-        except FileNotFoundError as e:
-            raise FlintHWUnavailableError(
-                "hcitool not found — install bluez: sudo apt install bluez"
-            ) from e
-        except subprocess.TimeoutExpired as e:
-            stdout = e.stdout
-            raw = stdout if isinstance(stdout, str) else (stdout.decode("utf-8", errors="replace") if stdout else "")
+        argv = ["sudo", "timeout", "-s", "INT", "4", "hcitool", "-i", self._hci_dev, "lescan", "--passive"]
+        if self._exec is not None:
+            try:
+                _code, raw = self._exec(argv)
+            except Exception as e:
+                raise FlintHWUnavailableError(f"hcitool lescan failed on {self._hci_dev}") from e
+        else:
+            try:
+                proc = subprocess.run(argv, capture_output=True, text=True, timeout=6)
+                raw = proc.stdout
+            except FileNotFoundError as e:
+                raise FlintHWUnavailableError(
+                    "hcitool not found — install bluez: sudo apt install bluez"
+                ) from e
+            except subprocess.TimeoutExpired as e:
+                stdout = e.stdout
+                raw = stdout if isinstance(stdout, str) else (stdout.decode("utf-8", errors="replace") if stdout else "")
 
         devices: list[dict] = []
         seen: set[str] = set()
