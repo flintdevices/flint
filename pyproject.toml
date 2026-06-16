@@ -33,7 +33,7 @@ where = ["."]
 include = ["flint*", "tools*"]
 
 [tool.setuptools.package-data]
-"flint" = ["assets/fonts/*.ttf", "assets/images/*.png", "web/index.html"]
+"flint" = ["assets/fonts/*.ttf", "assets/images/*.png", "web/*.html", "web/*.js", "web/*.css"]
 "tools.ble" = ["shell_tools/*.yaml"]
 "tools.ir" = ["data/*.ir"]
 "tools.js" = ["assets/scripts/*.js"]

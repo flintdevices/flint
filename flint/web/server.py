@@ -7,7 +7,7 @@ from importlib.metadata import version as pkg_version, PackageNotFoundError
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
-logging.getLogger("websockets.server").setLevel(logging.CRITICAL)
+logging.getLogger("websockets.server").setLevel(logging.WARNING)
 
 from websockets.asyncio.server import serve, Server  # noqa: E402
 from websockets.http11 import Response  # noqa: E402
