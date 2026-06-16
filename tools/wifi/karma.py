@@ -420,6 +420,7 @@ class KarmaTool(NavigationMixin):
             threading.Thread(target=self._sniff_worker, daemon=True).start()
 
     def _sniff_worker(self) -> None:
+        mon_iface = None
         try:
             mon_iface = self._ctx.hal.wifi_monitor_mode(self._iface)
             self._ctx.hal.wifi_sniff_probes(mon_iface, self._on_probe, lambda: not self._monitoring)
@@ -427,6 +428,11 @@ class KarmaTool(NavigationMixin):
             self._error = str(e)[:48]
         finally:
             self._monitoring = False
+            if mon_iface is not None:
+                try:
+                    self._ctx.hal.wifi_disable_monitor_mode(mon_iface)
+                except Exception:
+                    pass
 
     def _on_probe(self, mac: str, ssid: str, rssi: "int | None") -> None:
         if not ssid or ssid == "Broadcast":
