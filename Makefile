@@ -81,7 +81,7 @@ run-dev:
 	$(_RSYNC) -az --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
 	  . $(HOST):/tmp/flint-dev/
 	$(_SSH) $(HOST) "cd /tmp/flint-dev && pip3 install -q --break-system-packages -e . 2>&1 | tail -3"
-	$(_SSH) -t $(HOST) "cd /tmp/flint-dev && \
+	$(_SSH) -t $(HOST) "cd /tmp/flint-dev && sudo -E \
 	  FLINT_TARGET=$(DEV_TARGET) \
 	  FLINT_HEADLESS=$(DEV_HEADLESS) \
 	  FLINT_WEB=$(DEV_WEB) \
