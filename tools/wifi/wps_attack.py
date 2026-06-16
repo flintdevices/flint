@@ -157,13 +157,10 @@ class WpsAttackTool(NavigationMixin):
             self._running = False
             return
         try:
-            # reaver streams output; sys_exec collects all at end — acceptable for ShellTool
-            # pattern; for live streaming we call sys_exec once per attempt.
-            code, out = self._ctx.hal.sys_exec(argv)
-            for raw in out.splitlines():
-                line = raw.strip()
+            def _on_line(line: str) -> None:
+                line = line.rstrip()
                 if not line:
-                    continue
+                    return
                 self._parse_reaver_line(line)
                 parsed = self._display_parser(line)
                 if parsed:
@@ -171,6 +168,10 @@ class WpsAttackTool(NavigationMixin):
                         self._log_lines.append(parsed)
                         if len(self._log_lines) > 50:
                             self._log_lines = self._log_lines[-50:]
+                if self._found_pin or self._found_psk:
+                    self._running = False
+
+            code = self._ctx.hal.sys_spawn(argv, _on_line, lambda: not self._running)
             if code != 0 and not self._found_pin and not self._found_psk:
                 self._error = f"reaver exited {code}"
         except Exception as exc:

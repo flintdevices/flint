@@ -150,12 +150,13 @@ class WifiDeauth(NavigationMixin):
 
     def _attack_worker(self) -> None:
         argv = self._build_argv()
+        if not argv:
+            return
         try:
-            while self._running:
-                code, out = self._ctx.hal.sys_exec(argv)
-                self._packets += out.count("DeAuth")
-                if code != 0:
-                    break
+            def _on_line(line: str) -> None:
+                self._packets += line.count("DeAuth")
+
+            self._ctx.hal.sys_spawn(argv, _on_line, lambda: not self._running)
         except Exception as e:
             self._error = str(e)
         finally:
