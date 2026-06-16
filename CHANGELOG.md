@@ -6,6 +6,22 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.26] - 2026-06-15
+
+### Evil Portal
+- **Improved:** Evil Portal now runs as a persistent background service and continues operating after you exit the tool screen
+
+### Interface
+- **Improved:** Enhanced screen responsiveness, HiDPI display support, and consistent theming across the interface
+
+### Installer
+- **Improved:** Installation script now provides progress feedback and better error handling
+
+### Shell
+- **New:** Cleanly exit the application by long-pressing BACK for 1 second or selecting the Exit menu item
+
+---
+
 ## [0.0.25] - 2026-06-12
 
 ### Anomaly Detector
