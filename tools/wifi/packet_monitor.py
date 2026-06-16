@@ -172,9 +172,15 @@ class PacketMonitor:
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _worker(self) -> None:
-        ifaces = self._ctx.hal.sys_net_interfaces() or ["wlan0mon"]
-        iface  = ifaces[0]
+        mon_iface = None
         try:
+            ifaces = self._ctx.hal.sys_net_interfaces() or []
+            wlan = next((i for i in ifaces if i.startswith("wlan")), None)
+            if not wlan:
+                self._error = "No wlan interface"
+                return
+            mon_iface = self._ctx.hal.wifi_monitor_mode(wlan)
+
             def _on_tick(channel: int, count: int) -> None:
                 self._current_channel = channel
                 if self._mode == _MODE_RATE:
@@ -185,7 +191,7 @@ class PacketMonitor:
                     )
 
             self._ctx.hal.wifi_sniff_packets(
-                iface,
+                mon_iface,
                 _on_tick,
                 lambda: self._stop_event.is_set(),
             )
@@ -193,3 +199,8 @@ class PacketMonitor:
             self._error = str(e)
         finally:
             self._running = False
+            if mon_iface is not None:
+                try:
+                    self._ctx.hal.wifi_disable_monitor_mode(mon_iface)
+                except Exception:
+                    pass

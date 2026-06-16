@@ -47,8 +47,7 @@ class BeaconMonitor:
         self._scroll_offset = 0
         self._stop_event = threading.Event()
         self._table = None
-        ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
-        self._iface = ifaces[0]
+        self._iface = None
         self._start_scan()
 
     def deinit(self, ctx: Any) -> None:
@@ -132,6 +131,7 @@ class BeaconMonitor:
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _worker(self) -> None:
+        mon_iface = None
         seen: dict[str, dict] = {}
 
         def on_beacon(ap: dict) -> None:
@@ -140,8 +140,14 @@ class BeaconMonitor:
             self._beacons = list(seen.values())
 
         try:
+            ifaces = self._ctx.hal.sys_net_interfaces() or []
+            wlan = next((i for i in ifaces if i.startswith("wlan")), None)
+            if not wlan:
+                self._error = "No wlan interface"
+                return
+            mon_iface = self._ctx.hal.wifi_monitor_mode(wlan)
             self._ctx.hal.wifi_sniff_beacons(
-                self._iface,
+                mon_iface,
                 on_beacon,
                 lambda: self._stop_event.is_set(),
             )
@@ -149,3 +155,8 @@ class BeaconMonitor:
             self._error = str(e)
         finally:
             self._running = False
+            if mon_iface is not None:
+                try:
+                    self._ctx.hal.wifi_disable_monitor_mode(mon_iface)
+                except Exception:
+                    pass

@@ -47,6 +47,7 @@ class MultiSSIDTracker(NavigationMixin):
         self._running = False
         self._error: str | None = None
         self._ctx: Any = None
+        self._mon_iface: str | None = None
         self._selected_idx = 0
         self._detail_scroll = 0
         self._export_msg: str | None = None
@@ -68,6 +69,12 @@ class MultiSSIDTracker(NavigationMixin):
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
+        if self._mon_iface is not None:
+            try:
+                ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+            except Exception:
+                pass
+            self._mon_iface = None
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         w, h = img.width, img.height
@@ -123,22 +130,34 @@ class MultiSSIDTracker(NavigationMixin):
         else:
             self._running = True
             self._error = None
-            ifaces = self._ctx.hal.sys_net_interfaces() or ["wlan0mon"]
-            iface = ifaces[0]
-            threading.Thread(target=self._sniff_worker, args=(iface,), daemon=True).start()
-            threading.Thread(
-                target=channel_hop_loop,
-                args=(self._ctx, iface, lambda: self._running),
-                daemon=True,
-            ).start()
+            ifaces = self._ctx.hal.sys_net_interfaces() or []
+            wlan = next((i for i in ifaces if i.startswith("wlan")), None)
+            if not wlan:
+                self._error = "No wlan interface"
+                self._running = False
+                return
+            threading.Thread(target=self._sniff_worker, args=(wlan,), daemon=True).start()
 
     def _sniff_worker(self, iface: str) -> None:
+        self._mon_iface = None
         try:
-            self._ctx.hal.wifi_sniff_probes(iface, self._on_probe, lambda: not self._running)
+            self._mon_iface = self._ctx.hal.wifi_monitor_mode(iface)
+            threading.Thread(
+                target=channel_hop_loop,
+                args=(self._ctx, self._mon_iface, lambda: self._running),
+                daemon=True,
+            ).start()
+            self._ctx.hal.wifi_sniff_probes(self._mon_iface, self._on_probe, lambda: not self._running)
         except Exception as e:
             self._error = str(e)[:48]
         finally:
             self._running = False
+            if self._mon_iface is not None:
+                try:
+                    self._ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+                except Exception:
+                    pass
+                self._mon_iface = None
 
     def _on_probe(self, mac: str, ssid: str, rssi: "int | None") -> None:
         with self._lock:
