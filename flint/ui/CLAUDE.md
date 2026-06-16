@@ -32,6 +32,7 @@ All widgets follow the `Widget` protocol: `render(draw, img, rect)`. Interactive
 | `FileBrowserScreen` | Directory/file navigator with scroll |
 | `ListMenuScreen` | Scrollable labeled list picker |
 | `BootstrapScreen` | Startup splash / loading screen |
+| `WarningScreen` | Full-screen authorization gate; blocks tool until user presses OK |
 
 Choose the screen type that matches the data. Do not build custom layouts when an existing screen covers the use case.
 

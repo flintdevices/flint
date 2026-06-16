@@ -53,6 +53,7 @@ Before drawing a single pixel, pick the right widget:
 | Multi-page dashboard | `RichOutputScreen` + `WidgetLayout` |
 | String editing in-place | `StringEditor` |
 | Confirmation overlay | `Modal` |
+| Authorization gate before a tool | `WarningScreen` |
 | Form with key-value fields + action button | `FormScreenBase` (or `ParamScreen` for YAML-driven ShellTools) |
 | Scrollable text output | `OutputScreen` |
 | Tool-specific, unreusable | inline `render()` — still use tokens |
@@ -108,6 +109,36 @@ class MyTool(FormScreenBase):
 **`button_label=None`:** suppresses the submit row. Use when action is key-triggered (TAB/KEY1).
 
 **`on_key` signature note:** `FormScreenBase.on_key(key)` takes only `key`. Tool `on_key(ctx, key)` should call `super().on_key(key)` — not `super().on_key(ctx, key)`.
+
+### Step 3C — WarningScreen quick guide
+
+Use `WarningScreen` when a tool must show an authorization gate before the user can operate it. It renders a proper header, a `draw_alert(variant="warning")` body, and `[OK] Accept / [BACK] Exit` key hints.
+
+```python
+from flint.ui.screens.warning_screen import WarningScreen
+
+class MyTool:
+    def init(self, ctx):
+        self._warning = WarningScreen()          # default title + message
+        # or: WarningScreen(title="CAUTION", message="Custom text.")
+
+    def on_key(self, ctx, key):
+        if not self._warning.acknowledged:
+            return self._warning.on_key(key)     # returns "BACK" or None
+        # normal key handling ...
+
+    def render(self, draw, img, theme=None):
+        _t = theme or Theme()
+        if not self._warning.acknowledged:
+            self._warning.render(draw, img, _t)
+            return
+        # normal render ...
+```
+
+**Rules:**
+- Re-instantiate `self._warning = WarningScreen()` inside `init()` so the gate resets each time the tool is opened.
+- Never copy the warning gate logic inline — always use `WarningScreen`.
+- `acknowledged` is a public `bool` — check it directly; do not add a separate `_show_warning` flag.
 
 ---
 
@@ -348,7 +379,7 @@ from flint.ui.widgets import (
 )
 
 # Screens
-from flint.ui.screens import ParamScreen, OutputScreen, RichOutputScreen
+from flint.ui.screens import ParamScreen, OutputScreen, RichOutputScreen, WarningScreen
 
 # Focus
 from flint.ui.focus import FocusRing

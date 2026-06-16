@@ -11,22 +11,14 @@ from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import ERROR, SUCCESS, WARNING
+from flint.display.theme import ERROR, SUCCESS
 from flint.ui.key_hints import render_key_hints
 from flint.ui.screens.param_screen import ParamScreen, ParamDef
+from flint.ui.screens.warning_screen import WarningScreen
 from flint.ui.theme import Theme
 
 _ASSETS = Path(__file__).parent / "assets"
 _HEADER_H = 18
-
-_WARN_LINES = [
-    "AUTHORIZED USE ONLY",
-    "",
-    "Use only in lab environments",
-    "or on networks you own or have",
-    "explicit written permission",
-    "to test. Unauthorized use is illegal.",
-]
 
 
 @flint_tool
@@ -45,10 +37,12 @@ class BeaconSpam(NavigationMixin):
         self._ctx: Any = None
         self._worker_thread: threading.Thread | None = None
         self._tmp_ssid_file: str | None = None
+        self._warning = WarningScreen()
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
-        self._nav_init("WARN")
+        self._warning = WarningScreen()
+        self._nav_init("CONFIG")
         self._running = False
         self._beacons = 0
         self._error = None
@@ -61,20 +55,23 @@ class BeaconSpam(NavigationMixin):
     def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
         _t = theme or Theme()
         draw.rectangle([0, 0, img.width, img.height], fill=_t.bg)
-        if self.current_view == "WARN":
-            self._render_warn(draw, img, _t)
-        elif self.current_view == "CONFIG":
+        if not self._warning.acknowledged:
+            self._warning.render(draw, img, _t)
+            return
+        if self.current_view == "CONFIG":
             self._render_config(draw, img, _t)
         else:
             self._render_status(draw, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self.current_view == "WARN":
-            if key == "OK":
+        if not self._warning.acknowledged:
+            result = self._warning.on_key(key)
+            if result == "BACK":
+                return "BACK"
+            if self._warning.acknowledged:
                 self._enter_config(ctx)
-            elif key == "BACK":
-                return self._nav_pop()
-        elif self.current_view == "CONFIG":
+            return None
+        if self.current_view == "CONFIG":
             return self._on_key_config(ctx, key)
         else:
             return self._on_key_status(ctx, key)
@@ -88,7 +85,6 @@ class BeaconSpam(NavigationMixin):
         ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
         default_iface = ifaces[0] if ifaces else "wlan0mon"
 
-        self._nav_push("CONFIG")
         self._param_screen = ParamScreen(
             title="Beacon Spam",
             params=[
@@ -110,7 +106,6 @@ class BeaconSpam(NavigationMixin):
                 ),
             ],
         )
-        self._active = "CONFIG"
 
     def _on_key_config(self, ctx: Any, key: str) -> str | None:
         if self._param_screen is None:
@@ -123,7 +118,7 @@ class BeaconSpam(NavigationMixin):
             self._error = None
             threading.Thread(target=self._attack_worker, daemon=True).start()
         elif result == "BACK" or key == "BACK":
-            return self._nav_pop()
+            return "BACK"
         return None
 
     def _on_key_status(self, ctx: Any, key: str) -> str | None:
@@ -200,19 +195,6 @@ class BeaconSpam(NavigationMixin):
         font = _default_font(_t.font_size_xs)
         draw.rectangle([0, 0, img.width, _HEADER_H], fill=_t.status_bg)
         draw.text((4, 3), title, fill=_t.accent, font=font)
-
-    def _render_warn(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
-        font_sm = _default_font(_t.font_size_xs)
-        self._render_header(draw, img, "BEACON SPAM", _t)
-        y = _HEADER_H + 6
-        for i, line in enumerate(_WARN_LINES):
-            if not line:
-                y += 8
-                continue
-            color = WARNING if i == 0 else _t.fg
-            draw.text((4, y), line, fill=color, font=font_sm)
-            y += 13
-        render_key_hints(draw, img, [("OK", "I understand"), ("BACK", "Exit")])
 
     def _render_config(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
         self._render_header(draw, img, "BEACON SPAM", _t)

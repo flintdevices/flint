@@ -65,43 +65,45 @@ def test_render_all_states_do_not_raise(tool, ctx):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.init(ctx)
-    tool.render(draw, img)  # WARN
+    tool.render(draw, img)  # warning gate
     tool.deinit(ctx)
     tool.init(ctx)
-    tool._nav_push("CONFIG")
+    tool._warning.acknowledged = True
     tool.render(draw, img)  # CONFIG
     tool.deinit(ctx)
     tool.init(ctx)
-    tool._nav_push("CONFIG")
+    tool._warning.acknowledged = True
     tool._nav_push("CAPTURE")
     tool.render(draw, img)  # CAPTURE
     tool.deinit(ctx)
 
 
-def test_on_key_ok_in_warn_transitions_to_config(tool, ctx):
+def test_on_key_ok_in_warn_acknowledges_and_enters_config(tool, ctx):
     tool.init(ctx)
-    assert tool.current_view == "WARN"
+    assert not tool._warning.acknowledged
     tool.on_key(ctx, "OK")
+    assert tool._warning.acknowledged
     assert tool.current_view == "CONFIG"
     tool.deinit(ctx)
 
 
-def test_on_key_back_in_warn_does_not_raise(tool, ctx):
+def test_on_key_back_in_warn_exits_tool(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "BACK")
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK"
     tool.deinit(ctx)
 
 
 def test_on_key_back_does_not_raise_any_state(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "BACK")  # WARN
+    tool.on_key(ctx, "BACK")  # warning
     tool.deinit(ctx)
     tool.init(ctx)
-    tool._nav_push("CONFIG")
+    tool._warning.acknowledged = True
     tool.on_key(ctx, "BACK")  # CONFIG
     tool.deinit(ctx)
     tool.init(ctx)
-    tool._nav_push("CONFIG")
+    tool._warning.acknowledged = True
     tool._nav_push("CAPTURE")
     tool.on_key(ctx, "BACK")  # CAPTURE
     tool.deinit(ctx)
@@ -109,7 +111,7 @@ def test_on_key_back_does_not_raise_any_state(tool, ctx):
 
 def test_capture_worker_stops_on_deinit(tool, ctx):
     tool.init(ctx)
-    tool._nav_push("CONFIG")
+    tool._warning.acknowledged = True
     tool._nav_push("CAPTURE")
     tool._running = True
     tool.deinit(ctx)

@@ -13,7 +13,8 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS
 from flint.ui.key_hints import render_key_hints
-from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
+from flint.ui.primitives import HEADER_H, draw_badge, draw_tool_header
+from flint.ui.screens.warning_screen import WarningScreen
 from flint.ui.theme import Theme
 
 MODES = ["Apple", "Samsung", "Google", "Windows", "ALL"]
@@ -149,11 +150,11 @@ class BleSpamTool:
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._ctx: Any = None
-        self._show_warning = True
+        self._warning = WarningScreen()
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
-        self._show_warning = True
+        self._warning = WarningScreen()
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
@@ -163,12 +164,8 @@ class BleSpamTool:
             self._thread = None
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._show_warning:
-            if key == "BACK":
-                return "BACK"
-            if key == "OK":
-                self._show_warning = False
-            return None
+        if not self._warning.acknowledged:
+            return self._warning.on_key(key)
 
         if key == "BACK":
             if self._running:
@@ -182,8 +179,12 @@ class BleSpamTool:
                 self._start_spam()
             return None
 
-        if key == "KEY1":
+        if key in ("KEY1", "RIGHT"):
             self._mode_idx = (self._mode_idx + 1) % len(MODES)
+            return None
+
+        if key == "LEFT":
+            self._mode_idx = (self._mode_idx - 1) % len(MODES)
             return None
 
         if key == "UP":
@@ -198,10 +199,8 @@ class BleSpamTool:
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:
         _t = theme or Theme()
-        if self._show_warning:
-            draw_alert(img, (0, 0, img.width, img.height),
-                       "AUTHORIZED USE ONLY\nUse only in lab environments or on\ndevices you own or have permission.",
-                       variant="warning")
+        if not self._warning.acknowledged:
+            self._warning.render(draw, img, _t)
             return
 
         draw_tool_header(draw, img, "BLE SPAM")
@@ -220,9 +219,9 @@ class BleSpamTool:
         speed_label = f"{SPEED_LABELS[self._speed_idx]} ({SPEEDS[self._speed_idx]}ms)"
         target = _MODE_TARGETS.get(MODES[self._mode_idx], "")
 
-        draw.text((4, y), f"MODE   [{mode_label}  \u25C0\u25B6]", fill=_t.fg, font=font_sm)
+        draw.text((4, y), f"MODE   [{mode_label}  ◄ ►]", fill=_t.fg, font=font_sm)
         y += 16
-        draw.text((4, y), f"SPEED  [{speed_label}  \u25C0\u25B6]", fill=_t.fg, font=font_sm)
+        draw.text((4, y), f"SPEED  [{speed_label}  ▲▼]", fill=_t.fg, font=font_sm)
         y += 16
 
         if target:
@@ -232,8 +231,8 @@ class BleSpamTool:
         draw.text((4, y + 4), "[OK Start]", fill=SUCCESS, font=font_sm)
 
         render_key_hints(draw, img, [
-            ("\u25C0\u25B6", "Mode"),
-            ("\u25B2\u25BC", "Speed"),
+            ("◄ ►", "Mode"),
+            ("▲▼", "Speed"),
             ("OK", "Start"),
             ("BACK", "Exit"),
         ], text_color=_t.muted)
@@ -263,8 +262,7 @@ class BleSpamTool:
 
         render_key_hints(draw, img, [
             ("OK", "Stop"),
-            ("TAB", "Mode"),
-            ("\u25B2\u25BC", "Speed"),
+            ("▲▼", "Speed"),
             ("BACK", "Exit"),
         ], text_color=_t.muted)
 

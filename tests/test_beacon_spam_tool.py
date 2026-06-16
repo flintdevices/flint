@@ -53,23 +53,24 @@ def test_deinit_idempotent(tool, ctx):
 # Initial state — legal warning
 # ---------------------------------------------------------------------------
 
-def test_active_is_warn_after_init(tool, ctx):
+def test_warning_not_acknowledged_after_init(tool, ctx):
     tool.init(ctx)
-    assert tool.current_view == "WARN"
+    assert not tool._warning.acknowledged
     tool.deinit(ctx)
 
 
-def test_ok_on_warn_transitions_to_config(tool, ctx):
+def test_ok_on_warn_acknowledges_and_enters_config(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
+    assert tool._warning.acknowledged
     assert tool.current_view == "CONFIG"
     tool.deinit(ctx)
 
 
-def test_back_on_warn_stays_warn(tool, ctx):
+def test_back_on_warn_exits_tool(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "BACK")
-    assert tool.current_view == "WARN"
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK"
     tool.deinit(ctx)
 
 

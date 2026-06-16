@@ -52,25 +52,26 @@ def test_deinit_idempotent(tool, ctx):
 # Initial state — legality warning screen
 # ---------------------------------------------------------------------------
 
-def test_active_is_warn_after_init(tool, ctx):
+def test_warning_not_acknowledged_after_init(tool, ctx):
     tool.init(ctx)
-    assert tool.current_view == "WARN"
+    assert not tool._warning.acknowledged
     tool.deinit(ctx)
 
 
-def test_ok_on_warn_transitions_to_config(tool, ctx):
+def test_ok_on_warn_acknowledges_and_enters_config(tool, ctx):
     tool.init(ctx)
-    assert tool.current_view == "WARN"
+    assert not tool._warning.acknowledged
     tool.on_key(ctx, "OK")
+    assert tool._warning.acknowledged
     assert tool.current_view == "CONFIG"
     tool.deinit(ctx)
 
 
-def test_back_on_warn_keeps_warn(tool, ctx):
-    """BACK on the warning screen should not proceed — only OK dismisses it."""
+def test_back_on_warn_exits_tool(tool, ctx):
+    """BACK on the warning screen exits the tool immediately."""
     tool.init(ctx)
-    tool.on_key(ctx, "BACK")
-    assert tool.current_view == "WARN"
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK"
     tool.deinit(ctx)
 
 
@@ -236,7 +237,7 @@ def _render(tool, img_size=(320, 170)):
 
 def test_render_warn_screen_does_not_raise(tool, ctx):
     tool.init(ctx)
-    assert tool.current_view == "WARN"
+    assert not tool._warning.acknowledged
     _render(tool)
     tool.deinit(ctx)
 
@@ -244,6 +245,7 @@ def test_render_warn_screen_does_not_raise(tool, ctx):
 def test_render_config_screen_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
+    assert tool._warning.acknowledged
     assert tool.current_view == "CONFIG"
     _render(tool)
     tool.deinit(ctx)

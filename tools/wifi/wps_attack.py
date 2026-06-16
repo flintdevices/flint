@@ -9,24 +9,16 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    STONE_700, SUCCESS, WARNING, ERROR, INFO,
+    STONE_700, SUCCESS, ERROR, INFO,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.screens.param_screen import ParamScreen, ParamDef
+from flint.ui.screens.warning_screen import WarningScreen
 
 _HEADER_H = 18
 _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = 13
-
-_WARN_LINES = [
-    "AUTHORIZED USE ONLY",
-    "",
-    "Use only on networks you own",
-    "or have explicit written",
-    "permission to test.",
-    "Unauthorized use is illegal.",
-]
 
 _PIN_RE = re.compile(r"WPS PIN[:\s]+['\"]?(\d{4,8})['\"]?", re.I)
 _PSK_RE = re.compile(r"WPA PSK[:\s]+['\"]?(.+?)['\"]?\s*$", re.I)
@@ -49,10 +41,12 @@ class WpsAttackTool(NavigationMixin):
         self._error: str | None = None
         self._log_lines: list[str] = []
         self._lock = threading.Lock()
+        self._warning = WarningScreen()
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
-        self._nav_init("WARN")
+        self._warning = WarningScreen()
+        self._nav_init("CONFIG")
         self._running = False
         self._param_screen = None
         self._found_pin = ""
@@ -95,14 +89,12 @@ class WpsAttackTool(NavigationMixin):
                 ),
             ],
         )
-        self._nav_push("CONFIG")
 
-    def _on_key_config(self, ctx: Any, key: str) -> None:
+    def _on_key_config(self, ctx: Any, key: str) -> str | None:
         if self._param_screen is None:
-            return
+            return None
         if key == "BACK":
-            self._nav_pop()
-            return
+            return "BACK"
         result = self._param_screen.on_key(key)
         if result == "RUN":
             self._found_pin = ""
@@ -112,6 +104,7 @@ class WpsAttackTool(NavigationMixin):
             self._running = True
             self._nav_push("STATUS")
             threading.Thread(target=self._attack_worker, daemon=True).start()
+        return None
 
     def _on_key_status(self, ctx: Any, key: str) -> None:
         if key == "OK":
@@ -193,21 +186,24 @@ class WpsAttackTool(NavigationMixin):
         from flint.ui.theme import Theme
         _t = theme or Theme()
         draw.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
-        if self.current_view == "WARN":
-            self._render_warn(draw, img, _t)
-        elif self.current_view == "CONFIG":
+        if not self._warning.acknowledged:
+            self._warning.render(draw, img, _t)
+            return
+        if self.current_view == "CONFIG":
             self._render_config(draw, img, _t)
         else:
             self._render_status(draw, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self.current_view == "WARN":
-            if key == "OK":
+        if not self._warning.acknowledged:
+            result = self._warning.on_key(key)
+            if result == "BACK":
+                return "BACK"
+            if self._warning.acknowledged:
                 self._enter_config(ctx)
-            elif key == "BACK":
-                return self._nav_pop()
-        elif self.current_view == "CONFIG":
-            self._on_key_config(ctx, key)
+            return None
+        if self.current_view == "CONFIG":
+            return self._on_key_config(ctx, key)
         else:
             self._on_key_status(ctx, key)
         return None
@@ -221,19 +217,6 @@ class WpsAttackTool(NavigationMixin):
         draw.rectangle([(0, 0), (img.width, _HEADER_H)], fill=_t.status_bg)
         draw.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=_t.muted)
         draw.text((_PAD_X, 3), title, fill=_t.accent, font=font)
-
-    def _render_warn(self, draw: ScaledDraw, img: Image.Image, _t) -> None:
-        font = _default_font(_t.font_size_sm)
-        self._render_header(draw, img, "WPS ATTACK", _t)
-        y = _HEADER_H + _PAD_Y + 4
-        for i, line in enumerate(_WARN_LINES):
-            if not line:
-                y += 6
-                continue
-            color = WARNING if i == 0 else _t.fg
-            draw.text((_PAD_X, y), line, fill=color, font=font)
-            y += _ROW_H
-        render_key_hints(draw, img, [("OK", "I Understand"), ("BACK", "Exit")], text_color=_t.muted)
 
     def _render_config(self, draw: ScaledDraw, img: Image.Image, _t) -> None:
         self._render_header(draw, img, "WPS ATTACK", _t)

@@ -68,7 +68,7 @@ def test_ok_stops_running(tool, ctx):
 
 def test_back_returns_back(tool, ctx):
     tool.init(ctx)
-    tool._show_warning = False
+    tool._warning.acknowledged = True
     assert tool.on_key(ctx, "BACK") == "BACK"
 
 
@@ -83,7 +83,7 @@ def test_back_stops_running(tool, ctx):
 
 def test_key1_cycles_mode(tool, ctx):
     tool.init(ctx)
-    tool._show_warning = False
+    tool._warning.acknowledged = True
     m0 = tool._mode_idx
     tool.on_key(ctx, "KEY1")
     assert tool._mode_idx == (m0 + 1) % len(MODES)
@@ -92,7 +92,7 @@ def test_key1_cycles_mode(tool, ctx):
 
 def test_render_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool._show_warning = False
+    tool._warning.acknowledged = True
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
@@ -101,7 +101,7 @@ def test_render_does_not_raise(tool, ctx):
 
 def test_worker_increments_packet_count(tool, ctx):
     tool.init(ctx)
-    tool._show_warning = False
+    tool._warning.acknowledged = True
     tool._speed_idx = 4
     tool.on_key(ctx, "OK")
     time.sleep(0.15)
@@ -112,7 +112,7 @@ def test_worker_increments_packet_count(tool, ctx):
 def test_hal_adv_once_called_during_spam(tool, ctx):
     ctx.hal.bt_ble_adv_once = MagicMock()
     tool.init(ctx)
-    tool._show_warning = False
+    tool._warning.acknowledged = True
     tool._speed_idx = 4
     tool.on_key(ctx, "OK")
     time.sleep(0.15)
@@ -134,7 +134,7 @@ def test_pick_payload_returns_valid_tuple(tool, ctx):
 
 def test_warning_shown_on_first_render(tool, ctx):
     tool.init(ctx)
-    assert tool._show_warning
+    assert not tool._warning.acknowledged
     tool.on_key(ctx, "OK")
-    assert not tool._show_warning
+    assert tool._warning.acknowledged
     tool.deinit(ctx)

@@ -93,7 +93,8 @@ For each FAIL, write one line: what is wrong and the exact fix.
 | W2 | Metric cards: uses `StatCard` / `StatsGrid` instead of inline label+value drawing | |
 | W3 | Time-series / signal data: uses `Sparkline` or `LineChart` instead of custom line drawing | |
 | W4 | Paginated multi-screen layout: uses `RichOutputScreen` + `WidgetLayout` instead of manual `_screen_idx` + per-screen render methods | |
-| W5 | Any new pattern that repeats across 2+ tools → extracted to a widget in `flint/shell/widgets/` | |
+| W5 | Authorization gate (tool that blocks on a legal/safety warning): uses `WarningScreen` from `flint.ui.screens.warning_screen` — never inline `draw_alert` filling the full screen with no header or key hints | |
+| W6 | Any new pattern that repeats across 2+ tools → extracted to a widget in `flint/shell/widgets/` | |
 
 ### 3F — Code hygiene
 
@@ -146,7 +147,16 @@ Work failure by failure. For each FAIL:
 3. If W4 applies (migrate to `RichOutputScreen`): this is the largest change — do it last,
    after all color/typography/layout fixes are clean.
 
-**Widget extraction (W5):**
+**Authorization gate (W5):**
+Replace inline full-screen `draw_alert` warning patterns with `WarningScreen`:
+```python
+from flint.ui.screens.warning_screen import WarningScreen
+# in __init__ and init(): self._warning = WarningScreen()
+# in on_key(): if not self._warning.acknowledged: return self._warning.on_key(key)
+# in render(): if not self._warning.acknowledged: self._warning.render(draw, img, _t); return
+```
+
+**Widget extraction (W6):**
 If a new generic widget is needed:
 1. Create `flint/shell/widgets/<name>.py` — implement the `Widget` protocol (`render(draw, img, rect)`)
 2. Export from `flint/shell/widgets/__init__.py`

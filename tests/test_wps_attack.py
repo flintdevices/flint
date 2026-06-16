@@ -63,7 +63,7 @@ def test_render_with_theme_does_not_raise(tool, ctx):
 
 def test_render_warn_state(tool, ctx):
     tool.init(ctx)
-    assert tool.current_view == "WARN"
+    assert not tool._warning.acknowledged
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
@@ -72,24 +72,26 @@ def test_render_warn_state(tool, ctx):
 
 def test_on_key_ok_advances_from_warn(tool, ctx):
     tool.init(ctx)
-    assert tool.current_view == "WARN"
+    assert not tool._warning.acknowledged
     tool.on_key(ctx, "OK")
+    assert tool._warning.acknowledged
     assert tool.current_view == "CONFIG"
     tool.deinit(ctx)
 
 
-def test_on_key_back_in_warn_does_not_raise(tool, ctx):
+def test_on_key_back_in_warn_exits_tool(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "BACK")
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK"
     tool.deinit(ctx)
 
 
-def test_on_key_back_in_config_returns_to_warn(tool, ctx):
+def test_on_key_back_in_config_exits_tool(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")       # -> CONFIG
     assert tool.current_view == "CONFIG"
-    tool.on_key(ctx, "BACK")
-    assert tool.current_view == "WARN"
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK"
     tool.deinit(ctx)
 
 
