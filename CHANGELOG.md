@@ -6,6 +6,21 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.27] - 2026-06-16
+
+### HAL
+- **Fixed:** Device compatibility improved—hardware layer now gracefully handles boards with missing peripheral configurations instead of cryptic errors
+- **Improved:** Monitor mode error messages are now clear and helpful
+
+### Interface
+- **New:** WarningScreen widget for displaying authorization prompts consistently across tools
+
+### Wi-Fi
+- **Fixed:** Wi-Fi scanning, monitoring, WPA cracking, and handshake capture tools now render correctly with improved thread safety
+- **Fixed:** Monitor mode is now properly enabled in scanning tools and continuous attacks execute reliably
+
+---
+
 ## [0.0.26] - 2026-06-15
 
 ### Evil Portal
