@@ -6,7 +6,14 @@ PYTEST := $(VENV)/bin/pytest
 RUFF := $(VENV)/bin/ruff
 MYPY := $(VENV)/bin/mypy
 
-.PHONY: setup run run-real run-cgroup test lint clean deploy deb deb-arm64 deb-armhf release changelog check-tools
+DEV_TARGET   ?= rpi3b
+DEV_HEADLESS ?= 1
+DEV_WEB      ?= 1
+SSH_PASS     ?=
+_SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
+_RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
+
+.PHONY: setup run run-real run-cgroup test lint clean deploy run-dev deb deb-arm64 deb-armhf release changelog check-tools
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
@@ -68,6 +75,17 @@ deploy:
 	rsync -avz --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
 	  . $(HOST):/usr/share/flint/
 	ssh $(HOST) "cd /usr/share/flint && pip3 install -e . && systemctl restart flint || true"
+
+run-dev:
+	@test -n "$(HOST)" || { echo "[ERROR] Usage: make run-dev HOST=pi@<ip> [SSH_PASS=xxx] [DEV_TARGET=rpi3b] [DEV_HEADLESS=1] [DEV_WEB=1]"; exit 1; }
+	$(_RSYNC) -az --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
+	  . $(HOST):/tmp/flint-dev/
+	$(_SSH) $(HOST) "cd /tmp/flint-dev && pip3 install -q --break-system-packages -e . 2>&1 | tail -3"
+	$(_SSH) -t $(HOST) "cd /tmp/flint-dev && \
+	  FLINT_TARGET=$(DEV_TARGET) \
+	  FLINT_HEADLESS=$(DEV_HEADLESS) \
+	  FLINT_WEB=$(DEV_WEB) \
+	  python3 -m flint"
 
 clean:
 	rm -rf $(VENV) __pycache__ .pytest_cache .mypy_cache
