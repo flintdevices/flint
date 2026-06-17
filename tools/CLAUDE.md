@@ -21,6 +21,19 @@ Place tools in the relevant subdirectory (`tools/wifi/`, `tools/net/`, `tools/sy
 - **`render()`:** Called every frame. Keep drawing operations efficient; no blocking calls.
 - **`on_key()`:** Returns `"BACK"` (as a string) to signal that the tool wants to exit. Return `None` or nothing otherwise.
 
+## Privileged binaries
+
+If your tool wraps a binary that needs `cap_net_raw` or `cap_net_admin` (raw sockets,
+monitor mode, packet injection, ARP probes, etc.) and that binary is not already in the
+capability map, you must:
+
+1. Add a `setcap` call for the binary to the `ExecStart` of `flint-caps.service` in
+   `packaging/postinst` (two places: the immediate block and the service unit).
+2. Add a row to the capability map table in `docs/privilege-model.md`.
+
+Do not use `sudo`, `shell=True`, or direct `subprocess` with privilege escalation. The HAL
+contract requires `hal_sys_exec(argv[])` — the binary must carry its own capability bit.
+
 ## ShellTool — wrapping CLI utilities
 
 For tools that wrap a Linux binary (nmap, ping, curl, etc.), inherit from `ShellTool` instead of implementing the full protocol manually.
