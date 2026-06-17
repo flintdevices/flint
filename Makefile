@@ -13,7 +13,7 @@ SSH_PASS     ?=
 _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 
-.PHONY: setup run run-real run-cgroup test lint clean deploy run-dev deb deb-arm64 deb-armhf release changelog check-tools ship
+.PHONY: setup run run-real run-cgroup test lint clean deploy run-dev build-helpers deb deb-arm64 deb-armhf release changelog check-tools ship
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
@@ -81,7 +81,7 @@ run-dev:
 	$(_RSYNC) -az --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
 	  . $(HOST):/tmp/flint-dev/
 	$(_SSH) $(HOST) "cd /tmp/flint-dev && pip3 install -q --break-system-packages -e . 2>&1 | tail -3"
-	$(_SSH) -t $(HOST) "cd /tmp/flint-dev && sudo -E \
+	$(_SSH) -t $(HOST) "cd /tmp/flint-dev && \
 	  FLINT_TARGET=$(DEV_TARGET) \
 	  FLINT_HEADLESS=$(DEV_HEADLESS) \
 	  FLINT_WEB=$(DEV_WEB) \
@@ -113,11 +113,27 @@ ship:
 	$(MAKE) release VERSION=$(VERSION)
 	git push origin main v$(VERSION)
 
-deb:
+HELPERS_DIR = packaging/helpers
+HELPERS_OUT = dist/helpers
+
+build-helpers:
+	mkdir -p $(HELPERS_OUT)
+	$(CC) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_OUT)/flint-iface-monitor \
+	    $(HELPERS_DIR)/flint-iface-monitor.c
+	$(CC) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_OUT)/flint-iface-managed \
+	    $(HELPERS_DIR)/flint-iface-managed.c
+
+deb: build-helpers
 	rm -rf dist/deb
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/DEBIAN
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/usr/local/bin
+	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/helpers
+	cp $(HELPERS_OUT)/flint-iface-monitor \
+	   $(HELPERS_OUT)/flint-iface-managed \
+	   dist/deb/flint_$(DEB_VERSION)_all/opt/flint/helpers/
 	cp -r flint tools pyproject.toml flint.desktop \
 	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/share/images
@@ -137,11 +153,15 @@ deb:
 	    dist/flint_$(DEB_VERSION)_all.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_all.deb"
 
-deb-arm64:
+deb-arm64: build-helpers
 	rm -rf dist/deb-arm64
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/local/bin
+	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers
+	cp $(HELPERS_OUT)/flint-iface-monitor \
+	   $(HELPERS_OUT)/flint-iface-managed \
+	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers/
 	cp -r flint tools pyproject.toml flint.desktop \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images
@@ -161,11 +181,15 @@ deb-arm64:
 	    dist/flint_$(DEB_VERSION)_arm64.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_arm64.deb"
 
-deb-armhf:
+deb-armhf: build-helpers
 	rm -rf dist/deb-armhf
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/DEBIAN
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/local/bin
+	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers
+	cp $(HELPERS_OUT)/flint-iface-monitor \
+	   $(HELPERS_OUT)/flint-iface-managed \
+	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers/
 	cp -r flint tools pyproject.toml flint.desktop \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/share/images
