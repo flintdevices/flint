@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from datetime import date, timezone
+from datetime import date
 from typing import Any
 
 from flint.core.background_service import BackgroundServiceRuntime

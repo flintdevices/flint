@@ -64,7 +64,8 @@ class ClaudegotchiTool:
         tier = rt.tier
         body_y = HEADER_H + (h - HEADER_H - HINT_H) // 2
 
-        render_pet(draw, _PET_X, body_y, tier, self._frame)
+        render_draw = draw._draw if hasattr(draw, "_draw") else draw
+        render_pet(render_draw, _PET_X, body_y, tier, self._frame)  # type: ignore[arg-type]
         self._frame = (self._frame + 1) % 32
 
         if self._screen == 0:
@@ -122,12 +123,11 @@ class ClaudegotchiTool:
     def _render_qr(self, draw, img, url: str) -> None:
         try:
             import qrcode
-            from PIL import Image as PILImage
             qr = qrcode.QRCode(box_size=2, border=1)
             qr.add_data(url)
             qr.make(fit=True)
             qr_img = qr.make_image(fill_color="white", back_color="black").convert("RGB")
-            qr_img = qr_img.resize((60, 60), PILImage.NEAREST)
+            qr_img = qr_img.resize((60, 60), 0)
             img.paste(qr_img, (_INFO_X, HEADER_H + 38))
         except Exception:
             draw.text((_INFO_X, HEADER_H + 38), "(qrcode unavailable)", font=load_font("sm"), fill=TEXT_MUTED)
