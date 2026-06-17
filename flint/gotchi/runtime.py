@@ -30,6 +30,10 @@ class GotchiRuntime(BackgroundServiceRuntime):
         self._loop: asyncio.AbstractEventLoop | None = None
         self._error: str | None = None
         self._lock = threading.Lock()
+        self._approval_pending: bool = False
+        self._approval_context: str = ""
+        self._approval_result: list[str] = []
+        self._approval_event: asyncio.Event | None = None
 
     @property
     def status(self) -> str:
@@ -55,6 +59,35 @@ class GotchiRuntime(BackgroundServiceRuntime):
     @property
     def connected(self) -> bool:
         return self._running
+
+    @property
+    def approval_pending(self) -> bool:
+        return self._approval_pending
+
+    @property
+    def approval_context(self) -> str:
+        with self._lock:
+            return self._approval_context
+
+    def on_approval_request(self, context: str) -> None:
+        with self._lock:
+            self._approval_pending = True
+            self._approval_context = context
+
+    def on_approval_done(self) -> None:
+        with self._lock:
+            self._approval_pending = False
+            self._approval_context = ""
+
+    def respond_approval(self, approved: bool) -> None:
+        with self._lock:
+            if not self._approval_pending:
+                return
+            self._approval_result.clear()
+            self._approval_result.append("APPROVE" if approved else "DENY")
+            self._approval_pending = False
+        if self._loop is not None and self._approval_event is not None:
+            self._loop.call_soon_threadsafe(self._approval_event.set)
 
     def on_tool_event(self, tool_name: str) -> None:
         with self._lock:
@@ -96,13 +129,27 @@ class GotchiRuntime(BackgroundServiceRuntime):
         self._loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self._loop)
         try:
-            self._loop.run_until_complete(
-                run_server(GOTCHI_TCP_PORT, self.on_tool_event, self.on_session_end)
-            )
+            self._loop.run_until_complete(self._run_servers())
         except Exception as exc:
             self._error = str(exc)
         finally:
             self._loop = None
+            self._approval_event = None
+            self._running = False
+
+    async def _run_servers(self) -> None:
+        from flint.gotchi.protocol import run_approval_server, GOTCHI_APPROVAL_PORT
+        self._approval_event = asyncio.Event()
+        await asyncio.gather(
+            run_server(GOTCHI_TCP_PORT, self.on_tool_event, self.on_session_end),
+            run_approval_server(
+                GOTCHI_APPROVAL_PORT,
+                self.on_approval_request,
+                self.on_approval_done,
+                self._approval_event,
+                self._approval_result,
+            ),
+        )
 
     def should_autostart(self, ctx: Any) -> bool:
         return False

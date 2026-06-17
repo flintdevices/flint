@@ -27,6 +27,10 @@ def _make_runtime():
     rt._loop = None
     rt._error = None
     rt._lock = threading.Lock()
+    rt._approval_pending = False
+    rt._approval_context = ""
+    rt._approval_result = []
+    rt._approval_event = None
     return rt
 
 
@@ -86,3 +90,35 @@ def test_tier_property():
     assert rt.tier == 0
     rt._stats = GotchiStats(lifetime_tool_calls=500)
     assert rt.tier == 2
+
+
+def test_running_is_false_after_tcp_thread_raises():
+    """Regression: _running stayed True after _run_tcp raised, blocking all retries."""
+    from unittest.mock import patch
+    from flint.gotchi.runtime import GotchiRuntime
+    rt = GotchiRuntime.__new__(GotchiRuntime)
+    rt._status_icons = None
+    rt._running = False
+    rt._stats = GotchiStats()
+    rt._session_tool_calls = 0
+    rt._status = "idle"
+    rt._last_tool = ""
+    rt._ctx = None
+    rt._thread = None
+    rt._loop = None
+    rt._error = None
+    rt._lock = threading.Lock()
+    rt._approval_pending = False
+    rt._approval_context = ""
+    rt._approval_result = []
+    rt._approval_event = None
+
+    # Patch _add_icon/_remove_icon to be no-ops
+    with patch.object(rt, "_add_icon"), patch.object(rt, "_remove_icon"):
+        # Patch run_server to raise immediately
+        with patch("flint.gotchi.runtime.run_server", side_effect=OSError("port in use")):
+            rt._running = True
+            rt._run_tcp()  # runs synchronously in this thread
+
+    assert rt._running is False, "_running must be reset to False when TCP thread crashes"
+    assert "port in use" in (rt._error or ""), "_error must record the exception"

@@ -1,5 +1,10 @@
+import os
+os.environ.setdefault("FLINT_MOCK_HAL", "1")
+
 import asyncio
-import pytest
+import threading
+
+from flint.gotchi.stats import GotchiStats
 
 _APPROVAL_PORT = 17802  # ephemeral test port
 
@@ -94,3 +99,66 @@ async def test_approval_server_sends_button_deny():
         await server_task
     except asyncio.CancelledError:
         pass
+
+
+def _make_runtime():
+    from flint.gotchi.runtime import GotchiRuntime
+    rt = GotchiRuntime.__new__(GotchiRuntime)
+    rt._status_icons = None
+    rt._running = False
+    rt._stats = GotchiStats()
+    rt._session_tool_calls = 0
+    rt._status = "idle"
+    rt._last_tool = ""
+    rt._ctx = None
+    rt._thread = None
+    rt._loop = None
+    rt._error = None
+    rt._lock = threading.Lock()
+    rt._approval_pending = False
+    rt._approval_context = ""
+    rt._approval_result = []
+    rt._approval_event = None
+    return rt
+
+
+def test_approval_pending_false_by_default():
+    rt = _make_runtime()
+    assert rt.approval_pending is False
+
+
+def test_on_approval_request_sets_pending():
+    rt = _make_runtime()
+    rt.on_approval_request("Edit: main.py")
+    assert rt.approval_pending is True
+    assert rt.approval_context == "Edit: main.py"
+
+
+def test_respond_approval_true_sets_approve():
+    rt = _make_runtime()
+    rt.on_approval_request("Bash: git push")
+    rt.respond_approval(True)
+    assert rt._approval_result == ["APPROVE"]
+    assert rt.approval_pending is False
+
+
+def test_respond_approval_false_sets_deny():
+    rt = _make_runtime()
+    rt.on_approval_request("Bash: rm -rf /")
+    rt.respond_approval(False)
+    assert rt._approval_result == ["DENY"]
+    assert rt.approval_pending is False
+
+
+def test_respond_approval_noop_when_not_pending():
+    rt = _make_runtime()
+    rt.respond_approval(True)  # no-op: not pending
+    assert rt._approval_result == []
+
+
+def test_on_approval_done_clears_state():
+    rt = _make_runtime()
+    rt.on_approval_request("Edit: foo.py")
+    rt.on_approval_done()
+    assert rt.approval_pending is False
+    assert rt.approval_context == ""
