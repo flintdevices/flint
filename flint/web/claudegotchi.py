@@ -9,11 +9,68 @@ set -e
 
 GOTCHI_IP=__IP__
 GOTCHI_PORT=7801
+GOTCHI_APPROVAL_PORT=7802
+HOOK_DIR="$HOME/.claudegotchi"
 
 command -v nc >/dev/null 2>&1 || {
   echo "Error: 'nc' not found. Install: brew install netcat / apt install netcat-openbsd" >&2
   exit 1
 }
+
+mkdir -p "$HOOK_DIR"
+
+cat > "$HOOK_DIR/permission-hook.py" <<'PYHOOKEOF'
+#!/usr/bin/env python3
+import json, os, socket, sys
+
+GOTCHI_IP = "__IP__"
+GOTCHI_PORT = __APPROVAL_PORT__
+TIMEOUT = 65
+
+
+def extract_context(data):
+    tool = data.get("tool_name", "?")
+    inp = data.get("tool_input", {})
+    if tool == "Bash":
+        return "Bash: " + inp.get("command", "")[:80]
+    if tool in ("Edit", "Write", "Read"):
+        return tool + ": " + os.path.basename(inp.get("file_path", ""))
+    if tool in ("WebSearch", "WebFetch"):
+        return "Search: " + inp.get("query", inp.get("url", ""))[:80]
+    if tool == "Agent":
+        return "Agent: " + inp.get("description", "")[:80]
+    return tool
+
+
+try:
+    data = json.loads(sys.stdin.read())
+except Exception:
+    sys.exit(0)
+
+context = extract_context(data)
+
+try:
+    with socket.create_connection((GOTCHI_IP, GOTCHI_PORT), timeout=3) as sock:
+        sock.sendall(("STATUS:APPROVE\\nMESSAGE:" + context + "\\n\\n").encode())
+        sock.settimeout(TIMEOUT)
+        buf = b""
+        while True:
+            chunk = sock.recv(64)
+            if not chunk:
+                break
+            buf += chunk
+            if b"\\n" in buf:
+                break
+        resp = buf.decode(errors="replace").strip()
+        if resp == "BUTTON:APPROVE":
+            print(json.dumps({"decision": "approve"}))
+        elif resp == "BUTTON:DENY":
+            print(json.dumps({"decision": "deny", "reason": "Denied by Claudegotchi"}))
+except Exception:
+    pass
+PYHOOKEOF
+
+chmod +x "$HOOK_DIR/permission-hook.py"
 
 python3 - <<'PYEOF'
 import json, os, pathlib
@@ -26,17 +83,21 @@ data = json.loads(settings_path.read_text()) if settings_path.exists() else {}
 hooks = data.setdefault("hooks", {})
 pre = hooks.setdefault("PreToolUse", [])
 stop = hooks.setdefault("Stop", [])
+perm = hooks.setdefault("PermissionRequest", [])
 
 TOOL_CMD = "echo TOOL:$CLAUDE_TOOL_NAME | nc __IP__ __PORT__ 2>/dev/null || true"
 STOP_CMD = "echo SESSION:END | nc __IP__ __PORT__ 2>/dev/null || true"
+PERM_CMD = "python3 ~/.claudegotchi/permission-hook.py"
 
 if not any(c.get("command") == TOOL_CMD for c in pre):
     pre.append({"command": TOOL_CMD})
 if not any(c.get("command") == STOP_CMD for c in stop):
     stop.append({"command": STOP_CMD})
+if not any(c.get("command") == PERM_CMD for c in perm):
+    perm.append({"command": PERM_CMD})
 
 settings_path.write_text(json.dumps(data, indent=2))
-print("Claudegotchi hooks installed. Restart Claude Code to activate.")
+print("Claudegotchi hooks installed (including PermissionRequest). Restart Claude Code to activate.")
 PYEOF
 """
 
@@ -70,7 +131,12 @@ def device_ip() -> str:
 
 
 def install_sh(ip: str) -> bytes:
-    content = _INSTALL_SH.replace("__IP__", ip).replace("__PORT__", "7801")
+    content = (
+        _INSTALL_SH
+        .replace("__IP__", ip)
+        .replace("__PORT__", "7801")
+        .replace("__APPROVAL_PORT__", "7802")
+    )
     return content.encode()
 
 

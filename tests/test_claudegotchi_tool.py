@@ -219,3 +219,11 @@ def test_back_key_outside_approval_exits(ctx):
     result = tool.on_key(ctx, "BACK")
     assert result == "BACK"
     tool.deinit(ctx)
+
+
+def test_install_sh_contains_permission_hook():
+    from flint.web.claudegotchi import install_sh
+    content = install_sh("10.0.0.1").decode()
+    assert "permission-hook.py" in content, "install.sh must write the permission hook script"
+    assert "PermissionRequest" in content, "install.sh must register a PermissionRequest hook"
+    assert "7802" in content, "permission hook must connect to approval port 7802"
