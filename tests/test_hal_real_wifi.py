@@ -207,7 +207,7 @@ def test_monitor_mode_airmon_returns_fallback_when_output_unparseable():
     assert result == "wlan0mon"
 
 
-def test_monitor_mode_falls_back_to_iw_when_airmon_missing():
+def test_monitor_mode_falls_back_to_wrapper_when_airmon_missing():
     calls = []
 
     def exec_fn(argv: list[str]) -> tuple[int, str]:
@@ -220,8 +220,7 @@ def test_monitor_mode_falls_back_to_iw_when_airmon_missing():
     result = hal.monitor_mode("wlan0")
 
     cmds = [" ".join(c) for c in calls]
-    assert any("iw dev wlan0 set type monitor" in c for c in cmds)
-    assert any("ip link set wlan0 up" in c for c in cmds)
+    assert any("flint-iface-monitor wlan0" in c for c in cmds)
     assert result == "wlan0"
 
 
@@ -241,7 +240,7 @@ def test_disable_monitor_mode_uses_airmon_ng_when_available():
     assert any("airmon-ng stop wlan0mon" in c for c in cmds)
 
 
-def test_disable_monitor_mode_falls_back_to_iw():
+def test_disable_monitor_mode_falls_back_to_wrapper():
     calls = []
 
     def exec_fn(argv: list[str]) -> tuple[int, str]:
@@ -254,8 +253,33 @@ def test_disable_monitor_mode_falls_back_to_iw():
     hal.disable_monitor_mode("wlan0mon")
 
     cmds = [" ".join(c) for c in calls]
-    assert any("iw dev wlan0mon set type managed" in c for c in cmds)
-    assert any("ip link set wlan0mon up" in c for c in cmds)
+    assert any("flint-iface-managed wlan0mon" in c for c in cmds)
+
+
+def test_monitor_mode_wrapper_failure_raises_unavailable():
+    def exec_fn(argv: list[str]) -> tuple[int, str]:
+        if argv[:2] == ["which", "airmon-ng"]:
+            return (1, "")
+        if "/usr/lib/flint/helpers/flint-iface-monitor" in argv[0]:
+            return (1, "ip link set wlan0 down failed\n")
+        return (0, "")
+
+    hal = RealWifiHAL(exec_fn=exec_fn)
+    with pytest.raises(FlintHWUnavailableError, match="flint-iface-monitor failed"):
+        hal.monitor_mode("wlan0")
+
+
+def test_disable_monitor_mode_wrapper_failure_raises_unavailable():
+    def exec_fn(argv: list[str]) -> tuple[int, str]:
+        if argv[:2] == ["which", "airmon-ng"]:
+            return (1, "")
+        if "/usr/lib/flint/helpers/flint-iface-managed" in argv[0]:
+            return (1, "iw dev wlan0mon set type managed failed\n")
+        return (0, "")
+
+    hal = RealWifiHAL(exec_fn=exec_fn)
+    with pytest.raises(FlintHWUnavailableError, match="flint-iface-managed failed"):
+        hal.disable_monitor_mode("wlan0mon")
 
 
 # ---------------------------------------------------------------------------
