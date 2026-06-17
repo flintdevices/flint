@@ -1,8 +1,15 @@
-# ADR 0005 — Apply cap_net_raw to the Python venv interpreter
+# ADR-0005
 
-**Date:** 2026-06-17
-**Status:** Accepted
-**Category:** Security
+Title: Apply cap_net_raw to the Python venv interpreter
+Status: Accepted
+Category: Security
+Tags: [security, capabilities, scapy, setcap, packaging]
+Keywords: cap_net_raw, setcap, venv, scapy, postinst, flint-caps.service, raw socket
+Summary: Apply cap_net_raw=eip to /opt/flint/.venv/bin/python3 via setcap in the .deb postinst. A flint-caps.service systemd oneshot reapplies the capability on every boot, surviving pip reinstalls that would otherwise strip it.
+Related: ADR-0006
+Date: 2026-06-17
+
+---
 
 ## Context
 
@@ -17,17 +24,17 @@ Apply `cap_net_raw=eip` to `/opt/flint/.venv/bin/python3` via `setcap` in the `.
 `postinst`. A `flint-caps.service` systemd oneshot reapplies the bit on every boot,
 surviving any pip reinstall or venv recreation that would otherwise strip it.
 
-## Alternatives rejected
+## Alternatives
 
-**Subprocess C helpers for each scapy operation:** Wrapping every scapy call (sniff,
-sendp) in a dedicated setuid C binary would require a custom pcap-reading IPC protocol
-and would break scapy's streaming sniff API. High complexity, low benefit.
+1. **Subprocess C helpers for each scapy operation:** Wrapping every scapy call (sniff,
+   sendp) in a dedicated setuid C binary would require a custom pcap-reading IPC protocol
+   and would break scapy's streaming sniff API. High complexity, low benefit.
 
-**Require sudo:** Acceptable for development but not for APPLaunch or any deployment
-where the flint user is unprivileged. Rejected as the end-state.
+2. **Require sudo:** Acceptable for development but not for APPLaunch or any deployment
+   where the flint user is unprivileged. Rejected as the end-state.
 
-**setcap on the system python3:** Would affect all Python scripts on the system, not
-only flint. Rejected — the venv interpreter is scoped to `/opt/flint/.venv/`.
+3. **setcap on the system python3:** Would affect all Python scripts on the system, not
+   only flint. Rejected — the venv interpreter is scoped to `/opt/flint/.venv/`.
 
 ## Risk accepted
 

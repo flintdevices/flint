@@ -12,4 +12,4 @@
 | ADR  | Category | Title | Summary |
 |------|----------|-------|---------|
 | [0005](security/0005-setcap-python-venv.md) | Security | Apply cap_net_raw to the Python venv interpreter | setcap on /opt/flint/.venv/bin/python3 enables scapy raw socket operations without root. flint-caps.service reapplies on every boot. |
-| [0006](security/0006-setuid-iface-wrappers.md) | Security | setuid C wrappers for ip link interface mode changes | Two minimal setuid binaries handle ip link set type monitor/managed. Wrappers validate the interface name and exec fixed argv — no shell. Safer than setcap on the generic ip binary. |
+| [0006](security/0006-setuid-iface-wrappers.md) | Security | setuid C wrappers for privileged network operations (monitor mode and AP lifecycle) | Six setuid binaries in /usr/lib/flint/helpers/ cover monitor/managed mode switching and AP lifecycle (ip addr, iptables, sysctl). Each performs one fixed atomic sequence with validated args via execv(). |
