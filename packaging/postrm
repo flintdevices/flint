@@ -9,5 +9,8 @@ rm -f /usr/share/APPLaunch/share/images/flint.png
 if command -v systemctl >/dev/null 2>&1; then
   systemctl disable --now flint-console.service || true   # ExecStop rebinds fbcon
   rm -f /etc/systemd/system/flint-console.service
+  systemctl disable --now flint-caps.service 2>/dev/null || true
+  rm -f /etc/systemd/system/flint-caps.service
   systemctl daemon-reload || true
 fi
+rm -rf /usr/lib/flint/helpers

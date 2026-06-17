@@ -12,4 +12,4 @@ Recommends: aircrack-ng, arp-scan, avahi-daemon, curl,
  dnsmasq, dnsutils, ettercap-text-only, fping, hcxdumptool,
  hcxtools, hostapd, iputils-ping, iw, masscan, mdk4,
  mtr-tiny, nbtscan, netcat-openbsd, nmap, socat, traceroute,
- wget, whois
+  wget, whois, libcap2-bin
