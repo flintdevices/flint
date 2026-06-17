@@ -9,39 +9,39 @@ CARDPUTER_PROFILE = BoardProfile(
         display_width=DISPLAY_WIDTH,
         display_height=DISPLAY_HEIGHT,
     ),
-    ir_pins=IrPins(tx_gpio=12, rx_gpio=13),
+    ir_pins=IrPins(tx_gpio=12, rx_gpio=13),  # dtoverlay=pwm-ir-tx,gpio_pin=12 / dtoverlay=gpio-ir,gpio_pin=13
     gps_pins=GpsPins(
+        # ATGM336H UART: GPS TX→GPIO15 (host UART RX), GPS RX←GPIO13 (host UART TX)
+        # Confirmed from Cap-LoRa-1262 module silkscreen.
         uart_port="/dev/ttyS1",
         uart_baud=115200,
     ),
-    # Cap-Bus → EXT 2.54-14P → CM0 GPIO mapping.
-    # Cap modules share SPI0 on the EXT connector (one HAT at a time).
-    # SPI0 bus: CLK=G11(EXT 7L), MOSI=G10(EXT 9L), MISO=G9(EXT 11L).
+    # Cap-Bus SPI: SCK=GPIO40, MOSI=GPIO14, MISO=GPIO39
+    # (confirmed from Cap-LoRa-1262 and Cap-CC1101 module silkscreens)
+    # The Linux spi_bus/spi_dev values require the Cap module DTS overlay to confirm.
+    # All control GPIOs (NSS/CS, RST, IRQ, BUSY/SW) are confirmed from silkscreen.
     rf_pins=RfPins(
-        spi_bus=0,
+        spi_bus=0,   # TBD — Cap-Bus SPI is GPIO40/G14/G39, not SPI0; overlay pending
         spi_dev=0,
-        cs_pin=14,   # G14 (EXT 14R) — CC1101_CS
-        sw0_pin=23,  # G23 (EXT 3L)  — CC1101_RF_SW0 (0/1/11 = 315/433/868 MHz)
-        g0_pin=26,   # G26 (EXT 1L)  — CC1101_GDO0
+        cs_pin=5,    # G5  — CC1101_CS (NSS)
+        sw0_pin=3,   # G3  — CC1101_RF_SW0 (band select, 0/1 = 315/433 MHz)
+        g0_pin=4,    # G4  — CC1101_GDO0 (interrupt / carrier sense)
     ),
     nfc_pins=NfcPins(
-        spi_bus=0,
+        spi_bus=0,   # TBD — shares Cap-Bus SPI; overlay pending
         spi_dev=1,
-        cs_pin=3,    # G3 (EXT 10R)  — NFC_CS (ST25R3916)
-        irq_pin=2,   # G2 (EXT 8R)   — NFC_IRQ
-        # POWER_EN on Cap-CC1101 is at EXT 7L = G11 (SPI0_CLK).
-        # Must be driven high before SPI transactions; tie high via GPIO before SPI init.
+        cs_pin=8,    # G8  — ST25R3916 CS
+        irq_pin=9,   # G9  — ST25R3916 IRQ
     ),
     lora_pins=LoraPins(
-        spi_bus=0,
+        spi_bus=0,   # TBD — Cap-Bus SPI is GPIO40/G14/G39; overlay pending
         spi_dev=0,
-        nss_pin=14,  # G14 (EXT 14R) — LoRa_NSS
-        rst_pin=11,  # G11 (EXT 7L)  — LoRa_RST (same pin as SPI0_CLK; safe only when SPI idle)
-        irq_pin=2,   # G2  (EXT 8R)  — LoRa_IRQ / DIO1
-        busy_pin=3,  # G3  (EXT 10R) — LoRa_BUSY
-        # PI4IOE antenna switch on Cap-LoRa: SCL=G22 (EXT 5L).
-        # SDA has no GPIO on CardputerZero EXT (EXT PIN 4L = GND).
-        # PI4IOE cannot be driven via HAL — antenna switch is non-functional on CardputerZero.
+        nss_pin=5,   # G5  — SX1262 NSS
+        rst_pin=3,   # G3  — SX1262 RST
+        irq_pin=4,   # G4  — SX1262 DIO1 / IRQ
+        busy_pin=6,  # G6  — SX1262 BUSY
+        # PI4IOE antenna switch: I2C addr=0x43, SDA=GPIO8, SCL=GPIO9
+        # I2C bus number TBD from Cap overlay DTS.
         i2c_bus=None,
     ),
 )

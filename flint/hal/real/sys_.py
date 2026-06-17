@@ -180,6 +180,14 @@ class RealSysHAL:
         _prev_net = current
         return rates
 
+    def backlight(self, level: int) -> None:
+        level = max(0, min(100, level))
+        try:
+            with open("/sys/class/backlight/backlight/brightness", "w") as fh:
+                fh.write(str(level))
+        except OSError:
+            pass
+
     def iface_ips(self) -> list[tuple[str, str]]:
         results: list[tuple[str, str]] = []
         try:

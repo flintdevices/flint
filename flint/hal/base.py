@@ -303,6 +303,16 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
+    def sys_backlight(self, level: int) -> None:
+        """Set display backlight brightness.
+
+        level: 0 (off) – 100 (full). Values outside this range are clamped.
+        Writes to /sys/class/backlight/backlight/brightness via the
+        m5stack,pwm-backlight kernel driver. Silences OSError on unsupported targets.
+        """
+        ...
+
+    @abstractmethod
     def capabilities(self) -> "DeviceCapabilities": ...
 
     # RF / SubGHz

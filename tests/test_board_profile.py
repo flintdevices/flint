@@ -55,40 +55,34 @@ def test_emulator_caps_has_keyboard():
 
 
 def test_cardputer_rf_pins_are_cardputer_values():
-    # Cap-CC1101 via EXT 2.54-14P: Cap-Bus → CM0 GPIO
+    # Cap-CC1101 via Cap-Bus connector (confirmed from module silkscreen)
     profile = select_board("cardputer")
     pins = profile.rf_pins
     assert isinstance(pins, RfPins)
-    assert pins.cs_pin == 14   # G14 (EXT 14R) — CC1101_CS
-    assert pins.sw0_pin == 23  # G23 (EXT 3L)  — CC1101_RF_SW0
-    assert pins.g0_pin == 26   # G26 (EXT 1L)  — CC1101_GDO0
-    assert pins.spi_bus == 0
-    assert pins.spi_dev == 0
+    assert pins.cs_pin == 5    # G5 — CC1101_CS (NSS)
+    assert pins.sw0_pin == 3   # G3 — CC1101_RF_SW0
+    assert pins.g0_pin == 4    # G4 — CC1101_GDO0
 
 
 def test_cardputer_nfc_pins_are_cardputer_values():
-    # Cap-CC1101 NFC (ST25R3916) via EXT 2.54-14P
+    # Cap-CC1101 NFC (ST25R3916) via Cap-Bus connector (confirmed from module silkscreen)
     profile = select_board("cardputer")
     pins = profile.nfc_pins
     assert isinstance(pins, NfcPins)
-    assert pins.cs_pin == 3    # G3 (EXT 10R) — NFC_CS
-    assert pins.irq_pin == 2   # G2 (EXT 8R)  — NFC_IRQ
-    assert pins.spi_bus == 0
-    assert pins.spi_dev == 1
+    assert pins.cs_pin == 8    # G8 — NFC_CS (ST25R3916)
+    assert pins.irq_pin == 9   # G9 — NFC_IRQ
 
 
 def test_cardputer_lora_pins_are_cardputer_values():
-    # Cap-LoRa-1262 (SX1262) via EXT 2.54-14P
+    # Cap-LoRa-1262 (SX1262) via Cap-Bus connector (confirmed from module silkscreen)
     profile = select_board("cardputer")
     pins = profile.lora_pins
     assert isinstance(pins, LoraPins)
-    assert pins.nss_pin == 14  # G14 (EXT 14R) — LoRa_NSS
-    assert pins.rst_pin == 11  # G11 (EXT 7L)  — LoRa_RST
-    assert pins.irq_pin == 2   # G2  (EXT 8R)  — LoRa_IRQ / DIO1
-    assert pins.busy_pin == 3  # G3  (EXT 10R) — LoRa_BUSY
-    assert pins.spi_bus == 0
-    assert pins.spi_dev == 0
-    assert pins.i2c_bus is None  # PI4IOE SDA has no GPIO on CardputerZero EXT
+    assert pins.nss_pin == 5   # G5  — SX1262 NSS
+    assert pins.rst_pin == 3   # G3  — SX1262 RST
+    assert pins.irq_pin == 4   # G4  — SX1262 DIO1/IRQ
+    assert pins.busy_pin == 6  # G6  — SX1262 BUSY
+    assert pins.i2c_bus is None  # PI4IOE bus TBD — Cap overlay DTS not yet confirmed
 
 
 def test_rpi3b_rf_pins_is_placeholder():

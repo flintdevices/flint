@@ -162,6 +162,9 @@ class MockSysHAL:
             "wlan0": (2048, 256),
         }
 
+    def backlight(self, level: int) -> None:
+        pass
+
     def iface_ips(self) -> list[tuple[str, str]]:
         return [
             ("eth0", "192.168.1.10"),

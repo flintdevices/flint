@@ -80,6 +80,7 @@ class CompositeHAL(FlintHAL):
     def sys_load_avg(self):                                                return self._sys.load_avg()
     def sys_net_rates(self):                                               return self._sys.net_rates()
     def sys_iface_ips(self):                                               return self._sys.iface_ips()
+    def sys_backlight(self, level):                                        return self._sys.backlight(level)
 
     # Capabilities — injected by assembly, no inline if-sprawl
     def capabilities(self) -> "DeviceCapabilities":                        return self._caps

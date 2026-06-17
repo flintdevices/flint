@@ -409,17 +409,26 @@ Camera I²C0 (SDA0/SCL0) is a **separate bus** on CM0 — used exclusively by IM
 
 ## SPI Bus Summary
 
-SPI0 signals: `G8_SPI0_CS0`, `G7_SPI0_CS1`, `G9_SPI0_MISO`, `G10_SPI0_MOSI`, `G11_SPI0_CLK`.
+### SPI0 (internal — display and MicroSD)
+
+Signals: `G8_SPI0_CS0`, `G7_SPI0_CS1`, `G9_SPI0_MISO`, `G10_SPI0_MOSI`, `G11_SPI0_CLK`.
 
 | Device | CS | Notes |
 |--------|----|-------|
 | ST7789 display | G8 (CS0) | DC on G25; RST via PY32/PYG5 |
 | MicroSD | G7 (CS1) | CLK/MOSI/MISO shared with display |
-| CC1101 (Cap) | G14 (EXT 14R) | Via EXT connector; one Cap at a time |
-| NFC ST25R3916 (Cap) | G3 (EXT 10R) | Via EXT connector |
-| LoRa SX1262 (Cap) | G14 (EXT 14R) | Via EXT connector; same position as CC1101 |
 
-> Cap expansion modules (Cap-CC1101 and Cap-LoRa-1262) connect via the EXT 2.54-14P connector and share SPI0. Only one Cap can be installed at a time.
+### Cap-Bus SPI (Cap expansion modules)
+
+Signals confirmed from module silkscreen: SCK=**GPIO40**, MOSI=**GPIO14**, MISO=**GPIO39**.
+
+| Device | CS | Notes |
+|--------|----|-------|
+| CC1101 RF | GPIO5 | Cap-CC1101 module; spi_bus TBD (Cap overlay DTS pending) |
+| NFC ST25R3916 | GPIO8 | Co-located on Cap-CC1101 module |
+| LoRa SX1262 | GPIO5 | Cap-LoRa-1262 module; same CS position as CC1101 |
+
+> Cap-Bus SPI (GPIO40/GPIO14/GPIO39) is a separate bus from SPI0 (GPIO11/GPIO10/GPIO9). The Linux `spi_bus` and `spi_dev` numbers require the Cap module DTS overlay — not yet available.
 
 ---
 
@@ -477,56 +486,45 @@ SPI0 signals: `G8_SPI0_CS0`, `G7_SPI0_CS1`, `G9_SPI0_MISO`, `G10_SPI0_MOSI`, `G1
 
 ## Cap Expansion Modules
 
-The CardputerZero EXT 2.54-14P connector is physically compatible with M5Stack Cap modules (Cap-CC1101 and Cap-LoRa-1262). Only one Cap can be installed at a time.
+M5Stack Cap modules (Cap-CC1101 and Cap-LoRa-1262) attach to the CardputerZero via the Cap-Bus connector. Only one Cap can be installed at a time.
 
-### EXT 2.54-14P ↔ Cap-Bus pin mapping
+> **Source:** GPIO assignments confirmed from physical module silkscreen markings (Cap-LoRa-1262 and Cap-CC1101 module photos). The Cap-Bus SPI uses **GPIO40 (SCK), GPIO14 (MOSI), GPIO39 (MISO)** — a different SPI bus from SPI0 (G11/G10/G9). The Linux `spi_bus`/`spi_dev` device numbers for this bus require the Cap module DTS overlay to confirm; the overlay is not yet in the flint repo.
 
-The Cap-Bus connector uses the same 14-pin layout. Pin positions map 1:1 between EXT and Cap-Bus.
+### Cap-Bus shared SPI signals
 
-| EXT PIN | CM0 GPIO | Cap-Bus signal (CC1101) | Cap-Bus signal (LoRa) |
-|---------|----------|-------------------------|-----------------------|
-| 1L | G26 | CC1101_G0 (GDO0) | GPS_TX |
-| 3L | G23 | CC1101_RF_SW0 | GPS_RX |
-| 5L | G22 | — | SCL (PI4IOE) |
-| 6R | 5VOUT | 5VOUT | 5VOUT |
-| 4R | GND | GND | **SDA (PI4IOE) — NO GPIO** |
-| 7L | G11 (SPI0_CLK) | POWER_EN / SPI_SCLK | LoRa_RST / SPI_SCLK |
-| 8R | G2 (I²C1_SDA) | NFC_IRQ | LoRa_IRQ |
-| 9L | G10 (SPI0_MOSI) | SPI_MOSI | LoRa_MOSI |
-| 10R | G3 (I²C1_SCL) | NFC_CS | LoRa_BUSY |
-| 11L | G9 (SPI0_MISO) | SPI_MISO | LoRa_MISO |
-| 13L | G7 (SPI0_CS1) | SPI_MISO (MicroSD) | — |
-| 14R | G14 (UART_TXD) | CC1101_CS | LoRa_NSS |
+| Signal | CM0 GPIO | Notes |
+|--------|----------|-------|
+| SCK | GPIO40 | Cap-Bus SPI clock — NOT SPI0 (G11) |
+| MOSI | GPIO14 | Cap-Bus SPI MOSI |
+| MISO | GPIO39 | Cap-Bus SPI MISO |
 
 ### Cap-CC1101 GPIO summary
 
 | Signal | CM0 GPIO | Notes |
 |--------|----------|-------|
-| CC1101_CS | G14 | SPI CS |
-| SPI_CLK | G11 | SPI0 shared |
-| SPI_MOSI | G10 | SPI0 shared |
-| SPI_MISO | G9 | SPI0 shared |
-| CC1101_RF_SW0 | G23 | Band select: SW0=0,SW1=1→315 MHz; SW0=1,SW1=0→433 MHz; SW0=1,SW1=1→868/915 MHz |
-| CC1101_GDO0 | G26 | Interrupt / data signal |
-| NFC_CS | G3 | ST25R3916 CS |
-| NFC_IRQ | G2 | ST25R3916 interrupt |
-| POWER_EN | G11 | Drives Cap 3.3V rail; must be HIGH before SPI; shared with SPI0_CLK |
+| CC1101_CS (NSS) | GPIO5 | SPI chip select |
+| CC1101_GDO0 | GPIO4 | Interrupt / carrier sense output |
+| CC1101_RF_SW0 | GPIO3 | Band select (0→315 MHz, 1→433 MHz, 1+SW1→868/915 MHz) |
+| CC1101_RF_SW1 / GDO2 | GPIO6 | Second band switch / CCA output |
+| NFC_CS (ST25R3916) | GPIO8 | NFC chip select (on same Cap-CC1101 module) |
+| NFC_IRQ (ST25R3916) | GPIO9 | NFC interrupt |
+| SCK / MOSI / MISO | GPIO40 / GPIO14 / GPIO39 | Shared Cap-Bus SPI |
 
 ### Cap-LoRa-1262 GPIO summary
 
 | Signal | CM0 GPIO | Notes |
 |--------|----------|-------|
-| LoRa_NSS | G14 | SPI CS |
-| SPI_CLK | G11 | SPI0 shared |
-| SPI_MOSI | G10 | SPI0 shared |
-| SPI_MISO | G9 | SPI0 shared |
-| LoRa_RST | G11 | Shared with SPI0_CLK — safe only when SPI bus is idle |
-| LoRa_IRQ (DIO1) | G2 | Interrupt |
-| LoRa_BUSY | G3 | Busy signal |
-| GPS_TX | G26 | ATGM336H UART TX → CM0 RX |
-| GPS_RX | G23 | ATGM336H UART RX → CM0 TX |
+| SX1262 NSS | GPIO5 | SPI chip select |
+| SX1262 RST | GPIO3 | Hardware reset |
+| SX1262 DIO1 / IRQ | GPIO4 | Interrupt |
+| SX1262 BUSY | GPIO6 | Busy flag |
+| SCK / MOSI / MISO | GPIO40 / GPIO14 / GPIO39 | Shared Cap-Bus SPI |
+| GPS TX (ATGM336H → CM0) | GPIO15 | CM0 UART RX; GPS sends NMEA sentences here |
+| GPS RX (CM0 → ATGM336H) | GPIO13 | CM0 UART TX; for GPS configuration commands |
+| PI4IOE SDA (I²C) | GPIO8 | I²C for PI4IOE5V6408 antenna switch; addr=0x43 |
+| PI4IOE SCL (I²C) | GPIO9 | I²C bus TBD from Cap overlay DTS |
 
-> **Known gap — PI4IOE antenna switch:** The Cap-LoRa-1262 includes a PI4IOE5V6408 I²C GPIO expander to control the LoRa RF antenna switch. Its SCL connects to G22 (EXT 5L), but SDA falls on EXT PIN 4L = GND on the CardputerZero — there is no GPIO available for SDA. The PI4IOE cannot be driven via the HAL. The antenna switch is non-functional unless the Cap firmware pre-configures it, or M5Stack releases a revised Cap pinout.
+> **PI4IOE antenna switch:** I²C address `0x43` confirmed from module silkscreen. I²C bus number for GPIO8/GPIO9 is TBD — requires Cap DTS overlay or hardware probe (`i2cdetect`). HAL field `i2c_bus=None` until confirmed.
 
 ---
 
@@ -535,7 +533,7 @@ The Cap-Bus connector uses the same 14-pin layout. Pin positions map 1:1 between
 | Peripheral | Component | HAL Status | Blocking issue |
 |------------|-----------|------------|----------------|
 | Display ST7789 | U — SPI0 | ✅ Implemented | DRM layer TBD |
-| Backlight | PYG10 via PY32 | ⚠️ Pending | PY32 PWM write not implemented |
+| Backlight | `/sys/class/backlight/backlight/brightness` | ✅ Implemented | `sys_backlight(0–100)` via `m5stack,pwm-backlight` kernel driver sysfs; driver handles PY32/m5ioe1 PWM |
 | Display RST | PYG5 via PY32 | ⚠️ Pending | Same PY32 dependency |
 | Keyboard TCA8418 | U14 — I²C | ✅ Implemented | — |
 | Keyboard LEDs | PYG8/PYG9 via PY32 | ⚠️ Pending | PY32 GPIO write |
@@ -555,6 +553,6 @@ The Cap-Bus connector uses the same 14-pin layout. Pin positions map 1:1 between
 | HAT port | FSW7227 + PYG1 | ⚠️ Pending | PY32 switch not implemented |
 | IR TX | G12 (PWM, func=4) | ⚠️ Pending | `pwm-ir-tx` overlay; GPIO12 alt4 = PWM0 |
 | IR RX | G13 (gpio-ir, pull=up) | ⚠️ Pending | `gpio-ir` overlay; GPIO13 |
-| NFC ST25R3916 | SPI0/G3,G2 (Cap-CC1101) | ✅ Partial | Pins corrected; POWER_EN shares G11 |
-| LoRa SX1262 | SPI0/G14,G2,G3 (Cap-LoRa) | ⚠️ Partial | PI4IOE antenna switch non-functional (SDA=GND on EXT) |
-| RF CC1101 | SPI0/G14,G23,G26 (Cap-CC1101) | ✅ Partial | Pins corrected |
+| NFC ST25R3916 | Cap-Bus/GPIO8(CS),GPIO9(IRQ) | ✅ Partial | Pins confirmed from module silkscreen; spi_bus TBD (Cap DTS overlay pending) |
+| LoRa SX1262 | Cap-Bus/GPIO5(NSS),GPIO3(RST),GPIO4(IRQ),GPIO6(BUSY) | ✅ Partial | Pins confirmed; PI4IOE i2c_bus TBD; spi_bus TBD |
+| RF CC1101 | Cap-Bus/GPIO5(CS),GPIO3(SW0),GPIO4(GDO0) | ✅ Partial | Pins confirmed from module silkscreen; spi_bus TBD |
