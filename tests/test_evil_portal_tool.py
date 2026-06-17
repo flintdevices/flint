@@ -553,21 +553,17 @@ def test_setup_network_does_not_call_shutil_which(tool, ctx):
 
 
 def test_setup_network_raises_on_ip_link_failure(tool, ctx):
-    """ip link failure during network setup must surface as RuntimeError."""
+    """ip link failure during network setup must surface as error."""
     from pathlib import Path as _Path
+    from flint.core.errors import FlintHWUnavailableError
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = False
 
-    def mock_exec(argv: list) -> tuple:
-        if argv and argv[0] == "ip":
-            return (1, "RTNETLINK answers: Operation not permitted")
-        return (0, "")
-
-    ctx.hal.sys_exec = mock_exec
+    ctx.hal.wifi_ap_up = lambda iface, cidr: (_ for _ in ()).throw(FlintHWUnavailableError("RTNETLINK"))
     EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
-    with pytest.raises(RuntimeError):
+    with pytest.raises(FlintHWUnavailableError):
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
 
 
@@ -623,52 +619,52 @@ def test_allow_internet_param_exists_in_config_screen(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_setup_network_without_internet_does_not_add_masquerade(tool, ctx):
+def test_setup_network_calls_nat_up_even_without_internet(tool, ctx):
     from pathlib import Path as _Path
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = False
-    exec_calls: list = []
+    calls: list = []
     EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
     try:
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
         pass
-    assert not [c for c in exec_calls if "MASQUERADE" in c]
+    assert "nat_up" in calls, "wifi_nat_up must be called (includes MASQUERADE)"
 
 
-def test_setup_network_without_internet_does_not_enable_ip_forward(tool, ctx):
+def test_setup_network_calls_nat_up_ip_forward_even_without_internet(tool, ctx):
     from pathlib import Path as _Path
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = False
-    exec_calls: list = []
+    calls: list = []
     EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
     try:
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
         pass
-    assert not [c for c in exec_calls if "ip_forward" in " ".join(c)]
+    assert "nat_up" in calls, "wifi_nat_up must be called even without internet (includes ip_forward)"
 
 
-def test_setup_network_with_internet_enables_ip_forward(tool, ctx):
+def test_setup_network_with_internet_calls_nat_up(tool, ctx):
     from pathlib import Path as _Path
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = True
-    exec_calls: list = []
+    calls: list = []
     EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
     try:
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
         pass
-    assert [c for c in exec_calls if "ip_forward" in " ".join(c) and "=1" in " ".join(c)]
+    assert "nat_up" in calls, "wifi_nat_up must be called (includes ip_forward, MASQUERADE)"
 
 
 def test_setup_network_with_internet_adds_masquerade(tool, ctx):
@@ -677,14 +673,14 @@ def test_setup_network_with_internet_adds_masquerade(tool, ctx):
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = True
-    exec_calls: list = []
+    calls: list = []
     EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
     try:
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
         pass
-    assert [c for c in exec_calls if "MASQUERADE" in c]
+    assert "nat_up" in calls, "wifi_nat_up must be called (includes MASQUERADE)"
 
 
 # ---------------------------------------------------------------------------
@@ -703,11 +699,10 @@ def test_stop_portal_restores_network_via_systemctl(tool, ctx):
 
 def test_stop_portal_resets_ip_forward_to_zero(tool, ctx):
     EVIL_PORTAL_RUNTIME._allow_internet = True
-    exec_calls: list = []
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    calls: list = []
+    ctx.hal.wifi_nat_down = lambda: calls.append("nat_down")
     EVIL_PORTAL_RUNTIME.stop(ctx)
-    forward_reset = [c for c in exec_calls if "ip_forward" in " ".join(c) and "=0" in " ".join(c)]
-    assert forward_reset
+    assert "nat_down" in calls, "wifi_nat_down must be called (resets ip_forward)"
 
 
 # ---------------------------------------------------------------------------

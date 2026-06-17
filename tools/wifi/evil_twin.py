@@ -422,9 +422,7 @@ class EvilTwinTool(NavigationMixin):
         with open(_DNSMASQ_CONF, "w") as fh:
             fh.write(dnsmasq_conf)
 
-        hal.sys_exec(["ip", "link", "set", self._ap_iface, "up"])
-        hal.sys_exec(["ip", "addr", "flush", "dev", self._ap_iface])
-        hal.sys_exec(["ip", "addr", "add", f"{_GATEWAY_IP}/24", "dev", self._ap_iface])
+        hal.wifi_ap_up(self._ap_iface, f"{_GATEWAY_IP}/24")
 
         # Kill stale instances
         hal.sys_exec(["pkill", "-f", "hostapd"])
@@ -445,19 +443,7 @@ class EvilTwinTool(NavigationMixin):
         if code != 0:
             raise RuntimeError(f"dnsmasq: {out[:80]}")
 
-        # iptables redirect
-        hal.sys_exec(["iptables", "-t", "nat", "-F"])
-        hal.sys_exec([
-            "iptables", "-t", "nat", "-A", "PREROUTING",
-            "-i", self._ap_iface, "-p", "tcp", "--dport", "80",
-            "-j", "DNAT", "--to-destination", f"{_GATEWAY_IP}:{_PORTAL_PORT}",
-        ])
-        hal.sys_exec([
-            "iptables", "-t", "nat", "-A", "PREROUTING",
-            "-i", self._ap_iface, "-p", "udp", "--dport", "53",
-            "-j", "DNAT", "--to-destination", f"{_GATEWAY_IP}:53",
-        ])
-        hal.sys_exec(["iptables", "-t", "nat", "-A", "POSTROUTING", "-j", "MASQUERADE"])
+        hal.wifi_nat_up(self._ap_iface)
 
         with self._lock:
             self._status_msg = f"AP '{ssid}' live"
@@ -518,7 +504,7 @@ class EvilTwinTool(NavigationMixin):
         hal = self._ctx.hal
         hal.sys_exec(["pkill", "-f", "hostapd"])
         hal.sys_exec(["pkill", "-f", "dnsmasq"])
-        hal.sys_exec(["iptables", "-t", "nat", "-F"])
+        hal.wifi_nat_down()
 
         if self._deauth_iface:
             try:
@@ -527,7 +513,7 @@ class EvilTwinTool(NavigationMixin):
                 pass
 
         if self._ap_iface:
-            hal.sys_exec(["ip", "addr", "flush", "dev", self._ap_iface])
+            hal.wifi_ap_down(self._ap_iface)
 
         for path in (_HOSTAPD_CONF, _DNSMASQ_CONF):
             try:

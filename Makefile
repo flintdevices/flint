@@ -12,6 +12,7 @@ DEV_WEB      ?= 1
 SSH_PASS     ?=
 _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
+_SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
 .PHONY: setup run run-real run-cgroup test lint clean deploy run-dev build-helpers deb deb-arm64 deb-armhf release changelog check-tools ship
 
@@ -81,6 +82,30 @@ run-dev:
 	$(_RSYNC) -az --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
 	  . $(HOST):/tmp/flint-dev/
 	$(_SSH) $(HOST) "cd /tmp/flint-dev && pip3 install -q --break-system-packages -e . 2>&1 | tail -3"
+	$(_SSH) $(HOST) "cd /tmp/flint-dev/packaging/helpers && \
+	  cc -Wall -Wextra -O2 -o /tmp/flint-iface-monitor flint-iface-monitor.c && \
+	  cc -Wall -Wextra -O2 -o /tmp/flint-iface-managed flint-iface-managed.c && \
+	  cc -Wall -Wextra -O2 -o /tmp/flint-ap-up flint-ap-up.c && \
+	  cc -Wall -Wextra -O2 -o /tmp/flint-ap-down flint-ap-down.c && \
+	  cc -Wall -Wextra -O2 -o /tmp/flint-nat-up flint-nat-up.c && \
+	  cc -Wall -Wextra -O2 -o /tmp/flint-nat-down flint-nat-down.c"
+	$(_SSH) $(HOST) "$(_SUDO) install -o root -g root -m 4755 \
+	  /tmp/flint-iface-monitor /tmp/flint-iface-managed \
+	  /tmp/flint-ap-up /tmp/flint-ap-down \
+	  /tmp/flint-nat-up /tmp/flint-nat-down \
+	  /usr/lib/flint/helpers/ 2>/dev/null || \
+	  ($(_SUDO) mkdir -p /usr/lib/flint/helpers && $(_SUDO) install -o root -g root -m 4755 \
+	  /tmp/flint-iface-monitor /tmp/flint-iface-managed \
+	  /tmp/flint-ap-up /tmp/flint-ap-down \
+	  /tmp/flint-nat-up /tmp/flint-nat-down /usr/lib/flint/helpers/)"
+	$(_SSH) $(HOST) "if command -v setcap >/dev/null || [ -x /sbin/setcap ]; then \
+	  $(_SUDO) /sbin/setcap cap_net_raw=eip \$$(which python3) || echo '[WARN] setcap python3 failed'; \
+	  for b in /usr/sbin/airmon-ng /usr/sbin/arp-scan /usr/sbin/iw /usr/bin/nmap; do \
+	    [ -f \"\$$b\" ] && $(_SUDO) /sbin/setcap cap_net_raw,cap_net_admin=eip \"\$$b\" || true; \
+	  done; \
+	else \
+	  echo '[WARN] setcap not available — raw socket tools will need sudo'; \
+	fi"
 	$(_SSH) -t $(HOST) "cd /tmp/flint-dev && \
 	  FLINT_TARGET=$(DEV_TARGET) \
 	  FLINT_HEADLESS=$(DEV_HEADLESS) \
@@ -124,6 +149,18 @@ build-helpers:
 	$(CC) -Wall -Wextra -O2 -static \
 	    -o $(HELPERS_OUT)/flint-iface-managed \
 	    $(HELPERS_DIR)/flint-iface-managed.c
+	$(CC) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_OUT)/flint-ap-up \
+	    $(HELPERS_DIR)/flint-ap-up.c
+	$(CC) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_OUT)/flint-ap-down \
+	    $(HELPERS_DIR)/flint-ap-down.c
+	$(CC) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_OUT)/flint-nat-up \
+	    $(HELPERS_DIR)/flint-nat-up.c
+	$(CC) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_OUT)/flint-nat-down \
+	    $(HELPERS_DIR)/flint-nat-down.c
 
 deb: build-helpers
 	rm -rf dist/deb
@@ -133,6 +170,10 @@ deb: build-helpers
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/helpers
 	cp $(HELPERS_OUT)/flint-iface-monitor \
 	   $(HELPERS_OUT)/flint-iface-managed \
+	   $(HELPERS_OUT)/flint-ap-up \
+	   $(HELPERS_OUT)/flint-ap-down \
+	   $(HELPERS_OUT)/flint-nat-up \
+	   $(HELPERS_OUT)/flint-nat-down \
 	   dist/deb/flint_$(DEB_VERSION)_all/opt/flint/helpers/
 	cp -r flint tools pyproject.toml flint.desktop \
 	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/
@@ -161,6 +202,10 @@ deb-arm64: build-helpers
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers
 	cp $(HELPERS_OUT)/flint-iface-monitor \
 	   $(HELPERS_OUT)/flint-iface-managed \
+	   $(HELPERS_OUT)/flint-ap-up \
+	   $(HELPERS_OUT)/flint-ap-down \
+	   $(HELPERS_OUT)/flint-nat-up \
+	   $(HELPERS_OUT)/flint-nat-down \
 	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers/
 	cp -r flint tools pyproject.toml flint.desktop \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/
@@ -189,6 +234,10 @@ deb-armhf: build-helpers
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers
 	cp $(HELPERS_OUT)/flint-iface-monitor \
 	   $(HELPERS_OUT)/flint-iface-managed \
+	   $(HELPERS_OUT)/flint-ap-up \
+	   $(HELPERS_OUT)/flint-ap-down \
+	   $(HELPERS_OUT)/flint-nat-up \
+	   $(HELPERS_OUT)/flint-nat-down \
 	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers/
 	cp -r flint tools pyproject.toml flint.desktop \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/

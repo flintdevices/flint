@@ -44,6 +44,42 @@ class FlintHAL(ABC):
     def wifi_disable_monitor_mode(self, interface: str) -> None: ...
 
     @abstractmethod
+    def wifi_ap_up(self, interface: str, gateway_cidr: str) -> None:
+        """Bring up AP interface with the given gateway CIDR.
+
+        Calls flint-ap-up setuid wrapper: ip link set up + ip addr flush + ip addr add.
+        Raises FlintHWUnavailableError on failure.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_ap_down(self, interface: str) -> None:
+        """Tear down AP interface IP configuration.
+
+        Calls flint-ap-down setuid wrapper: ip addr flush.
+        Raises FlintHWUnavailableError on failure.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_nat_up(self, interface: str) -> None:
+        """Enable NAT rules for the AP interface.
+
+        Calls flint-nat-up setuid wrapper: iptables PREROUTING (80, 53) +
+        MASQUERADE + sysctl ip_forward=1.
+        Raises FlintHWUnavailableError on failure.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_nat_down(self) -> None:
+        """Flush NAT rules and disable ip_forward.
+
+        Calls flint-nat-down setuid wrapper: iptables -t nat -F + sysctl ip_forward=0.
+        """
+        ...
+
+    @abstractmethod
     def wifi_sniff_probes(
         self,
         interface: str,

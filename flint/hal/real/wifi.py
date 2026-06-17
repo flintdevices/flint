@@ -124,6 +124,30 @@ class RealWifiHAL:
                     f"flint-iface-managed failed: {out.strip()}"
                 )
 
+    def ap_up(self, interface: str, gateway_cidr: str) -> None:
+        code, out = self._exec(
+            ["/usr/lib/flint/helpers/flint-ap-up", interface, gateway_cidr]
+        )
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-ap-up failed: {out.strip()}")
+
+    def ap_down(self, interface: str) -> None:
+        code, out = self._exec(
+            ["/usr/lib/flint/helpers/flint-ap-down", interface]
+        )
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-ap-down failed: {out.strip()}")
+
+    def nat_up(self, interface: str) -> None:
+        code, out = self._exec(
+            ["/usr/lib/flint/helpers/flint-nat-up", interface]
+        )
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-nat-up failed: {out.strip()}")
+
+    def nat_down(self) -> None:
+        self._exec(["/usr/lib/flint/helpers/flint-nat-down"])
+
     def sniff_probes(
         self,
         interface: str,

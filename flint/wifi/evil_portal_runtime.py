@@ -134,10 +134,8 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
         hal = ctx.hal
         self._kill_by_pidfile("/tmp/flint_portal/hostapd.pid", ctx)
         self._kill_by_pidfile("/tmp/flint_portal/dnsmasq.pid", ctx)
-        hal.sys_exec(["iptables", "-t", "nat", "-F"])
-        hal.sys_exec(["ip", "addr", "flush", "dev", self._iface])
-        if self._allow_internet:
-            hal.sys_exec(["sysctl", "-w", "net.ipv4.ip_forward=0"])
+        hal.wifi_nat_down()
+        hal.wifi_ap_down(self._iface)
         for service in ("NetworkManager", "networking", "dhcpcd"):
             code, _ = hal.sys_exec(["systemctl", "restart", service])
             if code == 0:
@@ -185,7 +183,7 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
             self._running = False
             self._remove_icon()
             if ctx is not None:
-                ctx.hal.sys_exec(["iptables", "-t", "nat", "-F"])
+                ctx.hal.wifi_nat_down()
 
     def _checked_exec(self, argv: list[str], ctx: Any) -> str:
         code, out = ctx.hal.sys_exec(argv)
@@ -214,9 +212,7 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
         )
         self._write_config("/tmp/flint_portal/dnsmasq.conf", dnsmasq_conf)
 
-        self._checked_exec(["ip", "link", "set", self._iface, "up"], ctx)
-        self._checked_exec(["ip", "addr", "flush", "dev", self._iface], ctx)
-        self._checked_exec(["ip", "addr", "add", "192.168.4.1/24", "dev", self._iface], ctx)
+        ctx.hal.wifi_ap_up(self._iface, "192.168.4.1/24")
 
         code, out = hal.sys_exec([
             "hostapd", "-B", "-P", "/tmp/flint_portal/hostapd.pid",
@@ -232,22 +228,7 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
         if code != 0:
             raise RuntimeError(f"dnsmasq failed: {out[:80]}")
 
-        self._checked_exec(["iptables", "-t", "nat", "-F"], ctx)
-        self._checked_exec([
-            "iptables", "-t", "nat", "-A", "PREROUTING",
-            "-i", self._iface, "-p", "tcp", "--dport", "80",
-            "-j", "DNAT", "--to-destination", "192.168.4.1:80",
-        ], ctx)
-        self._checked_exec([
-            "iptables", "-t", "nat", "-A", "PREROUTING",
-            "-i", self._iface, "-p", "udp", "--dport", "53",
-            "-j", "DNAT", "--to-destination", "192.168.4.1:53",
-        ], ctx)
-        if self._allow_internet:
-            self._checked_exec(["sysctl", "-w", "net.ipv4.ip_forward=1"], ctx)
-            self._checked_exec(
-                ["iptables", "-t", "nat", "-A", "POSTROUTING", "-j", "MASQUERADE"], ctx
-            )
+        ctx.hal.wifi_nat_up(self._iface)
 
     def _write_config(self, path: str, content: str) -> None:
         with open(path, "w") as fh:

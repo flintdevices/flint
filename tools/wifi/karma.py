@@ -490,9 +490,7 @@ class KarmaTool(NavigationMixin):
         with open(_DNSMASQ_CONF, "w") as fh:
             fh.write(dnsmasq_conf)
 
-        hal.sys_exec(["ip", "link", "set", self._iface, "up"])
-        hal.sys_exec(["ip", "addr", "flush", "dev", self._iface])
-        hal.sys_exec(["ip", "addr", "add", f"{_GATEWAY_IP}/24", "dev", self._iface])
+        hal.wifi_ap_up(self._iface, f"{_GATEWAY_IP}/24")
 
         code, out = hal.sys_exec(["hostapd", "-B", _HOSTAPD_CONF])
         if code != 0:
@@ -505,18 +503,7 @@ class KarmaTool(NavigationMixin):
         if code != 0:
             raise RuntimeError(f"dnsmasq failed: {out[:80]}")
 
-        hal.sys_exec(["iptables", "-t", "nat", "-F"])
-        hal.sys_exec([
-            "iptables", "-t", "nat", "-A", "PREROUTING",
-            "-i", self._iface, "-p", "tcp", "--dport", "80",
-            "-j", "DNAT", "--to-destination", f"{_GATEWAY_IP}:80",
-        ])
-        hal.sys_exec([
-            "iptables", "-t", "nat", "-A", "PREROUTING",
-            "-i", self._iface, "-p", "udp", "--dport", "53",
-            "-j", "DNAT", "--to-destination", f"{_GATEWAY_IP}:53",
-        ])
-        hal.sys_exec(["iptables", "-t", "nat", "-A", "POSTROUTING", "-j", "MASQUERADE"])
+        hal.wifi_nat_up(self._iface)
 
         self._ap_running = True
 
@@ -554,8 +541,8 @@ class KarmaTool(NavigationMixin):
         hal = self._ctx.hal
         hal.sys_exec(["pkill", "-f", "hostapd"])
         hal.sys_exec(["pkill", "-f", "dnsmasq"])
-        hal.sys_exec(["iptables", "-t", "nat", "-F"])
-        hal.sys_exec(["ip", "addr", "flush", "dev", self._iface])
+        hal.wifi_nat_down()
+        hal.wifi_ap_down(self._iface)
 
         try:
             import os

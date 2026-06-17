@@ -58,13 +58,16 @@ TOTAL=$(( ${#PKGS[@]} + 1 ))  # +1 for flint itself
 # to avoid compiling heavy native extensions from source via pip.
 python3 -m venv --system-site-packages --without-pip "$VENV"
 
+# Resolve the venv's site-packages dir for --target installs.
+VENV_SITE="$("$VENV/bin/python3" -c 'import site; print(site.getsitepackages()[0])')"
+
 # Install pip-only deps one by one for progress feedback.
 # Heavy native deps (pillow, pygame, numpy) come from system packages above.
 STEP=0
 for pkg in "${PKGS[@]}"; do
   STEP=$(( STEP + 1 ))
   _progress_begin "$STEP" "$TOTAL" "$pkg"
-  python3 -m pip install --quiet --prefix="$VENV" --no-build-isolation "$pkg" \
+  python3 -m pip install --quiet --target="$VENV_SITE" "$pkg" \
     >> "$INSTALL_LOG" 2>&1 || _die "Failed to install $pkg"
   _progress_ok
 done
@@ -72,7 +75,7 @@ done
 # Install flint itself last.
 STEP=$(( STEP + 1 ))
 _progress_begin "$STEP" "$TOTAL" "flint"
-python3 -m pip install --quiet --prefix="$VENV" --no-build-isolation "$INSTALL_DIR" \
+python3 -m pip install --quiet --target="$VENV_SITE" "$INSTALL_DIR" \
   >> "$INSTALL_LOG" 2>&1 || _die "Failed to install flint"
 _progress_ok
 
@@ -140,14 +143,32 @@ install -o root -g root -m 4755 \
   "$INSTALL_DIR/helpers/flint-iface-monitor" \
   "$INSTALL_DIR/helpers/flint-iface-managed" \
   /usr/lib/flint/helpers/
+install -o root -g root -m 4755 \
+  "$INSTALL_DIR/helpers/flint-ap-up" \
+  "$INSTALL_DIR/helpers/flint-ap-down" \
+  "$INSTALL_DIR/helpers/flint-nat-up" \
+  "$INSTALL_DIR/helpers/flint-nat-down" \
+  /usr/lib/flint/helpers/
 
 # Apply capability bits to binaries used by flint tools
 if command -v setcap >/dev/null 2>&1; then
   PY="$INSTALL_DIR/.venv/bin/python3"
-  [ -f "$PY" ] && setcap cap_net_raw=eip "$PY" || true
+  if [ -f "$PY" ]; then
+    setcap cap_net_raw=eip "$PY" \
+      || { echo "WARN: setcap $PY failed" >> "$INSTALL_LOG"; true; }
+  fi
   for bin in /usr/sbin/airmon-ng /usr/sbin/arp-scan \
              /usr/sbin/iw /usr/bin/nmap; do
-    [ -f "$bin" ] && setcap cap_net_raw,cap_net_admin=eip "$bin" || true
+    if [ -f "$bin" ]; then
+      setcap cap_net_raw,cap_net_admin=eip "$bin" \
+        || { echo "WARN: setcap $bin failed" >> "$INSTALL_LOG"; true; }
+    fi
+  done
+  for bin in /usr/sbin/hostapd /usr/sbin/dnsmasq; do
+    if [ -f "$bin" ]; then
+      setcap cap_net_bind_service,cap_net_admin=eip "$bin" \
+        || { echo "WARN: setcap $bin failed" >> "$INSTALL_LOG"; true; }
+    fi
   done
 fi
 
@@ -167,9 +188,12 @@ RemainAfterExit=yes
 ExecStart=/bin/sh -c '\
   command -v setcap >/dev/null || exit 0; \
   PY=/opt/flint/.venv/bin/python3; \
-  [ -f "$PY" ] && setcap cap_net_raw=eip "$PY"; \
+  [ -f "$PY" ] && { setcap cap_net_raw=eip "$PY" || echo "WARN: setcap $PY failed" >&2; }; \
   for b in /usr/sbin/airmon-ng /usr/sbin/arp-scan /usr/sbin/iw /usr/bin/nmap; do \
-    [ -f "$b" ] && setcap cap_net_raw,cap_net_admin=eip "$b"; \
+    [ -f "$b" ] && { setcap cap_net_raw,cap_net_admin=eip "$b" || echo "WARN: setcap $b failed" >&2; }; \
+  done; \
+  for b in /usr/sbin/hostapd /usr/sbin/dnsmasq; do \
+    [ -f "$b" ] && { setcap cap_net_bind_service,cap_net_admin=eip "$b" || echo "WARN: setcap $b failed" >&2; }; \
   done'
 
 [Install]

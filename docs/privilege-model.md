@@ -48,6 +48,12 @@ not the flint process itself.
 | `/opt/flint/.venv/bin/python3` | `cap_net_raw=eip` | scapy raw socket sniffing (probe/beacon/PMKID/deauth) |
 | `/usr/lib/flint/helpers/flint-iface-monitor` | setuid root | `ip link set type monitor` — see wrapper contract |
 | `/usr/lib/flint/helpers/flint-iface-managed` | setuid root | `ip link set type managed` — see wrapper contract |
+| `/usr/lib/flint/helpers/flint-ap-up` | setuid root | `ip link set`, `ip addr add` require CAP_NET_ADMIN |
+| `/usr/lib/flint/helpers/flint-ap-down` | setuid root | `ip addr flush` requires CAP_NET_ADMIN |
+| `/usr/lib/flint/helpers/flint-nat-up` | setuid root | `iptables`, `sysctl` require CAP_NET_ADMIN + root |
+| `/usr/lib/flint/helpers/flint-nat-down` | setuid root | `iptables`, `sysctl` require CAP_NET_ADMIN + root |
+| `hostapd` | `cap_net_bind_service,cap_net_admin=eip` | AP daemon needs raw socket bind and netlink |
+| `dnsmasq` | `cap_net_bind_service,cap_net_admin=eip` | DHCP/DNS daemon needs privileged port bind |
 
 ## Wrapper contract
 

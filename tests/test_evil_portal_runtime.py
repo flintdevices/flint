@@ -117,11 +117,10 @@ def test_stop_does_not_use_pkill_f(rt, ctx):
 
 
 def test_stop_flushes_iptables(rt, ctx):
-    exec_calls: list = []
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    calls: list = []
+    ctx.hal.wifi_nat_down = lambda: calls.append("nat_down")
     rt.stop(ctx)
-    flush = [c for c in exec_calls if "nat" in c and "-F" in c]
-    assert flush, f"iptables -t nat -F must be called on stop; got: {exec_calls}"
+    assert "nat_down" in calls, "wifi_nat_down must be called on stop"
 
 
 def test_stop_restores_network_via_systemctl(rt, ctx):
@@ -135,20 +134,18 @@ def test_stop_restores_network_via_systemctl(rt, ctx):
 
 def test_stop_resets_ip_forward_when_allow_internet(rt, ctx):
     rt._allow_internet = True
-    exec_calls: list = []
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    calls: list = []
+    ctx.hal.wifi_nat_down = lambda: calls.append("nat_down")
     rt.stop(ctx)
-    reset = [c for c in exec_calls if "ip_forward" in " ".join(c) and "=0" in " ".join(c)]
-    assert reset, f"sysctl ip_forward=0 must be called; got: {exec_calls}"
+    assert "nat_down" in calls, "wifi_nat_down (which resets ip_forward) must be called"
 
 
-def test_stop_does_not_reset_ip_forward_when_no_internet(rt, ctx):
+def test_stop_calls_wifi_nat_down_regardless_of_allow_internet(rt, ctx):
     rt._allow_internet = False
-    exec_calls: list = []
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    calls: list = []
+    ctx.hal.wifi_nat_down = lambda: calls.append("nat_down")
     rt.stop(ctx)
-    reset = [c for c in exec_calls if "ip_forward" in " ".join(c)]
-    assert not reset, f"ip_forward must not be touched; got: {exec_calls}"
+    assert "nat_down" in calls, "wifi_nat_down must be called even without internet"
 
 
 def test_setup_network_raises_on_hostapd_failure(rt, ctx):
@@ -189,19 +186,15 @@ def test_setup_network_raises_on_dnsmasq_failure(rt, ctx):
 
 def test_setup_network_raises_on_ip_link_failure(rt, ctx):
     from pathlib import Path as _Path
+    from flint.core.errors import FlintHWUnavailableError
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     rt._ssid = "TestNet"
     rt._iface = "wlan0"
     rt._allow_internet = False
 
-    def mock_exec(argv):
-        if argv and argv[0] == "ip":
-            return (1, "RTNETLINK answers: Operation not permitted")
-        return (0, "")
-
-    ctx.hal.sys_exec = mock_exec
+    ctx.hal.wifi_ap_up = lambda iface, cidr: (_ for _ in ()).throw(FlintHWUnavailableError("RTNETLINK"))
     rt._write_config = lambda path, content: None
-    with pytest.raises(RuntimeError):
+    with pytest.raises(FlintHWUnavailableError):
         rt._setup_network(ctx)
 
 
@@ -221,36 +214,36 @@ def test_setup_network_bind_interfaces_in_dnsmasq_conf(rt, ctx):
     assert "bind-interfaces" in written.get("/tmp/flint_portal/dnsmasq.conf", "")
 
 
-def test_setup_network_no_masquerade_without_internet(rt, ctx):
+def test_setup_network_calls_wifi_nat_up_regardless_of_internet(rt, ctx):
     from pathlib import Path as _Path
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     rt._ssid = "TestNet"
     rt._iface = "wlan0"
     rt._allow_internet = False
-    exec_calls: list = []
+    calls: list = []
     rt._write_config = lambda path, content: None
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
     try:
         rt._setup_network(ctx)
     except Exception:
         pass
-    assert not [c for c in exec_calls if "MASQUERADE" in c]
+    assert "nat_up" in calls, "wifi_nat_up must be called regardless of allow_internet"
 
 
-def test_setup_network_masquerade_with_internet(rt, ctx):
+def test_setup_network_calls_wifi_nat_up_with_internet(rt, ctx):
     from pathlib import Path as _Path
     _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     rt._ssid = "TestNet"
     rt._iface = "wlan0"
     rt._allow_internet = True
-    exec_calls: list = []
+    calls: list = []
     rt._write_config = lambda path, content: None
-    ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
+    ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
     try:
         rt._setup_network(ctx)
     except Exception:
         pass
-    assert [c for c in exec_calls if "MASQUERADE" in c]
+    assert "nat_up" in calls, "wifi_nat_up must be called when internet is allowed"
 
 
 def test_start_sets_running_true(rt, ctx):

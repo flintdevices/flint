@@ -63,6 +63,18 @@ class MockWifiHAL:
     def disable_monitor_mode(self, interface: str) -> None:
         pass
 
+    def ap_up(self, interface: str, gateway_cidr: str) -> None:
+        pass
+
+    def ap_down(self, interface: str) -> None:
+        pass
+
+    def nat_up(self, interface: str) -> None:
+        pass
+
+    def nat_down(self) -> None:
+        pass
+
     def sniff_probes(
         self,
         interface: str,
