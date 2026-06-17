@@ -62,7 +62,8 @@ class GotchiRuntime(BackgroundServiceRuntime):
 
     @property
     def approval_pending(self) -> bool:
-        return self._approval_pending
+        with self._lock:
+            return self._approval_pending
 
     @property
     def approval_context(self) -> str:
@@ -86,8 +87,10 @@ class GotchiRuntime(BackgroundServiceRuntime):
             self._approval_result.clear()
             self._approval_result.append("APPROVE" if approved else "DENY")
             self._approval_pending = False
-        if self._loop is not None and self._approval_event is not None:
-            self._loop.call_soon_threadsafe(self._approval_event.set)
+            loop = self._loop
+            event = self._approval_event
+        if loop is not None and event is not None:
+            loop.call_soon_threadsafe(event.set)
 
     def on_tool_event(self, tool_name: str) -> None:
         with self._lock:
