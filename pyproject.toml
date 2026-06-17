@@ -16,6 +16,7 @@ dependencies = [
     "quickjs",
     "numpy",
     "cryptography",
+    "qrcode[pil]",
 ]
 
 [project.optional-dependencies]
