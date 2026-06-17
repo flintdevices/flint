@@ -99,18 +99,13 @@ class RealWifiHAL:
             m = re.search(r'\bon\s+(?:\[\w+\])?(\w+mon\b)', out, re.IGNORECASE)
             return m.group(1) if m else interface + "mon"
         else:
-            code, out = self._exec(["ip", "link", "set", interface, "down"])
+            code, out = self._exec(
+                ["/usr/lib/flint/helpers/flint-iface-monitor", interface]
+            )
             if code != 0:
                 raise FlintHWUnavailableError(
-                    f"ip link set down failed — user needs 'netdev' group or root: {out.strip()}"
+                    f"flint-iface-monitor failed: {out.strip()}"
                 )
-            code, out = self._exec(["iw", "dev", interface, "set", "type", "monitor"])
-            if code != 0:
-                raise FlintHWUnavailableError(
-                    f"iw set monitor failed — user needs 'netdev' group or root: {out.strip()}"
-                )
-            self._exec(["ip", "link", "set", interface, "up"])
-            # iw path does not rename the interface
             return interface
 
     def disable_monitor_mode(self, interface: str) -> None:
@@ -121,17 +116,13 @@ class RealWifiHAL:
                     f"airmon-ng stop failed (Operation not permitted?): {out.strip()}"
                 )
         else:
-            code, out = self._exec(["ip", "link", "set", interface, "down"])
+            code, out = self._exec(
+                ["/usr/lib/flint/helpers/flint-iface-managed", interface]
+            )
             if code != 0:
                 raise FlintHWUnavailableError(
-                    f"ip link set down failed — user needs 'netdev' group or root: {out.strip()}"
+                    f"flint-iface-managed failed: {out.strip()}"
                 )
-            code, out = self._exec(["iw", "dev", interface, "set", "type", "managed"])
-            if code != 0:
-                raise FlintHWUnavailableError(
-                    f"iw set managed failed — user needs 'netdev' group or root: {out.strip()}"
-                )
-            self._exec(["ip", "link", "set", interface, "up"])
 
     def sniff_probes(
         self,
