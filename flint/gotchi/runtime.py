@@ -176,6 +176,8 @@ class GotchiRuntime(BackgroundServiceRuntime):
                     self._stats = load_stats(self._ctx.hal, self._ctx)
             self._status = "connected"
             self._loop.run_until_complete(self._run_servers())
+        except asyncio.CancelledError:
+            pass  # normal shutdown path triggered by stop() → _cancel_and_stop()
         except Exception as exc:
             with self._lock:
                 self._error = str(exc)  # (#3)

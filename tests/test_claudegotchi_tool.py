@@ -237,3 +237,66 @@ def test_install_sh_contains_permission_hook():
     assert "permission-hook.py" in content, "install.sh must write the permission hook script"
     assert "PermissionRequest" in content, "install.sh must register a PermissionRequest hook"
     assert "7802" in content, "permission hook must connect to approval port 7802"
+
+
+def test_resolve_state_approval_takes_priority(ctx):
+    from flint.gotchi.runtime import CLAUDEGOTCHI_RUNTIME
+    tool = _tool()
+    tool.init(ctx)
+    CLAUDEGOTCHI_RUNTIME._approval_pending = True
+    state = tool._resolve_state(CLAUDEGOTCHI_RUNTIME)
+    CLAUDEGOTCHI_RUNTIME._approval_pending = False
+    tool.deinit(ctx)
+    assert state == "approval"
+
+
+def test_resolve_state_working_on_new_tool(ctx):
+    from flint.gotchi.runtime import CLAUDEGOTCHI_RUNTIME
+    tool = _tool()
+    tool.init(ctx)
+    tool._last_tool_seen = "old_tool"
+    tool._last_tool_time = time.monotonic()
+    CLAUDEGOTCHI_RUNTIME._last_tool = "new_tool"
+    CLAUDEGOTCHI_RUNTIME._running = True
+    state = tool._resolve_state(CLAUDEGOTCHI_RUNTIME)
+    CLAUDEGOTCHI_RUNTIME._last_tool = ""
+    CLAUDEGOTCHI_RUNTIME._running = False
+    tool.deinit(ctx)
+    assert state == "working"
+
+
+def test_resolve_state_thinking_after_3s(ctx):
+    from flint.gotchi.runtime import CLAUDEGOTCHI_RUNTIME
+    tool = _tool()
+    tool.init(ctx)
+    tool._last_tool_seen = "some_tool"
+    tool._last_tool_time = time.monotonic() - 4.0
+    CLAUDEGOTCHI_RUNTIME._last_tool = "some_tool"
+    CLAUDEGOTCHI_RUNTIME._running = True
+    state = tool._resolve_state(CLAUDEGOTCHI_RUNTIME)
+    CLAUDEGOTCHI_RUNTIME._last_tool = ""
+    CLAUDEGOTCHI_RUNTIME._running = False
+    tool.deinit(ctx)
+    assert state == "thinking"
+
+
+def test_resolve_state_happy_on_tier_up(ctx):
+    from flint.gotchi.runtime import CLAUDEGOTCHI_RUNTIME
+    from unittest.mock import PropertyMock, patch
+    tool = _tool()
+    tool.init(ctx)
+    tool._prev_tier = 0
+    with patch.object(type(CLAUDEGOTCHI_RUNTIME), "tier", new_callable=PropertyMock, return_value=1):
+        state = tool._resolve_state(CLAUDEGOTCHI_RUNTIME)
+    tool.deinit(ctx)
+    assert state == "happy"
+
+
+def test_resolve_state_idle_default(ctx):
+    from flint.gotchi.runtime import CLAUDEGOTCHI_RUNTIME
+    tool = _tool()
+    tool.init(ctx)
+    tool._last_tool_time = time.monotonic() - 4.0
+    state = tool._resolve_state(CLAUDEGOTCHI_RUNTIME)
+    tool.deinit(ctx)
+    assert state == "idle"
