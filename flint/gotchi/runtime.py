@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 from datetime import date
 from typing import Any
 
@@ -34,6 +35,7 @@ class GotchiRuntime(BackgroundServiceRuntime):
         self._approval_context: str = ""
         self._approval_result: list[str] = []
         self._approval_event: asyncio.Event | None = None
+        self._approval_started_at: float = 0.0
 
     @property
     def status(self) -> str:
@@ -74,13 +76,26 @@ class GotchiRuntime(BackgroundServiceRuntime):
         with self._lock:
             self._approval_pending = True
             self._approval_context = context
+            self._approval_started_at = time.monotonic()
         self._switch_icon(_ICON_ALERT)
+
+    _APPROVAL_TIMEOUT = 10.0
+
+    def tick_approval_timeout(self) -> None:
+        with self._lock:
+            if not self._approval_pending:
+                return
+            if time.monotonic() - self._approval_started_at >= self._APPROVAL_TIMEOUT:
+                self._approval_pending = False
+                self._approval_context = ""
+        if not self._approval_pending:
+            self._restore_normal_icon()
 
     def on_approval_done(self) -> None:
         with self._lock:
             self._approval_pending = False
             self._approval_context = ""
-        self._switch_icon(_ICON)
+        self._restore_normal_icon()
 
     def respond_approval(self, approved: bool) -> None:
         with self._lock:
@@ -92,8 +107,22 @@ class GotchiRuntime(BackgroundServiceRuntime):
             loop = self._loop
             event = self._approval_event
         if loop is not None and event is not None:
-            loop.call_soon_threadsafe(event.set)
-        self._switch_icon(_ICON)
+            try:
+                loop.call_soon_threadsafe(event.set)
+            except RuntimeError:
+                pass
+        self._restore_normal_icon()
+
+    def _restore_normal_icon(self) -> None:
+        """Remove both gotchi glyphs then add the normal one back."""
+        if self._status_icons is None:
+            return
+        for glyph in (_ICON, _ICON_ALERT):
+            try:
+                self._status_icons.remove(glyph)
+            except ValueError:
+                pass
+        self._status_icons.append(_ICON)
 
     def on_tool_event(self, tool_name: str) -> None:
         with self._lock:
@@ -183,8 +212,9 @@ class GotchiRuntime(BackgroundServiceRuntime):
                 self._error = str(exc)  # (#3)
             self._status = "error"  # (#7)
         finally:
-            self._loop = None
-            self._approval_event = None
+            with self._lock:
+                self._loop = None
+                self._approval_event = None
             self._running = False
 
     async def _run_servers(self) -> None:

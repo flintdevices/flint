@@ -49,7 +49,7 @@ resolve_host() {
 }
 
 HOST=$(resolve_host)
-PAYLOAD="STATUS:$STATUS\\n"
+PAYLOAD="$STATUS\\n"
 if [ -n "$MESSAGE" ]; then
   PAYLOAD="${PAYLOAD}MESSAGE:$MESSAGE\\n"
 fi
@@ -139,7 +139,7 @@ host = resolve_host()
 
 try:
     with socket.create_connection((host, GOTCHI_PORT), timeout=3) as sock:
-        sock.sendall(("STATUS:APPROVE\\nMESSAGE:" + context + "\\n\\n").encode())
+        sock.sendall(("STATUS:APPROVE\nMESSAGE:" + context + "\n\n").encode())
         sock.settimeout(TIMEOUT)
         buf = b""
         while True:
@@ -147,19 +147,94 @@ try:
             if not chunk:
                 break
             buf += chunk
-            if b"\\n" in buf:
+            if b"\n" in buf:
                 break
         resp = buf.decode(errors="replace").strip()
         if resp == "BUTTON:APPROVE":
-            print(json.dumps({"decision": "approve"}))
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}))
         elif resp == "BUTTON:DENY":
-            print(json.dumps({"decision": "deny", "reason": "Denied by Claudegotchi"}))
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "deny"}}}))
 except Exception:
     pass
 PYHOOKEOF
 
 sed -i "s|__IP__|$GOTCHI_FALLBACK_IP|g; s|__HOSTNAME__|$GOTCHI_HOSTNAME|g; s|__APPROVAL_PORT__|$GOTCHI_APPROVAL_PORT|g" "$HOOK_DIR/permission-hook.py"
 chmod +x "$HOOK_DIR/permission-hook.py"
+
+# Clear stale IP cache so re-installs (e.g. after IP change) take effect immediately
+rm -f "/tmp/claudegotchi-ip-$USER"
+
+# --- opencode-plugin.js -------------------------------------------------
+# OpenCode native plugin. Reuses send-status.sh and permission-hook.py
+# via Bun's $ shell API (provided by OpenCode runtime, no Node required).
+cat > "$HOOK_DIR/opencode-plugin.js" <<'OPENCODEEOF'
+import { spawn, execFile } from "child_process";
+
+const HOME = process.env.HOME;
+const fire = (cmd, args = []) => {
+  try {
+    const p = spawn(cmd, args, { stdio: "ignore", detached: true });
+    p.unref();
+  } catch (_) {}
+};
+
+export const ClaudegotchiPlugin = async ({ $ }) => {
+  return {
+    "tool.execute.before": async (input) => {
+      fire(`${HOME}/.claudegotchi/send-status.sh`, [`TOOL:${input.tool}`]);
+    },
+    "session.deleted": async () => {
+      fire(`${HOME}/.claudegotchi/send-status.sh`, ["SESSION:END"]);
+    },
+    "permission.ask": async (input, output) => {
+      await new Promise((resolve) => {
+        const py = spawn("python3", [`${HOME}/.claudegotchi/permission-hook.py`], {
+          stdio: ["pipe", "pipe", "ignore"],
+        });
+        py.stdin.write(JSON.stringify(input));
+        py.stdin.end();
+        let out = "";
+        py.stdout.on("data", (d) => { out += d; });
+        py.on("close", () => {
+          try {
+            const parsed = JSON.parse(out.trim());
+            const behavior = parsed?.hookSpecificOutput?.decision?.behavior;
+            if (behavior === "allow") output.status = "allow";
+            else if (behavior === "deny") output.status = "deny";
+          } catch (_) {}
+          resolve(undefined);
+        });
+        py.on("error", () => resolve(undefined));
+      });
+    }
+  }
+}
+OPENCODEEOF
+
+sed -i "s|__IP__|$GOTCHI_FALLBACK_IP|g; s|__HOSTNAME__|$GOTCHI_HOSTNAME|g; s|__PORT__|$GOTCHI_PORT|g; s|__APPROVAL_PORT__|$GOTCHI_APPROVAL_PORT|g" "$HOOK_DIR/opencode-plugin.js"
+
+# --- OpenCode config ----------------------------------------------------
+OPENCODE_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+mkdir -p "$OPENCODE_CONFIG_DIR/plugins"
+
+ln -sf "$HOOK_DIR/opencode-plugin.js" "$OPENCODE_CONFIG_DIR/plugins/claudegotchi.js"
+
+# Generate hooks.json for opencode-claude-hooks community plugin compatibility
+cat > "$OPENCODE_CONFIG_DIR/hooks.json" <<'HOOKSEOF'
+{
+  "hooks": {
+    "PreToolUse": [
+      { "hooks": [{ "type": "command", "command": "~/.claudegotchi/send-status.sh TOOL:$CLAUDE_TOOL_NAME" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "~/.claudegotchi/send-status.sh SESSION:END" }] }
+    ],
+    "PermissionRequest": [
+      { "hooks": [{ "type": "command", "command": "python3 ~/.claudegotchi/permission-hook.py" }] }
+    ]
+  }
+}
+HOOKSEOF
 
 # --- Claude Code settings.json ----------------------------------------
 python3 - <<'PYEOF'
@@ -171,6 +246,32 @@ settings_path.parent.mkdir(parents=True, exist_ok=True)
 data = json.loads(settings_path.read_text()) if settings_path.exists() else {}
 
 hooks = data.setdefault("hooks", {})
+
+def migrate_to_new_format(arr):
+    """Migrate old {command} entries to new {hooks:[{type,command}]} format."""
+    out = []
+    for entry in arr:
+        if not isinstance(entry, dict):
+            out.append(entry)
+            continue
+        # Already new format
+        if "hooks" in entry and isinstance(entry["hooks"], list):
+            out.append(entry)
+            continue
+        # Old format: {command, ?matcher} → {?matcher, hooks:[{type,command}]}
+        if "command" in entry:
+            new_entry = {"hooks": [{"type": "command", "command": entry["command"]}]}
+            if "matcher" in entry:
+                new_entry["matcher"] = entry["matcher"]
+            out.append(new_entry)
+        else:
+            out.append(entry)
+    return out
+
+for key in ("PreToolUse", "PostToolUse", "Stop", "PermissionRequest"):
+    if key in hooks:
+        hooks[key] = migrate_to_new_format(hooks[key])
+
 pre = hooks.setdefault("PreToolUse", [])
 stop = hooks.setdefault("Stop", [])
 perm = hooks.setdefault("PermissionRequest", [])
@@ -179,13 +280,21 @@ TOOL_CMD = "~/.claudegotchi/send-status.sh TOOL:$CLAUDE_TOOL_NAME"
 STOP_CMD = "~/.claudegotchi/send-status.sh SESSION:END"
 PERM_CMD = "python3 ~/.claudegotchi/permission-hook.py"
 
-if not any(c.get("command") == TOOL_CMD for c in pre):
-    pre.append({"command": TOOL_CMD})
-if not any(c.get("command") == STOP_CMD for c in stop):
-    stop.append({"command": STOP_CMD})
-if not any(c.get("command") == PERM_CMD for c in perm):
-    perm.append({"command": PERM_CMD})
+def has_command(hook_list, cmd):
+    for entry in hook_list:
+        if isinstance(entry, dict) and "hooks" in entry:
+            for h in entry["hooks"]:
+                if isinstance(h, dict) and h.get("command") == cmd:
+                    return True
+    return False
+
+if not has_command(pre, TOOL_CMD):
+    pre.append({"hooks": [{"type": "command", "command": TOOL_CMD}]})
+if not has_command(stop, STOP_CMD):
+    stop.append({"hooks": [{"type": "command", "command": STOP_CMD}]})
+if not has_command(perm, PERM_CMD):
+    perm.append({"hooks": [{"type": "command", "command": PERM_CMD}]})
 
 settings_path.write_text(json.dumps(data, indent=2))
-print("Claudegotchi hooks installed (including PermissionRequest). Restart Claude Code to activate.")
+print("Claudegotchi hooks installed (including PermissionRequest). Restart Claude Code and/or OpenCode to activate.")
 PYEOF

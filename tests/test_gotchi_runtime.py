@@ -31,6 +31,7 @@ def _make_runtime():
     rt._approval_context = ""
     rt._approval_result = []
     rt._approval_event = None
+    rt._approval_started_at = 0.0
     return rt
 
 
@@ -239,6 +240,43 @@ def test_run_tcp_sets_status_error_not_connected_on_exception():
             rt._run_tcp()
     assert rt.status in ("error", "stopped", "idle"), \
         f"_status was '{rt.status}' after crash — expected 'error', 'stopped', or 'idle'"
+
+
+def test_approval_pending_auto_clears_after_timeout():
+    """Paliativo bug3: quando CC resolve a permissão no terminal, o hook fica bloqueado
+    no socket e _approval_pending nunca limpa via disconnect. on_approval_request deve
+    registrar o timestamp; on_approval_request chamado de novo (ou tick de render) deve
+    limpar automaticamente se passaram mais de N segundos sem resposta do gotchi."""
+    import time
+    rt = _make_runtime()
+    rt._approval_started_at = 0.0
+
+    rt.on_approval_request("Edit: main.py")
+    assert rt._approval_pending is True
+
+    # Simular que o CC já resolveu há 11s (timeout=10s)
+    rt._approval_started_at = time.monotonic() - 11.0
+
+    rt.tick_approval_timeout()
+
+    assert rt._approval_pending is False, (
+        "approval_pending deve limpar automaticamente após timeout "
+        "para o caso em que o CC resolveu no terminal e o socket nunca fechou"
+    )
+
+
+def test_approval_pending_not_cleared_before_timeout():
+    """O timeout não deve disparar cedo — dentro de 10s ainda deve mostrar o overlay."""
+    import time
+    rt = _make_runtime()
+    rt._approval_started_at = 0.0
+
+    rt.on_approval_request("Bash: rm -rf")
+    rt._approval_started_at = time.monotonic() - 5.0  # apenas 5s
+
+    rt.tick_approval_timeout()
+
+    assert rt._approval_pending is True, "aprovação não deve limpar antes dos 10s de timeout"
 
 
 def test_load_stats_not_called_in_start_directly(ctx):

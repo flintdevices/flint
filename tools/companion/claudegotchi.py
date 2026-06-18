@@ -7,7 +7,7 @@ from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import BG_ELEVATED, ERROR
+from flint.display.theme import BG_ELEVATED, ERROR, STONE_700, WARNING, load_icon_font
 from flint.gotchi.pet import render_pet
 from flint.gotchi.runtime import CLAUDEGOTCHI_RUNTIME
 from flint.ui.key_hints import render_key_hints, HINT_H
@@ -40,7 +40,6 @@ class ClaudegotchiTool:
     def __init__(self) -> None:
         self._screen: int = 0
         self._frame: int = 0
-        self._install_ip: str = ""
         self._install_url: str = ""
         self._qr_img = None  # PIL Image | None, cached after first render of screen 2
         self._prev_tier: int = 0
@@ -53,7 +52,6 @@ class ClaudegotchiTool:
         self._prev_tier = CLAUDEGOTCHI_RUNTIME.tier
 
     def deinit(self, ctx: "FlintContext") -> None:
-        self._install_ip = ""
         self._install_url = ""
         self._qr_img = None
         self._prev_tier = 0
@@ -71,7 +69,8 @@ class ClaudegotchiTool:
 
         if current_tool != self._last_tool_seen:
             self._last_tool_seen = current_tool
-            self._last_tool_time = now
+            if current_tool:
+                self._last_tool_time = now
 
         if current_tier > self._prev_tier:
             self._prev_tier = current_tier
@@ -80,11 +79,13 @@ class ClaudegotchiTool:
         if now < self._happy_until:
             return "happy"
 
-        if rt.connected and current_tool and (now - self._last_tool_time) < 3.0:
-            return "working"
-
-        if rt.connected and (now - self._last_tool_time) >= 3.0:
+        if rt.connected and current_tool and rt.status == "thinking":
             return "thinking"
+
+        recently_active = current_tool and (now - self._last_tool_time) < 3.0
+
+        if rt.connected and recently_active:
+            return "working"
 
         return "idle"
 
@@ -100,6 +101,7 @@ class ClaudegotchiTool:
         draw.text((w - 4, 3), _SCREEN_LABELS[self._screen], font=font_sm, fill=_t.muted, anchor="rt")
 
         rt = CLAUDEGOTCHI_RUNTIME
+        rt.tick_approval_timeout()
         stats = rt.stats
         tier = rt.tier
         body_y = HEADER_H + (h - HEADER_H - HINT_H) // 2
@@ -120,14 +122,13 @@ class ClaudegotchiTool:
         else:
             self._render_install(draw, img, font_sm, font_base, _t)
 
-        hints = [("◄ ►", "screen"), ("BACK", "exit")]
-        if self._screen == 0:
-            if rt.connected:
-                hints.insert(0, ("F1", "stop"))
-            else:
-                hints.insert(0, ("F1", "start"))
-            if rt.error:
-                hints.insert(0, ("OK", "clear"))
+        hints = [("◄ ►", "Screen"), ("BACK", "Exit")]
+        if rt.connected:
+            hints.insert(0, ("F1", "Stop"))
+        else:
+            hints.insert(0, ("F1", "Start"))
+        if self._screen == 0 and rt.error:
+            hints.insert(0, ("OK", "Clear"))
         render_key_hints(draw, img, hints, text_color=_t.muted)
 
     def _render_status(self, draw, stats, rt, cy, font_sm, font_base, _t) -> None:
@@ -140,7 +141,7 @@ class ClaudegotchiTool:
             ("TOOL", rt.last_tool or "—"),
             ("SESSION", f"{rt.session_tool_calls} calls"),
             ("STREAK", f"{stats.streak} day{'s' if stats.streak != 1 else ''}"),
-            ("SERVICE", "Running" if rt.connected else "Stopped"),
+            ("CLIENT", "CC + OC" if rt.connected else "—"),
         ]
         for i, (label, value) in enumerate(rows):
             y = cy - 24 + i * 14 + (16 if err else 0)
@@ -173,19 +174,35 @@ class ClaudegotchiTool:
     def _render_approval(self, draw, img, rt, font_sm, font_base, _t) -> None:
         w, h = img.size
         ctx_text = rt.approval_context
-        if len(ctx_text) > 34:
-            ctx_text = ctx_text[:31] + "..."
-        draw.text((w // 2, HEADER_H + 16), "PERMISSION REQUEST", font=font_sm, fill=_t.accent, anchor="mm")
-        draw.line([_INFO_X, HEADER_H + 28, w - _PAD_X, HEADER_H + 28], fill=_t.muted)
-        draw.text((w // 2, HEADER_H + 40), ctx_text, font=font_base, fill=_t.fg, anchor="mm")
-        render_key_hints(draw, img, [("OK", "allow"), ("BACK", "deny")], text_color=_t.muted)
+        if len(ctx_text) > 28:
+            ctx_text = ctx_text[:25] + "..."
+
+        # Right-side panel — pet remains at its normal position on the left
+        panel_x = _INFO_X - _PAD_X
+        panel_y = HEADER_H + 2
+        panel_b = h - HINT_H - 2
+        draw.rectangle([panel_x, panel_y, w - 2, panel_b], fill=STONE_700)
+
+        cx = panel_x + (w - panel_x) // 2
+
+        font_icon = load_icon_font(_t.font_size_sm)
+        draw.text((cx, panel_y + 8), chr(0xF071), font=font_icon, fill=WARNING, anchor="mt")
+
+        draw.text((cx, panel_y + 24), "PERMISSION", font=font_sm, fill=WARNING, anchor="mm")
+        draw.text((cx, panel_y + 36), "REQUEST", font=font_sm, fill=WARNING, anchor="mm")
+
+        draw.line([panel_x + 4, panel_y + 42, w - 6, panel_y + 42], fill=_t.muted)
+
+        draw.text((cx, panel_y + 54), ctx_text, font=font_sm, fill=_t.fg, anchor="mm")
+
+        render_key_hints(draw, img, [("OK", "Allow"), ("F2", "Deny")], text_color=_t.muted)
 
     def _render_install(self, draw, img, font_sm, font_base, _t) -> None:
         draw.text((_INFO_X, HEADER_H + 8), "Install hooks on PC:", font=font_sm, fill=_t.muted)
-        if not self._install_ip:
-            self._install_ip = _claudegotchi.device_ip()
+        if not self._install_url:
+            hostname = _claudegotchi.device_hostname()
             port = WEB_RUNTIME.port or 8080
-            url = f"http://{self._install_ip}:{port}/claudegotchi/install.sh"
+            url = f"http://{hostname}.local:{port}/claudegotchi/install.sh"
             self._install_url = url
             self._qr_img = self._make_qr(url)
         w = img.size[0]
@@ -227,9 +244,9 @@ class ClaudegotchiTool:
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         rt = CLAUDEGOTCHI_RUNTIME
         if rt.approval_pending:
-            if key == "OK":
+            if key in ("OK", "LONG_OK"):
                 rt.respond_approval(True)
-            elif key == "BACK":
+            elif key == "KEY2":
                 rt.respond_approval(False)
             return None
         if key == "KEY1":
@@ -238,11 +255,11 @@ class ClaudegotchiTool:
             else:
                 rt.start(ctx)
             return None
-        if self._screen == 0 and key == "OK":
+        if self._screen == 0 and key in ("OK", "LONG_OK"):
             with rt._lock:
                 rt._error = None
             return None
-        if key == "BACK":
+        if key in ("BACK", "LONG_BACK"):
             return "BACK"
         if key in ("RIGHT", "DOWN"):
             self._screen = (self._screen + 1) % _SCREENS

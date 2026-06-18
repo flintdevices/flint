@@ -88,15 +88,43 @@ async def run_approval_server(
                 approval_event.clear()
                 approval_result.clear()
                 on_request(context)
-                try:
-                    await asyncio.wait_for(approval_event.wait(), timeout=60.0)
-                except asyncio.TimeoutError:
-                    pass
-                result = approval_result[0] if approval_result else ""
-                on_done()
+
+                async def _detect_disconnect() -> None:
+                    try:
+                        while True:
+                            chunk = await reader.read(1024)
+                            if not chunk:
+                                return
+                    except ConnectionError:
+                        pass
+
+                wait_task = asyncio.create_task(approval_event.wait())
+                disconnect_task = asyncio.create_task(_detect_disconnect())
+
+                done, pending = await asyncio.wait(
+                    [wait_task, disconnect_task],
+                    timeout=60.0,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+
+                for task in pending:
+                    task.cancel()
+                for task in pending:
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
+
+                user_responded = wait_task in done
+
+                result = approval_result[0] if approval_result and user_responded else ""
                 if result:
-                    writer.write(f"BUTTON:{result}\n".encode())
-                    await writer.drain()
+                    try:
+                        writer.write(f"BUTTON:{result}\n".encode())
+                        await writer.drain()
+                    except ConnectionError:
+                        pass
+                on_done()
         finally:
             writer.close()
             await writer.wait_closed()

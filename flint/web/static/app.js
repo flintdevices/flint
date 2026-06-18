@@ -28,11 +28,12 @@ async function logout() {
   // Best-effort token revocation; clear local session regardless of outcome.
   try {
     const pd = await (await fetch('/api/auth/port')).json();
-    const base = pd.port ? `http://${location.hostname}:${pd.port}` : '';
-    await fetch(base + '/api/auth/logout', {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + getToken() },
-    });
+    if (pd.port) {
+      await fetch(`http://${location.hostname}:${pd.port}/api/auth/logout`, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + getToken() },
+      });
+    }
   } catch (e) { /* best effort */ }
   localStorage.removeItem('flint_session');
   document.cookie = 'session=; path=/; max-age=0';
@@ -141,7 +142,8 @@ document.addEventListener('keydown', (e) => {
   const map = {
     ArrowUp:'UP', ArrowDown:'DOWN', ArrowLeft:'LEFT', ArrowRight:'RIGHT',
     Enter:'OK', Escape:'BACK', Backspace:'BACKSPACE', Tab:'TAB',
-    '1':'KEY1','2':'KEY2','3':'KEY3','4':'KEY4'
+    '1':'KEY1','2':'KEY2','3':'KEY3','4':'KEY4',
+    F1:'KEY1', F2:'KEY2', F3:'KEY3', F4:'KEY4', F5:'KEY5'
   };
   const key = map[e.key];
   if (key) { e.preventDefault(); ws.send(key); }
