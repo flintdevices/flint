@@ -6,7 +6,7 @@ import pytest_asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from flint.web.server import FlintWebServer
-from flint.web.shell_pty import ShellSession
+from flint.web.terminal import ShellSession
 from flint.input.remote_input import RemoteInput
 from flint.core.registry import Registry
 
@@ -86,14 +86,14 @@ async def test_shell_session_relays_output():
 
     # Patch pty.fork so no real subprocess is spawned
     fake_fd = 99
-    with patch("flint.web.shell_pty.pty.fork", return_value=(12345, fake_fd)), \
-         patch("flint.web.shell_pty.os.execvpe"), \
-         patch("flint.web.shell_pty.os.fdopen"), \
+    with patch("flint.web.terminal.shell_pty.pty.fork", return_value=(12345, fake_fd)), \
+         patch("flint.web.terminal.shell_pty.os.execvpe"), \
+         patch("flint.web.terminal.shell_pty.os.fdopen"), \
          patch("asyncio.get_running_loop") as mock_loop, \
-         patch("flint.web.shell_pty.fcntl.ioctl"), \
-         patch("flint.web.shell_pty.os.close"), \
-         patch("flint.web.shell_pty.os.kill"), \
-         patch("flint.web.shell_pty.os.waitpid"):
+         patch("flint.web.terminal.shell_pty.fcntl.ioctl"), \
+         patch("flint.web.terminal.shell_pty.os.close"), \
+         patch("flint.web.terminal.shell_pty.os.kill"), \
+         patch("flint.web.terminal.shell_pty.os.waitpid"):
 
         loop = MagicMock()
         mock_loop.return_value = loop
@@ -127,8 +127,8 @@ async def test_shell_session_close_kills_process():
     """ShellSession.close() terminates the child process."""
     ws = AsyncMock()
 
-    with patch("flint.web.shell_pty.os.kill") as mock_kill, \
-         patch("flint.web.shell_pty.os.close"), \
+    with patch("flint.web.terminal.shell_pty.os.kill") as mock_kill, \
+         patch("flint.web.terminal.shell_pty.os.close"), \
          patch("asyncio.get_running_loop") as mock_loop:
 
         loop = MagicMock()
@@ -152,8 +152,8 @@ async def test_shell_session_resize_updates_pty():
     session = ShellSession(ws)
     session._fd = 5
 
-    with patch("flint.web.shell_pty.fcntl.ioctl") as mock_ioctl, \
-         patch("flint.web.shell_pty.struct.pack", return_value=b"\x00" * 8) as mock_pack:
+    with patch("flint.web.terminal.shell_pty.fcntl.ioctl") as mock_ioctl, \
+         patch("flint.web.terminal.shell_pty.struct.pack", return_value=b"\x00" * 8) as mock_pack:
         session.resize(120, 40)
         mock_pack.assert_called_once()
         mock_ioctl.assert_called_once()

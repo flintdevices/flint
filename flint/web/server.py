@@ -19,22 +19,23 @@ from flint.core.registry import Registry  # noqa: E402
 from flint.input.remote_input import RemoteInput  # noqa: E402
 from flint.web.file_api import make_file_app  # noqa: E402
 from flint.web.screen_cast import ScreenCast  # noqa: E402
-from flint.web.shell_pty import ShellSession  # noqa: E402
+from flint.web.terminal import ShellSession  # noqa: E402
 
 if TYPE_CHECKING:
     from flint.hal.base import FlintHAL
     from flint.web.auth import AuthManager
 
-INDEX_HTML = Path(__file__).parent / "index.html"
-LOGIN_HTML = Path(__file__).parent / "login.html"
-_WEB_DIR = Path(__file__).parent
+_STATIC_DIR = Path(__file__).parent / "static"
+
+INDEX_HTML = _STATIC_DIR / "index.html"
+LOGIN_HTML = _STATIC_DIR / "login.html"
 
 _STATIC: dict[str, tuple[str, Path]] = {
-    "/xterm.min.js":           ("application/javascript", _WEB_DIR / "xterm.min.js"),
-    "/xterm-addon-fit.min.js": ("application/javascript", _WEB_DIR / "xterm-addon-fit.min.js"),
-    "/xterm.css":              ("text/css",               _WEB_DIR / "xterm.css"),
-    "/app.css":                ("text/css",               _WEB_DIR / "app.css"),
-    "/app.js":                 ("application/javascript", _WEB_DIR / "app.js"),
+    "/xterm.min.js":           ("application/javascript", _STATIC_DIR / "xterm.min.js"),
+    "/xterm-addon-fit.min.js": ("application/javascript", _STATIC_DIR / "xterm-addon-fit.min.js"),
+    "/xterm.css":              ("text/css",               _STATIC_DIR / "xterm.css"),
+    "/app.css":                ("text/css",               _STATIC_DIR / "app.css"),
+    "/app.js":                 ("application/javascript", _STATIC_DIR / "app.js"),
 }
 
 

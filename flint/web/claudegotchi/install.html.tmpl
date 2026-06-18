@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>Claudegotchi Install</title>
+<style>
+body{{font-family:monospace;background:#0d0d1a;color:#e8eaf2;padding:2em}}
+h1{{color:#00ffcc}} code{{background:#1a1b28;padding:0.2em 0.5em;border-radius:4px}}
+pre{{background:#1a1b28;padding:1em;border-radius:6px;overflow-x:auto}}
+</style></head>
+<body>
+<h1>Claudegotchi</h1>
+<p>Run this on your PC to install Claude Code hooks:</p>
+<pre>curl http://{ip}:8080/claudegotchi/install.sh | bash</pre>
+<p>Requires <code>python3</code> (standard on macOS and most Linux distros).</p>
+<p>After install, hooks resolve the device via <code>{hostname}.local</code> (mDNS)
+with <code>{ip}</code> as fallback if mDNS is unavailable.</p>
+</body></html>
