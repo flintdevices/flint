@@ -5,18 +5,14 @@ from typing import TYPE_CHECKING
 from PIL import Image
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
-from flint.display.theme import (
-    BG_PRIMARY,
-    BG_ELEVATED,
-    TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
-    CYAN_500, ERROR,
-    load_font,
-)
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import BG_ELEVATED, ERROR
 from flint.gotchi.pet import render_pet
 from flint.gotchi.runtime import CLAUDEGOTCHI_RUNTIME
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
+from flint.web import claudegotchi as _claudegotchi
+from flint.web.runtime import RUNTIME as WEB_RUNTIME
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -51,16 +47,20 @@ class ClaudegotchiTool:
         CLAUDEGOTCHI_RUNTIME.start(ctx)
 
     def deinit(self, ctx: "FlintContext") -> None:
-        pass
+        self._install_ip = ""
+        self._install_url = ""
+        self._qr_img = None
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: "Theme | None" = None) -> None:
+        from flint.ui.theme import Theme
+        _t = theme or Theme()
         w, h = img.size
-        font_sm = load_font("sm")
-        font_base = load_font("base")
+        font_sm = _default_font(_t.font_size_sm)
+        font_base = _default_font(_t.font_size_md)
 
-        draw.rectangle([0, 0, w, h], fill=BG_PRIMARY)
-        draw_tool_header(draw, img, self.name)
-        draw.text((w - 4, 3), _SCREEN_LABELS[self._screen], font=font_sm, fill=TEXT_SECONDARY, anchor="rt")
+        draw.rectangle([0, 0, w, h], fill=_t.bg)
+        draw_tool_header(draw, img, self.name, title_color=_t.fg, bg_color=_t.status_bg)
+        draw.text((w - 4, 3), _SCREEN_LABELS[self._screen], font=font_sm, fill=_t.muted, anchor="rt")
 
         rt = CLAUDEGOTCHI_RUNTIME
         stats = rt.stats
@@ -72,35 +72,44 @@ class ClaudegotchiTool:
         self._frame = (self._frame + 1) % 32
 
         if rt.approval_pending:
-            self._render_approval(draw, img, rt, font_sm, font_base)
+            self._render_approval(draw, img, rt, font_sm, font_base, _t)
             return
 
         if self._screen == 0:
-            self._render_status(draw, stats, rt, body_y, font_sm, font_base)
+            self._render_status(draw, stats, rt, body_y, font_sm, font_base, _t)
         elif self._screen == 1:
-            self._render_stats(draw, stats, tier, w, body_y, font_sm, font_base)
+            self._render_stats(draw, stats, tier, w, body_y, font_sm, font_base, _t)
         else:
-            self._render_install(draw, img, font_sm, font_base)
+            self._render_install(draw, img, font_sm, font_base, _t)
 
-        render_key_hints(draw, img, [("◄►", "screen"), ("BACK", "exit")])
+        hints = [("◄ ►", "screen"), ("BACK", "exit")]
+        if self._screen == 0:
+            if rt.connected:
+                hints.insert(0, ("F1", "stop"))
+            else:
+                hints.insert(0, ("F1", "start"))
+            if rt.error:
+                hints.insert(0, ("OK", "clear"))
+        render_key_hints(draw, img, hints, text_color=_t.muted)
 
-    def _render_status(self, draw, stats, rt, cy, font_sm, font_base) -> None:
-        if rt._error:
-            err = rt._error[:32]
-            draw.text((_INFO_X, cy - 30), "TCP ERROR:", font=font_sm, fill=ERROR)
-            draw.text((_INFO_X, cy - 16), err, font=font_sm, fill=ERROR)
+    def _render_status(self, draw, stats, rt, cy, font_sm, font_base, _t) -> None:
+        err = rt.error
+        if err:
+            draw.text((_INFO_X, cy - 28), "TCP ERROR:", font=font_sm, fill=ERROR)
+            draw.text((_INFO_X, cy - 16), err[:32], font=font_sm, fill=ERROR)
         rows = [
             ("STATUS", rt.status),
             ("TOOL", rt.last_tool or "—"),
             ("SESSION", f"{rt.session_tool_calls} calls"),
             ("STREAK", f"{stats.streak} day{'s' if stats.streak != 1 else ''}"),
+            ("SERVICE", "Running" if rt.connected else "Stopped"),
         ]
         for i, (label, value) in enumerate(rows):
-            y = cy - 24 + i * 14 + (16 if rt._error else 0)
-            draw.text((_INFO_X, y), label, font=font_sm, fill=TEXT_MUTED)
-            draw.text((_INFO_X + 56, y), value, font=font_sm, fill=TEXT_PRIMARY)
+            y = cy - 24 + i * 14 + (16 if err else 0)
+            draw.text((_INFO_X, y), label, font=font_sm, fill=_t.muted)
+            draw.text((_INFO_X + 56, y), value, font=font_sm, fill=_t.fg)
 
-    def _render_stats(self, draw, stats, tier, w, cy, font_sm, font_base) -> None:
+    def _render_stats(self, draw, stats, tier, w, cy, font_sm, font_base, _t) -> None:
         xp = stats.lifetime_tool_calls
         xp_max = _TIER_XP_MAX[min(tier, 3)]
         rows = [
@@ -111,8 +120,8 @@ class ClaudegotchiTool:
         ]
         for i, (label, value) in enumerate(rows):
             y = cy - 24 + i * 14
-            draw.text((_INFO_X, y), label, font=font_sm, fill=TEXT_MUTED)
-            draw.text((_INFO_X + 56, y), value, font=font_sm, fill=TEXT_PRIMARY)
+            draw.text((_INFO_X, y), label, font=font_sm, fill=_t.muted)
+            draw.text((_INFO_X + 56, y), value, font=font_sm, fill=_t.fg)
 
         bar_y = cy + 28
         bar_w = w - _INFO_X - _PAD_X
@@ -121,33 +130,49 @@ class ClaudegotchiTool:
         if xp_max > xp_prev:
             fill_w = int(bar_w * min(xp - xp_prev, xp_max - xp_prev) / (xp_max - xp_prev))
             if fill_w > 0:
-                draw.rectangle([_INFO_X, bar_y, _INFO_X + fill_w, bar_y + 6], fill=CYAN_500)
+                draw.rectangle([_INFO_X, bar_y, _INFO_X + fill_w, bar_y + 6], fill=_t.accent)
 
-    def _render_approval(self, draw, img, rt, font_sm, font_base) -> None:
+    def _render_approval(self, draw, img, rt, font_sm, font_base, _t) -> None:
         w, h = img.size
         ctx_text = rt.approval_context
         if len(ctx_text) > 34:
             ctx_text = ctx_text[:31] + "..."
-        draw.text((w // 2, HEADER_H + 16), "PERMISSION REQUEST", font=font_sm, fill=TEXT_ACCENT, anchor="mm")
-        draw.line([_INFO_X, HEADER_H + 26, w - _PAD_X, HEADER_H + 26], fill=TEXT_MUTED)
-        draw.text((w // 2, HEADER_H + 40), ctx_text, font=font_base, fill=TEXT_PRIMARY, anchor="mm")
-        render_key_hints(draw, img, [("OK", "allow"), ("BACK", "deny")])
+        draw.text((w // 2, HEADER_H + 16), "PERMISSION REQUEST", font=font_sm, fill=_t.accent, anchor="mm")
+        draw.line([_INFO_X, HEADER_H + 28, w - _PAD_X, HEADER_H + 28], fill=_t.muted)
+        draw.text((w // 2, HEADER_H + 40), ctx_text, font=font_base, fill=_t.fg, anchor="mm")
+        render_key_hints(draw, img, [("OK", "allow"), ("BACK", "deny")], text_color=_t.muted)
 
-    def _render_install(self, draw, img, font_sm, font_base) -> None:
-        draw.text((_INFO_X, HEADER_H + 8), "Install hooks on PC:", font=font_sm, fill=TEXT_SECONDARY)
+    def _render_install(self, draw, img, font_sm, font_base, _t) -> None:
+        draw.text((_INFO_X, HEADER_H + 8), "Install hooks on PC:", font=font_sm, fill=_t.muted)
         if not self._install_ip:
-            from flint.web.claudegotchi import device_ip
-            from flint.web.runtime import RUNTIME as WEB_RUNTIME
-            self._install_ip = device_ip()
+            self._install_ip = _claudegotchi.device_ip()
             port = WEB_RUNTIME.port or 8080
             url = f"http://{self._install_ip}:{port}/claudegotchi/install.sh"
             self._install_url = url
             self._qr_img = self._make_qr(url)
-        draw.text((_INFO_X, HEADER_H + 22), "curl " + self._install_url + " | bash", font=font_sm, fill=TEXT_ACCENT)
-        if self._qr_img is not None:
-            img.paste(self._qr_img, (_INFO_X, HEADER_H + 38))
+        w = img.size[0]
+        full_cmd = "curl " + self._install_url + " | bash"
+        available_w = w - _INFO_X - _PAD_X
+        y = HEADER_H + 24
+        if draw.textlength(full_cmd, font=font_sm) > available_w:
+            remaining = full_cmd
+            while remaining:
+                for i in range(len(remaining), 0, -1):
+                    if draw.textlength(remaining[:i], font=font_sm) <= available_w:
+                        draw.text((_INFO_X, y), remaining[:i], font=font_sm, fill=_t.accent)
+                        remaining = remaining[i:]
+                        y += 12
+                        break
+                else:
+                    draw.text((_INFO_X, y), remaining, font=font_sm, fill=_t.accent)
+                    break
         else:
-            draw.text((_INFO_X, HEADER_H + 38), "(qrcode unavailable)", font=load_font("sm"), fill=TEXT_MUTED)
+            draw.text((_INFO_X, y), full_cmd, font=font_sm, fill=_t.accent)
+        qr_y = y + 14
+        if self._qr_img is not None:
+            img.paste(self._qr_img, (_INFO_X, qr_y))
+        else:
+            draw.text((_INFO_X, qr_y), "(qrcode unavailable)", font=font_sm, fill=_t.muted)
 
     def _make_qr(self, url: str):
         try:
@@ -168,6 +193,16 @@ class ClaudegotchiTool:
                 rt.respond_approval(True)
             elif key == "BACK":
                 rt.respond_approval(False)
+            return None
+        if key == "KEY1":
+            if rt.connected:
+                rt.stop()
+            else:
+                rt.start(ctx)
+            return None
+        if self._screen == 0 and key == "OK":
+            with rt._lock:
+                rt._error = None
             return None
         if key == "BACK":
             return "BACK"

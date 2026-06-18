@@ -98,12 +98,14 @@ def test_add_credential_concurrent_unique_keys(rt, ctx):
 
 
 def test_stop_idempotent(rt, ctx):
+    ctx.hal.sys_exec = lambda argv: (0, "")
     rt.stop(ctx)
     rt.stop(ctx)  # must not raise
 
 
 def test_stop_clears_running(rt, ctx):
     rt._running = True
+    ctx.hal.sys_exec = lambda argv: (0, "")
     rt.stop(ctx)
     assert rt.running is False
 
@@ -119,6 +121,7 @@ def test_stop_does_not_use_pkill_f(rt, ctx):
 def test_stop_flushes_iptables(rt, ctx):
     calls: list = []
     ctx.hal.wifi_nat_down = lambda: calls.append("nat_down")
+    ctx.hal.sys_exec = lambda argv: (0, "")
     rt.stop(ctx)
     assert "nat_down" in calls, "wifi_nat_down must be called on stop"
 
@@ -136,6 +139,7 @@ def test_stop_resets_ip_forward_when_allow_internet(rt, ctx):
     rt._allow_internet = True
     calls: list = []
     ctx.hal.wifi_nat_down = lambda: calls.append("nat_down")
+    ctx.hal.sys_exec = lambda argv: (0, "")
     rt.stop(ctx)
     assert "nat_down" in calls, "wifi_nat_down (which resets ip_forward) must be called"
 
@@ -144,13 +148,12 @@ def test_stop_calls_wifi_nat_down_regardless_of_allow_internet(rt, ctx):
     rt._allow_internet = False
     calls: list = []
     ctx.hal.wifi_nat_down = lambda: calls.append("nat_down")
+    ctx.hal.sys_exec = lambda argv: (0, "")
     rt.stop(ctx)
     assert "nat_down" in calls, "wifi_nat_down must be called even without internet"
 
 
 def test_setup_network_raises_on_hostapd_failure(rt, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     rt._ssid = "TestNet"
     rt._iface = "wlan0"
     rt._allow_internet = False
@@ -167,8 +170,6 @@ def test_setup_network_raises_on_hostapd_failure(rt, ctx):
 
 
 def test_setup_network_raises_on_dnsmasq_failure(rt, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     rt._ssid = "TestNet"
     rt._iface = "wlan0"
     rt._allow_internet = False
@@ -185,22 +186,19 @@ def test_setup_network_raises_on_dnsmasq_failure(rt, ctx):
 
 
 def test_setup_network_raises_on_ip_link_failure(rt, ctx):
-    from pathlib import Path as _Path
     from flint.core.errors import FlintHWUnavailableError
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     rt._ssid = "TestNet"
     rt._iface = "wlan0"
     rt._allow_internet = False
 
     ctx.hal.wifi_ap_up = lambda iface, cidr: (_ for _ in ()).throw(FlintHWUnavailableError("RTNETLINK"))
     rt._write_config = lambda path, content: None
+    ctx.hal.sys_exec = lambda argv: (0, "")
     with pytest.raises(FlintHWUnavailableError):
         rt._setup_network(ctx)
 
 
 def test_setup_network_bind_interfaces_in_dnsmasq_conf(rt, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     rt._ssid = "TestNet"
     rt._iface = "wlan0"
     rt._allow_internet = False
@@ -215,14 +213,13 @@ def test_setup_network_bind_interfaces_in_dnsmasq_conf(rt, ctx):
 
 
 def test_setup_network_calls_wifi_nat_up_regardless_of_internet(rt, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     rt._ssid = "TestNet"
     rt._iface = "wlan0"
     rt._allow_internet = False
     calls: list = []
     rt._write_config = lambda path, content: None
     ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
+    ctx.hal.sys_exec = lambda argv: (0, "")
     try:
         rt._setup_network(ctx)
     except Exception:
@@ -231,14 +228,13 @@ def test_setup_network_calls_wifi_nat_up_regardless_of_internet(rt, ctx):
 
 
 def test_setup_network_calls_wifi_nat_up_with_internet(rt, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     rt._ssid = "TestNet"
     rt._iface = "wlan0"
     rt._allow_internet = True
     calls: list = []
     rt._write_config = lambda path, content: None
     ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
+    ctx.hal.sys_exec = lambda argv: (0, "")
     try:
         rt._setup_network(ctx)
     except Exception:

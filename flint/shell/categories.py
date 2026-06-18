@@ -17,4 +17,5 @@ CATEGORY_ICONS: dict[str, str] = {
     "Games":          chr(0xF11B),  # fa-gamepad
     "GPS":            chr(0xF124),  # fa-location-arrow
     "LoRa":           chr(0xF519),  # fa-tower-broadcast
+    "Tools":          chr(0xF0AD),  # fa-wrench
 }

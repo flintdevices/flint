@@ -116,9 +116,153 @@ def test_running_is_false_after_tcp_thread_raises():
     # Patch _add_icon/_remove_icon to be no-ops
     with patch.object(rt, "_add_icon"), patch.object(rt, "_remove_icon"):
         # Patch run_server to raise immediately
-        with patch("flint.gotchi.runtime.run_server", side_effect=OSError("port in use")):
+        with patch("flint.gotchi.protocol.run_server", side_effect=OSError("port in use")):
             rt._running = True
             rt._run_tcp()  # runs synchronously in this thread
 
     assert rt._running is False, "_running must be reset to False when TCP thread crashes"
     assert "port in use" in (rt._error or ""), "_error must record the exception"
+
+
+def test_stop_does_not_raise_event_loop_stopped_before_future():
+    """Regression: loop.stop() while asyncio.wait_for() is pending raises RuntimeError.
+    Fix: cancel all tasks before stopping the loop."""
+    import asyncio
+    import time
+    from unittest.mock import patch
+
+    rt = _make_runtime()
+    error_seen = []
+
+    async def fake_run_servers():
+        # Simulate the approval server blocking on wait_for
+        ev = asyncio.Event()
+        try:
+            await asyncio.wait_for(ev.wait(), timeout=60.0)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            pass
+
+    original_run_tcp = rt._run_tcp.__func__
+
+    def patched_run_tcp(self_rt):
+        try:
+            original_run_tcp(self_rt)
+        except RuntimeError as e:
+            error_seen.append(str(e))
+
+    with patch.object(rt, "_add_icon"), patch.object(rt, "_remove_icon"), \
+         patch.object(rt, "_run_servers", fake_run_servers):
+        import types
+        rt._run_tcp = types.MethodType(patched_run_tcp, rt)
+        rt.start(FlintContext(hal=get_hal()))
+        time.sleep(0.15)  # let the server enter wait_for
+        rt.stop()         # must cancel tasks, not raw loop.stop()
+
+    assert not error_seen, \
+        f"stop() raised RuntimeError: {error_seen[0]!r} — tasks must be cancelled before loop.stop()"
+
+
+def test_status_is_error_after_tcp_thread_raises():
+    """Fix #7: _status must not stay 'connected' when _run_tcp raises."""
+    from unittest.mock import patch
+    rt = _make_runtime()
+    with patch.object(rt, "_add_icon"), patch.object(rt, "_remove_icon"):
+        with patch("flint.gotchi.protocol.run_server", side_effect=OSError("port in use")):
+            rt._running = True
+            rt._status = "connected"
+            rt._run_tcp()
+    assert rt._status != "connected", "_status must not stay 'connected' after TCP crash"
+
+
+def test_stop_then_start_does_not_raise_eaddrinuse():
+    """Fix #1+#2: stop() must join thread so port is freed before start() re-binds."""
+    import asyncio
+    from unittest.mock import patch
+    rt = _make_runtime()
+
+    started = threading.Event()
+
+    async def fake_run_servers(self_rt):
+        started.set()
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            pass
+
+    with patch.object(rt, "_add_icon"), patch.object(rt, "_remove_icon"), \
+         patch.object(rt, "_run_servers", fake_run_servers.__get__(rt)):
+        rt.start(FlintContext(hal=get_hal()))
+        started.wait(timeout=2.0)
+        rt.stop()
+
+    # After stop(), _thread must have joined (or be None) — re-entry guard must work
+    assert not (rt._thread is not None and rt._thread.is_alive()), \
+        "Thread is still alive after stop(); start() would race for the port"
+
+
+def test_start_does_not_set_running_before_thread_alive():
+    """Fix #1: _running=True must only be set once the worker is actually alive.
+    If stop() is called before the loop is created, it must still terminate the thread."""
+    from unittest.mock import patch
+    rt = _make_runtime()
+
+    ready = threading.Event()
+    block = threading.Event()
+
+    async def slow_run_servers(self_rt):
+        ready.set()
+        block.wait(timeout=5)
+
+    with patch.object(rt, "_add_icon"), patch.object(rt, "_remove_icon"), \
+         patch.object(rt, "_run_servers", slow_run_servers.__get__(rt)):
+        rt.start(FlintContext(hal=get_hal()))
+        ready.wait(timeout=2.0)
+        # stop() before the servers are actually serving
+        rt.stop()
+        block.set()
+        if rt._thread is not None:
+            rt._thread.join(timeout=3.0)
+
+    assert not (rt._thread is not None and rt._thread.is_alive()), \
+        "Thread still alive after stop() called before loop was ready"
+    assert rt._running is False
+
+
+def test_run_tcp_sets_status_error_not_connected_on_exception():
+    """Fix #7 variant: _status exposed via property reflects crash."""
+    from unittest.mock import patch
+    rt = _make_runtime()
+    with patch.object(rt, "_add_icon"), patch.object(rt, "_remove_icon"):
+        with patch("flint.gotchi.protocol.run_server", side_effect=OSError("bind failed")):
+            rt._running = True
+            rt._status = "connected"
+            rt._run_tcp()
+    assert rt.status in ("error", "stopped", "idle"), \
+        f"_status was '{rt.status}' after crash — expected 'error', 'stopped', or 'idle'"
+
+
+def test_load_stats_not_called_in_start_directly(ctx):
+    """Fix #4: load_stats must not block in start() — it must be deferred to the worker."""
+    import asyncio
+    from unittest.mock import patch
+    rt = _make_runtime()
+    load_stats_called_from = []
+
+    def fake_load_stats(hal, ctx_arg):
+        import traceback
+        stack = "".join(traceback.format_stack())
+        load_stats_called_from.append(stack)
+        from flint.gotchi.stats import GotchiStats
+        return GotchiStats()
+
+    with patch("flint.gotchi.runtime.load_stats", side_effect=fake_load_stats), \
+         patch.object(rt, "_add_icon"), patch.object(rt, "_remove_icon"), \
+         patch.object(rt, "_run_servers", lambda: asyncio.sleep(0)):
+        rt.start(ctx)
+        # Give thread a moment to run
+        if rt._thread is not None:
+            rt._thread.join(timeout=1.0)
+
+    for stack in load_stats_called_from:
+        assert "start" not in stack.split("_run_tcp")[0] or "_run_tcp" in stack, \
+            "load_stats() was called from start() on the main thread (must be deferred to worker)"

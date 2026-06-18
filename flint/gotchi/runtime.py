@@ -8,10 +8,10 @@ from typing import Any
 from flint.core.background_service import BackgroundServiceRuntime
 from flint.core.service_registry import flint_background_service
 from flint.gotchi.stats import GotchiStats, end_session, load_stats, save_stats, start_session, tier_for
-from flint.gotchi.protocol import run_server
 
 GOTCHI_TCP_PORT = 7801
 _ICON = chr(0xF1AE)
+_ICON_ALERT = chr(0xF071)  # fa-triangle-exclamation
 
 
 @flint_background_service
@@ -28,7 +28,7 @@ class GotchiRuntime(BackgroundServiceRuntime):
         self._ctx: Any = None
         self._thread: threading.Thread | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
-        self._error: str | None = None
+        self._error: str | None = None  # guarded by _lock
         self._lock = threading.Lock()
         self._approval_pending: bool = False
         self._approval_context: str = ""
@@ -74,11 +74,13 @@ class GotchiRuntime(BackgroundServiceRuntime):
         with self._lock:
             self._approval_pending = True
             self._approval_context = context
+        self._switch_icon(_ICON_ALERT)
 
     def on_approval_done(self) -> None:
         with self._lock:
             self._approval_pending = False
             self._approval_context = ""
+        self._switch_icon(_ICON)
 
     def respond_approval(self, approved: bool) -> None:
         with self._lock:
@@ -91,6 +93,7 @@ class GotchiRuntime(BackgroundServiceRuntime):
             event = self._approval_event
         if loop is not None and event is not None:
             loop.call_soon_threadsafe(event.set)
+        self._switch_icon(_ICON)
 
     def on_tool_event(self, tool_name: str) -> None:
         with self._lock:
@@ -111,37 +114,79 @@ class GotchiRuntime(BackgroundServiceRuntime):
             if self._ctx is not None:
                 save_stats(self._ctx.hal, self._ctx, self._stats)
 
+    @property
+    def error(self) -> str | None:
+        with self._lock:
+            return self._error
+
     def start(self, ctx: Any) -> None:
-        if self._running:
+        # Join any previous thread so we don't race for the TCP port (#1, #2)
+        if self._thread is not None and self._thread.is_alive():
             return
+        if self._thread is not None:
+            self._thread.join(timeout=3.0)
+            self._thread = None
         self._ctx = ctx
         with self._lock:
-            self._stats = load_stats(ctx.hal, ctx)
+            self._error = None
         self._running = True
+        self._status = "connecting"
         self._add_icon()
         self._thread = threading.Thread(target=self._run_tcp, daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
         self._running = False
-        if self._loop is not None:
-            self._loop.call_soon_threadsafe(self._loop.stop)
-        self._remove_icon()
+        self._status = "stopped"
+        loop = self._loop
+        if loop is not None:
+            loop.call_soon_threadsafe(self._cancel_and_stop)
+        if self._status_icons is not None:
+            for glyph in (_ICON, _ICON_ALERT):
+                try:
+                    self._status_icons.remove(glyph)
+                except ValueError:
+                    pass
+        # Join so the caller (start/KEY1) can safely re-bind the port
+        if self._thread is not None:
+            self._thread.join(timeout=3.0)
+
+    def _cancel_and_stop(self) -> None:
+        """Cancel all pending asyncio tasks then stop the loop (avoids 'Future not completed')."""
+        loop = self._loop
+        if loop is None:
+            return
+        tasks = asyncio.all_tasks(loop)
+        for task in tasks:
+            task.cancel()
+
+        async def _wait_and_stop() -> None:
+            await asyncio.gather(*asyncio.all_tasks(loop) - {asyncio.current_task()}, return_exceptions=True)
+            loop.stop()
+
+        loop.create_task(_wait_and_stop())
 
     def _run_tcp(self) -> None:
         self._loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self._loop)
         try:
+            # load_stats deferred here so init() stays under 16 ms (#4)
+            with self._lock:
+                if self._ctx is not None:
+                    self._stats = load_stats(self._ctx.hal, self._ctx)
+            self._status = "connected"
             self._loop.run_until_complete(self._run_servers())
         except Exception as exc:
-            self._error = str(exc)
+            with self._lock:
+                self._error = str(exc)  # (#3)
+            self._status = "error"  # (#7)
         finally:
             self._loop = None
             self._approval_event = None
             self._running = False
 
     async def _run_servers(self) -> None:
-        from flint.gotchi.protocol import run_approval_server, GOTCHI_APPROVAL_PORT
+        from flint.gotchi.protocol import run_approval_server, GOTCHI_APPROVAL_PORT, run_server
         self._approval_event = asyncio.Event()
         await asyncio.gather(
             run_server(GOTCHI_TCP_PORT, self.on_tool_event, self.on_session_end),

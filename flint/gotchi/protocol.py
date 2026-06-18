@@ -38,8 +38,9 @@ async def run_server(
                     on_session_end()
         finally:
             writer.close()
+            await writer.wait_closed()
 
-    server = await asyncio.start_server(handle, "0.0.0.0", port)
+    server = await asyncio.start_server(handle, "0.0.0.0", port, reuse_address=True)
     if ready_event is not None:
         ready_event.set()
     async with server:
@@ -100,7 +101,7 @@ async def run_approval_server(
             writer.close()
             await writer.wait_closed()
 
-    server = await asyncio.start_server(handle, "0.0.0.0", port)
+    server = await asyncio.start_server(handle, "0.0.0.0", port, reuse_address=True)
     if ready_event is not None:
         ready_event.set()
     async with server:

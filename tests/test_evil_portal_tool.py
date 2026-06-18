@@ -541,6 +541,8 @@ def test_setup_network_does_not_call_shutil_which(tool, ctx):
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = False
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
+    ctx.hal.sys_exec = lambda argv: (0, "")
     with unittest.mock.patch.object(
         _shutil, "which", side_effect=AssertionError("shutil.which must not be called — use HAL")
     ):
@@ -554,15 +556,14 @@ def test_setup_network_does_not_call_shutil_which(tool, ctx):
 
 def test_setup_network_raises_on_ip_link_failure(tool, ctx):
     """ip link failure during network setup must surface as error."""
-    from pathlib import Path as _Path
     from flint.core.errors import FlintHWUnavailableError
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = False
 
     ctx.hal.wifi_ap_up = lambda iface, cidr: (_ for _ in ()).throw(FlintHWUnavailableError("RTNETLINK"))
     EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
+    ctx.hal.sys_exec = lambda argv: (0, "")
     with pytest.raises(FlintHWUnavailableError):
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
 
@@ -620,14 +621,13 @@ def test_allow_internet_param_exists_in_config_screen(tool, ctx):
 
 
 def test_setup_network_calls_nat_up_even_without_internet(tool, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = False
     calls: list = []
     EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
     ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
+    ctx.hal.sys_exec = lambda argv: (0, "")
     try:
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
@@ -636,14 +636,13 @@ def test_setup_network_calls_nat_up_even_without_internet(tool, ctx):
 
 
 def test_setup_network_calls_nat_up_ip_forward_even_without_internet(tool, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = False
     calls: list = []
     EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
     ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
+    ctx.hal.sys_exec = lambda argv: (0, "")
     try:
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
@@ -652,14 +651,13 @@ def test_setup_network_calls_nat_up_ip_forward_even_without_internet(tool, ctx):
 
 
 def test_setup_network_with_internet_calls_nat_up(tool, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = True
     calls: list = []
     EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
     ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
+    ctx.hal.sys_exec = lambda argv: (0, "")
     try:
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
@@ -668,14 +666,13 @@ def test_setup_network_with_internet_calls_nat_up(tool, ctx):
 
 
 def test_setup_network_with_internet_adds_masquerade(tool, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = True
     calls: list = []
     EVIL_PORTAL_RUNTIME._write_config = lambda path, content: None
     ctx.hal.wifi_nat_up = lambda iface: calls.append("nat_up")
+    ctx.hal.sys_exec = lambda argv: (0, "")
     try:
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
     except Exception:
@@ -701,6 +698,7 @@ def test_stop_portal_resets_ip_forward_to_zero(tool, ctx):
     EVIL_PORTAL_RUNTIME._allow_internet = True
     calls: list = []
     ctx.hal.wifi_nat_down = lambda: calls.append("nat_down")
+    ctx.hal.sys_exec = lambda argv: (0, "")
     EVIL_PORTAL_RUNTIME.stop(ctx)
     assert "nat_down" in calls, "wifi_nat_down must be called (resets ip_forward)"
 
@@ -739,8 +737,6 @@ def test_deinit_does_not_stop_portal(tool, ctx):
 # ---------------------------------------------------------------------------
 
 def test_hostapd_exec_failure_raises_runtime_error(tool, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = False
@@ -758,8 +754,6 @@ def test_hostapd_exec_failure_raises_runtime_error(tool, ctx):
 
 
 def test_dnsmasq_exec_failure_raises_runtime_error(tool, ctx):
-    from pathlib import Path as _Path
-    _Path("/tmp/flint_portal").mkdir(parents=True, exist_ok=True)
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"
     EVIL_PORTAL_RUNTIME._iface = "wlan0"
     EVIL_PORTAL_RUNTIME._allow_internet = False

@@ -221,6 +221,16 @@ def test_back_key_outside_approval_exits(ctx):
     tool.deinit(ctx)
 
 
+def test_deinit_resets_cached_install_ip_and_qr():
+    tool = _tool()
+    tool._install_ip = "192.168.1.10"
+    tool._install_url = "http://192.168.1.10:8080/claudegotchi/install.sh"
+    tool._qr_img = object()  # sentinel — any non-None value
+    tool.deinit(FlintContext(hal=get_hal()))
+    assert tool._install_ip == "", "deinit() must reset _install_ip to '' so re-entry picks up new IP"
+    assert tool._qr_img is None, "deinit() must reset _qr_img to None so QR is regenerated on re-entry"
+
+
 def test_install_sh_contains_permission_hook():
     from flint.web.claudegotchi import install_sh
     content = install_sh("10.0.0.1").decode()

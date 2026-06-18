@@ -40,6 +40,18 @@ class BackgroundServiceRuntime(ABC):
             except ValueError:
                 pass
 
+    def _switch_icon(self, glyph: str) -> None:
+        """Replace *self._ICON* with *glyph* in the status bar.
+
+        Pass ``""`` to restore *self._ICON*.
+        """
+        if self._status_icons is None:
+            return
+        self._remove_icon()
+        target = glyph or self._ICON
+        if target not in self._status_icons:
+            self._status_icons.append(target)
+
     @abstractmethod
     def should_autostart(self, ctx) -> bool:
         """Return True if this service should start automatically at boot."""
