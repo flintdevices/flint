@@ -180,10 +180,10 @@ deb: build-helpers
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/share/images
 	cp share/images/flint.png \
 	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/share/images/flint.png
-	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/usr/share/flint/claudegotchi/hooks
-	cp packaging/claudegotchi/hooks/claudegotchi_hook.sh \
-	    dist/deb/flint_$(DEB_VERSION)_all/usr/share/flint/claudegotchi/hooks/claudegotchi_hook.sh
-	chmod 755 dist/deb/flint_$(DEB_VERSION)_all/usr/share/flint/claudegotchi/hooks/claudegotchi_hook.sh
+	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/usr/share/flint/codegotchi/hooks
+	cp packaging/codegotchi/hooks/codegotchi_hook.sh \
+	    dist/deb/flint_$(DEB_VERSION)_all/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
+	chmod 755 dist/deb/flint_$(DEB_VERSION)_all/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
 	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control.in \
 	    > dist/deb/flint_$(DEB_VERSION)_all/DEBIAN/control
 	cp packaging/postinst packaging/postrm \

@@ -621,6 +621,36 @@ document.getElementById('files-upload-input').addEventListener('change', async f
   filesLoad(fileCwd);
 });
 
+// ── CodeGotchi tab ──
+let cgTabInited = false;
+document.querySelectorAll('.tab').forEach(tab => {
+  if (tab.dataset.tab === 'codegotchi') {
+    tab.addEventListener('click', () => {
+      if (!cgTabInited) {
+        cgTabInited = true;
+        const host = location.hostname;
+        const port = location.port || '8080';
+        const base = `http://${host}:${port}`;
+        document.getElementById('cg-install-cmd').textContent =
+          `curl ${base}/codegotchi/install.sh | bash`;
+        document.getElementById('cg-uninstall-cmd').textContent =
+          `curl ${base}/codegotchi/uninstall.sh | bash`;
+      }
+    }, true);
+  }
+});
+
+document.querySelectorAll('.cg-copy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const el = document.getElementById(btn.dataset.target);
+    navigator.clipboard.writeText(el.textContent).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    }).catch(() => {});
+  });
+});
+
 let filesTabInited = false;
 document.querySelectorAll('.tab').forEach(tab => {
   if (tab.dataset.tab === 'files') {

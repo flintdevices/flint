@@ -6,6 +6,7 @@ from pathlib import Path
 _WEB_DIR = Path(__file__).parent
 _INSTALL_SH_TMPL = _WEB_DIR / "install.sh.tmpl"
 _INSTALL_HTML_TMPL = _WEB_DIR / "install.html.tmpl"
+_UNINSTALL_SH_TMPL = _WEB_DIR / "uninstall.sh.tmpl"
 
 
 def device_ip() -> str:
@@ -21,7 +22,7 @@ def device_hostname() -> str:
     try:
         return socket.gethostname()
     except Exception:
-        return "claudegotchi"
+        return "codegotchi"
 
 
 def install_sh(ip: str) -> bytes:
@@ -37,3 +38,7 @@ def install_sh(ip: str) -> bytes:
 
 def install_html(ip: str) -> bytes:
     return _INSTALL_HTML_TMPL.read_text().format(ip=ip, hostname=device_hostname()).encode()
+
+
+def uninstall_sh(ip: str) -> bytes:
+    return _UNINSTALL_SH_TMPL.read_bytes()

@@ -9,10 +9,10 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import BG_ELEVATED, ERROR, STONE_700, WARNING, load_icon_font
 from flint.gotchi.pet import render_pet
-from flint.gotchi.runtime import CLAUDEGOTCHI_RUNTIME
+from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
-from flint.web import claudegotchi as _claudegotchi
+from flint.web import codegotchi as _codegotchi
 from flint.web.runtime import RUNTIME as WEB_RUNTIME
 
 if TYPE_CHECKING:
@@ -31,9 +31,9 @@ _INFO_X = 120
 
 
 @flint_tool
-class ClaudegotchiTool:
-    id = "claudegotchi"
-    name = "Claudegotchi"
+class CodeGotchiTool:
+    id = "codegotchi"
+    name = "CodeGotchi"
     category = "Tools"
     icon = chr(0xF1AE)
 
@@ -48,8 +48,8 @@ class ClaudegotchiTool:
         self._last_tool_time: float = 0.0
 
     def init(self, ctx: "FlintContext") -> None:
-        CLAUDEGOTCHI_RUNTIME.start(ctx)
-        self._prev_tier = CLAUDEGOTCHI_RUNTIME.tier
+        CODEGOTCHI_RUNTIME.start(ctx)
+        self._prev_tier = CODEGOTCHI_RUNTIME.tier
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._install_url = ""
@@ -100,7 +100,7 @@ class ClaudegotchiTool:
         draw_tool_header(draw, img, self.name, title_color=_t.fg, bg_color=_t.status_bg)
         draw.text((w - 4, 3), _SCREEN_LABELS[self._screen], font=font_sm, fill=_t.muted, anchor="rt")
 
-        rt = CLAUDEGOTCHI_RUNTIME
+        rt = CODEGOTCHI_RUNTIME
         rt.tick_approval_timeout()
         stats = rt.stats
         tier = rt.tier
@@ -200,9 +200,9 @@ class ClaudegotchiTool:
     def _render_install(self, draw, img, font_sm, font_base, _t) -> None:
         draw.text((_INFO_X, HEADER_H + 8), "Install hooks on PC:", font=font_sm, fill=_t.muted)
         if not self._install_url:
-            hostname = _claudegotchi.device_hostname()
+            hostname = _codegotchi.device_hostname()
             port = WEB_RUNTIME.port or 8080
-            url = f"http://{hostname}.local:{port}/claudegotchi/install.sh"
+            url = f"http://{hostname}.local:{port}/codegotchi/install.sh"
             self._install_url = url
             self._qr_img = self._make_qr(url)
         w = img.size[0]
@@ -242,7 +242,7 @@ class ClaudegotchiTool:
             return None
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
-        rt = CLAUDEGOTCHI_RUNTIME
+        rt = CODEGOTCHI_RUNTIME
         if rt.approval_pending:
             if key in ("OK", "LONG_OK"):
                 rt.respond_approval(True)

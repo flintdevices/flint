@@ -238,4 +238,4 @@ class GotchiRuntime(BackgroundServiceRuntime):
         pass
 
 
-CLAUDEGOTCHI_RUNTIME = GotchiRuntime()
+CODEGOTCHI_RUNTIME = GotchiRuntime()

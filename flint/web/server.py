@@ -206,13 +206,16 @@ class FlintWebServer:
             if base_path == "/api/auth/port":
                 return _ok("application/json", json.dumps({"port": self._file_api_port}).encode())
 
-            # ── Claudegotchi install: always public (needs curl|bash compat)
-            if base_path in ("/claudegotchi/", "/claudegotchi"):
-                from flint.web.claudegotchi import install_html, device_ip
+            # ── CodeGotchi install: always public (needs curl|bash compat)
+            if base_path in ("/codegotchi/", "/codegotchi"):
+                from flint.web.codegotchi import install_html, device_ip
                 return _ok("text/html; charset=utf-8", install_html(device_ip()))
-            if base_path == "/claudegotchi/install.sh":
-                from flint.web.claudegotchi import install_sh, device_ip
+            if base_path == "/codegotchi/install.sh":
+                from flint.web.codegotchi import install_sh, device_ip
                 return _ok("text/x-shellscript", install_sh(device_ip()))
+            if base_path == "/codegotchi/uninstall.sh":
+                from flint.web.codegotchi import uninstall_sh, device_ip
+                return _ok("text/x-shellscript", uninstall_sh(device_ip()))
 
             # ── No auth configured → pass through (backward compat) ─────────
             if self._auth is None:

@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from flint.hal.base import FlintHAL
     from flint.core.context import FlintContext
 
-_TOOL_ID = "claudegotchi"
+_TOOL_ID = "codegotchi"
 
 
 @dataclass(frozen=True)

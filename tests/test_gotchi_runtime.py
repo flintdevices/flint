@@ -36,8 +36,8 @@ def _make_runtime():
 
 
 def test_singleton_exists():
-    from flint.gotchi.runtime import CLAUDEGOTCHI_RUNTIME
-    assert CLAUDEGOTCHI_RUNTIME is not None
+    from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
+    assert CODEGOTCHI_RUNTIME is not None
 
 
 def test_should_autostart_returns_false(ctx):
