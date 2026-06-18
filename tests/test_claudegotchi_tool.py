@@ -3,9 +3,19 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
 import pytest
+from unittest.mock import patch
 from PIL import Image, ImageDraw
 from flint.hal.factory import get_hal
 from flint.core.context import FlintContext
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _no_runtime_servers():
+    """Prevent ClaudegotchiTool.init() from binding real TCP ports during tests."""
+    from flint.gotchi.runtime import CLAUDEGOTCHI_RUNTIME
+    with patch.object(CLAUDEGOTCHI_RUNTIME, "start"), \
+         patch.object(CLAUDEGOTCHI_RUNTIME, "stop"):
+        yield
 
 
 @pytest.fixture

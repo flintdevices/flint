@@ -224,7 +224,7 @@ def _render_input(field: TextInput) -> list:
     img = Image.new("RGB", (320, 170))
     from flint.display.config import ScaledDraw
     field.render(ScaledDraw(img), img, rect=(0, 0, 304, 18), focused=False)
-    return list(img.getdata())
+    return list(img.get_flattened_data())
 
 
 def test_masked_input_draws_asterisks_not_value():
@@ -251,4 +251,4 @@ def _render_input_focused(field: TextInput) -> list:
     img = Image.new("RGB", (320, 170))
     from flint.display.config import ScaledDraw
     field.render(ScaledDraw(img), img, rect=(0, 0, 304, 18), focused=True, has_keyboard=True)
-    return list(img.getdata())
+    return list(img.get_flattened_data())

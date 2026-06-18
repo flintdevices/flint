@@ -79,7 +79,7 @@ def test_render_exception_draws_error_overlay():
     img, draw = _make_img()
     screen.render(draw, img, Theme())
     # The overlay must produce a non-blank image (some pixels changed)
-    pixels = list(img.getdata())
+    pixels = list(img.get_flattened_data())
     assert any(p != (0, 0, 0) for p in pixels)
 
 
@@ -90,7 +90,7 @@ def test_render_with_init_error_draws_overlay():
     screen = ToolScreen(tool, ctx)
     img, draw = _make_img()
     screen.render(draw, img, Theme())  # must not raise
-    pixels = list(img.getdata())
+    pixels = list(img.get_flattened_data())
     assert any(p != (0, 0, 0) for p in pixels)
 
 

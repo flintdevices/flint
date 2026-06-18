@@ -70,7 +70,7 @@ def test_render_acquiring_state(tool, ctx):
     draw = ScaledDraw(img)
     tool.render(draw, img)
     tool.deinit(ctx)
-    pixels = list(img.getdata())
+    pixels = list(img.get_flattened_data())
     assert len(set(pixels)) > 1, "render() drew nothing — screen is blank"
 
 
@@ -90,7 +90,7 @@ def test_render_with_fix(tool, ctx):
     draw = ScaledDraw(img)
     tool.render(draw, img, theme=Theme())
     tool.deinit(ctx)
-    pixels = list(img.getdata())
+    pixels = list(img.get_flattened_data())
     assert len(set(pixels)) > 1, "render() drew nothing — screen is blank"
 
 

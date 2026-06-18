@@ -104,7 +104,7 @@ def test_render_shows_history(tool, ctx):
     tool.render(draw, img, theme=Theme())
     tool.deinit(ctx)
     # Must not crash and image must have non-background pixels
-    pixels = list(img.getdata())
+    pixels = list(img.get_flattened_data())
     unique = len(set(pixels))
     assert unique > 1, "render() drew nothing — screen is blank"
 
