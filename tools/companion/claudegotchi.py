@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING
 
 from PIL import Image
@@ -42,14 +43,50 @@ class ClaudegotchiTool:
         self._install_ip: str = ""
         self._install_url: str = ""
         self._qr_img = None  # PIL Image | None, cached after first render of screen 2
+        self._prev_tier: int = 0
+        self._happy_until: float = 0.0
+        self._last_tool_seen: str = ""
+        self._last_tool_time: float = 0.0
 
     def init(self, ctx: "FlintContext") -> None:
         CLAUDEGOTCHI_RUNTIME.start(ctx)
+        self._prev_tier = CLAUDEGOTCHI_RUNTIME.tier
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._install_ip = ""
         self._install_url = ""
         self._qr_img = None
+        self._prev_tier = 0
+        self._happy_until = 0.0
+        self._last_tool_seen = ""
+        self._last_tool_time = 0.0
+
+    def _resolve_state(self, rt) -> str:
+        now = time.monotonic()
+        current_tool = rt.last_tool or ""
+        current_tier = rt.tier
+
+        if rt.approval_pending:
+            return "approval"
+
+        if current_tool != self._last_tool_seen:
+            self._last_tool_seen = current_tool
+            self._last_tool_time = now
+
+        if current_tier > self._prev_tier:
+            self._prev_tier = current_tier
+            self._happy_until = now + 2.0
+
+        if now < self._happy_until:
+            return "happy"
+
+        if rt.connected and current_tool and (now - self._last_tool_time) < 3.0:
+            return "working"
+
+        if rt.connected and (now - self._last_tool_time) >= 3.0:
+            return "thinking"
+
+        return "idle"
 
     def render(self, draw: ScaledDraw, img: Image.Image, theme: "Theme | None" = None) -> None:
         from flint.ui.theme import Theme
@@ -68,8 +105,9 @@ class ClaudegotchiTool:
         body_y = HEADER_H + (h - HEADER_H - HINT_H) // 2
 
         render_draw = draw._draw if hasattr(draw, "_draw") else draw
-        render_pet(render_draw, _PET_X, body_y, tier, self._frame)  # type: ignore[arg-type]
-        self._frame = (self._frame + 1) % 32
+        _state = self._resolve_state(rt)
+        render_pet(render_draw, _PET_X, body_y, tier, self._frame, _state)  # type: ignore[arg-type]
+        self._frame = (self._frame + 1) % 64
 
         if rt.approval_pending:
             self._render_approval(draw, img, rt, font_sm, font_base, _t)
