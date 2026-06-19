@@ -24,3 +24,11 @@ class NavStack:
 
     def depth(self) -> int:
         return len(self._stack)
+
+    def breadcrumb(self) -> list[str]:
+        """Return module_name of each screen in stack order (bottom to top)."""
+        return [
+            s.module_name
+            for s in self._stack
+            if hasattr(s, "module_name") and s.module_name
+        ]

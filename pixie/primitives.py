@@ -15,6 +15,7 @@ from pixie.tokens import (
     STONE_500,
     STONE_700,
     SUCCESS,
+    TEXT_ACCENT,
     TEXT_INVERSE,
     TEXT_PRIMARY,
     TEXT_SECONDARY,
@@ -226,11 +227,29 @@ def draw_tool_header(
     title_color: tuple[int, int, int] = TEXT_PRIMARY,
     bg_color: tuple[int, int, int] = BG_SECONDARY,
     sep_color: tuple[int, int, int] = STONE_700,
+    breadcrumb: list[str] | None = None,
+    status_text: str | None = None,
 ) -> int:
-    """Draw header strip + title + separator line. Returns HEADER_H."""
+    """Draw header strip + title/breadcrumb + optional status annotation. Returns HEADER_H."""
+    from pixie.font import load_display_font
     w = img.width
     draw.rectangle([(0, 0), (w, HEADER_H)], fill=bg_color)
-    draw.text((4, 3), title, font=_load_font_fn(TEXT_SIZE["sm"]), fill=title_color)
+
+    if breadcrumb:
+        crumb_font = load_display_font(TEXT_SIZE["xs"])
+        trail = " > ".join(breadcrumb)
+        draw.text((4, 3), trail, font=crumb_font, fill=title_color)
+    else:
+        draw.text((4, 3), title, font=_load_font_fn(TEXT_SIZE["sm"]), fill=title_color)
+
+    if status_text:
+        ann_font = _load_font_fn(TEXT_SIZE["xs"])
+        try:
+            aw = int(draw.textlength(status_text, font=ann_font))
+        except Exception:
+            aw = len(status_text) * 5
+        draw.text((w - aw - 4, 3), status_text, font=ann_font, fill=TEXT_ACCENT)
+
     draw.line([(0, HEADER_H), (w, HEADER_H)], fill=sep_color, width=1)
     return HEADER_H
 
