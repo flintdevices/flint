@@ -12,14 +12,13 @@ Output:
 from __future__ import annotations
 
 import asyncio
-import io
 import json
 import os
 import signal
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PIL import Image
+from flint.display.image_utils import jpeg_to_rgb, resize_nearest
 
 try:
     from websockets.asyncio.client import connect as ws_connect
@@ -313,11 +312,11 @@ async def _wait_for_frame(ws, prev_data: bytes | None, timeout: float = 5.0) -> 
     return prev_data or b""
 
 
-def _jpeg_to_png(jpeg_data: bytes) -> Image.Image:
-    return Image.open(io.BytesIO(jpeg_data)).convert("RGB")
+def _jpeg_to_png(jpeg_data: bytes):
+    return jpeg_to_rgb(jpeg_data)
 
 
-def _save(img: Image.Image, path: Path) -> None:
+def _save(img, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     img.save(str(path), format="PNG")
     print(f"  saved {path.relative_to(REPO_ROOT)}")
@@ -449,7 +448,7 @@ async def _capture_shot(shot: Shot, keys: list[str]) -> None:
     img_1x = _jpeg_to_png(frame_1x)
     # Upscale 2x with nearest-neighbour to preserve pixel-art sharpness
     w, h = img_1x.size
-    img_2x = img_1x.resize((w * 2, h * 2), Image.Resampling.NEAREST)
+    img_2x = resize_nearest(img_1x, (w * 2, h * 2))
 
     _save(img_1x, OUT_DIR / "1x" / f"{shot.slug}.png")
     _save(img_2x, OUT_DIR / "2x" / f"{shot.slug}.png")

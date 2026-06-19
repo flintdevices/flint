@@ -3,8 +3,6 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
-from PIL import Image
-
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import BG_ELEVATED, ERROR
@@ -92,16 +90,16 @@ class CodeGotchiTool:
 
         return "idle"
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme: "Theme | None" = None) -> None:
+    def render(self, c: ScaledDraw, img, theme: "Theme | None" = None) -> None:
         from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.size
         font_sm = _default_font(_t.font_size_sm)
         font_base = _default_font(_t.font_size_md)
 
-        draw.rectangle([0, 0, w, h], fill=_t.bg)
-        draw_tool_header(draw, img, self.name, title_color=_t.fg, bg_color=_t.status_bg)
-        draw.text((w - 4, 3), _SCREEN_LABELS[self._screen], font=font_sm, fill=_t.muted, anchor="rt")
+        c.rectangle([0, 0, w, h], fill=_t.bg)
+        draw_tool_header(c, img, self.name, title_color=_t.fg, bg_color=_t.status_bg)
+        c.text((w - 4, 3), _SCREEN_LABELS[self._screen], font=font_sm, fill=_t.muted, anchor="rt")
 
         rt = CODEGOTCHI_RUNTIME
         rt.tick_approval_timeout()
@@ -109,7 +107,7 @@ class CodeGotchiTool:
         tier = rt.tier
         body_y = HEADER_H + (h - HEADER_H - HINT_H) // 2
 
-        render_draw = draw._draw if hasattr(draw, "_draw") else draw
+        render_draw = c._draw if hasattr(c, "_draw") else c
         _state = self._resolve_state(rt)
         render_pet(render_draw, _PET_X, body_y, tier, self._frame, _state)  # type: ignore[arg-type]
         self._frame = (self._frame + 1) % 64
@@ -117,15 +115,15 @@ class CodeGotchiTool:
         if rt.approval_pending:
             self._ensure_approval_modal(rt)
             if self._approval_modal and self._approval_modal.active:
-                self._approval_modal.render(draw, img, theme=_t)
+                self._approval_modal.render(c, img, theme=_t)
             return
 
         if self._screen == 0:
-            self._render_status(draw, stats, rt, body_y, font_sm, font_base, _t)
+            self._render_status(c, stats, rt, body_y, font_sm, font_base, _t)
         elif self._screen == 1:
-            self._render_stats(draw, stats, tier, w, body_y, font_sm, font_base, _t)
+            self._render_stats(c, stats, tier, w, body_y, font_sm, font_base, _t)
         else:
-            self._render_install(draw, img, font_sm, font_base, _t)
+            self._render_install(c, img, font_sm, font_base, _t)
 
         hints = [("◄ ►", "Screen"), ("BACK", "Exit")]
         if rt.connected:
@@ -134,13 +132,13 @@ class CodeGotchiTool:
             hints.insert(0, ("F1", "Start"))
         if self._screen == 0 and rt.error:
             hints.insert(0, ("OK", "Clear"))
-        render_key_hints(draw, img, hints, text_color=_t.muted)
+        render_key_hints(c, img, hints, text_color=_t.muted)
 
-    def _render_status(self, draw, stats, rt, cy, font_sm, font_base, _t) -> None:
+    def _render_status(self, c, stats, rt, cy, font_sm, font_base, _t) -> None:
         err = rt.error
         if err:
-            draw.text((_INFO_X, cy - 28), "TCP ERROR:", font=font_sm, fill=ERROR)
-            draw.text((_INFO_X, cy - 16), err[:32], font=font_sm, fill=ERROR)
+            c.text((_INFO_X, cy - 28), "TCP ERROR:", font=font_sm, fill=ERROR)
+            c.text((_INFO_X, cy - 16), err[:32], font=font_sm, fill=ERROR)
         rows = [
             ("STATUS", rt.status),
             ("TOOL", rt.last_tool or "—"),
@@ -150,10 +148,10 @@ class CodeGotchiTool:
         ]
         for i, (label, value) in enumerate(rows):
             y = cy - 24 + i * 14 + (16 if err else 0)
-            draw.text((_INFO_X, y), label, font=font_sm, fill=_t.muted)
-            draw.text((_INFO_X + 56, y), value, font=font_sm, fill=_t.fg)
+            c.text((_INFO_X, y), label, font=font_sm, fill=_t.muted)
+            c.text((_INFO_X + 56, y), value, font=font_sm, fill=_t.fg)
 
-    def _render_stats(self, draw, stats, tier, w, cy, font_sm, font_base, _t) -> None:
+    def _render_stats(self, c, stats, tier, w, cy, font_sm, font_base, _t) -> None:
         xp = stats.lifetime_tool_calls
         xp_max = _TIER_XP_MAX[min(tier, 3)]
         rows = [
@@ -164,17 +162,17 @@ class CodeGotchiTool:
         ]
         for i, (label, value) in enumerate(rows):
             y = cy - 24 + i * 14
-            draw.text((_INFO_X, y), label, font=font_sm, fill=_t.muted)
-            draw.text((_INFO_X + 56, y), value, font=font_sm, fill=_t.fg)
+            c.text((_INFO_X, y), label, font=font_sm, fill=_t.muted)
+            c.text((_INFO_X + 56, y), value, font=font_sm, fill=_t.fg)
 
         bar_y = cy + 28
         bar_w = w - _INFO_X - _PAD_X
-        draw.rectangle([_INFO_X, bar_y, _INFO_X + bar_w, bar_y + 6], fill=BG_ELEVATED)
+        c.rectangle([_INFO_X, bar_y, _INFO_X + bar_w, bar_y + 6], fill=BG_ELEVATED)
         xp_prev = [0, 100, 500, 2000][min(tier, 3)]
         if xp_max > xp_prev:
             fill_w = int(bar_w * min(xp - xp_prev, xp_max - xp_prev) / (xp_max - xp_prev))
             if fill_w > 0:
-                draw.rectangle([_INFO_X, bar_y, _INFO_X + fill_w, bar_y + 6], fill=_t.accent)
+                c.rectangle([_INFO_X, bar_y, _INFO_X + fill_w, bar_y + 6], fill=_t.accent)
 
     def _ensure_approval_modal(self, rt) -> None:
         ctx_text = rt.approval_context
@@ -189,8 +187,8 @@ class CodeGotchiTool:
                 on_result=lambda approved: rt.respond_approval(approved),
             )
 
-    def _render_install(self, draw, img, font_sm, font_base, _t) -> None:
-        draw.text((_INFO_X, HEADER_H + 8), "Install hooks on PC:", font=font_sm, fill=_t.muted)
+    def _render_install(self, c, img, font_sm, font_base, _t) -> None:
+        c.text((_INFO_X, HEADER_H + 8), "Install hooks on PC:", font=font_sm, fill=_t.muted)
         if not self._install_url:
             hostname = _codegotchi.device_hostname()
             port = WEB_RUNTIME.port or 8080
@@ -201,35 +199,35 @@ class CodeGotchiTool:
         full_cmd = "curl " + self._install_url + " | bash"
         available_w = w - _INFO_X - _PAD_X
         y = HEADER_H + 24
-        if draw.textlength(full_cmd, font=font_sm) > available_w:
+        if c.textlength(full_cmd, font=font_sm) > available_w:
             remaining = full_cmd
             while remaining:
                 for i in range(len(remaining), 0, -1):
-                    if draw.textlength(remaining[:i], font=font_sm) <= available_w:
-                        draw.text((_INFO_X, y), remaining[:i], font=font_sm, fill=_t.accent)
+                    if c.textlength(remaining[:i], font=font_sm) <= available_w:
+                        c.text((_INFO_X, y), remaining[:i], font=font_sm, fill=_t.accent)
                         remaining = remaining[i:]
                         y += 12
                         break
                 else:
-                    draw.text((_INFO_X, y), remaining, font=font_sm, fill=_t.accent)
+                    c.text((_INFO_X, y), remaining, font=font_sm, fill=_t.accent)
                     break
         else:
-            draw.text((_INFO_X, y), full_cmd, font=font_sm, fill=_t.accent)
+            c.text((_INFO_X, y), full_cmd, font=font_sm, fill=_t.accent)
         qr_y = y + 14
         if self._qr_img is not None:
             img.paste(self._qr_img, (_INFO_X, qr_y))
         else:
-            draw.text((_INFO_X, qr_y), "(qrcode unavailable)", font=font_sm, fill=_t.muted)
+            c.text((_INFO_X, qr_y), "(qrcode unavailable)", font=font_sm, fill=_t.muted)
 
     def _make_qr(self, url: str):
         try:
             import qrcode
-            from PIL import Image as PILImage
+            from flint.display.image_utils import resize_nearest
             qr = qrcode.QRCode(box_size=2, border=1)
             qr.add_data(url)
             qr.make(fit=True)
             qr_img = qr.make_image(fill_color="white", back_color="black").convert("RGB")
-            return qr_img.resize((60, 60), PILImage.Resampling.NEAREST)
+            return resize_nearest(qr_img, (60, 60))
         except Exception:
             return None
 

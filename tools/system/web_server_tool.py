@@ -1,7 +1,7 @@
+from __future__ import annotations
 import asyncio
 import socket
 import threading
-from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, TEXT_MUTED, WARNING, ERROR
@@ -119,7 +119,7 @@ class WebServerTool:
             if screen_cast is not None:
                 screen_cast.set_loop(None)
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         t = theme
         y0 = t.status_bar_h + t.padding_y + 4
         font_base = _default_font(t.font_size_sm)
@@ -131,39 +131,39 @@ class WebServerTool:
         cred_color = TEXT_MUTED if configured else WARNING
 
         if RUNTIME.running:
-            draw.text((t.padding_x, y0), "STATUS: RUNNING", fill=SUCCESS, font=font_base)
-            draw.text((t.padding_x, y0 + 16), f"IP: {RUNTIME.ip}", fill=t.fg, font=font_base)
-            draw.text((t.padding_x, y0 + 32), f"PORT: {RUNTIME.port}", fill=t.fg, font=font_base)
-            draw.text((t.padding_x, y0 + 52), cred_label, fill=cred_color, font=font_mono)
-            render_key_hints(draw, img, [("OK", "Stop"), ("BACK", "Exit")])
+            c.text((t.padding_x, y0), "STATUS: RUNNING", fill=SUCCESS, font=font_base)
+            c.text((t.padding_x, y0 + 16), f"IP: {RUNTIME.ip}", fill=t.fg, font=font_base)
+            c.text((t.padding_x, y0 + 32), f"PORT: {RUNTIME.port}", fill=t.fg, font=font_base)
+            c.text((t.padding_x, y0 + 52), cred_label, fill=cred_color, font=font_mono)
+            render_key_hints(c, img, [("OK", "Stop"), ("BACK", "Exit")])
             return
 
         if self._error_msg:
             err = f"ERR: {self._error_msg}"
             if len(err) > 48:
                 err = err[:45] + "..."
-            draw.text((t.padding_x, y0), err, fill=ERROR, font=font_mono)
+            c.text((t.padding_x, y0), err, fill=ERROR, font=font_mono)
         else:
-            draw.text((t.padding_x, y0), "STATUS: STOPPED", fill=TEXT_MUTED, font=font_base)
+            c.text((t.padding_x, y0), "STATUS: STOPPED", fill=TEXT_MUTED, font=font_base)
 
         fy = y0 + 16
         field_w = img.width - t.padding_x * 2
         row_h = 18
 
         self._inp_user.render(
-            draw, img,
+            c, img,
             rect=(t.padding_x, fy, field_w, row_h),
             focused=self._focus.is_focused(_FOCUS_USER),
             has_keyboard=has_kb,
         )
         self._inp_pass.render(
-            draw, img,
+            c, img,
             rect=(t.padding_x, fy + 20, field_w, row_h),
             focused=self._focus.is_focused(_FOCUS_PASS),
             has_keyboard=has_kb,
         )
         self._sel_auto.render(
-            draw, img,
+            c, img,
             rect=(t.padding_x, fy + 40, field_w, row_h),
             focused=self._focus.is_focused(_FOCUS_AUTO),
         )
@@ -173,22 +173,22 @@ class WebServerTool:
         btn_x = t.padding_x + (field_w - (btn_w * 2 + gap)) // 2
         btn_y = fy + 60
         self._btn_save.render(
-            draw, img,
+            c, img,
             rect=(btn_x, btn_y, btn_w, 14),
             focused=self._focus.is_focused(_FOCUS_SAVE),
         )
         self._btn_start.render(
-            draw, img,
+            c, img,
             rect=(btn_x + btn_w + gap, btn_y, btn_w, 14),
             focused=self._focus.is_focused(_FOCUS_START),
         )
 
         if self._save_msg:
-            draw.text((t.padding_x, fy + 80), self._save_msg, fill=self._save_color, font=font_mono)
+            c.text((t.padding_x, fy + 80), self._save_msg, fill=self._save_color, font=font_mono)
 
-        draw.text((t.padding_x, fy + 92), cred_label, fill=cred_color, font=font_mono)
+        c.text((t.padding_x, fy + 92), cred_label, fill=cred_color, font=font_mono)
 
-        render_key_hints(draw, img, [("▲▼", "Focus"), ("OK", "Select"), ("BACK", "Exit")])
+        render_key_hints(c, img, [("▲▼", "Focus"), ("OK", "Select"), ("BACK", "Exit")])
 
     def is_text_editing(self, ctx) -> bool:
         return self._inp_user.is_editing() or self._inp_pass.is_editing()

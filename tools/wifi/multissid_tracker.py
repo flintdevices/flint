@@ -1,10 +1,10 @@
+from __future__ import annotations
 import json
 import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
 
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
@@ -76,20 +76,20 @@ class MultiSSIDTracker(NavigationMixin):
                 pass
             self._mon_iface = None
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         w, h = img.width, img.height
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
-        self._render_header(draw, w)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        c.rectangle([(0, 0), (w, h)], fill=VOID)
+        self._render_header(c, w)
+        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         if self.current_view == "detail":
-            self._render_detail(draw, img)
+            self._render_detail(c, img)
         else:
-            self._render_devices(draw, img)
+            self._render_devices(c, img)
 
         if self._export_msg:
             font = load_font("xs")
-            draw.text((_PAD_X, _HEADER_H + _PAD_Y), self._export_msg[:40],
+            c.text((_PAD_X, _HEADER_H + _PAD_Y), self._export_msg[:40],
                       fill=SUCCESS, font=font)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
@@ -232,48 +232,48 @@ class MultiSSIDTracker(NavigationMixin):
     # Rendering
     # ------------------------------------------------------------------
 
-    def _render_header(self, draw: ScaledDraw, w: int) -> None:
+    def _render_header(self, c: ScaledDraw, w: int) -> None:
         font = load_font("sm")
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 4), "MULTI-SSID", fill=CYAN_500, font=font)
+        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        c.text((_PAD_X, 4), "MULTI-SSID", fill=CYAN_500, font=font)
         with self._lock:
             total = len(self._probes)
             confirmed = len(self._confirmed)
         status_color = INFO if self._running else TEXT_MUTED
         status = "RUN" if self._running else "IDLE"
         summary = f"{total} dev  {confirmed}!  {status}"
-        draw.text((w - 100, 4), summary, fill=status_color, font=font)
+        c.text((w - 100, 4), summary, fill=status_color, font=font)
 
-    def _render_devices(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def _render_devices(self, c: ScaledDraw, img) -> None:
         font = load_font("xs")
         content_top = _HEADER_H + _PAD_Y
         content_bottom = img.height - _FOOTER_H - _PAD_Y
 
         if self._error:
-            draw.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)
-            render_key_hints(draw, img, [("TAB", "Retry"), ("BACK", "Exit")])
+            c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)
+            render_key_hints(c, img, [("TAB", "Retry"), ("BACK", "Exit")])
             return
 
         if not self._table.rows:
             msg = "TAB: start capture" if not self._running else "Scanning probes..."
             color = TEXT_MUTED if not self._running else WARNING
-            draw.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
-            draw.text((_PAD_X, content_top + 36),
+            c.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
+            c.text((_PAD_X, content_top + 36),
                       f"Alert at {_MULTISSID_THRESHOLD}+ SSIDs", fill=TEXT_MUTED, font=font)
-            render_key_hints(draw, img, [("TAB", "Start"), ("F2", "Export")])
+            render_key_hints(c, img, [("TAB", "Start"), ("F2", "Export")])
             return
 
         rect = (0, content_top, img.width, content_bottom)
-        self._table.render(draw, img, rect)
+        self._table.render(c, img, rect)
 
         hints = [
             ("TAB", "Stop" if self._running else "Start"),
             ("F2", "Export"),
             ("▶", "Detail"),
         ]
-        render_key_hints(draw, img, hints)
+        render_key_hints(c, img, hints)
 
-    def _render_detail(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def _render_detail(self, c: ScaledDraw, img) -> None:
         font_sm = load_font("sm")
         font_xs = load_font("xs")
         content_top = _HEADER_H + _PAD_Y
@@ -285,9 +285,9 @@ class MultiSSIDTracker(NavigationMixin):
             confirmed = self._confirmed
 
         if not rows or self._selected_idx >= len(rows):
-            draw.text((_PAD_X, content_top + 8), "No device selected",
+            c.text((_PAD_X, content_top + 8), "No device selected",
                       fill=TEXT_MUTED, font=font_xs)
-            render_key_hints(draw, img, [("◀", "Back")])
+            render_key_hints(c, img, [("◀", "Back")])
             return
 
         mac, ssids = rows[self._selected_idx]
@@ -298,22 +298,22 @@ class MultiSSIDTracker(NavigationMixin):
 
         y = content_top + 2
         mac_color = WARNING if is_confirmed else CYAN_500
-        draw.text((_PAD_X, y), mac, fill=mac_color, font=font_sm)
+        c.text((_PAD_X, y), mac, fill=mac_color, font=font_sm)
         y += _ROW_H
 
         status_str = f"RSSI:{rssi_str}  SSIDs:{len(ssid_list)}"
         if is_confirmed:
             status_str += "  [ALERT]"
-        draw.text((_PAD_X, y), status_str, fill=TEXT_SECONDARY, font=font_xs)
+        c.text((_PAD_X, y), status_str, fill=TEXT_SECONDARY, font=font_xs)
         y += _ROW_H
-        draw.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
+        c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
         y += 4
 
         rows_avail = (img.height - _FOOTER_H - y) // _ROW_H
         visible = ssid_list[self._detail_scroll:self._detail_scroll + rows_avail]
         for ssid in visible:
             label = ssid if ssid else "<hidden>"
-            draw.text((_PAD_X + 4, y), label[:36], fill=TEXT_PRIMARY, font=font_xs)
+            c.text((_PAD_X + 4, y), label[:36], fill=TEXT_PRIMARY, font=font_xs)
             y += _ROW_H
 
-        render_key_hints(draw, img, [("◀", "Back"), ("▲▼", "Scroll")])
+        render_key_hints(c, img, [("◀", "Back"), ("▲▼", "Scroll")])

@@ -1,9 +1,9 @@
+from __future__ import annotations
 import json
 import threading
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
@@ -172,16 +172,16 @@ class EvilTwinDetect:
             return "BACK"
         return None
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         w, h = img.width, img.height
         font_sm = load_font("sm")
         font_xs = load_font("xs")
 
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=VOID)
 
         # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), "EVIL TWIN DETECT", font=font_sm, fill=CYAN_500)
+        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        c.text((_PAD_X, 3), "EVIL TWIN DETECT", font=font_sm, fill=CYAN_500)
 
         # Status indicator
         count = len(self._threats)
@@ -198,14 +198,14 @@ class EvilTwinDetect:
             status = "CLEAN"
             status_color = TEXT_MUTED
 
-        draw.text((w - 80, 3), status, font=font_xs, fill=status_color)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        c.text((w - 80, 3), status, font=font_xs, fill=status_color)
+        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         content_top = _HEADER_H + _PAD_Y
 
         if not self._threats:
             msg = "Scanning for threats..." if self._running else "No threats detected"
-            draw.text((_PAD_X, content_top + 20), msg, font=font_sm, fill=TEXT_MUTED)
+            c.text((_PAD_X, content_top + 20), msg, font=font_sm, fill=TEXT_MUTED)
         else:
             # Build or reuse table; rebuild when threats list changes
             if self._table is None:
@@ -217,10 +217,10 @@ class EvilTwinDetect:
                 ]
 
             table_rect = (_PAD_X, content_top, w - _PAD_X, h - _ROW_H - _PAD_Y)
-            self._table.render(draw, img, table_rect)
+            self._table.render(c, img, table_rect)
 
         if self._running:
             hints = [("OK", "Stop"), ("BACK", "Exit")]
         else:
             hints = [("OK", "Rescan"), ("▲▼", "Scroll"), ("BACK", "Exit")]
-        render_key_hints(draw, img, hints=hints)
+        render_key_hints(c, img, hints=hints)

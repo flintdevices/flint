@@ -5,7 +5,6 @@ import time
 from collections import deque
 from typing import TYPE_CHECKING
 
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
@@ -129,7 +128,7 @@ class SysmonTool:
         self._stop = True
         self._ctx = None
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
@@ -137,19 +136,19 @@ class SysmonTool:
         font_sm = _default_font(_t.font_size_sm)
         font_xs = _default_font(_t.font_size_xs)
 
-        draw.rectangle([(0, 0), (w, h)], fill=_t.bg)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(draw, img, "SYSMON", title_color=_t.fg, bg_color=_t.status_bg)
+        draw_tool_header(c, img, "SYSMON", title_color=_t.fg, bg_color=_t.status_bg)
         view_name = _VIEWS[self._view_idx]
         tab_x = 55
         for i, label in enumerate(_VIEWS):
             active = i == self._view_idx
             color = _t.accent if active else _t.muted
             short = label[:4].upper()
-            draw.text((tab_x + i * 66, 3), short, font=font_xs, fill=color)
+            c.text((tab_x + i * 66, 3), short, font=font_xs, fill=color)
             if active:
                 bar_x = tab_x + i * 66
-                draw.rectangle([(bar_x, _HEADER_H - 2), (bar_x + 24, _HEADER_H - 1)], fill=_t.accent)
+                c.rectangle([(bar_x, _HEADER_H - 2), (bar_x + 24, _HEADER_H - 1)], fill=_t.accent)
 
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
@@ -168,24 +167,24 @@ class SysmonTool:
             cpu_hist = list(self._cpu_history)
 
         if view_name == "Dashboard":
-            self._render_dashboard(draw, img, content_top, content_bottom, font_sm, font_xs,
+            self._render_dashboard(c, img, content_top, content_bottom, font_sm, font_xs,
                                    cpu, mem, temp, disk_used, disk_free, disk_total, uptime, load, _t)
         elif view_name == "CPU Graph":
-            self._render_cpu_graph(draw, img, content_top, content_bottom, font_sm, font_xs,
+            self._render_cpu_graph(c, img, content_top, content_bottom, font_sm, font_xs,
                                    cpu, cpu_hist, _t)
         elif view_name == "Network":
-            self._render_network(draw, img, content_top, content_bottom, font_sm, font_xs, net_rates, _t)
+            self._render_network(c, img, content_top, content_bottom, font_sm, font_xs, net_rates, _t)
         else:
-            self._render_net_info(draw, img, content_top, content_bottom, font_sm, font_xs, iface_ips, _t)
+            self._render_net_info(c, img, content_top, content_bottom, font_sm, font_xs, iface_ips, _t)
 
         # Footer hints
         if view_name in ("Network", "Net Info"):
-            render_key_hints(draw, img, [("◄ ►", "Switch"), ("▲▼", "Scroll"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("◄ ►", "Switch"), ("▲▼", "Scroll"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
         else:
-            render_key_hints(draw, img, [("◄ ►", "Switch"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("◄ ►", "Switch"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
 
     def _render_dashboard(
-        self, draw, img, top, bottom, font_sm, font_xs,
+        self, c, img, top, bottom, font_sm, font_xs,
         cpu, mem, temp, disk_used, disk_free, disk_total, uptime, load,
         _t,
     ) -> None:
@@ -193,43 +192,43 @@ class SysmonTool:
         y = top + 2
 
         # CPU row with progress bar
-        draw.text((_PAD_X, y), "CPU", font=font_xs, fill=_t.muted)
+        c.text((_PAD_X, y), "CPU", font=font_xs, fill=_t.muted)
         bar_x = 30
         bar_w = w - bar_x - _PAD_X - 38
-        draw.rectangle([(bar_x, y + 1), (bar_x + bar_w, y + 8)], outline=STONE_700, width=1)
+        c.rectangle([(bar_x, y + 1), (bar_x + bar_w, y + 8)], outline=STONE_700, width=1)
         fill_w = max(0, int(cpu / 100 * bar_w))
         if fill_w > 0:
-            draw.rectangle([(bar_x + 1, y + 2), (bar_x + fill_w, y + 7)], fill=_cpu_color(cpu))
-        draw.text((bar_x + bar_w + 4, y), f"{cpu:.0f}%", font=font_xs, fill=_cpu_color(cpu))
+            c.rectangle([(bar_x + 1, y + 2), (bar_x + fill_w, y + 7)], fill=_cpu_color(cpu))
+        c.text((bar_x + bar_w + 4, y), f"{cpu:.0f}%", font=font_xs, fill=_cpu_color(cpu))
         y += _ROW_H
 
         # Temp
         tc = _temp_color(temp)
-        draw.text((_PAD_X, y), "TEMP", font=font_xs, fill=_t.muted)
-        draw.text((40, y), f"{temp:.1f}C", font=font_xs, fill=tc)
+        c.text((_PAD_X, y), "TEMP", font=font_xs, fill=_t.muted)
+        c.text((40, y), f"{temp:.1f}C", font=font_xs, fill=tc)
         y += _ROW_H
 
         # Memory
-        draw.text((_PAD_X, y), "RAM", font=font_xs, fill=_t.muted)
-        draw.text((40, y), f"{mem}MB", font=font_xs, fill=_t.fg)
+        c.text((_PAD_X, y), "RAM", font=font_xs, fill=_t.muted)
+        c.text((40, y), f"{mem}MB", font=font_xs, fill=_t.fg)
         y += _ROW_H
 
         # Disk
-        draw.text((_PAD_X, y), "DISK", font=font_xs, fill=_t.muted)
-        draw.text((40, y), f"{disk_used}/{disk_total}G", font=font_xs, fill=_t.fg)
+        c.text((_PAD_X, y), "DISK", font=font_xs, fill=_t.muted)
+        c.text((40, y), f"{disk_used}/{disk_total}G", font=font_xs, fill=_t.fg)
         y += _ROW_H
 
         # Uptime & load
-        draw.line([(0, y), (w, y)], fill=STONE_700, width=1)
+        c.line([(0, y), (w, y)], fill=STONE_700, width=1)
         y += 3
-        draw.text((_PAD_X, y), "UP", font=font_xs, fill=_t.muted)
-        draw.text((28, y), _fmt_uptime(uptime), font=font_xs, fill=_t.muted)
+        c.text((_PAD_X, y), "UP", font=font_xs, fill=_t.muted)
+        c.text((28, y), _fmt_uptime(uptime), font=font_xs, fill=_t.muted)
         y += _ROW_H
-        draw.text((_PAD_X, y), "LOAD", font=font_xs, fill=_t.muted)
-        draw.text((40, y), f"{load:.2f}", font=font_xs, fill=_t.muted)
+        c.text((_PAD_X, y), "LOAD", font=font_xs, fill=_t.muted)
+        c.text((40, y), f"{load:.2f}", font=font_xs, fill=_t.muted)
 
     def _render_cpu_graph(
-        self, draw, img, top, bottom, font_sm, font_xs, cpu, cpu_hist,
+        self, c, img, top, bottom, font_sm, font_xs, cpu, cpu_hist,
         _t,
     ) -> None:
         w = img.width
@@ -241,23 +240,23 @@ class SysmonTool:
         sparkline = Sparkline(samples=list(cpu_hist), color=_t.accent)
         rect_w = graph_right - graph_left
         rect_h = graph_bottom - graph_top
-        sparkline.render(draw, img, (graph_left, graph_top, rect_w, rect_h))
+        sparkline.render(c, img, (graph_left, graph_top, rect_w, rect_h))
 
         # Y-axis labels
         for pct in (0, 50, 100):
             y_pos = graph_bottom - int(pct / 100 * rect_h)
-            draw.text((0, y_pos - 4), f"{pct:>3}", font=font_xs, fill=_t.muted)
+            c.text((0, y_pos - 4), f"{pct:>3}", font=font_xs, fill=_t.muted)
 
         # Current value label
-        # draw.text((_PAD_X, bottom - 2), f"NOW {cpu:.0f}%", font=font_xs, fill=_cpu_color(cpu))
+        # c.text((_PAD_X, bottom - 2), f"NOW {cpu:.0f}%", font=font_xs, fill=_cpu_color(cpu))
 
     def _render_network(
-        self, draw, img, top, bottom, font_sm, font_xs, net_rates,
+        self, c, img, top, bottom, font_sm, font_xs, net_rates,
         _t,
     ) -> None:
         ifaces = list(net_rates.items())
         if not ifaces:
-            draw.text((_PAD_X, top + 20), "No interfaces", font=font_xs, fill=_t.muted)
+            c.text((_PAD_X, top + 20), "No interfaces", font=font_xs, fill=_t.muted)
             return
 
         y = top + 2
@@ -267,18 +266,18 @@ class SysmonTool:
 
         for i in range(start, end):
             iface, (rx, tx) = ifaces[i]
-            draw.text((_PAD_X, y), iface.upper(), font=font_xs, fill=_t.accent)
+            c.text((_PAD_X, y), iface.upper(), font=font_xs, fill=_t.accent)
             y += _ROW_H
-            draw.text((_PAD_X + 8, y), f"RX {_fmt_bytes(rx)}", font=font_xs, fill=SUCCESS)
-            draw.text((_PAD_X + 90, y), f"TX {_fmt_bytes(tx)}", font=font_xs, fill=WARNING)
+            c.text((_PAD_X + 8, y), f"RX {_fmt_bytes(rx)}", font=font_xs, fill=SUCCESS)
+            c.text((_PAD_X + 90, y), f"TX {_fmt_bytes(tx)}", font=font_xs, fill=WARNING)
             y += _ROW_H
 
     def _render_net_info(
-        self, draw, img, top, bottom, font_sm, font_xs, iface_ips,
+        self, c, img, top, bottom, font_sm, font_xs, iface_ips,
         _t,
     ) -> None:
         if not iface_ips:
-            draw.text((_PAD_X, top + 20), "No interfaces", font=font_xs, fill=_t.muted)
+            c.text((_PAD_X, top + 20), "No interfaces", font=font_xs, fill=_t.muted)
             return
 
         y = top + 2
@@ -288,9 +287,9 @@ class SysmonTool:
 
         for i in range(start, end):
             iface, ip = iface_ips[i]
-            draw.text((_PAD_X, y), iface.upper(), font=font_xs, fill=_t.accent)
+            c.text((_PAD_X, y), iface.upper(), font=font_xs, fill=_t.accent)
             y += _ROW_H
-            draw.text((_PAD_X + 8, y), ip, font=font_xs, fill=_t.fg)
+            c.text((_PAD_X + 8, y), ip, font=font_xs, fill=_t.fg)
             y += _ROW_H
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:

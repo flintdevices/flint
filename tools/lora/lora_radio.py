@@ -1,5 +1,5 @@
+from __future__ import annotations
 import threading
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.theme import (
@@ -57,14 +57,14 @@ class LoraRadioTool:
         self._stop.set()
         self._receiving = False
 
-    def render(self, draw, img: Image.Image, theme=None) -> None:
+    def render(self, c, img, theme=None) -> None:
         from flint.ui.theme import Theme  # deferred: avoids display→ui circular import
         _t = theme or Theme()
         w, h = img.width, img.height
         font_sm   = load_font("sm")
         font_base = load_font("base")
 
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=VOID)
 
         with self._lock:
             history    = list(self._history)
@@ -75,9 +75,9 @@ class LoraRadioTool:
             last_rssi  = self._last_rssi
             last_snr   = self._last_snr
 
-        draw_tool_header(draw, img, "LORA RADIO")
+        draw_tool_header(c, img, "LORA RADIO")
         freq_label = f"{self._freq_mhz:.1f}MHz  SF{self._sf}  BW{int(self._bw_khz)}"
-        draw.text((w - 110, 4), freq_label, font=font_sm, fill=TEXT_ACCENT)
+        c.text((w - 110, 4), freq_label, font=font_sm, fill=TEXT_ACCENT)
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
@@ -85,20 +85,20 @@ class LoraRadioTool:
         # Status row
         status_y = content_top + 2
         if error:
-            draw.text((_PAD_X, status_y), f"ERR: {error[:42]}", font=font_base, fill=ERROR)
+            c.text((_PAD_X, status_y), f"ERR: {error[:42]}", font=font_base, fill=ERROR)
         elif receiving:
-            draw.text((_PAD_X, status_y), "Listening...", font=font_base, fill=WARNING)
+            c.text((_PAD_X, status_y), "Listening...", font=font_base, fill=WARNING)
         elif tx_sent:
-            draw.text((_PAD_X, status_y), "Sent.", font=font_base, fill=SUCCESS)
+            c.text((_PAD_X, status_y), "Sent.", font=font_base, fill=SUCCESS)
         elif last_rssi is not None:
             snr_str = f"{last_snr:.1f}" if last_snr is not None else "?"
-            draw.text(
+            c.text(
                 (_PAD_X, status_y),
                 f"RSSI {last_rssi}dBm  SNR {snr_str}dB",
                 font=font_base, fill=SUCCESS,
             )
         else:
-            draw.text((_PAD_X, status_y), "Ready. TAB=RX  OK=TX", font=font_base, fill=TEXT_MUTED)
+            c.text((_PAD_X, status_y), "Ready. TAB=RX  OK=TX", font=font_base, fill=TEXT_MUTED)
 
         # Message history table
         table_top = status_y + _ROW_H + 2
@@ -117,15 +117,15 @@ class LoraRadioTool:
                 rows_data.append([hex_str, str(pkt["rssi"]), f"{pkt['snr']:.1f}"])
 
             table = ScrollableTable(columns=col_headers, col_widths=col_widths, rows=rows_data)
-            table.render(draw, img, (0, table_top, w, content_bottom - table_top))
+            table.render(c, img, (0, table_top, w, content_bottom - table_top))
         else:
-            draw.text((_PAD_X, table_top + 4), "No messages.", font=font_base, fill=TEXT_MUTED)
+            c.text((_PAD_X, table_top + 4), "No messages.", font=font_base, fill=TEXT_MUTED)
 
         # Key hints
         if self._receiving:
-            render_key_hints(draw, img, hints=[("BACK", "Stop")])
+            render_key_hints(c, img, hints=[("BACK", "Stop")])
         else:
-            render_key_hints(draw, img, hints=[
+            render_key_hints(c, img, hints=[
                 ("TAB", "Receive"),
                 ("OK",  "Send"),
                 ("BACK", "Exit"),

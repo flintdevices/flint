@@ -1,3 +1,4 @@
+from __future__ import annotations
 import random
 import string
 import tempfile
@@ -5,7 +6,6 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
 
 from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
@@ -52,16 +52,16 @@ class BeaconSpam(NavigationMixin):
     def deinit(self, ctx: Any) -> None:
         self._running = False
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         _t = theme or Theme()
-        draw.rectangle([0, 0, img.width, img.height], fill=_t.bg)
+        c.rectangle([0, 0, img.width, img.height], fill=_t.bg)
         if not self._warning.acknowledged:
-            self._warning.render(draw, img, _t)
+            self._warning.render(c, img, _t)
             return
         if self.current_view == "CONFIG":
-            self._render_config(draw, img, _t)
+            self._render_config(c, img, _t)
         else:
-            self._render_status(draw, img, _t)
+            self._render_status(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if not self._warning.acknowledged:
@@ -192,24 +192,24 @@ class BeaconSpam(NavigationMixin):
     # Rendering
     # ------------------------------------------------------------------
 
-    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str, _t: Theme) -> None:
+    def _render_header(self, c: ScaledDraw, img, title: str, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
-        draw.rectangle([0, 0, img.width, _HEADER_H], fill=_t.status_bg)
-        draw.text((4, 3), title, fill=_t.accent, font=font)
+        c.rectangle([0, 0, img.width, _HEADER_H], fill=_t.status_bg)
+        c.text((4, 3), title, fill=_t.accent, font=font)
 
-    def _render_config(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
-        self._render_header(draw, img, "BEACON SPAM", _t)
+    def _render_config(self, c: ScaledDraw, img, _t: Theme) -> None:
+        self._render_header(c, img, "BEACON SPAM", _t)
         if self._param_screen is not None:
-            self._param_screen.render(draw, img, _t)
+            self._param_screen.render(c, img, _t)
 
-    def _render_status(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+    def _render_status(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_xs)
-        self._render_header(draw, img, "BEACON SPAM", _t)
+        self._render_header(c, img, "BEACON SPAM", _t)
 
         y = _HEADER_H + 6
         status_color = _t.accent if self._running else _t.muted
         status_text = "RUNNING" if self._running else "STOPPED"
-        draw.text((4, y), f"Status:  {status_text}", fill=status_color, font=font_sm)
+        c.text((4, y), f"Status:  {status_text}", fill=status_color, font=font_sm)
         y += 14
 
         if self._param_screen:
@@ -217,18 +217,18 @@ class BeaconSpam(NavigationMixin):
             mode = str(v.get("mode", "funny"))
             channel = str(v.get("channel", 6))
             iface = str(v.get("iface", ""))
-            draw.text((4, y), f"Mode:    {mode}", fill=_t.fg, font=font_sm)
+            c.text((4, y), f"Mode:    {mode}", fill=_t.fg, font=font_sm)
             y += 13
-            draw.text((4, y), f"Channel: {channel}", fill=_t.fg, font=font_sm)
+            c.text((4, y), f"Channel: {channel}", fill=_t.fg, font=font_sm)
             y += 13
-            draw.text((4, y), f"Iface:   {iface}", fill=_t.muted, font=font_sm)
+            c.text((4, y), f"Iface:   {iface}", fill=_t.muted, font=font_sm)
             y += 13
 
-        draw.text((4, y), f"Rounds:  {self._beacons}", fill=SUCCESS, font=font_sm)
+        c.text((4, y), f"Rounds:  {self._beacons}", fill=SUCCESS, font=font_sm)
         y += 13
 
         if self._error:
-            draw.text((4, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font_sm)
+            c.text((4, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font_sm)
 
         hint = [("OK", "Stop")] if self._running else [("OK", "Back")]
-        render_key_hints(draw, img, hint, text_color=_t.muted)
+        render_key_hints(c, img, hint, text_color=_t.muted)

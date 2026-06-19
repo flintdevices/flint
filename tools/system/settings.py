@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from PIL import Image
 
 from flint.core.prefs import Prefs, PrefsStore
 from flint.core.tool import flint_tool
@@ -54,5 +53,5 @@ class SettingsTool(FormScreenBase):
     def _key_hints(self) -> list[tuple[str, str]]:
         return [("▲▼", "Move"), ("◄ ►", "Change"), ("OK", "Save"), ("BACK", "Cancel")]
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        super().render(draw, img, theme)
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
+        super().render(c, img, theme)

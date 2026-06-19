@@ -51,16 +51,16 @@ class GpsInfoTool:
         self._repoll.set()
         self._polling = False
 
-    def render(self, draw, img, theme=None) -> None:
+    def render(self, c, img, theme=None) -> None:
         from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
         font_sm   = _default_font(_t.font_size_sm)
         font_base = _default_font(_t.font_size_md)
 
-        draw.rectangle([(0, 0), (w, h)], fill=_t.bg)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(draw, img, "GPS INFO", title_color=_t.fg, bg_color=_t.status_bg)
+        draw_tool_header(c, img, "GPS INFO", title_color=_t.fg, bg_color=_t.status_bg)
         if self._polling:
             status_label = "POLLING"
             status_color = WARNING
@@ -70,21 +70,21 @@ class GpsInfoTool:
         else:
             status_label = "NO FIX"
             status_color = _t.muted
-        draw.text((w - 60, 4), status_label, font=font_sm, fill=status_color)
+        c.text((w - 60, 4), status_label, font=font_sm, fill=status_color)
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
 
         if self._error:
-            draw.text((_PAD_X, content_top + 4), f"ERR: {self._error[:42]}", font=font_base, fill=ERROR)
-            render_key_hints(draw, img, hints=[("TAB", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, content_top + 4), f"ERR: {self._error[:42]}", font=font_base, fill=ERROR)
+            render_key_hints(c, img, hints=[("TAB", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         if self._fix is None:
             # Acquiring state
             acq_y = content_top + (content_bottom - content_top) // 2 - 6
-            draw.text((_PAD_X, acq_y), "Acquiring...", font=font_base, fill=_t.muted)
-            render_key_hints(draw, img, hints=[("TAB", "Re-poll"), ("BACK", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, acq_y), "Acquiring...", font=font_base, fill=_t.muted)
+            render_key_hints(c, img, hints=[("TAB", "Re-poll"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         fix = self._fix
@@ -97,16 +97,16 @@ class GpsInfoTool:
             StatCard(label="ALT",  value=f"{fix['alt_m']:.0f}m",  color=_t.fg),
             StatCard(label="SAT",  value=str(fix["satellites"]),   color=SUCCESS),
         ])
-        grid.render(draw, img, (0, content_top, w, grid_h))
+        grid.render(c, img, (0, content_top, w, grid_h))
 
         # Second row: HDOP + SPEED as inline text
         row2_y = content_top + grid_h + _PAD_Y
         hdop_str  = f"HDOP {fix['hdop']:.1f}"
         speed_str = f"SPD {fix['speed_kmh']:.1f}km/h"
-        draw.text((_PAD_X, row2_y), hdop_str,  font=font_base, fill=_t.muted)
-        draw.text((_PAD_X + 90, row2_y), speed_str, font=font_base, fill=_t.muted)
+        c.text((_PAD_X, row2_y), hdop_str,  font=font_base, fill=_t.muted)
+        c.text((_PAD_X + 90, row2_y), speed_str, font=font_base, fill=_t.muted)
 
-        render_key_hints(draw, img, hints=[("TAB", "Re-poll"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("TAB", "Re-poll"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
         if key in ("KEY1", "TAB"):

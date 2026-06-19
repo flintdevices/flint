@@ -4,7 +4,6 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
-from PIL import Image
 
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
@@ -237,40 +236,40 @@ class StationScanTool(NavigationMixin):
             return sorted(clients, key=lambda c: c["packets"], reverse=True)
         return sorted(clients, key=lambda c: len(c["probes"]), reverse=True)
 
-    def render(self, draw: "ScaledDraw", img: "Image.Image", theme=None) -> None:
+    def render(self, c: "ScaledDraw", img, theme=None) -> None:
         w, h = img.width, img.height
         font_sm = load_font("sm")
         font_xs = load_font("xs")
 
         # Background
-        draw.rectangle([(0, 0), (w, h)], fill=(7, 8, 16))
+        c.rectangle([(0, 0), (w, h)], fill=(7, 8, 16))
 
         # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), "STATION SCAN", font=font_sm, fill=TEXT_PRIMARY)
+        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        c.text((_PAD_X, 3), "STATION SCAN", font=font_sm, fill=TEXT_PRIMARY)
         with self._lock:
             count = len(self._clients)
             status = self._status
-        draw.text((w - 60, 3), f"{count} clients", font=font_xs, fill=TEXT_MUTED)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        c.text((w - 60, 3), f"{count} clients", font=font_xs, fill=TEXT_MUTED)
+        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         content_top = _CONTENT_TOP
         content_h = h - content_top - _CONTENT_BOTTOM_OFFSET
 
         if self._error:
-            draw.text((_PAD_X, content_top + 4), f"ERR: {self._error}", font=font_xs, fill=ERROR)
-            render_key_hints(draw, img, [("BACK", "Exit")])
+            c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", font=font_xs, fill=ERROR)
+            render_key_hints(c, img, [("BACK", "Exit")])
             return
 
         if self.current_view == "detail":
-            self._render_detail(draw, img, content_top, content_h, w, font_sm, font_xs)
+            self._render_detail(c, img, content_top, content_h, w, font_sm, font_xs)
         else:
-            self._render_list(draw, img, content_top, content_h, w, font_sm, font_xs, status)
+            self._render_list(c, img, content_top, content_h, w, font_sm, font_xs, status)
 
     def _render_list(
         self,
-        draw: "ScaledDraw",
-        img: "Image.Image",
+        c: "ScaledDraw",
+        img,
         content_top: int,
         content_h: int,
         w: int,
@@ -281,7 +280,7 @@ class StationScanTool(NavigationMixin):
         clients = self._sorted_clients()
 
         if not clients:
-            draw.text(
+            c.text(
                 (_PAD_X, content_top + 8),
                 status if self._running else "No clients found",
                 font=font_xs,
@@ -300,20 +299,20 @@ class StationScanTool(NavigationMixin):
             ]
             self._table.scroll_offset = self._scroll
             self._table.render(
-                draw, img,
+                c, img,
                 rect=(0, content_top, w, content_h),
             )
 
         sort_label = "Pkts" if self._sort_mode == "packets" else "Probes"
-        draw.text((w - 40, _HEADER_H + 2), f"[{sort_label}]", font=font_xs, fill=CYAN_500)
+        c.text((w - 40, _HEADER_H + 2), f"[{sort_label}]", font=font_xs, fill=CYAN_500)
 
         hints = [("OK", "Detail"), ("TAB", "Sort"), ("BACK", "Exit")]
-        render_key_hints(draw, img, hints)
+        render_key_hints(c, img, hints)
 
     def _render_detail(
         self,
-        draw: "ScaledDraw",
-        img: "Image.Image",
+        c: "ScaledDraw",
+        img,
         content_top: int,
         content_h: int,
         w: int,
@@ -322,37 +321,37 @@ class StationScanTool(NavigationMixin):
     ) -> None:
         clients = self._sorted_clients()
         if not clients or self._selected >= len(clients):
-            draw.text((_PAD_X, content_top + 4), "No client selected", font=font_xs, fill=TEXT_MUTED)
-            render_key_hints(draw, img, [("OK", "Back"), ("BACK", "Exit")])
+            c.text((_PAD_X, content_top + 4), "No client selected", font=font_xs, fill=TEXT_MUTED)
+            render_key_hints(c, img, [("OK", "Back"), ("BACK", "Exit")])
             return
 
         cli = clients[self._selected]
         y = content_top + 2
 
-        draw.text((_PAD_X, y), f"MAC: {cli['mac']}", font=font_xs, fill=TEXT_PRIMARY)
+        c.text((_PAD_X, y), f"MAC: {cli['mac']}", font=font_xs, fill=TEXT_PRIMARY)
         y += 14
         vendor = cli["vendor"] or "Unknown"
-        draw.text((_PAD_X, y), f"Vendor: {vendor}", font=font_xs, fill=TEXT_SECONDARY)
+        c.text((_PAD_X, y), f"Vendor: {vendor}", font=font_xs, fill=TEXT_SECONDARY)
         y += 14
-        draw.text((_PAD_X, y), f"Pwr: {cli['power']} dBm   Pkts: {cli['packets']}", font=font_xs, fill=TEXT_SECONDARY)
+        c.text((_PAD_X, y), f"Pwr: {cli['power']} dBm   Pkts: {cli['packets']}", font=font_xs, fill=TEXT_SECONDARY)
         y += 14
 
         if cli["essid"]:
-            draw.text((_PAD_X, y), f"AP: {cli['essid'][:20]}", font=font_xs, fill=CYAN_500)
+            c.text((_PAD_X, y), f"AP: {cli['essid'][:20]}", font=font_xs, fill=CYAN_500)
             y += 14
         if cli["bssid"]:
-            draw.text((_PAD_X, y), f"BSSID: {cli['bssid']}", font=font_xs, fill=TEXT_MUTED)
+            c.text((_PAD_X, y), f"BSSID: {cli['bssid']}", font=font_xs, fill=TEXT_MUTED)
             y += 14
 
         probes = cli["probes"]
-        draw.text((_PAD_X, y), f"Probes ({len(probes)}):", font=font_xs, fill=CYAN_500)
+        c.text((_PAD_X, y), f"Probes ({len(probes)}):", font=font_xs, fill=CYAN_500)
         y += 12
         visible = probes[self._detail_scroll: self._detail_scroll + 3]
         for probe in visible:
-            draw.text((_PAD_X + 4, y), probe[:30], font=font_xs, fill=WARNING)
+            c.text((_PAD_X + 4, y), probe[:30], font=font_xs, fill=WARNING)
             y += 12
 
-        render_key_hints(draw, img, [("OK", "Back"), ("UP/DN", "Scroll"), ("BACK", "Exit")])
+        render_key_hints(c, img, [("OK", "Back"), ("UP/DN", "Scroll"), ("BACK", "Exit")])
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         clients = self._sorted_clients()

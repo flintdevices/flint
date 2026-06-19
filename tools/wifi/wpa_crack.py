@@ -1,9 +1,9 @@
+from __future__ import annotations
 import re
 import threading
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
@@ -110,20 +110,20 @@ class WpaCrack:
     def deinit(self, ctx: Any) -> None:
         self._running = False
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
+        c.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
         if self._phase == "files":
-            self._render_files(draw, img)
+            self._render_files(c, img)
         elif self._phase == "analyzing":
-            self._render_analyzing(draw, img)
+            self._render_analyzing(c, img)
         elif self._phase == "network_select":
-            self._render_network_select(draw, img)
+            self._render_network_select(c, img)
         elif self._phase == "wordlist":
-            self._render_wordlist(draw, img)
+            self._render_wordlist(c, img)
         elif self._phase == "cracking":
-            self._render_cracking(draw, img)
+            self._render_cracking(c, img)
         else:  # results
-            self._render_results(draw, img)
+            self._render_results(c, img)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self._phase == "files":
@@ -443,78 +443,78 @@ class WpaCrack:
     # Rendering helpers
     # ------------------------------------------------------------------
 
-    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str) -> None:
+    def _render_header(self, c: ScaledDraw, img, title: str) -> None:
         font = _default_font(TEXT_SIZE["xs"])
-        draw.rectangle([(0, 0), (img.width, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), title, fill=CYAN_500, font=font)
-        draw.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=STONE_700)
+        c.rectangle([(0, 0), (img.width, _HEADER_H)], fill=BG_SECONDARY)
+        c.text((_PAD_X, 3), title, fill=CYAN_500, font=font)
+        c.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=STONE_700)
 
-    def _content_rect(self, img: Image.Image) -> tuple[int, int, int, int]:
+    def _content_rect(self, img) -> tuple[int, int, int, int]:
         x = _PAD_X
         y = _HEADER_H + _PAD_Y
         w = img.width - _PAD_X * 2
         h = img.height - _HEADER_H - _PAD_Y - HINT_H - _PAD_Y
         return x, y, w, h
 
-    def _render_files(self, draw: ScaledDraw, img: Image.Image) -> None:
-        self._render_header(draw, img, "WPA CRACK")
+    def _render_files(self, c: ScaledDraw, img) -> None:
+        self._render_header(c, img, "WPA CRACK")
         font = _default_font(TEXT_SIZE["xs"])
         x, y, w, h = self._content_rect(img)
 
         if not self._targets:
-            draw.text((_PAD_X, y + 4), self._status, fill=TEXT_MUTED, font=font)
-            render_key_hints(draw, img, [("BACK", "Exit")])
+            c.text((_PAD_X, y + 4), self._status, fill=TEXT_MUTED, font=font)
+            render_key_hints(c, img, [("BACK", "Exit")])
             return
 
-        draw.text((_PAD_X, y), self._status, fill=TEXT_MUTED, font=font)
+        c.text((_PAD_X, y), self._status, fill=TEXT_MUTED, font=font)
         y += 12
 
         if self._file_table:
-            self._file_table.render(draw, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
+            self._file_table.render(c, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(draw, img, [("OK", "Select"), ("▲▼", "Move"), ("BACK", "Exit")])
+        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("BACK", "Exit")])
 
-    def _render_analyzing(self, draw: ScaledDraw, img: Image.Image) -> None:
-        self._render_header(draw, img, "WPA CRACK")
+    def _render_analyzing(self, c: ScaledDraw, img) -> None:
+        self._render_header(c, img, "WPA CRACK")
         font = _default_font(TEXT_SIZE["xs"])
         y = _HEADER_H + _PAD_Y + 4
-        draw.text((_PAD_X, y), self._status, fill=INFO, font=font)
-        render_key_hints(draw, img, [("BACK", "Cancel")])
+        c.text((_PAD_X, y), self._status, fill=INFO, font=font)
+        render_key_hints(c, img, [("BACK", "Cancel")])
 
-    def _render_network_select(self, draw: ScaledDraw, img: Image.Image) -> None:
-        self._render_header(draw, img, "SELECT NETWORK")
+    def _render_network_select(self, c: ScaledDraw, img) -> None:
+        self._render_header(c, img, "SELECT NETWORK")
         font = _default_font(TEXT_SIZE["xs"])
         x, y, w, h = self._content_rect(img)
-        draw.text((_PAD_X, y), f"{len(self._networks)} networks found", fill=TEXT_MUTED, font=font)
+        c.text((_PAD_X, y), f"{len(self._networks)} networks found", fill=TEXT_MUTED, font=font)
         y += 12
 
         if self._net_table:
-            self._net_table.render(draw, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
+            self._net_table.render(c, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(draw, img, [("OK", "Select"), ("▲▼", "Move"), ("BACK", "Back")])
+        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("BACK", "Back")])
 
-    def _render_wordlist(self, draw: ScaledDraw, img: Image.Image) -> None:
-        self._render_header(draw, img, "WORDLIST")
+    def _render_wordlist(self, c: ScaledDraw, img) -> None:
+        self._render_header(c, img, "WORDLIST")
         font = _default_font(TEXT_SIZE["xs"])
         x, y, w, h = self._content_rect(img)
 
         if self._target_path:
             name = Path(self._target_path).name[:36]
-            draw.text((_PAD_X, y), name, fill=WARNING, font=font)
+            c.text((_PAD_X, y), name, fill=WARNING, font=font)
             y += 12
 
         if not self._wordlists:
-            draw.text((_PAD_X, y), "No wordlists found", fill=ERROR, font=font)
-            render_key_hints(draw, img, [("BACK", "Back")])
+            c.text((_PAD_X, y), "No wordlists found", fill=ERROR, font=font)
+            render_key_hints(c, img, [("BACK", "Back")])
             return
 
         if self._wl_table:
-            self._wl_table.render(draw, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
+            self._wl_table.render(c, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(draw, img, [("OK", "Start"), ("▲▼", "Move"), ("BACK", "Back")])
+        render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Move"), ("BACK", "Back")])
 
-    def _render_cracking(self, draw: ScaledDraw, img: Image.Image) -> None:
-        self._render_header(draw, img, "WPA CRACK")
+    def _render_cracking(self, c: ScaledDraw, img) -> None:
+        self._render_header(c, img, "WPA CRACK")
         font = _default_font(TEXT_SIZE["xs"])
         y = _HEADER_H + _PAD_Y + 4
 
@@ -526,27 +526,27 @@ class WpaCrack:
             err = self._error
 
         if err:
-            draw.text((_PAD_X, y), f"ERR: {err}", fill=ERROR, font=font)
-            render_key_hints(draw, img, [("BACK", "Back")])
+            c.text((_PAD_X, y), f"ERR: {err}", fill=ERROR, font=font)
+            render_key_hints(c, img, [("BACK", "Back")])
             return
 
-        draw.text((_PAD_X, y), f"● {status}", fill=INFO, font=font)
+        c.text((_PAD_X, y), f"● {status}", fill=INFO, font=font)
         y += 14
-        draw.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
+        c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
         y += 4
 
-        draw.text((_PAD_X, y), f"Time:  {_fmt_elapsed(elapsed)}", fill=TEXT_PRIMARY, font=font)
+        c.text((_PAD_X, y), f"Time:  {_fmt_elapsed(elapsed)}", fill=TEXT_PRIMARY, font=font)
         y += 12
-        draw.text((_PAD_X, y), f"Keys:  {_fmt_keys(tested)}", fill=TEXT_MUTED, font=font)
+        c.text((_PAD_X, y), f"Keys:  {_fmt_keys(tested)}", fill=TEXT_MUTED, font=font)
         y += 12
         if speed:
-            draw.text((_PAD_X, y), f"Speed: {speed[:20]}", fill=TEXT_MUTED, font=font)
+            c.text((_PAD_X, y), f"Speed: {speed[:20]}", fill=TEXT_MUTED, font=font)
             y += 12
 
-        render_key_hints(draw, img, [("TAB", "Stop"), ("BACK", "Stop")])
+        render_key_hints(c, img, [("TAB", "Stop"), ("BACK", "Stop")])
 
-    def _render_results(self, draw: ScaledDraw, img: Image.Image) -> None:
-        self._render_header(draw, img, "WPA CRACK")
+    def _render_results(self, c: ScaledDraw, img) -> None:
+        self._render_header(c, img, "WPA CRACK")
         font = _default_font(TEXT_SIZE["xs"])
         y = _HEADER_H + _PAD_Y + 4
 
@@ -557,23 +557,23 @@ class WpaCrack:
             elapsed = self._elapsed
 
         if found:
-            draw.text((_PAD_X, y), "KEY FOUND!", fill=SUCCESS, font=font)
+            c.text((_PAD_X, y), "KEY FOUND!", fill=SUCCESS, font=font)
             y += 14
-            draw.text((_PAD_X, y), found[:40], fill=SUCCESS, font=font)
+            c.text((_PAD_X, y), found[:40], fill=SUCCESS, font=font)
             y += 14
         else:
-            draw.text((_PAD_X, y), status, fill=WARNING, font=font)
+            c.text((_PAD_X, y), status, fill=WARNING, font=font)
             y += 14
 
-        draw.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
+        c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
         y += 4
-        draw.text((_PAD_X, y), f"Keys: {_fmt_keys(tested)}  Time: {_fmt_elapsed(elapsed)}", fill=TEXT_MUTED, font=font)
+        c.text((_PAD_X, y), f"Keys: {_fmt_keys(tested)}  Time: {_fmt_elapsed(elapsed)}", fill=TEXT_MUTED, font=font)
 
         if found and not self._loot_saved:
             self._save_loot()
             self._loot_saved = True
 
-        render_key_hints(draw, img, [("OK", "Back"), ("BACK", "Back")])
+        render_key_hints(c, img, [("OK", "Back"), ("BACK", "Back")])
 
     # ------------------------------------------------------------------
     # Loot export

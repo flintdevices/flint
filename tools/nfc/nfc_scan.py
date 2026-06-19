@@ -1,5 +1,5 @@
+from __future__ import annotations
 import threading
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.theme import (
@@ -44,21 +44,21 @@ class NfcScanTool:
         self._stop.set()
         self._state = _IDLE
 
-    def render(self, draw, img: Image.Image, theme=None) -> None:
+    def render(self, c, img, theme=None) -> None:
         w, h = img.width, img.height
         font_base = load_font("base")
 
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        draw_tool_header(draw, img, "NFC SCAN")
+        draw_tool_header(c, img, "NFC SCAN")
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
         cy = content_top + 6
 
         if self._state == _SCANNING:
-            draw.text((_PAD_X, cy), "Scanning", font=font_base, fill=WARNING)
-            render_key_hints(draw, img, hints=[("BACK", "Stop")])
+            c.text((_PAD_X, cy), "Scanning", font=font_base, fill=WARNING)
+            render_key_hints(c, img, hints=[("BACK", "Stop")])
             return
 
         if self._state == _RESULTS and self._tags:
@@ -72,17 +72,17 @@ class NfcScanTool:
                 rows=rows,
             )
             rect = (0, content_top, w, content_bottom)
-            table.render(draw, img, rect)
-            render_key_hints(draw, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
+            table.render(c, img, rect)
+            render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
             return
 
         if self._state == _RESULTS and not self._tags:
-            draw.text((_PAD_X, cy), "No Tags Found", font=font_base, fill=TEXT_MUTED)
-            render_key_hints(draw, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
+            c.text((_PAD_X, cy), "No Tags Found", font=font_base, fill=TEXT_MUTED)
+            render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
             return
 
         # IDLE
-        render_key_hints(draw, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
+        render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
 
     def on_key(self, ctx, key: str) -> str | None:
         if key in ("KEY1", "TAB") and self._state != _SCANNING:

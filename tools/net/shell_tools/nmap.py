@@ -1,7 +1,5 @@
 from __future__ import annotations
 import threading
-from typing import TYPE_CHECKING
-
 from flint.shell.shell_tool import ShellTool
 from flint.ui.screens.output_screen import OutputScreen
 from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
@@ -13,9 +11,6 @@ from flint.display.theme import (
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
 from tools.net.shell_tools.nmap_parser import NmapParser, NmapStats
-
-if TYPE_CHECKING:
-    from PIL import Image
 
 _HEADER_H = 18
 _FOOTER_H = 14
@@ -34,8 +29,8 @@ class _ProgressWidget:
 
     def render(
         self,
-        draw: ScaledDraw,
-        img: "Image.Image",
+        c: ScaledDraw,
+        img,
         rect: tuple[int, int, int, int],
     ) -> None:
         x, y, w, h = rect
@@ -53,17 +48,17 @@ class _ProgressWidget:
             label = "..."
             color = TEXT_MUTED
 
-        tw = draw.textlength(label, font=font_big)
-        draw.text((x + (w - tw) // 2, y + h // 2 - 16), label, fill=color, font=font_big)
+        tw = c.textlength(label, font=font_big)
+        c.text((x + (w - tw) // 2, y + h // 2 - 16), label, fill=color, font=font_big)
 
         hosts_label = f"{s.hosts_up} hosts up"
-        tw2 = draw.textlength(hosts_label, font=font_sm)
-        draw.text((x + (w - tw2) // 2, y + h // 2 + 16), hosts_label, fill=TEXT_MUTED, font=font_sm)
+        tw2 = c.textlength(hosts_label, font=font_sm)
+        c.text((x + (w - tw2) // 2, y + h // 2 + 16), hosts_label, fill=TEXT_MUTED, font=font_sm)
 
         if s.elapsed:
             elapsed_label = f"{s.elapsed}s elapsed"
-            tw3 = draw.textlength(elapsed_label, font=font_sm)
-            draw.text((x + (w - tw3) // 2, y + h // 2 + 28), elapsed_label, fill=TEXT_MUTED, font=font_sm)
+            tw3 = c.textlength(elapsed_label, font=font_sm)
+            c.text((x + (w - tw3) // 2, y + h // 2 + 28), elapsed_label, fill=TEXT_MUTED, font=font_sm)
 
 
 @flint_tool

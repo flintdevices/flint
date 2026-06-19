@@ -1,5 +1,5 @@
+from __future__ import annotations
 import threading
-from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, WARNING, ERROR, TEXT_MUTED
@@ -39,7 +39,7 @@ class WifiScan:
         self._scanning = False
         self._aps = []
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         t = theme or Theme()
         # Content starts below header (AppShell handles header)
         y_start = t.status_bar_h + t.padding_y + 4
@@ -47,29 +47,29 @@ class WifiScan:
         font_mono = _default_font(t.font_size_xs)
 
         if self._scanning:
-            draw.text((t.padding_x, y_start), "SCANNING NETWORKS...", fill=WARNING, font=font_base)
+            c.text((t.padding_x, y_start), "SCANNING NETWORKS...", fill=WARNING, font=font_base)
             return
 
         if self._error:
-            draw.text((t.padding_x, y_start), f"ERROR: {self._error[:40]}", fill=ERROR, font=font_base)
+            c.text((t.padding_x, y_start), f"ERROR: {self._error[:40]}", fill=ERROR, font=font_base)
             return
 
         if not self._aps:
-            draw.text((t.padding_x, y_start), "NO NETWORKS FOUND.", fill=TEXT_MUTED, font=font_base)
-            render_key_hints(draw, img, [("OK", "Rescan")])
+            c.text((t.padding_x, y_start), "NO NETWORKS FOUND.", fill=TEXT_MUTED, font=font_base)
+            render_key_hints(c, img, [("OK", "Rescan")])
             return
 
-        draw.text((t.padding_x, y_start), f"FOUND {len(self._aps)} NETWORKS:", fill=SUCCESS, font=font_base)
+        c.text((t.padding_x, y_start), f"FOUND {len(self._aps)} NETWORKS:", fill=SUCCESS, font=font_base)
 
         y = y_start + 18
         for i, ap in enumerate(self._aps[:7]):
             ssid = ap.get("ssid", "?")[:16]
             rssi = ap.get("rssi", 0)
             sec  = ap.get("security", "?")[:4]
-            draw.text((t.padding_x, y), f"{ssid:<16} {rssi:>4}dBm {sec}", fill=t.fg, font=font_mono)
+            c.text((t.padding_x, y), f"{ssid:<16} {rssi:>4}dBm {sec}", fill=t.fg, font=font_mono)
             y += t.font_size_xs + 4
 
-        render_key_hints(draw, img, [("OK", "Rescan")])
+        render_key_hints(c, img, [("OK", "Rescan")])
 
     def on_key(self, ctx, key: str) -> str | None:
         if key == "BACK":

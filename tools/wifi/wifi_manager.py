@@ -3,7 +3,6 @@ from __future__ import annotations
 import threading
 from typing import Any
 
-from PIL import Image
 
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
@@ -80,7 +79,7 @@ class WifiManagerTool(NavigationMixin):
     # Render
     # ------------------------------------------------------------------
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         t = theme or Theme()
         y = t.status_bar_h + t.padding_y
 
@@ -88,12 +87,12 @@ class WifiManagerTool(NavigationMixin):
         font_xs = _default_font(t.font_size_xs if hasattr(t, "font_size_xs") else t.font_size_sm - 2)
 
         if self.current_view == "status":
-            self._render_status(draw, img, t, y, font_sm, font_xs)
+            self._render_status(c, img, t, y, font_sm, font_xs)
         else:
-            self._render_networks(draw, img, t, y, font_sm, font_xs)
+            self._render_networks(c, img, t, y, font_sm, font_xs)
 
         if self._error:
-            draw.text(
+            c.text(
                 (t.padding_x, img.height - HINT_H - 14),
                 self._error[:50],
                 fill=ERROR,
@@ -101,51 +100,51 @@ class WifiManagerTool(NavigationMixin):
             )
 
         if self._modal and self._modal.active:
-            self._modal.render(draw, img)
+            self._modal.render(c, img)
 
-    def _render_status(self, draw, img, t, y, font_sm, font_xs) -> None:
+    def _render_status(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
 
         radio_label = "ON " if self._status.get("enabled") else "OFF"
         radio_color = SUCCESS if self._status.get("enabled") else ERROR
-        draw.text((x, y), "RADIO", fill=TEXT_SECONDARY, font=font_xs)
-        draw.text((x + 60, y), f"[ {radio_label} ]", fill=radio_color, font=font_xs)
+        c.text((x, y), "RADIO", fill=TEXT_SECONDARY, font=font_xs)
+        c.text((x + 60, y), f"[ {radio_label} ]", fill=radio_color, font=font_xs)
         y += 20
 
         ssid = self._status.get("connected_ssid")
         if ssid:
-            draw.text((x, y), "CONNECTED TO", fill=TEXT_SECONDARY, font=font_xs)
+            c.text((x, y), "CONNECTED TO", fill=TEXT_SECONDARY, font=font_xs)
             y += 14
-            draw.text((x, y), ssid, fill=SUCCESS, font=font_sm)
+            c.text((x, y), ssid, fill=SUCCESS, font=font_sm)
             y += 18
             ip = self._status.get("ip") or ""
-            draw.text((x, y), ip, fill=TEXT_MUTED, font=font_xs)
+            c.text((x, y), ip, fill=TEXT_MUTED, font=font_xs)
         else:
-            draw.text((x, y), "NOT CONNECTED", fill=TEXT_MUTED, font=font_sm)
+            c.text((x, y), "NOT CONNECTED", fill=TEXT_MUTED, font=font_sm)
 
-        render_key_hints(draw, img, [("OK", "Toggle"), ("▶", "Networks"), ("BACK", "Back")])
+        render_key_hints(c, img, [("OK", "Toggle"), ("▶", "Networks"), ("BACK", "Back")])
 
-    def _render_networks(self, draw, img, t, y, font_sm, font_xs) -> None:
+    def _render_networks(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
 
         if not self._status.get("enabled"):
-            draw.text((x, y), "RADIO IS OFF", fill=WARNING, font=font_sm)
-            render_key_hints(draw, img, [("◀", "Status")])
+            c.text((x, y), "RADIO IS OFF", fill=WARNING, font=font_sm)
+            render_key_hints(c, img, [("◀", "Status")])
             return
 
         if self._scanning:
-            draw.text((x, y), "SCANNING...", fill=WARNING, font=font_sm)
-            render_key_hints(draw, img, [("◀", "Status")])
+            c.text((x, y), "SCANNING...", fill=WARNING, font=font_sm)
+            render_key_hints(c, img, [("◀", "Status")])
             return
 
         if self._editor:
-            draw.text((x, y), "PASSWORD", fill=TEXT_SECONDARY, font=font_xs)
+            c.text((x, y), "PASSWORD", fill=TEXT_SECONDARY, font=font_xs)
             y += 14
             ap = self._pending_ap
             ssid = ap["ssid"] if ap else ""
-            draw.text((x, y), ssid, fill=TEXT_PRIMARY, font=font_sm)
+            c.text((x, y), ssid, fill=TEXT_PRIMARY, font=font_sm)
             y += 18
-            draw.text((x, y), self._editor.display, fill=TEXT_PRIMARY, font=font_sm)
+            c.text((x, y), self._editor.display, fill=TEXT_PRIMARY, font=font_sm)
             return
 
         aps = list(self._aps)
@@ -165,17 +164,17 @@ class WifiManagerTool(NavigationMixin):
             is_selected = i == self._cursor
 
             if is_selected:
-                draw.rectangle(
+                c.rectangle(
                     [x - 2, y - 1, img.width - x + 2, y + row_h - 1],
                     fill=BG_ELEVATED,
                 )
-                draw.text((x, y), "▶", fill=CYAN_500, font=font_xs)
+                c.text((x, y), "▶", fill=CYAN_500, font=font_xs)
             color = SUCCESS if is_conn else TEXT_PRIMARY
             badge = " [CONN]" if is_conn else f" {sec}"
-            draw.text((x + 10, y), f"{ssid:<16} {rssi:>4}dBm{badge}", fill=color, font=font_xs)
+            c.text((x + 10, y), f"{ssid:<16} {rssi:>4}dBm{badge}", fill=color, font=font_xs)
             y += row_h
 
-        render_key_hints(draw, img, [("OK", "Connect"), ("◀", "Status"), ("TAB", "Scan")])
+        render_key_hints(c, img, [("OK", "Connect"), ("◀", "Status"), ("TAB", "Scan")])
 
     # ------------------------------------------------------------------
     # Input

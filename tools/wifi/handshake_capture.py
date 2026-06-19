@@ -1,9 +1,9 @@
+from __future__ import annotations
 import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
 
 from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
@@ -72,16 +72,16 @@ class HandshakeCapture(NavigationMixin):
         self._running = False
         self._stop_event.set()
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         _t = theme or Theme()
-        draw.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
+        c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
         if not self._warning.acknowledged:
-            self._warning.render(draw, img, _t)
+            self._warning.render(c, img, _t)
             return
         if self.current_view == "CONFIG":
-            self._render_config(draw, img, _t)
+            self._render_config(c, img, _t)
         else:
-            self._render_capture(draw, img, _t)
+            self._render_capture(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if not self._warning.acknowledged:
@@ -252,28 +252,28 @@ class HandshakeCapture(NavigationMixin):
     # Rendering
     # ------------------------------------------------------------------
 
-    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str, _t: Theme) -> None:
+    def _render_header(self, c: ScaledDraw, img, title: str, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
-        draw.rectangle([(0, 0), (img.width, _HEADER_H)], fill=_t.status_bg)
-        draw.text((_PAD_X, 3), title, fill=_t.accent, font=font)
+        c.rectangle([(0, 0), (img.width, _HEADER_H)], fill=_t.status_bg)
+        c.text((_PAD_X, 3), title, fill=_t.accent, font=font)
 
-    def _render_config(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
-        self._render_header(draw, img, "HANDSHAKE CAPTURE", _t)
+    def _render_config(self, c: ScaledDraw, img, _t: Theme) -> None:
+        self._render_header(c, img, "HANDSHAKE CAPTURE", _t)
         if self._param_screen is not None:
-            self._param_screen.render(draw, img, _t)
+            self._param_screen.render(c, img, _t)
 
-    def _render_capture(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+    def _render_capture(self, c: ScaledDraw, img, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
-        self._render_header(draw, img, "HANDSHAKE CAPTURE", _t)
+        self._render_header(c, img, "HANDSHAKE CAPTURE", _t)
 
         y = _HEADER_H + _PAD_Y + 4
 
         status_color = INFO if self._running else _t.muted
         indicator = "● " if self._running else "■ "
-        draw.text((_PAD_X, y), f"{indicator}{self._status[:38]}", fill=status_color, font=font)
+        c.text((_PAD_X, y), f"{indicator}{self._status[:38]}", fill=status_color, font=font)
         y += 14
 
-        draw.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
+        c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
         y += 4
 
         if self._param_screen:
@@ -281,15 +281,15 @@ class HandshakeCapture(NavigationMixin):
             bssid = str(v.get("bssid", "")).strip()
             iface = str(v.get("iface", ""))
             channel = v.get("channel", 0)
-            draw.text((_PAD_X, y), f"AP:    {bssid or '(any)'}", fill=_t.fg, font=font)
+            c.text((_PAD_X, y), f"AP:    {bssid or '(any)'}", fill=_t.fg, font=font)
             y += 12
-            draw.text((_PAD_X, y), f"Iface: {iface}", fill=_t.muted, font=font)
+            c.text((_PAD_X, y), f"Iface: {iface}", fill=_t.muted, font=font)
             y += 12
             if channel and int(channel) > 0:
-                draw.text((_PAD_X, y), f"Chan:  {channel}", fill=_t.muted, font=font)
+                c.text((_PAD_X, y), f"Chan:  {channel}", fill=_t.muted, font=font)
                 y += 12
 
-        draw.text(
+        c.text(
             (_PAD_X, y),
             f"EAPOL: {self._eapol_count}",
             fill=SUCCESS if self._eapol_count > 0 else _t.muted,
@@ -298,11 +298,11 @@ class HandshakeCapture(NavigationMixin):
         y += 12
 
         if self._cap_file:
-            draw.text((_PAD_X, y), f"File: {Path(self._cap_file).name[:32]}", fill=SUCCESS, font=font)
+            c.text((_PAD_X, y), f"File: {Path(self._cap_file).name[:32]}", fill=SUCCESS, font=font)
             y += 12
 
         if self._error:
-            draw.text((_PAD_X, y), f"ERR: {self._error[:40]}", fill=ERROR, font=font)
+            c.text((_PAD_X, y), f"ERR: {self._error[:40]}", fill=ERROR, font=font)
 
         hint_label = "Stop" if self._running else "Back"
-        render_key_hints(draw, img, [("OK", hint_label)], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", hint_label)], text_color=_t.muted)

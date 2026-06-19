@@ -1,7 +1,7 @@
+from __future__ import annotations
 import threading
 from typing import Any
 
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
@@ -65,7 +65,7 @@ class EapolInjectTool:
         self._stop_flag = True
         self._running = False
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:
+    def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
         from flint.ui.theme import Theme
         _theme = theme or Theme()  # noqa: F841 — resolved for future theme-adaptive tokens
         w, h = img.width, img.height
@@ -73,16 +73,16 @@ class EapolInjectTool:
         font_sm = load_font("sm")
         font_xs = load_font("xs")
 
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=VOID)
 
         # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
         mode_badge = "ACTIVE" if self._mode == "active" else "PASSIVE"
         badge_color = WARNING if self._mode == "active" else INFO
-        draw.text((_PAD_X, 3), "EAPOL INJECT", font=font_sm, fill=TEXT_PRIMARY)
-        draw.text((w - 52, 3), mode_badge, font=font_sm, fill=badge_color)
+        c.text((_PAD_X, 3), "EAPOL INJECT", font=font_sm, fill=TEXT_PRIMARY)
+        c.text((w - 52, 3), mode_badge, font=font_sm, fill=badge_color)
 
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         content_top = _HEADER_H + _PAD_Y + 2
         content_bottom = h - HINT_H - _PAD_Y
@@ -97,7 +97,7 @@ class EapolInjectTool:
         # Stats row
         status_color = INFO if running else TEXT_MUTED
         indicator = "● " if running else "■ "
-        draw.text(
+        c.text(
             (_PAD_X, content_top),
             f"{indicator}Frames: {total}  Complete: {complete}",
             font=font_xs,
@@ -106,16 +106,16 @@ class EapolInjectTool:
         content_top += 12
 
         if error:
-            draw.text((_PAD_X, content_top), f"ERR: {error[:42]}", font=font_xs, fill=ERROR)
-            render_key_hints(draw, img, hints=[("OK", "Restart"), ("BACK", "Exit")])
+            c.text((_PAD_X, content_top), f"ERR: {error[:42]}", font=font_xs, fill=ERROR)
+            render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")])
             return
 
-        draw.line([(0, content_top), (w, content_top)], fill=STONE_700)
+        c.line([(0, content_top), (w, content_top)], fill=STONE_700)
         content_top += 2
 
         if not rows:
             msg = "Sniffing..." if running else "No frames captured"
-            draw.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=TEXT_MUTED)
+            c.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=TEXT_MUTED)
         else:
             # Build table: BSSID | Client | M1 M2 M3 M4
             col_w = [100, 100, 16, 16, 16, 16]
@@ -145,10 +145,10 @@ class EapolInjectTool:
                 w - _PAD_X * 2,
                 content_bottom - content_top,
             )
-            table.render(draw, img, table_rect)
+            table.render(c, img, table_rect)
 
         hints = [("OK", "Start" if not running else "Stop"), ("TAB", "Mode"), ("BACK", "Exit")]
-        render_key_hints(draw, img, hints=hints)
+        render_key_hints(c, img, hints=hints)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if key == "OK":

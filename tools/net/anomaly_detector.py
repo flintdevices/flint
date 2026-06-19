@@ -8,7 +8,6 @@ import time
 from collections import Counter, deque
 from typing import TYPE_CHECKING
 
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
@@ -271,49 +270,49 @@ class AnomalyDetectorTool:
         finally:
             self._training = False
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         w, h = img.width, img.height
 
         font_sm = load_font("sm")
         font_xs = load_font("xs")
 
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        draw_tool_header(draw, img, "ANOMALY", title_color=TEXT_ACCENT)
+        draw_tool_header(c, img, "ANOMALY", title_color=TEXT_ACCENT)
         tab_x = 60
         for i, label in enumerate(_VIEWS):
             active = i == self._view_idx
             color = CYAN_500 if active else TEXT_MUTED
-            draw.text((tab_x + i * 68, 3), label.upper(), font=font_xs, fill=color)
+            c.text((tab_x + i * 68, 3), label.upper(), font=font_xs, fill=color)
             if active:
                 bx = tab_x + i * 68
-                draw.rectangle([(bx, _HEADER_H - 2), (bx + len(label) * 6, _HEADER_H - 1)], fill=CYAN_500)
+                c.rectangle([(bx, _HEADER_H - 2), (bx + len(label) * 6, _HEADER_H - 1)], fill=CYAN_500)
 
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
 
         view = _VIEWS[self._view_idx]
         if view == "Live":
-            self._render_live(draw, img, content_top, content_bottom, font_sm, font_xs)
+            self._render_live(c, img, content_top, content_bottom, font_sm, font_xs)
         elif view == "Alerts":
-            self._render_alerts(draw, img, content_top, content_bottom, font_xs)
+            self._render_alerts(c, img, content_top, content_bottom, font_xs)
         else:
-            self._render_stats(draw, img, content_top, content_bottom, font_xs)
+            self._render_stats(c, img, content_top, content_bottom, font_xs)
 
         if view == "Alerts":
-            render_key_hints(draw, img, hints=[
+            render_key_hints(c, img, hints=[
                 ("OK", "Start/Stop"), ("F2", "Clear"), ("◄ ►", "Switch"), ("BACK", "Exit"),
             ])
         elif self._monitoring:
-            render_key_hints(draw, img, hints=[
+            render_key_hints(c, img, hints=[
                 ("OK", "Stop"), ("TAB", "Train"), ("F2", "Clear"), ("◄ ►", "Switch"), ("BACK", "Exit"),
             ])
         else:
-            render_key_hints(draw, img, hints=[
+            render_key_hints(c, img, hints=[
                 ("OK", "Start"), ("◄ ►", "Switch"), ("BACK", "Exit"),
             ])
 
-    def _render_live(self, draw, img, top, bottom, font_sm, font_xs) -> None:
+    def _render_live(self, c, img, top, bottom, font_sm, font_xs) -> None:
         with self._lock:
             pkts = self._stats["packets"]
             anom = self._stats["anomalies"]
@@ -329,57 +328,57 @@ class AnomalyDetectorTool:
         trained_label = "ML READY" if self._trained else "NO MODEL"
 
         y = top + 2
-        draw.text((_PAD_X, y), mon_label, font=font_sm, fill=mon_color)
-        draw.text((180, y), trained_label, font=font_xs, fill=trained_color)
+        c.text((_PAD_X, y), mon_label, font=font_sm, fill=mon_color)
+        c.text((180, y), trained_label, font=font_xs, fill=trained_color)
         y += _ROW_H
 
         if self._train_error:
-            draw.text((_PAD_X, y), self._train_error[:42], font=font_xs, fill=ERROR)
+            c.text((_PAD_X, y), self._train_error[:42], font=font_xs, fill=ERROR)
             y += _ROW_H
 
-        draw.line([(0, y), (img.width, y)], fill=STONE_700, width=1)
+        c.line([(0, y), (img.width, y)], fill=STONE_700, width=1)
         y += 3
 
-        draw.text((_PAD_X, y), "PKTS", font=font_xs, fill=TEXT_MUTED)
-        draw.text((40, y), str(pkts), font=font_xs, fill=TEXT_PRIMARY)
+        c.text((_PAD_X, y), "PKTS", font=font_xs, fill=TEXT_MUTED)
+        c.text((40, y), str(pkts), font=font_xs, fill=TEXT_PRIMARY)
         y += _ROW_H
 
         anom_color = ERROR if anom > 0 else TEXT_MUTED
-        draw.text((_PAD_X, y), "ANOM", font=font_xs, fill=TEXT_MUTED)
-        draw.text((40, y), str(anom), font=font_xs, fill=anom_color)
+        c.text((_PAD_X, y), "ANOM", font=font_xs, fill=TEXT_MUTED)
+        c.text((40, y), str(anom), font=font_xs, fill=anom_color)
         y += _ROW_H
 
-        draw.text((_PAD_X, y), "SCORE", font=font_xs, fill=TEXT_MUTED)
-        draw.text((40, y), f"{score:.3f}", font=font_xs, fill=INFO)
+        c.text((_PAD_X, y), "SCORE", font=font_xs, fill=TEXT_MUTED)
+        c.text((40, y), f"{score:.3f}", font=font_xs, fill=INFO)
         y += _ROW_H
 
         with self._lock:
             recent_alerts = list(self._alerts)[:2]
         if recent_alerts:
-            draw.line([(0, y), (img.width, y)], fill=STONE_700, width=1)
+            c.line([(0, y), (img.width, y)], fill=STONE_700, width=1)
             y += 3
-            draw.text((_PAD_X, y), "RECENT", font=font_xs, fill=TEXT_MUTED)
+            c.text((_PAD_X, y), "RECENT", font=font_xs, fill=TEXT_MUTED)
             y += _ROW_H
             for alert in recent_alerts:
                 if y + _ROW_H > bottom:
                     break
-                draw.rectangle([(0, y), (img.width, y + _ROW_H - 1)], fill=STONE_800)
+                c.rectangle([(0, y), (img.width, y + _ROW_H - 1)], fill=STONE_800)
                 line = f"{alert['time']} pps={alert['pps']} p={alert['ports']} syn={alert['syn_ratio']}"
-                draw.text((_PAD_X, y + 1), line[:42], font=font_xs, fill=ERROR)
+                c.text((_PAD_X, y + 1), line[:42], font=font_xs, fill=ERROR)
                 y += _ROW_H
 
-    def _render_alerts(self, draw, img, top, bottom, font_xs) -> None:
+    def _render_alerts(self, c, img, top, bottom, font_xs) -> None:
         with self._lock:
             if not self._alerts:
-                draw.text((_PAD_X, top + 20), "No alerts", font=font_xs, fill=TEXT_MUTED)
+                c.text((_PAD_X, top + 20), "No alerts", font=font_xs, fill=TEXT_MUTED)
                 return
             rows = [[a["time"], a["pps"], a["ports"], a["syn_ratio"]] for a in self._alerts]
         self._alert_table.rows = rows
         rect = (_PAD_X, top, img.width - _PAD_X * 2, bottom - top)
         self._alert_table.scroll_offset = self._scroll
-        self._alert_table.render(draw, img, rect)
+        self._alert_table.render(c, img, rect)
 
-    def _render_stats(self, draw, img, top, bottom, font_xs) -> None:
+    def _render_stats(self, c, img, top, bottom, font_xs) -> None:
         trained_val = "YES" if self._trained else "NO"
         samples_val = str(self._train_samples) if self._trained else "-"
         cards = [
@@ -390,7 +389,7 @@ class AnomalyDetectorTool:
         ]
         grid = StatsGrid(cards=cards)
         rect_h = bottom - top
-        grid.render(draw, img, (_PAD_X, top, img.width - _PAD_X * 2, rect_h))
+        grid.render(c, img, (_PAD_X, top, img.width - _PAD_X * 2, rect_h))
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":

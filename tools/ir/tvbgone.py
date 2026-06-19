@@ -1,10 +1,10 @@
+from __future__ import annotations
 import re
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
@@ -201,28 +201,28 @@ class TvBGoneTool:
 
     # --- render ---
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:
+    def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
         t = theme or Theme()
         w, h = img.width, img.height
         font_sm = load_font("sm")
         font_xs = load_font("xs")
 
-        draw.rectangle([(0, 0), (w, h)], fill=t.bg if hasattr(t, "bg") else VOID)
-        draw_tool_header(draw, img, "TV-B-GONE")
+        c.rectangle([(0, 0), (w, h)], fill=t.bg if hasattr(t, "bg") else VOID)
+        draw_tool_header(c, img, "TV-B-GONE")
 
         if self._state == "idle":
-            self._render_idle(draw, img, t, w, h, font_sm, font_xs)
+            self._render_idle(c, img, t, w, h, font_sm, font_xs)
         elif self._state in ("running", "paused"):
-            self._render_running(draw, img, t, w, h, font_sm, font_xs)
+            self._render_running(c, img, t, w, h, font_sm, font_xs)
         elif self._state == "done":
-            self._render_done(draw, img, t, w, h, font_sm, font_xs)
+            self._render_done(c, img, t, w, h, font_sm, font_xs)
         elif self._state == "error":
-            self._render_error(draw, img, t, w, h, font_sm, font_xs)
+            self._render_error(c, img, t, w, h, font_sm, font_xs)
 
     def _render_idle(
         self,
-        draw: ScaledDraw,
-        img: Image.Image,
+        c: ScaledDraw,
+        img,
         t: Any,
         w: int,
         h: int,
@@ -233,7 +233,7 @@ class TvBGoneTool:
         field_h = _ROW_H + 2
 
         self._region_sel.render(
-            draw, img,
+            c, img,
             (_PAD_X, y, w - _PAD_X * 2, field_h),
             focused=self._focus.is_focused(_FOCUS_REGION),
             accent=t.accent, muted=t.muted,
@@ -247,14 +247,14 @@ class TvBGoneTool:
             desc = f"{_REGION_COUNTS['NA']} codes  (North America / Asia)"
         else:
             desc = f"{_REGION_COUNTS['EU']} codes  (Europe / Middle East)"
-        draw.text((_PAD_X, y), desc, fill=TEXT_MUTED, font=font_xs)
+        c.text((_PAD_X, y), desc, fill=TEXT_MUTED, font=font_xs)
         y += _ROW_H + 6
 
-        draw.line([(0, y), (w, y)], fill=STONE_700)
+        c.line([(0, y), (w, y)], fill=STONE_700)
         y += 4
 
         self._brand_sel.render(
-            draw, img,
+            c, img,
             (_PAD_X, y, w - _PAD_X * 2, field_h),
             focused=self._focus.is_focused(_FOCUS_BRAND),
             accent=t.accent, muted=t.muted,
@@ -262,14 +262,14 @@ class TvBGoneTool:
         y += field_h + 2
 
         count = len(_brand_index.get(self._brand_slug, []))
-        draw.text((_PAD_X, y), f"{count} power codes", fill=TEXT_MUTED, font=font_xs)
+        c.text((_PAD_X, y), f"{count} power codes", fill=TEXT_MUTED, font=font_xs)
 
-        render_key_hints(draw, img, [("OK", "Start"), ("▲▼", "Focus"), ("◄ ►", "Select"), ("BACK", "Exit")])
+        render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Focus"), ("◄ ►", "Select"), ("BACK", "Exit")])
 
     def _render_running(
         self,
-        draw: ScaledDraw,
-        img: Image.Image,
+        c: ScaledDraw,
+        img,
         t: Any,
         w: int,
         h: int,
@@ -280,7 +280,7 @@ class TvBGoneTool:
         status_txt = "PAUSED" if is_paused else "SENDING"
         status_color = WARNING if is_paused else CYAN_500
 
-        draw.text((w - 70, 4), status_txt, fill=status_color, font=font_sm)
+        c.text((w - 70, 4), status_txt, fill=status_color, font=font_sm)
 
         y = _HEADER_H + _PAD_Y + 4
 
@@ -288,62 +288,62 @@ class TvBGoneTool:
             info = f"Brand: {_brand_display(self._brand_slug)}"
         else:
             info = f"Region: {self._region_sel.value}"
-        draw.text((_PAD_X, y), info, fill=TEXT_MUTED, font=font_xs)
+        c.text((_PAD_X, y), info, fill=TEXT_MUTED, font=font_xs)
         y += _ROW_H
 
         pct = int((self._index / max(self._total, 1)) * 100)
-        draw.text((_PAD_X, y), f"Code {self._index + 1}/{self._total}", fill=TEXT_PRIMARY, font=font_sm)
+        c.text((_PAD_X, y), f"Code {self._index + 1}/{self._total}", fill=TEXT_PRIMARY, font=font_sm)
         pct_str = f"{pct}%"
-        pct_x = w - _PAD_X - draw.textlength(pct_str, font=font_sm)
-        draw.text((pct_x, y), pct_str, fill=TEXT_MUTED, font=font_xs)
+        pct_x = w - _PAD_X - c.textlength(pct_str, font=font_sm)
+        c.text((pct_x, y), pct_str, fill=TEXT_MUTED, font=font_xs)
         y += _ROW_H + 2
 
-        draw.text((_PAD_X, y), self._cur_name[:36], fill=TEXT_MUTED, font=font_xs)
+        c.text((_PAD_X, y), self._cur_name[:36], fill=TEXT_MUTED, font=font_xs)
         y += _ROW_H + 4
 
         bar_x = _PAD_X
         bar_w = w - _PAD_X * 2
-        draw.rectangle([bar_x, y, bar_x + bar_w, y + _BAR_H], fill=STONE_700)
+        c.rectangle([bar_x, y, bar_x + bar_w, y + _BAR_H], fill=STONE_700)
         fill_w = int(bar_w * pct / 100)
         if fill_w > 0:
-            draw.rectangle([bar_x, y, bar_x + fill_w, y + _BAR_H], fill=CYAN_500)
+            c.rectangle([bar_x, y, bar_x + fill_w, y + _BAR_H], fill=CYAN_500)
 
         pause_label = "Resume" if is_paused else "Pause"
-        render_key_hints(draw, img, [("OK", pause_label), ("BACK", "Cancel")])
+        render_key_hints(c, img, [("OK", pause_label), ("BACK", "Cancel")])
 
     def _render_done(
         self,
-        draw: ScaledDraw,
-        img: Image.Image,
+        c: ScaledDraw,
+        img,
         t: Any,
         w: int,
         h: int,
         font_sm: Any,
         font_xs: Any,
     ) -> None:
-        draw.text((w - 52, 4), "DONE", fill=SUCCESS, font=font_sm)
+        c.text((w - 52, 4), "DONE", fill=SUCCESS, font=font_sm)
         y = _HEADER_H + _PAD_Y + 12
-        draw.text((_PAD_X, y), "ALL CODES SENT", fill=SUCCESS, font=font_sm)
+        c.text((_PAD_X, y), "ALL CODES SENT", fill=SUCCESS, font=font_sm)
         y += _ROW_H + 4
         if self._focus.index == _FOCUS_BRAND:
             summary = f"{self._total} codes  ({_brand_display(self._brand_slug)})"
         else:
             summary = f"{self._total} codes  (Region: {self._region_sel.value})"
-        draw.text((_PAD_X, y), summary, fill=TEXT_MUTED, font=font_xs)
-        render_key_hints(draw, img, [("OK", "Again"), ("BACK", "Exit")])
+        c.text((_PAD_X, y), summary, fill=TEXT_MUTED, font=font_xs)
+        render_key_hints(c, img, [("OK", "Again"), ("BACK", "Exit")])
 
     def _render_error(
         self,
-        draw: ScaledDraw,
-        img: Image.Image,
+        c: ScaledDraw,
+        img,
         t: Any,
         w: int,
         h: int,
         font_sm: Any,
         font_xs: Any,
     ) -> None:
-        draw.text((w - 52, 4), "ERROR", fill=ERROR, font=font_sm)
+        c.text((w - 52, 4), "ERROR", fill=ERROR, font=font_sm)
         y = _HEADER_H + _PAD_Y + 12
         msg = (self._error or "Unknown error")[:36]
-        draw.text((_PAD_X, y), msg, fill=ERROR, font=font_sm)
-        render_key_hints(draw, img, [("OK", "Retry"), ("BACK", "Exit")])
+        c.text((_PAD_X, y), msg, fill=ERROR, font=font_sm)
+        render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")])

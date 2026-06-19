@@ -1,8 +1,8 @@
+from __future__ import annotations
 import re
 import threading
 from typing import Any
 
-from PIL import Image
 
 from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
@@ -183,17 +183,17 @@ class WpsAttackTool(NavigationMixin):
     # Render
     # ------------------------------------------------------------------
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         from flint.ui.theme import Theme
         _t = theme or Theme()
-        draw.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
+        c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
         if not self._warning.acknowledged:
-            self._warning.render(draw, img, _t)
+            self._warning.render(c, img, _t)
             return
         if self.current_view == "CONFIG":
-            self._render_config(draw, img, _t)
+            self._render_config(c, img, _t)
         else:
-            self._render_status(draw, img, _t)
+            self._render_status(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if not self._warning.acknowledged:
@@ -213,20 +213,20 @@ class WpsAttackTool(NavigationMixin):
     # Render helpers
     # ------------------------------------------------------------------
 
-    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str, _t) -> None:
+    def _render_header(self, c: ScaledDraw, img, title: str, _t) -> None:
         font = _default_font(_t.font_size_sm)
-        draw.rectangle([(0, 0), (img.width, _HEADER_H)], fill=_t.status_bg)
-        draw.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=_t.muted)
-        draw.text((_PAD_X, 3), title, fill=_t.accent, font=font)
+        c.rectangle([(0, 0), (img.width, _HEADER_H)], fill=_t.status_bg)
+        c.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=_t.muted)
+        c.text((_PAD_X, 3), title, fill=_t.accent, font=font)
 
-    def _render_config(self, draw: ScaledDraw, img: Image.Image, _t) -> None:
-        self._render_header(draw, img, "WPS ATTACK", _t)
+    def _render_config(self, c: ScaledDraw, img, _t) -> None:
+        self._render_header(c, img, "WPS ATTACK", _t)
         if self._param_screen is not None:
-            self._param_screen.render(draw, img, _t)
+            self._param_screen.render(c, img, _t)
 
-    def _render_status(self, draw: ScaledDraw, img: Image.Image, _t) -> None:
+    def _render_status(self, c: ScaledDraw, img, _t) -> None:
         font = _default_font(_t.font_size_sm)
-        self._render_header(draw, img, "WPS ATTACK", _t)
+        self._render_header(c, img, "WPS ATTACK", _t)
 
         y = _HEADER_H + _PAD_Y + 4
         content_bottom = img.height - HINT_H - _PAD_Y
@@ -241,23 +241,23 @@ class WpsAttackTool(NavigationMixin):
         else:
             status_text, status_color = "STOPPED", _t.muted
 
-        draw.text((_PAD_X, y), f"Status: {status_text}", fill=status_color, font=font)
+        c.text((_PAD_X, y), f"Status: {status_text}", fill=status_color, font=font)
         y += _ROW_H + 2
 
         # Credentials
         if self._found_pin:
-            draw.text((_PAD_X, y), f"PIN: {self._found_pin}", fill=SUCCESS, font=font)
+            c.text((_PAD_X, y), f"PIN: {self._found_pin}", fill=SUCCESS, font=font)
             y += _ROW_H
         if self._found_psk:
-            draw.text((_PAD_X, y), f"PSK: {self._found_psk[:30]}", fill=SUCCESS, font=font)
+            c.text((_PAD_X, y), f"PSK: {self._found_psk[:30]}", fill=SUCCESS, font=font)
             y += _ROW_H
 
         if self._error:
-            draw.text((_PAD_X, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font)
+            c.text((_PAD_X, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font)
             y += _ROW_H
 
         # Live log — fill remaining space
-        draw.line([(0, y), (img.width, y)], fill=STONE_700)
+        c.line([(0, y), (img.width, y)], fill=STONE_700)
         y += 2
         with self._lock:
             lines = list(self._log_lines)
@@ -265,7 +265,7 @@ class WpsAttackTool(NavigationMixin):
         for line in lines[-rows_avail:]:
             if y + _ROW_H > content_bottom:
                 break
-            draw.text((_PAD_X, y), line[:52], fill=_t.muted, font=font)
+            c.text((_PAD_X, y), line[:52], fill=_t.muted, font=font)
             y += _ROW_H
 
         # Footer hints
@@ -275,4 +275,4 @@ class WpsAttackTool(NavigationMixin):
             hints = [("TAB", "Retry"), ("BACK", "Back")]
         else:
             hints = [("TAB", "Retry"), ("BACK", "Back")]
-        render_key_hints(draw, img, hints, text_color=_t.muted)
+        render_key_hints(c, img, hints, text_color=_t.muted)

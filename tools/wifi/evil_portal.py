@@ -11,7 +11,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
 
 from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
@@ -92,13 +91,13 @@ class EvilPortalTool(NavigationMixin):
     def deinit(self, ctx: Any) -> None:
         pass
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         _t = theme or Theme()
-        draw.rectangle([0, 0, img.width, img.height], fill=_t.bg)
+        c.rectangle([0, 0, img.width, img.height], fill=_t.bg)
         if self.current_view == "CONFIG":
-            self._render_config(draw, img, _t)
+            self._render_config(c, img, _t)
         else:
-            self._render_status(draw, img, _t)
+            self._render_status(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self.current_view == "CONFIG":
@@ -161,34 +160,34 @@ class EvilPortalTool(NavigationMixin):
     # Rendering
     # ------------------------------------------------------------------
 
-    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str, _t: Theme) -> None:
+    def _render_header(self, c: ScaledDraw, img, title: str, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
-        draw.rectangle([0, 0, img.width, _HEADER_H], fill=_t.status_bg)
-        draw.text((4, 3), title, fill=_t.accent, font=font)
+        c.rectangle([0, 0, img.width, _HEADER_H], fill=_t.status_bg)
+        c.text((4, 3), title, fill=_t.accent, font=font)
 
-    def _render_config(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+    def _render_config(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_xs)
-        self._render_header(draw, img, "EVIL PORTAL", _t)
+        self._render_header(c, img, "EVIL PORTAL", _t)
 
         if self._param_screen is not None:
-            self._param_screen.render(draw, img, _t)
+            self._param_screen.render(c, img, _t)
 
         error = EVIL_PORTAL_RUNTIME.error
         if error:
             ey = img.height - HINT_H - 14
-            draw.rectangle([0, ey, img.width, img.height - HINT_H], fill=_t.status_bg)
-            draw.text((4, ey + 1), error[:44], fill=ERROR, font=font_sm)
-            render_key_hints(draw, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            c.rectangle([0, ey, img.width, img.height - HINT_H], fill=_t.status_bg)
+            c.text((4, ey + 1), error[:44], fill=ERROR, font=font_sm)
+            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
 
-    def _render_status(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+    def _render_status(self, c: ScaledDraw, img, _t: Theme) -> None:
         if self._screen_idx == 0:
-            self._render_status_main(draw, img, _t)
+            self._render_status_main(c, img, _t)
         else:
-            self._render_creds_table(draw, img, _t)
+            self._render_creds_table(c, img, _t)
 
-    def _render_status_main(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+    def _render_status_main(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_xs)
-        self._render_header(draw, img, "EVIL PORTAL ●○", _t)
+        self._render_header(c, img, "EVIL PORTAL ●○", _t)
 
         y = _HEADER_H + 6
         running = EVIL_PORTAL_RUNTIME.running
@@ -199,50 +198,50 @@ class EvilPortalTool(NavigationMixin):
 
         status_color = SUCCESS if running else _t.muted
         status_text = "RUNNING" if running else "STOPPED"
-        draw.text((4, y), f"Status: {status_text}", fill=status_color, font=font_sm)
+        c.text((4, y), f"Status: {status_text}", fill=status_color, font=font_sm)
         y += 14
 
         if error:
             for chunk in [error[i:i+44] for i in range(0, min(len(error), 88), 44)]:
-                draw.text((4, y), chunk, fill=ERROR, font=font_sm)
+                c.text((4, y), chunk, fill=ERROR, font=font_sm)
                 y += 13
 
-        draw.text((4, y), f"SSID:     {ssid}", fill=_t.fg, font=font_sm)
+        c.text((4, y), f"SSID:     {ssid}", fill=_t.fg, font=font_sm)
         y += 14
-        draw.text((4, y), f"Template: {template}", fill=_t.fg, font=font_sm)
+        c.text((4, y), f"Template: {template}", fill=_t.fg, font=font_sm)
         y += 14
 
         cred_count = len(credentials)
         last = credentials[-1] if credentials else None
 
         cred_color = WARNING if cred_count else _t.muted
-        draw.text((4, y), f"Creds: {cred_count}", fill=cred_color, font=font_sm)
+        c.text((4, y), f"Creds: {cred_count}", fill=cred_color, font=font_sm)
         y += 14
 
         if last:
             y += 2
-            draw.rectangle([2, y - 1, img.width - 2, y + 26], fill=_t.muted)
-            draw.text((4, y), f"IP: {last['ip']}", fill=_t.fg, font=font_sm)
+            c.rectangle([2, y - 1, img.width - 2, y + 26], fill=_t.muted)
+            c.text((4, y), f"IP: {last['ip']}", fill=_t.fg, font=font_sm)
             y += 13
             first_field = next(iter(last["fields"].items()), ("?", "?"))
             truncated = str(first_field[1])[:28]
-            draw.text((4, y), f"{first_field[0]}: {truncated}", fill=WARNING, font=font_sm)
+            c.text((4, y), f"{first_field[0]}: {truncated}", fill=WARNING, font=font_sm)
 
         action = "Stop" if running else "Back"
-        render_key_hints(draw, img, [("◄ ►", "Screens"), ("OK", action), ("BACK", "Exit")],
+        render_key_hints(c, img, [("◄ ►", "Screens"), ("OK", action), ("BACK", "Exit")],
                          text_color=_t.muted)
 
-    def _render_creds_table(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+    def _render_creds_table(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_xs)
-        self._render_header(draw, img, "EVIL PORTAL ○●", _t)
+        self._render_header(c, img, "EVIL PORTAL ○●", _t)
 
         content_y = _HEADER_H
         content_h = img.height - _HEADER_H - HINT_H
 
-        draw.rectangle([0, content_y, img.width, content_y + _ROW_H], fill=_t.status_bg)
-        draw.text((4, content_y + 2), "IP", fill=_t.muted, font=font_sm)
-        draw.text((84, content_y + 2), "FIELD", fill=_t.muted, font=font_sm)
-        draw.text((164, content_y + 2), "VALUE", fill=_t.muted, font=font_sm)
+        c.rectangle([0, content_y, img.width, content_y + _ROW_H], fill=_t.status_bg)
+        c.text((4, content_y + 2), "IP", fill=_t.muted, font=font_sm)
+        c.text((84, content_y + 2), "FIELD", fill=_t.muted, font=font_sm)
+        c.text((164, content_y + 2), "VALUE", fill=_t.muted, font=font_sm)
         content_y += _ROW_H
 
         creds = EVIL_PORTAL_RUNTIME.credentials
@@ -261,10 +260,10 @@ class EvilPortalTool(NavigationMixin):
         for i, (ip, field, val) in enumerate(visible):
             ry = content_y + i * _ROW_H
             bg = BG_ELEVATED if i % 2 == 0 else BG_SECONDARY
-            draw.rectangle([0, ry, img.width - 3, ry + _ROW_H - 1], fill=bg)
-            draw.text((4, ry + 2), ip, fill=_t.fg, font=font_sm)
-            draw.text((84, ry + 2), field, fill=_t.fg, font=font_sm)
-            draw.text((164, ry + 2), val, fill=WARNING, font=font_sm)
+            c.rectangle([0, ry, img.width - 3, ry + _ROW_H - 1], fill=bg)
+            c.text((4, ry + 2), ip, fill=_t.fg, font=font_sm)
+            c.text((84, ry + 2), field, fill=_t.fg, font=font_sm)
+            c.text((164, ry + 2), val, fill=WARNING, font=font_sm)
 
         if len(rows) > max_rows and max_rows > 0:
             bar_h = max(4, content_h * max_rows // len(rows))
@@ -273,9 +272,9 @@ class EvilPortalTool(NavigationMixin):
                 + (content_h - _ROW_H - bar_h) * self._creds_scroll
                 // max(1, len(rows) - max_rows)
             )
-            draw.rectangle([img.width - 2, bar_y, img.width - 1, bar_y + bar_h], fill=STONE_400)
+            c.rectangle([img.width - 2, bar_y, img.width - 1, bar_y + bar_h], fill=STONE_400)
 
         if not rows:
-            draw.text((4, content_y + 6), "No credentials captured yet.", fill=_t.muted, font=font_sm)
+            c.text((4, content_y + 6), "No credentials captured yet.", fill=_t.muted, font=font_sm)
 
-        render_key_hints(draw, img, [("◄ ►", "Screens"), ("▲▼", "Scroll")], text_color=_t.muted)
+        render_key_hints(c, img, [("◄ ►", "Screens"), ("▲▼", "Scroll")], text_color=_t.muted)

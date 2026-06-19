@@ -5,7 +5,6 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
@@ -177,19 +176,19 @@ class TetrisTool:
     def deinit(self, ctx: FlintContext) -> None:
         self._stop = True
 
-    def _draw_cell(self, draw: ScaledDraw, px: int, py: int, color: tuple) -> None:
-        draw.rectangle([(px + 1, py + 1), (px + _CELL - 1, py + _CELL - 1)], fill=color)
+    def _draw_cell(self, c: ScaledDraw, px: int, py: int, color: tuple) -> None:
+        c.rectangle([(px + 1, py + 1), (px + _CELL - 1, py + _CELL - 1)], fill=color)
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
         font_sm = load_font("sm")
         font_xs = load_font("xs")
 
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        draw_tool_header(draw, img, "TETRIS", title_color=TEXT_ACCENT)
+        draw_tool_header(c, img, "TETRIS", title_color=TEXT_ACCENT)
 
         with self._lock:
             board = [row[:] for row in self._board]
@@ -209,63 +208,63 @@ class TetrisTool:
         by1 = _OY
         bx2 = bx1 + _BOARD_W * _CELL
         by2 = by1 + _BOARD_H * _CELL
-        draw.rectangle([(bx1 - 1, by1 - 1), (bx2, by2)], fill=BG_PRIMARY, outline=STONE_600)
+        c.rectangle([(bx1 - 1, by1 - 1), (bx2, by2)], fill=BG_PRIMARY, outline=STONE_600)
 
         # Faint grid
         for gc in range(1, _BOARD_W):
             lx = bx1 + gc * _CELL
-            draw.line([(lx, by1), (lx, by2 - 1)], fill=STONE_800, width=1)
+            c.line([(lx, by1), (lx, by2 - 1)], fill=STONE_800, width=1)
         for gr in range(1, _BOARD_H):
             ly = by1 + gr * _CELL
-            draw.line([(bx1, ly), (bx2 - 1, ly)], fill=STONE_800, width=1)
+            c.line([(bx1, ly), (bx2 - 1, ly)], fill=STONE_800, width=1)
 
         # Board cells
         for r in range(_BOARD_H):
-            for c in range(_BOARD_W):
-                cell = board[r][c]
+            for col in range(_BOARD_W):
+                cell = board[r][col]
                 if cell is not None:
-                    self._draw_cell(draw, bx1 + c * _CELL, by1 + r * _CELL, cell)
+                    self._draw_cell(c, bx1 + col * _CELL, by1 + r * _CELL, cell)
 
         # Current piece (may be partially above board)
         for r, row in enumerate(piece):
-            for c, v in enumerate(row):
+            for col, v in enumerate(row):
                 if v:
                     cy = py + r
                     if cy >= 0:
-                        self._draw_cell(draw, bx1 + (px + c) * _CELL, by1 + cy * _CELL, pcolor)
+                        self._draw_cell(c, bx1 + (px + col) * _CELL, by1 + cy * _CELL, pcolor)
 
         # Side panel
         sx = _PANEL_X
         sy = _OY + 2
-        draw.text((sx, sy), "SCORE", font=font_xs, fill=TEXT_MUTED)
+        c.text((sx, sy), "SCORE", font=font_xs, fill=TEXT_MUTED)
         sy += 11
-        draw.text((sx, sy), str(score), font=font_sm, fill=TEXT_PRIMARY)
+        c.text((sx, sy), str(score), font=font_sm, fill=TEXT_PRIMARY)
         sy += 16
-        draw.text((sx, sy), "LVL", font=font_xs, fill=TEXT_MUTED)
+        c.text((sx, sy), "LVL", font=font_xs, fill=TEXT_MUTED)
         sy += 11
-        draw.text((sx, sy), str(level), font=font_sm, fill=SUCCESS)
+        c.text((sx, sy), str(level), font=font_sm, fill=SUCCESS)
         sy += 16
-        draw.text((sx, sy), "LINES", font=font_xs, fill=TEXT_MUTED)
+        c.text((sx, sy), "LINES", font=font_xs, fill=TEXT_MUTED)
         sy += 11
-        draw.text((sx, sy), str(lines), font=font_sm, fill=INFO)
+        c.text((sx, sy), str(lines), font=font_sm, fill=INFO)
         sy += 18
-        draw.line([(sx, sy), (w - _PAD_X, sy)], fill=STONE_700, width=1)
+        c.line([(sx, sy), (w - _PAD_X, sy)], fill=STONE_700, width=1)
         sy += 4
-        draw.text((sx, sy), "NEXT", font=font_xs, fill=TEXT_MUTED)
+        c.text((sx, sy), "NEXT", font=font_xs, fill=TEXT_MUTED)
         sy += 11
         ncolor = _COLORS[nidx]
         for r, row in enumerate(nshape):
-            for c, v in enumerate(row):
+            for col, v in enumerate(row):
                 if v:
-                    self._draw_cell(draw, sx + c * _CELL, sy + r * _CELL, ncolor)
+                    self._draw_cell(c, sx + col * _CELL, sy + r * _CELL, ncolor)
 
         if game_over:
             ov_x = bx1 + 2
             ov_y = by1 + _BOARD_H * _CELL // 2 - 14
             ov_w = _BOARD_W * _CELL - 4
-            draw_banner(draw, (ov_x, ov_y, ov_x + ov_w, ov_y + 28), "GAME OVER", "OK to restart", ERROR)
+            draw_banner(c, (ov_x, ov_y, ov_x + ov_w, ov_y + 28), "GAME OVER", "OK to restart", ERROR)
 
-        render_key_hints(draw, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("BACK", "Exit")])
+        render_key_hints(c, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("BACK", "Exit")])
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":

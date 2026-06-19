@@ -3,7 +3,6 @@ from __future__ import annotations
 import threading
 from typing import Any
 
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
@@ -192,10 +191,10 @@ class FindMyBeaconTool(FormScreenBase):
             ctx.hal.storage_set(None, "findmy_beacon", "tx_power_idx", str(self._tx_idx))
         return result
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:
-        super().render(draw, img, theme)
-        self._draw_status_badge(draw, img)
-        self._draw_hints_overlay(draw, img)
+    def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
+        super().render(c, img, theme)
+        self._draw_status_badge(c, img)
+        self._draw_hints_overlay(c, img)
 
     # --- key hints -----------------------------------------------------------
 
@@ -204,7 +203,7 @@ class FindMyBeaconTool(FormScreenBase):
 
     # --- internals -----------------------------------------------------------
 
-    def _draw_status_badge(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def _draw_status_badge(self, c: ScaledDraw, img) -> None:
         active = FINDMY_RUNTIME.active
         label = "ACTIVE" if active else "IDLE"
         variant = "success" if active else "muted"
@@ -212,14 +211,14 @@ class FindMyBeaconTool(FormScreenBase):
         w = img.width
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), label, variant=variant)
 
-    def _draw_hints_overlay(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def _draw_hints_overlay(self, c: ScaledDraw, img) -> None:
         from flint.display.config import _default_font
         font_xs = _default_font(TEXT_SIZE["xs"])
         h = img.height
         if self._error:
-            draw.text((4, h - HINT_H - 14), self._error[:48], font=font_xs, fill=ERROR)
+            c.text((4, h - HINT_H - 14), self._error[:48], font=font_xs, fill=ERROR)
         if self.at_row("mac"):
-            draw.text((4, h - HINT_H - 28), "◄ ► regen key", font=font_xs, fill=WARNING)
+            c.text((4, h - HINT_H - 28), "◄ ► regen key", font=font_xs, fill=WARNING)
 
     def _generate_key(self) -> None:
         try:

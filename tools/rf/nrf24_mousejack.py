@@ -1,5 +1,5 @@
+from __future__ import annotations
 import threading
-from PIL import Image
 from flint.core.tool import flint_tool
 from flint.display.theme import (
     VOID, BG_SECONDARY, STONE_700,
@@ -80,7 +80,7 @@ class Nrf24MousejackTool:
         self._scan_stop.set()
         self._state = _STATE_IDLE
 
-    def render(self, draw, img: Image.Image, theme=None) -> None:
+    def render(self, c, img, theme=None) -> None:
         from flint.ui.theme import Theme
         theme or Theme()  # validate theme arg; unused tokens reserved for future theming
         w, h = img.width, img.height
@@ -88,63 +88,63 @@ class Nrf24MousejackTool:
         font_xs   = load_font("xs")
 
         # Background
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=VOID)
 
         # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), "NRF24 MOUSEJACK", font=font_sm, fill=TEXT_ACCENT)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        c.text((_PAD_X, 3), "NRF24 MOUSEJACK", font=font_sm, fill=TEXT_ACCENT)
+        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
 
         if self._state == _STATE_SCANNING:
-            self._render_scanning(draw, w, content_top, content_bottom, font_sm)
+            self._render_scanning(c, w, content_top, content_bottom, font_sm)
         elif self._state in (_STATE_TARGETS, _STATE_DONE):
-            self._render_targets(draw, img, w, content_top, content_bottom, font_sm, font_xs)
+            self._render_targets(c, img, w, content_top, content_bottom, font_sm, font_xs)
         elif self._state == _STATE_INJECT:
-            self._render_inject(draw, img, w, content_top, content_bottom, font_sm, font_xs)
+            self._render_inject(c, img, w, content_top, content_bottom, font_sm, font_xs)
 
         # Footer
         if self._state == _STATE_SCANNING:
-            render_key_hints(draw, img, hints=[("BACK", "Stop")])
+            render_key_hints(c, img, hints=[("BACK", "Stop")])
         elif self._state == _STATE_TARGETS:
-            render_key_hints(draw, img, hints=[("OK", "Inject"), ("TAB", "Rescan"), ("▲▼", "Move"), ("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("OK", "Inject"), ("TAB", "Rescan"), ("▲▼", "Move"), ("BACK", "Exit")])
         elif self._state == _STATE_INJECT:
-            render_key_hints(draw, img, hints=[("OK", "Send"), ("BACK", "Cancel")])
+            render_key_hints(c, img, hints=[("OK", "Send"), ("BACK", "Cancel")])
         else:
-            render_key_hints(draw, img, hints=[("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("BACK", "Exit")])
 
-    def _render_scanning(self, draw, w, top, bottom, font_sm) -> None:
+    def _render_scanning(self, c, w, top, bottom, font_sm) -> None:
         mid_y = top + (bottom - top) // 2 - 6
-        draw.text((_PAD_X, mid_y), "SCANNING 2.4GHz...", font=font_sm, fill=WARNING)
+        c.text((_PAD_X, mid_y), "SCANNING 2.4GHz...", font=font_sm, fill=WARNING)
         count_y = mid_y + 14
-        draw.text((_PAD_X, count_y), f"Targets: {len(self._targets)}", font=font_sm, fill=TEXT_SECONDARY)
+        c.text((_PAD_X, count_y), f"Targets: {len(self._targets)}", font=font_sm, fill=TEXT_SECONDARY)
         if self._error:
-            draw.text((_PAD_X, count_y + 14), self._error[:40], font=font_sm, fill=ERROR)
+            c.text((_PAD_X, count_y + 14), self._error[:40], font=font_sm, fill=ERROR)
 
-    def _render_targets(self, draw, img, w, top, bottom, font_sm, font_xs) -> None:
+    def _render_targets(self, c, img, w, top, bottom, font_sm, font_xs) -> None:
         if not self._targets:
             mid_y = top + (bottom - top) // 2 - 6
-            draw.text((_PAD_X, mid_y), "No targets found.", font=font_sm, fill=TEXT_MUTED)
+            c.text((_PAD_X, mid_y), "No targets found.", font=font_sm, fill=TEXT_MUTED)
             return
 
         if self._table is not None:
             # rect = (x, y, width, height)
             rect = (_PAD_X, top, w - _PAD_X * 2, bottom - top)
-            self._table.render(draw, img, rect)
+            self._table.render(c, img, rect)
 
-    def _render_inject(self, draw, img, w, top, bottom, font_sm, font_xs) -> None:
+    def _render_inject(self, c, img, w, top, bottom, font_sm, font_xs) -> None:
         if self._selected_idx < len(self._targets):
             t = self._targets[self._selected_idx]
             label = f"[{t.get('device_type','?').upper()[:3]}] {t.get('address','??')} CH{t.get('channel','?')}"
-            draw.text((_PAD_X, top + 2), label, font=font_sm, fill=CYAN_500)
+            c.text((_PAD_X, top + 2), label, font=font_sm, fill=CYAN_500)
 
         if self._editor is not None:
             # StringEditor is logic-only; render the display string manually
             display = self._editor.display
-            draw.text((_PAD_X, top + 16), "Text:", font=font_xs, fill=TEXT_SECONDARY)
-            draw.text((_PAD_X, top + 28), display[:40], font=font_sm, fill=TEXT_PRIMARY)
+            c.text((_PAD_X, top + 16), "Text:", font=font_xs, fill=TEXT_SECONDARY)
+            c.text((_PAD_X, top + 28), display[:40], font=font_sm, fill=TEXT_PRIMARY)
 
     def is_text_editing(self, ctx) -> bool:
         return self._editor is not None

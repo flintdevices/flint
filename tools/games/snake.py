@@ -5,7 +5,6 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
@@ -123,16 +122,16 @@ class SnakeTool:
     def deinit(self, ctx: FlintContext) -> None:
         self._stop = True
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
         font_sm = load_font("sm")
         font_xs = load_font("xs")
 
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        draw_tool_header(draw, img, "SNAKE", title_color=TEXT_ACCENT)
+        draw_tool_header(c, img, "SNAKE", title_color=TEXT_ACCENT)
 
         with self._lock:
             snake = list(self._snake)
@@ -145,44 +144,44 @@ class SnakeTool:
         by1 = _BOARD_Y
         bx2 = bx1 + _BOARD_PX_W
         by2 = by1 + _BOARD_PX_H
-        draw.rectangle([(bx1, by1), (bx2, by2)], fill=BG_PRIMARY, outline=STONE_600)
+        c.rectangle([(bx1, by1), (bx2, by2)], fill=BG_PRIMARY, outline=STONE_600)
 
         # Snake segments
         for i, (gx, gy) in enumerate(snake):
             px = bx1 + gx * _CELL
             py = by1 + gy * _CELL
             color = CYAN_500 if i == 0 else TEXT_ACCENT
-            draw.rectangle([(px + 1, py + 1), (px + _CELL - 1, py + _CELL - 1)], fill=color)
+            c.rectangle([(px + 1, py + 1), (px + _CELL - 1, py + _CELL - 1)], fill=color)
 
         # Food
         fx = bx1 + food[0] * _CELL
         fy = by1 + food[1] * _CELL
-        draw.rectangle([(fx + 1, fy + 1), (fx + _CELL - 1, fy + _CELL - 1)], fill=SUCCESS)
+        c.rectangle([(fx + 1, fy + 1), (fx + _CELL - 1, fy + _CELL - 1)], fill=SUCCESS)
 
         # Side panel (right of board)
         panel_x = bx2 + 8
         py = _BOARD_Y + 4
-        draw.text((panel_x, py), "SCORE", font=font_xs, fill=TEXT_MUTED)
+        c.text((panel_x, py), "SCORE", font=font_xs, fill=TEXT_MUTED)
         py += 12
-        draw.text((panel_x, py), str(score), font=font_sm, fill=TEXT_PRIMARY)
+        c.text((panel_x, py), str(score), font=font_sm, fill=TEXT_PRIMARY)
         py += 20
-        draw.line([(panel_x, py), (w - _PAD_X, py)], fill=STONE_700, width=1)
+        c.line([(panel_x, py), (w - _PAD_X, py)], fill=STONE_700, width=1)
         py += 4
-        draw.text((panel_x, py), "▲▼◄ ►", font=font_xs, fill=TEXT_MUTED)
+        c.text((panel_x, py), "▲▼◄ ►", font=font_xs, fill=TEXT_MUTED)
         py += 12
-        draw.text((panel_x, py), "Move", font=font_xs, fill=TEXT_MUTED)
+        c.text((panel_x, py), "Move", font=font_xs, fill=TEXT_MUTED)
         py += 14
-        draw.text((panel_x, py), "OK", font=font_xs, fill=TEXT_MUTED)
+        c.text((panel_x, py), "OK", font=font_xs, fill=TEXT_MUTED)
         py += 12
-        draw.text((panel_x, py), "Restart", font=font_xs, fill=TEXT_MUTED)
+        c.text((panel_x, py), "Restart", font=font_xs, fill=TEXT_MUTED)
 
         if game_over:
             ov_x1 = bx1 + 8
             ov_y1 = by1 + _BOARD_PX_H // 2 - 16
             ov_x2 = bx2 - 8
-            draw_banner(draw, (ov_x1, ov_y1, ov_x2, ov_y1 + 32), "GAME OVER", "OK to restart", ERROR)
+            draw_banner(c, (ov_x1, ov_y1, ov_x2, ov_y1 + 32), "GAME OVER", "OK to restart", ERROR)
 
-        render_key_hints(draw, img, hints=[("▲▼◄ ►", "Move"), ("OK", "Restart"), ("BACK", "Exit")])
+        render_key_hints(c, img, hints=[("▲▼◄ ►", "Move"), ("OK", "Restart"), ("BACK", "Exit")])
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":

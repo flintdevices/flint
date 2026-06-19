@@ -21,7 +21,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
 
 from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
@@ -152,14 +151,14 @@ class EvilTwinTool(NavigationMixin):
     def deinit(self, ctx: Any) -> None:
         self._stop_attack()
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
-        draw.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
+        c.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
         if self.current_view == "SCAN":
-            self._render_scan(draw, img)
+            self._render_scan(c, img)
         elif self._view_tab == "ATTACK":
-            self._render_attack(draw, img)
+            self._render_attack(c, img)
         else:
-            self._render_creds(draw, img)
+            self._render_creds(c, img)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self.current_view == "SCAN":
@@ -218,24 +217,24 @@ class EvilTwinTool(NavigationMixin):
     # Rendering
     # ------------------------------------------------------------------
 
-    def _render_header(self, draw: ScaledDraw, img: Image.Image, title: str) -> None:
+    def _render_header(self, c: ScaledDraw, img, title: str) -> None:
         font = load_font("xs")
-        draw.rectangle([(0, 0), (img.width, _HEADER_H)], fill=BG_SECONDARY)
-        draw.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=STONE_700)
-        draw.text((_PAD_X, 4), title, fill=CYAN_500, font=font)
+        c.rectangle([(0, 0), (img.width, _HEADER_H)], fill=BG_SECONDARY)
+        c.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=STONE_700)
+        c.text((_PAD_X, 4), title, fill=CYAN_500, font=font)
 
-    def _render_scan(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def _render_scan(self, c: ScaledDraw, img) -> None:
         font = load_font("xs")
-        self._render_header(draw, img, "EVIL TWIN — SCAN")
+        self._render_header(c, img, "EVIL TWIN — SCAN")
 
         y = _HEADER_H + _PAD_Y + 2
         msg_color = WARNING if "Scanning" in self._status_msg else TEXT_MUTED
-        draw.text((_PAD_X, y), self._status_msg[:44], fill=msg_color, font=font)
+        c.text((_PAD_X, y), self._status_msg[:44], fill=msg_color, font=font)
         y += _ROW_H
 
         if self._error:
-            draw.text((_PAD_X, y), f"ERR: {self._error[:40]}", fill=ERROR, font=font)
-            render_key_hints(draw, img, [("TAB", "Retry"), ("BACK", "Exit")])
+            c.text((_PAD_X, y), f"ERR: {self._error[:40]}", fill=ERROR, font=font)
+            render_key_hints(c, img, [("TAB", "Retry"), ("BACK", "Exit")])
             return
 
         content_bottom = img.height - HINT_H - _PAD_Y
@@ -245,22 +244,22 @@ class EvilTwinTool(NavigationMixin):
         for i, ap in enumerate(visible):
             ry = y + i * _ROW_H
             bg = STONE_800 if i % 2 == 0 else BG_ELEVATED
-            draw.rectangle([(0, ry), (img.width, ry + _ROW_H - 1)], fill=bg)
+            c.rectangle([(0, ry), (img.width, ry + _ROW_H - 1)], fill=bg)
             ssid_txt = ap["ssid"][:18] if ap.get("ssid") else "<hidden>"
             rssi = ap.get("rssi", ap.get("signal", "?"))
             ch = ap.get("channel", "?")
             label = f"{ssid_txt:<18} {rssi:>4} ch{ch}"
             fg = CYAN_500 if i == 0 else TEXT_PRIMARY
-            draw.text((_PAD_X, ry + 2), label, fill=fg, font=font)
+            c.text((_PAD_X, ry + 2), label, fill=fg, font=font)
 
         if not self._ap_list:
-            draw.text((_PAD_X, y + 8), "No APs. Press TAB to scan.", fill=TEXT_MUTED, font=font)
+            c.text((_PAD_X, y + 8), "No APs. Press TAB to scan.", fill=TEXT_MUTED, font=font)
 
-        render_key_hints(draw, img, [("OK", "Select"), ("▲▼", "Move"), ("TAB", "Scan"), ("BACK", "Exit")])
+        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("TAB", "Scan"), ("BACK", "Exit")])
 
-    def _render_attack(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def _render_attack(self, c: ScaledDraw, img) -> None:
         font = load_font("xs")
-        self._render_header(draw, img, "EVIL TWIN — ATTACK")
+        self._render_header(c, img, "EVIL TWIN — ATTACK")
 
         y = _HEADER_H + _PAD_Y + 4
 
@@ -273,18 +272,18 @@ class EvilTwinTool(NavigationMixin):
         status_color = SUCCESS if running else ERROR
         status_txt = "RUNNING" if running else "STOPPED"
 
-        draw.text((_PAD_X, y), f"Status: {status_txt}", fill=status_color, font=font)
+        c.text((_PAD_X, y), f"Status: {status_txt}", fill=status_color, font=font)
         y += _ROW_H
-        draw.text((_PAD_X, y), f"Target: {target_ssid[:28]}", fill=TEXT_PRIMARY, font=font)
+        c.text((_PAD_X, y), f"Target: {target_ssid[:28]}", fill=TEXT_PRIMARY, font=font)
         y += _ROW_H
-        draw.text((_PAD_X, y), msg[:44], fill=TEXT_MUTED, font=font)
+        c.text((_PAD_X, y), msg[:44], fill=TEXT_MUTED, font=font)
         y += _ROW_H + 4
 
-        draw.line([(0, y), (img.width, y)], fill=STONE_700)
+        c.line([(0, y), (img.width, y)], fill=STONE_700)
         y += 4
 
         cred_color = WARNING if cred_count else TEXT_MUTED
-        draw.text((_PAD_X, y), f"Creds captured: {cred_count}", fill=cred_color, font=font)
+        c.text((_PAD_X, y), f"Creds captured: {cred_count}", fill=cred_color, font=font)
         y += _ROW_H
 
         with self._lock:
@@ -292,27 +291,27 @@ class EvilTwinTool(NavigationMixin):
 
         if last:
             first_field = next(iter(last["fields"].items()), ("?", "?"))
-            draw.text((_PAD_X, y), f"Last: {str(first_field[1])[:28]}", fill=INFO, font=font)
+            c.text((_PAD_X, y), f"Last: {str(first_field[1])[:28]}", fill=INFO, font=font)
 
         if self._error:
-            draw.text((_PAD_X, img.height - HINT_H - _ROW_H - 2),
+            c.text((_PAD_X, img.height - HINT_H - _ROW_H - 2),
                       f"ERR: {self._error[:40]}", fill=ERROR, font=font)
 
         action = "Stop" if running else "Back"
-        render_key_hints(draw, img, [("OK", action), ("►", "Creds"), ("BACK", "Stop")])
+        render_key_hints(c, img, [("OK", action), ("►", "Creds"), ("BACK", "Stop")])
 
-    def _render_creds(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def _render_creds(self, c: ScaledDraw, img) -> None:
         font = load_font("xs")
-        self._render_header(draw, img, "EVIL TWIN — CREDS")
+        self._render_header(c, img, "EVIL TWIN — CREDS")
 
         content_top = _HEADER_H
         content_bottom = img.height - HINT_H
 
         # Table header row
-        draw.rectangle([(0, content_top), (img.width, content_top + _ROW_H)], fill=STONE_800)
-        draw.text((_PAD_X, content_top + 2), "IP", fill=TEXT_MUTED, font=font)
-        draw.text((80, content_top + 2), "FIELD", fill=TEXT_MUTED, font=font)
-        draw.text((160, content_top + 2), "VALUE", fill=TEXT_MUTED, font=font)
+        c.rectangle([(0, content_top), (img.width, content_top + _ROW_H)], fill=STONE_800)
+        c.text((_PAD_X, content_top + 2), "IP", fill=TEXT_MUTED, font=font)
+        c.text((80, content_top + 2), "FIELD", fill=TEXT_MUTED, font=font)
+        c.text((160, content_top + 2), "VALUE", fill=TEXT_MUTED, font=font)
         content_top += _ROW_H
 
         with self._lock:
@@ -330,15 +329,15 @@ class EvilTwinTool(NavigationMixin):
         for i, (ip, field, val) in enumerate(visible):
             ry = content_top + i * _ROW_H
             bg = STONE_800 if i % 2 == 0 else BG_ELEVATED
-            draw.rectangle([(0, ry), (img.width - 3, ry + _ROW_H - 1)], fill=bg)
-            draw.text((_PAD_X, ry + 2), ip, fill=TEXT_PRIMARY, font=font)
-            draw.text((80, ry + 2), field, fill=TEXT_PRIMARY, font=font)
-            draw.text((160, ry + 2), val, fill=WARNING, font=font)
+            c.rectangle([(0, ry), (img.width - 3, ry + _ROW_H - 1)], fill=bg)
+            c.text((_PAD_X, ry + 2), ip, fill=TEXT_PRIMARY, font=font)
+            c.text((80, ry + 2), field, fill=TEXT_PRIMARY, font=font)
+            c.text((160, ry + 2), val, fill=WARNING, font=font)
 
         if not rows:
-            draw.text((_PAD_X, content_top + 8), "No credentials yet.", fill=TEXT_MUTED, font=font)
+            c.text((_PAD_X, content_top + 8), "No credentials yet.", fill=TEXT_MUTED, font=font)
 
-        render_key_hints(draw, img, [("◄", "Back"), ("▲▼", "Scroll")])
+        render_key_hints(c, img, [("◄", "Back"), ("▲▼", "Scroll")])
 
     # ------------------------------------------------------------------
     # Scan worker

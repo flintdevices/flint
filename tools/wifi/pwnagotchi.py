@@ -1,7 +1,7 @@
+from __future__ import annotations
 import threading
 from typing import Any
 
-from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
@@ -68,26 +68,26 @@ class PwnagotchiDetector:
             return "BACK"
         return None
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme=None) -> None:
+    def render(self, c: ScaledDraw, img, theme=None) -> None:
         from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
         font_sm = load_font("sm")
         font_xs = load_font("xs")
 
-        draw.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=VOID)
 
         # Header
-        draw.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        draw.text((_PAD_X, 3), "PWNAGOTCHI", font=font_sm, fill=CYAN_500)
+        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        c.text((_PAD_X, 3), "PWNAGOTCHI", font=font_sm, fill=CYAN_500)
         status_color = INFO if self._running else TEXT_MUTED
         status_text = "LIVE" if self._running else "IDLE"
-        draw.text((w - 30, 3), status_text, font=font_sm, fill=status_color)
-        draw.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        c.text((w - 30, 3), status_text, font=font_sm, fill=status_color)
+        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         if self._error:
-            draw.text((_PAD_X, _HEADER_H + 8), f"ERR: {self._error[:44]}", font=font_xs, fill=ERROR)
-            render_key_hints(draw, img, [("OK", "Retry"), ("BACK", "Exit")])
+            c.text((_PAD_X, _HEADER_H + 8), f"ERR: {self._error[:44]}", font=font_xs, fill=ERROR)
+            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")])
             return
 
         content_top = _HEADER_H + _PAD_Y
@@ -95,7 +95,7 @@ class PwnagotchiDetector:
 
         if not self._peers:
             msg = "Scanning..." if self._running else "No peers found"
-            draw.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=TEXT_MUTED)
+            c.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=TEXT_MUTED)
         else:
             rows = [
                 [
@@ -116,10 +116,10 @@ class PwnagotchiDetector:
                 self._table.rows = rows
 
             table_rect = (_PAD_X, content_top, w - _PAD_X, content_bottom - content_top)
-            self._table.render(draw, img, table_rect)
+            self._table.render(c, img, table_rect)
 
         hint = [("OK", "Stop"), ("BACK", "Exit")] if self._running else [("OK", "Scan"), ("BACK", "Exit")]
-        render_key_hints(draw, img, hint)
+        render_key_hints(c, img, hint)
 
     def _start_scan(self) -> None:
         self._running = True

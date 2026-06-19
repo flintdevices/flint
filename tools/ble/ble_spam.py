@@ -6,7 +6,6 @@ import threading
 import time
 from typing import Any
 
-from PIL import Image
 
 from flint.core.dependency import Dependency
 from flint.core.tool import flint_tool
@@ -197,20 +196,20 @@ class BleSpamTool:
 
         return None
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:
+    def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
         _t = theme or Theme()
         if not self._warning.acknowledged:
-            self._warning.render(draw, img, _t)
+            self._warning.render(c, img, _t)
             return
 
-        draw_tool_header(draw, img, "BLE SPAM")
+        draw_tool_header(c, img, "BLE SPAM")
 
         if self._running:
-            self._draw_running_layout(draw, img, _t)
+            self._draw_running_layout(c, img, _t)
         else:
-            self._draw_idle_layout(draw, img, _t)
+            self._draw_idle_layout(c, img, _t)
 
-    def _draw_idle_layout(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+    def _draw_idle_layout(self, c: ScaledDraw, img, _t: Theme) -> None:
         y = HEADER_H + 4
         font_sm = _default_font(_t.font_size_sm)
         font_xs = _default_font(_t.font_size_xs)
@@ -219,25 +218,25 @@ class BleSpamTool:
         speed_label = f"{SPEED_LABELS[self._speed_idx]} ({SPEEDS[self._speed_idx]}ms)"
         target = _MODE_TARGETS.get(MODES[self._mode_idx], "")
 
-        draw.text((4, y), f"MODE   [{mode_label}  ◄ ►]", fill=_t.fg, font=font_sm)
+        c.text((4, y), f"MODE   [{mode_label}  ◄ ►]", fill=_t.fg, font=font_sm)
         y += 16
-        draw.text((4, y), f"SPEED  [{speed_label}  ▲▼]", fill=_t.fg, font=font_sm)
+        c.text((4, y), f"SPEED  [{speed_label}  ▲▼]", fill=_t.fg, font=font_sm)
         y += 16
 
         if target:
-            draw.text((4, y + 4), f"Targets: {target}", fill=_t.muted, font=font_xs)
+            c.text((4, y + 4), f"Targets: {target}", fill=_t.muted, font=font_xs)
             y += 16
 
-        draw.text((4, y + 4), "[OK Start]", fill=SUCCESS, font=font_sm)
+        c.text((4, y + 4), "[OK Start]", fill=SUCCESS, font=font_sm)
 
-        render_key_hints(draw, img, [
+        render_key_hints(c, img, [
             ("◄ ►", "Mode"),
             ("▲▼", "Speed"),
             ("OK", "Start"),
             ("BACK", "Exit"),
         ], text_color=_t.muted)
 
-    def _draw_running_layout(self, draw: ScaledDraw, img: Image.Image, _t: Theme) -> None:
+    def _draw_running_layout(self, c: ScaledDraw, img, _t: Theme) -> None:
         with self._lock:
             packets = self._packets
             last_device = self._last_device
@@ -252,15 +251,15 @@ class BleSpamTool:
         mode_label = MODES[self._mode_idx]
         speed_label = f"{SPEED_LABELS[self._speed_idx]} ({SPEEDS[self._speed_idx]}ms)"
 
-        draw.text((4, y), f"Mode:   {mode_label}", fill=_t.fg, font=font_sm)
+        c.text((4, y), f"Mode:   {mode_label}", fill=_t.fg, font=font_sm)
         y += 14
-        draw.text((4, y), f"Speed:  {speed_label}", fill=_t.fg, font=font_sm)
+        c.text((4, y), f"Speed:  {speed_label}", fill=_t.fg, font=font_sm)
         y += 14
-        draw.text((4, y), f"Pkts:   {packets}", fill=_t.fg, font=font_sm)
+        c.text((4, y), f"Pkts:   {packets}", fill=_t.fg, font=font_sm)
         y += 14
-        draw.text((4, y), f"Last:   {last_device}", fill=_t.muted, font=font_sm)
+        c.text((4, y), f"Last:   {last_device}", fill=_t.muted, font=font_sm)
 
-        render_key_hints(draw, img, [
+        render_key_hints(c, img, [
             ("OK", "Stop"),
             ("▲▼", "Speed"),
             ("BACK", "Exit"),
