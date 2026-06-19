@@ -8,7 +8,7 @@ from PIL import Image
 from pixie.font import load_font
 from pixie.key_hints import HINT_H, render_key_hints
 from pixie.primitives import HEADER_H, draw_tool_header
-from pixie.tokens import STONE_700
+from pixie.tokens import STONE_700, STONE_500, TEXT_MUTED
 from pixie.widgets.scrollbar import draw_scrollbar
 from pixie.widgets.string_editor import StringEditor
 
@@ -25,7 +25,7 @@ _PAD_Y = 4
 class FormRow:
     key: str
     label: str
-    type: str  # "string" | "int" | "bool" | "enum" | "iface" | "readonly"
+    type: str  # "string"|"int"|"bool"|"enum"|"iface"|"readonly"|"range"|"loading"
     default: Any
     required: bool = False
     min: int | None = None
@@ -33,6 +33,7 @@ class FormRow:
     choices: list[str] = field(default_factory=list)
     description: str = ""
     flags: list[str] = field(default_factory=list)
+    step: int = 1
 
 
 ParamDef = FormRow
@@ -149,7 +150,7 @@ class FormScreenBase:
 
         row = self._rows[self._index]
 
-        if row.type == "readonly":
+        if row.type in ("readonly", "loading"):
             return None
 
         if key == "OK" and row.type == "string":
@@ -160,6 +161,14 @@ class FormScreenBase:
             delta = 1 if key == "RIGHT" else -1
             if row.type == "int":
                 v = int(self._values[row.key]) + delta
+                if row.min is not None:
+                    v = max(row.min, v)
+                if row.max is not None:
+                    v = min(row.max, v)
+                self._values[row.key] = v
+            elif row.type == "range":
+                step = row.step if row.step > 0 else 1
+                v = int(self._values[row.key]) + delta * step
                 if row.min is not None:
                     v = max(row.min, v)
                 if row.max is not None:
@@ -216,20 +225,44 @@ class FormScreenBase:
                 )
 
             val = self._values.get(row.key, "")
-            if self._editor is not None and selected and row.type == "string":
-                val_display = self._editor.display
-            elif selected and row.type not in ("readonly", "string"):
-                val_display = f"◄ {val} ►"
-            else:
-                val_display = str(val)
 
-            val_color = t.fg if selected else t.muted
-            try:
-                vw = int(draw.textlength(val_display, font=font_sm))
-            except Exception:
-                vw = len(val_display) * 6
-            vx = max(label_x + label_w, value_right - vw)
-            draw.text((vx, y + 1), val_display, fill=val_color, font=font_sm)
+            if row.type == "range":
+                # Draw a horizontal slider bar in the value area
+                bar_x0 = label_x + label_w
+                bar_x1 = value_right - 28  # leave room for numeric readout
+                bar_y = y + _ROW_H // 2 - 2
+                bar_h = 4
+                draw.rectangle([bar_x0, bar_y, bar_x1, bar_y + bar_h], fill=STONE_700)
+                lo = row.min if row.min is not None else 0
+                hi = row.max if row.max is not None else 100
+                ratio = (int(val) - lo) / max(1, hi - lo)
+                fill_x = bar_x0 + int((bar_x1 - bar_x0) * ratio)
+                if fill_x > bar_x0:
+                    draw.rectangle([bar_x0, bar_y, fill_x, bar_y + bar_h], fill=t.accent)
+                pct_str = str(val)
+                try:
+                    pw = int(draw.textlength(pct_str, font=font_sm))
+                except Exception:
+                    pw = len(pct_str) * 6
+                draw.text((value_right - pw, y + 1), pct_str, fill=t.fg if selected else t.muted, font=font_sm)
+            elif row.type == "loading":
+                loading_str = str(val)
+                draw.text((label_x + label_w, y + 1), loading_str, fill=TEXT_MUTED, font=font_sm)
+            else:
+                if self._editor is not None and selected and row.type == "string":
+                    val_display = self._editor.display
+                elif selected and row.type not in ("readonly", "string"):
+                    val_display = f"◄ {val} ►"
+                else:
+                    val_display = str(val)
+
+                val_color = t.fg if selected else t.muted
+                try:
+                    vw = int(draw.textlength(val_display, font=font_sm))
+                except Exception:
+                    vw = len(val_display) * 6
+                vx = max(label_x + label_w, value_right - vw)
+                draw.text((vx, y + 1), val_display, fill=val_color, font=font_sm)
 
             y += _ROW_H
 

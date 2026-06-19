@@ -238,3 +238,51 @@ def test_render_no_button_does_not_crash():
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     s.render(draw, img)
+
+
+# --- range type ---
+
+def test_range_row_left_right_adjusts_value_by_step():
+    rows = [FormRow(key="vol", label="Vol", type="range", default=50, min=0, max=100, step=5)]
+    s = FormScreenBase("T", rows)
+    s.on_key("RIGHT")
+    assert s.values["vol"] == 55
+    s.on_key("LEFT")
+    assert s.values["vol"] == 50
+
+
+def test_range_row_clamps_at_min_max():
+    rows = [FormRow(key="v", label="V", type="range", default=0, min=0, max=10, step=5)]
+    s = FormScreenBase("T", rows)
+    s.on_key("LEFT")
+    assert s.values["v"] == 0
+    s.on_key("RIGHT")
+    s.on_key("RIGHT")
+    s.on_key("RIGHT")
+    assert s.values["v"] == 10
+
+
+def test_range_row_render_does_not_crash():
+    rows = [FormRow(key="vol", label="Vol", type="range", default=60, min=0, max=100, step=10)]
+    s = FormScreenBase("T", rows)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    s.render(draw, img)
+
+
+# --- loading state ---
+
+def test_loading_row_render_does_not_crash():
+    rows = [FormRow(key="status", label="Status", type="loading", default="Scanning...")]
+    s = FormScreenBase("T", rows, button_label=None)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    s.render(draw, img)
+
+
+def test_loading_row_ignores_left_right():
+    rows = [FormRow(key="status", label="Status", type="loading", default="Scanning...")]
+    s = FormScreenBase("T", rows, button_label=None)
+    s.on_key("LEFT")
+    s.on_key("RIGHT")
+    assert s.values["status"] == "Scanning..."
