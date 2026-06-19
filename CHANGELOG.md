@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.30] - 2026-06-18
+
+### General
+- **New:** Debian packages now include CodeGotchi integration for package metrics and monitoring
+
+---
+
 ## [0.0.28] - 2026-06-18
 
 ### CodeGotchi
