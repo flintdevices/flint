@@ -15,10 +15,10 @@ This skill is **rigid** — complete every section before touching code.
 Read these files to have the current ground truth in context:
 
 1. `docs/design-system.md` — visual rules, tone, layout constraints
-2. `flint/display/theme.py` — all available color and size tokens
-3. `flint/shell/widgets/__init__.py` — exported generic widgets
-4. `flint/shell/rich_output_screen.py` — paginated layout helper
-5. `flint/ui/screens/form_screen_base.py` — FormRow types, FormScreenBase API, button_label semantics
+2. `pixie/tokens.py` — all color and size tokens
+3. `pixie/widgets/__init__.py` — exported generic widgets
+4. `pixie/screens/rich_output_screen.py` — paginated layout helper
+5. `pixie/screens/form_screen_base.py` — FormRow types, FormScreenBase API, button_label semantics
 
 Do not skip any of these. They are the audit baseline.
 
@@ -94,7 +94,26 @@ For each FAIL, write one line: what is wrong and the exact fix.
 | W3 | Time-series / signal data: uses `Sparkline` or `LineChart` instead of custom line drawing | |
 | W4 | Paginated multi-screen layout: uses `RichOutputScreen` + `WidgetLayout` instead of manual `_screen_idx` + per-screen render methods | |
 | W5 | Authorization gate (tool that blocks on a legal/safety warning): uses `WarningScreen` from `flint.ui.screens.warning_screen` — never inline `draw_alert` filling the full screen with no header or key hints | |
-| W6 | Any new pattern that repeats across 2+ tools → extracted to a widget in `flint/shell/widgets/` | |
+| W6 | Any new pattern that repeats across 2+ tools → extracted to a widget in `pixie/widgets/` | |
+
+### 3E2 — Draw-free rule (enforced by CI)
+
+| # | Check | Result |
+|---|-------|--------|
+| D1 | No direct `draw.text()` / `draw.rectangle()` / `draw.line()` / `draw.ellipse()` calls in tool code (`tools/`) — use existing widgets or `Canvas` | |
+| D2 | No `from PIL import ...` or `import PIL` in tool files (`tools/`) | |
+| D3 | If custom drawing is needed and no widget covers it: uses `Canvas(painter=...)` from `pixie.widgets.canvas` (or `flint.ui.widgets.Canvas`) | |
+| D4 | `Canvas` painter uses local coordinates (0-based), not screen coordinates | |
+| D5 | Colors/fonts inside `Canvas` painter still use theme tokens — `Canvas` is not a token bypass | |
+
+### 3E3 — Keyboard-optional flows
+
+| # | Check | Result |
+|---|-------|--------|
+| K1 | Primary action reachable via `OK` (web-button baseline) — not only via `TAB` or `KEY1` | |
+| K2 | `BACK` exits the screen in all states (including mid-flow, editing, scanning) | |
+| K3 | Navigation reachable via `UP`/`DOWN`/`LEFT`/`RIGHT` — not only via hardware keyboard | |
+| K4 | `TAB`/`KEY1`–`KEY5` used as enhancements, not the sole path to any core action | |
 
 ### 3F — Code hygiene
 
@@ -109,7 +128,7 @@ For each FAIL, write one line: what is wrong and the exact fix.
 
 | # | Check | Result |
 |---|-------|--------|
-| F1 | Any tool screen with key-value rows + a submit action extends `FormScreenBase` from `flint.ui.screens.form_screen_base` — custom row rendering in `render()` is a violation | |
+| F1 | Any tool screen with key-value rows + a submit action extends `FormScreenBase` from `flint.ui.screens.form_screen_base` (re-exports `pixie.screens.form_screen_base`) — custom row rendering in `render()` is a violation | |
 | F2 | No hardcoded `"[OK] RUN"`, `"[  SAVE  ]"`, or similar inline button strings in `render()` — button row comes from `button_label` param | |
 | F3 | No direct `render_key_hints()` call inside a `FormScreenBase` subclass `render()` — call `super().render()` and override `_key_hints()` instead | |
 | F4 | `button_label=None` used when action is triggered by a key hint (TAB, KEY1) rather than a focused submit row | |
@@ -156,12 +175,29 @@ from flint.ui.screens.warning_screen import WarningScreen
 # in render(): if not self._warning.acknowledged: self._warning.render(draw, img, _t); return
 ```
 
+**Draw-free fix (D1/D2):**
+Replace direct `draw.*` calls and PIL imports in tool code with `Canvas`:
+```python
+from flint.ui.widgets import Canvas
+
+# Before (violates draw-guard):
+#   draw.rectangle([(x, y), (x+w, y+h)], fill=_t.bg)
+
+# After:
+Canvas(painter=self._draw_thing, bg=_t.bg).render(draw, img, (x, y, w, h))
+
+def _draw_thing(self, draw, img, rect):
+    x, y, w, h = rect  # local coordinates
+    draw.rectangle([(0, 0), (w-1, h-1)], fill=self._fill)
+```
+
 **Widget extraction (W6):**
 If a new generic widget is needed:
-1. Create `flint/shell/widgets/<name>.py` — implement the `Widget` protocol (`render(draw, img, rect)`)
-2. Export from `flint/shell/widgets/__init__.py`
-3. Write `tests/test_widget_<name>.py` with a smoke render test
-4. Then use it in the tool
+1. Create `pixie/widgets/<name>.py` — implement the `Widget` protocol (`render(draw, img, rect)`)
+2. Export from `pixie/widgets/__init__.py`
+3. Re-export from `flint/ui/widgets/__init__.py` if tools need it
+4. Write `tests/test_widget_<name>.py` with a smoke render test
+5. Then use it in the tool
 
 ---
 
@@ -182,9 +218,10 @@ Report the final result to the developer.
 
 ### Available widgets
 ```python
-from flint.shell.widgets import Widget, StatCard, StatsGrid, Sparkline, LineChart
-from flint.shell.widgets.scrollable_table import ScrollableTable
-from flint.shell.rich_output_screen import RichOutputScreen, WidgetLayout
+from flint.ui.widgets import Widget, StatCard, StatsGrid, Sparkline, LineChart
+from flint.ui.widgets import ScrollableTable, Canvas
+from flint.ui.screens import RichOutputScreen, WarningScreen
+# (all re-exported from pixie)
 ```
 
 ### Widget decision table
@@ -195,7 +232,8 @@ from flint.shell.rich_output_screen import RichOutputScreen, WidgetLayout
 | Up to 4 metrics in a grid | `StatsGrid` |
 | Time-series / live signal | `Sparkline` or `LineChart` |
 | Multi-page dashboard | `RichOutputScreen` + `WidgetLayout` |
-| Tool-specific, unreusable | inline `render()` — still use tokens |
+| Custom drawing (no existing widget fits) | `Canvas` painter |
+| Tool-specific, unreusable | inline `render()` via `Canvas` — still use tokens |
 
 ### Theme attribute cheatsheet
 ```python

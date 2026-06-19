@@ -1,0 +1,141 @@
+# pixie — UI Kit
+
+`pixie` is an embedded UI kit for small-screen devices. It is a standalone Python package: **zero `flint.*` imports**, Pillow as the only runtime dependency. Flint wires its HAL and context into pixie via protocol implementations; pixie itself is unaware of Flint.
+
+## Agnosticism rules
+
+- No `from flint.*` or `import flint.*` anywhere in `pixie/`. Violations break extraction.
+- Pillow (`PIL`) is the only external dependency.
+- All hardware knowledge lives behind the `Capabilities` protocol. Pixie queries `caps.has_keyboard`, `caps.display_width`, and `caps.display_height` — it never reads a file, environment variable, or platform constant.
+- Fonts are configured by the host at startup via `pixie.font.configure()`. Pixie never loads font paths on its own.
+- All status data (battery, time, icons) is sourced from the `StatusProvider` protocol. Pixie never calls HAL functions directly.
+
+## Input model
+
+Pixie is keyboard-optional. The baseline input surface is:
+
+```
+UP  DOWN  LEFT  RIGHT  OK  BACK  TAB  KEY1  KEY2  KEY3
+```
+
+`KEY4` and `KEY5` exist in `pixie.keys` for hardware with extra buttons, but the UI baseline must work with `KEY1–KEY3` only. `TAB` advances focus when directional navigation is insufficient. Never assume a physical keyboard is present — check `caps.has_keyboard` when rendering text inputs.
+
+## Draw-free rule
+
+Tools and screens **must not call PIL draw methods directly**. All drawing goes through:
+1. Widgets (`Widget` protocol: `render(draw, img, rect)`)
+2. Primitive helpers (`draw_tool_header`, `draw_button`, etc. from `pixie.primitives`)
+3. `Canvas` — the explicit and only exception
+
+`Canvas` is a widget that hands a `ClippedDraw` to a painter callback. Use it when no widget covers the visualization (e.g., custom signal graphs, packet diagrams). All other direct drawing is a contract violation.
+
+## Widget catalog — `pixie/widgets/`
+
+| Widget | Protocol | Description |
+|--------|----------|-------------|
+| `StatCard` | render-only | Label + value card |
+| `StatsGrid` | render-only | 2×2 grid of StatCards |
+| `Sparkline` | render-only | Minimal line mini-chart |
+| `LineChart` | render-only | Full line chart with axes |
+| `ScrollableTable` | render-only | Tabular data with scroll |
+| `StringEditor` | interactive | In-place string editor (directional or keyboard) |
+| `Button` | interactive | Focusable activatable element |
+| `TextInput` | interactive | Labeled text field, adapts to `has_keyboard` |
+| `SelectField` | interactive | LEFT/RIGHT enum picker |
+| `Modal` | interactive | Confirmation overlay (title + message + YES/NO) |
+| `Canvas` | render-only | Clipped surface for custom painter callbacks |
+| `draw_scrollbar` | function | Vertical scrollbar; renders only when `total > visible` |
+
+All widgets follow the `Widget` protocol: `render(draw, img, rect)`. Interactive widgets also expose `on_key(key) -> bool`, returning `True` when the key was consumed.
+
+## Screen catalog — `pixie/screens/`
+
+| Screen | Description |
+|--------|-------------|
+| `FormScreenBase` | Base class for key-value forms: header, scrollable rows, button row, scrollbar, key-hint footer. Subclass — do not duplicate. |
+| `ParamScreen` | Form with typed `ParamDef` fields and a RUN button (thin wrapper over `FormScreenBase`). |
+| `OutputScreen` | Scrollable text output from a subprocess. |
+| `RichOutputScreen` | Multi-page widget layout for structured data. |
+| `CarouselScreen` | LEFT/RIGHT paginated layout for multi-view tools. |
+| `FileBrowserScreen` | Directory/file navigator with scroll. |
+| `ListMenuScreen` | Scrollable labeled list picker. |
+| `BootstrapScreen` | Startup splash / loading screen. |
+| `WarningScreen` | Full-screen authorization gate; blocks until user presses OK. |
+| `CommandRunnerScreen` | Output screen driven by a shell command string; uses `ProcessRunner`. |
+
+## Protocols consumed by pixie
+
+| Protocol | Purpose | Mock |
+|----------|---------|------|
+| `RenderTarget` | Draw surface (subset of `ImageDraw`) | `MockRenderTarget` |
+| `Capabilities` | `has_keyboard`, `display_width`, `display_height` | `MockCapabilities` |
+| `ThemeProvider` | Returns a `Theme` object | `MockThemeProvider` |
+| `StatusProvider` | `module_name`, `battery`, `status_icons`, `time_str` | `MockStatusProvider` |
+| `ProcessRunner` | Runs subprocesses for `CommandRunnerScreen` | `MockProcessRunner` |
+
+Import mocks from `pixie` top-level for unit tests. No HAL needed.
+
+## AppShell
+
+`AppShell` owns the `NavStack` and drives the render/input loop. Instantiate it with all five providers:
+
+```python
+from pixie import AppShell, NavStack
+shell = AppShell(stack=nav, theme=theme, status=status, caps=caps, draw_factory=make_draw)
+# render loop:
+shell.render(img)
+# input:
+shell.on_key(key)
+```
+
+`draw_factory` is a callable `(Image) -> RenderTarget`. For Flint the factory returns a `ScaledDraw`; for tests it can return `MockRenderTarget`.
+
+## Screen protocol
+
+```python
+class Screen(Protocol):
+    @property
+    def module_name(self) -> str: ...
+    def render(self, draw, img, theme) -> None: ...
+    def on_key(self, key) -> str | None: ...
+```
+
+Return `"BACK"` from `on_key` to pop the screen. Return `"RELOAD"` to signal the host shell to restart.
+
+## Focus management
+
+`FocusRing` tracks focus across multiple interactive elements:
+
+```python
+ring = FocusRing(count=3)
+if ring.wrap(key):   # consumes UP/DOWN
+    return
+ring.is_focused(0)
+```
+
+`FormScreenBase` manages focus internally — do not layer a second `FocusRing` on top of it.
+
+## Key hints
+
+```python
+from pixie import render_key_hints, HINT_H
+render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Cancel")], has_keyboard=False)
+```
+
+Reserve `HINT_H = 13` px at the bottom of every screen. Never hardcode `"[OK] ..."` strings in `render()`.
+
+## Tokens — `pixie/tokens.py`
+
+Single source of truth for colors, spacing (`SPACE`), and typography (`TEXT_SIZE`). `flint.display.theme` re-exports everything from here for backward compatibility. Never hardcode hex values or raw pixel constants.
+
+## Extraction-readiness checklist
+
+Pixie can be extracted into its own repo when all of the following remain true:
+
+- [ ] `grep -r "flint" pixie/` returns zero hits (excluding comments and this file)
+- [ ] `pip install pillow` is the complete runtime install
+- [ ] `python -c "import pixie"` works in a fresh venv with only Pillow installed
+- [ ] All five protocols have mocks exportable from `pixie` top-level
+- [ ] No font file paths are hardcoded inside `pixie/`; host calls `pixie.font.configure()` at startup
+- [ ] `pixie/tokens.py` is the sole origin of all color and spacing constants
+- [ ] No subprocess or OS calls in `pixie/` except through the `ProcessRunner` protocol

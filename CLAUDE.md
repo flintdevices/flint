@@ -40,16 +40,17 @@ CI runs tests with `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` to suppress the
 
 ## Layer table
 
-| Layer    | Module               | Responsibility                                                    | Guidelines |
-|----------|---------------------|-------------------------------------------------------------------|------------|
-| Display  | `flint/display/`    | PIL Image → framebuffer or pygame; color/font/spacing tokens only | — |
-| Input    | `flint/input/`      | evdev TCA8418, pygame keyboard, WebSocket                         | — |
-| Shell    | `flint/shell/`      | menu↔tool state machine (no UI components)                       | — |
-| UI       | `flint/ui/`         | navigation, screens, widget library, focus management             | [flint/ui/CLAUDE.md](flint/ui/CLAUDE.md) |
-| HAL      | `flint/hal/`        | Wi-Fi, BT, IR, storage, system, device capabilities              | [flint/hal/CLAUDE.md](flint/hal/CLAUDE.md) |
-| Core     | `flint/core/`       | tool contract, registry, context                                  | — |
-| Web      | `flint/web/`        | asyncio HTTP + WebSocket server                                   | — |
-| Tools    | `tools/`            | one class per tool, discovered by registry                        | [tools/CLAUDE.md](tools/CLAUDE.md) |
+| Layer    | Module               | Responsibility                                                                              | Guidelines |
+|----------|---------------------|---------------------------------------------------------------------------------------------|------------|
+| Display  | `flint/display/`    | PIL Image → framebuffer or pygame; color/font/spacing tokens only                           | — |
+| Input    | `flint/input/`      | evdev TCA8418, pygame keyboard, WebSocket                                                   | — |
+| Shell    | `flint/shell/`      | menu↔tool state machine (no UI components)                                                 | — |
+| UI kit   | `pixie/`            | Standalone widget/screen kit — zero `flint.*` imports, Pillow-only                         | [pixie/CLAUDE.md](pixie/CLAUDE.md) |
+| UI       | `flint/ui/`         | Adapter: wires `FlintContext` providers into pixie; re-exports screens, widgets, primitives | [flint/ui/CLAUDE.md](flint/ui/CLAUDE.md) |
+| HAL      | `flint/hal/`        | Wi-Fi, BT, IR, storage, system, device capabilities                                        | [flint/hal/CLAUDE.md](flint/hal/CLAUDE.md) |
+| Core     | `flint/core/`       | tool contract, registry, context                                                            | — |
+| Web      | `flint/web/`        | asyncio HTTP + WebSocket server                                                             | — |
+| Tools    | `tools/`            | one class per tool, discovered by registry                                                  | [tools/CLAUDE.md](tools/CLAUDE.md) |
 
 ## Tool contract (minimal)
 

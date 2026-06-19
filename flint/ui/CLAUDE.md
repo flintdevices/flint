@@ -1,148 +1,88 @@
-# UI Layer: Screens, Widgets & Design Rules
+# UI Layer — `flint/ui/`
 
-This layer owns all visual output: screens, widgets, focus management, drawing primitives, and key hint rendering. Tools consume this layer — they do not draw directly to PIL outside of `render()`.
+This layer is a thin **adapter** that wires Flint's HAL and `FlintContext` into the `pixie` UI kit. The actual widgets, screens, navigation stack, focus management, and rendering logic all live in `pixie/`. Code in `flint/ui/` exists only to bridge the two.
 
-## Widget library — `flint/ui/widgets/`
+See [pixie/CLAUDE.md](../../pixie/CLAUDE.md) for the full kit reference: widget catalog, screen catalog, draw-free rule, input model, token system, and extraction-readiness checklist.
 
-| Widget | Description |
-|--------|-------------|
-| `StatCard` | Label + value card |
-| `StatsGrid` | 2×2 grid of StatCards |
-| `Sparkline` | Minimal line mini-chart |
-| `LineChart` | Full line chart with axes |
-| `ScrollableTable` | Tabular data with scroll |
-| `StringEditor` | In-place string editor (directional or keyboard) |
-| `Button` | Focusable activatable element |
-| `TextInput` | Labeled text field, adapts to keyboard availability |
-| `SelectField` | LEFT/RIGHT enum picker |
-| `Modal` | Confirmation overlay (title + message + YES/NO) |
-| `draw_scrollbar` | Standalone function — vertical scrollbar, renders only when `total > visible` |
+## What lives here
 
-All widgets follow the `Widget` protocol: `render(draw, img, rect)`. Interactive widgets (`Button`, `TextInput`, `SelectField`) also expose `on_key(key) -> bool`, returning `True` when the key was consumed.
+| File | Role |
+|------|------|
+| `app_shell.py` | `AppShell` subclass — constructs `_FlintStatusProvider` and `_FlintCapabilities` from `FlintContext`, passes `ScaledDraw` as the draw factory |
+| `tool_screen.py` | `ToolScreen` — wraps a `FlintTool` as a pixie `Screen`; calls `init/deinit`, catches errors, renders error overlay |
+| `hw_settings_base.py` | `HwSettingsBase` — extends `FormScreenBase` for per-category hardware config (IR, GPS, BLE, …) |
+| `theme.py` | `Theme` frozen dataclass (re-exports tokens from `pixie.tokens` and `flint.display.theme`) |
+| `screens/` | Re-exports pixie screens; tools import from `flint.ui.screens`, not `pixie.screens` directly |
+| `widgets/` | Re-exports pixie widgets; tools import from `flint.ui.widgets`, not `pixie.widgets` directly |
+| `nav_stack.py` | Re-export of `pixie.NavStack` |
+| `primitives.py` | Re-export of `pixie.primitives` |
+| `focus.py` | Re-export of `pixie.FocusRing` |
+| `key_hints.py` | Re-export of `pixie.render_key_hints` and `HINT_H` |
+| `status_bar.py` | Re-export of `pixie.StatusBar` |
 
-## Screens — `flint/ui/screens/`
+## How Flint wires providers into pixie
 
-| Screen | Description |
-|--------|-------------|
-| `FormScreenBase` | Base class for key-value forms; owns header, scrollable rows, button row, scrollbar, and key-hint footer. Subclass it — do not duplicate its logic. |
-| `ParamScreen` | Form with multiple `ParamDef` fields and a RUN button (thin wrapper over `FormScreenBase`) |
-| `OutputScreen` | Scrollable text output from a subprocess |
-| `RichOutputScreen` | Multi-page widget layout for structured data |
-| `CarouselScreen` | LEFT/RIGHT paginated layout for multi-view tools |
-| `FileBrowserScreen` | Directory/file navigator with scroll |
-| `ListMenuScreen` | Scrollable labeled list picker |
-| `BootstrapScreen` | Startup splash / loading screen |
-| `WarningScreen` | Full-screen authorization gate; blocks tool until user presses OK |
+```python
+# flint/ui/app_shell.py (simplified)
+class AppShell(_PixieAppShell):
+    def __init__(self, stack, theme, ctx):
+        super().__init__(
+            stack=stack,
+            theme=theme,
+            status=_FlintStatusProvider(ctx),   # battery, icons, time via HAL
+            caps=_FlintCapabilities(ctx),        # has_keyboard, display size via HAL
+            draw_factory=_scaled_draw_factory,   # returns ScaledDraw(img)
+        )
+```
 
-Choose the screen type that matches the data. Do not build custom layouts when an existing screen covers the use case.
+`_FlintStatusProvider` reads `ctx.hal.battery_level()`, `ctx.status_icons`, and wall time.
+`_FlintCapabilities` delegates to `ctx.capabilities`.
+`ScaledDraw` handles DPI scaling between the emulator window and the physical display buffer.
 
-`ParamDef` is an alias for `FormRow` (imported from `form_screen_base`). Use either name; they are the same type.
+## Tool screen
 
-## Hardware settings screens — `flint/ui/hw_settings_base.py`
+`ToolScreen` is how the shell layer promotes a `FlintTool` into a navigable screen:
 
-`HwSettingsBase` extends `FormScreenBase` for per-category hardware configuration (IR, GPS, BLE, etc.).
+- `__init__` calls `tool.init(ctx)` and catches exceptions → renders an error overlay
+- `render` delegates to `tool.render(draw, img)`
+- `on_key` delegates to `tool.on_key(ctx, key)` and watches for `"BACK"`
+- `destroy` calls `tool.deinit(ctx)` (idempotent)
 
-Declare three class-level attributes; the base handles everything else:
+Tools do **not** instantiate `ToolScreen` — the shell layer does.
+
+## Hardware settings screens
+
+`HwSettingsBase` extends `FormScreenBase` for per-category hardware configuration. Declare three class-level attributes; the base handles source selection, pin rows, and persistence:
 
 ```python
 class IrSettingsTool(HwSettingsBase):
-    hw_category   = "ir"           # key in HwConfig
-    pins_class    = IrPins         # frozen dataclass driving the pin form
-    board_pins_attr = "ir_pins"    # attribute on BoardProfile
+    hw_category     = "ir"        # key in HwConfig
+    pins_class      = IrPins      # frozen dataclass driving the pin form
+    board_pins_attr = "ir_pins"   # attribute on BoardProfile
 ```
 
-Source selector (`Onboard` / `External` / `None`) is automatic; pin rows appear or hide based on selection; SAVE persists to `HwConfigStore`.
+`Onboard / External / None` source selection is automatic. SAVE persists to `HwConfigStore`.
 
-## Screen protocol — `flint/ui/screen.py`
+## Import convention for tools
+
+Tools and screens import from the `flint.ui` namespace, not from `pixie` directly:
 
 ```python
-class Screen(Protocol):
-    @property
-    def module_name(self) -> str: ...
-    def render(self, draw, img, theme): ...
-    def on_key(self, key) -> str | None: ...
+# correct
+from flint.ui.screens import ParamScreen, ParamDef
+from flint.ui.widgets import Canvas, Button, TextInput
+from flint.ui.primitives import draw_tool_header
+from flint.ui.key_hints import render_key_hints, HINT_H
+
+# wrong — bypasses the adapter layer
+from pixie.screens.param_screen import ParamScreen
 ```
 
-`module_name` is shown in the `StatusBar`. Return `"BACK"` from `on_key` to tell `AppShell` to pop the screen.
+This keeps the adapter as the single seam. If pixie is ever extracted into its own package, only the re-export files in `flint/ui/` need updating.
 
-## App shell & navigation — `flint/ui/app_shell.py`, `flint/ui/nav_stack.py`
+## Theme
 
-`NavStack` is a simple push/pop stack of `Screen` objects.
-
-`AppShell` owns the `NavStack` and drives the render/input loop:
-
-- `AppShell.render()` → calls `screen.render(draw, img, theme)`, then overlays `StatusBar`
-- `AppShell.on_key(key)` → delegates to the top screen; pops on `"BACK"` result
-- Screens that return `"RELOAD"` bubble it up to the shell main loop
-
-Never manage the stack manually in tool code — push/pop through `AppShell` or the shell layer.
-
-## Status bar — `flint/ui/status_bar.py`
-
-`StatusBar.render(draw, img, theme, ...)` draws the fixed top header: module name (left), battery + time (right), FA icon glyphs for status icons (e.g. web server active).
-
-Status icons are sourced from `ctx.status_icons` (a list of FA glyph strings). `AppShell` passes them automatically.
-
-## Theme — `flint/ui/theme.py`
-
-`Theme` is a frozen dataclass of tokens consumed by `AppShell`, `StatusBar`, `FormScreenBase`, and `ToolScreen`:
-
-```python
-@dataclass
-class Theme:
-    bg, fg, accent, muted, status_bg   # color tuples
-    font_size_xs/sm/md/lg/icon         # px sizes
-    status_bar_h, module_label_h       # layout heights
-    padding_x, padding_y               # spacing
-    carousel_arrow_w                   # carousel layout
-```
-
-Import color primitives from `flint.display.theme`; import layout/typography tokens via `Theme`. Never hardcode hex values or raw px constants in tool or screen code.
-
-## Tool screen — `flint/ui/tool_screen.py`
-
-`ToolScreen` wraps a `FlintTool` as a `Screen`:
-
-- Calls `tool.init(ctx)` in `__init__`; catches exceptions and renders an error overlay
-- Delegates `render`, `on_key`, `is_text_editing`, and `destroy` → `tool.deinit`
-
-Tools do **not** instantiate `ToolScreen` themselves — the shell layer does.
-
-## Focus management — `flint/ui/focus.py`
-
-`FocusRing` tracks which item has focus in a multi-element form:
-
-```python
-ring = FocusRing(count=3)
-# in on_key:
-if ring.wrap(key):      # UP/DOWN consumed by ring
-    return
-ring.is_focused(0)      # True if item 0 has focus
-```
-
-Use `FocusRing` for any screen with more than one interactive element. Never manage focus manually with index variables.
-
-`FormScreenBase` handles focus internally — do not add a `FocusRing` on top of it.
-
-## Drawing primitives — `flint/ui/primitives.py`
-
-`draw_button`, `draw_badge`, `draw_card`, `draw_alert`, `draw_tool_header` — semantic UI components.
-
-These live in `flint.ui.primitives`, **not** in `flint.display.theme`. `theme.py` holds only tokens (colors, `SPACE`, `TEXT_SIZE`) and font loading.
-
-## Key hints — `flint/ui/key_hints.py`
-
-```python
-render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Cancel")], has_keyboard=False)
-```
-
-Renders a consistent footer bar. Reserve `HINT_H = 13` px at the bottom of the content area. Every screen that accepts input must call this — never hardcode `"[OK] ..."` strings in `render()`.
-
-`FormScreenBase` calls `render_key_hints` automatically via `_key_hints()`. Override `_key_hints()` in subclasses to change the footer entries.
-
-## Color and typography tokens — `flint/display/theme.py`
-
-Import all colors and `TEXT_SIZE` from `flint.display.theme`. No hardcoded hex values anywhere in UI or tool code.
+`Theme` is a frozen dataclass of tokens consumed by `AppShell`, `StatusBar`, `FormScreenBase`, and `ToolScreen`. Import color primitives from `flint.display.theme`; import layout/typography tokens via `Theme`. Never hardcode hex values or raw pixel constants in tool or screen code.
 
 ## Device capabilities
 

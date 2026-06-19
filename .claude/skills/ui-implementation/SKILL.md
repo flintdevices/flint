@@ -14,9 +14,9 @@ Build flint screens correctly the first time. This skill is **rigid** — comple
 Read these files to have the current ground truth in context:
 
 1. `docs/design-system.md` — visual rules, tone, layout constraints
-2. `flint/display/theme.py` — all available color and size tokens
-3. `flint/ui/widgets/__init__.py` — exported generic widgets
-4. `flint/ui/screens/rich_output_screen.py` — paginated layout helper
+2. `pixie/tokens.py` — all color and size tokens
+3. `pixie/widgets/__init__.py` — exported generic widgets
+4. `pixie/screens/rich_output_screen.py` — paginated layout helper
 
 Do not skip any of these. They are the implementation baseline.
 
@@ -56,9 +56,37 @@ Before drawing a single pixel, pick the right widget:
 | Authorization gate before a tool | `WarningScreen` |
 | Form with key-value fields + action button | `FormScreenBase` (or `ParamScreen` for YAML-driven ShellTools) |
 | Scrollable text output | `OutputScreen` |
-| Tool-specific, unreusable | inline `render()` — still use tokens |
+| Custom drawing that no widget covers | `Canvas` painter — **only when no widget fits** (see Step 3D) |
+| Tool-specific, unreusable layout | inline `render()` — still use tokens, no direct `draw.*` |
 
 **Rule:** If your layout matches a widget, use it. Never re-implement what already exists.
+
+### Step 3D — Draw-free rule and Canvas
+
+Tools in `tools/` must **not** call `draw.text()`, `draw.rectangle()`, `draw.line()`, or `draw.ellipse()` directly. This is enforced by `make lint` → `draw-guard`.
+
+Use `Canvas` when no existing widget covers the need:
+
+```python
+from pixie.widgets.canvas import Canvas
+# or via flint.ui.widgets:
+from flint.ui.widgets import Canvas
+
+# In render():
+Canvas(painter=self._draw_custom, bg=_t.bg).render(draw, img, (x, y, w, h))
+
+def _draw_custom(self, draw, img, rect):
+    # draw is a ClippedDraw — coordinates are local: (0, 0) = top-left of the rect
+    x, y, w, h = rect
+    draw.rectangle([(0, 0), (w-1, h-1)], fill=self._color)
+    draw.text((4, 4), self._label, font=self._font, fill=self._text_c)
+```
+
+**Canvas rules:**
+- Painter coordinates are local (0-based). Width/height come from `rect`, not `img.size`.
+- `bg` fills the canvas rect before calling the painter. Use `_t.bg` or `None`.
+- Colors and fonts inside the painter still use tokens — Canvas is not a token bypass.
+- A violation of the draw-free rule causes CI failure; do not add files to the allowlist.
 
 ### Step 3B — FormScreenBase quick guide
 
@@ -214,6 +242,7 @@ Every screen that accepts input **must** render a footer hint bar using `render_
 5. **Descriptions**: verb, title-case, ≤ 10 chars each. Examples: `Run`, `Exit`, `Select`, `Scroll`, `Cancel`, `Save`, `Next`, `Prev`.
 6. **Ordering**: most important action first (usually `OK`), destructive/exit last (`BACK`).
 7. **`has_keyboard`**: pass `ctx.capabilities.has_keyboard` when the screen adapts to keyboard presence. Omit (defaults to `False`) when the screen is navigation-only.
+8. **Keyboard-optional**: every screen must be fully usable with web buttons only (no physical keyboard). The primary action must be reachable via `OK`; navigation via `UP`/`DOWN`/`LEFT`/`RIGHT`; exit via `BACK`. `TAB` and `KEY1`–`KEY5` are enhancements, not the only path.
 
 ### What not to put in the footer
 
@@ -340,6 +369,8 @@ Run the ui-review checklist mentally before `make lint && make test`:
 - [ ] Multi-page layout uses `RichOutputScreen`
 - [ ] No decoration (no gradients, no heavy shadows, radius ≤ 2px)
 - [ ] Labels are short, uppercase or title-case
+- [ ] No direct `draw.text()` / `draw.rectangle()` / `draw.line()` / `draw.ellipse()` in tool code — use existing widgets or `Canvas`
+- [ ] Primary action reachable via OK (keyboard-optional); BACK exits in all states
 - [ ] Footer uses `render_key_hints()` — not a hand-drawn bar
 - [ ] `render_key_hints()` called with `text_color=_t.muted`
 - [ ] Footer `HINT_H` space is subtracted from content bottom
@@ -372,13 +403,14 @@ from flint.display.theme import SUCCESS, WARNING, ERROR, INFO
 # (e.g. BG_ELEVATED for alternating table rows)
 from flint.display.theme import BG_ELEVATED
 
-# Widgets
+# Widgets (re-exported from pixie via flint.ui.widgets)
 from flint.ui.widgets import (
     Widget, StatCard, StatsGrid, Sparkline, LineChart,
     ScrollableTable, StringEditor, Button, TextInput, SelectField, Modal,
+    Canvas,   # draw escape hatch — use when no widget fits
 )
 
-# Screens
+# Screens (re-exported from pixie via flint.ui.screens)
 from flint.ui.screens import ParamScreen, OutputScreen, RichOutputScreen, WarningScreen
 
 # Focus
