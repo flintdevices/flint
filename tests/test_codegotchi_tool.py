@@ -202,39 +202,66 @@ def test_ok_key_calls_respond_approval_true(ctx):
     tool = _tool()
     tool.init(ctx)
     CODEGOTCHI_RUNTIME._approval_pending = True
+    CODEGOTCHI_RUNTIME._approval_context = "Edit: main.py"
     with patch.object(CODEGOTCHI_RUNTIME, "respond_approval") as mock_respond:
         result = tool.on_key(ctx, "OK")
         mock_respond.assert_called_once_with(True)
     assert result is None, "on_key must not exit during approval"
     CODEGOTCHI_RUNTIME._approval_pending = False
+    CODEGOTCHI_RUNTIME._approval_context = ""
     tool.deinit(ctx)
 
 
-def test_key2_during_approval_denies(ctx):
+def test_right_then_ok_during_approval_denies(ctx):
+    """Modal: RIGHT moves focus to NO button, then OK confirms denial."""
     from unittest.mock import patch
     from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
     tool = _tool()
     tool.init(ctx)
     CODEGOTCHI_RUNTIME._approval_pending = True
+    CODEGOTCHI_RUNTIME._approval_context = "Edit: main.py"
     with patch.object(CODEGOTCHI_RUNTIME, "respond_approval") as mock_respond:
-        result = tool.on_key(ctx, "KEY2")
+        tool.on_key(ctx, "RIGHT")   # move focus to NO
+        result = tool.on_key(ctx, "OK")
         mock_respond.assert_called_once_with(False)
-    assert result is None, "KEY2 during approval must deny, not exit"
+    assert result is None, "on_key must not exit during approval"
     CODEGOTCHI_RUNTIME._approval_pending = False
+    CODEGOTCHI_RUNTIME._approval_context = ""
     tool.deinit(ctx)
 
 
-def test_back_key_during_approval_does_not_deny_or_exit(ctx):
+def test_back_key_during_approval_denies(ctx):
+    """Modal: BACK cancels (deny) the approval request."""
     from unittest.mock import patch
     from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
     tool = _tool()
     tool.init(ctx)
     CODEGOTCHI_RUNTIME._approval_pending = True
+    CODEGOTCHI_RUNTIME._approval_context = "Edit: main.py"
     with patch.object(CODEGOTCHI_RUNTIME, "respond_approval") as mock_respond:
         result = tool.on_key(ctx, "BACK")
-        mock_respond.assert_not_called()
-    assert result is None, "BACK during approval must not exit (shell would pop the tool)"
+        mock_respond.assert_called_once_with(False)
+    assert result is None, "BACK during approval must deny, not exit"
     CODEGOTCHI_RUNTIME._approval_pending = False
+    CODEGOTCHI_RUNTIME._approval_context = ""
+    tool.deinit(ctx)
+
+
+def test_approval_modal_resets_after_response(ctx):
+    """After responding, modal is gone so the next BACK exits the tool."""
+    from unittest.mock import patch
+    from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
+    tool = _tool()
+    tool.init(ctx)
+    CODEGOTCHI_RUNTIME._approval_pending = True
+    CODEGOTCHI_RUNTIME._approval_context = "Edit: main.py"
+    with patch.object(CODEGOTCHI_RUNTIME, "respond_approval"):
+        tool.on_key(ctx, "OK")
+    # approval_pending now False — simulate runtime clearing it
+    CODEGOTCHI_RUNTIME._approval_pending = False
+    CODEGOTCHI_RUNTIME._approval_context = ""
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK", "BACK after approval resolved must exit the tool"
     tool.deinit(ctx)
 
 

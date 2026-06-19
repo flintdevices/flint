@@ -7,11 +7,12 @@ from PIL import Image
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import BG_ELEVATED, ERROR, STONE_700, WARNING, load_icon_font
+from flint.display.theme import BG_ELEVATED, ERROR
 from flint.gotchi.pet import render_pet
 from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
+from flint.ui.widgets.modal import Modal
 from flint.web import codegotchi as _codegotchi
 from flint.web.runtime import RUNTIME as WEB_RUNTIME
 
@@ -46,6 +47,7 @@ class CodeGotchiTool:
         self._happy_until: float = 0.0
         self._last_tool_seen: str = ""
         self._last_tool_time: float = 0.0
+        self._approval_modal: Modal | None = None
 
     def init(self, ctx: "FlintContext") -> None:
         CODEGOTCHI_RUNTIME.start(ctx)
@@ -58,6 +60,7 @@ class CodeGotchiTool:
         self._happy_until = 0.0
         self._last_tool_seen = ""
         self._last_tool_time = 0.0
+        self._approval_modal = None
 
     def _resolve_state(self, rt) -> str:
         now = time.monotonic()
@@ -112,7 +115,9 @@ class CodeGotchiTool:
         self._frame = (self._frame + 1) % 64
 
         if rt.approval_pending:
-            self._render_approval(draw, img, rt, font_sm, font_base, _t)
+            self._ensure_approval_modal(rt)
+            if self._approval_modal and self._approval_modal.active:
+                self._approval_modal.render(draw, img, theme=_t)
             return
 
         if self._screen == 0:
@@ -171,31 +176,18 @@ class CodeGotchiTool:
             if fill_w > 0:
                 draw.rectangle([_INFO_X, bar_y, _INFO_X + fill_w, bar_y + 6], fill=_t.accent)
 
-    def _render_approval(self, draw, img, rt, font_sm, font_base, _t) -> None:
-        w, h = img.size
+    def _ensure_approval_modal(self, rt) -> None:
         ctx_text = rt.approval_context
         if len(ctx_text) > 28:
             ctx_text = ctx_text[:25] + "..."
-
-        # Right-side panel — pet remains at its normal position on the left
-        panel_x = _INFO_X - _PAD_X
-        panel_y = HEADER_H + 2
-        panel_b = h - HINT_H - 2
-        draw.rectangle([panel_x, panel_y, w - 2, panel_b], fill=STONE_700)
-
-        cx = panel_x + (w - panel_x) // 2
-
-        font_icon = load_icon_font(_t.font_size_sm)
-        draw.text((cx, panel_y + 8), chr(0xF071), font=font_icon, fill=WARNING, anchor="mt")
-
-        draw.text((cx, panel_y + 24), "PERMISSION", font=font_sm, fill=WARNING, anchor="mm")
-        draw.text((cx, panel_y + 36), "REQUEST", font=font_sm, fill=WARNING, anchor="mm")
-
-        draw.line([panel_x + 4, panel_y + 42, w - 6, panel_y + 42], fill=_t.muted)
-
-        draw.text((cx, panel_y + 54), ctx_text, font=font_sm, fill=_t.fg, anchor="mm")
-
-        render_key_hints(draw, img, [("OK", "Allow"), ("F2", "Deny")], text_color=_t.muted)
+        if self._approval_modal is None or not self._approval_modal.active:
+            self._approval_modal = Modal(
+                "Permission Request",
+                ctx_text,
+                confirm="ALLOW",
+                cancel="DENY",
+                on_result=lambda approved: rt.respond_approval(approved),
+            )
 
     def _render_install(self, draw, img, font_sm, font_base, _t) -> None:
         draw.text((_INFO_X, HEADER_H + 8), "Install hooks on PC:", font=font_sm, fill=_t.muted)
@@ -244,10 +236,9 @@ class CodeGotchiTool:
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         rt = CODEGOTCHI_RUNTIME
         if rt.approval_pending:
-            if key in ("OK", "LONG_OK"):
-                rt.respond_approval(True)
-            elif key == "KEY2":
-                rt.respond_approval(False)
+            self._ensure_approval_modal(rt)
+            if self._approval_modal and self._approval_modal.active:
+                self._approval_modal.on_key(key)
             return None
         if key == "KEY1":
             if rt.connected:

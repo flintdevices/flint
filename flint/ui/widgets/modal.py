@@ -2,13 +2,12 @@ from __future__ import annotations
 from typing import Callable, TYPE_CHECKING
 
 from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, _default_font
-from flint.display.theme import (
-    BG_ELEVATED, CYAN_500, STONE_600, STONE_700, TEXT_INVERSE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE, VOID,
-)
+from flint.display.theme import BG_ELEVATED, STONE_600, TEXT_INVERSE, VOID
 
 if TYPE_CHECKING:
     from PIL import Image
     from flint.display.config import ScaledDraw
+    from flint.ui.theme import Theme
 
 
 class Modal:
@@ -66,7 +65,10 @@ class Modal:
             self._active = False
             self._on_result(False)
 
-    def render(self, draw: "ScaledDraw", img: "Image.Image") -> None:
+    def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme | None" = None) -> None:
+        from flint.ui.theme import Theme
+        _t = theme or Theme()
+
         pad_x = 24
         pad_y = 40
         box_x0 = pad_x
@@ -79,21 +81,21 @@ class Modal:
 
         # Card
         draw.rectangle([box_x0, box_y0, box_x1, box_y1], fill=BG_ELEVATED)
-        draw.rectangle([box_x0, box_y0, box_x1, box_y1], outline=STONE_700, width=1)
+        draw.rectangle([box_x0, box_y0, box_x1, box_y1], outline=_t.muted, width=1)
 
-        title_font = _default_font(TEXT_SIZE["sm"])
-        msg_font = _default_font(TEXT_SIZE["xs"])
-        btn_font = _default_font(TEXT_SIZE["xs"])
+        title_font = _default_font(_t.font_size_sm)
+        msg_font = _default_font(_t.font_size_xs)
+        btn_font = _default_font(_t.font_size_xs)
 
         # Title
-        draw.text((box_x0 + 8, box_y0 + 6), self._title.upper(), fill=CYAN_500, font=title_font)
+        draw.text((box_x0 + 8, box_y0 + 6), self._title.upper(), fill=_t.accent, font=title_font)
         draw.line(
             [(box_x0, box_y0 + 18), (box_x1, box_y0 + 18)],
-            fill=STONE_700, width=1,
+            fill=_t.muted, width=1,
         )
 
         # Message
-        draw.text((box_x0 + 8, box_y0 + 22), self._message, fill=TEXT_PRIMARY, font=msg_font)
+        draw.text((box_x0 + 8, box_y0 + 22), self._message, fill=_t.fg, font=msg_font)
 
         # Buttons
         btn_y0 = box_y1 - 22
@@ -105,9 +107,9 @@ class Modal:
             (self._cancel,  mid_x + 4,  box_x1 - 8),
         ]):
             focused = i == self._focus
-            fill = CYAN_500 if focused else None
-            outline = CYAN_500 if focused else STONE_600
-            text_color = TEXT_INVERSE if focused else TEXT_MUTED
+            fill = _t.accent if focused else None
+            outline = _t.accent if focused else STONE_600
+            text_color = TEXT_INVERSE if focused else _t.muted
 
             draw.rectangle([x0, btn_y0, x1, btn_y0 + btn_h], fill=fill, outline=outline, width=1)
 
@@ -116,5 +118,5 @@ class Modal:
             except Exception:
                 tw = len(label) * 5
             tx = x0 + (x1 - x0 - tw) // 2
-            ty = btn_y0 + (btn_h - TEXT_SIZE["xs"]) // 2
+            ty = btn_y0 + (btn_h - _t.font_size_xs) // 2
             draw.text((tx, ty), label, fill=text_color, font=btn_font)

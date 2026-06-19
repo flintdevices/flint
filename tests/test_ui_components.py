@@ -201,6 +201,36 @@ def test_modal_switch_focus_and_cancel():
     assert results == [False]
 
 
+def test_modal_renders_with_theme():
+    from flint.ui.widgets.modal import Modal
+    from flint.ui.theme import Theme
+    draw, img = _make_canvas()
+    modal = Modal("Permission", "Allow action?")
+    modal.render(draw, img, theme=Theme())
+
+
+def test_modal_renders_with_none_theme_uses_default():
+    from flint.ui.widgets.modal import Modal
+    draw, img = _make_canvas()
+    modal = Modal("Permission", "Allow action?")
+    modal.render(draw, img, theme=None)
+
+
+def test_modal_uses_theme_accent_for_focused_button():
+    """Modal focused button must use theme.accent, not raw CYAN_500."""
+    from flint.ui.widgets.modal import Modal
+    from flint.ui.theme import Theme
+    draw, img = _make_canvas()
+    # Use a distinctive accent so we can detect it in pixels
+    theme = Theme(accent=(255, 0, 128))
+    modal = Modal("Permission", "Allow?")
+    modal.render(draw, img, theme=theme)
+    pixels = list(img.getdata())
+    assert any(p[0] == 255 and p[1] == 0 and p[2] == 128 for p in pixels), (
+        "Modal focused button did not use theme.accent color"
+    )
+
+
 # ---------------------------------------------------------------------------
 # UI primitives (smoke renders)
 # ---------------------------------------------------------------------------
