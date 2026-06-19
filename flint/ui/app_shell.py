@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from PIL import Image
 
+import flint.display.theme  # noqa: F401 — triggers pixie.font.configure() with project TTF paths
 from pixie.app_shell import AppShell as _PixieAppShell
 
 if TYPE_CHECKING:

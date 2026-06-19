@@ -75,15 +75,26 @@ def _find_icon_ttf() -> str | None:
 _TTF_PATH: str | None = _find_ttf()
 _ICON_TTF_PATH: str | None = _find_icon_ttf()
 
-# Wire pixie.font to flint's asset paths so all pixie modules share the same fonts
-import pixie.font as _pf  # noqa: E402
-_pf.configure(ttf=_TTF_PATH, icon_ttf=_ICON_TTF_PATH)
-
 _SYSTEM_FONTS = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
     "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
 ]
+
+
+def _resolve_text_ttf() -> str | None:
+    """Return the best available text TTF: project font → system font → None."""
+    if _TTF_PATH:
+        return _TTF_PATH
+    for path in _SYSTEM_FONTS:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+# Wire pixie.font to flint's font paths so all pixie widgets use real TTF glyphs.
+import pixie.font as _pf  # noqa: E402
+_pf.configure(ttf=_resolve_text_ttf(), icon_ttf=_ICON_TTF_PATH)
 
 
 def _load_font_px(px: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
