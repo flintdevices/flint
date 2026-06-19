@@ -8,7 +8,6 @@ from __future__ import annotations
 import ast
 import sys
 from pathlib import Path
-from typing import Any
 
 DRAW_METHODS: frozenset[str] = frozenset({"text", "rectangle", "line", "ellipse", "polygon"})
 

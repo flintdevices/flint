@@ -1,6 +1,5 @@
 """Tests for flint.lint.draw_guard — draw-guard CI check."""
 from __future__ import annotations
-from pathlib import Path
 
 from flint.lint.draw_guard import _check_file, main as _guard_main
 
