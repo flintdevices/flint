@@ -5,9 +5,9 @@ from flint.core.prefs import PrefsStore
 from flint.shell.categories import CATEGORY_ICONS
 from flint.shell.shell_tool import ShellTool
 from flint.ui.app_shell import AppShell
-from flint.ui.screens.carousel_screen import CarouselItem, CarouselScreen
+from pixie.screens.carousel_screen import CarouselItem, CarouselScreen
 from flint.ui.nav_stack import NavStack
-from flint.ui.screens.list_menu_screen import ListMenuItem, ListMenuScreen
+from pixie.screens.list_menu_screen import ListMenuItem, ListMenuScreen
 from flint.ui.tool_screen import ToolScreen
 
 if TYPE_CHECKING:

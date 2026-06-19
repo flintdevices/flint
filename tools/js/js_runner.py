@@ -13,7 +13,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
-from flint.ui.screens.file_browser_screen import FileBrowserScreen
+from pixie.screens.file_browser_screen import FileBrowserScreen
 from flint.ui.theme import Theme
 
 if TYPE_CHECKING:

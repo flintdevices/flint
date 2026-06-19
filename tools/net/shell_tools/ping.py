@@ -3,12 +3,12 @@ import threading
 from typing import TYPE_CHECKING
 
 from flint.shell.shell_tool import ShellTool
-from flint.ui.screens.output_screen import OutputScreen
-from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
-from flint.ui.widgets.stats_grid import StatsGrid
-from flint.ui.widgets.stat_card import StatCard
-from flint.ui.widgets.sparkline import Sparkline
-from flint.ui.widgets.line_chart import LineChart
+from pixie.screens.output_screen import OutputScreen
+from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout
+from pixie.widgets.stats_grid import StatsGrid
+from pixie.widgets.stat_card import StatCard
+from pixie.widgets.sparkline import Sparkline
+from pixie.widgets.line_chart import LineChart
 from flint.display.theme import TEXT_PRIMARY, WARNING, ERROR, SUCCESS
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool

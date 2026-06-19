@@ -17,12 +17,12 @@ from flint.display.theme import (
 from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints, HINT_H as _HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H, draw_alert
-from flint.ui.screens.file_browser_screen import FileBrowserScreen
+from pixie.screens.file_browser_screen import FileBrowserScreen
 from flint.ui.theme import Theme
-from flint.ui.widgets.modal import Modal
-from flint.ui.widgets.stat_card import StatCard
-from flint.ui.widgets.stats_grid import StatsGrid
-from flint.ui.widgets.string_editor import StringEditor
+from pixie.widgets.modal import Modal
+from pixie.widgets.stat_card import StatCard
+from pixie.widgets.stats_grid import StatsGrid
+from pixie.widgets.string_editor import StringEditor
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext

@@ -14,8 +14,8 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints
 from flint.ui.theme import Theme
-from flint.ui.screens.param_screen import ParamScreen, ParamDef
-from flint.ui.screens.warning_screen import WarningScreen
+from pixie.screens.param_screen import ParamScreen, ParamDef
+from pixie.screens.warning_screen import WarningScreen
 
 _HEADER_H = 18
 _PAD_X = 4

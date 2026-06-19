@@ -10,7 +10,7 @@ from flint.display.config import ScaledDraw
 from flint.hal.factory import get_hal
 from flint.input.keyboard_input import _PYGAME_KEY_MAP
 from flint.ui.nav_stack import NavStack
-from flint.ui.screens.file_browser_screen import FileBrowserScreen
+from pixie.screens.file_browser_screen import FileBrowserScreen
 from flint.ui.theme import Theme
 from tools.js.js_runner import JsRunnerTool
 
@@ -233,7 +233,7 @@ def test_js_runner_render_output_does_not_raise():
 
 
 def test_file_browser_screen_importable_from_screens():
-    from flint.ui.screens import FileBrowserScreen as FBS
+    from pixie.screens import FileBrowserScreen as FBS
     assert FBS is not None
 
 

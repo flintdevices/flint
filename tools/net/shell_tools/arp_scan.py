@@ -2,11 +2,11 @@ from __future__ import annotations
 import threading
 
 from flint.shell.shell_tool import ShellTool
-from flint.ui.screens.output_screen import OutputScreen
-from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
-from flint.ui.widgets.scrollable_table import ScrollableTable
-from flint.ui.widgets.stat_card import StatCard
-from flint.ui.widgets.stats_grid import StatsGrid
+from pixie.screens.output_screen import OutputScreen
+from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout
+from pixie.widgets.scrollable_table import ScrollableTable
+from pixie.widgets.stat_card import StatCard
+from pixie.widgets.stats_grid import StatsGrid
 from flint.display.theme import TEXT_PRIMARY, SUCCESS, INFO, WARNING
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool

@@ -23,7 +23,7 @@ from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from flint.ui.widgets import SelectField
+from pixie.widgets import SelectField
 from tools.ir._parser import parse_ir_file
 
 _HEADER_H = HEADER_H

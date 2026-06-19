@@ -2,10 +2,10 @@ from __future__ import annotations
 import threading
 
 from flint.shell.shell_tool import ShellTool
-from flint.ui.screens.output_screen import OutputScreen
-from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
-from flint.ui.widgets.scrollable_table import ScrollableTable
-from flint.ui.widgets.sparkline import Sparkline
+from pixie.screens.output_screen import OutputScreen
+from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout
+from pixie.widgets.scrollable_table import ScrollableTable
+from pixie.widgets.sparkline import Sparkline
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
 from tools.net.shell_tools.mtr_parser import MtrParser, MtrStats

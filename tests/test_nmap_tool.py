@@ -8,8 +8,8 @@ from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
-from flint.ui.screens.rich_output_screen import RichOutputScreen
-from flint.ui.screens.output_screen import OutputScreen
+from pixie.screens.rich_output_screen import RichOutputScreen
+from pixie.screens.output_screen import OutputScreen
 from tools.net.shell_tools.nmap import NmapTool
 from tools.net.shell_tools.nmap_parser import NmapStats
 

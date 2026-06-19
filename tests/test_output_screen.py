@@ -1,4 +1,4 @@
-from flint.ui.screens.output_screen import OutputScreen
+from pixie.screens.output_screen import OutputScreen
 
 
 def test_initial_state_is_running():

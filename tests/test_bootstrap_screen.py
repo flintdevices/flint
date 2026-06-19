@@ -4,7 +4,7 @@ from PIL import Image
 
 from flint.core.dependency import Dependency
 from flint.display.config import ScaledDraw
-from flint.ui.screens.bootstrap_screen import BOOTSTRAP_DURATION, BootstrapScreen
+from pixie.screens.bootstrap_screen import BOOTSTRAP_DURATION, BootstrapScreen
 
 
 def _dep(name: str, required: bool = True) -> Dependency:

@@ -14,7 +14,7 @@ from flint.display.theme import (
     TEXT_SIZE,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.ui.widgets.scrollable_table import ScrollableTable
+from pixie.widgets.scrollable_table import ScrollableTable
 
 _HEADER_H = 18
 _PAD_X = 4

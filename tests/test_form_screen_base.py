@@ -3,7 +3,7 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 from PIL import Image
 from flint.display.config import ScaledDraw
-from flint.ui.screens.form_screen_base import FormScreenBase, FormRow
+from pixie.screens.form_screen_base import FormScreenBase, FormRow
 
 ROWS = [
     FormRow(key="host",  label="Host",  type="string", default="8.8.8.8"),

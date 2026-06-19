@@ -10,7 +10,7 @@ from PIL import Image  # noqa: E402
 from flint.hal.factory import get_hal  # noqa: E402
 from flint.web.auth import AuthManager  # noqa: E402
 from flint.web.runtime import RUNTIME  # noqa: E402
-from flint.ui.widgets.text_input import TextInput  # noqa: E402
+from pixie.widgets.text_input import TextInput  # noqa: E402
 from tools.system.web_server_tool import (  # noqa: E402
     WebServerTool,
     _FOCUS_AUTO,

@@ -51,7 +51,7 @@ def test_focus_ring_requires_positive_count():
 # ---------------------------------------------------------------------------
 
 def test_button_renders():
-    from flint.ui.widgets.button import Button
+    from pixie.widgets.button import Button
     draw, img = _make_canvas()
     btn = Button(label="RUN")
     btn.render(draw, img, (10, 10, 80, 20), focused=False)
@@ -59,7 +59,7 @@ def test_button_renders():
 
 
 def test_button_on_key():
-    from flint.ui.widgets.button import Button
+    from pixie.widgets.button import Button
     btn = Button(label="GO")
     assert btn.on_key("OK") is True
     assert btn.on_key("UP") is False
@@ -71,7 +71,7 @@ def test_button_on_key():
 # ---------------------------------------------------------------------------
 
 def test_text_input_renders():
-    from flint.ui.widgets.text_input import TextInput
+    from pixie.widgets.text_input import TextInput
     draw, img = _make_canvas()
     field = TextInput(label="Host", value="192.168.1.1")
     field.render(draw, img, (4, 30, 200, 16), focused=False)
@@ -80,7 +80,7 @@ def test_text_input_renders():
 
 
 def test_text_input_keyboard_mode():
-    from flint.ui.widgets.text_input import TextInput
+    from pixie.widgets.text_input import TextInput
     field = TextInput(label="SSID", value="test")
     # In keyboard mode, typing a char opens edit and inserts
     consumed = field.on_key("a", has_keyboard=True)
@@ -93,7 +93,7 @@ def test_text_input_keyboard_mode():
 
 
 def test_text_input_no_keyboard_mode():
-    from flint.ui.widgets.text_input import TextInput
+    from pixie.widgets.text_input import TextInput
     field = TextInput(label="SSID", value="")
     # Without keyboard, must press OK to enter edit mode
     consumed = field.on_key("a", has_keyboard=False)
@@ -107,7 +107,7 @@ def test_text_input_no_keyboard_mode():
 # ---------------------------------------------------------------------------
 
 def test_select_field_renders():
-    from flint.ui.widgets.select_field import SelectField
+    from pixie.widgets.select_field import SelectField
     draw, img = _make_canvas()
     sel = SelectField(label="Chan", choices=["1", "6", "11"], value="1")
     sel.render(draw, img, (4, 50, 200, 16), focused=False)
@@ -115,7 +115,7 @@ def test_select_field_renders():
 
 
 def test_select_field_cycles():
-    from flint.ui.widgets.select_field import SelectField
+    from pixie.widgets.select_field import SelectField
     sel = SelectField(label="Chan", choices=["1", "6", "11"], value="1")
     assert sel.value == "1"
     sel.on_key("RIGHT")
@@ -129,7 +129,7 @@ def test_select_field_cycles():
 
 
 def test_select_field_letter_jump_first_match():
-    from flint.ui.widgets.select_field import SelectField
+    from pixie.widgets.select_field import SelectField
     sel = SelectField(label="Region", choices=["Asia", "Europe", "America"], value="Asia")
     consumed = sel.on_key("e")
     assert consumed is True
@@ -137,14 +137,14 @@ def test_select_field_letter_jump_first_match():
 
 
 def test_select_field_letter_jump_case_insensitive():
-    from flint.ui.widgets.select_field import SelectField
+    from pixie.widgets.select_field import SelectField
     sel = SelectField(label="Region", choices=["Asia", "Europe", "America"], value="Asia")
     sel.on_key("E")
     assert sel.value == "Europe"
 
 
 def test_select_field_letter_jump_no_match_unchanged():
-    from flint.ui.widgets.select_field import SelectField
+    from pixie.widgets.select_field import SelectField
     sel = SelectField(label="Region", choices=["Asia", "Europe", "America"], value="Europe")
     consumed = sel.on_key("z")
     assert consumed is False
@@ -152,7 +152,7 @@ def test_select_field_letter_jump_no_match_unchanged():
 
 
 def test_select_field_letter_jump_multiple_matches_wraps():
-    from flint.ui.widgets.select_field import SelectField
+    from pixie.widgets.select_field import SelectField
     # Two choices start with 'a': Asia, America
     sel = SelectField(label="Region", choices=["Asia", "Europe", "America"], value="Asia")
     sel.on_key("a")
@@ -166,7 +166,7 @@ def test_select_field_letter_jump_multiple_matches_wraps():
 # ---------------------------------------------------------------------------
 
 def test_modal_renders():
-    from flint.ui.widgets.modal import Modal
+    from pixie.widgets.modal import Modal
     draw, img = _make_canvas()
     modal = Modal("Delete", "Are you sure?")
     assert modal.active is True
@@ -174,7 +174,7 @@ def test_modal_renders():
 
 
 def test_modal_confirm():
-    from flint.ui.widgets.modal import Modal
+    from pixie.widgets.modal import Modal
     results = []
     modal = Modal("Confirm", "Proceed?", on_result=results.append)
     modal.on_key("OK")  # focus starts on confirm (index=0)
@@ -183,7 +183,7 @@ def test_modal_confirm():
 
 
 def test_modal_cancel_via_back():
-    from flint.ui.widgets.modal import Modal
+    from pixie.widgets.modal import Modal
     results = []
     modal = Modal("Confirm", "Proceed?", on_result=results.append)
     modal.on_key("BACK")
@@ -192,7 +192,7 @@ def test_modal_cancel_via_back():
 
 
 def test_modal_switch_focus_and_cancel():
-    from flint.ui.widgets.modal import Modal
+    from pixie.widgets.modal import Modal
     results = []
     modal = Modal("Confirm", "Proceed?", on_result=results.append)
     modal.on_key("RIGHT")  # switch to cancel
@@ -202,7 +202,7 @@ def test_modal_switch_focus_and_cancel():
 
 
 def test_modal_renders_with_theme():
-    from flint.ui.widgets.modal import Modal
+    from pixie.widgets.modal import Modal
     from flint.ui.theme import Theme
     draw, img = _make_canvas()
     modal = Modal("Permission", "Allow action?")
@@ -210,7 +210,7 @@ def test_modal_renders_with_theme():
 
 
 def test_modal_renders_with_none_theme_uses_default():
-    from flint.ui.widgets.modal import Modal
+    from pixie.widgets.modal import Modal
     draw, img = _make_canvas()
     modal = Modal("Permission", "Allow action?")
     modal.render(draw, img, theme=None)
@@ -218,7 +218,7 @@ def test_modal_renders_with_none_theme_uses_default():
 
 def test_modal_uses_theme_accent_for_focused_button():
     """Modal focused button must use theme.accent, not raw CYAN_500."""
-    from flint.ui.widgets.modal import Modal
+    from pixie.widgets.modal import Modal
     from flint.ui.theme import Theme
     draw, img = _make_canvas()
     # Use a distinctive accent so we can detect it in pixels
@@ -281,7 +281,7 @@ def test_key_hints_renders():
 # ---------------------------------------------------------------------------
 
 def test_canonical_widget_imports():
-    from flint.ui.widgets import (  # noqa: F401
+    from pixie.widgets import (  # noqa: F401
         Widget, StatCard, StatsGrid, Sparkline, LineChart,
         ScrollableTable, draw_scrollbar, StringEditor,
         Button, TextInput, SelectField, Modal,
@@ -289,4 +289,4 @@ def test_canonical_widget_imports():
 
 
 def test_canonical_screen_imports():
-    from flint.ui.screens import ParamScreen, ParamDef, OutputScreen, RichOutputScreen, WidgetLayout  # noqa: F401
+    from pixie.screens import ParamScreen, ParamDef, OutputScreen, RichOutputScreen, WidgetLayout  # noqa: F401

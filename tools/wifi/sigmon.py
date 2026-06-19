@@ -13,7 +13,7 @@ from flint.display.theme import (
     TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT,
     CYAN_500, WARNING, ERROR, SUCCESS,
 )
-from flint.ui.widgets import LineChart
+from pixie.widgets import LineChart
 from flint.ui.key_hints import render_key_hints, HINT_H
 
 _HEADER_H = 18

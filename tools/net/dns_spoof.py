@@ -26,7 +26,7 @@ from flint.display.theme import (
     WARNING,
 )
 from flint.ui.key_hints import render_key_hints
-from flint.ui.screens.param_screen import ParamDef, ParamScreen
+from pixie.screens.param_screen import ParamDef, ParamScreen
 
 _ASSETS_DIR = Path(__file__).parent / "assets" / "sites"
 

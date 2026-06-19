@@ -2,7 +2,7 @@ from __future__ import annotations
 import threading
 
 from flint.shell.shell_tool import ShellTool
-from flint.ui.screens.output_screen import OutputScreen
+from pixie.screens.output_screen import OutputScreen
 from flint.core.tool import flint_tool
 
 

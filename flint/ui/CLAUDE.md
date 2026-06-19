@@ -12,8 +12,7 @@ See [pixie/CLAUDE.md](../../pixie/CLAUDE.md) for the full kit reference: widget 
 | `tool_screen.py` | `ToolScreen` — wraps a `FlintTool` as a pixie `Screen`; calls `init/deinit`, catches errors, renders error overlay |
 | `hw_settings_base.py` | `HwSettingsBase` — extends `FormScreenBase` for per-category hardware config (IR, GPS, BLE, …) |
 | `theme.py` | `Theme` frozen dataclass (re-exports tokens from `pixie.tokens` and `flint.display.theme`) |
-| `screens/` | Re-exports pixie screens; tools import from `flint.ui.screens`, not `pixie.screens` directly |
-| `widgets/` | Re-exports pixie widgets; tools import from `flint.ui.widgets`, not `pixie.widgets` directly |
+| `screens/bootstrap_screen.py` | `BootstrapScreen` — injects Flint `VERSION` and mascot image into the pixie splash screen |
 | `nav_stack.py` | Re-export of `pixie.NavStack` |
 | `primitives.py` | Re-export of `pixie.primitives` |
 | `focus.py` | Re-export of `pixie.FocusRing` |
@@ -65,20 +64,20 @@ class IrSettingsTool(HwSettingsBase):
 
 ## Import convention for tools
 
-Tools and screens import from the `flint.ui` namespace, not from `pixie` directly:
+Tools import pixie screens and widgets directly from `pixie`, and flint-specific adapters from `flint.ui`:
 
 ```python
-# correct
-from flint.ui.screens import ParamScreen, ParamDef
-from flint.ui.widgets import Canvas, Button, TextInput
-from flint.ui.primitives import draw_tool_header
+# pixie screens and widgets — import directly
+from pixie.screens.param_screen import ParamScreen, ParamDef
+from pixie.screens.output_screen import OutputScreen
+from pixie.widgets import Canvas, Button, TextInput
+
+# flint.ui adapters — for things that need FlintContext or flint-specific wiring
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.key_hints import render_key_hints, HINT_H
-
-# wrong — bypasses the adapter layer
-from pixie.screens.param_screen import ParamScreen
+from flint.ui.theme import Theme
+from flint.ui.focus import FocusRing
 ```
-
-This keeps the adapter as the single seam. If pixie is ever extracted into its own package, only the re-export files in `flint/ui/` need updating.
 
 ## Theme
 

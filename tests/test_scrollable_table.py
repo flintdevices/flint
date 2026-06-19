@@ -1,6 +1,6 @@
 from PIL import Image
 from flint.display.config import ScaledDraw
-from flint.ui.widgets.scrollable_table import ScrollableTable
+from pixie.widgets.scrollable_table import ScrollableTable
 
 
 def _make_table(rows=None):

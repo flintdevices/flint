@@ -1,9 +1,9 @@
 from __future__ import annotations
 import threading
 from flint.shell.shell_tool import ShellTool
-from flint.ui.screens.output_screen import OutputScreen
-from flint.ui.screens.rich_output_screen import RichOutputScreen, WidgetLayout
-from flint.ui.widgets.scrollable_table import ScrollableTable
+from pixie.screens.output_screen import OutputScreen
+from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout
+from pixie.widgets.scrollable_table import ScrollableTable
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
     TEXT_MUTED, TEXT_ACCENT, SUCCESS, TEXT_SIZE,

@@ -12,8 +12,8 @@ from flint.display.theme import (
     STONE_700, SUCCESS, ERROR, INFO,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.ui.screens.param_screen import ParamScreen, ParamDef
-from flint.ui.screens.warning_screen import WarningScreen
+from pixie.screens.param_screen import ParamScreen, ParamDef
+from pixie.screens.warning_screen import WarningScreen
 
 _HEADER_H = 18
 _PAD_X = 4

@@ -12,8 +12,8 @@ from flint.display.theme import (
 )
 from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.ui.widgets.modal import Modal
-from flint.ui.widgets.string_editor import StringEditor
+from pixie.widgets.modal import Modal
+from pixie.widgets.string_editor import StringEditor
 
 
 @flint_tool

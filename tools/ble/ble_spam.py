@@ -13,7 +13,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import HEADER_H, draw_badge, draw_tool_header
-from flint.ui.screens.warning_screen import WarningScreen
+from pixie.screens.warning_screen import WarningScreen
 from flint.ui.theme import Theme
 
 MODES = ["Apple", "Samsung", "Google", "Windows", "ALL"]

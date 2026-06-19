@@ -8,9 +8,9 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, INFO
 from flint.ui.theme import Theme
-from flint.ui.screens.param_screen import ParamScreen, ParamDef
+from pixie.screens.param_screen import ParamScreen, ParamDef
 from flint.ui.key_hints import render_key_hints
-from flint.ui.screens.warning_screen import WarningScreen
+from pixie.screens.warning_screen import WarningScreen
 
 _HEADER_H = 18
 

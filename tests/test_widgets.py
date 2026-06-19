@@ -1,9 +1,9 @@
-from flint.ui.widgets.widget import Widget
-from flint.ui.widgets.stat_card import StatCard
-from flint.ui.widgets.sparkline import Sparkline
-from flint.ui.widgets.line_chart import LineChart
-from flint.ui.widgets.stats_grid import StatsGrid
-from flint.ui.widgets import Canvas
+from pixie.widgets.widget import Widget
+from pixie.widgets.stat_card import StatCard
+from pixie.widgets.sparkline import Sparkline
+from pixie.widgets.line_chart import LineChart
+from pixie.widgets.stats_grid import StatsGrid
+from pixie.widgets import Canvas
 from flint.display.config import ScaledDraw
 from flint.display.theme import SUCCESS, WARNING, ERROR, TEXT_PRIMARY
 from PIL import Image

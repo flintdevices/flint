@@ -27,7 +27,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
-from flint.ui.widgets import ScrollableTable, StatCard, StatsGrid
+from pixie.widgets import ScrollableTable, StatCard, StatsGrid
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext

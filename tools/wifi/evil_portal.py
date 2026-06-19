@@ -16,7 +16,7 @@ from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.ui.screens.param_screen import ParamScreen, ParamDef
+from pixie.screens.param_screen import ParamScreen, ParamDef
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.display.theme import (
     ERROR,

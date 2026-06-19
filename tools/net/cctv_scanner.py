@@ -27,7 +27,7 @@ from flint.display.theme import (
 from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import HEADER_H
-from flint.ui.widgets import StatCard, StatsGrid
+from pixie.widgets import StatCard, StatsGrid
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext

@@ -35,8 +35,8 @@ from flint.display.theme import (
 )
 from flint.ui.theme import Theme
 from flint.ui.key_hints import HINT_H, render_key_hints
-from flint.ui.screens.param_screen import ParamDef, ParamScreen
-from flint.ui.widgets import ScrollableTable
+from pixie.screens.param_screen import ParamDef, ParamScreen
+from pixie.widgets import ScrollableTable
 
 _ASSETS_DIR = Path(__file__).parent / "assets"
 

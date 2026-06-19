@@ -9,7 +9,7 @@ from flint.display.config import ScaledDraw
 from flint.display.theme import ERROR, WARNING, TEXT_SIZE
 from flint.ui.key_hints import HINT_H
 from flint.ui.primitives import HEADER_H, draw_badge
-from flint.ui.screens.form_screen_base import FormRow, FormScreenBase
+from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from flint.ble.findmy_runtime import FINDMY_RUNTIME
 
 _TAG_APPLE   = "AirTag"

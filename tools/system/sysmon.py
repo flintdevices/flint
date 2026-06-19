@@ -14,7 +14,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
-from flint.ui.widgets import Sparkline
+from pixie.widgets import Sparkline
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext

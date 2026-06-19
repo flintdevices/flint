@@ -1,5 +1,5 @@
 from __future__ import annotations
-from flint.ui.screens.list_menu_screen import ListMenuItem, ListMenuScreen
+from pixie.screens.list_menu_screen import ListMenuItem, ListMenuScreen
 
 
 def _make_screen(n_items: int = 5) -> tuple[ListMenuScreen, list[int]]:

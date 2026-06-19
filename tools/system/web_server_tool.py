@@ -9,9 +9,9 @@ from flint.web.auth import AuthManager
 from flint.web.runtime import RUNTIME
 from flint.ui.key_hints import render_key_hints
 from flint.ui.focus import FocusRing
-from flint.ui.widgets.text_input import TextInput
-from flint.ui.widgets.select_field import SelectField
-from flint.ui.widgets.button import Button
+from pixie.widgets.text_input import TextInput
+from pixie.widgets.select_field import SelectField
+from pixie.widgets.button import Button
 
 _FOCUS_USER = 0
 _FOCUS_PASS = 1

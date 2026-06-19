@@ -4,7 +4,7 @@ from __future__ import annotations
 from flint.core.prefs import Prefs, PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
-from flint.ui.screens.form_screen_base import FormRow, FormScreenBase
+from pixie.screens.form_screen_base import FormRow, FormScreenBase
 
 _THEME_CHOICES = ["dark-cyan", "dark-green", "light", "flipper"]
 _MENU_CHOICES = ["carousel", "list"]

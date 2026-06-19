@@ -12,7 +12,7 @@ from flint.display.theme import (
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.ui.widgets import ScrollableTable
+from pixie.widgets import ScrollableTable
 
 _HEADER_H = 18
 _PAD_X    = 4

@@ -3,7 +3,7 @@ from __future__ import annotations
 from PIL import Image
 
 from flint.display.config import ScaledDraw
-from flint.ui.screens.warning_screen import WarningScreen
+from pixie.screens.warning_screen import WarningScreen
 
 
 def _make() -> WarningScreen:

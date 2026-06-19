@@ -14,7 +14,7 @@ from flint.display.theme import (
     load_font,
 )
 from flint.ui.key_hints import render_key_hints
-from flint.ui.widgets import ScrollableTable
+from pixie.widgets import ScrollableTable
 
 _ASSETS = Path(__file__).parent / "assets"
 

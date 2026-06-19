@@ -1,6 +1,6 @@
 from tools.wifi.shell_tools.airodump_ng import AirodumpNgTool
-from flint.ui.screens.rich_output_screen import RichOutputScreen
-from flint.ui.screens.output_screen import OutputScreen
+from pixie.screens.rich_output_screen import RichOutputScreen
+from pixie.screens.output_screen import OutputScreen
 from tools.wifi.shell_tools.airodump_ng_parser import AirodumpStats
 
 

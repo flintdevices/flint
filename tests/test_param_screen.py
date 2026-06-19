@@ -1,4 +1,4 @@
-from flint.ui.screens.param_screen import ParamScreen, ParamDef
+from pixie.screens.param_screen import ParamScreen, ParamDef
 
 PARAMS = [
     ParamDef(key="host",    label="Host",    type="string", default="8.8.8.8", required=True),
