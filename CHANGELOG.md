@@ -6,6 +6,20 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.28] - 2026-06-18
+
+### CodeGotchi
+- **New:** Interactive virtual pet tool with evolution states, animated sprites, and persistent stats. Install via the web interface and manage approvals from other tools through an overlay screen
+
+### Hardware
+- **New:** Backlight brightness control
+- **Improved:** Corrected GPIO pinmap for Cap-Bus radio modules (CC1101, LoRa SX1262, NFC)
+
+### Networking
+- **Improved:** AP and NAT tools now use safer capability-based privilege wrappers
+
+---
+
 ## [0.0.27] - 2026-06-16
 
 ### HAL
