@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "mypy", "pytest-asyncio", "aiohttp", "pytest-aiohttp"]
+dev = ["pytest", "ruff", "mypy", "pytest-asyncio", "aiohttp", "pytest-aiohttp", "import-linter"]
 
 [project.scripts]
 flint = "flint.main:main"
@@ -57,6 +57,15 @@ target-version = "py311"
 python_version = "3.11"
 strict = false
 ignore_missing_imports = true
+
+[tool.importlinter]
+root_packages = ["pixie", "flint", "tools"]
+
+[[tool.importlinter.contracts]]
+name = "pixie must not import flint"
+type = "forbidden"
+source_modules = ["pixie"]
+forbidden_modules = ["flint"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -1,5 +1,4 @@
 from pixie.render_target import RenderTarget, MockRenderTarget
-from PIL import Image
 
 
 def test_mock_render_target_constructs():

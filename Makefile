@@ -69,7 +69,7 @@ test:
 	FLINT_MOCK_HAL=1 PYTHONPATH=$(CURDIR) $(PYTEST) tests/ -v
 
 lint:
-	$(RUFF) check . && $(MYPY) flint/ tools/
+	$(RUFF) check . && $(MYPY) flint/ tools/ && $(VENV)/bin/lint-imports
 
 deploy:
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make deploy HOST=pi@<ip>"; exit 1; }

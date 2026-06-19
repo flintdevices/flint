@@ -1,5 +1,4 @@
 from pixie.capabilities import Capabilities, MockCapabilities
-from typing import runtime_checkable, Protocol
 
 
 def test_mock_capabilities_defaults():
