@@ -14,7 +14,7 @@ _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
-.PHONY: setup run run-real run-cgroup test lint clean deploy run-dev build-helpers deb deb-arm64 deb-armhf release changelog check-tools ship
+.PHONY: setup run run-real run-cgroup test test-pixie lint clean deploy run-dev build-helpers deb deb-arm64 deb-armhf release changelog check-tools ship
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
@@ -67,6 +67,13 @@ run-real:
 
 test:
 	FLINT_MOCK_HAL=1 PYTHONPATH=$(CURDIR) $(PYTEST) tests/ -v
+
+test-pixie:
+	@python3 -m venv /tmp/pixie-isolated-venv
+	@/tmp/pixie-isolated-venv/bin/pip install -q pillow pytest
+	@/tmp/pixie-isolated-venv/bin/pip install -q -e pixie/
+	@/tmp/pixie-isolated-venv/bin/pytest pixie/tests/ -v
+	@rm -rf /tmp/pixie-isolated-venv
 
 lint:
 	$(RUFF) check . && $(MYPY) flint/ tools/ && $(VENV)/bin/lint-imports && $(VENV)/bin/draw-guard

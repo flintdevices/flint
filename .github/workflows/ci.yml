@@ -57,10 +57,25 @@ jobs:
           SDL_AUDIODRIVER: dummy
         run: pytest tests/ -v
 
+  test-pixie:
+    name: Test pixie isolation
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run pixie tests in isolated venv
+        run: make test-pixie
+
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [lint, test]
+    needs: [lint, test, test-pixie]
 
     steps:
       - uses: actions/checkout@v4
