@@ -10,6 +10,10 @@ class Capabilities(Protocol):
     def display_width(self) -> int: ...
     @property
     def display_height(self) -> int: ...
+    @property
+    def has_dpad(self) -> bool: ...
+    @property
+    def soft_key_count(self) -> int: ...
 
 
 class MockCapabilities:
@@ -18,10 +22,14 @@ class MockCapabilities:
         has_keyboard: bool = True,
         display_width: int = 320,
         display_height: int = 170,
+        has_dpad: bool = False,
+        soft_key_count: int = 4,
     ) -> None:
         self._has_keyboard = has_keyboard
         self._display_width = display_width
         self._display_height = display_height
+        self._has_dpad = has_dpad
+        self._soft_key_count = soft_key_count
 
     @property
     def has_keyboard(self) -> bool:
@@ -34,3 +42,11 @@ class MockCapabilities:
     @property
     def display_height(self) -> int:
         return self._display_height
+
+    @property
+    def has_dpad(self) -> bool:
+        return self._has_dpad
+
+    @property
+    def soft_key_count(self) -> int:
+        return self._soft_key_count

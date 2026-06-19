@@ -11,3 +11,5 @@ class DeviceCapabilities:
     has_keyboard: bool
     display_width: int
     display_height: int
+    has_dpad: bool = False
+    soft_key_count: int = 4

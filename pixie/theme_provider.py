@@ -35,6 +35,8 @@ class ThemeProvider(Protocol):
     def padding_y(self) -> int: ...
     @property
     def carousel_arrow_w(self) -> int: ...
+    @property
+    def value_max_w(self) -> int: ...
 
 
 class MockThemeProvider:
@@ -56,3 +58,4 @@ class MockThemeProvider:
     padding_x: int        = 8
     padding_y: int        = 4
     carousel_arrow_w: int = 12
+    value_max_w: int = 80

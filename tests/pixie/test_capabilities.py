@@ -20,3 +20,19 @@ def test_mock_satisfies_protocol():
     assert isinstance(caps.has_keyboard, bool)
     assert isinstance(caps.display_width, int)
     assert isinstance(caps.display_height, int)
+
+
+def test_mock_capabilities_has_dpad_default_false():
+    caps = MockCapabilities()
+    assert caps.has_dpad is False
+
+
+def test_mock_capabilities_has_soft_key_count_default_four():
+    caps = MockCapabilities()
+    assert caps.soft_key_count == 4
+
+
+def test_mock_capabilities_dpad_true():
+    caps = MockCapabilities(has_dpad=True, soft_key_count=0)
+    assert caps.has_dpad is True
+    assert caps.soft_key_count == 0
