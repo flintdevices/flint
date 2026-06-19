@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Callable, TYPE_CHECKING
 
-from pixie.font import load_font
+from pixie.font import load_font, load_icon_font
 from pixie.tokens import BG_ELEVATED, STONE_600, TEXT_INVERSE, VOID, TEXT_SIZE, CYAN_500, TEXT_MUTED
 
 if TYPE_CHECKING:
@@ -20,12 +20,14 @@ class Modal:
         confirm: str = "YES",
         cancel: str = "NO",
         on_result: Callable[[bool], None] = lambda _: None,
+        sprite: str | None = None,
     ) -> None:
         self._title = title
         self._message = message
         self._confirm = confirm
         self._cancel = cancel
         self._on_result = on_result
+        self._sprite = sprite
         self._focus = 0
         self._active = True
 
@@ -63,11 +65,21 @@ class Modal:
 
         font_sm = load_font(TEXT_SIZE["sm"])
         font_xs = load_font(TEXT_SIZE["xs"])
+        icon_font = load_icon_font(TEXT_SIZE["sm"])
 
         accent = theme.accent if theme else CYAN_500
         muted  = theme.muted  if theme else TEXT_MUTED
 
-        draw.text((box_x0 + 8, box_y0 + 6), self._title, fill=accent, font=font_sm)
+        title_x = box_x0 + 8
+        if self._sprite:
+            draw.text((title_x, box_y0 + 6), self._sprite, fill=accent, font=icon_font)
+            try:
+                sw = int(draw.textlength(self._sprite, font=icon_font))
+            except Exception:
+                sw = TEXT_SIZE["sm"]
+            title_x += sw + 4
+
+        draw.text((title_x, box_y0 + 6), self._title, fill=accent, font=font_sm)
         draw.line([(box_x0, box_y0 + 18), (box_x1, box_y0 + 18)], fill=STONE_600, width=1)
 
         msg_y = box_y0 + 22
