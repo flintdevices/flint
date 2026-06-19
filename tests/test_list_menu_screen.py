@@ -104,3 +104,59 @@ def test_show_exit_does_not_mutate_caller_list():
     items = [ListMenuItem(label=f"Tool {i}") for i in range(2)]
     ListMenuScreen(items=items, on_select=lambda i: None, module_name="Home", show_exit=True)
     assert len(items) == 2
+
+
+# --- Rich ListItem ---
+
+def test_list_item_minimal_fields():
+    from pixie.screens.list_menu_screen import ListItem
+    item = ListItem(label="Foo")
+    assert item.sublabel is None
+    assert item.badge is None
+    assert item.right_text is None
+    assert item.icon is None
+
+
+def test_list_item_full_fields():
+    from pixie.screens.list_menu_screen import ListItem
+    item = ListItem(label="NMAP", sublabel="Host scan", badge="4 up", right_text="2.1s", icon="")
+    assert item.sublabel == "Host scan"
+    assert item.badge == "4 up"
+    assert item.right_text == "2.1s"
+
+
+def test_render_with_rich_items_does_not_crash():
+    from PIL import Image
+    from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
+    from flint.ui.theme import Theme
+    from pixie.screens.list_menu_screen import ListItem
+    items = [
+        ListItem(label="NMAP", sublabel="Host Discovery", badge="4 hosts", right_text="2.1s"),
+        ListItem(label="Ping", sublabel="192.168.1.1"),
+        ListItem(label="Whois"),
+    ]
+    screen = ListMenuScreen(items=items, on_select=lambda i: None, module_name="Net")
+    img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
+    draw = ScaledDraw(img)
+    screen.render(draw, img, Theme())
+
+
+def test_bold_font_used_for_selected_item():
+    from PIL import Image
+    from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
+    from flint.ui.theme import Theme
+    from pixie.screens.list_menu_screen import ListItem
+    import pixie.screens.list_menu_screen as lms_mod
+    from pixie import font as font_mod
+    calls = []
+    original = font_mod.load_bold_font
+    lms_mod.load_bold_font = lambda size: (calls.append(size), original(size))[1]
+    try:
+        items = [ListItem(label="A"), ListItem(label="B")]
+        screen = ListMenuScreen(items=items, on_select=lambda i: None, module_name="T")
+        img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
+        draw = ScaledDraw(img)
+        screen.render(draw, img, Theme())
+        assert len(calls) > 0
+    finally:
+        lms_mod.load_bold_font = original
