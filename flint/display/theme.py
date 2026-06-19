@@ -45,15 +45,9 @@ def _resolve_font_dir() -> str:
 _ASSETS_FONT_DIR = _resolve_font_dir()
 
 
-def _find_ttf() -> str | None:
-    try:
-        for name in sorted(os.listdir(_ASSETS_FONT_DIR)):
-            low = name.lower()
-            if low.endswith(".ttf") and not low.startswith("fa-") and "icon" not in low:
-                return os.path.join(_ASSETS_FONT_DIR, name)
-    except OSError:
-        pass
-    return None
+def _font_path(filename: str) -> str | None:
+    path = os.path.join(_ASSETS_FONT_DIR, filename)
+    return path if os.path.isfile(path) else None
 
 
 def _find_icon_ttf() -> str | None:
@@ -72,8 +66,14 @@ def _find_icon_ttf() -> str | None:
     return None
 
 
-_TTF_PATH: str | None = _find_ttf()
 _ICON_TTF_PATH: str | None = _find_icon_ttf()
+
+# Named font slots:
+#   regular  → haxrcorp4089  (secondary UI text, menus, forms)
+#   bold     → haxrcorp4089  (same font — no bold variant; used for selected items)
+#   display  → Born2bSportyV2 (primary UI font: headers, breadcrumbs, titles)
+_HAXR_TTF    = _font_path("haxrcorp4089.ttf")
+_BORN2B_TTF  = _font_path("Born2bSportyV2.ttf")
 
 _SYSTEM_FONTS = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -82,19 +82,27 @@ _SYSTEM_FONTS = [
 ]
 
 
-def _resolve_text_ttf() -> str | None:
-    """Return the best available text TTF: project font → system font → None."""
-    if _TTF_PATH:
-        return _TTF_PATH
+def _fallback_text_ttf() -> str | None:
+    """System font used only when haxrcorp4089 is missing."""
     for path in _SYSTEM_FONTS:
         if os.path.isfile(path):
             return path
     return None
 
 
-# Wire pixie.font to flint's font paths so all pixie widgets use real TTF glyphs.
+_REGULAR_TTF = _HAXR_TTF or _fallback_text_ttf()
+
+# Wire pixie.font to flint's named font slots.
 import pixie.font as _pf  # noqa: E402
-_pf.configure(ttf=_resolve_text_ttf(), icon_ttf=_ICON_TTF_PATH)
+_pf.configure(
+    ttf=_REGULAR_TTF,
+    bold_ttf=_HAXR_TTF,        # no separate bold TTF; haxr is used for selected items
+    display_ttf=_BORN2B_TTF,   # Born2bSportyV2 for headers, breadcrumbs, titles
+    icon_ttf=_ICON_TTF_PATH,
+)
+
+# Expose resolved paths for tests and diagnostics
+_TTF_PATH: str | None = _REGULAR_TTF
 
 
 def _load_font_px(px: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:

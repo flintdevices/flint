@@ -10,7 +10,7 @@ from flint.gotchi.pet import render_pet
 from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
-from flint.ui.widgets.modal import Modal
+from pixie.widgets.modal import Modal
 from flint.web import codegotchi as _codegotchi
 from flint.web.runtime import RUNTIME as WEB_RUNTIME
 
@@ -99,7 +99,12 @@ class CodeGotchiTool:
 
         c.rectangle([0, 0, w, h], fill=_t.bg)
         draw_tool_header(c, img, self.name, title_color=_t.fg, bg_color=_t.status_bg)
-        c.text((w - 4, 3), _SCREEN_LABELS[self._screen], font=font_sm, fill=_t.muted, anchor="rt")
+        _label = _SCREEN_LABELS[self._screen]
+        try:
+            _lw = int(c.textlength(_label, font=font_sm))
+        except Exception:
+            _lw = len(_label) * 6
+        c.text((w - _lw - 4, 3), _label, font=font_sm, fill=_t.muted)
 
         rt = CODEGOTCHI_RUNTIME
         rt.tick_approval_timeout()
