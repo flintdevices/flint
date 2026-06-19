@@ -30,9 +30,9 @@ def test_capabilities_display_dimensions(hal):
 
 
 def test_capabilities_has_keyboard_emulator(hal):
-    # Default target in tests is emulator — expects keyboard
+    # Emulator uses has_keyboard=False to force virtual keyboard flow
     caps = hal.capabilities()
-    assert caps.has_keyboard is True
+    assert caps.has_keyboard is False
 
 
 def test_context_capabilities_property(hal):
@@ -40,7 +40,7 @@ def test_context_capabilities_property(hal):
     ctx = FlintContext(hal=hal)
     caps = ctx.capabilities
     assert caps.display_width == 320
-    assert caps.has_keyboard is True
+    assert caps.has_keyboard is False
 
 
 def test_capabilities_flipperone_no_keyboard(monkeypatch):

@@ -128,6 +128,38 @@ def test_quit_propagates_from_screen(ctx, theme):
     assert result == "QUIT"
 
 
+def test_push_tuple_from_screen_pushes_to_stack(ctx, theme):
+    class _PushScreen:
+        module_name = "pusher"
+        def render(self, draw, img, theme): pass
+        def on_key(self, key):
+            if key == "OK":
+                return ("PUSH", FakeScreen("pushed"))
+            return None
+
+    stack = NavStack()
+    stack.push(_PushScreen())
+    shell = AppShell(stack, theme, ctx)
+    assert stack.depth() == 1
+    shell.on_key("OK")
+    assert stack.depth() == 2
+    assert stack.top().module_name == "pushed"
+
+
+def test_push_tuple_unknown_verb_is_ignored(ctx, theme):
+    class _WeirdScreen:
+        module_name = "weird"
+        def render(self, draw, img, theme): pass
+        def on_key(self, key):
+            return ("UNKNOWN", object())
+
+    stack = NavStack()
+    stack.push(_WeirdScreen())
+    shell = AppShell(stack, theme, ctx)
+    shell.on_key("OK")
+    assert stack.depth() == 1
+
+
 def test_app_shell_sets_ctx_theme_on_init(ctx, theme):
     stack = NavStack()
     stack.push(FakeScreen())

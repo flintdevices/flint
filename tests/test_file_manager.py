@@ -13,6 +13,19 @@ def _make_ctx():
     return FlintContext(hal=get_hal())
 
 
+def _make_ctx_with_keyboard():
+    from flint.hal.capabilities import DeviceCapabilities
+    ctx = FlintContext(hal=get_hal())
+    _orig_caps = ctx.hal.capabilities
+    kb_caps = DeviceCapabilities(
+        has_keyboard=True,
+        display_width=ctx.capabilities.display_width,
+        display_height=ctx.capabilities.display_height,
+    )
+    ctx.hal.capabilities = lambda: kb_caps
+    return ctx
+
+
 def _render(tool, ctx=None):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
@@ -140,7 +153,7 @@ def _enter_rename(tmp_path, filename="hello.txt"):
     from tools.system.file_manager import FileManagerTool, _State
     (tmp_path / filename).write_text("content")
     t = FileManagerTool()
-    ctx = _make_ctx()
+    ctx = _make_ctx_with_keyboard()
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")   # focus file

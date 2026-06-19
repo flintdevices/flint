@@ -14,12 +14,13 @@ class ParamScreen(FormScreenBase):
         params: list[FormRow],
         args_order: list[str] | None = None,
         binary: str = "",
+        has_keyboard: bool = True,
     ) -> None:
-        super().__init__(title, params, button_label="RUN")
+        super().__init__(title, params, button_label="RUN", has_keyboard=has_keyboard)
         self._args_order = args_order or []
         self._binary = binary
 
-    def on_key(self, key: str) -> str | None:
+    def on_key(self, key: str) -> str | tuple | None:
         result = super().on_key(key)
         if result == "SUBMIT":
             return "RUN"

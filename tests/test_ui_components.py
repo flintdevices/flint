@@ -94,12 +94,17 @@ def test_text_input_keyboard_mode():
 
 def test_text_input_no_keyboard_mode():
     from pixie.widgets.text_input import TextInput
+    from pixie.screens.virtual_keyboard_screen import VirtualKeyboardScreen
     field = TextInput(label="SSID", value="")
-    # Without keyboard, must press OK to enter edit mode
+    # Without keyboard, char keys are not consumed
     consumed = field.on_key("a", has_keyboard=False)
-    assert consumed is False  # char not consumed without keyboard and not editing
-    field.on_key("OK", has_keyboard=False)
-    assert field.is_editing()
+    assert consumed is False
+    # Without keyboard, OK returns PUSH tuple for VirtualKeyboardScreen
+    result = field.on_key("OK", has_keyboard=False)
+    assert isinstance(result, tuple)
+    assert result[0] == "PUSH"
+    assert isinstance(result[1], VirtualKeyboardScreen)
+    assert not field.is_editing()
 
 
 # ---------------------------------------------------------------------------

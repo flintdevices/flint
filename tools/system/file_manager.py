@@ -21,6 +21,7 @@ from pixie.screens.file_browser_screen import FileBrowserScreen
 from flint.ui.theme import Theme
 from pixie.widgets.modal import Modal
 from pixie.widgets.stat_card import StatCard
+from pixie.text_entry import open_text_entry
 from pixie.widgets.stats_grid import StatsGrid
 from pixie.widgets.string_editor import StringEditor
 
@@ -94,7 +95,7 @@ class FileManagerTool:
             or self._line_editor is not None
         )
 
-    def on_key(self, ctx: FlintContext, key: str) -> str | None:
+    def on_key(self, ctx: FlintContext, key: str) -> str | tuple | None:
         if self._modal and self._modal.active:
             self._modal.on_key(key)
             return None
@@ -141,7 +142,7 @@ class FileManagerTool:
         self._action_focus = FocusRing(len(self._action_items))
         self._state = _State.ACTION_MENU
 
-    def _on_key_action_menu(self, ctx: FlintContext, key: str) -> str | None:
+    def _on_key_action_menu(self, ctx: FlintContext, key: str) -> str | tuple | None:
         if key == "BACK":
             self._state = _State.BROWSE
             return None
@@ -153,16 +154,32 @@ class FileManagerTool:
             return None
         if key == "OK":
             action = self._action_items[self._action_focus.index]
-            self._dispatch_action(ctx, action)
+            result = self._dispatch_action(ctx, action)
+            if isinstance(result, tuple):
+                return result
         return None
 
-    def _dispatch_action(self, ctx: FlintContext, action: str) -> None:
+    def _dispatch_action(self, ctx: FlintContext, action: str) -> tuple | None:
         entry = self._browser.focused_entry if self._browser else None
         if action == "New Folder":
+            push = open_text_entry(
+                "New Folder", "",
+                self._do_mkdir,
+                ctx.capabilities.has_keyboard,
+            )
+            if push is not None:
+                return push
             self._mkdir_editor = StringEditor("")
             self._state = _State.NEW_FOLDER
         elif action == "Rename" and entry:
             self._rename_target = entry.path
+            push = open_text_entry(
+                "Rename", entry.name,
+                self._do_rename,
+                ctx.capabilities.has_keyboard,
+            )
+            if push is not None:
+                return push
             self._rename_editor = StringEditor(entry.name)
             self._state = _State.RENAME
         elif action == "Move" and entry:
@@ -187,6 +204,7 @@ class FileManagerTool:
             )
         elif action == "Open/Edit" and entry and not entry.is_dir:
             self._enter_editor_state(entry.path)
+        return None
 
     def _on_delete_result(self, confirmed: bool) -> None:
         self._modal = None
@@ -428,6 +446,35 @@ class FileManagerTool:
         self._move_browser.on_key(key)
         return None
 
+    def _do_rename(self, new_name: str) -> None:
+        new_name = new_name.strip()
+        if not new_name or self._rename_target is None:
+            self._error = "Name cannot be empty"
+            return
+        new_path = self._rename_target.parent / new_name
+        try:
+            self._rename_target.rename(new_path)
+        except OSError as exc:
+            self._error = str(exc)
+        self._rename_target = None
+        self._state = _State.BROWSE
+        if self._browser:
+            self._browser._load_entries()
+
+    def _do_mkdir(self, name: str) -> None:
+        name = name.strip()
+        if not name:
+            self._error = "Name cannot be empty"
+            return
+        cwd = self._browser._cwd if self._browser else Path.home()
+        try:
+            (cwd / name).mkdir()
+        except OSError as exc:
+            self._error = str(exc)
+        self._state = _State.BROWSE
+        if self._browser:
+            self._browser._load_entries()
+
     def _on_key_rename(self, ctx: FlintContext, key: str) -> str | None:
         assert self._rename_editor is not None
         if key == "BACK":
@@ -436,22 +483,8 @@ class FileManagerTool:
             self._state = _State.BROWSE
             return None
         if key == "OK":
-            new_name = self._rename_editor.value.strip()
-            if not new_name:
-                self._error = "Name cannot be empty"
-                return None
-            assert self._rename_target is not None
-            new_path = self._rename_target.parent / new_name
-            try:
-                self._rename_target.rename(new_path)
-            except OSError as exc:
-                self._error = str(exc)
-                return None
+            self._do_rename(self._rename_editor.value)
             self._rename_editor = None
-            self._rename_target = None
-            self._state = _State.BROWSE
-            if self._browser:
-                self._browser._load_entries()
             return None
         self._rename_editor.on_key(key)
         return None
@@ -463,21 +496,8 @@ class FileManagerTool:
             self._state = _State.BROWSE
             return None
         if key == "OK":
-            name = self._mkdir_editor.value.strip()
-            if not name:
-                self._error = "Name cannot be empty"
-                return None
-            cwd = self._browser._cwd if self._browser else Path.home()
-            new_dir = cwd / name
-            try:
-                new_dir.mkdir()
-            except OSError as exc:
-                self._error = str(exc)
-                return None
+            self._do_mkdir(self._mkdir_editor.value)
             self._mkdir_editor = None
-            self._state = _State.BROWSE
-            if self._browser:
-                self._browser._load_entries()
             return None
         self._mkdir_editor.on_key(key)
         return None

@@ -27,7 +27,7 @@ class FlintTool(Protocol):
         """Called in the display loop. Draw current tool state."""
         ...
 
-    def on_key(self, ctx: FlintContext, key: str) -> str | None:
+    def on_key(self, ctx: FlintContext, key: str) -> str | tuple | None:
         """Optional. Keys: UP, DOWN, LEFT, RIGHT, OK, KEY1..KEY5, BACK"""
         ...
 

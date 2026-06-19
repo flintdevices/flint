@@ -286,3 +286,36 @@ def test_loading_row_ignores_left_right():
     s.on_key("LEFT")
     s.on_key("RIGHT")
     assert s.values["status"] == "Scanning..."
+
+
+# --- virtual keyboard (has_keyboard=False) ------------------------------------
+
+def test_ok_on_string_row_with_keyboard_opens_editor():
+    s = FormScreenBase("T", ROWS, has_keyboard=True)
+    result = s.on_key("OK")
+    assert result is None
+    assert s.is_text_editing()
+
+
+def test_ok_on_string_row_without_keyboard_returns_push():
+    s = FormScreenBase("T", ROWS, has_keyboard=False)
+    result = s.on_key("OK")
+    assert isinstance(result, tuple)
+    assert result[0] == "PUSH"
+    assert not s.is_text_editing()
+
+
+def test_push_screen_submit_updates_value():
+    s = FormScreenBase("T", ROWS, has_keyboard=False)
+    result = s.on_key("OK")
+    assert result is not None
+    vks = result[1]
+    # Simulate VirtualKeyboardScreen submitting a value
+    vks._on_submit("newvalue")
+    assert s.values["host"] == "newvalue"
+
+
+def test_has_keyboard_defaults_to_true():
+    s = FormScreenBase("T", ROWS)
+    s.on_key("OK")
+    assert s.is_text_editing()

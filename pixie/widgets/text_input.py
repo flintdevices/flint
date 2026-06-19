@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from pixie.font import load_font
+from pixie.text_entry import open_text_entry
 from pixie.tokens import CYAN_500, STONE_600, TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE
 from pixie.widgets.string_editor import StringEditor
 
@@ -22,7 +23,7 @@ class TextInput:
     def is_editing(self) -> bool:
         return self._editor is not None
 
-    def on_key(self, key: str, has_keyboard: bool = True) -> bool:
+    def on_key(self, key: str, has_keyboard: bool = True) -> bool | tuple:
         if self._editor is not None:
             result = self._editor.on_key(key)
             if result is True:
@@ -33,6 +34,13 @@ class TextInput:
             return True
 
         if key == "OK":
+            push = open_text_entry(
+                self.label, self.value,
+                lambda v: setattr(self, "value", v),
+                has_keyboard,
+            )
+            if push is not None:
+                return push
             self._editor = StringEditor(self.value)
             return True
 

@@ -258,3 +258,23 @@ def test_legacy_optional_int_zero_not_skipped():
     argv = screen.build_argv()
     assert "-c" in argv
     assert "0" in argv
+
+
+def test_param_screen_without_keyboard_returns_push_on_string_ok():
+    from pixie.screens.param_screen import ParamScreen
+    from pixie.screens.form_screen_base import FormRow
+    rows = [FormRow(key="host", label="Host", type="string", default="")]
+    screen = ParamScreen("Test", rows, has_keyboard=False)
+    result = screen.on_key("OK")
+    assert isinstance(result, tuple)
+    assert result[0] == "PUSH"
+
+
+def test_param_screen_with_keyboard_opens_editor_on_string_ok():
+    from pixie.screens.param_screen import ParamScreen
+    from pixie.screens.form_screen_base import FormRow
+    rows = [FormRow(key="host", label="Host", type="string", default="")]
+    screen = ParamScreen("Test", rows, has_keyboard=True)
+    result = screen.on_key("OK")
+    assert result is None
+    assert screen.is_text_editing()

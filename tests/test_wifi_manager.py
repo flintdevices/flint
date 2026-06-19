@@ -34,6 +34,7 @@ class _Ctx:
     def __init__(self):
         self.hal = _HAL()
         self.status_icons: list = []
+        self.capabilities = _Caps()
 
 
 def _make_draw():

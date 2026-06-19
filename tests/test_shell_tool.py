@@ -138,3 +138,16 @@ def test_deinit_before_spawn_starts_leaves_stop_flag_set(ctx, monkeypatch):
         "stop_flag was False when spawn started — deinit reset _killed, "
         "allowing the process to run after tool exit"
     )
+
+
+def test_shell_tool_propagates_push_tuple_from_param_screen(ctx):
+    """PUSH tuple from ParamScreen must bubble up through ShellTool.on_key."""
+    tool = EchoTool()
+    tool.init(ctx)
+    # Patch param_screen to return a PUSH tuple
+    fake_screen = object()
+    tool._param_screen.on_key = lambda key: ("PUSH", fake_screen)
+    result = tool.on_key(ctx, "OK")
+    assert isinstance(result, tuple)
+    assert result[0] == "PUSH"
+    assert result[1] is fake_screen

@@ -98,7 +98,8 @@ class ShellTool:
                 if ifaces and p.default == "":
                     p.default = ifaces[0]
 
-        self._param_screen = ParamScreen(self.name, params, args_order=args_order, binary=binary)
+        has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
+        self._param_screen = ParamScreen(self.name, params, args_order=args_order, binary=binary, has_keyboard=has_keyboard)
         self._output_screens = []
         self._screen_idx = 0
         self._active = "PARAMS"
@@ -114,11 +115,13 @@ class ShellTool:
             return self._param_screen.is_text_editing()
         return False
 
-    def on_key(self, ctx: "FlintContext", key: str) -> str | None:
+    def on_key(self, ctx: "FlintContext", key: str) -> str | tuple | None:
         if self._active == "PARAMS":
             if self._param_screen is None:
                 return None
             result = self._param_screen.on_key(key)
+            if isinstance(result, tuple):
+                return result
             if result == "RUN":
                 self._start_run()
             elif result == "BACK":

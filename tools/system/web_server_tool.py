@@ -193,7 +193,7 @@ class WebServerTool:
     def is_text_editing(self, ctx) -> bool:
         return self._inp_user.is_editing() or self._inp_pass.is_editing()
 
-    def on_key(self, ctx, key: str) -> str | None:
+    def on_key(self, ctx, key: str) -> str | tuple | None:
         if key == "BACK":
             return "BACK"
 
@@ -224,10 +224,16 @@ class WebServerTool:
 
         has_kb = getattr(ctx.capabilities, "has_keyboard", True)
         if idx == _FOCUS_USER:
-            if self._inp_user.on_key(key, has_keyboard=has_kb):
+            r = self._inp_user.on_key(key, has_keyboard=has_kb)
+            if isinstance(r, tuple):
+                return r
+            if r:
                 self._save_msg = ""
         elif idx == _FOCUS_PASS:
-            if self._inp_pass.on_key(key, has_keyboard=has_kb):
+            r = self._inp_pass.on_key(key, has_keyboard=has_kb)
+            if isinstance(r, tuple):
+                return r
+            if r:
                 self._save_msg = ""
         elif idx == _FOCUS_AUTO:
             if self._sel_auto.on_key(key):

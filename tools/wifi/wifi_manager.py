@@ -13,6 +13,7 @@ from flint.display.theme import (
 from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints, HINT_H
 from pixie.widgets.modal import Modal
+from pixie.text_entry import open_text_entry
 from pixie.widgets.string_editor import StringEditor
 
 
@@ -33,6 +34,7 @@ class WifiManagerTool(NavigationMixin):
         self._error: str | None = None
         self._cursor: int = 0
         self._editor: StringEditor | None = None
+        self._pending_push: tuple | None = None
         self._modal: Modal | None = None
         self._pending_ap: dict | None = None
         self._ctx: Any = None
@@ -60,6 +62,7 @@ class WifiManagerTool(NavigationMixin):
         self._scanning = False
         self._connecting = False
         self._editor = None
+        self._pending_push = None
         self._modal = None
 
     def _sync_icon(self) -> None:
@@ -183,7 +186,12 @@ class WifiManagerTool(NavigationMixin):
     def is_text_editing(self, ctx) -> bool:
         return self._editor is not None
 
-    def on_key(self, ctx, key: str) -> str | None:
+    def on_key(self, ctx, key: str) -> str | tuple | None:
+        if self._pending_push is not None:
+            push = self._pending_push
+            self._pending_push = None
+            return push
+
         if self._modal and self._modal.active:
             self._modal.on_key(key)
             return None
@@ -256,7 +264,16 @@ class WifiManagerTool(NavigationMixin):
             self._start_connect(ctx, ap, "")
         else:
             self._pending_ap = dict(ap)
-            self._editor = StringEditor(initial="")
+            _ap_copy = dict(ap)
+
+            def _on_pw(pw: str) -> None:
+                self._start_connect(ctx, _ap_copy, pw)
+
+            self._pending_push = open_text_entry(
+                "Password", "", _on_pw, ctx.capabilities.has_keyboard,
+            )
+            if self._pending_push is None:
+                self._editor = StringEditor(initial="")
 
     def _on_disconnect_modal(self, ctx, yes: bool) -> None:
         if yes:

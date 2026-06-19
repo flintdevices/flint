@@ -44,7 +44,9 @@ class AppShell:
         top = self._stack.top()
         if top is not None:
             result = top.on_key(key)
-            if result == "BACK" and self._stack.depth() > 1:
+            if isinstance(result, tuple) and result[0] == "PUSH":
+                self._stack.push(result[1])
+            elif result == "BACK" and self._stack.depth() > 1:
                 screen = self._stack.pop()
                 if screen is not None and hasattr(screen, "destroy"):
                     screen.destroy()

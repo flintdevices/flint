@@ -8,6 +8,7 @@ from flint.display.theme import (
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from pixie.text_entry import open_text_entry
 from pixie.widgets import ScrollableTable, StringEditor
 
 _HEADER_H = 18
@@ -149,7 +150,7 @@ class Nrf24MousejackTool:
     def is_text_editing(self, ctx) -> bool:
         return self._editor is not None
 
-    def on_key(self, ctx, key: str) -> str | None:
+    def on_key(self, ctx, key: str) -> str | tuple | None:
         if self._state == _STATE_SCANNING:
             if key == "BACK":
                 self._scan_stop.set()
@@ -162,6 +163,13 @@ class Nrf24MousejackTool:
 
             elif key in ("OK",) and self._targets:
                 self._selected_idx = self._table.scroll_offset if self._table else 0
+                push = open_text_entry(
+                    "Payload", "",
+                    self._do_inject,
+                    ctx.capabilities.has_keyboard,
+                )
+                if push is not None:
+                    return push
                 self._editor = StringEditor(initial="")
                 self._state = _STATE_INJECT
 
@@ -185,20 +193,22 @@ class Nrf24MousejackTool:
                 self._editor = None
 
             elif key == "OK":
-                text = self._editor.value if self._editor else ""
-                if text and self._selected_idx < len(self._targets):
-                    target = self._targets[self._selected_idx]
-                    threading.Thread(
-                        target=self._inject_worker,
-                        args=(target, text),
-                        daemon=True,
-                    ).start()
-                self._state = _STATE_DONE
-                self._editor = None
+                self._do_inject(self._editor.value if self._editor else "")
 
             elif self._editor:
                 self._editor.on_key(key)
         return None
+
+    def _do_inject(self, text: str) -> None:
+        if text and self._selected_idx < len(self._targets):
+            target = self._targets[self._selected_idx]
+            threading.Thread(
+                target=self._inject_worker,
+                args=(target, text),
+                daemon=True,
+            ).start()
+        self._state = _STATE_DONE
+        self._editor = None
 
     def _inject_worker(self, target: dict, text: str) -> None:
         try:

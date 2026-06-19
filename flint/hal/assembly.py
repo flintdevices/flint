@@ -125,9 +125,9 @@ def build_real_subhals(profile) -> dict:
 
 def mock_caps(target: str) -> "DeviceCapabilities":
     from flint.hal.capabilities import DeviceCapabilities
-    from flint.config import TARGET_FLIPPERONE, DISPLAY_WIDTH, DISPLAY_HEIGHT
+    from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
     return DeviceCapabilities(
-        has_keyboard=(target != TARGET_FLIPPERONE),
+        has_keyboard=False,
         display_width=DISPLAY_WIDTH,
         display_height=DISPLAY_HEIGHT,
     )

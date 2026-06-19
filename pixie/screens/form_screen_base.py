@@ -8,6 +8,7 @@ from PIL import Image
 from pixie.font import load_font
 from pixie.key_hints import HINT_H, render_key_hints
 from pixie.primitives import HEADER_H, draw_tool_header
+from pixie.text_entry import open_text_entry
 from pixie.tokens import STONE_700, TEXT_MUTED
 from pixie.widgets.scrollbar import draw_scrollbar
 from pixie.widgets.string_editor import StringEditor
@@ -47,10 +48,12 @@ class FormScreenBase:
         title: str,
         rows: list[FormRow],
         button_label: str | None = "RUN",
+        has_keyboard: bool = True,
     ) -> None:
         self._title = title
         self._rows = rows
         self._button_label = button_label
+        self._has_keyboard = has_keyboard
         self._values: dict[str, Any] = {r.key: r.default for r in rows}
         self._index: int = 0
         self._scroll_offset: int = 0
@@ -111,7 +114,7 @@ class FormScreenBase:
     def _key_hints(self) -> list[tuple[str, str]]:
         return [("▲▼", "Scroll"), ("◄►", "Edit"), ("OK", "Run")]
 
-    def on_key(self, key: str) -> str | None:
+    def on_key(self, key: str) -> str | tuple | None:
         if self._editor is not None:
             result = self._editor.on_key(key)
             if result is True:
@@ -154,7 +157,13 @@ class FormScreenBase:
             return None
 
         if key == "OK" and row.type == "string":
-            self._editor = StringEditor(str(self._values.get(row.key, "")))
+            current = str(self._values.get(row.key, ""))
+            def _setter(v: str, k: str = row.key) -> None:
+                self._values[k] = v
+            push = open_text_entry(row.label, current, _setter, self._has_keyboard)
+            if push is not None:
+                return push
+            self._editor = StringEditor(current)
             return None
 
         if key in ("LEFT", "RIGHT"):
