@@ -565,9 +565,31 @@ body {
 }
 
 /* ── CodeGotchi panel ── */
+#panel-codegotchi {
+  overflow-y: auto;
+}
+
 #cg-wrap {
-  padding: 16px 20px;
-  max-width: 640px;
+  padding: 20px 28px;
+  width: 100%;
+  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+}
+
+#cg-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+}
+
+@media (max-width: 600px) {
+  #cg-grid { grid-template-columns: 1fr; }
+}
+
+.cg-col {
   display: flex;
   flex-direction: column;
   gap: 20px;

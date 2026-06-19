@@ -141,7 +141,7 @@ class CodeGotchiTool:
             ("TOOL", rt.last_tool or "—"),
             ("SESSION", f"{rt.session_tool_calls} calls"),
             ("STREAK", f"{stats.streak} day{'s' if stats.streak != 1 else ''}"),
-            ("CLIENT", "CC + OC" if rt.connected else "—"),
+            ("CLIENT", "Claude / OpenCode" if rt.connected else "—"),
         ]
         for i, (label, value) in enumerate(rows):
             y = cy - 24 + i * 14 + (16 if err else 0)

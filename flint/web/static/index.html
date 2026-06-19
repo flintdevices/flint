@@ -154,48 +154,54 @@
     <h2 id="cg-title">CodeGotchi</h2>
     <p id="cg-desc">A virtual pet that lives on your FLINT device and reacts to your AI coding sessions. It evolves as you use Claude Code and OpenCode — earning XP from tool calls, levelling up through tiers, and asking for approval before risky actions.</p>
 
-    <div class="cg-section">
-      <div class="cg-section-title">INSTALL</div>
-      <p class="cg-section-desc">Run this command on your PC to wire Claude Code &amp; OpenCode hooks:</p>
-      <div class="cg-cmd-wrap">
-        <code id="cg-install-cmd">curl http://&lt;device&gt;:8080/codegotchi/install.sh | bash</code>
-        <button class="cg-copy-btn" data-target="cg-install-cmd">Copy</button>
+    <div id="cg-grid">
+      <div class="cg-col">
+        <div class="cg-section">
+          <div class="cg-section-title">INSTALL</div>
+          <p class="cg-section-desc">Run this command on your PC to wire Claude Code &amp; OpenCode hooks:</p>
+          <div class="cg-cmd-wrap">
+            <code id="cg-install-cmd">curl http://&lt;device&gt;:8080/codegotchi/install.sh | bash</code>
+            <button class="cg-copy-btn" data-target="cg-install-cmd">Copy</button>
+          </div>
+          <p class="cg-note">Requires <code>python3</code> (standard on macOS and most Linux distros). After install, hooks resolve the device via mDNS (<code>&lt;hostname&gt;.local</code>) with the IP above as fallback.</p>
+        </div>
+
+        <div class="cg-section">
+          <div class="cg-section-title">UNINSTALL</div>
+          <p class="cg-section-desc">Remove all hooks and the <code>~/.codegotchi</code> directory from your PC:</p>
+          <div class="cg-cmd-wrap">
+            <code id="cg-uninstall-cmd">curl http://&lt;device&gt;:8080/codegotchi/uninstall.sh | bash</code>
+            <button class="cg-copy-btn" data-target="cg-uninstall-cmd">Copy</button>
+          </div>
+        </div>
       </div>
-      <p class="cg-note">Requires <code>python3</code> (standard on macOS and most Linux distros). After install, hooks resolve the device via mDNS (<code>&lt;hostname&gt;.local</code>) with the IP above as fallback.</p>
-    </div>
 
-    <div class="cg-section">
-      <div class="cg-section-title">UNINSTALL</div>
-      <p class="cg-section-desc">Remove all hooks and the <code>~/.codegotchi</code> directory from your PC:</p>
-      <div class="cg-cmd-wrap">
-        <code id="cg-uninstall-cmd">curl http://&lt;device&gt;:8080/codegotchi/uninstall.sh | bash</code>
-        <button class="cg-copy-btn" data-target="cg-uninstall-cmd">Copy</button>
+      <div class="cg-col">
+        <div class="cg-section">
+          <div class="cg-section-title">TIERS</div>
+          <table class="cg-table">
+            <thead><tr><th>Tier</th><th>Name</th><th>XP required</th></tr></thead>
+            <tbody>
+              <tr><td>0</td><td>Egg</td><td>0</td></tr>
+              <tr><td>1</td><td>Chick</td><td>100 tool calls</td></tr>
+              <tr><td>2</td><td>Claude</td><td>500 tool calls</td></tr>
+              <tr><td>3</td><td>Legend</td><td>2000 tool calls</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="cg-section">
+          <div class="cg-section-title">HOOKS INSTALLED</div>
+          <table class="cg-table">
+            <thead><tr><th>Hook</th><th>Effect</th></tr></thead>
+            <tbody>
+              <tr><td>PreToolUse</td><td>Sends tool name to pet — shows "working" animation</td></tr>
+              <tr><td>Stop</td><td>Notifies session end — pet returns to idle</td></tr>
+              <tr><td>PermissionRequest</td><td>Forwards approval requests to the device — OK/F2 to allow/deny</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
-
-    <div class="cg-section">
-      <div class="cg-section-title">TIERS</div>
-      <table class="cg-table">
-        <thead><tr><th>Tier</th><th>Name</th><th>XP required</th></tr></thead>
-        <tbody>
-          <tr><td>0</td><td>Egg</td><td>0</td></tr>
-          <tr><td>1</td><td>Chick</td><td>100 tool calls</td></tr>
-          <tr><td>2</td><td>Claude</td><td>500 tool calls</td></tr>
-          <tr><td>3</td><td>Legend</td><td>2000 tool calls</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="cg-section">
-      <div class="cg-section-title">HOOKS INSTALLED</div>
-      <table class="cg-table">
-        <thead><tr><th>Hook</th><th>Effect</th></tr></thead>
-        <tbody>
-          <tr><td>PreToolUse</td><td>Sends tool name to pet — shows "working" animation</td></tr>
-          <tr><td>Stop</td><td>Notifies session end — pet returns to idle</td></tr>
-          <tr><td>PermissionRequest</td><td>Forwards approval requests to the device — OK/F2 to allow/deny</td></tr>
-        </tbody>
-      </table>
     </div>
   </div>
 </div>
