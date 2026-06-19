@@ -68,12 +68,8 @@ def _find_icon_ttf() -> str | None:
 
 _ICON_TTF_PATH: str | None = _find_icon_ttf()
 
-# Named font slots:
-#   regular  → haxrcorp4089  (secondary UI text, menus, forms)
-#   bold     → haxrcorp4089  (same font — no bold variant; used for selected items)
-#   display  → Born2bSportyV2 (primary UI font: headers, breadcrumbs, titles)
-_HAXR_TTF    = _font_path("haxrcorp4089.ttf")
-_BORN2B_TTF  = _font_path("Born2bSportyV2.ttf")
+_JBM_REGULAR_TTF = _font_path("JetBrainsMono-Regular.ttf")
+_JBM_BOLD_TTF    = _font_path("JetBrainsMono-Bold.ttf")
 
 _SYSTEM_FONTS = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -83,30 +79,30 @@ _SYSTEM_FONTS = [
 
 
 def _fallback_text_ttf() -> str | None:
-    """System font used only when haxrcorp4089 is missing."""
     for path in _SYSTEM_FONTS:
         if os.path.isfile(path):
             return path
     return None
 
 
-_REGULAR_TTF = _HAXR_TTF or _fallback_text_ttf()
+_REGULAR_TTF = _JBM_REGULAR_TTF or _fallback_text_ttf()
+_BOLD_TTF    = _JBM_BOLD_TTF or _REGULAR_TTF
 
 # Wire pixie.font to flint's named font slots.
 import pixie.font as _pf  # noqa: E402
 _pf.configure(
     ttf=_REGULAR_TTF,
-    bold_ttf=_HAXR_TTF,        # no separate bold TTF; haxr is used for selected items
-    display_ttf=_BORN2B_TTF,   # Born2bSportyV2 for headers, breadcrumbs, titles
+    bold_ttf=_BOLD_TTF,
+    display_ttf=_BOLD_TTF,
     icon_ttf=_ICON_TTF_PATH,
 )
 
-# Expose resolved paths for tests and diagnostics
+# Expose resolved path for tests and diagnostics
 _TTF_PATH: str | None = _REGULAR_TTF
 
 
 def _load_font_px(px: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
-    candidates = ([_TTF_PATH] if _TTF_PATH else []) + _SYSTEM_FONTS
+    candidates = ([_REGULAR_TTF] if _REGULAR_TTF else []) + _SYSTEM_FONTS
     for path in candidates:
         try:
             return ImageFont.truetype(path, px)
