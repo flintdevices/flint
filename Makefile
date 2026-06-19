@@ -216,6 +216,10 @@ deb-arm64: build-helpers
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images
 	cp share/images/flint.png \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images/flint.png
+	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/share/flint/codegotchi/hooks
+	cp packaging/codegotchi/hooks/codegotchi_hook.sh \
+	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
+	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
 	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control-arm64.in \
 	    > dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN/control
 	cp packaging/postinst packaging/postrm \
@@ -248,6 +252,10 @@ deb-armhf: build-helpers
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/share/images
 	cp share/images/flint.png \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/share/images/flint.png
+	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/share/flint/codegotchi/hooks
+	cp packaging/codegotchi/hooks/codegotchi_hook.sh \
+	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
+	chmod 755 dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
 	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control-armhf.in \
 	    > dist/deb-armhf/flint_$(DEB_VERSION)_armhf/DEBIAN/control
 	cp packaging/postinst packaging/postrm \
