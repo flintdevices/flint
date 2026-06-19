@@ -24,6 +24,7 @@ dev = ["pytest", "ruff", "mypy", "pytest-asyncio", "aiohttp", "pytest-aiohttp", 
 
 [project.scripts]
 flint = "flint.main:main"
+draw-guard = "flint.lint.draw_guard:main"
 
 [build-system]
 requires = ["setuptools>=68"]
