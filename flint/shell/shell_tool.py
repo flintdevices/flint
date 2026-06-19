@@ -6,13 +6,13 @@ from typing import TYPE_CHECKING
 import yaml
 
 from flint.core.dependency import Dependency
-from flint.ui.screens.param_screen import ParamScreen, ParamDef
-from flint.ui.screens.output_screen import OutputScreen
+from pixie.screens.param_screen import ParamScreen, ParamDef  # noqa: F401 (re-export)
+from pixie.screens.output_screen import OutputScreen
 
 if TYPE_CHECKING:
     from PIL import Image
-    from flint.display.config import ScaledDraw
-    from flint.ui.theme import Theme
+    from pixie.render_target import RenderTarget
+    from pixie.theme_provider import ThemeProvider
     from flint.core.context import FlintContext
 
 
@@ -33,7 +33,6 @@ class ShellTool:
     tool_yaml: str = ""
     icon: str | None = None
 
-    # Populated from YAML at init time
     name: str = ""
     category: str = ""
 
@@ -45,7 +44,6 @@ class ShellTool:
         self._worker: threading.Thread | None = None
         self._ctx: "FlintContext | None" = None
         self._killed: bool = False
-        # Eagerly load name/category/dependencies so registry validation works before init()
         if self.tool_yaml and not self.name:
             try:
                 data = self._load_yaml()
@@ -140,7 +138,7 @@ class ShellTool:
                 self._active = "PARAMS"
         return None
 
-    def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme | None" = None) -> None:
+    def render(self, draw: "RenderTarget", img: "Image.Image", theme: "ThemeProvider | None" = None) -> None:
         if self._active == "PARAMS" and self._param_screen is not None:
             self._param_screen.render(draw, img, theme)
         elif self._active == "OUTPUT" and self._output_screens:
@@ -149,6 +147,7 @@ class ShellTool:
     def _start_run(self) -> None:
         assert self._param_screen is not None
         assert self._ctx is not None
+        ctx = self._ctx
         argv = self._param_screen.build_argv()
         self._output_screens = [OutputScreen(self.name, display_parser=self.display_parser)]
         self._screen_idx = 0
@@ -164,7 +163,12 @@ class ShellTool:
                         screen.push_line(line)
 
             try:
-                rc = self._ctx.hal.sys_spawn(argv, on_line, lambda: self._killed)  # type: ignore[union-attr]
+                # Prefer injected ProcessRunner; fall back to direct HAL call
+                runner = getattr(ctx, "process_runner", None)
+                if runner is not None:
+                    rc = runner.run(argv, on_line, lambda: self._killed)
+                else:
+                    rc = ctx.hal.sys_spawn(argv, on_line, lambda: self._killed)  # type: ignore[union-attr]
                 for screen in screens:
                     if hasattr(screen, "finish"):
                         screen.finish(rc)

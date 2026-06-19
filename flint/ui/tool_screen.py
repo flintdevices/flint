@@ -1,29 +1,30 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
+
+from pixie.tokens import BG_PRIMARY, ERROR, TEXT_SECONDARY, TEXT_MUTED, TEXT_SIZE
+from pixie.font import load_font
 
 if TYPE_CHECKING:
     from PIL import Image
-    from flint.display.config import ScaledDraw
+    from pixie.render_target import RenderTarget
     from flint.core.context import FlintContext
     from flint.core.tool import FlintTool
-    from flint.ui.theme import Theme
 
 _log = logging.getLogger(__name__)
 
 
 def _render_error(
-    draw: "ScaledDraw",
+    draw: "RenderTarget",
     img: "Image.Image",
     tool_name: str,
     exc: Exception,
 ) -> None:
-    from flint.display.theme import BG_PRIMARY, ERROR, TEXT_SECONDARY, TEXT_MUTED, load_font
     w, h = img.size
     draw.rectangle([(0, 0), (w, h)], fill=BG_PRIMARY)
-    font_lg = load_font("lg")
-    font_sm = load_font("sm")
+    font_lg = load_font(TEXT_SIZE["lg"])
+    font_sm = load_font(TEXT_SIZE["sm"])
     draw.text((w // 2, h // 2 - 20), "! Tool Error", fill=ERROR, font=font_lg, anchor="mm")
     draw.text((w // 2, h // 2), tool_name, fill=TEXT_SECONDARY, font=font_sm, anchor="mm")
     msg = str(exc)[:48]
@@ -46,7 +47,7 @@ class ToolScreen:
     def module_name(self) -> str:
         return self._tool.name
 
-    def render(self, draw: "ScaledDraw", img: "Image.Image", theme: "Theme") -> None:
+    def render(self, draw: Any, img: "Image.Image", theme: Any = None) -> None:
         if self._error is not None:
             _render_error(draw, img, self._tool.name, self._error)
             return

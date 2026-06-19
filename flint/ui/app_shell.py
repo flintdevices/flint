@@ -1,11 +1,16 @@
+"""Flint adapter for pixie's AppShell.
+
+Constructs the provider implementations (backed by HAL / FlintContext) and
+delegates all rendering to pixie.AppShell using ScaledDraw as the draw
+factory.
+"""
 from __future__ import annotations
-from datetime import datetime
+
 from typing import TYPE_CHECKING
 
 from PIL import Image
 
-from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, ScaledDraw
-from flint.ui.status_bar import StatusBar
+from pixie.app_shell import AppShell as _PixieAppShell
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -13,63 +18,74 @@ if TYPE_CHECKING:
     from flint.ui.theme import Theme
 
 
-class AppShell:
-    def __init__(self, stack: "NavStack", theme: "Theme", ctx: "FlintContext") -> None:
-        self._stack = stack
-        self._theme = theme
+class _FlintStatusProvider:
+    """StatusProvider backed by a FlintContext."""
+
+    def __init__(self, ctx: "FlintContext") -> None:
         self._ctx = ctx
-        ctx.theme = theme
-        self._status_bar = StatusBar()
 
-    def is_text_editing(self) -> bool:
-        top = self._stack.top()
-        fn = getattr(top, "is_text_editing", None)
-        return callable(fn) and bool(fn())
+    @property
+    def module_name(self) -> str:
+        return "FLINT"
 
-    def on_key(self, key: str) -> str | None:
-        top = self._stack.top()
-        if top is not None:
-            result = top.on_key(key)
-            if result == "BACK" and self._stack.depth() > 1:
-                screen = self._stack.pop()
-                if screen is not None and hasattr(screen, "destroy"):
-                    screen.destroy()
-            elif result == "RELOAD":
-                return "RELOAD"
-            elif result == "QUIT":
-                return "QUIT"
+    @property
+    def battery(self) -> int | None:
+        fn = getattr(self._ctx.hal, "battery_level", None)
+        if callable(fn):
+            try:
+                return fn()
+            except Exception:
+                pass
         return None
 
-    def render(self) -> Image.Image:
-        theme = self._theme
-        # Use deep dark background
-        img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
-        draw = ScaledDraw(img)
+    @property
+    def status_icons(self) -> list[str]:
+        return list(self._ctx.status_icons)
 
-        draw.rectangle([0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT], fill=theme.bg)
+    @property
+    def time_str(self) -> str:
+        from datetime import datetime
+        return datetime.now().strftime("%H:%M")
 
-        screen = self._stack.top()
-        if screen:
-            # Render screen content in the "AREA CENTRAL"
-            screen.render(draw, img, theme)
 
-        # Render Header
-        module_name = screen.module_name if screen else "FLINT"
-        time_str = datetime.now().strftime("%H:%M")
-        battery: int | None = None
-        hal_battery = getattr(self._ctx.hal, "battery_level", None)
-        if callable(hal_battery):
-            try:
-                battery = hal_battery()
-            except Exception:
-                battery = None
+class _FlintCapabilities:
+    """Capabilities backed by a FlintContext."""
 
-        self._status_bar.render(
-            draw, img, theme,
-            time_str=time_str,
-            battery=battery,
-            module_name=module_name,
-            status_icons=list(self._ctx.status_icons),
+    def __init__(self, ctx: "FlintContext") -> None:
+        self._ctx = ctx
+
+    @property
+    def display_width(self) -> int:
+        return self._ctx.capabilities.display_width
+
+    @property
+    def display_height(self) -> int:
+        return self._ctx.capabilities.display_height
+
+    @property
+    def has_keyboard(self) -> bool:
+        return self._ctx.capabilities.has_keyboard
+
+
+def _scaled_draw_factory(img: Image.Image):
+    from flint.display.config import ScaledDraw
+    return ScaledDraw(img)
+
+
+class AppShell(_PixieAppShell):
+    """Flint-specific AppShell wired to FlintContext providers."""
+
+    def __init__(
+        self,
+        stack: "NavStack",
+        theme: "Theme",
+        ctx: "FlintContext",
+    ) -> None:
+        ctx.theme = theme
+        super().__init__(
+            stack=stack,
+            theme=theme,
+            status=_FlintStatusProvider(ctx),
+            caps=_FlintCapabilities(ctx),
+            draw_factory=_scaled_draw_factory,
         )
-
-        return img

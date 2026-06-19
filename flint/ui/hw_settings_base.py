@@ -3,12 +3,11 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
-from PIL import Image
+from PIL import Image  # noqa: F401 (kept for type annotations in subclasses)
 
 from flint.core.hw_config import HwConfigStore, HwSlotConfig
-from flint.display.config import ScaledDraw
-from flint.ui.primitives import HEADER_H, draw_badge
-from flint.ui.screens.form_screen_base import FormRow, FormScreenBase
+from pixie.primitives import HEADER_H, draw_badge
+from pixie.screens.form_screen_base import FormRow, FormScreenBase
 
 _SOURCE_ONBOARD  = "Onboard"
 _SOURCE_EXTERNAL = "External"
@@ -85,7 +84,7 @@ class HwSettingsBase(FormScreenBase):
             self._set_rows(self._build_rows(choices, new_source))
         return None
 
-    def render(self, draw: ScaledDraw, img: Image.Image, theme: Any = None) -> None:
+    def render(self, draw: Any, img: Image.Image, theme: Any = None) -> None:
         super().render(draw, img, theme)
         self._draw_source_badge(draw, img)
 
@@ -104,7 +103,7 @@ class HwSettingsBase(FormScreenBase):
                     rows.append(FormRow(f.name, f.name, "readonly", str(val) if val is not None else "—"))
         return rows
 
-    def _draw_source_badge(self, draw: ScaledDraw, img: Image.Image) -> None:
+    def _draw_source_badge(self, draw: Any, img: Image.Image) -> None:
         source_key = _SOURCE_KEY.get(self.values.get("source", ""), "none")
         variant = _BADGE_VARIANT.get(source_key, "muted")
         label = source_key.upper()
