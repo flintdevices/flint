@@ -67,9 +67,6 @@ class DetailScreen:
         content_h = h - content_top - HINT_H - _PAD_Y
         visible_count = max(1, content_h // _ROW_H)
 
-        label_w = getattr(t, "value_max_w", 80)
-        value_x = _PAD_X + label_w
-
         y = content_top
         for rel_i in range(visible_count):
             abs_i = self._scroll_offset + rel_i

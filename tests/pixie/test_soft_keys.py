@@ -5,7 +5,7 @@ from pixie.soft_keys import SoftKey, SoftKeyBar
 
 
 def _bar(*labels_actions):
-    keys = [SoftKey(label=l, action=a) for l, a in labels_actions]
+    keys = [SoftKey(label=lbl, action=a) for lbl, a in labels_actions]
     return SoftKeyBar(keys)
 
 

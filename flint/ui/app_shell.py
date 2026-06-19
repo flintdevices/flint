@@ -67,6 +67,14 @@ class _FlintCapabilities:
     def has_keyboard(self) -> bool:
         return self._ctx.capabilities.has_keyboard
 
+    @property
+    def has_dpad(self) -> bool:
+        return self._ctx.capabilities.has_dpad
+
+    @property
+    def soft_key_count(self) -> int:
+        return self._ctx.capabilities.soft_key_count
+
 
 def _scaled_draw_factory(img: Image.Image):
     from flint.display.config import ScaledDraw

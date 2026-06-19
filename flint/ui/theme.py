@@ -28,3 +28,4 @@ class Theme:
     padding_x: int        = SPACE[2]      # 8px
     padding_y: int        = SPACE[1]      # 4px
     carousel_arrow_w: int = SPACE[3]      # 12px
+    value_max_w: int      = 80

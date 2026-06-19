@@ -8,7 +8,7 @@ from PIL import Image
 from pixie.font import load_font
 from pixie.key_hints import HINT_H, render_key_hints
 from pixie.primitives import HEADER_H, draw_tool_header
-from pixie.tokens import STONE_700, STONE_500, TEXT_MUTED
+from pixie.tokens import STONE_700, TEXT_MUTED
 from pixie.widgets.scrollbar import draw_scrollbar
 from pixie.widgets.string_editor import StringEditor
 
