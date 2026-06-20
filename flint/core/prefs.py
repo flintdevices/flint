@@ -12,6 +12,11 @@ def _default_path() -> Path:
 class Prefs:
     theme: str = "dark-cyan"
     menu_mode: str = "carousel"
+    shortcut_up: str = "settings"
+    shortcut_down: str = "file_manager"
+    shortcut_left: str = "codegotchi"
+    shortcut_right: str = "sysmon"
+    show_home: bool = True
 
     def resolve_theme(self):  # returns flint.ui.theme.Theme
         from flint.ui.theme import Theme
@@ -56,6 +61,11 @@ class PrefsStore:
             return Prefs(
                 theme=data.get("theme", "dark-cyan"),
                 menu_mode=data.get("menu_mode", "carousel"),
+                shortcut_up=data.get("shortcut_up", "settings"),
+                shortcut_down=data.get("shortcut_down", "file_manager"),
+                shortcut_left=data.get("shortcut_left", "codegotchi"),
+                shortcut_right=data.get("shortcut_right", "sysmon"),
+                show_home=bool(data.get("show_home", True)),
             )
         except Exception:
             return Prefs()

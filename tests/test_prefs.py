@@ -63,3 +63,38 @@ def test_resolve_theme_flipper():
     assert t.bg == FLIPPER_BG
     assert t.fg == FLIPPER_FG
     assert t.accent == FLIPPER_ACCENT
+
+
+def test_prefs_shortcut_defaults():
+    p = Prefs()
+    assert p.shortcut_up == "settings"
+    assert p.shortcut_down == "file_manager"
+    assert p.shortcut_left == "codegotchi"
+    assert p.shortcut_right == "sysmon"
+    assert p.show_home is True
+
+
+def test_prefsstore_saves_and_reloads_shortcuts(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    original = Prefs(
+        shortcut_up="sysmon",
+        shortcut_down="settings",
+        shortcut_left="file_manager",
+        shortcut_right="codegotchi",
+        show_home=False,
+    )
+    PrefsStore.save(original)
+    loaded = PrefsStore.load()
+    assert loaded.shortcut_up == "sysmon"
+    assert loaded.shortcut_down == "settings"
+    assert loaded.shortcut_left == "file_manager"
+    assert loaded.shortcut_right == "codegotchi"
+    assert loaded.show_home is False
+
+
+def test_prefsstore_load_missing_shortcuts_uses_defaults(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    (tmp_path / "prefs.json").write_text('{"theme": "light", "menu_mode": "list"}')
+    p = PrefsStore.load()
+    assert p.shortcut_up == "settings"
+    assert p.show_home is True
