@@ -179,6 +179,9 @@ def draw_badge(
 
     draw.rectangle([x0, y0, x1, y1], outline=border_c, width=1)
 
+    # shadow_sm: badge sits on surface, gets lift
+    _draw_shadow(img, xy, level=1)
+
     try:
         tw = draw.textlength(label, font=font)
         th = TEXT_SIZE["xs"]
@@ -198,24 +201,23 @@ def draw_card(
 ) -> None:
     x0, y0, x1, y1 = xy
 
-    border_specs: dict[str, tuple[int, ...]] = {
-        "default": (*STONE_700, 255),
-        "error":   (*ERROR,     128),
-        "warning": (*WARNING,   128),
+    # illuminated top/left accent color — variant overrides for error/warning
+    accent_specs: dict[str, tuple[int, int, int]] = {
+        "default": STONE_600,
+        "error":   ERROR,
+        "warning": WARNING,
     }
+    accent = accent_specs.get(variant, STONE_600)
 
-    border_rgba = border_specs.get(variant, border_specs["default"])
     draw = ImageDraw.Draw(img)
     draw.rectangle([x0, y0, x1, y1], fill=BG_ELEVATED)
 
-    if img.mode == "RGBA":
-        draw.rectangle([x0, y0, x1, y1], outline=border_rgba, width=1)  # type: ignore[arg-type]
-    else:
-        overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        d = ImageDraw.Draw(overlay)
-        d.rectangle([x0, y0, x1, y1], outline=border_rgba, width=1)  # type: ignore[arg-type]
-        blended = _blend_rgba_over_rgb(img, overlay)
-        img.paste(blended)
+    # illuminated top and left edges
+    draw.line([(x0, y0), (x1, y0)], fill=accent, width=1)
+    draw.line([(x0, y0), (x0, y1)], fill=accent, width=1)
+
+    # shadow_md: right+bottom +1px in STONE_800, corner in STONE_900
+    _draw_shadow(img, xy, level=2)
 
 
 def draw_alert(

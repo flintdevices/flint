@@ -1,6 +1,6 @@
 """Tests for the pixie depth/shadow system."""
 from PIL import Image, ImageDraw
-from pixie.primitives import _draw_shadow
+from pixie.primitives import _draw_shadow, draw_badge, draw_card
 
 
 def _make_img(w=64, h=64):
@@ -78,3 +78,35 @@ def test_shadow_invalid_level_raises():
     import pytest
     with pytest.raises(ValueError):
         _draw_shadow(img, (4, 4, 30, 20), level=3)
+
+
+def test_draw_card_has_illuminated_top_edge():
+    """draw_card must render STONE_600 on the top edge (illuminated face)."""
+    img = _make_img(64, 64)
+    draw_card(img, (4, 4, 40, 30))
+    r, g, b = img.getpixel((22, 4))
+    assert (r, g, b) == (37, 38, 56)  # STONE_600
+
+
+def test_draw_card_has_shadow_bottom_edge():
+    """draw_card must render STONE_800 on bottom +1px (shadow)."""
+    img = _make_img(64, 64)
+    draw_card(img, (4, 4, 40, 30))
+    r, g, b = img.getpixel((22, 31))
+    assert (r, g, b) == (22, 23, 34)  # STONE_800
+
+
+def test_draw_card_has_shadow_right_edge():
+    """draw_card must render STONE_800 on right +1px (shadow)."""
+    img = _make_img(64, 64)
+    draw_card(img, (4, 4, 40, 30))
+    r, g, b = img.getpixel((41, 17))
+    assert (r, g, b) == (22, 23, 34)  # STONE_800
+
+
+def test_draw_badge_has_shadow_sm():
+    """draw_badge must render STONE_900 on right +1px (shadow_sm)."""
+    img = _make_img(64, 64)
+    draw_badge(img, (4, 4, 30, 14), "OK")
+    r, g, b = img.getpixel((31, 9))
+    assert (r, g, b) == (15, 16, 24)  # STONE_900
