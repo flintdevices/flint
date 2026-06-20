@@ -138,14 +138,14 @@ def test_below_threshold_not_confirmed(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_render_devices_view_shows_table(tool, ctx):
+def test_render_devices_view_shows_list(tool, ctx):
     tool.init(ctx)
     tool._on_probe("AA:BB:CC:DD:EE:FF", "Net1", -60)
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
-    # Should not raise; table populated
-    assert tool._table is not None
+    # Should not raise; list screen populated
+    assert tool._list_screen is not None
     tool.deinit(ctx)
 
 
@@ -159,10 +159,10 @@ def test_render_detail_view_does_not_raise(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_right_switches_to_detail(tool, ctx):
+def test_on_key_ok_switches_to_detail(tool, ctx):
     tool.init(ctx)
     tool._on_probe("AA:BB:CC:DD:EE:FF", "Net1", -60)
-    tool.on_key(ctx, "RIGHT")
+    tool.on_key(ctx, "OK")
     assert tool.current_view == "detail"
     tool.deinit(ctx)
 
@@ -204,4 +204,29 @@ def test_export_json_schema(tool, ctx, tmp_path, monkeypatch):
     assert "ssids" in device
     assert "ssid_count" in device
     assert "confirmed" in device
+    tool.deinit(ctx)
+
+
+def test_render_devices_with_probes_uses_list_screen(tool, ctx):
+    """After probes arrive, render uses ListMenuScreen without error."""
+    from flint.ui.theme import Theme
+    tool.init(ctx)
+    tool._probes = {
+        "AA:BB:CC:DD:EE:01": {"HomeNetwork", "CoffeeShop"},
+        "AA:BB:CC:DD:EE:02": {"WorkWifi"},
+    }
+    tool._rebuild_list()
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, theme=Theme())
+    tool.deinit(ctx)
+
+
+def test_on_device_select_pushes_detail_view(tool, ctx):
+    """Selecting a device in the list screen pushes the detail view."""
+    tool.init(ctx)
+    tool._probes = {"AA:BB:CC:DD:EE:01": {"Net1", "Net2"}}
+    tool._rebuild_list()
+    tool.on_key(ctx, "OK")
+    assert tool.current_view == "detail"
     tool.deinit(ctx)

@@ -15,21 +15,19 @@ from flint.display.theme import (
     load_font,
 )
 from flint.ui.key_hints import render_key_hints
-from pixie.widgets import ScrollableTable
+from flint.ui.primitives import HEADER_H
+from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
 from tools.wifi._chanhop import channel_hop_loop
 
 _LOOT_DIR = str(Path.home() / "flint" / "loot" / "MultiSSIDTracker")
 
 _MULTISSID_THRESHOLD = 3  # Marauder: MULTISSID_THRESHOLD = 3
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H
 _FOOTER_H = 14
 _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = 14
-
-_COL_HEADERS = ["MAC", "SSIDs", "!"]
-_COL_WIDTHS = [88, 188, 20]
 
 
 @flint_tool
@@ -51,10 +49,7 @@ class MultiSSIDTracker(NavigationMixin):
         self._selected_idx = 0
         self._detail_scroll = 0
         self._export_msg: str | None = None
-        self._table = ScrollableTable(
-            columns=_COL_HEADERS,
-            col_widths=_COL_WIDTHS,
-        )
+        self._list_screen: ListMenuScreen = ListMenuScreen(items=[], on_select=self._on_device_select)
 
     # ------------------------------------------------------------------
     # Tool contract
@@ -97,22 +92,12 @@ class MultiSSIDTracker(NavigationMixin):
             self._toggle_capture()
         elif key in ("KEY2", "F2"):
             self._do_export()
-        elif key in ("OK", "RIGHT") and self.current_view == "devices":
-            self._nav_push("detail")
-            self._detail_scroll = 0
         elif key == "LEFT" and self.current_view == "detail":
             self._nav_pop()
         elif key == "BACK":
             return self._nav_pop()
         elif self.current_view == "devices":
-            if key == "UP":
-                self._selected_idx = max(0, self._selected_idx - 1)
-                self._table.on_key("UP")
-            elif key == "DOWN":
-                with self._lock:
-                    max_idx = max(0, len(self._probes) - 1)
-                self._selected_idx = min(self._selected_idx + 1, max_idx)
-                self._table.on_key("DOWN")
+            self._list_screen.on_key(key)
         elif self.current_view == "detail":
             if key == "UP":
                 self._detail_scroll = max(0, self._detail_scroll - 1)
@@ -169,24 +154,32 @@ class MultiSSIDTracker(NavigationMixin):
                 self._signal[mac] = rssi
             if len(self._probes[mac]) >= _MULTISSID_THRESHOLD:
                 self._confirmed.add(mac)
-        self._refresh_table()
+        self._rebuild_list()
 
-    def _refresh_table(self) -> None:
+    def _on_device_select(self, idx: int) -> None:
+        self._selected_idx = idx
+        self._nav_push("detail")
+        self._detail_scroll = 0
+
+    def _rebuild_list(self) -> None:
         with self._lock:
             rows = sorted(
                 self._probes.items(),
                 key=lambda kv: len(kv[1]),
                 reverse=True,
             )
-            confirmed = self._confirmed
-        self._table.rows = [
-            [
-                mac[-8:],
-                ", ".join(sorted(ssids))[:24] or "<hidden>",
-                "!" if mac in confirmed else "",
-            ]
-            for mac, ssids in rows
-        ]
+            confirmed = set(self._confirmed)
+        self._list_screen = ListMenuScreen(
+            items=[
+                ListItem(
+                    label=mac[-11:],
+                    sublabel=(", ".join(sorted(ssids))[:32] or "<hidden>"),
+                    badge="!" if mac in confirmed else None,
+                )
+                for mac, ssids in rows
+            ],
+            on_select=self._on_device_select,
+        )
 
     # ------------------------------------------------------------------
     # Export
@@ -245,16 +238,17 @@ class MultiSSIDTracker(NavigationMixin):
         c.text((w - 100, 4), summary, fill=status_color, font=font)
 
     def _render_devices(self, c: ScaledDraw, img) -> None:
+        from flint.ui.theme import Theme
+        _t = Theme()
         font = load_font("xs")
         content_top = _HEADER_H + _PAD_Y
-        content_bottom = img.height - _FOOTER_H - _PAD_Y
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)
             render_key_hints(c, img, [("TAB", "Retry"), ("BACK", "Exit")])
             return
 
-        if not self._table.rows:
+        if not self._list_screen._items:
             msg = "TAB: start capture" if not self._running else "Scanning probes..."
             color = TEXT_MUTED if not self._running else WARNING
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
@@ -263,15 +257,7 @@ class MultiSSIDTracker(NavigationMixin):
             render_key_hints(c, img, [("TAB", "Start"), ("F2", "Export")])
             return
 
-        rect = (0, content_top, img.width, content_bottom)
-        self._table.render(c, img, rect)
-
-        hints = [
-            ("TAB", "Stop" if self._running else "Start"),
-            ("F2", "Export"),
-            ("▶", "Detail"),
-        ]
-        render_key_hints(c, img, hints)
+        self._list_screen.render(c, img, _t)
 
     def _render_detail(self, c: ScaledDraw, img) -> None:
         font_sm = load_font("sm")
