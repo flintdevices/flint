@@ -1,6 +1,10 @@
 """Tests for the pixie depth/shadow system."""
-from PIL import Image, ImageDraw
-from pixie.primitives import _draw_shadow, draw_badge, draw_card
+from PIL import Image
+from pixie.primitives import _draw_shadow, draw_badge, draw_card, draw_tool_header, HEADER_H
+from pixie.render_target import MockRenderTarget
+from pixie.key_hints import render_key_hints, HINT_H
+from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
+from pixie import MockThemeProvider
 
 
 def _make_img(w=64, h=64):
@@ -112,10 +116,6 @@ def test_draw_badge_has_shadow_sm():
     assert (r, g, b) == (15, 16, 24)  # STONE_900
 
 
-from pixie.primitives import draw_tool_header, HEADER_H
-from pixie.render_target import MockRenderTarget
-
-
 def test_header_top_line_is_stone600():
     """draw_tool_header must render STONE_600 at y=0 (illuminated top edge)."""
     img = _make_img(256, 170)
@@ -145,9 +145,6 @@ def test_header_bottom_row_is_transparent_over_bg():
     # The fade makes the pixel closer to BG_ELEVATED (26,27,40) than BG_SECONDARY (19,20,31)
     # Just assert it's NOT pure BG_SECONDARY (fade has happened)
     assert (r, g, b) != (19, 20, 31)
-
-
-from pixie.key_hints import render_key_hints, HINT_H
 
 
 def _render_hints(hints):
@@ -183,3 +180,51 @@ def test_key_hints_button_area_has_elevated_bg():
     # sample pixels across footer band — at least one should be BG_ELEVATED
     footer_pixels = [img.getpixel((x, 162)) for x in range(5, 250, 5)]
     assert (26, 27, 40) in footer_pixels
+
+
+def _make_menu_theme():
+    return MockThemeProvider
+
+
+def _render_menu(items, selected_index=0):
+    """Render a ListMenuScreen and return the PIL image."""
+    screen = ListMenuScreen(items, on_select=lambda i: None)
+    for _ in range(selected_index):
+        screen.on_key("DOWN")
+
+    img = Image.new("RGB", (256, 170), (13, 13, 26))
+    draw = MockRenderTarget(256, 170)
+    theme = _make_menu_theme()
+    screen.render(draw, img, theme)
+    return img
+
+
+def test_selected_row_has_bg_elevated_fill():
+    """Selected menu row fill must be BG_ELEVATED (26,27,40)."""
+    img = _render_menu([ListItem("Alpha"), ListItem("Beta"), ListItem("Gamma")])
+    found_elevated = any(
+        img.getpixel((x, 25)) == (26, 27, 40)
+        for x in range(10, 240, 10)
+    )
+    assert found_elevated, "Selected row must have BG_ELEVATED fill"
+
+
+def test_selected_row_has_shadow_right():
+    """Selected menu row must have STONE_900 shadow on right edge +1px."""
+    img = _render_menu([ListItem("Alpha"), ListItem("Beta")])
+    found_shadow = any(
+        img.getpixel((254, y)) == (15, 16, 24)  # STONE_900
+        for y in range(18, 40)
+    )
+    assert found_shadow, "Selected row must have STONE_900 shadow pixel on right"
+
+
+def test_nonselected_row_text_is_secondary():
+    """Non-selected rows must not have BG_ELEVATED fill."""
+    img = _render_menu([ListItem("Alpha"), ListItem("Beta")], selected_index=0)
+    row1_y = 38
+    has_elevated = any(
+        img.getpixel((x, row1_y)) == (26, 27, 40)
+        for x in range(10, 240, 10)
+    )
+    assert not has_elevated, "Non-selected row must not have BG_ELEVATED fill"

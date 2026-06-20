@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from PIL import Image, ImageDraw
+from PIL import ImageDraw
 
 from pixie.font import load_font
 from pixie.primitives import _draw_shadow
@@ -14,7 +14,7 @@ from pixie.tokens import (
 )
 
 if TYPE_CHECKING:
-    from PIL import Image as ImageType
+    from PIL.Image import Image as ImageType
     from pixie.render_target import RenderTarget
 
 _HINT_H = 13

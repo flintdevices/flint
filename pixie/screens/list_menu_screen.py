@@ -5,7 +5,8 @@ from typing import Callable, TYPE_CHECKING, Any
 from pixie.focus import FocusRing
 from pixie.font import load_font, load_bold_font, load_icon_font
 from pixie.key_hints import render_key_hints, HINT_H
-from pixie.tokens import STONE_700, TEXT_ACCENT, TEXT_MUTED
+from pixie.tokens import STONE_600, TEXT_ACCENT, TEXT_MUTED, TEXT_SECONDARY, BG_ELEVATED
+from pixie.primitives import _draw_shadow
 from pixie.widgets.scrollbar import draw_scrollbar
 
 if TYPE_CHECKING:
@@ -133,7 +134,16 @@ class ListMenuScreen:
             selected = abs_i == self._focus.index
 
             if selected:
-                draw.rectangle([0, y - 2, w, y + row_h - 2], fill=STONE_700)
+                row_y0 = y - 2
+                row_y1 = y + row_h - 3
+                from PIL import ImageDraw as _IDraw
+                _IDraw.Draw(img).rectangle(
+                    [(0, row_y0), (w - 1, row_y1)], fill=BG_ELEVATED
+                )
+                _IDraw.Draw(img).line(
+                    [(0, row_y0), (w - 1, row_y0)], fill=STONE_600, width=1
+                )
+                _draw_shadow(img, (0, row_y0, w - 1, row_y1), level=1)
 
             x = theme.padding_x
             if item.icon:
@@ -149,11 +159,11 @@ class ListMenuScreen:
             draw.text(
                 (x, y),
                 item.label.upper(),
-                fill=theme.fg if selected else theme.muted,
-                font=label_font,
-            )
+fill=theme.fg if selected else TEXT_SECONDARY,
+            font=label_font,
+        )
 
-            # right_text — pinned to right margin
+        # right_text — pinned to right margin
             if item.right_text:
                 try:
                     rw = int(draw.textlength(item.right_text, font=sub_font))
