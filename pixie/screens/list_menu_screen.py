@@ -159,11 +159,11 @@ class ListMenuScreen:
             draw.text(
                 (x, y),
                 item.label.upper(),
-fill=theme.fg if selected else TEXT_SECONDARY,
-            font=label_font,
-        )
+                fill=theme.fg if selected else TEXT_SECONDARY,
+                font=label_font,
+            )
 
-        # right_text — pinned to right margin
+            # right_text — pinned to right margin
             if item.right_text:
                 try:
                     rw = int(draw.textlength(item.right_text, font=sub_font))

@@ -183,7 +183,7 @@ def test_key_hints_button_area_has_elevated_bg():
 
 
 def _make_menu_theme():
-    return MockThemeProvider
+    return MockThemeProvider()
 
 
 def _render_menu(items, selected_index=0):
