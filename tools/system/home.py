@@ -8,9 +8,10 @@ from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.mascot import load_mascot
 from flint.ui.primitives import HEADER_H
 from flint.ui.theme import Theme
-from pixie.tokens import STONE_600
+from pixie.widgets.canvas import Canvas
 from pixie.widgets.info_panel import InfoPanel
 
 if TYPE_CHECKING:
@@ -25,26 +26,6 @@ _FALLBACK_MESSAGES = [
     "Keep it legal.",
 ]
 
-
-def _resolve_mascot_path() -> str:
-    import os
-    return os.path.normpath(os.path.join(
-        os.path.dirname(__file__), "..", "..", "flint", "assets", "images", "flint_mascot_pixeled.png"
-    ))
-
-
-def _load_mascot():
-    try:
-        from PIL import Image
-        import os
-        path = _resolve_mascot_path()
-        if os.path.exists(path):
-            img = Image.open(path).convert("RGBA")
-            img.thumbnail((48, 48), Image.LANCZOS)
-            return img
-    except Exception:
-        pass
-    return None
 
 
 @flint_tool
@@ -111,7 +92,7 @@ class HomeTool:
         if key == "TAB":
             self._help_panel = InfoPanel(
                 title="D-PAD SHORTCUTS",
-                painter=lambda draw, img, rect: self._paint_help(draw, img, rect, ctx),
+                painter=lambda c, img, rect: self._paint_help(c, img, rect, ctx),
             )
             return None
         if key == "UP":
@@ -128,11 +109,13 @@ class HomeTool:
             return None
         if key == "BACK":
             return None
+        if key == "LONG_BACK":
+            return "QUIT"
         return None
 
     def _paint_help(
         self,
-        draw: ScaledDraw,
+        c,
         img,
         rect: tuple[int, int, int, int],
         ctx: "FlintContext",
@@ -149,48 +132,52 @@ class HomeTool:
         right_name = self._tool_name(ctx, self._shortcut_right)
 
         def _label(text: str, x: int, y: int, anchor: str = "mm") -> None:
-            draw.text((x, y), text, fill=TEXT_INVERSE, font=font, anchor=anchor)
+            c.text((x, y), text, fill=TEXT_INVERSE, font=font, anchor=anchor)
 
         _label(f"▲ {up_name}", cx, cy - 20)
         _label(f"▼ {down_name}", cx, cy + 20)
         _label(f"◄ {left_name}", cx - 52, cy)
         _label(f"{right_name} ►", cx + 52, cy)
 
-        draw.rectangle([cx - 16, cy - 8, cx + 16, cy + 8], fill=CYAN_500)
-        draw.text((cx, cy), "OK", fill=(0, 0, 0), font=font, anchor="mm")
+        c.rectangle([cx - 16, cy - 8, cx + 16, cy + 8], fill=CYAN_500)
+        c.text((cx, cy), "OK", fill=(0, 0, 0), font=font, anchor="mm")
 
-        draw.text((cx, y1 - 2), "[BACK] Close", fill=TEXT_MUTED, font=font, anchor="mb")
+        c.text((cx, y1 - 2), "[BACK] Close", fill=TEXT_MUTED, font=font, anchor="mb")
 
     def render(self, draw: ScaledDraw, img, theme: Theme | None = None) -> None:
-        from flint import notifications
         t = theme or Theme()
-        w, h = img.width, img.height
+        canvas = Canvas(painter=lambda c, i, rect: self._paint(c, i, rect, t))
+        canvas.render(draw, img, (0, 0, img.width, img.height))
 
-        draw.rectangle([0, 0, w, h], fill=t.bg)
+    def _paint(self, c, img, rect, t: Theme) -> None:
+        from flint import notifications
+        x0, y0, w, h = rect
+
+        c.rectangle([x0, y0, x0 + w, y0 + h], fill=t.bg)
 
         # Status bar
         font_xs = _default_font(t.font_size_xs)
         bar_h = HEADER_H
-        draw.rectangle([0, 0, w, bar_h], fill=t.status_bg)
+        c.rectangle([x0, y0, x0 + w, y0 + bar_h], fill=t.status_bg)
         now = time.localtime()
         date_str = time.strftime("%a, %d %b", now)
-        draw.text((4, 3), "flint", fill=t.accent, font=font_xs)
-        draw.text((w // 2, 3), date_str, fill=t.muted, font=font_xs, anchor="mt")
+        c.text((x0 + 4, y0 + 3), "flint", fill=t.accent, font=font_xs)
+        c.text((x0 + w // 2, y0 + 3), date_str, fill=t.muted, font=font_xs, anchor="mt")
 
-        body_top = bar_h + 2
+        body_top = y0 + bar_h + 2
 
         # Clock
         font_clock = _default_font(36)
         time_str = time.strftime("%H:%M", now)
         clock_y = body_top + 6
-        draw.text((w // 2, clock_y), time_str, fill=t.accent, font=font_clock, anchor="mt")
+        c.text((x0 + w // 2, clock_y), time_str, fill=t.accent, font=font_clock, anchor="mt")
 
         # Mascot + speech bubble
         mascot_y = clock_y + 44
-        mascot_x = w // 4 - 24
+        mascot_x = x0 + w // 4 - 24
 
         if not self._mascot_loaded:
-            self._mascot = _load_mascot()
+            self._mascot = load_mascot()
             self._mascot_loaded = True
 
         if self._mascot is not None:
@@ -202,27 +189,29 @@ class HomeTool:
 
         bx0 = mascot_x + 54
         by0 = mascot_y + 4
-        bx1 = w - 8
+        bx1 = x0 + w - 8
         by1 = mascot_y + 28
-        draw.rectangle([bx0, by0, bx1, by1], fill=t.status_bg, outline=t.accent, width=1)
-        draw.polygon([(bx0, by0 + 6), (bx0, by0 + 12), (bx0 - 6, by0 + 9)], fill=t.accent)
-        draw.text((bx0 + 6, by0 + 5), msg, fill=t.fg, font=font_xs)
+        c.rectangle([bx0, by0, bx1, by1], fill=t.status_bg, outline=t.accent, width=1)
+        # Tail: two lines forming a small arrow pointing left
+        c.line([(bx0, by0 + 6), (bx0 - 6, by0 + 9)], fill=t.accent, width=1)
+        c.line([(bx0 - 6, by0 + 9), (bx0, by0 + 12)], fill=t.accent, width=1)
+        c.text((bx0 + 6, by0 + 5), msg, fill=t.fg, font=font_xs)
 
         # D-pad shortcut labels
-        dpad_cx = w // 2
+        dpad_cx = x0 + w // 2
         dpad_cy = mascot_y + 52
 
-        def _hint(txt: str, x: int, y: int, anchor: str = "mm") -> None:
-            draw.text((x, y), txt, fill=t.muted, font=font_xs, anchor=anchor)
+        def _label(txt: str, lx: int, ly: int, anchor: str = "mm") -> None:
+            c.text((lx, ly), txt, fill=t.muted, font=font_xs, anchor=anchor)
 
-        _hint(f"▲ {self._shortcut_up.replace('_', ' ').title()}", dpad_cx, dpad_cy - 14)
-        _hint(f"▼ {self._shortcut_down.replace('_', ' ').title()}", dpad_cx, dpad_cy + 14)
-        _hint(f"◄ {self._shortcut_left.replace('_', ' ').title()}", dpad_cx - 60, dpad_cy)
-        _hint(f"{self._shortcut_right.replace('_', ' ').title()} ►", dpad_cx + 60, dpad_cy)
+        _label(f"▲ {self._shortcut_up.replace('_', ' ').title()}", dpad_cx, dpad_cy - 14)
+        _label(f"▼ {self._shortcut_down.replace('_', ' ').title()}", dpad_cx, dpad_cy + 14)
+        _label(f"◄ {self._shortcut_left.replace('_', ' ').title()}", dpad_cx - 60, dpad_cy)
+        _label(f"{self._shortcut_right.replace('_', ' ').title()} ►", dpad_cx + 60, dpad_cy)
 
         # Help panel overlay
         if self._help_panel and self._help_panel.active:
-            self._help_panel.render(draw, img, t)
+            self._help_panel.render(c, img, t)
 
         # Key hints
-        render_key_hints(draw, img, hints=[("OK", "Menu"), ("TAB", "Help")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("OK", "Menu"), ("TAB", "Help")], text_color=t.muted)

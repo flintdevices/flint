@@ -135,14 +135,20 @@ class Shell:
         self._running = True
 
     def _build(self, ctx: "FlintContext", registry: "Registry") -> AppShell:
+        from tools.system.home import HomeTool
         prefs = PrefsStore.load()
         theme = prefs.resolve_theme()
         stack = NavStack()
         ctx.nav = stack
         if prefs.menu_mode == "list":
-            stack.push(_build_home_list(registry, stack, ctx))
+            menu_screen = _build_home_list(registry, stack, ctx)
         else:
-            stack.push(_build_home_carousel(registry, stack, ctx))
+            menu_screen = _build_home_carousel(registry, stack, ctx)
+        if prefs.show_home:
+            home_tool = HomeTool(menu_screen=menu_screen)
+            stack.push(ToolScreen(home_tool, ctx))
+        else:
+            stack.push(menu_screen)
         return AppShell(stack, theme, ctx)
 
     def on_key(self, key: str) -> None:

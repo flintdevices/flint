@@ -88,6 +88,12 @@ def test_tab_activates_info_panel():
     assert t._help_panel.active is True
 
 
+def test_long_back_returns_quit():
+    t, ctx = _tool()
+    result = t.on_key(ctx, "LONG_BACK")
+    assert result == "QUIT"
+
+
 def test_deinit_is_idempotent():
     t, ctx = _tool()
     t.deinit(ctx)
