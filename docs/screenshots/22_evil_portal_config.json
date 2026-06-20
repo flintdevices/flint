@@ -1,0 +1,17 @@
+{
+  "slug": "22_evil_portal_config",
+  "title": "Evil Portal — Config",
+  "description": "Rogue AP configuration: SSID, template, interface, internet toggle.",
+  "screen_type": "ParamScreen",
+  "category": "WiFi",
+  "tags": [
+    "evil-portal",
+    "config",
+    "params",
+    "wifi"
+  ],
+  "files": {
+    "1x": "1x/22_evil_portal_config.png",
+    "2x": "2x/22_evil_portal_config.png"
+  }
+}

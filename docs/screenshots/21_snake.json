@@ -1,0 +1,16 @@
+{
+  "slug": "21_snake",
+  "title": "Snake",
+  "description": "Classic Snake game: score, growing snake, food on grid.",
+  "screen_type": "ToolScreen",
+  "category": "Games",
+  "tags": [
+    "snake",
+    "game",
+    "fun"
+  ],
+  "files": {
+    "1x": "1x/21_snake.png",
+    "2x": "2x/21_snake.png"
+  }
+}

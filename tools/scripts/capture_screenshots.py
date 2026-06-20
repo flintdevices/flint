@@ -9,12 +9,16 @@ Output:
     docs/screenshots/2x/<slug>.png
     docs/screenshots/<slug>.json
 """
+
 from __future__ import annotations
 
 import asyncio
 import json
 import os
+import secrets
 import signal
+import string
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -29,8 +33,22 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO_ROOT / "docs" / "screenshots"
 VENV_PYTHON = REPO_ROOT / ".venv" / "bin" / "python"
 PORT = 8080
-WS_URL_1X = f"ws://127.0.0.1:{PORT}/ws/screen"
-WS_URL_2X = f"ws://127.0.0.1:{PORT}/ws/screen?scale=2"
+
+_AUTH_TOKEN: str | None = None
+
+
+def _random_password(length: int = 24) -> str:
+    return "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(length))
+
+
+def _ws_url(path: str, scale: int = 1) -> str:
+    qs = f"scale={scale}"
+    if _AUTH_TOKEN:
+        qs += f"&token={_AUTH_TOKEN}"
+    return f"ws://127.0.0.1:{PORT}{path}?{qs}"
+
+
+# WS URLs are built dynamically via _ws_url() — do not define module-level constants.
 
 
 @dataclass
@@ -46,42 +64,44 @@ class Shot:
 # Each entry: (Shot metadata, list of keypresses to reach the screen from current state)
 # Home carousel category order (registry.categories(), sorted A-Z, System pinned last):
 # [0] Bluetooth  [1] GPS  [2] Games  [3] IR  [4] JS Interpreter  [5] LoRa
-# [6] NFC  [7] Network  [8] RF  [9] WiFi  [10] System
-_TO_GPS  = ["RIGHT"] * 1 + ["OK"]
+# [6] NFC  [7] Network  [8] RF  [9] Tools  [10] WiFi  [11] System
+_TO_BLE = ["OK"]  # Bluetooth is home idx 0
+_TO_GPS = ["RIGHT"] * 1 + ["OK"]
 _TO_LORA = ["RIGHT"] * 5 + ["OK"]
-_TO_NFC  = ["RIGHT"] * 6 + ["OK"]
-_TO_NET  = ["RIGHT"] * 7 + ["OK"]
-_TO_RF   = ["RIGHT"] * 8 + ["OK"]
-_TO_WIFI = ["RIGHT"] * 9 + ["OK"]
-_TO_SYS  = ["RIGHT"] * 10 + ["OK"]
+_TO_NFC = ["RIGHT"] * 6 + ["OK"]
+_TO_NET = ["RIGHT"] * 7 + ["OK"]
+_TO_RF = ["RIGHT"] * 8 + ["OK"]
+_TO_TOOLS = ["RIGHT"] * 9 + ["OK"]  # Tools idx 9
+_TO_WIFI = ["RIGHT"] * 10 + ["OK"]
+_TO_SYS = ["RIGHT"] * 11 + ["OK"]
 
-# GPS: GPS Info is the only tool (idx 0); opens with live polling
+# GPS: GPS Info(0), Settings(1); opens with live polling
 _START_GPS_INFO = _TO_GPS + ["OK"]
 
 # Network carousel: FlintTools A-Z (0=Anomaly Detector, 1=CCTV Scanner, 2=DNS Spoof),
 # then Shell Tools slot (idx 3). Ping is Shell Tools sub-idx 11.
 # ShellTool ParamScreen: 3 params then RUN (DOWN×3 + OK).
 _TO_PING_PARAM = _TO_NET + ["RIGHT"] * 3 + ["OK"] + ["RIGHT"] * 11 + ["OK"]
-_RUN_PING      = _TO_PING_PARAM + ["DOWN"] * 3 + ["OK"]
+_RUN_PING = _TO_PING_PARAM + ["DOWN"] * 3 + ["OK"]
 
-# System carousel: About(0), Sys Monitor(1), Web Server(2), Settings(3, pinned last)
-_TO_SYSMON = _TO_SYS + ["RIGHT"] * 1 + ["OK"]
+# System carousel: About(0), File Manager(1), Sys Monitor(2), Web Server(3), Settings(4, pinned last)
+_TO_SYSMON = _TO_SYS + ["RIGHT"] * 2 + ["OK"]
 
-# WiFi carousel: FlintTools A-Z (idx 0–18), then Shell Tools slot (idx 19).
-# [14] Scan  [15] Signal Monitor  [16] Station Scan  [18] Settings (pinned last)
+# WiFi carousel: FlintTools A-Z (idx 0–19), then Shell Tools slot (idx 20).
+# [14] Scan  [15] Signal Monitor  [16] Station Scan  [19] Settings (pinned last)
 _TO_WIFI_SCAN = _TO_WIFI + ["RIGHT"] * 14 + ["OK"]
 
-# Attack tools (WARN→CONFIG→STATUS flow):
+# Attack tools (WARN→CONFIG→STATUS flow) within WiFi:
 # [1] BEACON SPAM: open→WARN→OK→CONFIG(3 params)→DOWN×3→OK(RUN)
-_TO_BEACON_STATUS    = _TO_WIFI + ["RIGHT"] * 1 + ["OK"] + ["OK"] + ["DOWN"] * 3 + ["OK"]
+_TO_BEACON_STATUS = _TO_WIFI + ["RIGHT"] * 1 + ["OK"] + ["OK"] + ["DOWN"] * 3 + ["OK"]
 # [2] DEAUTH: open→WARN→OK→CONFIG(4 params)→DOWN×4→OK(RUN)
-_TO_DEAUTH_STATUS    = _TO_WIFI + ["RIGHT"] * 2 + ["OK"] + ["OK"] + ["DOWN"] * 4 + ["OK"]
+_TO_DEAUTH_STATUS = _TO_WIFI + ["RIGHT"] * 2 + ["OK"] + ["OK"] + ["DOWN"] * 4 + ["OK"]
 # [7] Handshake Capture: open→WARN→OK→CONFIG(5 params)→DOWN×5→OK(RUN)
 _TO_HANDSHAKE_STATUS = _TO_WIFI + ["RIGHT"] * 7 + ["OK"] + ["OK"] + ["DOWN"] * 5 + ["OK"]
 # [12] PROBE SCAN: open then TAB to start capture
 _TO_PROBE_SCAN = _TO_WIFI + ["RIGHT"] * 12 + ["OK"] + ["TAB"]
 
-# Games: home idx 2; Tetris is Games idx 2
+# Games: Pong(0), Snake(1), Tetris(2); navigate to Tetris idx 2 within Games
 _TO_TETRIS = ["RIGHT"] * 2 + ["OK"] + ["RIGHT"] * 2 + ["OK"]
 # [15] Signal Monitor: auto-starts on open
 _TO_SIGMON = _TO_WIFI + ["RIGHT"] * 15 + ["OK"]
@@ -92,12 +112,12 @@ _START_ANOMALY = _TO_NET + ["OK"]
 # CCTV Scanner is Network idx 1; OK to start scan
 _START_CCTV = _TO_NET + ["RIGHT"] * 1 + ["OK"] + ["OK"]
 
-# NFC: NFC Scan is the only tool (idx 0); TAB to start scan
+# NFC: NFC Scan(0), Settings(1); TAB to start scan
 _START_NFC_SCAN = _TO_NFC + ["OK"] + ["TAB"]
 
-# RF: LoRa Radio(0), RF Scan(1); TAB to start on each
-_START_LORA_RX = _TO_LORA + ["OK"] + ["TAB"]
-_START_RF_SCAN = _TO_RF + ["OK"] + ["TAB"]
+# RF: MouseJack(0), RF Scan(1), Settings(2); TAB to start on RF Scan
+_START_LORA_RX = _TO_LORA + ["OK"] + ["TAB"]  # LoRa: LoRa Radio(0), Settings(1)
+_START_RF_SCAN = _TO_RF + ["RIGHT"] * 1 + ["OK"] + ["TAB"]
 
 
 SHOTS: list[tuple[Shot, list[str]]] = [
@@ -299,7 +319,94 @@ SHOTS: list[tuple[Shot, list[str]]] = [
         ),
         _START_GPS_INFO,
     ),
+    (
+        Shot(
+            slug="19_ble_spam_running",
+            title="BLE Spam — Running",
+            description="Bluetooth Low Energy spam attack active: mode, speed, packet counter.",
+            screen_type="ToolScreen",
+            category="Bluetooth",
+            tags=["ble", "spam", "bluetooth", "attack"],
+        ),
+        _TO_BLE + ["OK", "OK", "OK"],  # open → dismiss warning → start
+    ),
+    (
+        Shot(
+            slug="20_codegotchi",
+            title="CodeGotchi",
+            description="Virtual pet companion: XP, tier, happiness, and tool usage stats.",
+            screen_type="ToolScreen",
+            category="Tools",
+            tags=["codegotchi", "pet", "gamification"],
+        ),
+        _TO_TOOLS + ["OK"],
+    ),
+    (
+        Shot(
+            slug="21_snake",
+            title="Snake",
+            description="Classic Snake game: score, growing snake, food on grid.",
+            screen_type="ToolScreen",
+            category="Games",
+            tags=["snake", "game", "fun"],
+        ),
+        ["RIGHT"] * 2 + ["OK"] + ["RIGHT"] * 1 + ["OK"],  # Games idx 2, Snake idx 1
+    ),
+    (
+        Shot(
+            slug="22_evil_portal_config",
+            title="Evil Portal — Config",
+            description="Rogue AP configuration: SSID, template, interface, internet toggle.",
+            screen_type="ParamScreen",
+            category="WiFi",
+            tags=["evil-portal", "config", "params", "wifi"],
+        ),
+        _TO_WIFI + ["RIGHT"] * 5 + ["OK"],  # Evil Portal idx 5
+    ),
+    (
+        Shot(
+            slug="23_file_manager",
+            title="File Manager",
+            description="On-device file browser: navigate, rename, delete, edit files.",
+            screen_type="FileBrowserScreen",
+            category="System",
+            tags=["file-manager", "files", "browser"],
+        ),
+        _TO_SYS + ["RIGHT"] * 1 + ["OK"],  # File Manager idx 1
+    ),
+    (
+        Shot(
+            slug="24_mac_tracker",
+            title="MAC Tracker",
+            description="MAC address tracking: seen devices, RSSI, frames, last seen timestamp.",
+            screen_type="ToolScreen",
+            category="WiFi",
+            tags=["mac-tracker", "recon", "wifi", "monitor"],
+        ),
+        _TO_WIFI + ["RIGHT"] * 9 + ["OK"],  # MAC TRACKER idx 9, auto-starts
+    ),
+    (
+        Shot(
+            slug="25_pwnagotchi",
+            title="Pwnagotchi Detector",
+            description="Detect nearby Pwnagotchi units: name, face, handshakes pwnd, RSSI.",
+            screen_type="ToolScreen",
+            category="WiFi",
+            tags=["pwnagotchi", "detect", "wifi", "recon"],
+        ),
+        _TO_WIFI + ["RIGHT"] * 13 + ["OK"],  # PWNAGOTCHI idx 13, auto-starts
+    ),
 ]
+
+SHOT_LIST_MENU = Shot(
+    slug="00_home_list",
+    title="Home — List View",
+    description="Main navigation list view showing all tool categories for quick access.",
+    screen_type="ListMenuScreen",
+    category="Navigation",
+    tags=["home", "list", "navigation"],
+)
+
 
 async def _wait_for_frame(ws, prev_data: bytes | None, timeout: float = 5.0) -> bytes:
     """Wait until a frame different from prev_data arrives."""
@@ -340,24 +447,57 @@ def _save_metadata(shot: Shot, out_dir: Path) -> None:
     print(f"  saved {path.relative_to(REPO_ROOT)}")
 
 
+async def _setup_auth() -> None:
+    """Create a random credential via /api/auth/setup and store the session token."""
+    global _AUTH_TOKEN
+    username = f"capture_{secrets.token_hex(4)}"
+    password = _random_password()
+
+    # Discover the file API port (public endpoint, no auth required)
+    loop = asyncio.get_event_loop()
+    resp = await loop.run_in_executor(
+        None,
+        lambda: urllib.request.urlopen(
+            f"http://127.0.0.1:{PORT}/api/auth/port", timeout=2.0
+        ).read(),
+    )
+    info = json.loads(resp)
+    file_port = info["port"]
+
+    # POST /api/auth/setup on the file API port
+    body = json.dumps({"username": username, "password": password}).encode()
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{file_port}/api/auth/setup",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    resp = await loop.run_in_executor(None, lambda: urllib.request.urlopen(req, timeout=5.0).read())
+    result = json.loads(resp)
+    _AUTH_TOKEN = result["token"]
+    print(f"  auth setup complete (user={username}, token={_AUTH_TOKEN[:12]}...)")
+
+
 async def start_app() -> asyncio.subprocess.Process:
     env = os.environ.copy()
-    env.update({
-        "FLINT_TARGET": "emulator",
-        "FLINT_MOCK_HAL": "1",
-        "FLINT_HEADLESS": "1",
-        "FLINT_WEB": "1",
-    })
+    env.update(
+        {
+            "FLINT_TARGET": "emulator",
+            "FLINT_MOCK_HAL": "1",
+            "FLINT_HEADLESS": "1",
+            "FLINT_WEB": "1",
+        }
+    )
     proc = await asyncio.create_subprocess_exec(
-        str(VENV_PYTHON), "-m", "flint",
+        str(VENV_PYTHON),
+        "-m",
+        "flint",
         cwd=str(REPO_ROOT),
         env=env,
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL,
     )
-    # Wait until the HTTP API responds — this means bootstrap is done and web server is up.
-    # Use HTTP (not WS) so we don't consume the first screencast frame.
-    import urllib.request
+    # Wait for web server (poll public /api/auth/port; /api/status requires auth)
     print("Waiting for WebSocket to become available...")
     for attempt in range(80):
         await asyncio.sleep(0.25)
@@ -366,12 +506,12 @@ async def start_app() -> asyncio.subprocess.Process:
             resp = await loop.run_in_executor(
                 None,
                 lambda: urllib.request.urlopen(
-                    f"http://127.0.0.1:{PORT}/api/status", timeout=0.5
-                ).read()
+                    f"http://127.0.0.1:{PORT}/api/auth/port", timeout=0.5
+                ).read(),
             )
             if resp:
                 print(f"WebSocket ready after ~{attempt * 0.25:.1f}s")
-                await asyncio.sleep(0.1)
+                await _setup_auth()
                 return proc
         except Exception:
             pass
@@ -393,27 +533,34 @@ async def _navigate_and_capture(slug: str, keys: list[str]) -> bytes:
     This guarantees we see the state after each keypress. After all keys, poll
     for any additional frames during a settle window (needed for running tools).
     """
+    url_1x = _ws_url("/ws/screen", 1)
+
     # Settle time (seconds) per slug — screens that need data to accumulate before capture.
     SETTLE_TIMES: dict[str, float] = {
-        "02_wifi_scan":         6.0,
-        "03_ping_stats":        6.0,
-        "04_ping_chart":        6.0,
-        "06_deauth_running":    6.0,
+        "02_wifi_scan": 6.0,
+        "03_ping_stats": 6.0,
+        "04_ping_chart": 6.0,
+        "06_deauth_running": 6.0,
         "07_beacon_spam_running": 6.0,
         "08_handshake_capture": 6.0,
-        "09_probe_scan":        6.0,
-        "10_signal_monitor":    4.0,
-        "11_station_scan":      5.0,
-        "12_anomaly_detector":  6.0,
-        "13_cctv_scanner":      10.0,
-        "14_tetris":            2.0,
-        "15_nfc_scan":          5.0,
-        "16_lora_radio":        4.0,
-        "17_rf_scan":           6.0,
-        "18_gps_info":          3.0,
+        "09_probe_scan": 6.0,
+        "10_signal_monitor": 4.0,
+        "11_station_scan": 5.0,
+        "12_anomaly_detector": 6.0,
+        "13_cctv_scanner": 10.0,
+        "14_tetris": 2.0,
+        "15_nfc_scan": 5.0,
+        "16_lora_radio": 4.0,
+        "17_rf_scan": 6.0,
+        "18_gps_info": 3.0,
+        "19_ble_spam_running": 4.0,
+        "20_codegotchi": 1.0,
+        "21_snake": 2.0,
+        "24_mac_tracker": 4.0,
+        "25_pwnagotchi": 4.0,
     }
 
-    async with ws_connect(WS_URL_1X, ping_interval=None) as ws:
+    async with ws_connect(url_1x, ping_interval=None) as ws:
         # Consume the initial home carousel frame
         frame = await _recv(ws, timeout=5.0)
         if not frame:
@@ -455,13 +602,15 @@ async def _capture_shot(shot: Shot, keys: list[str]) -> None:
     _save_metadata(shot, OUT_DIR)
 
 
-
 async def _kill_port() -> None:
     """Kill any process on PORT and wait until the port is confirmed free."""
     for _ in range(3):
         lsof_proc = await asyncio.create_subprocess_exec(
-            "bash", "-c", f"lsof -ti:{PORT} | xargs kill -9 2>/dev/null; true",
-            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            "bash",
+            "-c",
+            f"lsof -ti:{PORT} | xargs kill -9 2>/dev/null; true",
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
         )
         await lsof_proc.wait()
         await asyncio.sleep(0.3)
@@ -469,8 +618,11 @@ async def _kill_port() -> None:
     # Wait until port is actually free (up to 3s)
     for _ in range(12):
         check = await asyncio.create_subprocess_exec(
-            "bash", "-c", f"lsof -ti:{PORT} 2>/dev/null | grep -q . && echo busy || echo free",
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            "bash",
+            "-c",
+            f"lsof -ti:{PORT} 2>/dev/null | grep -q . && echo busy || echo free",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
         )
         out, _ = await check.communicate()
         if out.strip() == b"free":
@@ -481,10 +633,12 @@ async def _kill_port() -> None:
 
 
 async def capture_all() -> None:
+    global _AUTH_TOKEN
     for shot, keys in SHOTS:
         print(f"\n→ {shot.slug}")
 
         # Fresh app instance per shot — always starts at home carousel index 0
+        _AUTH_TOKEN = None
         await _kill_port()
         proc = await start_app()
 
@@ -525,11 +679,39 @@ def _restore_prefs(original: dict) -> None:
         print(f"Warning: could not restore prefs: {e}")
 
 
+async def capture_list_menu() -> None:
+    """Capture the home list view (start app with list mode pref)."""
+    print(f"\n→ {SHOT_LIST_MENU.slug}")
+    original = _set_prefs("list")
+    try:
+        await _kill_port()
+        proc = await start_app()
+        try:
+            frame_1x = await _navigate_and_capture(SHOT_LIST_MENU.slug, [])
+            img_1x = _jpeg_to_png(frame_1x)
+            w, h = img_1x.size
+            img_2x = resize_nearest(img_1x, (w * 2, h * 2))
+            _save(img_1x, OUT_DIR / "1x" / f"{SHOT_LIST_MENU.slug}.png")
+            _save(img_2x, OUT_DIR / "2x" / f"{SHOT_LIST_MENU.slug}.png")
+            _save_metadata(SHOT_LIST_MENU, OUT_DIR)
+        finally:
+            proc.send_signal(signal.SIGTERM)
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=3)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await asyncio.sleep(0.5)
+            await _kill_port()
+    finally:
+        _restore_prefs(original)
+
+
 async def main() -> None:
     await _kill_port()  # ensure clean state before starting
     original_prefs = _set_prefs("carousel")
     try:
         await capture_all()
+        await capture_list_menu()
         print("\nDone.")
     finally:
         await _kill_port()

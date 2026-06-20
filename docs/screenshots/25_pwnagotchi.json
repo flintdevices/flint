@@ -1,0 +1,17 @@
+{
+  "slug": "25_pwnagotchi",
+  "title": "Pwnagotchi Detector",
+  "description": "Detect nearby Pwnagotchi units: name, face, handshakes pwnd, RSSI.",
+  "screen_type": "ToolScreen",
+  "category": "WiFi",
+  "tags": [
+    "pwnagotchi",
+    "detect",
+    "wifi",
+    "recon"
+  ],
+  "files": {
+    "1x": "1x/25_pwnagotchi.png",
+    "2x": "2x/25_pwnagotchi.png"
+  }
+}

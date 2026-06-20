@@ -1,0 +1,16 @@
+{
+  "slug": "23_file_manager",
+  "title": "File Manager",
+  "description": "On-device file browser: navigate, rename, delete, edit files.",
+  "screen_type": "FileBrowserScreen",
+  "category": "System",
+  "tags": [
+    "file-manager",
+    "files",
+    "browser"
+  ],
+  "files": {
+    "1x": "1x/23_file_manager.png",
+    "2x": "2x/23_file_manager.png"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "slug": "24_mac_tracker",
+  "title": "MAC Tracker",
+  "description": "MAC address tracking: seen devices, RSSI, frames, last seen timestamp.",
+  "screen_type": "ToolScreen",
+  "category": "WiFi",
+  "tags": [
+    "mac-tracker",
+    "recon",
+    "wifi",
+    "monitor"
+  ],
+  "files": {
+    "1x": "1x/24_mac_tracker.png",
+    "2x": "2x/24_mac_tracker.png"
+  }
+}

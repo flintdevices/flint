@@ -1,0 +1,17 @@
+{
+  "slug": "19_ble_spam_running",
+  "title": "BLE Spam — Running",
+  "description": "Bluetooth Low Energy spam attack active: mode, speed, packet counter.",
+  "screen_type": "ToolScreen",
+  "category": "Bluetooth",
+  "tags": [
+    "ble",
+    "spam",
+    "bluetooth",
+    "attack"
+  ],
+  "files": {
+    "1x": "1x/19_ble_spam_running.png",
+    "2x": "2x/19_ble_spam_running.png"
+  }
+}

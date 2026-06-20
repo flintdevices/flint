@@ -1,0 +1,16 @@
+{
+  "slug": "00_home_list",
+  "title": "Home — List View",
+  "description": "Main navigation list view showing all tool categories for quick access.",
+  "screen_type": "ListMenuScreen",
+  "category": "Navigation",
+  "tags": [
+    "home",
+    "list",
+    "navigation"
+  ],
+  "files": {
+    "1x": "1x/00_home_list.png",
+    "2x": "2x/00_home_list.png"
+  }
+}

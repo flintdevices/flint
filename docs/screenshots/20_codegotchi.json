@@ -1,0 +1,16 @@
+{
+  "slug": "20_codegotchi",
+  "title": "CodeGotchi",
+  "description": "Virtual pet companion: XP, tier, happiness, and tool usage stats.",
+  "screen_type": "ToolScreen",
+  "category": "Tools",
+  "tags": [
+    "codegotchi",
+    "pet",
+    "gamification"
+  ],
+  "files": {
+    "1x": "1x/20_codegotchi.png",
+    "2x": "2x/20_codegotchi.png"
+  }
+}
