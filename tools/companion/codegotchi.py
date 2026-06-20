@@ -112,9 +112,8 @@ class CodeGotchiTool:
         tier = rt.tier
         body_y = HEADER_H + (h - HEADER_H - HINT_H) // 2
 
-        render_draw = c._draw if hasattr(c, "_draw") else c
         _state = self._resolve_state(rt)
-        render_pet(render_draw, _PET_X, body_y, tier, self._frame, _state)  # type: ignore[arg-type]
+        render_pet(c, _PET_X, body_y, tier, self._frame, _state)  # type: ignore[arg-type]
         self._frame = (self._frame + 1) % 64
 
         if rt.approval_pending:
@@ -131,12 +130,12 @@ class CodeGotchiTool:
             self._render_install(c, img, font_sm, font_base, _t)
 
         hints = [("◄ ►", "Screen"), ("BACK", "Exit")]
-        if rt.connected:
-            hints.insert(0, ("F1", "Stop"))
-        else:
-            hints.insert(0, ("F1", "Start"))
         if self._screen == 0 and rt.error:
             hints.insert(0, ("OK", "Clear"))
+        elif rt.connected:
+            hints.insert(0, ("OK", "Stop"))
+        else:
+            hints.insert(0, ("OK", "Start"))
         render_key_hints(c, img, hints, text_color=_t.muted)
 
     def _render_status(self, c, stats, rt, cy, font_sm, font_base, _t) -> None:
@@ -243,15 +242,14 @@ class CodeGotchiTool:
             if self._approval_modal and self._approval_modal.active:
                 self._approval_modal.on_key(key)
             return None
-        if key == "KEY1":
-            if rt.connected:
+        if key in ("OK", "KEY1"):
+            if self._screen == 0 and rt.error:
+                with rt._lock:
+                    rt._error = None
+            elif rt.connected:
                 rt.stop()
             else:
                 rt.start(ctx)
-            return None
-        if self._screen == 0 and key in ("OK", "LONG_OK"):
-            with rt._lock:
-                rt._error = None
             return None
         if key in ("BACK", "LONG_BACK"):
             return "BACK"

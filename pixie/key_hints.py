@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from PIL import ImageDraw
 
 from pixie.font import load_font
-from pixie.primitives import _draw_shadow
+from pixie.primitives import draw_shadow
 from pixie.tokens import (
     BG_ELEVATED,
     STONE_700,
@@ -44,13 +44,13 @@ def render_key_hints(
     y1 = y0 + btn_h - 1
 
     font = load_font(TEXT_SIZE["xs"])
-    pil_draw = ImageDraw.Draw(img)
+    _measure = ImageDraw.Draw(img)
 
     btn_widths: list[int] = []
     for key_name, label in hints:
         try:
-            kw = int(pil_draw.textlength(key_name, font=font))
-            lw = int(pil_draw.textlength(label, font=font))
+            kw = int(_measure.textlength(key_name, font=font))
+            lw = int(_measure.textlength(label, font=font))
         except Exception:
             kw = len(key_name) * 5
             lw = len(label) * 5
@@ -65,19 +65,19 @@ def render_key_hints(
     for i, (key_name, label) in enumerate(hints[:n]):
         bx0, bx1 = x, x + btn_w - 1
 
-        pil_draw.rectangle([(bx0, y0), (bx1, y1)], fill=BG_ELEVATED)
-        pil_draw.rectangle([(bx0, y0), (bx1, y1)], outline=STONE_700, width=1)
-        _draw_shadow(img, (bx0, y0, bx1, y1), level=1)
+        draw.rectangle([(bx0, y0), (bx1, y1)], fill=BG_ELEVATED)
+        draw.rectangle([(bx0, y0), (bx1, y1)], outline=STONE_700, width=1)
+        draw_shadow(draw, (bx0, y0, bx1, y1), level=1)
 
         try:
-            kw = int(pil_draw.textlength(key_name, font=font))
+            kw = int(_measure.textlength(key_name, font=font))
         except Exception:
             kw = len(key_name) * 5
 
         draw.text((bx0 + _BTN_PAD_X, y0 + 2), key_name, fill=TEXT_MUTED, font=font)
 
         divider_x = bx0 + _BTN_PAD_X + kw + _DIVIDER_PAD
-        pil_draw.line([(divider_x, y0 + 1), (divider_x, y1 - 1)], fill=STONE_700, width=1)
+        draw.line([(divider_x, y0 + 1), (divider_x, y1 - 1)], fill=STONE_700, width=1)
 
         draw.text((divider_x + _DIVIDER_PAD, y0 + 2), label, fill=TEXT_PRIMARY, font=font)
 

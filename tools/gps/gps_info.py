@@ -77,14 +77,14 @@ class GpsInfoTool:
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error[:42]}", font=font_base, fill=ERROR)
-            render_key_hints(c, img, hints=[("TAB", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         if self._fix is None:
             # Acquiring state
             acq_y = content_top + (content_bottom - content_top) // 2 - 6
             c.text((_PAD_X, acq_y), "Acquiring...", font=font_base, fill=_t.muted)
-            render_key_hints(c, img, hints=[("TAB", "Re-poll"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Re-poll"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         fix = self._fix
@@ -109,7 +109,7 @@ class GpsInfoTool:
         render_key_hints(c, img, hints=[("TAB", "Re-poll"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
-        if key in ("KEY1", "TAB"):
+        if key in ("OK", "KEY1", "TAB"):
             self._error = None
             self._repoll.set()
             return None

@@ -19,6 +19,68 @@ def _default_draw_factory(img: Image.Image) -> "RenderTarget":
     return d  # type: ignore[return-value]  # PIL Draw satisfies the protocol structurally
 
 
+class LogicalImage:
+    """Thin proxy around a physical PIL Image that reports *logical* dimensions.
+
+    When render_scale > 1 (emulator HiDPI), the physical canvas is larger than
+    the logical coordinate space.  Screens must see logical dimensions so their
+    layout math (``img.width - 4``, ``img.height - HINT_H``, etc.) stays
+    correct.  ScaledDraw then maps those logical coordinates onto the physical
+    canvas.
+
+    Overlay compositing (``Image.new("RGBA", img.size, …)`` + ``img.paste()``)
+    is handled transparently: the overlay is created at logical size and scaled
+    up before being pasted onto the physical image.
+    """
+
+    def __init__(self, physical: Image.Image, scale: int) -> None:
+        self._physical = physical
+        self._scale = scale
+
+    # --- Logical dimension properties consumed by screen layout code ---
+
+    @property
+    def width(self) -> int:
+        return self._physical.width // self._scale
+
+    @property
+    def height(self) -> int:
+        return self._physical.height // self._scale
+
+    @property
+    def size(self) -> tuple[int, int]:
+        return (self.width, self.height)
+
+    @property
+    def mode(self) -> str:
+        return self._physical.mode
+
+    # --- Paste: scale the overlay to physical size before compositing ---
+
+    def paste(
+        self,
+        im: Image.Image,
+        box: tuple[int, int] | None = None,
+        mask: Image.Image | None = None,
+    ) -> None:
+        s = self._scale
+        if s > 1:
+            new_w = im.width * s
+            new_h = im.height * s
+            resample = Image.Resampling.LANCZOS
+            im = im.resize((new_w, new_h), resample)
+            if mask is not None:
+                mask = mask.resize((new_w, new_h), resample)
+            if box is not None:
+                box = (box[0] * s, box[1] * s)
+        self._physical.paste(im, box, mask)  # type: ignore[arg-type]
+
+    # --- Delegate everything else to the physical image ---
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._physical, name)
+
+
 class AppShell:
     def __init__(
         self,
@@ -27,12 +89,14 @@ class AppShell:
         status: "StatusProvider",
         caps: "Capabilities",
         draw_factory: Callable[[Image.Image], "RenderTarget"] | None = None,
+        render_scale: int = 1,
     ) -> None:
         self._stack = stack
         self._theme = theme
         self._status = status
         self._caps = caps
         self._draw_factory = draw_factory or _default_draw_factory
+        self._render_scale = render_scale
         self._status_bar = StatusBar()
 
     def is_text_editing(self) -> bool:
@@ -58,16 +122,30 @@ class AppShell:
 
     def render(self) -> Image.Image:
         theme = self._theme
-        w = self._caps.display_width
-        h = self._caps.display_height
-        img = Image.new("RGB", (w, h))
-        draw = self._draw_factory(img)
+        logical_w = self._caps.display_width
+        logical_h = self._caps.display_height
+        physical = Image.new(
+            "RGB",
+            (logical_w * self._render_scale, logical_h * self._render_scale),
+        )
 
-        draw.rectangle([0, 0, w, h], fill=theme.bg)
+        # Draw factory receives the physical canvas; ScaledDraw will map
+        # logical coordinates onto it.
+        draw = self._draw_factory(physical)
+
+        # Background fill — logical coordinates, scaled by draw to physical.
+        draw.rectangle([0, 0, logical_w, logical_h], fill=theme.bg)
+
+        # Screens receive a logical proxy so img.width/height return 320/170.
+        img: Image.Image | LogicalImage = (
+            LogicalImage(physical, self._render_scale)
+            if self._render_scale > 1
+            else physical
+        )
 
         screen = self._stack.top()
         if screen:
-            screen.render(draw, img, theme)
+            screen.render(draw, img, theme)  # type: ignore[arg-type]
 
         module_name = screen.module_name if screen else "FLINT"
         battery = self._status.battery
@@ -75,11 +153,11 @@ class AppShell:
         icons = self._status.status_icons
 
         self._status_bar.render(
-            draw, img, theme,
+            draw, img, theme,  # type: ignore[arg-type]
             time_str=time_str,
             battery=battery,
             module_name=module_name,
             status_icons=list(icons),
         )
 
-        return img
+        return physical

@@ -26,10 +26,16 @@ def shell(ctx, registry):
     return Shell(ctx, registry)
 
 
-def test_render_returns_320x170_image(shell):
+def _expected_render_size():
+    from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, EMULATOR_SCALE, FLINT_TARGET, TARGET_EMULATOR
+    scale = EMULATOR_SCALE if FLINT_TARGET == TARGET_EMULATOR else 1
+    return (DISPLAY_WIDTH * scale, DISPLAY_HEIGHT * scale)
+
+
+def test_render_returns_image(shell):
     img = shell.render()
     assert isinstance(img, Image.Image)
-    assert img.size == (320, 170)
+    assert img.size == _expected_render_size()
 
 
 def test_on_key_does_not_raise(shell):
@@ -48,7 +54,7 @@ def test_navigate_into_category_and_back(shell):
     shell.on_key("OK")   # enters category carousel
     shell.on_key("BACK") # pops back to home
     img = shell.render()
-    assert img.size == (320, 170)
+    assert img.size == _expected_render_size()
 
 
 def test_navigate_into_tool_and_back(shell):
@@ -58,7 +64,7 @@ def test_navigate_into_tool_and_back(shell):
     shell.on_key("BACK") # back one level
     shell.on_key("BACK") # back to home (no-op if already there)
     img = shell.render()
-    assert img.size == (320, 170)
+    assert img.size == _expected_render_size()
 
 
 def test_long_back_on_home_exits_shell(shell):

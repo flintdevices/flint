@@ -1,7 +1,7 @@
 from __future__ import annotations
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 import yaml
 
@@ -147,36 +147,59 @@ class ShellTool:
         elif self._active == "OUTPUT" and self._output_screens:
             self._output_screens[self._screen_idx].render(draw, img, theme)
 
-    def _start_run(self) -> None:
+    def _build_argv(self) -> list[str]:
+        """Return the argv to execute. Override instead of _start_run when only the argv differs."""
         assert self._param_screen is not None
+        return self._param_screen.build_argv()
+
+    def _build_output_screens(self) -> list:
+        """Return the list of output screens to display. Override for rich-output tools."""
+        return [OutputScreen(self.name, display_parser=self.display_parser)]
+
+    def _run_argv(
+        self,
+        argv: list[str],
+        screens: list | None = None,
+        on_line: Callable[[str], None] | None = None,
+    ) -> None:
+        """Start the worker thread for the given argv.
+
+        Args:
+            argv: Command + arguments to execute.
+            screens: Pre-built output screen list. When None, _build_output_screens() is called.
+            on_line: Custom line callback. When None, each line is pushed to every screen that
+                     exposes push_line(). Rich-output tools pass their own callback here to
+                     feed a parser and update widgets without duplicating thread boilerplate.
+        """
         assert self._ctx is not None
         ctx = self._ctx
-        argv = self._param_screen.build_argv()
-        self._output_screens = [OutputScreen(self.name, display_parser=self.display_parser)]
+        self._output_screens = screens if screens is not None else self._build_output_screens()
         self._screen_idx = 0
         self._active = "OUTPUT"
         self._killed = False
 
+        _screens = self._output_screens
+
+        def _default_on_line(line: str) -> None:
+            for screen in _screens:
+                if hasattr(screen, "push_line"):
+                    screen.push_line(line)
+
+        _on_line = on_line if on_line is not None else _default_on_line
+
         def _run() -> None:
-            screens = self._output_screens
-
-            def on_line(line: str) -> None:
-                for screen in screens:
-                    if hasattr(screen, "push_line"):
-                        screen.push_line(line)
-
             try:
                 # Prefer injected ProcessRunner; fall back to direct HAL call
                 runner = getattr(ctx, "process_runner", None)
                 if runner is not None:
-                    rc = runner.run(argv, on_line, lambda: self._killed)
+                    rc = runner.run(argv, _on_line, lambda: self._killed)
                 else:
-                    rc = ctx.hal.sys_spawn(argv, on_line, lambda: self._killed)  # type: ignore[union-attr]
-                for screen in screens:
+                    rc = ctx.hal.sys_spawn(argv, _on_line, lambda: self._killed)  # type: ignore[union-attr]
+                for screen in _screens:
                     if hasattr(screen, "finish"):
                         screen.finish(rc)
             except Exception as e:
-                for screen in screens:
+                for screen in _screens:
                     if hasattr(screen, "push_line"):
                         screen.push_line(f"error: {e}")
                     if hasattr(screen, "finish"):
@@ -184,6 +207,11 @@ class ShellTool:
 
         self._worker = threading.Thread(target=_run, daemon=True)
         self._worker.start()
+
+    def _start_run(self) -> None:
+        assert self._param_screen is not None
+        assert self._ctx is not None
+        self._run_argv(self._build_argv())
 
     def _kill_proc(self) -> None:
         self._killed = True

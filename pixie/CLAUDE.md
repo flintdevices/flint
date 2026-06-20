@@ -20,6 +20,19 @@ UP  DOWN  LEFT  RIGHT  OK  BACK  TAB  KEY1  KEY2  KEY3
 
 `KEY4` and `KEY5` exist in `pixie.keys` for hardware with extra buttons, but the UI baseline must work with `KEY1–KEY3` only. `TAB` advances focus when directional navigation is insufficient. Never assume a physical keyboard is present — check `caps.has_keyboard` when rendering text inputs.
 
+## Render-scale and LogicalImage (ADR-0013)
+
+`img` passed to `screen.render(draw, img, theme)` **always reports logical dimensions** (`caps.display_width × caps.display_height`, i.e. 320×170). When `render_scale > 1` (HiDPI emulator), `AppShell` wraps the physical PIL canvas in a `LogicalImage` proxy before passing it to screens.
+
+Rules for screen and widget authors:
+
+- Use `img.width` / `img.height` for layout geometry. These always equal `caps.display_width` / `caps.display_height`.
+- Do **not** call raw PIL operations that depend on physical pixel count: `img.tobytes()`, `img.getdata()`, `img.getpixel()`, `img.putpixel()`, `img.save()`, or direct array access.
+- Overlay compositing via `img.paste(overlay, (0, 0), overlay)` is safe — `LogicalImage.paste()` scales the RGBA overlay internally and only composites where alpha > 0, so existing pixels outside the overlay region are preserved.
+- **Never use `img.paste(rgb_image)` (no mask) when drawing a partial region.** A full-canvas RGB paste replaces the entire physical buffer, downsampling and re-upsampling all prior ScaledDraw content (fonts, lines) and blurring them.
+- All `draw.*` calls (`text`, `rectangle`, `line`, `ellipse`) receive logical coordinates. `ScaledDraw` multiplies them by `scale` before writing to the physical canvas.
+- Never assume `img` is a bare `PIL.Image`. It may be a `LogicalImage` proxy.
+
 ## Draw-free rule
 
 Tools and screens **must not call PIL draw methods directly**. All drawing goes through:

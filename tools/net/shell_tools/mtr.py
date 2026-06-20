@@ -1,5 +1,4 @@
 from __future__ import annotations
-import threading
 
 from flint.shell.shell_tool import ShellTool
 from pixie.screens.output_screen import OutputScreen
@@ -23,7 +22,7 @@ class MtrTool(ShellTool):
     icon = ""
     tool_yaml = "tools/net/shell_tools/mtr.yaml"
 
-    def _build_output_screens(self, stats: MtrStats) -> list:
+    def _make_screens(self, stats: MtrStats) -> list:
         rows: list[list[str]] = []
         table = ScrollableTable(
             columns=["HOP", "HOST", "LOSS", "AVG", "JITTER"],
@@ -52,42 +51,23 @@ class MtrTool(ShellTool):
     def _start_run(self) -> None:
         assert self._param_screen is not None
         assert self._ctx is not None
-        argv = self._param_screen.build_argv()
-        argv = [argv[0]] + ["--raw"] + argv[1:]
+        base_argv = self._param_screen.build_argv()
+        argv = [base_argv[0]] + ["--raw"] + base_argv[1:]
 
         target = argv[-1] if argv else "?"
         stats = MtrStats(target=target)
         parser = MtrParser(target=target)
         parser.stats = stats
 
-        self._output_screens = self._build_output_screens(stats)
-        self._screen_idx = 0
-        self._active = "OUTPUT"
-        self._killed = False
+        screens = self._make_screens(stats)
 
-        def _run() -> None:
-            screens = self._output_screens
+        def on_line(line: str) -> None:
+            parser.feed(line)
+            self._update_display()
+            if hasattr(self, "_mtr_text_screen"):
+                self._mtr_text_screen.push_line(line)
 
-            def on_line(line: str) -> None:
-                parser.feed(line)
-                self._update_display()
-                if hasattr(self, "_mtr_text_screen"):
-                    self._mtr_text_screen.push_line(line)
-
-            try:
-                rc = self._ctx.hal.sys_spawn(argv, on_line, lambda: self._killed)  # type: ignore[union-attr]
-                for screen in screens:
-                    if hasattr(screen, "finish"):
-                        screen.finish(rc)
-            except Exception as e:
-                for screen in screens:
-                    if hasattr(screen, "push_line"):
-                        screen.push_line(f"error: {e}")
-                    if hasattr(screen, "finish"):
-                        screen.finish(1)
-
-        self._worker = threading.Thread(target=_run, daemon=True)
-        self._worker.start()
+        self._run_argv(argv, screens=screens, on_line=on_line)
 
     def _update_display(self) -> None:
         if not hasattr(self, "_mtr_stats"):

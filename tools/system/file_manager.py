@@ -125,6 +125,9 @@ class FileManagerTool:
             if result == "BACK":
                 return "BACK"
             return None
+        if key == "TAB":
+            self._enter_action_menu()
+            return None
         result = self._browser.on_key(key)
         if result == "ACTION":
             self._enter_action_menu()
@@ -282,7 +285,7 @@ class FileManagerTool:
             else:
                 self._state = _State.BROWSE
             return None
-        if key == "KEY2":
+        if key in ("TAB", "KEY2"):
             self._save_editor()
             return None
         if key == "UP":
@@ -330,7 +333,7 @@ class FileManagerTool:
         visible = max(1, (h - top - _HINT_H - 2) // row_h)
 
         if self._editor_error:
-            draw_alert(img, (0, top, w, top + 16), self._editor_error, variant="error")
+            draw_alert(img, (0, top, w, top + 16), self._editor_error, draw=c, variant="error")
         elif not self._lines_ready:
             c.text((4, top + 4), "Loading…", fill=t.muted, font=font)
         else:
@@ -355,7 +358,7 @@ class FileManagerTool:
         if self._line_editor:
             render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("BACK", "Cancel")], text_color=t.muted)
         else:
-            render_key_hints(c, img, hints=[("▲▼", "Line"), ("OK", "Edit"), ("F2", "Save"), ("BACK", "Cancel")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("OK", "Edit"), ("TAB", "Save"), ("▲▼", "Line"), ("BACK", "Cancel")], text_color=t.muted)
 
     def _enter_details(self, path: Path) -> None:
         self._details_path = path
@@ -426,7 +429,7 @@ class FileManagerTool:
             self._move_target = None
             self._state = _State.BROWSE
             return None
-        if key in ("KEY2", "ACTION"):
+        if key in ("TAB", "KEY2", "ACTION"):
             dest_dir = self._move_browser._cwd
             assert self._move_target is not None
             new_path = dest_dir / self._move_target.name
@@ -572,7 +575,7 @@ class FileManagerTool:
         t = theme or Theme()
         if self._state == _State.BROWSE:
             assert self._browser is not None
-            self._browser.render(c, img, t, hints=[("▲▼", "Scroll"), ("OK", "Open"), ("F2", "Actions"), ("BACK", "Back")])
+            self._browser.render(c, img, t, hints=[("OK", "Open"), ("TAB", "Actions"), ("▲▼", "Scroll"), ("BACK", "Back")])
         elif self._state == _State.ACTION_MENU:
             assert self._browser is not None
             self._browser.render(c, img, t)
@@ -587,7 +590,7 @@ class FileManagerTool:
             self._render_new_folder(c, img, t)
         elif self._state == _State.MOVE:
             assert self._move_browser is not None
-            self._move_browser.render(c, img, t, hints=[("▲▼", "Scroll"), ("OK", "Enter"), ("F2", "Move here"), ("BACK", "Cancel")])
+            self._move_browser.render(c, img, t, hints=[("OK", "Enter"), ("TAB", "Move here"), ("▲▼", "Scroll"), ("BACK", "Cancel")])
         elif self._state == _State.DETAILS:
             self._render_details(c, img, t)
         elif self._state == _State.EDITOR:
@@ -596,4 +599,4 @@ class FileManagerTool:
         if self._modal and self._modal.active:
             self._modal.render(c, img)
         elif self._error:
-            draw_alert(img, (0, 0, img.width, 16), self._error, variant="error")
+            draw_alert(img, (0, 0, img.width, 16), self._error, draw=c, variant="error")

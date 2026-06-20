@@ -172,7 +172,7 @@ class FindMyBeaconTool(FormScreenBase):
         pass  # beacon outlives the tool screen by design
 
     def on_key(self, ctx: Any, key: str) -> str | tuple | None:  # type: ignore[override]
-        if key in ("TAB", "KEY1"):
+        if key in ("OK", "TAB", "KEY1"):
             self._toggle_beacon()
             return None
         if key in ("LEFT", "RIGHT") and self.at_row("mac"):
@@ -199,7 +199,7 @@ class FindMyBeaconTool(FormScreenBase):
     # --- key hints -----------------------------------------------------------
 
     def _key_hints(self) -> list[tuple[str, str]]:
-        return [("TAB", "Toggle"), ("◄ ►", "Change"), ("▲▼", "Move"), ("BACK", "Exit")]
+        return [("OK", "Toggle"), ("◄ ►", "Change"), ("▲▼", "Move"), ("BACK", "Exit")]
 
     # --- internals -----------------------------------------------------------
 

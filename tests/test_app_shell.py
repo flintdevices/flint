@@ -40,13 +40,15 @@ def theme():
     return Theme()
 
 
-def test_render_returns_320x170_image(ctx, theme):
+def test_render_returns_image(ctx, theme):
+    from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, EMULATOR_SCALE, FLINT_TARGET, TARGET_EMULATOR
     stack = NavStack()
     stack.push(FakeScreen())
     shell = AppShell(stack, theme, ctx)
     img = shell.render()
     assert isinstance(img, Image.Image)
-    assert img.size == (320, 170)
+    scale = EMULATOR_SCALE if FLINT_TARGET == TARGET_EMULATOR else 1
+    assert img.size == (DISPLAY_WIDTH * scale, DISPLAY_HEIGHT * scale)
 
 
 def test_back_at_depth_1_does_not_pop(ctx, theme):

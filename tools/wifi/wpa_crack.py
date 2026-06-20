@@ -363,7 +363,7 @@ class WpaCrack:
             self._start_crack()
 
     def _on_key_cracking(self, ctx: Any, key: str) -> None:
-        if key in ("KEY1", "TAB", "BACK"):
+        if key in ("OK", "KEY1", "TAB", "BACK"):
             self._running = False  # stop_flag triggers sys_spawn to kill the proc
             with self._lock:
                 self._status = "Stopped"
@@ -543,7 +543,7 @@ class WpaCrack:
             c.text((_PAD_X, y), f"Speed: {speed[:20]}", fill=TEXT_MUTED, font=font)
             y += 12
 
-        render_key_hints(c, img, [("TAB", "Stop"), ("BACK", "Stop")])
+        render_key_hints(c, img, [("OK", "Stop"), ("BACK", "Stop")])
 
     def _render_results(self, c: ScaledDraw, img) -> None:
         self._render_header(c, img, "WPA CRACK")

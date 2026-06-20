@@ -109,7 +109,7 @@ class HwSettingsBase(FormScreenBase):
         label = source_key.upper()
         badge_w = len(label) * 6 + 8
         w = img.width
-        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), label, variant=variant)
+        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), label, draw=draw, variant=variant)
 
     def _onboard_pins(self) -> Any:
         if self._profile is None:

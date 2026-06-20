@@ -1,5 +1,4 @@
 from __future__ import annotations
-import threading
 from typing import TYPE_CHECKING
 
 from flint.shell.shell_tool import ShellTool
@@ -28,7 +27,7 @@ class PingTool(ShellTool):
     icon = chr(0xF4D7)  # fa-route
     tool_yaml = "tools/net/shell_tools/ping.yaml"
 
-    def _build_output_screens(self, stats: PingStats) -> list:
+    def _make_screens(self, stats: PingStats) -> list:
         cards = [
             StatCard(label="AVG",    value=None, color=TEXT_PRIMARY),
             StatCard(label="JITTER", value=None, color=WARNING),
@@ -69,34 +68,15 @@ class PingTool(ShellTool):
         parser = PingParser(host=host)
         parser.stats = stats
 
-        self._output_screens = self._build_output_screens(stats)
-        self._screen_idx = 0
-        self._active = "OUTPUT"
-        self._killed = False
+        screens = self._make_screens(stats)
 
-        def _run() -> None:
-            screens = self._output_screens
+        def on_line(line: str) -> None:
+            parser.feed(line)
+            self._update_cards()
+            if hasattr(self, "_ping_text_screen"):
+                self._ping_text_screen.push_line(line)
 
-            def on_line(line: str) -> None:
-                parser.feed(line)
-                self._update_cards()
-                if hasattr(self, "_ping_text_screen"):
-                    self._ping_text_screen.push_line(line)
-
-            try:
-                rc = self._ctx.hal.sys_spawn(argv, on_line, lambda: self._killed)  # type: ignore[union-attr]
-                for screen in screens:
-                    if hasattr(screen, "finish"):
-                        screen.finish(rc)
-            except Exception as e:
-                for screen in screens:
-                    if hasattr(screen, "push_line"):
-                        screen.push_line(f"error: {e}")
-                    if hasattr(screen, "finish"):
-                        screen.finish(1)
-
-        self._worker = threading.Thread(target=_run, daemon=True)
-        self._worker.start()
+        self._run_argv(argv, screens=screens, on_line=on_line)
 
     def _update_cards(self) -> None:
         if not hasattr(self, "_ping_cards") or not hasattr(self, "_ping_stats"):

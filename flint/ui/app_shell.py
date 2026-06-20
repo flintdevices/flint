@@ -12,11 +12,16 @@ from PIL import Image
 
 import flint.display.theme  # noqa: F401 — triggers pixie.font.configure() with project TTF paths
 from pixie.app_shell import AppShell as _PixieAppShell
+from flint.config import FLINT_TARGET, TARGET_EMULATOR, EMULATOR_SCALE
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
     from flint.ui.nav_stack import NavStack
     from flint.ui.theme import Theme
+
+
+def _render_scale() -> int:
+    return EMULATOR_SCALE if FLINT_TARGET == TARGET_EMULATOR else 1
 
 
 class _FlintStatusProvider:
@@ -76,9 +81,11 @@ class _FlintCapabilities:
         return self._ctx.capabilities.soft_key_count
 
 
-def _scaled_draw_factory(img: Image.Image):
-    from flint.display.config import ScaledDraw
-    return ScaledDraw(img)
+def _scaled_draw_factory(scale: int):
+    def _factory(img: Image.Image):
+        from flint.display.config import ScaledDraw
+        return ScaledDraw(img, scale=scale)
+    return _factory
 
 
 class AppShell(_PixieAppShell):
@@ -91,10 +98,12 @@ class AppShell(_PixieAppShell):
         ctx: "FlintContext",
     ) -> None:
         ctx.theme = theme
+        scale = _render_scale()
         super().__init__(
             stack=stack,
             theme=theme,
             status=_FlintStatusProvider(ctx),
             caps=_FlintCapabilities(ctx),
-            draw_factory=_scaled_draw_factory,
+            draw_factory=_scaled_draw_factory(scale),
+            render_scale=scale,
         )

@@ -98,7 +98,7 @@ class LoraRadioTool:
                 font=font_base, fill=SUCCESS,
             )
         else:
-            c.text((_PAD_X, status_y), "Ready. TAB=RX  OK=TX", font=font_base, fill=TEXT_MUTED)
+            c.text((_PAD_X, status_y), "Ready. OK=TX  TAB=RX", font=font_base, fill=TEXT_MUTED)
 
         # Message history table
         table_top = status_y + _ROW_H + 2
@@ -126,8 +126,8 @@ class LoraRadioTool:
             render_key_hints(c, img, hints=[("BACK", "Stop")])
         else:
             render_key_hints(c, img, hints=[
-                ("TAB", "Receive"),
                 ("OK",  "Send"),
+                ("TAB", "Receive"),
                 ("BACK", "Exit"),
             ])
 

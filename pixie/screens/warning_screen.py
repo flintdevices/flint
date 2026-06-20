@@ -41,6 +41,7 @@ class WarningScreen:
             img,
             (0, content_y, img.width, content_y + content_h),
             self._message,
+            draw=draw,
             variant="warning",
         )
 

@@ -1,5 +1,4 @@
 from __future__ import annotations
-import threading
 
 from flint.shell.shell_tool import ShellTool
 from pixie.screens.output_screen import OutputScreen
@@ -22,7 +21,7 @@ class AirodumpNgTool(ShellTool):
     icon = ""
     tool_yaml = "tools/wifi/shell_tools/airodump_ng.yaml"
 
-    def _build_output_screens(self, stats: AirodumpStats) -> list:
+    def _make_screens(self, stats: AirodumpStats) -> list:
         ap_rows: list[list[str]] = []
         ap_table = ScrollableTable(
             columns=["CH", "ESSID", "PWR", "ENC", "DATA"],
@@ -60,34 +59,15 @@ class AirodumpNgTool(ShellTool):
         parser = AirodumpParser()
         parser.stats = stats
 
-        self._output_screens = self._build_output_screens(stats)
-        self._screen_idx = 0
-        self._active = "OUTPUT"
-        self._killed = False
+        screens = self._make_screens(stats)
 
-        def _run() -> None:
-            screens = self._output_screens
+        def on_line(line: str) -> None:
+            parser.feed(line)
+            self._update_display()
+            if hasattr(self, "_airo_text_screen"):
+                self._airo_text_screen.push_line(line)
 
-            def on_line(line: str) -> None:
-                parser.feed(line)
-                self._update_display()
-                if hasattr(self, "_airo_text_screen"):
-                    self._airo_text_screen.push_line(line)
-
-            try:
-                rc = self._ctx.hal.sys_spawn(argv, on_line, lambda: self._killed)  # type: ignore[union-attr]
-                for screen in screens:
-                    if hasattr(screen, "finish"):
-                        screen.finish(rc)
-            except Exception as e:
-                for screen in screens:
-                    if hasattr(screen, "push_line"):
-                        screen.push_line(f"error: {e}")
-                    if hasattr(screen, "finish"):
-                        screen.finish(1)
-
-        self._worker = threading.Thread(target=_run, daemon=True)
-        self._worker.start()
+        self._run_argv(argv, screens=screens, on_line=on_line)
 
     def _update_display(self) -> None:
         if not hasattr(self, "_airo_stats"):

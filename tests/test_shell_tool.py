@@ -151,3 +151,151 @@ def test_shell_tool_propagates_push_tuple_from_param_screen(ctx):
     assert isinstance(result, tuple)
     assert result[0] == "PUSH"
     assert result[1] is fake_screen
+
+
+# ---------------------------------------------------------------------------
+# _build_argv hook
+# ---------------------------------------------------------------------------
+
+@flint_tool
+class CustomArgvTool(ShellTool):
+    id = "custom_argv_test"
+    tool_yaml = str(ECHO_YAML)
+
+    def _build_argv(self) -> list[str]:
+        return ["echo", "custom_arg"]
+
+
+def test_build_argv_override_is_used_instead_of_param_screen(ctx):
+    """When a subclass overrides _build_argv, that argv must reach the runner."""
+    captured: list[list[str]] = []
+
+    class FakeRunner:
+        def run(self, argv, on_line, stop_flag):
+            captured.append(argv)
+            return 0
+
+    ctx2 = FlintContext(hal=get_hal())
+    ctx2.process_runner = FakeRunner()  # type: ignore[attr-defined]
+
+    tool = CustomArgvTool()
+    tool.init(ctx2)
+    tool.on_key(ctx2, "DOWN")
+    tool.on_key(ctx2, "OK")
+    time.sleep(0.3)
+    assert len(captured) == 1
+    assert captured[0] == ["echo", "custom_arg"]
+    tool.deinit(ctx2)
+
+
+def test_build_argv_default_falls_back_to_param_screen(ctx):
+    """Default _build_argv (not overridden) must use ParamScreen.build_argv()."""
+    captured: list[list[str]] = []
+
+    class FakeRunner:
+        def run(self, argv, on_line, stop_flag):
+            captured.append(argv)
+            return 0
+
+    ctx2 = FlintContext(hal=get_hal())
+    ctx2.process_runner = FakeRunner()  # type: ignore[attr-defined]
+
+    tool = EchoTool()
+    tool.init(ctx2)
+    tool.on_key(ctx2, "DOWN")
+    tool.on_key(ctx2, "OK")
+    time.sleep(0.3)
+    assert len(captured) == 1
+    assert captured[0][0] == "echo"
+    tool.deinit(ctx2)
+
+
+# ---------------------------------------------------------------------------
+# process_runner injection through _build_argv
+# ---------------------------------------------------------------------------
+
+def test_process_runner_used_when_build_argv_overridden(ctx):
+    """process_runner must be honoured even when _build_argv is overridden."""
+    runner_called = threading.Event()
+
+    class FakeRunner:
+        def run(self, argv, on_line, stop_flag):
+            runner_called.set()
+            return 0
+
+    ctx2 = FlintContext(hal=get_hal())
+    ctx2.process_runner = FakeRunner()  # type: ignore[attr-defined]
+
+    tool = CustomArgvTool()
+    tool.init(ctx2)
+    tool.on_key(ctx2, "DOWN")
+    tool.on_key(ctx2, "OK")
+    assert runner_called.wait(timeout=2.0), "process_runner.run was never called"
+    tool.deinit(ctx2)
+
+
+# ---------------------------------------------------------------------------
+# _build_output_screens hook
+# ---------------------------------------------------------------------------
+
+class _FakeScreen:
+    def __init__(self):
+        self.lines: list[str] = []
+        self.finished: list[int] = []
+
+    def push_line(self, line: str) -> None:
+        self.lines.append(line)
+
+    def finish(self, rc: int) -> None:
+        self.finished.append(rc)
+
+    def on_key(self, key: str) -> str | None:
+        if key == "BACK":
+            return "BACK"
+        return None
+
+    def render(self, draw, img, theme=None) -> None:
+        pass
+
+
+@flint_tool
+class RichArgvTool(ShellTool):
+    id = "rich_argv_test"
+    tool_yaml = str(ECHO_YAML)
+    _fake_screen: "_FakeScreen | None" = None
+
+    def _build_argv(self) -> list[str]:
+        return ["echo", "rich_output"]
+
+    def _build_output_screens(self) -> list:
+        self.__class__._fake_screen = _FakeScreen()
+        return [self.__class__._fake_screen]
+
+
+def test_build_output_screens_hook_replaces_default_output_screen(ctx):
+    """When _build_output_screens is overridden it must be used instead of the default OutputScreen."""
+    ctx2 = FlintContext(hal=get_hal())
+
+    tool = RichArgvTool()
+    tool.init(ctx2)
+    tool.on_key(ctx2, "DOWN")
+    tool.on_key(ctx2, "OK")
+    time.sleep(0.3)
+    assert len(tool._output_screens) == 1
+    assert isinstance(tool._output_screens[0], _FakeScreen)
+    tool.deinit(ctx2)
+
+
+def test_build_output_screens_receives_output_lines(ctx):
+    """Lines produced by the subprocess must reach the screens from _build_output_screens."""
+    ctx2 = FlintContext(hal=get_hal())
+
+    tool = RichArgvTool()
+    tool.init(ctx2)
+    tool.on_key(ctx2, "DOWN")
+    tool.on_key(ctx2, "OK")
+    time.sleep(0.3)
+    screen = tool._output_screens[0]
+    assert isinstance(screen, _FakeScreen)
+    assert len(screen.lines) > 0
+    tool.deinit(ctx2)

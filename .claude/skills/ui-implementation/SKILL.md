@@ -238,11 +238,12 @@ Every screen that accepts input **must** render a footer hint bar using `render_
 1. **Always call `render_key_hints()`** — never draw a custom footer bar by hand.
 2. **Reserve space**: subtract `HINT_H` (13 px) from the content area bottom before drawing content.
 3. **Hint count**: 2–4 pairs maximum. The bar overflows at 320 px; `render_key_hints` silently drops extras — plan for the limit.
-4. **Key names**: hint labels must be hardware-agnostic and intuitive. Use `TAB` for the primary alternate action, `F2` for secondary action, `OK`, `BACK`, `◄ ►` (horizontal nav), `▲▼` (vertical nav). **Never** use `KEY1`…`KEY5` as display labels — those are backend-only identifiers. **Never** use Unicode arrows `↑ ↓ ← →`. **Never** use plain English words like `"left"`, `"right"`, `"up"`, `"down"`. The backend `on_key` handler should accept both `KEY1` and `TAB` (or `KEY2` and `F2`) to stay backwards-compatible with hardware.
-5. **Descriptions**: verb, title-case, ≤ 10 chars each. Examples: `Run`, `Exit`, `Select`, `Scroll`, `Cancel`, `Save`, `Next`, `Prev`.
-6. **Ordering**: most important action first (usually `OK`), destructive/exit last (`BACK`).
-7. **`has_keyboard`**: pass `ctx.capabilities.has_keyboard` when the screen adapts to keyboard presence. Omit (defaults to `False`) when the screen is navigation-only.
-8. **Keyboard-optional**: every screen must be fully usable with web buttons only (no physical keyboard). The primary action must be reachable via `OK`; navigation via `UP`/`DOWN`/`LEFT`/`RIGHT`; exit via `BACK`. `TAB` and `KEY1`–`KEY5` are enhancements, not the only path.
+4. **Key priority order (ADR-0012 — mandatory, non-negotiable):** Assign actions in this strict order: `OK → BACK → TAB → F1 → F2 → F3 → F4`. No action may claim a lower-priority key while a higher-priority key is unassigned. `OK` carries the primary action. `BACK` is exit/cancel (and may double as a stop trigger only when `OK` already handles stop). `TAB` is the first secondary action. `F1`–`F4` are tertiary and beyond.
+5. **Key names in hints**: use the human-readable token — `OK`, `BACK`, `TAB`, `F1`, `F2`, `F3`, `F4`, `◄ ►`, `▲▼`. **Never** use `KEY1`…`KEY5` as display labels (backend-only identifiers). **Never** use Unicode arrows `↑ ↓ ← →`. **Never** use plain English words. The `on_key` handler must accept both `KEYx` and `Fx` tokens for the same slot (e.g. `key in ("KEY2", "F2")`).
+6. **Descriptions**: verb, title-case, ≤ 10 chars each. Examples: `Run`, `Exit`, `Select`, `Scroll`, `Cancel`, `Save`, `Next`, `Prev`.
+7. **Ordering in hint bar**: priority order left-to-right — most important (usually `OK`) first, exit (`BACK`) last.
+8. **`has_keyboard`**: pass `ctx.capabilities.has_keyboard` when the screen adapts to keyboard presence. Omit (defaults to `False`) when the screen is navigation-only.
+9. **Keyboard-optional**: every screen must be fully usable with web buttons only (no physical keyboard). Primary action via `OK`; navigation via `UP`/`DOWN`/`LEFT`/`RIGHT`; exit via `BACK`. `TAB` and `F1`–`F4` are enhancements, never the only path.
 
 ### What not to put in the footer
 
@@ -370,11 +371,13 @@ Run the ui-review checklist mentally before `make lint && make test`:
 - [ ] No decoration (no gradients, no heavy shadows, radius ≤ 2px)
 - [ ] Labels are short, uppercase or title-case
 - [ ] No direct `draw.text()` / `draw.rectangle()` / `draw.line()` / `draw.ellipse()` in tool code — use existing widgets or `Canvas`
+- [ ] Key priority order followed (ADR-0012): `OK → BACK → TAB → F1 → F2 → F3 → F4` — no skipping, no lower-priority key bound while higher is idle
 - [ ] Primary action reachable via OK (keyboard-optional); BACK exits in all states
+- [ ] `on_key` accepts both `KEYx` and `Fx` tokens for the same slot (e.g. `key in ("KEY2", "F2")`)
 - [ ] Footer uses `render_key_hints()` — not a hand-drawn bar
 - [ ] `render_key_hints()` called with `text_color=_t.muted`
 - [ ] Footer `HINT_H` space is subtracted from content bottom
-- [ ] Key labels are hardware-agnostic: `TAB`, `F2`, `OK`, `BACK`, `▲▼`, `◄ ►` — never `KEY1`…`KEY5`, never `↑↓←→`, never plain words
+- [ ] Key labels are hardware-agnostic: `OK`, `BACK`, `TAB`, `F1`, `F2`, `▲▼`, `◄ ►` — never `KEY1`…`KEY5`, never `↑↓←→`, never plain words
 - [ ] Hint descriptions are verb, title-case, ≤ 10 chars
 
 ---

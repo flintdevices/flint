@@ -2,7 +2,7 @@ import signal
 import threading
 import time
 
-from flint.config import FLINT_TARGET, TARGET_CARDPUTER, TARGET_EMULATOR, TARGET_FLIPPERONE, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT
+from flint.config import FLINT_TARGET, TARGET_CARDPUTER, TARGET_EMULATOR, TARGET_FLIPPERONE, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT, EMULATOR_SCALE
 from flint.core.context import FlintContext
 from flint.core.dependency import collect_deps
 from flint.core.registry import Registry
@@ -56,8 +56,14 @@ def _run_bootstrap(display, inputs, registry) -> bool:
     missing_req, missing_opt = collect_deps(registry)
     screen = BootstrapScreen(missing_required=missing_req, missing_optional=missing_opt)
 
+    scale = EMULATOR_SCALE if FLINT_TARGET == TARGET_EMULATOR else 1
+    render_w = DISPLAY_WIDTH * scale
+    render_h = DISPLAY_HEIGHT * scale
+
     TARGET_FPS = 30
     frame_time = 1.0 / TARGET_FPS
+    _warn_elapsed = 0.0
+    _WARN_TIMEOUT = 5.0
 
     while not screen.done and not screen.aborted:
         t0 = time.monotonic()
@@ -65,13 +71,21 @@ def _run_bootstrap(display, inputs, registry) -> bool:
             key = inp.get_key()
             if key:
                 screen.on_key(key)
-        # In headless mode, auto-advance past dependency warnings so the web
-        # server can start without waiting for a human to press OK.
-        if HEADLESS and screen._elapsed >= BOOTSTRAP_DURATION:
-            screen.on_key("OK")
-        img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
-        draw = ScaledDraw(img)
-        screen.render(draw, img)
+        # Auto-advance past the splash (headless) or dep-warning screens so
+        # services can start without waiting for a human to press OK.
+        if screen._elapsed >= BOOTSTRAP_DURATION:
+            if HEADLESS:
+                screen.on_key("OK")
+            else:
+                _warn_elapsed += frame_time
+                if _warn_elapsed >= _WARN_TIMEOUT:
+                    screen.on_key("OK")
+                    _warn_elapsed = 0.0
+        img = Image.new("RGB", (render_w, render_h))
+        draw = ScaledDraw(img, scale=scale)
+        from pixie.app_shell import LogicalImage
+        render_img = LogicalImage(img, scale) if scale > 1 else img
+        screen.render(draw, render_img)  # type: ignore[arg-type]
         display.show(img)
         screen.tick(frame_time)
         elapsed = time.monotonic() - t0

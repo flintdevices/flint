@@ -73,19 +73,19 @@ class NfcScanTool:
             )
             rect = (0, content_top, w, content_bottom)
             table.render(c, img, rect)
-            render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")])
             return
 
         if self._state == _RESULTS and not self._tags:
             c.text((_PAD_X, cy), "No Tags Found", font=font_base, fill=TEXT_MUTED)
-            render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")])
             return
 
         # IDLE
         render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
 
     def on_key(self, ctx, key: str) -> str | None:
-        if key in ("KEY1", "TAB") and self._state != _SCANNING:
+        if key in ("OK", "KEY1", "TAB") and self._state != _SCANNING:
             self._tags = []
             self._error = None
             self._stop.clear()

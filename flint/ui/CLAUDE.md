@@ -19,6 +19,18 @@ See [pixie/CLAUDE.md](../../pixie/CLAUDE.md) for the full kit reference: widget 
 | `key_hints.py` | Re-export of `pixie.render_key_hints` and `HINT_H` |
 | `status_bar.py` | Re-export of `pixie.StatusBar` |
 
+## Render scale and LogicalImage (ADR-0013)
+
+When `render_scale > 1` (HiDPI emulator), `AppShell` wraps the physical PIL canvas in a `LogicalImage` proxy and passes it as `img` to `screen.render()`. The proxy reports logical dimensions (`320×170`) regardless of the actual physical canvas size.
+
+- `img.width` / `img.height` always equal `caps.display_width` / `caps.display_height`.
+- All `draw.*` calls receive logical coordinates; `ScaledDraw` scales them to physical pixels.
+- Raw PIL ops on `img` (`tobytes`, `getpixel`, `putpixel`, direct array access) are banned — the object may not be a bare `PIL.Image`.
+- The supported overlay pattern (`Image.new("RGBA", img.size, …)` + `img.paste(overlay, mask=overlay)`) works correctly through `LogicalImage`.
+- Hardware target (`scale=1`) is unaffected — `img` remains a bare `PIL.Image`.
+
+See `pixie/CLAUDE.md` for the full rule set applied to screen and widget authors.
+
 ## How Flint wires providers into pixie
 
 ```python

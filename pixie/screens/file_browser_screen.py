@@ -146,7 +146,7 @@ class FileBrowserScreen:
         self._clamp_scroll(visible)
 
         if self._error:
-            draw_alert(img, (0, top, w, top + 16), self._error, variant="error")
+            draw_alert(img, (0, top, w, top + 16), self._error, draw=draw, variant="error")
         elif not self._entries:
             self._render_empty(draw, font, top, bottom, w, _t)
         else:

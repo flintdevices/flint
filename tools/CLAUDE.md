@@ -57,6 +57,24 @@ python tools/scripts/gen_yaml.py <binary>
 ```
 Then manually review the generated YAML (especially `args_order` and types).
 
+**Never copy-paste `_start_run`.** Override `_build_argv` to customise the command line. Copy-pasting `_start_run` silently bypasses `process_runner` injection and breaks integration tests. `OutputScreen` and `RichOutputScreen` own their own footers — do not add a second `render_key_hints` call in tool `render()`. (ADR-0011)
+
+## Key assignment order (ADR-0012)
+
+Assign actions to keys in strict priority order — no skipping:
+
+| Priority | Key | Typical use |
+|----------|-----|-------------|
+| 1 | `OK` | Primary action (start, confirm, run) |
+| 2 | `BACK` | Exit / cancel (always reserved) |
+| 3 | `TAB` | Secondary action (toggle, alternate view) |
+| 4 | `F1` / `KEY1` | Additional action |
+| 5 | `F2` / `KEY2` | Additional action |
+| 6 | `F3` / `KEY3` | Additional action |
+| 7 | `F4` / `KEY4` | Additional action |
+
+`OK` must always be the entry point to the primary action. A tool may not use `TAB` for an action while `OK` is idle.
+
 ## UI rules (enforced at PR review)
 
 See [flint/ui/CLAUDE.md](../flint/ui/CLAUDE.md) for the full widget and screen reference.

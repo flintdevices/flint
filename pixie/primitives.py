@@ -1,9 +1,12 @@
 """UI drawing primitives — semantic components built on design tokens."""
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from PIL import Image, ImageDraw, ImageFont
+
+if TYPE_CHECKING:
+    from pixie.render_target import RenderTarget
 
 from pixie.font import load_font as _load_font_fn
 from pixie.tokens import (
@@ -32,6 +35,8 @@ HEADER_H: int = 18
 
 def _blend_rgba_over_rgb(base: Image.Image, overlay: Image.Image) -> Image.Image:
     rgb_base = base.convert("RGBA")
+    if rgb_base.size != overlay.size:
+        rgb_base = rgb_base.resize(overlay.size, Image.Resampling.LANCZOS)
     result = Image.alpha_composite(rgb_base, overlay)
     return result.convert("RGB")
 
@@ -72,6 +77,28 @@ def _draw_shadow(
         draw.line([(x1 + 1, y0), (x1 + 1, y1)], fill=STONE_800, width=1)
         draw.line([(x0, y1 + 1), (x1, y1 + 1)], fill=STONE_800, width=1)
         draw.point((x1 + 1, y1 + 1), fill=STONE_900)
+
+
+def draw_shadow(
+    draw: "RenderTarget",
+    xy: tuple[int, int, int, int],
+    *,
+    level: int,
+) -> None:
+    """Scale-aware shadow via RenderTarget. Use instead of _draw_shadow in screens/widgets."""
+    if level not in (1, 2):
+        raise ValueError(f"draw_shadow level must be 1 or 2, got {level}")
+    x0, y0, x1, y1 = xy
+    if level == 1:
+        draw.line([(x1 + 1, y0), (x1 + 1, y1)], fill=STONE_900, width=1)
+        draw.line([(x0, y1 + 1), (x1, y1 + 1)], fill=STONE_900, width=1)
+        draw.rectangle([(x1 + 1, y1 + 1), (x1 + 1, y1 + 1)], fill=STONE_900)
+    elif level == 2:
+        draw.line([(x0, y0), (x1, y0)], fill=STONE_600, width=1)
+        draw.line([(x0, y0), (x0, y1)], fill=STONE_600, width=1)
+        draw.line([(x1 + 1, y0), (x1 + 1, y1)], fill=STONE_800, width=1)
+        draw.line([(x0, y1 + 1), (x1, y1 + 1)], fill=STONE_800, width=1)
+        draw.rectangle([(x1 + 1, y1 + 1), (x1 + 1, y1 + 1)], fill=STONE_900)
 
 
 def draw_button(
@@ -146,6 +173,7 @@ def draw_badge(
     xy: tuple[int, int, int, int],
     label: str,
     *,
+    draw: "RenderTarget | None" = None,
     variant: str = "cyan",
     font: ImageFont.ImageFont | ImageFont.FreeTypeFont | None = None,
 ) -> None:
@@ -166,31 +194,41 @@ def draw_badge(
 
     x0, y0, x1, y1 = xy
 
-    if len(bg_color) == 4 and img.mode != "RGBA":
-        overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        d = ImageDraw.Draw(overlay)
-        d.rectangle([x0, y0, x1, y1], fill=bg_color)  # type: ignore[arg-type]
-        blended = _blend_rgba_over_rgb(img, overlay)
-        img.paste(blended)
-        draw = ImageDraw.Draw(img)
+    if draw is not None:
+        # Scale-aware path: semi-transparent fill (alpha≈8%) is imperceptible — skip the
+        # full-canvas blend that would downsample/upsample and blur ScaledDraw content.
+        draw.rectangle([(x0, y0), (x1, y1)], outline=border_c, width=1)
+        draw_shadow(draw, xy, level=1)
+        try:
+            tw = draw.textlength(label, font=font)
+            th = TEXT_SIZE["xs"]
+        except Exception:
+            tw = len(label) * 5
+            th = 8
+        tx = x0 + ((x1 - x0) - int(tw)) // 2
+        ty = y0 + ((y1 - y0) - th) // 2
+        draw.text((tx, ty), label, fill=text_c, font=font)
     else:
-        draw = ImageDraw.Draw(img)
-        draw.rectangle([x0, y0, x1, y1], fill=bg_color)  # type: ignore[arg-type]
-
-    draw.rectangle([x0, y0, x1, y1], outline=border_c, width=1)
-
-    # shadow_sm: badge sits on surface, gets lift
-    _draw_shadow(img, xy, level=1)
-
-    try:
-        tw = draw.textlength(label, font=font)
-        th = TEXT_SIZE["xs"]
-    except Exception:
-        tw = len(label) * 5
-        th = 8
-    tx = x0 + ((x1 - x0) - tw) // 2
-    ty = y0 + ((y1 - y0) - th) // 2
-    draw.text((tx, ty), label, fill=text_c, font=font)
+        if len(bg_color) == 4 and img.mode != "RGBA":
+            overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            d = ImageDraw.Draw(overlay)
+            d.rectangle([x0, y0, x1, y1], fill=bg_color)  # type: ignore[arg-type]
+            blended = _blend_rgba_over_rgb(img, overlay)
+            img.paste(blended)
+        else:
+            ImageDraw.Draw(img).rectangle([x0, y0, x1, y1], fill=bg_color)  # type: ignore[arg-type]
+        pil_draw = ImageDraw.Draw(img)
+        pil_draw.rectangle([x0, y0, x1, y1], outline=border_c, width=1)
+        _draw_shadow(img, xy, level=1)
+        try:
+            tw = pil_draw.textlength(label, font=font)
+            th = TEXT_SIZE["xs"]
+        except Exception:
+            tw = len(label) * 5
+            th = 8
+        tx = x0 + ((x1 - x0) - int(tw)) // 2
+        ty = y0 + ((y1 - y0) - th) // 2
+        pil_draw.text((tx, ty), label, fill=text_c, font=font)
 
 
 def draw_card(
@@ -225,6 +263,7 @@ def draw_alert(
     xy: tuple[int, int, int, int],
     message: str,
     *,
+    draw: "RenderTarget | None" = None,
     variant: str = "info",
     font: ImageFont.ImageFont | ImageFont.FreeTypeFont | None = None,
 ) -> None:
@@ -243,10 +282,13 @@ def draw_alert(
     x0, y0, x1, y1 = xy
 
     if img.mode == "RGBA":
-        draw = ImageDraw.Draw(img)
-        draw.rectangle([x0, y0, x1, y1], fill=bg_rgba)
-        draw.rectangle([x0, y0, x0 + 3, y1], fill=(*border_c, 255))
-        draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
+        pil_draw = ImageDraw.Draw(img)
+        pil_draw.rectangle([x0, y0, x1, y1], fill=bg_rgba)
+        pil_draw.rectangle([x0, y0, x0 + 3, y1], fill=(*border_c, 255))
+        if draw is not None:
+            draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
+        else:
+            pil_draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
     else:
         overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
         d = ImageDraw.Draw(overlay)
@@ -254,8 +296,11 @@ def draw_alert(
         d.rectangle([x0, y0, x0 + 3, y1], fill=(*border_c, 255))
         blended = _blend_rgba_over_rgb(img, overlay)
         img.paste(blended)
-        draw = ImageDraw.Draw(img)
-        draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
+        if draw is not None:
+            draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
+        else:
+            pil_draw = ImageDraw.Draw(img)
+            pil_draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
 
 
 def draw_tool_header(
@@ -273,25 +318,22 @@ def draw_tool_header(
     from pixie.font import load_display_font
     w = img.width
 
-    # illuminated top edge (STONE_600)
-    pil_draw = ImageDraw.Draw(img)
-    pil_draw.line([(0, 0), (w, 0)], fill=STONE_600, width=1)
+    # illuminated top edge and solid fill — via ScaledDraw so scale is correct
+    draw.line([(0, 0), (w, 0)], fill=STONE_600, width=1)
 
-    # solid fill from y=1 to HEADER_H - 7
     fade_start = HEADER_H - 6
-    pil_draw.rectangle([(0, 1), (w, fade_start)], fill=bg_color)
+    draw.rectangle([(0, 1), (w, fade_start)], fill=bg_color)
 
-    # gradient fade: 6 lines from bg_color (alpha~200) down to transparent
+    # gradient fade: single RGBA overlay (LogicalImage.paste scales it automatically)
     fade_steps = 6
+    r, g, b = bg_color
+    overlay = Image.new("RGBA", (w, HEADER_H), (0, 0, 0, 0))
+    ol = ImageDraw.Draw(overlay)
     for step in range(fade_steps):
         alpha = int(200 * (1 - (step + 1) / (fade_steps + 1)))
         y = fade_start + step
-        r, g, b = bg_color
-        overlay_line = Image.new("RGBA", (w, 1), (r, g, b, alpha))
-        # paste with alpha compositing over existing RGB pixel row
-        bg_row = img.crop((0, y, w, y + 1)).convert("RGBA")
-        composited = Image.alpha_composite(bg_row, overlay_line)
-        img.paste(composited.convert("RGB"), (0, y))
+        ol.line([(0, y), (w - 1, y)], fill=(r, g, b, alpha), width=1)
+    img.paste(overlay, (0, 0), overlay)
 
     # title / breadcrumb text (rendered after fill so it's on top)
     if breadcrumb:

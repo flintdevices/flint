@@ -136,6 +136,9 @@ All documentation must be written in English. This applies to all files under `d
 - Every HAL function has a real implementation and a mock. Mocks are first-class citizens. PRs that add HAL functions without a corresponding mock are rejected.
 - `hal_sys_exec` / subprocess calls receive only `argv[]`. No shell string interpolation, ever.
 - `make lint` and `make test` must pass clean before any PR.
+- **ShellTool subclasses must override `_build_argv`, not `_start_run`.** Copy-pasting `_start_run` silently bypasses `process_runner` injection and breaks integration tests. `OutputScreen` and `RichOutputScreen` own their footers — tools must not add a second `render_key_hints` call on top. (ADR-0011)
+- **Key priority order:** `OK` → `BACK` → `TAB` → `F1` → `F2` → `F3` → `F4`. No action may claim a lower-priority key while a higher-priority key is idle. `BACK` always exits/cancels. (ADR-0012)
+- **`img` in `render()` always carries logical dimensions (320×170).** Use `img.width`/`img.height` for layout. Never call raw PIL ops (`tobytes`, `getpixel`, `putpixel`, direct array access) on `img` — pass through `draw.*` or use the safe overlay pattern: `img.paste(rgba_overlay, (0,0), rgba_overlay)`. Never `img.paste(rgb_image)` without a mask — that replaces the entire canvas and blurs all prior ScaledDraw content. (ADR-0013)
 
 ## Architect role
 

@@ -82,7 +82,7 @@ For each FAIL, write one line: what is wrong and the exact fix.
 | L5 | Spacing between elements is a multiple of 4px (`SPACE` dict or explicit 4/8/12/16/20/24) | |
 | L6 | Footer rendered via `render_key_hints()` — no hand-drawn custom footer | |
 | L7 | Footer hint count ≤ 4 pairs — bar overflows silently beyond 320 px | |
-| L8 | Key name shown in hints is hardware-agnostic and intuitive: use `TAB` (primary action alternate), `F2` (secondary action), `OK`, `BACK`, `◄ ►` (horizontal nav), `▲▼` (vertical nav), `▲▼◄ ►` (all-dir nav) — never `KEY1`…`KEY5` in display labels (those are backend-only), never `↑ ↓ ← →` Unicode arrows, never plain English words like "left" or "right" | |
+| L8 | Key name shown in hints is hardware-agnostic and intuitive: use `TAB` (primary action alternate), `F1`–`F4` (secondary/tertiary actions), `OK`, `BACK`, `◄ ►` (horizontal nav), `▲▼` (vertical nav), `▲▼◄ ►` (all-dir nav) — never `KEY1`…`KEY5` in display labels (those are backend-only), never `↑ ↓ ← →` Unicode arrows, never plain English words like "left" or "right" | |
 | L9 | Hint descriptions are verb, title-case, ≤ 10 chars (e.g. `Run`, `Exit`, `Scroll`, `Cancel`) | |
 
 ### 3E — Widget reuse
@@ -106,14 +106,19 @@ For each FAIL, write one line: what is wrong and the exact fix.
 | D4 | `Canvas` painter uses local coordinates (0-based), not screen coordinates | |
 | D5 | Colors/fonts inside `Canvas` painter still use theme tokens — `Canvas` is not a token bypass | |
 
-### 3E3 — Keyboard-optional flows
+### 3E3 — Keyboard-optional flows and key priority (ADR-0012)
+
+Key priority order is **mandatory**: `OK → BACK → TAB → F1 → F2 → F3 → F4`. No action may claim a lower-priority key while a higher-priority key is unassigned.
 
 | # | Check | Result |
 |---|-------|--------|
-| K1 | Primary action reachable via `OK` (web-button baseline) — not only via `TAB` or `KEY1` | |
+| K1 | Primary action reachable via `OK` (web-button baseline) — not only via `TAB` or `KEY1`/`F1` | |
 | K2 | `BACK` exits the screen in all states (including mid-flow, editing, scanning) | |
 | K3 | Navigation reachable via `UP`/`DOWN`/`LEFT`/`RIGHT` — not only via hardware keyboard | |
 | K4 | `TAB`/`KEY1`–`KEY5` used as enhancements, not the sole path to any core action | |
+| K5 | No key priority skipping: `TAB` is not bound while `OK` is idle; `F2` is not bound while `TAB` is idle | |
+| K6 | `on_key` handlers accept both `KEYx` and `Fx` tokens for the same action (e.g. `key in ("KEY2", "F2")`) | |
+| K7 | Footer hint bar uses human-readable tokens (`TAB`, `F1`, `F2` …) — never `KEY1`…`KEY5` | |
 
 ### 3F — Code hygiene
 

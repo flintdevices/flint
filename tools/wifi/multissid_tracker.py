@@ -88,7 +88,10 @@ class MultiSSIDTracker(NavigationMixin):
                       fill=SUCCESS, font=font)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if key in ("KEY1", "TAB"):
+        if key == "OK" and self.current_view == "devices" and self._list_screen._items:
+            self._list_screen.on_key(key)
+            return None
+        if key in ("OK", "KEY1", "TAB"):
             self._toggle_capture()
         elif key in ("KEY2", "F2"):
             self._do_export()
@@ -245,16 +248,16 @@ class MultiSSIDTracker(NavigationMixin):
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("TAB", "Retry"), ("BACK", "Exit")])
+            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")])
             return
 
         if not self._list_screen._items:
-            msg = "TAB: start capture" if not self._running else "Scanning probes..."
+            msg = "OK: start capture" if not self._running else "Scanning probes..."
             color = TEXT_MUTED if not self._running else WARNING
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
             c.text((_PAD_X, content_top + 36),
                       f"Alert at {_MULTISSID_THRESHOLD}+ SSIDs", fill=TEXT_MUTED, font=font)
-            render_key_hints(c, img, [("TAB", "Start"), ("F2", "Export")])
+            render_key_hints(c, img, [("OK", "Start"), ("F2", "Export")])
             return
 
         self._list_screen.render(c, img, _t)

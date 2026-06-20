@@ -1,5 +1,4 @@
 from __future__ import annotations
-import threading
 from flint.shell.shell_tool import ShellTool
 from pixie.screens.output_screen import OutputScreen
 from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout
@@ -86,7 +85,7 @@ class NmapTool(ShellTool):
         argv.append(target)
         return argv
 
-    def _build_output_screens(self, stats: NmapStats) -> list:
+    def _make_screens(self, stats: NmapStats) -> list:
         progress_widget = _ProgressWidget(stats)
         progress_page = [WidgetLayout(widget=progress_widget, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
@@ -117,34 +116,15 @@ class NmapTool(ShellTool):
         parser = NmapParser()
         parser.stats = stats
 
-        self._output_screens = self._build_output_screens(stats)
-        self._screen_idx = 0
-        self._active = "OUTPUT"
-        self._killed = False
+        screens = self._make_screens(stats)
 
-        def _run() -> None:
-            screens = self._output_screens
+        def on_line(line: str) -> None:
+            parser.feed(line)
+            self._update_display()
+            if hasattr(self, "_nmap_text_screen"):
+                self._nmap_text_screen.push_line(line)
 
-            def on_line(line: str) -> None:
-                parser.feed(line)
-                self._update_display()
-                if hasattr(self, "_nmap_text_screen"):
-                    self._nmap_text_screen.push_line(line)
-
-            try:
-                rc = self._ctx.hal.sys_spawn(argv, on_line, lambda: self._killed)  # type: ignore[union-attr]
-                for screen in screens:
-                    if hasattr(screen, "finish"):
-                        screen.finish(rc)
-            except Exception as e:
-                for screen in screens:
-                    if hasattr(screen, "push_line"):
-                        screen.push_line(f"error: {e}")
-                    if hasattr(screen, "finish"):
-                        screen.finish(1)
-
-        self._worker = threading.Thread(target=_run, daemon=True)
-        self._worker.start()
+        self._run_argv(argv, screens=screens, on_line=on_line)
 
     def _update_display(self) -> None:
         if not hasattr(self, "_nmap_stats"):

@@ -19,8 +19,11 @@ class PygameDisplay(Display):
     def show(self, img: Image.Image) -> None:
         if self._closed:
             return
-        scaled = img.resize((WIN_W, WIN_H), Image.Resampling.NEAREST)
-        raw = scaled.tobytes()
+        if img.width != WIN_W or img.height != WIN_H:
+            # Fallback: image was rendered at logical size — scale up with
+            # LANCZOS instead of NEAREST so it at least looks smooth.
+            img = img.resize((WIN_W, WIN_H), Image.Resampling.LANCZOS)
+        raw = img.tobytes()
         surface = self._pygame.image.frombuffer(raw, (WIN_W, WIN_H), "RGB")
         self._screen.blit(surface, (0, 0))
         self._pygame.display.flip()

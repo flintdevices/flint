@@ -68,7 +68,7 @@ class RfScanTool:
 
         if self._error:
             c.text((_PAD_X, cy), f"ERR: {self._error[:38]}", font=font_base, fill=ERROR)
-            render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")])
             return
 
         if self._scanning:
@@ -77,8 +77,8 @@ class RfScanTool:
             return
 
         if self._signal is None:
-            c.text((_PAD_X, cy), "Press TAB to scan for a signal.", font=font_base, fill=TEXT_MUTED)
-            render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
+            c.text((_PAD_X, cy), "Press OK to scan for a signal.", font=font_base, fill=TEXT_MUTED)
+            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")])
             return
 
         # Signal captured — render stats grid
@@ -99,7 +99,7 @@ class RfScanTool:
 
         render_key_hints(c, img, hints=[
             ("OK",   "Replay"),
-            ("TAB",  "Scan"),
+            ("TAB",  "Re-scan"),
             ("BACK", "Exit"),
         ])
 
@@ -112,12 +112,19 @@ class RfScanTool:
             threading.Thread(target=self._worker, daemon=True).start()
             return None
 
-        if key == "OK" and self._signal is not None and not self._scanning:
-            threading.Thread(
-                target=self._replay_worker,
-                args=(dict(self._signal), self._freq_mhz),
-                daemon=True,
-            ).start()
+        if key == "OK" and not self._scanning:
+            if self._signal is not None:
+                threading.Thread(
+                    target=self._replay_worker,
+                    args=(dict(self._signal), self._freq_mhz),
+                    daemon=True,
+                ).start()
+            else:
+                self._signal = None
+                self._error  = None
+                self._stop.clear()
+                self._scanning = True
+                threading.Thread(target=self._worker, daemon=True).start()
             return None
 
         if key == "BACK":
