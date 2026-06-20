@@ -15,6 +15,7 @@ from pixie.primitives import (
 from pixie.status_bar import StatusBar
 from pixie.app_shell import AppShell
 from pixie.command_runner_screen import CommandRunnerScreen
+from pixie.widgets.info_panel import InfoPanel
 
 __all__ = [
     "UP", "DOWN", "LEFT", "RIGHT", "OK", "BACK", "TAB",
@@ -33,4 +34,5 @@ __all__ = [
     "StatusBar",
     "AppShell",
     "CommandRunnerScreen",
+    "InfoPanel",
 ]
