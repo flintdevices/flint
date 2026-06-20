@@ -74,11 +74,12 @@ def render_key_hints(
         except Exception:
             kw = len(key_name) * 5
 
-        draw.text((bx0 + _BTN_PAD_X, y0 + 2), key_name, fill=TEXT_MUTED, font=font)
+        text_y = y0 + (btn_h - TEXT_SIZE["xs"]) // 2
+        draw.text((bx0 + _BTN_PAD_X, text_y), key_name, fill=TEXT_MUTED, font=font)
 
         divider_x = bx0 + _BTN_PAD_X + kw + _DIVIDER_PAD
         draw.line([(divider_x, y0 + 1), (divider_x, y1 - 1)], fill=STONE_700, width=1)
 
-        draw.text((divider_x + _DIVIDER_PAD, y0 + 2), label, fill=TEXT_PRIMARY, font=font)
+        draw.text((divider_x + _DIVIDER_PAD, text_y), label, fill=TEXT_PRIMARY, font=font)
 
         x += btn_w + _BTN_GAP
