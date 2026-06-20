@@ -40,6 +40,7 @@ def _build_home_carousel(
     registry: "Registry",
     stack: NavStack,
     ctx: "FlintContext",
+    show_exit: bool = True,
 ) -> CarouselScreen:
     categories = registry.categories()
 
@@ -77,13 +78,14 @@ def _build_home_carousel(
         stack.push(CarouselScreen(items=items, on_select=open_item, module_name=cat))
 
     items = [CarouselItem(label=cat, icon=_category_icon(cat)) for cat in categories]
-    return CarouselScreen(items=items, on_select=open_category, module_name="Home", show_exit=True)
+    return CarouselScreen(items=items, on_select=open_category, module_name="Home", show_exit=show_exit)
 
 
 def _build_home_list(
     registry: "Registry",
     stack: NavStack,
     ctx: "FlintContext",
+    show_exit: bool = True,
 ) -> ListMenuScreen:
     categories = registry.categories()
 
@@ -120,7 +122,7 @@ def _build_home_list(
         stack.push(ListMenuScreen(items=items, on_select=open_item, module_name=cat))
 
     cat_items = [ListMenuItem(label=cat, icon=_category_icon(cat)) for cat in categories]
-    return ListMenuScreen(items=cat_items, on_select=open_category, module_name="Home", show_exit=True)
+    return ListMenuScreen(items=cat_items, on_select=open_category, module_name="Home", show_exit=show_exit)
 
 
 class Shell:
@@ -141,9 +143,9 @@ class Shell:
         stack = NavStack()
         ctx.nav = stack
         if prefs.menu_mode == "list":
-            menu_screen = _build_home_list(registry, stack, ctx)
+            menu_screen = _build_home_list(registry, stack, ctx, show_exit=not prefs.show_home)
         else:
-            menu_screen = _build_home_carousel(registry, stack, ctx)  # type: ignore[assignment]
+            menu_screen = _build_home_carousel(registry, stack, ctx, show_exit=not prefs.show_home)  # type: ignore[assignment]
         if prefs.show_home:
             home_tool = HomeTool(menu_screen=menu_screen)
             stack.push(ToolScreen(home_tool, ctx))  # type: ignore[arg-type]

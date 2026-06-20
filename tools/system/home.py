@@ -46,6 +46,8 @@ class HomeTool:
         self._shortcut_right: str = "sysmon"
         self._help_panel: InfoPanel | None = None
         self._fallback_msg: str = random.choice(_FALLBACK_MESSAGES)
+        self._ctx: "FlintContext | None" = None
+        self._theme_cache: "Theme | None" = None
 
     def init(self, ctx: "FlintContext") -> None:
         prefs = PrefsStore.load()
@@ -56,6 +58,7 @@ class HomeTool:
         self._mascot = None  # loaded lazily on first render
         self._help_panel = None
         self._mascot_loaded = False
+        self._ctx = ctx
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._mascot = None
@@ -92,7 +95,7 @@ class HomeTool:
         if key == "TAB":
             self._help_panel = InfoPanel(
                 title="D-PAD SHORTCUTS",
-                painter=lambda c, img, rect: self._paint_help(c, img, rect, ctx),
+                painter=lambda c, img, rect: self._paint_help(c, img, rect, self._ctx, self._theme_cache),  # type: ignore[arg-type]
             )
             return None
         if key == "UP":
@@ -119,8 +122,10 @@ class HomeTool:
         img,
         rect: tuple[int, int, int, int],
         ctx: "FlintContext",
+        theme: "Theme | None" = None,
     ) -> None:
-        from pixie.tokens import TEXT_INVERSE, CYAN_500, TEXT_MUTED
+        from pixie.tokens import TEXT_MUTED
+        t = theme or Theme()
         x0, y0, x1, y1 = rect
         cx = (x0 + x1) // 2
         cy = (y0 + y1) // 2
@@ -131,21 +136,22 @@ class HomeTool:
         left_name = self._tool_name(ctx, self._shortcut_left)
         right_name = self._tool_name(ctx, self._shortcut_right)
 
-        def _label(text: str, x: int, y: int, anchor: str = "mm") -> None:
-            c.text((x, y), text, fill=TEXT_INVERSE, font=font, anchor=anchor)
+        def _dir(arrow: str, name: str, x: int, y: int, anchor: str = "mm") -> None:
+            c.text((x, y), f"{arrow} {name}", fill=t.accent, font=font, anchor=anchor)
 
-        _label(f"▲ {up_name}", cx, cy - 20)
-        _label(f"▼ {down_name}", cx, cy + 20)
-        _label(f"◄ {left_name}", cx - 52, cy)
-        _label(f"{right_name} ►", cx + 52, cy)
+        _dir("▲", up_name, cx, cy - 22)
+        _dir("▼", down_name, cx, cy + 22)
+        _dir("◄", left_name, x0 + 4, cy, anchor="lm")
+        _dir("►", right_name, x1 - 4, cy, anchor="rm")
 
-        c.rectangle([cx - 16, cy - 8, cx + 16, cy + 8], fill=CYAN_500)
-        c.text((cx, cy), "OK", fill=(0, 0, 0), font=font, anchor="mm")
+        c.rectangle([cx - 18, cy - 9, cx + 18, cy + 9], fill=t.accent)
+        c.text((cx, cy), "Menu", fill=t.bg, font=font, anchor="mm")
 
         c.text((cx, y1 - 2), "[BACK] Close", fill=TEXT_MUTED, font=font, anchor="mb")
 
     def render(self, draw: ScaledDraw, img, theme: Theme | None = None) -> None:
         t = theme or Theme()
+        self._theme_cache = t
         canvas = Canvas(painter=lambda c, i, rect: self._paint(c, i, rect, t))
         canvas.render(draw, img, (0, 0, img.width, img.height))
 
@@ -155,25 +161,27 @@ class HomeTool:
 
         c.rectangle([x0, y0, x0 + w, y0 + h], fill=t.bg)
 
-        # Status bar
+        # Status bar — just the "flint" label
         font_xs = _default_font(t.font_size_xs)
         bar_h = HEADER_H
         c.rectangle([x0, y0, x0 + w, y0 + bar_h], fill=t.status_bg)
-        now = time.localtime()
-        date_str = time.strftime("%a, %d %b", now)
         c.text((x0 + 4, y0 + 3), "flint", fill=t.accent, font=font_xs)
-        c.text((x0 + w // 2, y0 + 3), date_str, fill=t.muted, font=font_xs, anchor="mt")
 
         body_top = y0 + bar_h + 2
 
         # Clock
+        now = time.localtime()
         font_clock = _default_font(36)
         time_str = time.strftime("%H:%M", now)
-        clock_y = body_top + 6
+        clock_y = body_top + 4
         c.text((x0 + w // 2, clock_y), time_str, fill=t.accent, font=font_clock, anchor="mt")
 
+        # Date below clock
+        date_str = time.strftime("%a, %d %b", now)
+        c.text((x0 + w // 2, clock_y + 42), date_str, fill=t.muted, font=font_xs, anchor="mt")
+
         # Mascot + speech bubble
-        mascot_y = clock_y + 44
+        mascot_y = clock_y + 56
         mascot_x = x0 + w // 4 - 24
 
         if not self._mascot_loaded:
@@ -196,18 +204,6 @@ class HomeTool:
         c.line([(bx0, by0 + 6), (bx0 - 6, by0 + 9)], fill=t.accent, width=1)
         c.line([(bx0 - 6, by0 + 9), (bx0, by0 + 12)], fill=t.accent, width=1)
         c.text((bx0 + 6, by0 + 5), msg, fill=t.fg, font=font_xs)
-
-        # D-pad shortcut labels
-        dpad_cx = x0 + w // 2
-        dpad_cy = mascot_y + 52
-
-        def _label(txt: str, lx: int, ly: int, anchor: str = "mm") -> None:
-            c.text((lx, ly), txt, fill=t.muted, font=font_xs, anchor=anchor)
-
-        _label(f"▲ {self._shortcut_up.replace('_', ' ').title()}", dpad_cx, dpad_cy - 14)
-        _label(f"▼ {self._shortcut_down.replace('_', ' ').title()}", dpad_cx, dpad_cy + 14)
-        _label(f"◄ {self._shortcut_left.replace('_', ' ').title()}", dpad_cx - 60, dpad_cy)
-        _label(f"{self._shortcut_right.replace('_', ' ').title()} ►", dpad_cx + 60, dpad_cy)
 
         # Help panel overlay
         if self._help_panel and self._help_panel.active:
