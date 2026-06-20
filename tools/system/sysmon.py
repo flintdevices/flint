@@ -11,10 +11,13 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
     STONE_700,
     SUCCESS, WARNING, ERROR,
+    load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.ui.primitives import draw_tool_header, HEADER_H
+from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
+from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
 from pixie.widgets import Sparkline
+from pixie.widgets.canvas import Canvas
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -69,7 +72,6 @@ class SysmonTool:
 
     def __init__(self) -> None:
         self._view_idx = 0
-        self._scroll = 0
         self._running = False
         self._stop = False
         self._lock = threading.Lock()
@@ -133,22 +135,12 @@ class SysmonTool:
         _t = theme or Theme()
         w, h = img.width, img.height
 
-        font_sm = _default_font(_t.font_size_sm)
-        font_xs = _default_font(_t.font_size_xs)
-
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(c, img, "SYSMON", title_color=_t.fg, bg_color=_t.status_bg)
         view_name = _VIEWS[self._view_idx]
-        tab_x = 55
-        for i, label in enumerate(_VIEWS):
-            active = i == self._view_idx
-            color = _t.accent if active else _t.muted
-            short = label[:4].upper()
-            c.text((tab_x + i * 66, 3), short, font=font_xs, fill=color)
-            if active:
-                bar_x = tab_x + i * 66
-                c.rectangle([(bar_x, _HEADER_H - 2), (bar_x + 24, _HEADER_H - 1)], fill=_t.accent)
+        draw_tool_header(c, img, "SYSMON", title_color=_t.fg, bg_color=_t.status_bg)
+        badge_w = len(view_name[:4]) * 6 + 8
+        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), view_name[:4].upper(), variant="muted")
 
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
@@ -167,31 +159,42 @@ class SysmonTool:
             cpu_hist = list(self._cpu_history)
 
         if view_name == "Dashboard":
-            self._render_dashboard(c, img, content_top, content_bottom, font_sm, font_xs,
-                                   cpu, mem, temp, disk_used, disk_free, disk_total, uptime, load, _t)
+            canvas = Canvas(painter=lambda draw, img, rect: self._paint_dashboard(
+                draw, rect, cpu, mem, temp, disk_used, disk_free, disk_total, uptime, load, _t,
+            ))
+            canvas.render(c, img, (0, content_top, w, content_bottom - content_top))
         elif view_name == "CPU Graph":
-            self._render_cpu_graph(c, img, content_top, content_bottom, font_sm, font_xs,
-                                   cpu, cpu_hist, _t)
+            canvas = Canvas(painter=lambda draw, img, rect: self._paint_cpu_graph(
+                draw, rect, cpu, cpu_hist, _t,
+            ))
+            canvas.render(c, img, (0, content_top, w, content_bottom - content_top))
         elif view_name == "Network":
-            self._render_network(c, img, content_top, content_bottom, font_sm, font_xs, net_rates, _t)
-        else:
-            self._render_net_info(c, img, content_top, content_bottom, font_sm, font_xs, iface_ips, _t)
+            if not net_rates:
+                font_xs = _default_font(_t.font_size_xs)
+                c.text((_PAD_X, content_top + 20), "No interfaces", font=font_xs, fill=_t.muted)
+            else:
+                screen = self._build_network_list(net_rates)
+                screen.render(c, img, _t)
+        else:  # Net Info
+            if not iface_ips:
+                font_xs = _default_font(_t.font_size_xs)
+                c.text((_PAD_X, content_top + 20), "No interfaces", font=font_xs, fill=_t.muted)
+            else:
+                screen = self._build_net_info_list(iface_ips)
+                screen.render(c, img, _t)
 
-        # Footer hints
-        if view_name in ("Network", "Net Info"):
-            render_key_hints(c, img, [("◄ ►", "Switch"), ("▲▼", "Scroll"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
-        else:
+        if view_name in ("Dashboard", "CPU Graph"):
             render_key_hints(c, img, [("◄ ►", "Switch"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
 
-    def _render_dashboard(
-        self, c, img, top, bottom, font_sm, font_xs,
+    def _paint_dashboard(
+        self, c, rect,
         cpu, mem, temp, disk_used, disk_free, disk_total, uptime, load,
         _t,
     ) -> None:
-        w = img.width
-        y = top + 2
+        x, y_off, w, h = rect
+        font_xs = load_font("xs")
+        y = 2
 
-        # CPU row with progress bar
         c.text((_PAD_X, y), "CPU", font=font_xs, fill=_t.muted)
         bar_x = 30
         bar_w = w - bar_x - _PAD_X - 38
@@ -202,23 +205,19 @@ class SysmonTool:
         c.text((bar_x + bar_w + 4, y), f"{cpu:.0f}%", font=font_xs, fill=_cpu_color(cpu))
         y += _ROW_H
 
-        # Temp
         tc = _temp_color(temp)
         c.text((_PAD_X, y), "TEMP", font=font_xs, fill=_t.muted)
         c.text((40, y), f"{temp:.1f}C", font=font_xs, fill=tc)
         y += _ROW_H
 
-        # Memory
         c.text((_PAD_X, y), "RAM", font=font_xs, fill=_t.muted)
         c.text((40, y), f"{mem}MB", font=font_xs, fill=_t.fg)
         y += _ROW_H
 
-        # Disk
         c.text((_PAD_X, y), "DISK", font=font_xs, fill=_t.muted)
         c.text((40, y), f"{disk_used}/{disk_total}G", font=font_xs, fill=_t.fg)
         y += _ROW_H
 
-        # Uptime & load
         c.line([(0, y), (w, y)], fill=STONE_700, width=1)
         y += 3
         c.text((_PAD_X, y), "UP", font=font_xs, fill=_t.muted)
@@ -227,84 +226,52 @@ class SysmonTool:
         c.text((_PAD_X, y), "LOAD", font=font_xs, fill=_t.muted)
         c.text((40, y), f"{load:.2f}", font=font_xs, fill=_t.muted)
 
-    def _render_cpu_graph(
-        self, c, img, top, bottom, font_sm, font_xs, cpu, cpu_hist,
-        _t,
-    ) -> None:
-        w = img.width
+    def _paint_cpu_graph(self, c, rect, cpu, cpu_hist, _t) -> None:
+        x, y_off, w, h = rect
+        font_xs = load_font("xs")
+
         graph_left = 20
         graph_right = w - _PAD_X
-        graph_top = top + 2
-        graph_bottom = bottom - 4
-
-        sparkline = Sparkline(samples=list(cpu_hist), color=_t.accent)
+        graph_top = 2
+        graph_bottom = h - 4
         rect_w = graph_right - graph_left
         rect_h = graph_bottom - graph_top
-        sparkline.render(c, img, (graph_left, graph_top, rect_w, rect_h))
 
-        # Y-axis labels
+        sparkline = Sparkline(samples=list(cpu_hist), color=_t.accent)
+        sparkline.render(c, None, (graph_left, graph_top, rect_w, rect_h))  # type: ignore[arg-type]
+
         for pct in (0, 50, 100):
             y_pos = graph_bottom - int(pct / 100 * rect_h)
             c.text((0, y_pos - 4), f"{pct:>3}", font=font_xs, fill=_t.muted)
 
-        # Current value label
-        # c.text((_PAD_X, bottom - 2), f"NOW {cpu:.0f}%", font=font_xs, fill=_cpu_color(cpu))
+    def _build_network_list(self, net_rates: dict) -> ListMenuScreen:
+        return ListMenuScreen(
+            items=[
+                ListItem(
+                    label=iface.upper(),
+                    sublabel=f"RX {_fmt_bytes(rx)}  TX {_fmt_bytes(tx)}",
+                )
+                for iface, (rx, tx) in net_rates.items()
+            ],
+            on_select=lambda _: None,
+        )
 
-    def _render_network(
-        self, c, img, top, bottom, font_sm, font_xs, net_rates,
-        _t,
-    ) -> None:
-        ifaces = list(net_rates.items())
-        if not ifaces:
-            c.text((_PAD_X, top + 20), "No interfaces", font=font_xs, fill=_t.muted)
-            return
-
-        y = top + 2
-        visible_rows = (bottom - top) // (_ROW_H * 2)
-        start = self._scroll
-        end = min(len(ifaces), start + visible_rows)
-
-        for i in range(start, end):
-            iface, (rx, tx) = ifaces[i]
-            c.text((_PAD_X, y), iface.upper(), font=font_xs, fill=_t.accent)
-            y += _ROW_H
-            c.text((_PAD_X + 8, y), f"RX {_fmt_bytes(rx)}", font=font_xs, fill=SUCCESS)
-            c.text((_PAD_X + 90, y), f"TX {_fmt_bytes(tx)}", font=font_xs, fill=WARNING)
-            y += _ROW_H
-
-    def _render_net_info(
-        self, c, img, top, bottom, font_sm, font_xs, iface_ips,
-        _t,
-    ) -> None:
-        if not iface_ips:
-            c.text((_PAD_X, top + 20), "No interfaces", font=font_xs, fill=_t.muted)
-            return
-
-        y = top + 2
-        visible = (bottom - top) // (_ROW_H * 2)
-        start = self._scroll
-        end = min(len(iface_ips), start + visible)
-
-        for i in range(start, end):
-            iface, ip = iface_ips[i]
-            c.text((_PAD_X, y), iface.upper(), font=font_xs, fill=_t.accent)
-            y += _ROW_H
-            c.text((_PAD_X + 8, y), ip, font=font_xs, fill=_t.fg)
-            y += _ROW_H
+    def _build_net_info_list(self, iface_ips: list) -> ListMenuScreen:
+        return ListMenuScreen(
+            items=[
+                ListItem(label=iface.upper(), sublabel=ip)
+                for iface, ip in iface_ips
+            ],
+            on_select=lambda _: None,
+        )
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":
             return "BACK"
         if key == "RIGHT":
             self._view_idx = (self._view_idx + 1) % len(_VIEWS)
-            self._scroll = 0
         elif key == "LEFT":
             self._view_idx = (self._view_idx - 1) % len(_VIEWS)
-            self._scroll = 0
-        elif key == "DOWN":
-            self._scroll += 1
-        elif key == "UP":
-            self._scroll = max(0, self._scroll - 1)
         elif key == "OK":
             threading.Thread(target=self._refresh, daemon=True).start()
         return None

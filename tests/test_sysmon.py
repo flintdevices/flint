@@ -87,13 +87,12 @@ def test_on_key_ok_triggers_refresh(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_up_down_scroll(tool, ctx):
+def test_on_key_up_down_does_not_raise(tool, ctx):
+    """UP/DOWN are now handled by ListMenuScreen internally; no crash expected."""
     tool.init(ctx)
-    tool._view_idx = 2  # Network view supports scroll
+    tool._view_idx = 2  # Network view
     tool.on_key(ctx, "DOWN")
-    assert tool._scroll > 0
     tool.on_key(ctx, "UP")
-    assert tool._scroll == 0
     tool.deinit(ctx)
 
 
