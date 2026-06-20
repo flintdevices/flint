@@ -9,7 +9,7 @@ from flint.display.theme import (
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.ui.primitives import draw_tool_header, HEADER_H
+from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from pixie.widgets import StatsGrid, StatCard
 
 _HEADER_H = HEADER_H
@@ -52,7 +52,6 @@ class RfScanTool:
     def render(self, c, img, theme=None) -> None:
         w, h = img.width, img.height
 
-        font_sm   = load_font("sm")
         font_base = load_font("base")
 
         # Background
@@ -60,7 +59,8 @@ class RfScanTool:
 
         draw_tool_header(c, img, "RF SCAN & COPY")
         freq_label = f"{self._freq_mhz:.2f} MHz"
-        c.text((w - 60, 4), freq_label, font=font_sm, fill=TEXT_ACCENT)
+        badge_w = len(freq_label) * 6 + 8
+        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), freq_label, variant="cyan")
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
