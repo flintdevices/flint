@@ -5,7 +5,7 @@ from typing import Callable, TYPE_CHECKING, Any
 from pixie.focus import FocusRing
 from pixie.font import load_font, load_bold_font, load_icon_font
 from pixie.key_hints import render_key_hints, HINT_H
-from pixie.tokens import STONE_700, TEXT_ACCENT
+from pixie.tokens import STONE_700, TEXT_ACCENT, TEXT_MUTED
 from pixie.widgets.scrollbar import draw_scrollbar
 
 if TYPE_CHECKING:
@@ -22,6 +22,9 @@ class ListItem:
     sublabel: str | None = None
     badge: str | None = None
     right_text: str | None = None
+    value: str | None = None
+    choices: list[str] | None = None
+    on_change: Callable[[str], None] | None = None
 
 
 # Backward-compat alias
@@ -56,6 +59,15 @@ class ListMenuScreen:
     def _index(self) -> int:
         return self._focus.index
 
+    def _cycle_item(self, item: ListItem, direction: int) -> None:
+        if not item.choices:
+            return
+        current = item.value if item.value in item.choices else item.choices[0]
+        idx = (item.choices.index(current) + direction) % len(item.choices)
+        item.value = item.choices[idx]
+        if item.on_change:
+            item.on_change(item.value)
+
     def on_key(self, key: str) -> str | None:
         if not self._items:
             return None
@@ -68,7 +80,19 @@ class ListMenuScreen:
         elif key in ("OK", "ENTER"):
             if self._exit_index is not None and self._focus.index == self._exit_index:
                 return "QUIT"
-            self._on_select(self._focus.index)
+            item = self._items[self._focus.index]
+            if item.choices:
+                self._cycle_item(item, 1)
+            else:
+                self._on_select(self._focus.index)
+        elif key == "RIGHT":
+            item = self._items[self._focus.index]
+            if item.choices:
+                self._cycle_item(item, 1)
+        elif key == "LEFT":
+            item = self._items[self._focus.index]
+            if item.choices:
+                self._cycle_item(item, -1)
         elif key == "BACK":
             return "BACK"
         elif key == "LONG_BACK":
@@ -161,6 +185,26 @@ class ListMenuScreen:
                     font=sub_font,
                 )
 
+            # inline cycling value: < value >
+            if item.choices is not None:
+                bracket_color = TEXT_ACCENT if selected else TEXT_MUTED
+                val_text = item.value or ""
+                display = f"< {val_text} >"
+                try:
+                    cw = int(draw.textlength(display, font=sub_font))
+                except Exception:
+                    cw = len(display) * 5
+                cx = w - cw - theme.padding_x
+                try:
+                    lbw = int(draw.textlength("< ", font=sub_font))
+                    vw = int(draw.textlength(val_text, font=sub_font))
+                except Exception:
+                    lbw = 4
+                    vw = len(val_text) * 5
+                draw.text((cx, y), "< ", fill=bracket_color, font=sub_font)
+                draw.text((cx + lbw, y), val_text, fill=theme.fg if selected else theme.muted, font=sub_font)
+                draw.text((cx + lbw + vw, y), " >", fill=bracket_color, font=sub_font)
+
             # sublabel — second line, muted, smaller
             if item.sublabel:
                 draw.text(
@@ -183,7 +227,11 @@ class ListMenuScreen:
             accent=theme.accent,
         )
 
-        hints = [("▲▼", "Scroll"), ("OK", "Open")]
+        focused_item = self._items[self._focus.index] if self._items else None
+        if focused_item and focused_item.choices:
+            hints = [("▲▼", "Scroll"), ("◄►", "Cycle")]
+        else:
+            hints = [("▲▼", "Scroll"), ("OK", "Open")]
         if self._show_exit:
             hints.append(("BACK 1s", "Exit app"))
         else:

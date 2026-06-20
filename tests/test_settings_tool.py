@@ -13,76 +13,62 @@ def _tool(theme: str = "dark-cyan", menu_mode: str = "carousel") -> SettingsTool
 
 def test_initial_theme_value():
     tool = _tool(theme="dark-green", menu_mode="list")
-    assert tool.values["theme"] == "dark-green"
+    assert tool._theme == "dark-green"
 
 
 def test_initial_menu_value():
     tool = _tool(theme="dark-green", menu_mode="list")
-    assert tool.values["menu_mode"] == "list"
-
-
-def test_down_moves_focus():
-    tool = _tool()
-    tool.on_key(MagicMock(), "DOWN")
-    assert tool.selected_index == 1
+    assert tool._menu_mode == "list"
 
 
 def test_right_cycles_theme():
     tool = _tool(theme="dark-cyan")
     tool.on_key(MagicMock(), "RIGHT")
-    assert tool.values["theme"] == "dark-green"
+    assert tool._theme == "dark-green"
 
 
 def test_right_cycles_through_flipper():
     tool = _tool(theme="light")
     tool.on_key(MagicMock(), "RIGHT")
-    assert tool.values["theme"] == "flipper"
+    assert tool._theme == "flipper"
 
 
 def test_right_cycles_theme_wraps():
     tool = _tool(theme="flipper")
     tool.on_key(MagicMock(), "RIGHT")
-    assert tool.values["theme"] == "dark-cyan"
+    assert tool._theme == "dark-cyan"
 
 
 def test_left_cycles_theme_back():
     tool = _tool(theme="dark-cyan")
     tool.on_key(MagicMock(), "LEFT")
-    assert tool.values["theme"] == "flipper"
+    assert tool._theme == "flipper"
 
 
 def test_right_on_menu_row_cycles_mode():
     tool = _tool(menu_mode="carousel")
     tool.on_key(MagicMock(), "DOWN")  # move to MENU row
     tool.on_key(MagicMock(), "RIGHT")
-    assert tool.values["menu_mode"] == "list"
+    assert tool._menu_mode == "list"
 
 
-def test_ok_on_save_button_saves_and_returns_reload():
-    tool = _tool()
-    # TAB moves focus to the SAVE button
-    tool.on_key(MagicMock(), "TAB")
-    assert tool.at_button
+def test_back_saves_and_returns_reload():
+    tool = _tool(theme="dark-green", menu_mode="list")
     with patch("tools.system.settings.PrefsStore.save") as mock_save:
-        result = tool.on_key(MagicMock(), "OK")
+        result = tool.on_key(MagicMock(), "BACK")
     mock_save.assert_called_once()
     assert result == "RELOAD"
 
 
-def test_ok_on_row_does_not_save():
-    tool = _tool()
-    assert not tool.at_button
+def test_back_saves_current_values():
+    from flint.core.prefs import Prefs
+    tool = _tool(theme="dark-cyan", menu_mode="carousel")
+    tool.on_key(MagicMock(), "RIGHT")   # theme → dark-green
+    tool.on_key(MagicMock(), "DOWN")    # move to menu_mode
+    tool.on_key(MagicMock(), "RIGHT")   # menu_mode → list
     with patch("tools.system.settings.PrefsStore.save") as mock_save:
-        tool.on_key(MagicMock(), "OK")
-    mock_save.assert_not_called()
-
-
-def test_back_returns_back_without_saving():
-    tool = _tool()
-    with patch("tools.system.settings.PrefsStore.save") as mock_save:
-        result = tool.on_key(MagicMock(), "BACK")
-    mock_save.assert_not_called()
-    assert result == "BACK"
+        tool.on_key(MagicMock(), "BACK")
+    mock_save.assert_called_once_with(Prefs(theme="dark-green", menu_mode="list"))
 
 
 def test_render_does_not_crash():
@@ -92,5 +78,3 @@ def test_render_does_not_crash():
     img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
     draw = ScaledDraw(img)
     tool.render(draw, img)
-
-

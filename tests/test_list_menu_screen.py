@@ -160,3 +160,97 @@ def test_bold_font_used_for_selected_item():
         assert len(calls) > 0
     finally:
         lms_mod.load_bold_font = original
+
+
+# --- Inline value cycling (menu_switch pattern) ---
+
+def _make_cycling_screen() -> tuple[ListMenuScreen, list[str]]:
+    changed: list[str] = []
+    items = [
+        ListMenuItem(
+            label="Mode",
+            choices=["A", "B", "C"],
+            value="A",
+            on_change=lambda v: changed.append(v),
+        ),
+        ListMenuItem(label="Other"),
+    ]
+    screen = ListMenuScreen(items=items, on_select=lambda i: None, module_name="Test")
+    return screen, changed
+
+
+def test_list_menu_item_accepts_cycling_fields():
+    item = ListMenuItem(label="X", value="A", choices=["A", "B"], on_change=lambda v: None)
+    assert item.value == "A"
+    assert item.choices == ["A", "B"]
+    assert item.on_change is not None
+
+
+def test_right_cycles_forward():
+    screen, changed = _make_cycling_screen()
+    screen.on_key("RIGHT")
+    assert screen._items[0].value == "B"
+    assert changed == ["B"]
+
+
+def test_right_wraps_at_end():
+    screen, changed = _make_cycling_screen()
+    screen.on_key("RIGHT")
+    screen.on_key("RIGHT")
+    screen.on_key("RIGHT")
+    assert screen._items[0].value == "A"
+
+
+def test_left_cycles_backward():
+    screen, changed = _make_cycling_screen()
+    screen.on_key("LEFT")
+    assert screen._items[0].value == "C"
+    assert changed == ["C"]
+
+
+def test_left_wraps_at_start():
+    screen, changed = _make_cycling_screen()
+    screen.on_key("LEFT")
+    screen.on_key("LEFT")
+    screen.on_key("LEFT")
+    assert screen._items[0].value == "A"
+
+
+def test_ok_on_cycling_row_cycles_forward_not_on_select():
+    selected: list[int] = []
+    items = [
+        ListMenuItem(label="X", choices=["A", "B"], value="A", on_change=lambda v: None),
+    ]
+    screen = ListMenuScreen(items=items, on_select=lambda i: selected.append(i), module_name="T")
+    screen.on_key("OK")
+    assert screen._items[0].value == "B"
+    assert selected == []
+
+
+def test_on_change_called_with_correct_value_each_step():
+    changed: list[str] = []
+    items = [ListMenuItem(label="X", choices=["A", "B", "C"], value="A", on_change=changed.append)]
+    screen = ListMenuScreen(items=items, on_select=lambda i: None, module_name="T")
+    screen.on_key("RIGHT")
+    screen.on_key("RIGHT")
+    assert changed == ["B", "C"]
+
+
+def test_non_cycling_rows_unaffected_by_left_right():
+    screen, _ = _make_cycling_screen()
+    screen.on_key("DOWN")  # move to "Other" row (no choices)
+    result_left = screen.on_key("LEFT")
+    result_right = screen.on_key("RIGHT")
+    assert result_left is None
+    assert result_right is None
+    assert screen._items[1].value is None
+
+
+def test_cycling_render_does_not_crash():
+    from PIL import Image
+    from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
+    from flint.ui.theme import Theme
+    screen, _ = _make_cycling_screen()
+    img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
+    draw = ScaledDraw(img)
+    screen.render(draw, img, Theme())
