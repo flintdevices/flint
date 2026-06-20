@@ -26,11 +26,12 @@ from flint.display.theme import (
     WARNING,
 )
 from flint.ui.key_hints import render_key_hints
+from flint.ui.primitives import HEADER_H
+from pixie.screens.detail_screen import DetailScreen, DetailField
 from pixie.screens.param_screen import ParamDef, ParamScreen
 
 _ASSETS_DIR = Path(__file__).parent / "assets" / "sites"
 
-_HEADER_H = 18
 _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = 14
@@ -165,11 +166,9 @@ class DNSSpoofTool(NavigationMixin):
         return None
 
     def _render_config(self, c: ScaledDraw, img, _t: Any) -> None:
-        self._render_header(c, img, "DNS SPOOF", _t)
-
         if self._error:
             font_xs = _default_font(_t.font_size_xs)
-            y = _HEADER_H + _PAD_Y + 4
+            y = HEADER_H + _PAD_Y + 4
             c.text((_PAD_X, y), "ERROR:", fill=ERROR, font=font_xs)
             y += _ROW_H
             for chunk in [self._error[i : i + 44] for i in range(0, min(len(self._error), 88), 44)]:
@@ -192,48 +191,15 @@ class DNSSpoofTool(NavigationMixin):
         return None
 
     def _render_status(self, c: ScaledDraw, img, _t: Any) -> None:
-        font_xs = _default_font(_t.font_size_xs)
-        self._render_header(c, img, "DNS SPOOF ●", _t)
-
-        y = _HEADER_H + _PAD_Y + 4
-        status_color = SUCCESS if self._running else _t.muted
         status_text = "RUNNING" if self._running else "STOPPED"
-
-        c.text((_PAD_X, y), "Status:", fill=_t.muted, font=font_xs)
-        c.text((60, y), status_text, fill=status_color, font=font_xs)
-        y += _ROW_H
-
-        c.text((_PAD_X, y), "Iface:", fill=_t.muted, font=font_xs)
-        c.text((60, y), self._iface[:24], fill=_t.fg, font=font_xs)
-        y += _ROW_H
-
-        c.text((_PAD_X, y), "Site:", fill=_t.muted, font=font_xs)
-        c.text((60, y), self._site[:28], fill=_t.accent, font=font_xs)
-        y += _ROW_H
-
-        if self._error:
-            c.line([(0, y), (img.width, y)], fill=_t.muted)
-            y += _PAD_Y + 2
-            c.text((_PAD_X, y), "ERR:", fill=ERROR, font=font_xs)
-            c.text((36, y), self._error[:40], fill=ERROR, font=font_xs)
-            y += _ROW_H
-
-        if self._running:
-            y += _PAD_Y
-            c.text((_PAD_X, y), "Intercepting DNS queries →", fill=WARNING, font=font_xs)
-
-        action = "Stop" if self._running else "Back"
-        render_key_hints(c, img, [("OK", action), ("BACK", "Exit")], text_color=_t.muted)
-
-    # ------------------------------------------------------------------
-    # Common
-    # ------------------------------------------------------------------
-
-    def _render_header(self, c: ScaledDraw, img, title: str, _t: Any) -> None:
-        font_sm = _default_font(_t.font_size_sm)
-        c.rectangle([(0, 0), (img.width, _HEADER_H)], fill=_t.status_bg)
-        c.text((_PAD_X, 3), title, fill=_t.accent, font=font_sm)
-        c.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=_t.muted)
+        fields = [
+            DetailField("status", "Status", status_text, accent=self._running),
+            DetailField("iface",  "Iface",  self._iface),
+            DetailField("site",   "Site",   self._site),
+            DetailField("error",  "Error",  self._error or "—"),
+        ]
+        screen = DetailScreen(title="DNS SPOOF ●", fields=fields, module_name="dns_spoof")
+        screen.render(c, img, _t)
 
     # ------------------------------------------------------------------
     # Attack lifecycle

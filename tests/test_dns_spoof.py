@@ -124,3 +124,29 @@ def test_deinit_stops_running(tool, ctx):
     tool._running = True
     tool.deinit(ctx)
     assert not tool._running
+
+
+def test_render_status_view_does_not_raise(tool, ctx):
+    """STATUS view (DetailScreen) renders without error."""
+    from flint.ui.theme import Theme
+    tool.init(ctx)
+    tool._nav_push("STATUS")
+    tool._running = False
+    tool._iface = "eth0"
+    tool._site = "google"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, theme=Theme())
+    tool.deinit(ctx)
+
+
+def test_render_status_view_running_state(tool, ctx):
+    """STATUS view renders in running state without error."""
+    from flint.ui.theme import Theme
+    tool.init(ctx)
+    tool._nav_push("STATUS")
+    tool._running = True
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, theme=Theme())
+    tool.deinit(ctx)
