@@ -1,7 +1,6 @@
 """Tests for the pixie depth/shadow system."""
-from PIL import Image
+from PIL import Image, ImageDraw
 from pixie.primitives import _draw_shadow, draw_badge, draw_card, draw_tool_header, HEADER_H
-from pixie.render_target import MockRenderTarget
 from pixie.key_hints import render_key_hints, HINT_H
 from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
 from pixie import MockThemeProvider
@@ -119,7 +118,7 @@ def test_draw_badge_has_shadow_sm():
 def test_header_top_line_is_stone600():
     """draw_tool_header must render STONE_600 at y=0 (illuminated top edge)."""
     img = _make_img(256, 170)
-    draw = MockRenderTarget(256, 170)
+    draw = ImageDraw.Draw(img)
     draw_tool_header(draw, img, "Test")
     r, g, b = img.getpixel((128, 0))
     assert (r, g, b) == (37, 38, 56)  # STONE_600
@@ -128,7 +127,7 @@ def test_header_top_line_is_stone600():
 def test_header_solid_region_is_bg_secondary():
     """Solid portion of header (y=1 to HEADER_H-7) must be BG_SECONDARY."""
     img = _make_img(256, 170)
-    draw = MockRenderTarget(256, 170)
+    draw = ImageDraw.Draw(img)
     draw_tool_header(draw, img, "Test")
     # midpoint of solid band
     r, g, b = img.getpixel((128, HEADER_H // 2))
@@ -138,7 +137,7 @@ def test_header_solid_region_is_bg_secondary():
 def test_header_bottom_row_is_transparent_over_bg():
     """Bottom pixel of header band must be lighter than BG_SECONDARY (faded)."""
     img = _make_img(256, 170)
-    draw = MockRenderTarget(256, 170)
+    draw = ImageDraw.Draw(img)
     draw_tool_header(draw, img, "Test")
     # At y=HEADER_H-1 (last row of fade), pixel must be between BG and BG_SECONDARY
     r, g, b = img.getpixel((128, HEADER_H - 1))
@@ -149,7 +148,7 @@ def test_header_bottom_row_is_transparent_over_bg():
 
 def _render_hints(hints):
     img = Image.new("RGB", (256, 170), (13, 13, 26))
-    draw = MockRenderTarget(256, 170)
+    draw = ImageDraw.Draw(img)
     render_key_hints(draw, img, hints)
     return img, draw
 
@@ -193,7 +192,7 @@ def _render_menu(items, selected_index=0):
         screen.on_key("DOWN")
 
     img = Image.new("RGB", (256, 170), (13, 13, 26))
-    draw = MockRenderTarget(256, 170)
+    draw = ImageDraw.Draw(img)
     theme = _make_menu_theme()
     screen.render(draw, img, theme)
     return img
