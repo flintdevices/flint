@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    STONE_500, STONE_600, STONE_700, STONE_800,
+    STONE_700,
     SUCCESS, WARNING, ERROR,
     load_font,
 )
@@ -17,6 +17,9 @@ from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
 from pixie.widgets.canvas import Canvas
+from pixie.widgets.step_histogram import StepHistogram
+from pixie.widgets.pie_chart import PieChart
+from pixie.widgets.battery_icon import BatteryIcon
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -70,93 +73,11 @@ def _cpu_color(pct: float) -> tuple[int, int, int]:
 
 
 def _bat_color(pct: int, charging: bool) -> tuple[int, int, int]:
-    if charging:
-        return SUCCESS
-    if pct > 60:
+    if charging or pct > 60:
         return SUCCESS
     if pct > 20:
         return WARNING
     return ERROR
-
-
-def _draw_step_histogram(
-    c,
-    rect: tuple[int, int, int, int],
-    samples: list[float],
-    bg_color: tuple,
-    fg_color: tuple,
-    max_val: float = 100.0,
-) -> None:
-    x, y, w, h = rect
-    c.rectangle([(x, y), (x + w - 1, y + h - 1)], fill=bg_color)
-    if not samples or max_val <= 0 or w < 2 or h < 2:
-        return
-    bar_w = 4
-    n = min(len(samples), w // bar_w)
-    disp = samples[-n:]
-    for i, val in enumerate(disp):
-        bar_h = max(0, int(val / max_val * (h - 1)))
-        bx = x + i * bar_w
-        if bar_h > 0:
-            c.rectangle(
-                [(bx, y + h - 1 - bar_h), (bx + bar_w - 2, y + h - 1)],
-                fill=fg_color,
-            )
-
-
-def _draw_pie(
-    c,
-    cx: int,
-    cy: int,
-    r: int,
-    used_pct: float,
-    used_color: tuple,
-    bg_color: tuple,
-) -> None:
-    bbox = [(cx - r, cy - r), (cx + r, cy + r)]
-    c.ellipse(bbox, fill=bg_color, outline=STONE_600, width=1)
-    if used_pct > 0:
-        end = -90 + used_pct / 100 * 360
-        c.pieslice([(cx - r, cy - r), (cx + r, cy + r)], start=-90, end=end, fill=used_color)
-
-
-def _draw_battery_icon(
-    c,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
-    pct: int,
-    charging: bool,
-) -> None:
-    term_w = 4
-    term_h = max(4, h * 2 // 5)
-    body_w = w - term_w
-
-    term_y = y + (h - term_h) // 2
-    c.rectangle(
-        [(x + body_w, term_y), (x + w - 1, term_y + term_h - 1)],
-        fill=STONE_600,
-    )
-
-    c.rectangle([(x, y), (x + body_w - 1, y + h - 1)], fill=STONE_800, outline=STONE_500, width=1)
-
-    if pct >= 0:
-        pad = 2
-        max_fw = body_w - 2 * pad - 2
-        fw = max(0, int(max_fw * min(pct, 100) / 100))
-        if fw > 0:
-            fill_col = _bat_color(pct, charging)
-            c.rectangle(
-                [(x + pad + 1, y + pad), (x + pad + fw, y + h - pad - 1)],
-                fill=fill_col,
-            )
-
-    if charging:
-        mx = x + body_w // 2
-        my = y + h // 2
-        c.line([(mx, my - 3), (mx, my + 3)], fill=STONE_700, width=1)
-        c.line([(mx - 3, my), (mx + 3, my)], fill=STONE_700, width=1)
 
 
 @flint_tool
@@ -329,20 +250,19 @@ class SysmonTool:
         c.text((pad, 1), f"CPU  {cpu:.0f}%", font=font_xs, fill=cpu_color)
 
         half_h = (h - 14) // 2
-        cpu_graph_rect = (pad, 12, _COL1_W - pad * 2, half_h)
-        _draw_step_histogram(c, cpu_graph_rect, cpu_hist, STONE_700, cpu_color)
+        StepHistogram(samples=cpu_hist, fg_color=cpu_color, bg_color=STONE_700).render(
+            c, None, (pad, 12, _COL1_W - pad * 2, half_h)  # type: ignore[arg-type]
+        )
 
         ram_y = 12 + half_h + 4
         ram_pct = (mem / mem_total * 100.0) if mem_total > 0 else 0.0
         ram_color = _cpu_color(ram_pct)
-        if mem_total > 0:
-            ram_label = f"RAM  {mem}/{mem_total}"
-        else:
-            ram_label = f"RAM  {mem}MB"
+        ram_label = f"RAM  {mem}/{mem_total}" if mem_total > 0 else f"RAM  {mem}MB"
         c.text((pad, ram_y), ram_label, font=font_xs, fill=ram_color)
 
-        mem_graph_rect = (pad, ram_y + 11, _COL1_W - pad * 2, h - ram_y - 13)
-        _draw_step_histogram(c, mem_graph_rect, mem_hist, STONE_700, ram_color)
+        StepHistogram(samples=mem_hist, fg_color=ram_color, bg_color=STONE_700).render(
+            c, None, (pad, ram_y + 11, _COL1_W - pad * 2, h - ram_y - 13)  # type: ignore[arg-type]
+        )
 
         # ── Column 2: Storage ────────────────────────────────────────────────
         cx2 = _COL2_X
@@ -350,8 +270,8 @@ class SysmonTool:
         c.line([(cx2, 12), (cx2 + _COL2_W, 12)], fill=STONE_700, width=1)
 
         sec_h = (h - 14) // 2
-        pie_r = min(sec_h // 2 - 2, 13)
-        pie_cx = cx2 + _COL2_W - pie_r - 4
+        pie_diam = min(sec_h - 4, 26)
+        pie_x = cx2 + _COL2_W - pie_diam - 4
 
         # Internal storage
         sec1_y = 14
@@ -363,8 +283,10 @@ class SysmonTool:
         else:
             int_pct = 0.0
             c.text((cx2 + pad, sec1_y + 11), "N/A", font=font_xs, fill=_t.muted)
-        pie1_cy = sec1_y + sec_h // 2
-        _draw_pie(c, pie_cx, pie1_cy, pie_r, int_pct, _t.accent, STONE_700)
+        pie1_y = sec1_y + (sec_h - pie_diam) // 2
+        PieChart(used_pct=int_pct, used_color=_t.accent, bg_color=STONE_700).render(
+            c, None, (pie_x, pie1_y, pie_diam, pie_diam)  # type: ignore[arg-type]
+        )
 
         div_y = 14 + sec_h
         c.line([(cx2, div_y), (cx2 + _COL2_W, div_y)], fill=STONE_700, width=1)
@@ -377,8 +299,10 @@ class SysmonTool:
             c.text((cx2 + pad, sec2_y), "SD card:", font=font_xs, fill=_t.muted)
             c.text((cx2 + pad, sec2_y + 11), f"Free {sd_free:.0f}G", font=font_xs, fill=_t.fg)
             c.text((cx2 + pad, sec2_y + 22), f"Cap: {sd_total:.0f}G", font=font_xs, fill=_t.muted)
-            pie2_cy = sec2_y + sec_h // 2
-            _draw_pie(c, pie_cx, pie2_cy, pie_r, sd_pct, _t.accent, STONE_700)
+            pie2_y = sec2_y + (sec_h - pie_diam) // 2
+            PieChart(used_pct=sd_pct, used_color=_t.accent, bg_color=STONE_700).render(
+                c, None, (pie_x, pie2_y, pie_diam, pie_diam)  # type: ignore[arg-type]
+            )
         else:
             c.text((cx2 + pad, sec2_y), "SD card:", font=font_xs, fill=_t.muted)
             c.text((cx2 + pad, sec2_y + 11), "Not found", font=font_xs, fill=_t.muted)
@@ -391,7 +315,9 @@ class SysmonTool:
         icon_w, icon_h = 52, 22
         icon_x = cx3 + (_COL3_W - icon_w) // 2
         icon_y = 15
-        _draw_battery_icon(c, icon_x, icon_y, icon_w, icon_h, bat_pct, bat_charging)
+        BatteryIcon(percent=bat_pct, charging=bat_charging).render(
+            c, None, (icon_x, icon_y, icon_w, icon_h)  # type: ignore[arg-type]
+        )
 
         stat_y = icon_y + icon_h + 6
         row_h = _ROW_H
