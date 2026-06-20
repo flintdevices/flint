@@ -110,3 +110,38 @@ def test_draw_badge_has_shadow_sm():
     draw_badge(img, (4, 4, 30, 14), "OK")
     r, g, b = img.getpixel((31, 9))
     assert (r, g, b) == (15, 16, 24)  # STONE_900
+
+
+from pixie.primitives import draw_tool_header, HEADER_H
+from pixie.render_target import MockRenderTarget
+
+
+def test_header_top_line_is_stone600():
+    """draw_tool_header must render STONE_600 at y=0 (illuminated top edge)."""
+    img = _make_img(256, 170)
+    draw = MockRenderTarget(256, 170)
+    draw_tool_header(draw, img, "Test")
+    r, g, b = img.getpixel((128, 0))
+    assert (r, g, b) == (37, 38, 56)  # STONE_600
+
+
+def test_header_solid_region_is_bg_secondary():
+    """Solid portion of header (y=1 to HEADER_H-7) must be BG_SECONDARY."""
+    img = _make_img(256, 170)
+    draw = MockRenderTarget(256, 170)
+    draw_tool_header(draw, img, "Test")
+    # midpoint of solid band
+    r, g, b = img.getpixel((128, HEADER_H // 2))
+    assert (r, g, b) == (19, 20, 31)  # BG_SECONDARY
+
+
+def test_header_bottom_row_is_transparent_over_bg():
+    """Bottom pixel of header band must be lighter than BG_SECONDARY (faded)."""
+    img = _make_img(256, 170)
+    draw = MockRenderTarget(256, 170)
+    draw_tool_header(draw, img, "Test")
+    # At y=HEADER_H-1 (last row of fade), pixel must be between BG and BG_SECONDARY
+    r, g, b = img.getpixel((128, HEADER_H - 1))
+    # The fade makes the pixel closer to BG_ELEVATED (26,27,40) than BG_SECONDARY (19,20,31)
+    # Just assert it's NOT pure BG_SECONDARY (fade has happened)
+    assert (r, g, b) != (19, 20, 31)

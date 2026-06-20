@@ -269,11 +269,31 @@ def draw_tool_header(
     breadcrumb: list[str] | None = None,
     status_text: str | None = None,
 ) -> int:
-    """Draw header strip + title/breadcrumb + optional status annotation. Returns HEADER_H."""
+    """Draw header strip with gradient fade. Returns HEADER_H."""
     from pixie.font import load_display_font
     w = img.width
-    draw.rectangle([(0, 0), (w, HEADER_H)], fill=bg_color)
 
+    # illuminated top edge (STONE_600)
+    pil_draw = ImageDraw.Draw(img)
+    pil_draw.line([(0, 0), (w, 0)], fill=STONE_600, width=1)
+
+    # solid fill from y=1 to HEADER_H - 7
+    fade_start = HEADER_H - 6
+    pil_draw.rectangle([(0, 1), (w, fade_start)], fill=bg_color)
+
+    # gradient fade: 6 lines from bg_color (alpha~200) down to transparent
+    fade_steps = 6
+    for step in range(fade_steps):
+        alpha = int(200 * (1 - (step + 1) / (fade_steps + 1)))
+        y = fade_start + step
+        r, g, b = bg_color
+        overlay_line = Image.new("RGBA", (w, 1), (r, g, b, alpha))
+        # paste with alpha compositing over existing RGB pixel row
+        bg_row = img.crop((0, y, w, y + 1)).convert("RGBA")
+        composited = Image.alpha_composite(bg_row, overlay_line)
+        img.paste(composited.convert("RGB"), (0, y))
+
+    # title / breadcrumb text (rendered after fill so it's on top)
     if breadcrumb:
         crumb_font = load_display_font(TEXT_SIZE["xs"])
         trail = " > ".join(breadcrumb)
@@ -289,7 +309,6 @@ def draw_tool_header(
             aw = len(status_text) * 5
         draw.text((w - aw - 4, 3), status_text, font=ann_font, fill=TEXT_ACCENT)
 
-    draw.line([(0, HEADER_H), (w, HEADER_H)], fill=sep_color, width=1)
     return HEADER_H
 
 
