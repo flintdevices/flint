@@ -10,6 +10,7 @@ class RenderTarget(Protocol):
     def rectangle(self, xy: Any, fill: Any = None, outline: Any = None, width: int = 1, **kw: Any) -> None: ...
     def line(self, xy: Any, fill: Any = None, width: int = 1, **kw: Any) -> None: ...
     def ellipse(self, xy: Any, fill: Any = None, outline: Any = None, width: int = 1, **kw: Any) -> None: ...
+    def pieslice(self, xy: Any, start: float, end: float, fill: Any = None, outline: Any = None, **kw: Any) -> None: ...
     def textlength(self, text: str, font: Any = None, **kw: Any) -> float: ...
 
 
@@ -29,6 +30,9 @@ class MockRenderTarget:
 
     def ellipse(self, xy: Any, fill: Any = None, outline: Any = None, width: int = 1, **kw: Any) -> None:
         self._draw.ellipse(xy, fill=fill, outline=outline, width=width, **kw)
+
+    def pieslice(self, xy: Any, start: float, end: float, fill: Any = None, outline: Any = None, **kw: Any) -> None:
+        self._draw.pieslice(xy, start=start, end=end, fill=fill, outline=outline, **kw)
 
     def textlength(self, text: str, font: Any = None, **kw: Any) -> float:
         return self._draw.textlength(text, font=font, **kw)
@@ -72,6 +76,9 @@ class ClippedDraw:
 
     def ellipse(self, xy: Any, fill: Any = None, outline: Any = None, width: int = 1, **kw: Any) -> None:
         self._t.ellipse(self._shift(xy), fill=fill, outline=outline, width=width, **kw)
+
+    def pieslice(self, xy: Any, start: float, end: float, fill: Any = None, outline: Any = None, **kw: Any) -> None:
+        self._t.pieslice(self._shift(xy), start=start, end=end, fill=fill, outline=outline, **kw)
 
     def textlength(self, text: str, font: Any = None, **kw: Any) -> float:
         return self._t.textlength(text, font=font, **kw)

@@ -303,6 +303,26 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
+    def sys_battery_percent(self) -> int:
+        """Returns battery charge level 0–100, or -1 if unavailable."""
+        ...
+
+    @abstractmethod
+    def sys_battery_voltage_mv(self) -> int:
+        """Returns battery voltage in millivolts, or -1 if unavailable."""
+        ...
+
+    @abstractmethod
+    def sys_battery_charging(self) -> bool:
+        """Returns True if the battery is currently charging or full."""
+        ...
+
+    @abstractmethod
+    def sys_sd_disk_gb(self) -> "tuple[float, float, float] | None":
+        """Returns (used_gb, free_gb, total_gb) for the SD card, or None if not present."""
+        ...
+
+    @abstractmethod
     def sys_backlight(self, level: int) -> None:
         """Set display backlight brightness.
 

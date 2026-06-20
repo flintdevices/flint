@@ -86,5 +86,11 @@ class ScaledDraw:
             width=max(1, int(width * self._scale)), **kw
         )
 
+    def pieslice(self, xy, start, end, fill=None, outline=None, width=1, **kw):
+        self._draw.pieslice(
+            self._s(xy), start=start, end=end, fill=fill, outline=outline,
+            width=max(1, int(width * self._scale)), **kw
+        )
+
     def __getattr__(self, name):
         return getattr(self._draw, name)
