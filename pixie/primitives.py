@@ -212,12 +212,12 @@ def draw_card(
     draw = ImageDraw.Draw(img)
     draw.rectangle([x0, y0, x1, y1], fill=BG_ELEVATED)
 
-    # illuminated top and left edges
-    draw.line([(x0, y0), (x1, y0)], fill=accent, width=1)
-    draw.line([(x0, y0), (x0, y1)], fill=accent, width=1)
-
     # shadow_md: right+bottom +1px in STONE_800, corner in STONE_900
     _draw_shadow(img, xy, level=2)
+
+    # illuminated top and left edges (overlay on top of shadow)
+    draw.line([(x0, y0), (x1, y0)], fill=accent, width=1)
+    draw.line([(x0, y0), (x0, y1)], fill=accent, width=1)
 
 
 def draw_alert(
