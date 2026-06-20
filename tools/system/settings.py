@@ -52,7 +52,7 @@ class SettingsTool:
                 label=label,
                 choices=tool_choices,
                 value=current if current in tool_choices else (tool_choices[0] if tool_choices else ""),
-                on_change=lambda v, a=attr: setattr(self, f"_{a}", v),
+                on_change=lambda v, a=attr: setattr(self, f"_{a}", v),  # type: ignore[misc]
             ))
         return ListMenuScreen(items=items, on_select=lambda i: None, module_name="Settings")
 

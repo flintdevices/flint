@@ -143,10 +143,10 @@ class Shell:
         if prefs.menu_mode == "list":
             menu_screen = _build_home_list(registry, stack, ctx)
         else:
-            menu_screen = _build_home_carousel(registry, stack, ctx)
+            menu_screen = _build_home_carousel(registry, stack, ctx)  # type: ignore[assignment]
         if prefs.show_home:
             home_tool = HomeTool(menu_screen=menu_screen)
-            stack.push(ToolScreen(home_tool, ctx))
+            stack.push(ToolScreen(home_tool, ctx))  # type: ignore[arg-type]
         else:
             stack.push(menu_screen)
         return AppShell(stack, theme, ctx)

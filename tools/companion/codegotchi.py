@@ -3,6 +3,8 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+from flint import notifications as _notif
+
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import BG_ELEVATED, ERROR
@@ -78,14 +80,17 @@ class CodeGotchiTool:
             self._happy_until = now + 2.0
 
         if now < self._happy_until:
+            _notif.post("codegotchi", "Level up! 🎉")
             return "happy"
 
         if rt.connected and current_tool and rt.status == "thinking":
+            _notif.post("codegotchi", rt.last_tool or "Working…")
             return "thinking"
 
         recently_active = current_tool and (now - self._last_tool_time) < 3.0
 
         if rt.connected and recently_active:
+            _notif.post("codegotchi", rt.last_tool or "Working…")
             return "working"
 
         return "idle"

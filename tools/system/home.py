@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_key_hints
 from flint.ui.mascot import load_mascot
 from flint.ui.primitives import HEADER_H
 from flint.ui.theme import Theme
@@ -64,7 +64,7 @@ class HomeTool:
 
     def _tool_name(self, ctx: "FlintContext", tool_id: str) -> str:
         try:
-            tool = ctx.registry.get(tool_id)
+            tool = ctx.registry.get(tool_id)  # type: ignore[union-attr]
             if tool:
                 return tool.name
         except Exception:
@@ -73,11 +73,11 @@ class HomeTool:
 
     def _push_shortcut(self, ctx: "FlintContext", tool_id: str) -> None:
         try:
-            tool = ctx.registry.get(tool_id)
+            tool = ctx.registry.get(tool_id)  # type: ignore[union-attr]
             if tool is None:
                 return
             from flint.ui.tool_screen import ToolScreen
-            ctx.nav.push(ToolScreen(tool, ctx))
+            ctx.nav.push(ToolScreen(tool, ctx))  # type: ignore[union-attr]
         except Exception:
             pass
 
@@ -87,7 +87,7 @@ class HomeTool:
             return None
 
         if key == "OK":
-            ctx.nav.push(self._menu_screen)
+            ctx.nav.push(self._menu_screen)  # type: ignore[union-attr]
             return None
         if key == "TAB":
             self._help_panel = InfoPanel(

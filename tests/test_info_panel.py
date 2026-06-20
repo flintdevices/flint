@@ -10,9 +10,13 @@ def _make():
     return draw, img
 
 
+def _noop_painter(draw, img, rect):
+    pass
+
+
 def _panel(title="HELP", painter=None):
     if painter is None:
-        painter = lambda draw, img, rect: None
+        painter = _noop_painter
     return InfoPanel(title=title, painter=painter)
 
 
@@ -52,8 +56,11 @@ def test_render_does_not_crash():
 def test_painter_called_on_render():
     draw, img = _make()
     calls = []
-    painter = lambda d, i, rect: calls.append(rect)
-    p = InfoPanel(title="T", painter=painter)
+
+    def capturing_painter(d, i, rect):
+        calls.append(rect)
+
+    p = InfoPanel(title="T", painter=capturing_painter)
     p.render(draw, img)
     assert len(calls) == 1
     x0, y0, x1, y1 = calls[0]
