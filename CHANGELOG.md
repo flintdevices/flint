@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.32] - 2026-06-20
+
+### Key Hints
+- **Improved:** Key hint labels now display with proper vertical alignment
+
+---
+
 ## [0.0.31] - 2026-06-20
 
 ### Fonts
