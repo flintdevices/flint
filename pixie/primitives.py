@@ -13,7 +13,10 @@ from pixie.tokens import (
     ERROR,
     INFO,
     STONE_500,
+    STONE_600,
     STONE_700,
+    STONE_800,
+    STONE_900,
     SUCCESS,
     TEXT_ACCENT,
     TEXT_INVERSE,
@@ -35,6 +38,40 @@ def _blend_rgba_over_rgb(base: Image.Image, overlay: Image.Image) -> Image.Image
 
 def _alpha_color(rgb: tuple[int, int, int], alpha: int) -> tuple[int, int, int, int]:
     return (rgb[0], rgb[1], rgb[2], alpha)
+
+
+def _draw_shadow(
+    img: Image.Image,
+    xy: tuple[int, int, int, int],
+    *,
+    level: int,
+) -> None:
+    """Draw pixel-shadow around a bounding box.
+
+    level=1 (shadow_sm): right+bottom +1px lines in STONE_900. Used for
+    interactive elements (selected menu row, soft key buttons).
+
+    level=2 (shadow_md): illuminated top+left border in STONE_600, shadow
+    right+bottom +1px in STONE_800, corner pixel in STONE_900. Used for
+    content cards/panels.
+    """
+    if level not in (1, 2):
+        raise ValueError(f"_draw_shadow level must be 1 or 2, got {level}")
+
+    x0, y0, x1, y1 = xy
+    draw = ImageDraw.Draw(img)
+
+    if level == 1:
+        draw.line([(x1 + 1, y0), (x1 + 1, y1)], fill=STONE_900, width=1)
+        draw.line([(x0, y1 + 1), (x1, y1 + 1)], fill=STONE_900, width=1)
+        draw.point((x1 + 1, y1 + 1), fill=STONE_900)
+
+    elif level == 2:
+        draw.line([(x0, y0), (x1, y0)], fill=STONE_600, width=1)
+        draw.line([(x0, y0), (x0, y1)], fill=STONE_600, width=1)
+        draw.line([(x1 + 1, y0), (x1 + 1, y1)], fill=STONE_800, width=1)
+        draw.line([(x0, y1 + 1), (x1, y1 + 1)], fill=STONE_800, width=1)
+        draw.point((x1 + 1, y1 + 1), fill=STONE_900)
 
 
 def draw_button(
