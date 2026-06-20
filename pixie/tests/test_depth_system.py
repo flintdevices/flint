@@ -145,3 +145,41 @@ def test_header_bottom_row_is_transparent_over_bg():
     # The fade makes the pixel closer to BG_ELEVATED (26,27,40) than BG_SECONDARY (19,20,31)
     # Just assert it's NOT pure BG_SECONDARY (fade has happened)
     assert (r, g, b) != (19, 20, 31)
+
+
+from pixie.key_hints import render_key_hints, HINT_H
+
+
+def _render_hints(hints):
+    img = Image.new("RGB", (256, 170), (13, 13, 26))
+    draw = MockRenderTarget(256, 170)
+    render_key_hints(draw, img, hints)
+    return img, draw
+
+
+def test_hint_h_is_unchanged():
+    """HINT_H must remain 13 to avoid layout breakage."""
+    assert HINT_H == 13
+
+
+def test_key_hints_renders_without_error():
+    img, draw = _render_hints([("OK", "Run"), ("BACK", "Cancel")])
+    # non-blank: some pixels in the footer area should differ from background
+    footer_pixels = [img.getpixel((x, 160)) for x in range(10, 250, 20)]
+    assert any(p != (13, 13, 26) for p in footer_pixels)
+
+
+def test_key_hints_empty_list_does_not_raise():
+    img, draw = _render_hints([])
+
+
+def test_key_hints_three_buttons_do_not_raise():
+    img, draw = _render_hints([("OK", "Run"), ("BACK", "Cancel"), ("KEY1", "Scan")])
+
+
+def test_key_hints_button_area_has_elevated_bg():
+    """Button boxes must be drawn with BG_ELEVATED fill (26,27,40)."""
+    img, draw = _render_hints([("OK", "Run")])
+    # sample pixels across footer band — at least one should be BG_ELEVATED
+    footer_pixels = [img.getpixel((x, 162)) for x in range(5, 250, 5)]
+    assert (26, 27, 40) in footer_pixels
