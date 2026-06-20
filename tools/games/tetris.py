@@ -16,6 +16,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
+from pixie.widgets.canvas import Canvas
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -176,18 +177,12 @@ class TetrisTool:
     def deinit(self, ctx: FlintContext) -> None:
         self._stop = True
 
-    def _draw_cell(self, c: ScaledDraw, px: int, py: int, color: tuple) -> None:
-        c.rectangle([(px + 1, py + 1), (px + _CELL - 1, py + _CELL - 1)], fill=color)
-
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
 
         c.rectangle([(0, 0), (w, h)], fill=VOID)
-
         draw_tool_header(c, img, "TETRIS", title_color=TEXT_ACCENT)
 
         with self._lock:
@@ -203,68 +198,83 @@ class TetrisTool:
             level = self._level
             game_over = self._game_over
 
-        # Board background
-        bx1 = _OX
-        by1 = _OY
-        bx2 = bx1 + _BOARD_W * _CELL
-        by2 = by1 + _BOARD_H * _CELL
-        c.rectangle([(bx1 - 1, by1 - 1), (bx2, by2)], fill=BG_PRIMARY, outline=STONE_600)
+        board_rect = (_OX, _OY, _BOARD_W * _CELL, _BOARD_H * _CELL)
+        Canvas(painter=lambda draw, img, rect: self._paint_board(
+            draw, rect, board, piece, px, py, pcolor, game_over, _t
+        )).render(c, img, board_rect)
+
+        panel_rect = (_PANEL_X, _OY, w - _PANEL_X - _PAD_X, _BOARD_H * _CELL)
+        Canvas(painter=lambda draw, img, rect: self._paint_panel(
+            draw, rect, score, level, lines, nidx, nshape, _t
+        )).render(c, img, panel_rect)
+
+        render_key_hints(c, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("BACK", "Exit")])
+
+    def _paint_board(self, c, rect, board, piece, px, py, pcolor, game_over, _t) -> None:
+        x, y, w, h = rect
+        c.rectangle([(0, 0), (w, h)], fill=BG_PRIMARY, outline=STONE_600)
 
         # Faint grid
         for gc in range(1, _BOARD_W):
-            lx = bx1 + gc * _CELL
-            c.line([(lx, by1), (lx, by2 - 1)], fill=STONE_800, width=1)
+            lx = gc * _CELL
+            c.line([(lx, 0), (lx, h - 1)], fill=STONE_800, width=1)
         for gr in range(1, _BOARD_H):
-            ly = by1 + gr * _CELL
-            c.line([(bx1, ly), (bx2 - 1, ly)], fill=STONE_800, width=1)
+            ly = gr * _CELL
+            c.line([(0, ly), (w - 1, ly)], fill=STONE_800, width=1)
 
         # Board cells
         for r in range(_BOARD_H):
             for col in range(_BOARD_W):
                 cell = board[r][col]
                 if cell is not None:
-                    self._draw_cell(c, bx1 + col * _CELL, by1 + r * _CELL, cell)
+                    cx = col * _CELL
+                    cy = r * _CELL
+                    c.rectangle([(cx + 1, cy + 1), (cx + _CELL - 1, cy + _CELL - 1)], fill=cell)
 
-        # Current piece (may be partially above board)
+        # Current piece
         for r, row in enumerate(piece):
             for col, v in enumerate(row):
                 if v:
-                    cy = py + r
-                    if cy >= 0:
-                        self._draw_cell(c, bx1 + (px + col) * _CELL, by1 + cy * _CELL, pcolor)
+                    ry = py + r
+                    if ry >= 0:
+                        cx = (px + col) * _CELL
+                        cy = ry * _CELL
+                        c.rectangle([(cx + 1, cy + 1), (cx + _CELL - 1, cy + _CELL - 1)], fill=pcolor)
 
-        # Side panel
-        sx = _PANEL_X
-        sy = _OY + 2
-        c.text((sx, sy), "SCORE", font=font_xs, fill=TEXT_MUTED)
+        if game_over:
+            ov_x = 2
+            ov_y = h // 2 - 14
+            ov_w = w - 4
+            draw_banner(c, (ov_x, ov_y, ov_x + ov_w, ov_y + 28), "GAME OVER", "OK to restart", ERROR)
+
+    def _paint_panel(self, c, rect, score, level, lines, nidx, nshape, _t) -> None:
+        font_xs = load_font("xs")
+        font_sm = load_font("sm")
+        x, y, w, h = rect
+        sy = 2
+        c.text((0, sy), "SCORE", font=font_xs, fill=TEXT_MUTED)
         sy += 11
-        c.text((sx, sy), str(score), font=font_sm, fill=TEXT_PRIMARY)
+        c.text((0, sy), str(score), font=font_sm, fill=TEXT_PRIMARY)
         sy += 16
-        c.text((sx, sy), "LVL", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, sy), "LVL", font=font_xs, fill=TEXT_MUTED)
         sy += 11
-        c.text((sx, sy), str(level), font=font_sm, fill=SUCCESS)
+        c.text((0, sy), str(level), font=font_sm, fill=SUCCESS)
         sy += 16
-        c.text((sx, sy), "LINES", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, sy), "LINES", font=font_xs, fill=TEXT_MUTED)
         sy += 11
-        c.text((sx, sy), str(lines), font=font_sm, fill=INFO)
+        c.text((0, sy), str(lines), font=font_sm, fill=INFO)
         sy += 18
-        c.line([(sx, sy), (w - _PAD_X, sy)], fill=STONE_700, width=1)
+        c.line([(0, sy), (w, sy)], fill=STONE_700, width=1)
         sy += 4
-        c.text((sx, sy), "NEXT", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, sy), "NEXT", font=font_xs, fill=TEXT_MUTED)
         sy += 11
         ncolor = _COLORS[nidx]
         for r, row in enumerate(nshape):
             for col, v in enumerate(row):
                 if v:
-                    self._draw_cell(c, sx + col * _CELL, sy + r * _CELL, ncolor)
-
-        if game_over:
-            ov_x = bx1 + 2
-            ov_y = by1 + _BOARD_H * _CELL // 2 - 14
-            ov_w = _BOARD_W * _CELL - 4
-            draw_banner(c, (ov_x, ov_y, ov_x + ov_w, ov_y + 28), "GAME OVER", "OK to restart", ERROR)
-
-        render_key_hints(c, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("BACK", "Exit")])
+                    cx = col * _CELL
+                    cy = sy + r * _CELL
+                    c.rectangle([(cx + 1, cy + 1), (cx + _CELL - 1, cy + _CELL - 1)], fill=ncolor)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":
