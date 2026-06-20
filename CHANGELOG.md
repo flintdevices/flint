@@ -6,6 +6,19 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.33] - 2026-06-20
+
+### Home
+- **New:** Home screen with clock, mascot, system notifications, and customizable D-pad shortcuts. Press and hold BACK for 1 second to exit.
+
+### Settings
+- **New:** Customize D-pad shortcuts in Settings, and choose whether to display the home screen on startup.
+
+### System Monitor
+- **New:** Dashboard now displays battery percentage, voltage, and charging status. SD card storage usage shown with pie charts. Enhanced 3-column layout with CPU and memory history visualization.
+
+---
+
 ## [0.0.32] - 2026-06-20
 
 ### Key Hints
