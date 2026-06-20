@@ -6,6 +6,20 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.31] - 2026-06-20
+
+### Fonts
+- **Improved:** Font rendering upgraded to JetBrains Mono for clearer, crisper text display
+
+### Interface
+- **New:** Interface redesigned with visual depth (shadows and elevated elements), virtual keyboard for d-pad text entry, and enhanced components (detail screens, enriched forms, list items with sublabels and badges, breadcrumb navigation, and status indicators)
+- **Improved:** Modal dialogs now support theme-aware styling
+
+### Settings
+- **Improved:** Theme and menu mode now cycle inline without opening the settings menu
+
+---
+
 ## [0.0.30] - 2026-06-18
 
 ### General
