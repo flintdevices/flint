@@ -1,0 +1,94 @@
+from __future__ import annotations
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+from unittest.mock import MagicMock, patch
+from PIL import Image
+from flint.display.config import ScaledDraw, DISPLAY_WIDTH, DISPLAY_HEIGHT
+from tools.system.home import HomeTool
+
+
+def _img():
+    return Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
+
+
+def _ctx(shortcuts=None):
+    ctx = MagicMock()
+    ctx.nav = MagicMock()
+    from flint.core.prefs import Prefs
+    prefs = Prefs(**(shortcuts or {}))
+    # Registry stub: returns tool whose .name matches tool_id
+    def get_tool(tool_id):
+        t = MagicMock()
+        t.id = tool_id
+        t.name = tool_id.replace("_", " ").title()
+        return t
+    ctx.registry = MagicMock()
+    ctx.registry.get.side_effect = lambda tid: get_tool(tid)
+    return ctx, prefs
+
+
+def _tool(ctx=None, prefs=None, menu_screen=None):
+    if ctx is None:
+        ctx, prefs = _ctx()
+    if prefs is None:
+        from flint.core.prefs import Prefs
+        prefs = Prefs()
+    t = HomeTool(menu_screen=menu_screen or MagicMock())
+    with patch("tools.system.home.PrefsStore.load", return_value=prefs):
+        t.init(ctx)
+    return t, ctx
+
+
+def test_init_returns_fast():
+    import time
+    ctx, prefs = _ctx()
+    t = HomeTool(menu_screen=MagicMock())
+    start = time.monotonic()
+    with patch("tools.system.home.PrefsStore.load", return_value=prefs):
+        t.init(ctx)
+    assert (time.monotonic() - start) < 0.016
+
+
+def test_hidden_attribute():
+    assert HomeTool.hidden is True
+
+
+def test_render_does_not_crash():
+    t, ctx = _tool()
+    img = _img()
+    draw = ScaledDraw(img)
+    t.render(draw, img)
+
+
+def test_ok_pushes_menu_screen():
+    menu = MagicMock()
+    t, ctx = _tool(menu_screen=menu)
+    t.on_key(ctx, "OK")
+    ctx.nav.push.assert_called_once_with(menu)
+
+
+def test_back_is_noop():
+    t, ctx = _tool()
+    result = t.on_key(ctx, "BACK")
+    assert result is None
+    ctx.nav.push.assert_not_called()
+
+
+def test_up_pushes_tool_screen():
+    t, ctx = _tool()
+    t.on_key(ctx, "UP")
+    ctx.nav.push.assert_called_once()
+
+
+def test_tab_activates_info_panel():
+    t, ctx = _tool()
+    t.on_key(ctx, "TAB")
+    assert t._help_panel is not None
+    assert t._help_panel.active is True
+
+
+def test_deinit_is_idempotent():
+    t, ctx = _tool()
+    t.deinit(ctx)
+    t.deinit(ctx)  # must not raise
