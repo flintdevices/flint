@@ -6,15 +6,15 @@ from typing import Any
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
-    TEXT_PRIMARY, TEXT_MUTED,
+    VOID, STONE_700,
+    TEXT_MUTED,
     WARNING, ERROR, INFO,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from pixie.widgets import ScrollableTable
 
-_HEADER_H = 18
 _PAD_X    = 4
 _PAD_Y    = 2
 
@@ -67,24 +67,21 @@ class EapolInjectTool:
 
     def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
         from flint.ui.theme import Theme
-        _theme = theme or Theme()  # noqa: F841 — resolved for future theme-adaptive tokens
+        _theme = theme or Theme()
         w, h = img.width, img.height
 
-        font_sm = load_font("sm")
         font_xs = load_font("xs")
 
         c.rectangle([(0, 0), (w, h)], fill=VOID)
 
-        # Header
-        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        draw_tool_header(c, img, "EAPOL INJECT", title_color=_theme.fg, bg_color=_theme.status_bg)
+
         mode_badge = "ACTIVE" if self._mode == "active" else "PASSIVE"
-        badge_color = WARNING if self._mode == "active" else INFO
-        c.text((_PAD_X, 3), "EAPOL INJECT", font=font_sm, fill=TEXT_PRIMARY)
-        c.text((w - 52, 3), mode_badge, font=font_sm, fill=badge_color)
+        badge_variant = "warning" if self._mode == "active" else "cyan"
+        badge_w = len(mode_badge) * 6 + 8
+        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), mode_badge, variant=badge_variant)
 
-        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
-
-        content_top = _HEADER_H + _PAD_Y + 2
+        content_top = HEADER_H + _PAD_Y + 2
         content_bottom = h - HINT_H - _PAD_Y
 
         with self._lock:
