@@ -16,6 +16,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
+from pixie.widgets.canvas import Canvas
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -176,10 +177,8 @@ class PongTool:
         _t = theme or Theme()
         w, h = img.width, img.height
         font_sm = load_font("sm")
-        font_xs = load_font("xs")
 
         c.rectangle([(0, 0), (w, h)], fill=VOID)
-
         draw_tool_header(c, img, "PONG", title_color=TEXT_ACCENT)
 
         with self._lock:
@@ -189,46 +188,48 @@ class PongTool:
         sw = len(score_txt) * 7
         c.text((w // 2 - sw // 2, 3), score_txt, font=font_sm, fill=TEXT_PRIMARY)
 
-        # Game area border
-        gx1, gy1 = _GX, _GY
-        gx2 = gx1 + _GW
-        gy2 = gy1 + _GH
-        c.rectangle([(gx1, gy1), (gx2, gy2)], fill=BG_PRIMARY, outline=STONE_600)
+        Canvas(painter=lambda draw, img, rect: self._paint_game(draw, rect, s, _t)).render(
+            c, img, (_GX, _GY, _GW, _GH)
+        )
 
-        # Center dashed line
-        for yy in range(gy1 + 4, gy2, 8):
-            c.line([(gx1 + _GW // 2, yy), (gx1 + _GW // 2, min(yy + 4, gy2))],
-                      fill=STONE_700, width=1)
+        render_key_hints(c, img, hints=[("▲▼", "Move"), ("OK", "Start"), ("TAB", "Reset"), ("BACK", "Exit")])
+
+    def _paint_game(self, c, rect, s, _t) -> None:
+        x, y, w, h = rect
+        c.rectangle([(0, 0), (w - 1, h - 1)], fill=BG_PRIMARY, outline=STONE_600)
+
+        # Center dashes
+        for yy in range(4, h, 8):
+            c.line([(w // 2, yy), (w // 2, min(yy + 4, h))], fill=STONE_700, width=1)
 
         # Player paddle
-        px = gx1 + 8
-        py1 = gy1 + int(s["player_y"])
-        c.rectangle([(px, py1), (px + _PADDLE_W, py1 + _PADDLE_H)], fill=CYAN_500)
+        py1 = int(s["player_y"])
+        c.rectangle([(8, py1), (8 + _PADDLE_W, py1 + _PADDLE_H)], fill=CYAN_500)
 
         # AI paddle
-        ax = gx1 + _GW - 8 - _PADDLE_W
-        ay1 = gy1 + int(s["ai_y"])
+        ax = w - 8 - _PADDLE_W
+        ay1 = int(s["ai_y"])
         c.rectangle([(ax, ay1), (ax + _PADDLE_W, ay1 + _PADDLE_H)], fill=WARNING)
 
         # Ball
-        bx = gx1 + int(s["ball_x"])
-        by = gy1 + int(s["ball_y"])
+        bx = int(s["ball_x"])
+        by = int(s["ball_y"])
         c.rectangle([(bx, by), (bx + _BALL_SIZE, by + _BALL_SIZE)], fill=SUCCESS)
 
         # Overlays
+        font_sm = load_font("sm")
+        font_xs = load_font("xs")
         if s["paused"] and not s["game_over"]:
-            mid_x = gx1 + _GW // 2
-            c.text((mid_x - 20, gy1 + _GH // 2 - 8), "PAUSED", font=font_sm, fill=TEXT_MUTED)
-            c.text((mid_x - 28, gy1 + _GH // 2 + 4), "OK to start", font=font_xs, fill=TEXT_MUTED)
+            mid_x = w // 2
+            c.text((mid_x - 20, h // 2 - 8), "PAUSED", font=font_sm, fill=TEXT_MUTED)
+            c.text((mid_x - 28, h // 2 + 4), "OK to start", font=font_xs, fill=TEXT_MUTED)
 
         if s["game_over"]:
             winner = "YOU WIN!" if s["p_score"] >= _WIN_SCORE else "AI WINS"
-            ov_x = gx1 + _GW // 2 - 40
-            ov_y = gy1 + _GH // 2 - 14
+            ov_x = w // 2 - 40
+            ov_y = h // 2 - 14
             color = SUCCESS if s["p_score"] >= _WIN_SCORE else ERROR
             draw_banner(c, (ov_x, ov_y, ov_x + 80, ov_y + 28), winner, "OK=restart", color)
-
-        render_key_hints(c, img, hints=[("▲▼", "Move"), ("OK", "Start"), ("TAB", "Reset"), ("BACK", "Exit")])
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":
