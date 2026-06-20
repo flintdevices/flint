@@ -162,6 +162,18 @@ class MockSysHAL:
             "wlan0": (2048, 256),
         }
 
+    def battery_percent(self) -> int:
+        return 69
+
+    def battery_voltage_mv(self) -> int:
+        return 7400
+
+    def battery_charging(self) -> bool:
+        return False
+
+    def sd_disk_gb(self) -> tuple[float, float, float] | None:
+        return (64.0, 64.0, 128.0)
+
     def backlight(self, level: int) -> None:
         pass
 

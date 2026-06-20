@@ -3,7 +3,7 @@ from pixie.widgets.stat_card import StatCard
 from pixie.widgets.sparkline import Sparkline
 from pixie.widgets.line_chart import LineChart
 from pixie.widgets.stats_grid import StatsGrid
-from pixie.widgets import Canvas
+from pixie.widgets import Canvas, StepHistogram, PieChart, BatteryIcon
 from flint.display.config import ScaledDraw
 from flint.display.theme import SUCCESS, WARNING, ERROR, TEXT_PRIMARY
 from PIL import Image
@@ -189,3 +189,106 @@ def test_canvas_no_bg_does_not_draw_background():
     img = Image.new("RGB", (320, 170))
     canvas.render(spy, img, (0, 0, 320, 170))
     assert spy.rect_calls == []
+
+
+# ---------------------------------------------------------------------------
+# StepHistogram
+# ---------------------------------------------------------------------------
+
+def test_step_histogram_renders_with_data():
+    widget = StepHistogram(samples=[10.0, 50.0, 80.0, 30.0], fg_color=SUCCESS)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 18, 100, 60))
+
+
+def test_step_histogram_renders_empty():
+    widget = StepHistogram(samples=[])
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 18, 100, 60))  # must not raise
+
+
+def test_step_histogram_custom_max_val():
+    widget = StepHistogram(samples=[256.0, 512.0], max_val=1024.0)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 0, 80, 50))
+
+
+def test_step_histogram_tiny_rect_does_not_raise():
+    widget = StepHistogram(samples=[10.0, 20.0])
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 0, 1, 1))  # degenerate rect
+
+
+# ---------------------------------------------------------------------------
+# PieChart
+# ---------------------------------------------------------------------------
+
+def test_pie_chart_renders_fully_used():
+    widget = PieChart(used_pct=100.0, used_color=ERROR)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 18, 30, 30))
+
+
+def test_pie_chart_renders_zero():
+    widget = PieChart(used_pct=0.0)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 18, 30, 30))  # must not raise
+
+
+def test_pie_chart_renders_partial():
+    widget = PieChart(used_pct=42.5, used_color=WARNING)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (100, 40, 26, 26))
+
+
+def test_pie_chart_tiny_rect_does_not_raise():
+    widget = PieChart(used_pct=50.0)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 0, 1, 1))
+
+
+# ---------------------------------------------------------------------------
+# BatteryIcon
+# ---------------------------------------------------------------------------
+
+def test_battery_icon_renders_charged():
+    widget = BatteryIcon(percent=90, charging=False)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 18, 52, 22))
+
+
+def test_battery_icon_renders_charging():
+    widget = BatteryIcon(percent=45, charging=True)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 18, 52, 22))
+
+
+def test_battery_icon_renders_critical():
+    widget = BatteryIcon(percent=5, charging=False)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 18, 52, 22))
+
+
+def test_battery_icon_renders_unavailable():
+    widget = BatteryIcon(percent=-1, charging=False)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    widget.render(draw, img, (0, 18, 52, 22))  # must not raise
+
+
+def test_battery_icon_renders_via_mock_rt():
+    widget = BatteryIcon(percent=69, charging=False)
+    rt = MockRenderTarget()
+    img = Image.new("RGB", (320, 170))
+    widget.render(rt, img, (10, 10, 52, 22))

@@ -16,8 +16,10 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
-from pixie.widgets import Sparkline
 from pixie.widgets.canvas import Canvas
+from pixie.widgets.step_histogram import StepHistogram
+from pixie.widgets.pie_chart import PieChart
+from pixie.widgets.battery_icon import BatteryIcon
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -27,9 +29,16 @@ _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = 13
 _REFRESH_INTERVAL = 2.0
-_CPU_HISTORY_LEN = 60
+_HISTORY_LEN = 60
 
 _VIEWS = ["Dashboard", "CPU Graph", "Network", "Net Info"]
+
+# Column layout constants (canvas-local, content area is 320 wide)
+_COL1_W = 102
+_COL2_X = _COL1_W + 3
+_COL2_W = 106
+_COL3_X = _COL2_X + _COL2_W + 3
+_COL3_W = 320 - _COL3_X   # = 106
 
 
 def _fmt_bytes(b: int) -> str:
@@ -63,6 +72,14 @@ def _cpu_color(pct: float) -> tuple[int, int, int]:
     return SUCCESS
 
 
+def _bat_color(pct: int, charging: bool) -> tuple[int, int, int]:
+    if charging or pct > 60:
+        return SUCCESS
+    if pct > 20:
+        return WARNING
+    return ERROR
+
+
 @flint_tool
 class SysmonTool:
     id = "sysmon"
@@ -82,11 +99,16 @@ class SysmonTool:
         self._disk_used: float = 0.0
         self._disk_free: float = 0.0
         self._disk_total: float = 0.0
+        self._sd_disk: tuple[float, float, float] | None = None
+        self._bat_pct: int = -1
+        self._bat_mv: int = -1
+        self._bat_charging: bool = False
         self._uptime: int = 0
         self._load: float = 0.0
         self._net_rates: dict[str, tuple[int, int]] = {}
         self._iface_ips: list[tuple[str, str]] = []
-        self._cpu_history: deque[float] = deque(maxlen=_CPU_HISTORY_LEN)
+        self._cpu_history: deque[float] = deque(maxlen=_HISTORY_LEN)
+        self._mem_history: deque[float] = deque(maxlen=_HISTORY_LEN)
         self._ctx: FlintContext | None = None
 
     def init(self, ctx: FlintContext) -> None:
@@ -109,22 +131,34 @@ class SysmonTool:
         hal = self._ctx.hal
         cpu = hal.sys_cpu_percent()
         mem_mb = hal.sys_memory_mb()
+        mem_total_mb = hal.sys_mem_total_mb()
         temp = hal.sys_temp_celsius()
         disk = hal.sys_disk_gb()
+        sd_disk = hal.sys_sd_disk_gb()
+        bat_pct = hal.sys_battery_percent()
+        bat_mv = hal.sys_battery_voltage_mv()
+        bat_charging = hal.sys_battery_charging()
         uptime = hal.sys_uptime_seconds()
         load = hal.sys_load_avg()
         net_rates = hal.sys_net_rates()
         iface_ips = hal.sys_iface_ips()
+        mem_pct = (mem_mb / mem_total_mb * 100.0) if mem_total_mb > 0 else 0.0
         with self._lock:
             self._cpu_pct = cpu
             self._mem_used = mem_mb
+            self._mem_total = mem_total_mb
             self._temp = temp
             self._disk_used, self._disk_free, self._disk_total = disk
+            self._sd_disk = sd_disk
+            self._bat_pct = bat_pct
+            self._bat_mv = bat_mv
+            self._bat_charging = bat_charging
             self._uptime = uptime
             self._load = load
             self._net_rates = net_rates
             self._iface_ips = iface_ips
             self._cpu_history.append(cpu)
+            self._mem_history.append(mem_pct)
 
     def deinit(self, ctx: FlintContext) -> None:
         self._stop = True
@@ -148,19 +182,29 @@ class SysmonTool:
         with self._lock:
             cpu = self._cpu_pct
             mem = self._mem_used
+            mem_total = self._mem_total
             temp = self._temp
             disk_used = self._disk_used
             disk_free = self._disk_free
             disk_total = self._disk_total
+            sd_disk = self._sd_disk
+            bat_pct = self._bat_pct
+            bat_mv = self._bat_mv
+            bat_charging = self._bat_charging
             uptime = self._uptime
             load = self._load
             net_rates = dict(self._net_rates)
             iface_ips = list(self._iface_ips)
             cpu_hist = list(self._cpu_history)
+            mem_hist = list(self._mem_history)
 
         if view_name == "Dashboard":
             canvas = Canvas(painter=lambda draw, img, rect: self._paint_dashboard(
-                draw, rect, cpu, mem, temp, disk_used, disk_free, disk_total, uptime, load, _t,
+                draw, rect,
+                cpu, mem, mem_total, temp,
+                disk_used, disk_free, disk_total,
+                sd_disk, bat_pct, bat_mv, bat_charging,
+                uptime, load, cpu_hist, mem_hist, _t,
             ))
             canvas.render(c, img, (0, content_top, w, content_bottom - content_top))
         elif view_name == "CPU Graph":
@@ -188,43 +232,116 @@ class SysmonTool:
 
     def _paint_dashboard(
         self, c, rect,
-        cpu, mem, temp, disk_used, disk_free, disk_total, uptime, load,
-        _t,
+        cpu, mem, mem_total, temp,
+        disk_used, disk_free, disk_total,
+        sd_disk, bat_pct, bat_mv, bat_charging,
+        uptime, load, cpu_hist, mem_hist, _t,
     ) -> None:
-        x, y_off, w, h = rect
+        _x, _y, w, h = rect
         font_xs = load_font("xs")
-        y = 2
 
-        c.text((_PAD_X, y), "CPU", font=font_xs, fill=_t.muted)
-        bar_x = 30
-        bar_w = w - bar_x - _PAD_X - 38
-        c.rectangle([(bar_x, y + 1), (bar_x + bar_w, y + 8)], outline=STONE_700, width=1)
-        fill_w = max(0, int(cpu / 100 * bar_w))
-        if fill_w > 0:
-            c.rectangle([(bar_x + 1, y + 2), (bar_x + fill_w, y + 7)], fill=_cpu_color(cpu))
-        c.text((bar_x + bar_w + 4, y), f"{cpu:.0f}%", font=font_xs, fill=_cpu_color(cpu))
-        y += _ROW_H
+        # Vertical column dividers
+        c.line([(_COL2_X - 1, 0), (_COL2_X - 1, h)], fill=STONE_700, width=1)
+        c.line([(_COL3_X - 1, 0), (_COL3_X - 1, h)], fill=STONE_700, width=1)
+
+        # ── Column 1: CPU + RAM ──────────────────────────────────────────────
+        pad = 3
+        cpu_color = _cpu_color(cpu)
+        c.text((pad, 1), f"CPU  {cpu:.0f}%", font=font_xs, fill=cpu_color)
+
+        half_h = (h - 14) // 2
+        StepHistogram(samples=cpu_hist, fg_color=cpu_color, bg_color=STONE_700).render(
+            c, None, (pad, 12, _COL1_W - pad * 2, half_h)  # type: ignore[arg-type]
+        )
+
+        ram_y = 12 + half_h + 4
+        ram_pct = (mem / mem_total * 100.0) if mem_total > 0 else 0.0
+        ram_color = _cpu_color(ram_pct)
+        ram_label = f"RAM  {mem}/{mem_total}" if mem_total > 0 else f"RAM  {mem}MB"
+        c.text((pad, ram_y), ram_label, font=font_xs, fill=ram_color)
+
+        StepHistogram(samples=mem_hist, fg_color=ram_color, bg_color=STONE_700).render(
+            c, None, (pad, ram_y + 11, _COL1_W - pad * 2, h - ram_y - 13)  # type: ignore[arg-type]
+        )
+
+        # ── Column 2: Storage ────────────────────────────────────────────────
+        cx2 = _COL2_X
+        c.text((cx2 + pad, 1), "Storage", font=font_xs, fill=_t.muted)
+        c.line([(cx2, 12), (cx2 + _COL2_W, 12)], fill=STONE_700, width=1)
+
+        sec_h = (h - 14) // 2
+        pie_diam = min(sec_h - 4, 26)
+        pie_x = cx2 + _COL2_W - pie_diam - 4
+
+        # Internal storage
+        sec1_y = 14
+        c.text((cx2 + pad, sec1_y), "Internal:", font=font_xs, fill=_t.muted)
+        if disk_total > 0:
+            int_pct = disk_used / disk_total * 100.0
+            c.text((cx2 + pad, sec1_y + 11), f"Free {disk_free:.1f}G", font=font_xs, fill=_t.fg)
+            c.text((cx2 + pad, sec1_y + 22), f"Cap: {disk_total:.0f}G", font=font_xs, fill=_t.muted)
+        else:
+            int_pct = 0.0
+            c.text((cx2 + pad, sec1_y + 11), "N/A", font=font_xs, fill=_t.muted)
+        pie1_y = sec1_y + (sec_h - pie_diam) // 2
+        PieChart(used_pct=int_pct, used_color=_t.accent, bg_color=STONE_700).render(
+            c, None, (pie_x, pie1_y, pie_diam, pie_diam)  # type: ignore[arg-type]
+        )
+
+        div_y = 14 + sec_h
+        c.line([(cx2, div_y), (cx2 + _COL2_W, div_y)], fill=STONE_700, width=1)
+
+        # SD card
+        sec2_y = div_y + 2
+        if sd_disk is not None:
+            sd_used, sd_free, sd_total = sd_disk
+            sd_pct = (sd_used / sd_total * 100.0) if sd_total > 0 else 0.0
+            c.text((cx2 + pad, sec2_y), "SD card:", font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec2_y + 11), f"Free {sd_free:.0f}G", font=font_xs, fill=_t.fg)
+            c.text((cx2 + pad, sec2_y + 22), f"Cap: {sd_total:.0f}G", font=font_xs, fill=_t.muted)
+            pie2_y = sec2_y + (sec_h - pie_diam) // 2
+            PieChart(used_pct=sd_pct, used_color=_t.accent, bg_color=STONE_700).render(
+                c, None, (pie_x, pie2_y, pie_diam, pie_diam)  # type: ignore[arg-type]
+            )
+        else:
+            c.text((cx2 + pad, sec2_y), "SD card:", font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec2_y + 11), "Not found", font=font_xs, fill=_t.muted)
+
+        # ── Column 3: Battery ────────────────────────────────────────────────
+        cx3 = _COL3_X
+        c.text((cx3 + pad, 1), "Battery", font=font_xs, fill=_t.muted)
+        c.line([(cx3, 12), (cx3 + _COL3_W, 12)], fill=STONE_700, width=1)
+
+        icon_w, icon_h = 52, 22
+        icon_x = cx3 + (_COL3_W - icon_w) // 2
+        icon_y = 15
+        BatteryIcon(percent=bat_pct, charging=bat_charging).render(
+            c, None, (icon_x, icon_y, icon_w, icon_h)  # type: ignore[arg-type]
+        )
+
+        stat_y = icon_y + icon_h + 6
+        row_h = _ROW_H
+
+        if bat_pct >= 0:
+            bc = _bat_color(bat_pct, bat_charging)
+            c.text((cx3 + pad, stat_y), f"BAT  {bat_pct}%", font=font_xs, fill=bc)
+            stat_y += row_h
 
         tc = _temp_color(temp)
-        c.text((_PAD_X, y), "TEMP", font=font_xs, fill=_t.muted)
-        c.text((40, y), f"{temp:.1f}C", font=font_xs, fill=tc)
-        y += _ROW_H
+        c.text((cx3 + pad, stat_y), f"TEMP {temp:.0f}C", font=font_xs, fill=tc)
+        stat_y += row_h
 
-        c.text((_PAD_X, y), "RAM", font=font_xs, fill=_t.muted)
-        c.text((40, y), f"{mem}MB", font=font_xs, fill=_t.fg)
-        y += _ROW_H
+        if bat_mv >= 0:
+            volts = bat_mv / 1000.0
+            c.text((cx3 + pad, stat_y), f"VOLT {volts:.1f}V", font=font_xs, fill=_t.fg)
+            stat_y += row_h
 
-        c.text((_PAD_X, y), "DISK", font=font_xs, fill=_t.muted)
-        c.text((40, y), f"{disk_used}/{disk_total}G", font=font_xs, fill=_t.fg)
-        y += _ROW_H
+        chg_label = "CHG  Yes" if bat_charging else "CHG  No"
+        chg_col = SUCCESS if bat_charging else _t.muted
+        c.text((cx3 + pad, stat_y), chg_label, font=font_xs, fill=chg_col)
 
-        c.line([(0, y), (w, y)], fill=STONE_700, width=1)
-        y += 3
-        c.text((_PAD_X, y), "UP", font=font_xs, fill=_t.muted)
-        c.text((28, y), _fmt_uptime(uptime), font=font_xs, fill=_t.muted)
-        y += _ROW_H
-        c.text((_PAD_X, y), "LOAD", font=font_xs, fill=_t.muted)
-        c.text((40, y), f"{load:.2f}", font=font_xs, fill=_t.muted)
+        stat_y += row_h
+        c.text((cx3 + pad, stat_y), f"UP {_fmt_uptime(uptime)}", font=font_xs, fill=_t.muted)
 
     def _paint_cpu_graph(self, c, rect, cpu, cpu_hist, _t) -> None:
         x, y_off, w, h = rect
@@ -237,6 +354,7 @@ class SysmonTool:
         rect_w = graph_right - graph_left
         rect_h = graph_bottom - graph_top
 
+        from pixie.widgets import Sparkline
         sparkline = Sparkline(samples=list(cpu_hist), color=_t.accent)
         sparkline.render(c, None, (graph_left, graph_top, rect_w, rect_h))  # type: ignore[arg-type]
 

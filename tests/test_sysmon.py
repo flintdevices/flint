@@ -107,3 +107,49 @@ def test_all_views_render_without_raise(tool, ctx):
         tool._view_idx = view_idx
         tool.render(draw, img, theme=t)
     tool.deinit(ctx)
+
+
+def test_hal_battery_percent(ctx):
+    pct = ctx.hal.sys_battery_percent()
+    assert isinstance(pct, int)
+    assert pct == -1 or 0 <= pct <= 100
+
+
+def test_hal_battery_voltage_mv(ctx):
+    mv = ctx.hal.sys_battery_voltage_mv()
+    assert isinstance(mv, int)
+    assert mv == -1 or mv > 0
+
+
+def test_hal_battery_charging(ctx):
+    assert isinstance(ctx.hal.sys_battery_charging(), bool)
+
+
+def test_hal_sd_disk_gb(ctx):
+    result = ctx.hal.sys_sd_disk_gb()
+    assert result is None or (
+        isinstance(result, tuple) and len(result) == 3
+        and all(isinstance(v, float) for v in result)
+    )
+
+
+def test_dashboard_renders_with_no_battery(tool, ctx):
+    from flint.ui.theme import Theme
+    tool.init(ctx)
+    time.sleep(0.05)
+    tool._bat_pct = -1
+    tool._bat_mv = -1
+    tool._sd_disk = None
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, theme=Theme())
+    tool.deinit(ctx)
+
+
+def test_mem_total_populated_after_refresh(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.1)
+    with tool._lock:
+        total = tool._mem_total
+    tool.deinit(ctx)
+    assert total > 0

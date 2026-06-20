@@ -180,6 +180,57 @@ class RealSysHAL:
         _prev_net = current
         return rates
 
+    def battery_percent(self) -> int:
+        try:
+            from pathlib import Path
+            for p in Path("/sys/class/power_supply").iterdir():
+                if (p / "type").exists() and (p / "type").read_text().strip() == "Battery":
+                    cap = p / "capacity"
+                    if cap.exists():
+                        return int(cap.read_text().strip())
+        except (OSError, ValueError):
+            pass
+        return -1
+
+    def battery_voltage_mv(self) -> int:
+        try:
+            from pathlib import Path
+            for p in Path("/sys/class/power_supply").iterdir():
+                if (p / "type").exists() and (p / "type").read_text().strip() == "Battery":
+                    volt = p / "voltage_now"
+                    if volt.exists():
+                        return int(volt.read_text().strip()) // 1000
+        except (OSError, ValueError):
+            pass
+        return -1
+
+    def battery_charging(self) -> bool:
+        try:
+            from pathlib import Path
+            for p in Path("/sys/class/power_supply").iterdir():
+                if (p / "type").exists() and (p / "type").read_text().strip() == "Battery":
+                    status = p / "status"
+                    if status.exists():
+                        return status.read_text().strip() in ("Charging", "Full")
+        except OSError:
+            pass
+        return False
+
+    def sd_disk_gb(self) -> "tuple[float, float, float] | None":
+        import os
+        candidates = ("/media/sd", "/mnt/sd", "/sdcard", "/media/mmcblk0p1", "/mnt/sdcard")
+        for mount in candidates:
+            try:
+                st = os.statvfs(mount)
+                total = st.f_blocks * st.f_frsize
+                free = st.f_bfree * st.f_frsize
+                if total > 0:
+                    used = total - free
+                    return (round(used / 1e9, 1), round(free / 1e9, 1), round(total / 1e9, 1))
+            except OSError:
+                pass
+        return None
+
     def backlight(self, level: int) -> None:
         level = max(0, min(100, level))
         try:

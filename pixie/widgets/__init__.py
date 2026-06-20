@@ -11,6 +11,9 @@ from pixie.widgets.text_input import TextInput
 from pixie.widgets.select_field import SelectField
 from pixie.widgets.modal import Modal
 from pixie.widgets.canvas import Canvas
+from pixie.widgets.step_histogram import StepHistogram
+from pixie.widgets.pie_chart import PieChart
+from pixie.widgets.battery_icon import BatteryIcon
 
 __all__ = [
     "Widget",
@@ -22,4 +25,7 @@ __all__ = [
     "Button", "TextInput", "SelectField",
     "Modal",
     "Canvas",
+    "StepHistogram",
+    "PieChart",
+    "BatteryIcon",
 ]
