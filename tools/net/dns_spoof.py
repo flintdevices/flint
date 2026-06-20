@@ -22,8 +22,6 @@ from flint.display.config import ScaledDraw
 from flint.display.config import _default_font
 from flint.display.theme import (
     ERROR,
-    SUCCESS,
-    WARNING,
 )
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import HEADER_H

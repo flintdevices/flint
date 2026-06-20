@@ -8,7 +8,7 @@ from flint.display.config import ScaledDraw
 from flint.display.theme import (
     VOID, STONE_700,
     TEXT_MUTED,
-    WARNING, ERROR, INFO,
+    ERROR, INFO,
     load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H

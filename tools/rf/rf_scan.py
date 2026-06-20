@@ -4,7 +4,7 @@ import threading
 from flint.core.tool import flint_tool
 from flint.display.theme import (
     VOID,
-    TEXT_MUTED, TEXT_ACCENT,
+    TEXT_MUTED,
     WARNING, ERROR,
     load_font,
 )
