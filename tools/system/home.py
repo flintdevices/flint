@@ -210,4 +210,4 @@ class HomeTool:
             self._help_panel.render(c, img, t)
 
         # Key hints
-        render_key_hints(c, img, hints=[("OK", "Menu"), ("TAB", "Help")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("OK", "Menu"), ("TAB", "Help"), ("BACK 1s", "Exit")], text_color=t.muted)
