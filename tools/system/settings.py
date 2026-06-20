@@ -7,6 +7,12 @@ from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 
 _THEME_CHOICES = ["dark-cyan", "dark-green", "light", "flipper"]
 _MENU_CHOICES = ["carousel", "list"]
+_DIR_LABELS = [
+    ("shortcut_up",    "Shortcut ▲"),
+    ("shortcut_down",  "Shortcut ▼"),
+    ("shortcut_left",  "Shortcut ◄"),
+    ("shortcut_right", "Shortcut ►"),
+]
 
 
 @flint_tool
@@ -19,9 +25,13 @@ class SettingsTool:
     def __init__(self) -> None:
         self._theme = _THEME_CHOICES[0]
         self._menu_mode = _MENU_CHOICES[0]
+        self._shortcut_up: str = "settings"
+        self._shortcut_down: str = "file_manager"
+        self._shortcut_left: str = "codegotchi"
+        self._shortcut_right: str = "sysmon"
         self._screen: ListMenuScreen | None = None
 
-    def _build_screen(self) -> ListMenuScreen:
+    def _build_screen(self, tool_choices: list[str]) -> ListMenuScreen:
         items = [
             ListItem(
                 label="Theme",
@@ -36,6 +46,14 @@ class SettingsTool:
                 on_change=self._on_menu_change,
             ),
         ]
+        for attr, label in _DIR_LABELS:
+            current = getattr(self, f"_{attr}")
+            items.append(ListItem(
+                label=label,
+                choices=tool_choices,
+                value=current if current in tool_choices else (tool_choices[0] if tool_choices else ""),
+                on_change=lambda v, a=attr: setattr(self, f"_{a}", v),
+            ))
         return ListMenuScreen(items=items, on_select=lambda i: None, module_name="Settings")
 
     def _on_theme_change(self, value: str) -> None:
@@ -48,7 +66,16 @@ class SettingsTool:
         prefs = PrefsStore.load()
         self._theme = prefs.theme
         self._menu_mode = prefs.menu_mode
-        self._screen = self._build_screen()
+        self._shortcut_up = prefs.shortcut_up
+        self._shortcut_down = prefs.shortcut_down
+        self._shortcut_left = prefs.shortcut_left
+        self._shortcut_right = prefs.shortcut_right
+        try:
+            all_tools = ctx.registry.all()
+            tool_choices = [t.id for t in all_tools]
+        except Exception:
+            tool_choices = []
+        self._screen = self._build_screen(tool_choices)
 
     def deinit(self, ctx) -> None:
         pass
@@ -57,7 +84,14 @@ class SettingsTool:
         if self._screen is None:
             return None
         if key == "BACK":
-            PrefsStore.save(Prefs(theme=self._theme, menu_mode=self._menu_mode))
+            PrefsStore.save(Prefs(
+                theme=self._theme,
+                menu_mode=self._menu_mode,
+                shortcut_up=self._shortcut_up,
+                shortcut_down=self._shortcut_down,
+                shortcut_left=self._shortcut_left,
+                shortcut_right=self._shortcut_right,
+            ))
             return "RELOAD"
         self._screen.on_key(key)
         return None

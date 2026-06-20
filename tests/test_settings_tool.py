@@ -78,3 +78,41 @@ def test_render_does_not_crash():
     img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
     draw = ScaledDraw(img)
     tool.render(draw, img)
+
+
+def _tool_with_registry(shortcuts=None):
+    from flint.core.prefs import Prefs
+    from unittest.mock import MagicMock, patch
+
+    tool = SettingsTool()
+    ctx = MagicMock()
+
+    # Minimal registry stub with two tools
+    fake_tools = [MagicMock(id="sysmon", name="Sys Monitor"), MagicMock(id="settings", name="Settings")]
+    ctx.registry.all.return_value = fake_tools
+
+    prefs_kwargs = dict(theme="dark-cyan", menu_mode="carousel",
+                        shortcut_up="settings", shortcut_down="file_manager",
+                        shortcut_left="codegotchi", shortcut_right="sysmon")
+    if shortcuts:
+        prefs_kwargs.update(shortcuts)
+
+    with patch("tools.system.settings.PrefsStore.load", return_value=Prefs(**prefs_kwargs)):
+        tool.init(ctx)
+    return tool, ctx
+
+
+def test_settings_loads_shortcut_up():
+    tool, _ = _tool_with_registry()
+    assert tool._shortcut_up == "settings"
+
+
+def test_settings_back_saves_shortcuts():
+    from flint.core.prefs import Prefs
+    from unittest.mock import patch
+    tool, ctx = _tool_with_registry()
+    with patch("tools.system.settings.PrefsStore.save") as mock_save:
+        tool.on_key(ctx, "BACK")
+    saved: Prefs = mock_save.call_args[0][0]
+    assert saved.shortcut_up == "settings"
+    assert saved.shortcut_right == "sysmon"
