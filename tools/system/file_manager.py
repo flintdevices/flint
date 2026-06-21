@@ -167,6 +167,7 @@ class FileManagerTool:
                 "New Folder", "",
                 self._do_mkdir,
                 ctx.capabilities.has_keyboard,
+                context="File Manager",
             )
             if push is not None:
                 return push
@@ -178,6 +179,7 @@ class FileManagerTool:
                 "Rename", entry.name,
                 self._do_rename,
                 ctx.capabilities.has_keyboard,
+                context="File Manager",
             )
             if push is not None:
                 return push

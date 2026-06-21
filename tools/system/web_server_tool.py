@@ -36,8 +36,8 @@ class WebServerTool:
         self._auth: AuthManager | None = None  # created in init()
 
         self._focus = FocusRing(5)
-        self._inp_user = TextInput(label="USERNAME", value="")
-        self._inp_pass = TextInput(label="PASSWORD", value="", mask=True)
+        self._inp_user = TextInput(label="USERNAME", value="", context="Web Server")
+        self._inp_pass = TextInput(label="PASSWORD", value="", mask=True, context="Web Server")
         self._sel_auto = SelectField(label="AUTOSTART", choices=["OFF", "ON"])
         self._btn_save = Button(label="SAVE")
         self._btn_start = Button(label="START")

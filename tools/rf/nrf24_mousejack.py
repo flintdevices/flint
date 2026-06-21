@@ -167,6 +167,7 @@ class Nrf24MousejackTool:
                     "Payload", "",
                     self._do_inject,
                     ctx.capabilities.has_keyboard,
+                    context="MouseJack",
                 )
                 if push is not None:
                     return push

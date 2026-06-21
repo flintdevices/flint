@@ -270,7 +270,7 @@ class WifiManagerTool(NavigationMixin):
                 self._start_connect(ctx, _ap_copy, pw)
 
             self._pending_push = open_text_entry(
-                "Password", "", _on_pw, ctx.capabilities.has_keyboard,
+                "Password", "", _on_pw, ctx.capabilities.has_keyboard, context="WiFi Manager",
             )
             if self._pending_push is None:
                 self._editor = StringEditor(initial="")
