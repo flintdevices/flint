@@ -6,6 +6,16 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.35] - 2026-06-21
+
+### Capture Reel
+- **New:** WebSocket authentication with token management
+
+### Packaging
+- **Fixed:** Multiple installation defects including missing pixie module, incomplete runtime dependencies, and missing cleanup on uninstall
+
+---
+
 ## [0.0.34] - 2026-06-21
 
 ### CodeGotchi
