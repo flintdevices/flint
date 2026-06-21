@@ -288,3 +288,11 @@ def test_render_with_mode_dir_does_not_raise(tmp_tree):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     screen.render(draw, img, Theme())  # must not raise with [DIR] badge
+
+
+def test_render_split_panel_does_not_raise(tmp_tree):
+    """Smoke test: split-panel render with both dirs and files."""
+    screen, _ = _make_browser(tmp_tree, mode="file")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    screen.render(draw, img, Theme())

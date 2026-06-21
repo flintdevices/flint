@@ -8,7 +8,7 @@ from pixie.focus import FocusRing
 from pixie.font import load_font, load_icon_font
 from pixie.key_hints import render_key_hints, HINT_H
 from pixie.primitives import draw_tool_header, draw_alert, HEADER_H
-from pixie.tokens import BG_SECONDARY
+from pixie.tokens import BG_ELEVATED, BG_SECONDARY, STONE_700
 from pixie.widgets.scrollbar import draw_scrollbar
 
 if TYPE_CHECKING:
@@ -145,15 +145,21 @@ class FileBrowserScreen:
 
         self._clamp_scroll(visible)
 
+        # Panel geometry (60/40 split)
+        left_w = int(w * 0.60)
+        right_x = left_w + 1
+        right_w = w - right_x
+
         if self._error:
             draw_alert(img, (0, top, w, top + 16), self._error, draw=draw, variant="error")
         elif not self._entries:
             self._render_empty(draw, font, top, bottom, w, _t)
         else:
             self._render_entries(draw, font, icon_font, top, row_h, visible, w, _t)
+            self._render_divider(draw, left_w, top, bottom)
             draw_scrollbar(
                 draw,
-                x=w - 4,
+                x=left_w - 4,
                 y_top=top,
                 height=content_h,
                 total=len(self._entries),
@@ -186,6 +192,9 @@ class FileBrowserScreen:
         badge_x = w - badge_w - 4
         badge_y = y_top + (crumb_h - _t.font_size_xs) // 2
         draw.text((badge_x, badge_y), badge, font=badge_font, fill=_t.accent)
+
+    def _render_divider(self, draw: "RenderTarget", x: int, y_top: int, y_bottom: int) -> None:
+        draw.line([(x, y_top), (x, y_bottom)], fill=STONE_700, width=1)
 
     def _render_empty(self, draw: "RenderTarget", font: Any, top: int, bottom: int, w: int, _t: Any) -> None:
         msg = "Empty directory"
