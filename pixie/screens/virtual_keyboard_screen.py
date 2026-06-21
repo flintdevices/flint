@@ -9,7 +9,8 @@ from PIL import ImageDraw as _PILDraw
 from pixie.font import load_font, load_bold_font
 from pixie.key_hints import render_key_hints
 from pixie.primitives import HEADER_H, draw_tool_header
-from pixie.tokens import STONE_800, TEXT_INVERSE
+from pixie.theme_provider import MockThemeProvider
+from pixie.tokens import TEXT_INVERSE
 
 
 def _draw_glow(
@@ -106,13 +107,12 @@ class VirtualKeyboardScreen:
                 char = k.upper() if self._shift else k
                 self._text += char
                 self._shift = False
-        elif key == "KEY1":
+        elif key in ("KEY1", "F1"):
             self._shift = not self._shift
 
         return None
 
     def render(self, draw: Any, img: Image.Image, theme: Any = None) -> None:
-        from pixie.theme_provider import MockThemeProvider
         t = theme if theme is not None else MockThemeProvider()
 
         w, h = img.width, img.height
@@ -149,7 +149,7 @@ class VirtualKeyboardScreen:
                     key_w = max(_KEY_W, len(k) * 6 + 4)
 
                 fill = t.accent if focused else None
-                outline = t.accent if focused else STONE_800
+                outline = t.accent if focused else t.muted
                 draw.rectangle([x, y, x + key_w, y + _KEY_H], fill=fill, outline=outline, width=1)
                 if focused:
                     _draw_glow(img, x, y, key_w, _KEY_H, t.accent, alpha=60, spread=3)
@@ -163,5 +163,5 @@ class VirtualKeyboardScreen:
                     lw = len(label) * 5
                 draw.text((x + (key_w - lw) // 2, y + 1), label, fill=lc, font=lf)
 
-        hints = [("▲▼◄►", "Move"), ("OK", "Type"), ("KEY1", "Shift"), ("BACK", "Cancel")]
+        hints = [("▲▼◄►", "Move"), ("OK", "Type"), ("F1", "Shift"), ("BACK", "Cancel")]
         render_key_hints(draw, img, hints, text_color=t.muted)
