@@ -6,6 +6,7 @@ import time
 from datetime import date
 from typing import Any
 
+from flint import notifications as _notif
 from flint.core.background_service import BackgroundServiceRuntime
 from flint.core.service_registry import flint_background_service
 from flint.gotchi.stats import GotchiStats, end_session, load_stats, save_stats, start_session, tier_for
@@ -142,9 +143,14 @@ class GotchiRuntime(BackgroundServiceRuntime):
                     client=infer_client(tool_name),
                 )
             sess = self._sessions[conn_id]
+            if sess.client == "unknown":
+                inferred = infer_client(tool_name)
+                if inferred != "unknown":
+                    sess.client = inferred
             sess.tool_calls += 1
             sess.last_tool = tool_name
             sess.status = "active"
+        _notif.post("codegotchi", tool_name)
 
     def on_session_end(self, conn_id: str) -> None:
         with self._lock:

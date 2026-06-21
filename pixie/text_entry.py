@@ -23,4 +23,5 @@ def open_text_entry(
         initial=initial,
         on_submit=on_submit,
         context=context,
+        module_name=context,
     ))

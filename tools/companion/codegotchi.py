@@ -106,8 +106,6 @@ class CodeGotchiTool:
             self._last_state = state
             if state == "happy":
                 _notif.post("codegotchi", "Level up! 🎉")
-            elif state in ("thinking", "working"):
-                _notif.post("codegotchi", current_tool or "Working…")
 
         return state
 

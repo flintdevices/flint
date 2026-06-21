@@ -6,6 +6,12 @@ from dataclasses import dataclass, field
 _CLAUDE_TOOLS = frozenset({
     "Bash", "Read", "Edit", "Write", "Agent", "WebFetch", "WebSearch",
     "TodoWrite", "NotebookEdit", "ToolSearch", "Skill",
+    "AskUserQuestion", "SendMessage", "Monitor", "TaskOutput", "TaskStop",
+    "EnterPlanMode", "ExitPlanMode", "EnterWorktree", "ExitWorktree",
+    "CronCreate", "CronDelete", "CronList", "ScheduleWakeup",
+    "PushNotification", "RemoteTrigger", "DesignSync",
+    "ListMcpResourcesTool", "ReadMcpResourceTool",
+    "SendUserFile",
 })
 
 _OPENCODE_TOOLS = frozenset({

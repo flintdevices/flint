@@ -117,8 +117,8 @@ class VirtualKeyboardScreen:
 
         w, h = img.width, img.height
         draw.rectangle([(0, 0), (w, h)], fill=t.bg)
-        display_title = f"{self._context} › {self._title}" if self._context else self._title
-        draw_tool_header(draw, img, display_title, title_color=t.fg, bg_color=t.status_bg)
+        header_title = self._context if self._context else self._title
+        draw_tool_header(draw, img, header_title, title_color=t.fg, bg_color=t.status_bg)
 
         font_sm = load_font(t.font_size_sm)
         font_xs = load_font(t.font_size_xs)
