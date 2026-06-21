@@ -8,7 +8,7 @@ from pixie.focus import FocusRing
 from pixie.font import load_font, load_icon_font
 from pixie.key_hints import render_key_hints, HINT_H
 from pixie.primitives import draw_tool_header, draw_alert, HEADER_H
-from pixie.tokens import BG_ELEVATED, BG_SECONDARY, STONE_700
+from pixie.tokens import BG_ELEVATED, STONE_700
 from pixie.widgets.scrollbar import draw_scrollbar
 
 if TYPE_CHECKING:
