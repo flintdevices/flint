@@ -3,11 +3,33 @@ from __future__ import annotations
 from typing import Callable, Any
 
 from PIL import Image
+from PIL import Image as _PILImage
+from PIL import ImageDraw as _PILDraw
 
 from pixie.font import load_font, load_bold_font
 from pixie.key_hints import render_key_hints
 from pixie.primitives import HEADER_H, draw_tool_header
-from pixie.tokens import STONE_700, TEXT_INVERSE
+from pixie.tokens import STONE_800, TEXT_INVERSE
+
+
+def _draw_glow(
+    img: _PILImage.Image,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    color_rgb: tuple[int, int, int],
+    alpha: int = 60,
+    spread: int = 3,
+) -> None:
+    overlay = _PILImage.new("RGBA", (img.width, img.height), (0, 0, 0, 0))
+    gx, gy = x - spread, y - spread
+    gw, gh = w + spread * 2, h + spread * 2
+    _PILDraw.Draw(overlay).rectangle(
+        [gx, gy, gx + gw, gy + gh],
+        fill=(*color_rgb, alpha),
+    )
+    img.paste(overlay, (0, 0), overlay)
 
 # Keyboard layout rows (lowercase; shift toggles uppercase)
 _ROWS = [
@@ -106,6 +128,7 @@ class VirtualKeyboardScreen:
         input_y = HEADER_H + 4
         input_h = t.font_size_sm + 4
         draw.rectangle([(4, input_y), (w - 4, input_y + input_h)], fill=None, outline=t.accent, width=1)
+        _draw_glow(img, 4, input_y, w - 8, input_h, t.accent, alpha=40, spread=2)
         display_text = self._text + ("_" if len(self._text) < 30 else "")
         draw.text((8, input_y + 2), display_text, fill=t.fg, font=font_sm)
 
@@ -126,8 +149,10 @@ class VirtualKeyboardScreen:
                     key_w = max(_KEY_W, len(k) * 6 + 4)
 
                 fill = t.accent if focused else None
-                outline = t.accent if focused else STONE_700
+                outline = t.accent if focused else STONE_800
                 draw.rectangle([x, y, x + key_w, y + _KEY_H], fill=fill, outline=outline, width=1)
+                if focused:
+                    _draw_glow(img, x, y, key_w, _KEY_H, t.accent, alpha=60, spread=3)
 
                 label = k.upper() if (self._shift and k.isalpha()) else k
                 lf = bold_xs if focused else font_xs
