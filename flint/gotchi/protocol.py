@@ -18,11 +18,13 @@ def parse_message(line: str) -> tuple[str, str] | None:
 
 async def run_server(
     port: int,
-    on_tool: Callable[[str], None],
-    on_session_end: Callable[[], None],
+    on_tool: Callable[[str, str], None],       # (conn_id, tool_name)
+    on_session_end: Callable[[str], None],     # (conn_id)
     ready_event: asyncio.Event | None = None,
 ) -> None:
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        peername = writer.get_extra_info("peername")
+        conn_id = f"{peername[0]}:{peername[1]}" if peername else "unknown"
         try:
             while True:
                 line = await reader.readline()
@@ -33,9 +35,9 @@ async def run_server(
                     continue
                 event_type, payload = parsed
                 if event_type == "tool":
-                    on_tool(payload)
+                    on_tool(conn_id, payload)
                 elif event_type == "session_end":
-                    on_session_end()
+                    on_session_end(conn_id)
         finally:
             writer.close()
             await writer.wait_closed()
