@@ -9,6 +9,7 @@ from pixie.widgets.string_editor import StringEditor
 from pixie.widgets.button import Button
 from pixie.widgets.text_input import TextInput
 from pixie.widgets.select_field import SelectField
+from pixie.widgets.toggle_switch import ToggleSwitch
 from pixie.widgets.modal import Modal
 from pixie.widgets.context_menu import ContextMenu
 from pixie.widgets.canvas import Canvas
@@ -23,7 +24,7 @@ __all__ = [
     "ScrollableTable",
     "draw_scrollbar",
     "StringEditor",
-    "Button", "TextInput", "SelectField",
+    "Button", "TextInput", "SelectField", "ToggleSwitch",
     "Modal",
     "ContextMenu",
     "Canvas",
