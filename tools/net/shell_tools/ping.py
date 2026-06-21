@@ -8,9 +8,10 @@ from pixie.widgets.stats_grid import StatsGrid
 from pixie.widgets.stat_card import StatCard
 from pixie.widgets.sparkline import Sparkline
 from pixie.widgets.line_chart import LineChart
-from flint.display.theme import TEXT_PRIMARY, WARNING, ERROR, SUCCESS
+from flint.display.theme import WARNING, ERROR, SUCCESS
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
+from flint.ui.theme import Theme
 from tools.net.shell_tools.ping_parser import PingParser, PingStats
 
 if TYPE_CHECKING:
@@ -29,7 +30,7 @@ class PingTool(ShellTool):
 
     def _make_screens(self, stats: PingStats) -> list:
         cards = [
-            StatCard(label="AVG",    value=None, color=TEXT_PRIMARY),
+            StatCard(label="AVG",    value=None, color=Theme().fg),
             StatCard(label="JITTER", value=None, color=WARNING),
             StatCard(label="LOSS",   value=None, color=ERROR),
             StatCard(label="PKTS",   value=None, color=SUCCESS),
@@ -58,9 +59,7 @@ class PingTool(ShellTool):
 
         return [rich0, rich1, text_screen]
 
-    def _start_run(self) -> None:
-        assert self._param_screen is not None
-        assert self._ctx is not None
+    def _make_run_config(self):
         argv = self._param_screen.build_argv()
 
         host = argv[-1] if argv else "?"
@@ -76,7 +75,7 @@ class PingTool(ShellTool):
             if hasattr(self, "_ping_text_screen"):
                 self._ping_text_screen.push_line(line)
 
-        self._run_argv(argv, screens=screens, on_line=on_line)
+        return argv, screens, on_line
 
     def _update_cards(self) -> None:
         if not hasattr(self, "_ping_cards") or not hasattr(self, "_ping_stats"):

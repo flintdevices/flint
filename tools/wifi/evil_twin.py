@@ -34,6 +34,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header
+from pixie.keys import KEY1
 from flint.ui.theme import Theme
 
 _ASSETS = Path(__file__).parent / "assets"
@@ -170,7 +171,7 @@ class EvilTwinTool(NavigationMixin):
     # ------------------------------------------------------------------
 
     def _on_key_scan(self, ctx: Any, key: str) -> None:
-        if key in ("KEY1", "TAB"):
+        if key in (KEY1, "TAB"):
             threading.Thread(target=self._do_scan, daemon=True).start()
         elif key == "UP":
             self._scroll = max(0, self._scroll - 1)

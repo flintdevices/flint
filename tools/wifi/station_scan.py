@@ -11,6 +11,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import draw_tool_header
+from pixie.keys import KEY1
 from flint.ui.theme import Theme
 from pixie.widgets import ScrollableTable
 
@@ -359,7 +360,7 @@ class StationScanTool(NavigationMixin):
         elif key == "BACK":
             return self._nav_pop()
 
-        elif key in ("KEY1", "TAB") and self.current_view == "list":
+        elif key in (KEY1, "TAB") and self.current_view == "list":
             idx = _SORT_MODES.index(self._sort_mode)
             self._sort_mode = _SORT_MODES[(idx + 1) % len(_SORT_MODES)]
 

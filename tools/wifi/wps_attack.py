@@ -10,6 +10,7 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, ERROR, INFO
 from flint.ui.key_hints import render_key_hints, HINT_H
+from pixie.keys import KEY1
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from pixie.screens.warning_screen import WarningScreen
@@ -108,7 +109,7 @@ class WpsAttackTool(NavigationMixin):
     def _on_key_status(self, ctx: Any, key: str) -> None:
         if key == "OK":
             self._running = False
-        elif key in ("KEY1", "TAB") and not self._running:
+        elif key in (KEY1, "TAB") and not self._running:
             self._found_pin = ""
             self._found_psk = ""
             self._error = None

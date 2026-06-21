@@ -16,6 +16,7 @@ from flint.ui.key_hints import render_key_hints, HINT_H as _HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H, draw_alert
 from pixie.screens.file_browser_screen import FileBrowserScreen
 from flint.ui.theme import Theme
+from pixie.keys import KEY2
 from pixie.widgets.modal import Modal
 from pixie.widgets.context_menu import ContextMenu
 from pixie.widgets.stat_card import StatCard
@@ -295,7 +296,7 @@ class FileManagerTool:
             else:
                 self._state = _State.BROWSE
             return None
-        if key in ("TAB", "KEY2"):
+        if key in ("TAB", KEY2):
             self._save_editor()
             return None
         if key == "UP":
@@ -439,7 +440,7 @@ class FileManagerTool:
             self._move_target = None
             self._state = _State.BROWSE
             return None
-        if key in ("TAB", "KEY2", "ACTION"):
+        if key in ("TAB", KEY2, "ACTION"):
             dest_dir = self._move_browser._cwd
             assert self._move_target is not None
             new_path = dest_dir / self._move_target.name

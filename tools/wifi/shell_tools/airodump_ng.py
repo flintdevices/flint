@@ -50,9 +50,7 @@ class AirodumpNgTool(ShellTool):
 
         return [rich0, rich1, text_screen]
 
-    def _start_run(self) -> None:
-        assert self._param_screen is not None
-        assert self._ctx is not None
+    def _make_run_config(self):
         argv = self._param_screen.build_argv()
 
         stats = AirodumpStats()
@@ -67,7 +65,7 @@ class AirodumpNgTool(ShellTool):
             if hasattr(self, "_airo_text_screen"):
                 self._airo_text_screen.push_line(line)
 
-        self._run_argv(argv, screens=screens, on_line=on_line)
+        return argv, screens, on_line
 
     def _update_display(self) -> None:
         if not hasattr(self, "_airo_stats"):

@@ -10,6 +10,7 @@ from flint.display.theme import ERROR, WARNING
 from flint.ui.key_hints import HINT_H
 from flint.ui.primitives import HEADER_H, draw_badge
 from flint.ui.theme import Theme
+from pixie.keys import KEY1
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from flint.ble.findmy_runtime import FINDMY_RUNTIME
 
@@ -173,7 +174,7 @@ class FindMyBeaconTool(FormScreenBase):
         pass  # beacon outlives the tool screen by design
 
     def on_key(self, ctx: Any, key: str) -> str | tuple | None:  # type: ignore[override]
-        if key in ("OK", "TAB", "KEY1"):
+        if key in ("OK", "TAB", KEY1):
             self._toggle_beacon()
             return None
         if key in ("LEFT", "RIGHT") and self.at_row("mac"):

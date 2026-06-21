@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    CYAN_500, CYAN_600, SUCCESS, WARNING, ERROR, INFO,
-    TEXT_SECONDARY,
+    SUCCESS, WARNING, ERROR, INFO,
 )
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
+from pixie.keys import KEY1
 from pixie.widgets.canvas import Canvas
 
 if TYPE_CHECKING:
@@ -32,6 +32,7 @@ _OY = _HEADER_H + _PAD_Y  # board origin Y (px)
 _PANEL_X = _OX + _BOARD_W * _CELL + 6   # right side panel start
 
 # Tetrominoes: shape matrices and theme-token colors
+_DEFAULT_THEME = Theme()
 _SHAPES = [
     [[1, 1, 1, 1]],                        # I
     [[1, 1], [1, 1]],                      # O
@@ -41,7 +42,7 @@ _SHAPES = [
     [[1, 0, 0], [1, 1, 1]],               # J
     [[0, 0, 1], [1, 1, 1]],               # L
 ]
-_COLORS = [CYAN_500, WARNING, INFO, SUCCESS, ERROR, CYAN_600, TEXT_SECONDARY]
+_COLORS = [_DEFAULT_THEME.accent, WARNING, INFO, SUCCESS, ERROR, _DEFAULT_THEME.accent, _DEFAULT_THEME.muted]
 _LABELS = ["I", "O", "T", "S", "Z", "J", "L"]
 
 _BASE_TICK = 0.5    # seconds per gravity step at level 0
@@ -103,7 +104,7 @@ class TetrisTool:
         self._board: list[list] = _empty_board()
         self._piece_idx = 0
         self._piece: list[list[int]] = []
-        self._piece_color: tuple = CYAN_500
+        self._piece_color: tuple = _DEFAULT_THEME.accent
         self._piece_x = 0
         self._piece_y = 0
         self._next_idx = 0
@@ -305,7 +306,7 @@ class TetrisTool:
                     ny += 1
                 self._piece_y = ny
                 self._lock_piece()
-            elif key in ("KEY1", "TAB"):
+            elif key in (KEY1, "TAB"):
                 rotated = _rotate(self._piece)
                 if _can_place(self._board, rotated, self._piece_x, self._piece_y):
                     self._piece = rotated

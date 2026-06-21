@@ -14,6 +14,7 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
+from pixie.keys import KEY1
 from pixie.widgets.canvas import Canvas
 
 if TYPE_CHECKING:
@@ -233,7 +234,7 @@ class PongTool:
             return "BACK"
         with self._lock:
             s = self._state
-            if key in ("KEY1", "TAB"):
+            if key in (KEY1, "TAB"):
                 self._state = _make_state()
                 return None
             if key == "OK":

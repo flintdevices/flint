@@ -18,7 +18,7 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.display.theme import ERROR, SUCCESS, WARNING
+from flint.display.theme import BG_ELEVATED, ERROR, SUCCESS, WARNING
 from flint.ui.theme import Theme
 from flint.wifi.evil_portal_runtime import EVIL_PORTAL_RUNTIME
 
@@ -251,10 +251,9 @@ class EvilPortalTool(NavigationMixin):
         max_rows = max(1, visible_h // _ROW_H)
         visible = rows[self._creds_scroll: self._creds_scroll + max_rows]
 
-        from flint.display.theme import BG_ELEVATED, BG_SECONDARY
         for i, (ip, field, val) in enumerate(visible):
             ry = content_y + i * _ROW_H
-            bg = BG_ELEVATED if i % 2 == 0 else BG_SECONDARY
+            bg = BG_ELEVATED if i % 2 == 0 else _t.status_bg
             c.rectangle([0, ry, img.width - 3, ry + _ROW_H - 1], fill=bg)
             c.text((4, ry + 2), ip, fill=_t.fg, font=font_sm)
             c.text((84, ry + 2), field, fill=_t.fg, font=font_sm)

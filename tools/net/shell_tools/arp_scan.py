@@ -6,9 +6,10 @@ from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout
 from pixie.widgets.scrollable_table import ScrollableTable
 from pixie.widgets.stat_card import StatCard
 from pixie.widgets.stats_grid import StatsGrid
-from flint.display.theme import TEXT_PRIMARY, SUCCESS, INFO, WARNING
+from flint.display.theme import SUCCESS, INFO, WARNING
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
+from flint.ui.theme import Theme
 from tools.net.shell_tools.arp_scan_parser import ArpScanParser, ArpStats
 
 _HEADER_H = 18
@@ -35,7 +36,7 @@ class ArpScanTool(ShellTool):
 
         cards = [
             StatCard(label="HOSTS",   value=None, color=SUCCESS),
-            StatCard(label="SCANNED", value=None, color=TEXT_PRIMARY),
+            StatCard(label="SCANNED", value=None, color=Theme().fg),
             StatCard(label="IFACE",   value=None, color=INFO),
             StatCard(label="TIME",    value=None, color=WARNING),
         ]
@@ -54,9 +55,7 @@ class ArpScanTool(ShellTool):
 
         return [rich0, rich1, text_screen]
 
-    def _start_run(self) -> None:
-        assert self._param_screen is not None
-        assert self._ctx is not None
+    def _make_run_config(self):
         argv = self._param_screen.build_argv()
 
         stats = ArpStats()
@@ -71,7 +70,7 @@ class ArpScanTool(ShellTool):
             if hasattr(self, "_arp_text_screen"):
                 self._arp_text_screen.push_line(line)
 
-        self._run_argv(argv, screens=screens, on_line=on_line)
+        return argv, screens, on_line
 
     def _update_display(self) -> None:
         if not hasattr(self, "_arp_stats"):

@@ -9,6 +9,7 @@ from flint.display.theme import ERROR, INFO
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
+from pixie.keys import KEY1
 from pixie.widgets import ScrollableTable
 
 _PAD_X    = 4
@@ -151,7 +152,7 @@ class EapolInjectTool:
                 self._stop_flag = False
                 self._running = True
                 threading.Thread(target=self._sniff_worker, daemon=True).start()
-        elif key in ("TAB", "KEY1"):
+        elif key in ("TAB", KEY1):
             idx = _MODES.index(self._mode)
             self._mode = _MODES[(idx + 1) % len(_MODES)]
         elif key == "DOWN":

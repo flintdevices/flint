@@ -8,6 +8,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
+from pixie.keys import KEY1
 from flint.ui.theme import Theme
 from pixie.widgets import ScrollableTable
 
@@ -86,7 +87,7 @@ class NfcScanTool:
         render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
-        if key in ("OK", "KEY1", "TAB") and self._state != _SCANNING:
+        if key in ("OK", KEY1, "TAB") and self._state != _SCANNING:
             self._tags = []
             self._error = None
             self._stop.clear()

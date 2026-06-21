@@ -15,6 +15,7 @@ from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import HEADER_H, draw_badge, draw_tool_header
 from pixie.screens.warning_screen import WarningScreen
 from flint.ui.theme import Theme
+from pixie.keys import KEY1
 
 MODES = ["Apple", "Samsung", "Google", "Windows", "ALL"]
 SPEEDS = [150, 80, 30, 10, 0]
@@ -178,7 +179,7 @@ class BleSpamTool:
                 self._start_spam()
             return None
 
-        if key in ("KEY1", "RIGHT"):
+        if key in (KEY1, "RIGHT"):
             self._mode_idx = (self._mode_idx + 1) % len(MODES)
             return None
 

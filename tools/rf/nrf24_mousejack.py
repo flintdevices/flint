@@ -7,6 +7,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.theme import Theme
+from pixie.keys import KEY1
 from pixie.text_entry import open_text_entry
 from pixie.widgets import ScrollableTable, StringEditor
 
@@ -172,7 +173,7 @@ class Nrf24MousejackTool:
                 self._editor = StringEditor(initial="")
                 self._state = _STATE_INJECT
 
-            elif key in ("TAB", "KEY1"):
+            elif key in ("TAB", KEY1):
                 self._targets = []
                 self._table = None
                 self._error = None

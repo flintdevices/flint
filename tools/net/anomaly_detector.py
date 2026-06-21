@@ -20,6 +20,7 @@ from flint.display.theme import (
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
+from pixie.keys import KEY1, KEY2
 from pixie.widgets import ScrollableTable, StatCard, StatsGrid
 
 if TYPE_CHECKING:
@@ -403,10 +404,10 @@ class AnomalyDetectorTool:
                 threading.Thread(target=self._sniff_worker, daemon=True, name="flint-sniff").start()
                 threading.Thread(target=self._detect_worker, daemon=True, name="flint-detect").start()
 
-        elif key in ("KEY1", "TAB") and self._monitoring and not self._training:
+        elif key in (KEY1, "TAB") and self._monitoring and not self._training:
             threading.Thread(target=self._train_worker, daemon=True).start()
 
-        elif key in ("KEY2", "F2"):
+        elif key in (KEY2, "F2"):
             with self._lock:
                 self._alerts.clear()
                 self._stats["anomalies"] = 0

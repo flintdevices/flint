@@ -208,10 +208,22 @@ class ShellTool:
         self._worker = threading.Thread(target=_run, daemon=True)
         self._worker.start()
 
+    def _make_run_config(
+        self,
+    ) -> tuple[list[str], list | None, Callable[[str], None] | None]:
+        """Return (argv, screens, on_line) for _start_run.
+
+        Override instead of _start_run when the tool needs a parser or rich screens.
+        Returns screens=None to fall back to _build_output_screens().
+        Returns on_line=None to use the default push_line behaviour.
+        """
+        return self._build_argv(), None, None
+
     def _start_run(self) -> None:
         assert self._param_screen is not None
         assert self._ctx is not None
-        self._run_argv(self._build_argv())
+        argv, screens, on_line = self._make_run_config()
+        self._run_argv(argv, screens=screens, on_line=on_line)
 
     def _kill_proc(self) -> None:
         self._killed = True

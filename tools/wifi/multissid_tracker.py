@@ -12,6 +12,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
+from pixie.keys import KEY1, KEY2
 from flint.ui.theme import Theme
 from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
 from tools.wifi._chanhop import channel_hop_loop
@@ -88,9 +89,9 @@ class MultiSSIDTracker(NavigationMixin):
         if key == "OK" and self.current_view == "devices" and self._list_screen._items:
             self._list_screen.on_key(key)
             return None
-        if key in ("OK", "KEY1", "TAB"):
+        if key in ("OK", KEY1, "TAB"):
             self._toggle_capture()
-        elif key in ("KEY2", "F2"):
+        elif key in (KEY2, "F2"):
             self._do_export()
         elif key == "LEFT" and self.current_view == "detail":
             self._nav_pop()

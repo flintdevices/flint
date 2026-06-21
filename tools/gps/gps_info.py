@@ -12,6 +12,7 @@ from flint.display.theme import (
     SUCCESS, WARNING, ERROR,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from pixie.keys import KEY1
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.widgets import StatsGrid, StatCard
 
@@ -109,7 +110,7 @@ class GpsInfoTool:
         render_key_hints(c, img, hints=[("TAB", "Re-poll"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
-        if key in ("OK", "KEY1", "TAB"):
+        if key in ("OK", KEY1, "TAB"):
             self._error = None
             self._repoll.set()
             return None

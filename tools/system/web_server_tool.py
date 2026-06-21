@@ -10,6 +10,7 @@ from flint.web.auth import AuthManager
 from flint.web.runtime import RUNTIME
 from flint.ui.key_hints import render_key_hints
 from flint.ui.focus import FocusRing
+from pixie.keys import KEY1
 from pixie.widgets.text_input import TextInput
 from pixie.widgets.select_field import SelectField
 from pixie.widgets.button import Button
@@ -203,7 +204,7 @@ class WebServerTool:
                 RUNTIME.request_stop()
             return None
 
-        if key == "KEY1":  # quick-start shortcut (backend-only key, not shown)
+        if key == KEY1:  # quick-start shortcut (backend-only key, not shown)
             self._start_server()
             return None
 

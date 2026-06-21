@@ -1,8 +1,3 @@
-# shell-override-guard allowlist — migration backlog
+# shell-override-guard allowlist — migration backlog (empty — all clean)
 # These files override _start_run instead of _build_argv (ADR-0011 violation).
 # Do NOT add new entries. Migrate each to _build_argv when touching the file.
-tools/net/shell_tools/ping.py
-tools/net/shell_tools/mtr.py
-tools/net/shell_tools/nmap.py
-tools/net/shell_tools/arp_scan.py
-tools/wifi/shell_tools/airodump_ng.py

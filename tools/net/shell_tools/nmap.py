@@ -5,10 +5,11 @@ from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout
 from pixie.widgets.scrollable_table import ScrollableTable
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    TEXT_MUTED, TEXT_ACCENT, SUCCESS, TEXT_SIZE,
+    SUCCESS,
 )
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
+from flint.ui.theme import Theme
 from tools.net.shell_tools.nmap_parser import NmapParser, NmapStats
 
 _HEADER_H = 18
@@ -32,32 +33,33 @@ class _ProgressWidget:
         img,
         rect: tuple[int, int, int, int],
     ) -> None:
+        _t = Theme()
         x, y, w, h = rect
         s = self._stats
-        font_big = _default_font(TEXT_SIZE["2xl"])
-        font_sm = _default_font(TEXT_SIZE["xs"])
+        font_big = _default_font(24)
+        font_sm = _default_font(_t.font_size_xs)
 
         if s.done:
             label = "DONE"
             color = SUCCESS
         elif s.progress_pct is not None:
             label = f"{s.progress_pct:.1f}%"
-            color = TEXT_ACCENT
+            color = _t.accent
         else:
             label = "..."
-            color = TEXT_MUTED
+            color = _t.muted
 
         tw = c.textlength(label, font=font_big)
         c.text((x + (w - tw) // 2, y + h // 2 - 16), label, fill=color, font=font_big)
 
         hosts_label = f"{s.hosts_up} hosts up"
         tw2 = c.textlength(hosts_label, font=font_sm)
-        c.text((x + (w - tw2) // 2, y + h // 2 + 16), hosts_label, fill=TEXT_MUTED, font=font_sm)
+        c.text((x + (w - tw2) // 2, y + h // 2 + 16), hosts_label, fill=_t.muted, font=font_sm)
 
         if s.elapsed:
             elapsed_label = f"{s.elapsed}s elapsed"
             tw3 = c.textlength(elapsed_label, font=font_sm)
-            c.text((x + (w - tw3) // 2, y + h // 2 + 28), elapsed_label, fill=TEXT_MUTED, font=font_sm)
+            c.text((x + (w - tw3) // 2, y + h // 2 + 28), elapsed_label, fill=_t.muted, font=font_sm)
 
 
 @flint_tool
@@ -108,8 +110,7 @@ class NmapTool(ShellTool):
 
         return [rich0, rich1, text_screen]
 
-    def _start_run(self) -> None:
-        assert self._ctx is not None
+    def _make_run_config(self):
         argv = self._build_nmap_argv()
 
         stats = NmapStats()
@@ -124,7 +125,7 @@ class NmapTool(ShellTool):
             if hasattr(self, "_nmap_text_screen"):
                 self._nmap_text_screen.push_line(line)
 
-        self._run_argv(argv, screens=screens, on_line=on_line)
+        return argv, screens, on_line
 
     def _update_display(self) -> None:
         if not hasattr(self, "_nmap_stats"):

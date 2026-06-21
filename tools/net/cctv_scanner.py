@@ -26,6 +26,7 @@ from flint.display.theme import (
 from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import HEADER_H
+from pixie.keys import KEY1
 from pixie.widgets import StatCard, StatsGrid
 
 if TYPE_CHECKING:
@@ -633,7 +634,7 @@ class CctvScannerTool:
                         target=self._stream_worker,
                         args=(url, creds), daemon=True,
                     ).start()
-        elif key in ("KEY1", "TAB"):
+        elif key in (KEY1, "TAB"):
             if view == _VIEW_STATS:
                 with self._lock:
                     self._mode_idx = (self._mode_idx + 1) % len(_MODES)

@@ -48,9 +48,7 @@ class MtrTool(ShellTool):
 
         return [rich0, rich1, text_screen]
 
-    def _start_run(self) -> None:
-        assert self._param_screen is not None
-        assert self._ctx is not None
+    def _make_run_config(self):
         base_argv = self._param_screen.build_argv()
         argv = [base_argv[0]] + ["--raw"] + base_argv[1:]
 
@@ -67,7 +65,7 @@ class MtrTool(ShellTool):
             if hasattr(self, "_mtr_text_screen"):
                 self._mtr_text_screen.push_line(line)
 
-        self._run_argv(argv, screens=screens, on_line=on_line)
+        return argv, screens, on_line
 
     def _update_display(self) -> None:
         if not hasattr(self, "_mtr_stats"):

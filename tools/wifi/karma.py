@@ -34,6 +34,7 @@ from flint.display.theme import (
 )
 from flint.ui.theme import Theme
 from flint.ui.key_hints import HINT_H, render_key_hints
+from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef, ParamScreen
 from pixie.widgets import ScrollableTable
 
@@ -227,7 +228,7 @@ class KarmaTool(NavigationMixin):
     # ------------------------------------------------------------------
 
     def _on_key_probes(self, ctx: Any, key: str) -> str | None:
-        if key in ("KEY1", "TAB"):
+        if key in (KEY1, "TAB"):
             self._toggle_monitoring()
         elif key == "UP":
             self._selected_idx = max(0, self._selected_idx - 1)

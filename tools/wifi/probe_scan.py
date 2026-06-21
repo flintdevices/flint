@@ -11,6 +11,7 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
 from flint.ui.key_hints import render_key_hints
+from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
 from pixie.widgets import ScrollableTable
@@ -84,9 +85,9 @@ class ProbeScan(NavigationMixin):
             c.text((_PAD_X, _HEADER_H + _PAD_Y), self._export_msg, fill=SUCCESS, font=font)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if key in ("OK", "KEY1", "TAB"):
+        if key in ("OK", KEY1, "TAB"):
             self._toggle_capture()
-        elif key in ("KEY2", "F2"):
+        elif key in (KEY2, "F2"):
             self._do_export()
         elif key == "RIGHT" and self.current_view == "devices":
             self._nav_push("detail")

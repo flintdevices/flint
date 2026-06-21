@@ -10,6 +10,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, WARNING, ERROR, INFO
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.theme import Theme
+from pixie.keys import KEY1
 from pixie.widgets.scrollable_table import ScrollableTable
 
 _HEADER_H = 18
@@ -360,7 +361,7 @@ class WpaCrack:
             self._start_crack()
 
     def _on_key_cracking(self, ctx: Any, key: str) -> None:
-        if key in ("OK", "KEY1", "TAB", "BACK"):
+        if key in ("OK", KEY1, "TAB", "BACK"):
             self._running = False  # stop_flag triggers sys_spawn to kill the proc
             with self._lock:
                 self._status = "Stopped"
