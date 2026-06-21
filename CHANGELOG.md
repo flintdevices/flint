@@ -6,6 +6,26 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.34] - 2026-06-21
+
+### CodeGotchi
+- **New:** Sessions screen displays all active connections with per-row actions and improved connection tracking
+
+### File Manager
+- **New:** File browser redesigned with split-panel layout showing detailed file information (type, size, extension) on the right side
+
+### Interface
+- **New:** ToggleSwitch widget for boolean form fields
+- **New:** ContextMenu widget for inline action menus
+- **Improved:** Virtual keyboard now shows context breadcrumb and highlights focused keys and input borders with LED glow
+- **Fixed:** All tools now use design system theme tokens and consistent F1-F4 key hints
+- **Improved:** Added rounded rectangle drawing and form radius token for consistent styling
+
+### General
+- **Improved:** Enhanced notifications and context handling across components
+
+---
+
 ## [0.0.33] - 2026-06-20
 
 ### Home
