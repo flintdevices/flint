@@ -51,7 +51,7 @@ _die() {
   exit 1
 }
 
-PKGS=(websockets bleak scapy pyyaml quickjs aiohttp)
+PKGS=(websockets bleak scapy pyyaml quickjs aiohttp cryptography "qrcode[pil]")
 TOTAL=$(( ${#PKGS[@]} + 1 ))  # +1 for flint itself
 
 # Inherit system-installed packages (pillow, pygame, numpy, RPi.GPIO, etc.)
@@ -71,13 +71,16 @@ done
 
 # Install flint itself last. --no-deps because all runtime deps were installed
 # above or are already available via --system-site-packages (pillow, pygame,
-# numpy, RPi.GPIO, cryptography, qrcode, etc.), avoiding pip trying to
-# download packages that are only available as system apt packages.
+# numpy, RPi.GPIO, etc.), avoiding pip trying to download packages that are
+# only available as system apt packages.
 STEP=$(( STEP + 1 ))
 _progress_begin "$STEP" "$TOTAL" "flint"
 "$VENV/bin/pip" install --quiet --no-deps "$INSTALL_DIR" \
   >> "$INSTALL_LOG" 2>&1 || _die "Failed to install flint"
 _progress_ok
+
+"$VENV/bin/python" -c "import pixie; import flint.core.tool" \
+  >> "$INSTALL_LOG" 2>&1 || _die "Package import check failed — pixie or flint.core not importable"
 
 if $IS_TTY; then
   printf '  Done. Log: %s\n' "$INSTALL_LOG"

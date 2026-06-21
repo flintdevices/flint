@@ -182,7 +182,7 @@ deb: build-helpers
 	   $(HELPERS_OUT)/flint-nat-up \
 	   $(HELPERS_OUT)/flint-nat-down \
 	   dist/deb/flint_$(DEB_VERSION)_all/opt/flint/helpers/
-	cp -r flint tools pyproject.toml flint.desktop \
+	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/share/images
 	cp share/images/flint.png \
@@ -218,7 +218,7 @@ deb-arm64: build-helpers
 	   $(HELPERS_OUT)/flint-nat-up \
 	   $(HELPERS_OUT)/flint-nat-down \
 	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers/
-	cp -r flint tools pyproject.toml flint.desktop \
+	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images
 	cp share/images/flint.png \
@@ -254,7 +254,7 @@ deb-armhf: build-helpers
 	   $(HELPERS_OUT)/flint-nat-up \
 	   $(HELPERS_OUT)/flint-nat-down \
 	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers/
-	cp -r flint tools pyproject.toml flint.desktop \
+	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/share/images
 	cp share/images/flint.png \
