@@ -17,8 +17,12 @@ Pipeline:
 from __future__ import annotations
 
 import asyncio
+import json
 import os
+import secrets
 import signal
+import string
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,10 +51,21 @@ VENV_PYTHON = REPO_ROOT / ".venv" / "bin" / "python"
 LOGO_PATH   = REPO_ROOT / "docs" / "flint_logo.png"
 
 PORT          = 8080
-WS_URL_1X     = f"ws://127.0.0.1:{PORT}/ws/screen"
-WS_URL_SCALED = f"ws://127.0.0.1:{PORT}/ws/screen?scale={SCALE}"
 FPS           = 30
 SCENE_DURATION = 3.0   # seconds of video each scene occupies
+
+_AUTH_TOKEN: str | None = None
+
+
+def _random_password(length: int = 24) -> str:
+    return "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(length))
+
+
+def _ws_url(path: str, scale: int = 1) -> str:
+    qs = f"scale={scale}"
+    if _AUTH_TOKEN:
+        qs += f"&token={_AUTH_TOKEN}"
+    return f"ws://127.0.0.1:{PORT}{path}?{qs}"
 
 
 # ---------------------------------------------------------------------------
@@ -65,19 +80,21 @@ class Scene:
     settle: float
 
 
-_TO_WIFI = ["RIGHT"] * 9 + ["OK"]
-_TO_NET  = ["RIGHT"] * 7 + ["OK"]
-_TO_RF   = ["RIGHT"] * 8 + ["OK"]
-_TO_GPS  = ["RIGHT"] * 1 + ["OK"]
-_TO_NFC  = ["RIGHT"] * 6 + ["OK"]
-_TO_SYS  = ["RIGHT"] * 10 + ["OK"]
+_TO_HOME_MENU = ["OK"]
+
+_TO_WIFI = _TO_HOME_MENU + ["RIGHT"] * 10 + ["OK"]
+_TO_NET  = _TO_HOME_MENU + ["RIGHT"] * 7 + ["OK"]
+_TO_RF   = _TO_HOME_MENU + ["RIGHT"] * 8 + ["OK"]
+_TO_GPS  = _TO_HOME_MENU + ["RIGHT"] * 1 + ["OK"]
+_TO_NFC  = _TO_HOME_MENU + ["RIGHT"] * 6 + ["OK"]
+_TO_SYS  = _TO_HOME_MENU + ["RIGHT"] * 11 + ["OK"]
 
 SCENES: list[Scene] = [
     Scene("home",    "Home",           [],                                          0.5),
     Scene("wifi",    "WiFi Scan",      _TO_WIFI + ["RIGHT"] * 14 + ["OK"],         6.0),
     Scene("deauth",  "Deauth Attack",  _TO_WIFI + ["RIGHT"] * 2 + ["OK"] + ["OK"] + ["DOWN"] * 4 + ["OK"], 6.0),
     Scene("probe",   "Probe Scan",     _TO_WIFI + ["RIGHT"] * 12 + ["OK"] + ["TAB"], 4.0),
-    Scene("sysmon",  "System Monitor", _TO_SYS  + ["RIGHT"] * 1 + ["OK"],          3.0),
+    Scene("sysmon",  "System Monitor", _TO_SYS  + ["RIGHT"] * 2 + ["OK"],          3.0),
     Scene("nfc",     "NFC Scan",       _TO_NFC  + ["OK"] + ["TAB"],                5.0),
     Scene("rf",      "RF Scan",        _TO_RF   + ["OK"] + ["TAB"],                6.0),
     Scene("gps",     "GPS Info",       _TO_GPS  + ["OK"],                          3.0),
@@ -98,7 +115,7 @@ async def _recv(ws, timeout: float = 2.0) -> bytes:
 async def _capture_scene_frames(scene: Scene) -> list[bytes]:
     """Connect at SCALE resolution, navigate, collect JPEG frames during settle window."""
     collected: list[bytes] = []
-    async with ws_connect(WS_URL_SCALED, ping_interval=None) as ws:
+    async with ws_connect(_ws_url("/ws/screen", SCALE), ping_interval=None) as ws:
         frame = await _recv(ws, timeout=5.0)
         if not frame:
             return collected
@@ -145,8 +162,36 @@ async def _kill_port() -> None:
         await asyncio.sleep(0.25)
 
 
+async def _setup_auth() -> None:
+    """Create a credential via /api/auth/setup and store the session token."""
+    global _AUTH_TOKEN
+    username = f"capture_{secrets.token_hex(4)}"
+    password = _random_password()
+    loop = asyncio.get_event_loop()
+    resp = await loop.run_in_executor(
+        None,
+        lambda: urllib.request.urlopen(
+            f"http://127.0.0.1:{PORT}/api/auth/port", timeout=2.0
+        ).read(),
+    )
+    info = json.loads(resp)
+    file_port = info["port"]
+    body = json.dumps({"username": username, "password": password}).encode()
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{file_port}/api/auth/setup",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    resp = await loop.run_in_executor(
+        None, lambda: urllib.request.urlopen(req, timeout=5.0).read()
+    )
+    result = json.loads(resp)
+    _AUTH_TOKEN = result["token"]
+    print(f"  auth setup complete (user={username}, token={_AUTH_TOKEN[:12]}...)")
+
+
 async def _start_app() -> asyncio.subprocess.Process:
-    import urllib.request
     env = os.environ.copy()
     env.update({"FLINT_TARGET": "emulator", "FLINT_MOCK_HAL": "1",
                 "FLINT_HEADLESS": "1", "FLINT_WEB": "1"})
@@ -155,6 +200,7 @@ async def _start_app() -> asyncio.subprocess.Process:
         cwd=str(REPO_ROOT), env=env,
         stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
     )
+    print("Waiting for WebSocket to become available...")
     for attempt in range(80):
         await asyncio.sleep(0.25)
         try:
@@ -162,11 +208,12 @@ async def _start_app() -> asyncio.subprocess.Process:
             resp = await loop.run_in_executor(
                 None,
                 lambda: urllib.request.urlopen(
-                    f"http://127.0.0.1:{PORT}/api/status", timeout=0.5
+                    f"http://127.0.0.1:{PORT}/api/auth/port", timeout=0.5
                 ).read()
             )
             if resp:
                 print(f"  app ready after ~{attempt * 0.25:.1f}s")
+                await _setup_auth()
                 await asyncio.sleep(0.1)
                 return proc
         except Exception:
@@ -180,6 +227,7 @@ async def _start_app() -> asyncio.subprocess.Process:
 # ---------------------------------------------------------------------------
 
 async def build_reel() -> None:
+    global _AUTH_TOKEN
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out_mp4 = OUT_DIR / "reel.mp4"
     print(f"\n→ streaming frames to ffmpeg → {out_mp4.relative_to(REPO_ROOT)}")
@@ -200,6 +248,7 @@ async def build_reel() -> None:
         # 2. Scenes
         for scene in SCENES:
             print(f"\n→ scene: {scene.slug} ({scene.label})")
+            _AUTH_TOKEN = None
             await _kill_port()
             proc = await _start_app()
 
