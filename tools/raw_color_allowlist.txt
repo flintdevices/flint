@@ -1,0 +1,8 @@
+# raw-color-guard allowlist — migration backlog
+# These files use raw color constants instead of theme tokens (ui-review TH2–TH9 violation).
+# Do NOT add new entries. Migrate each to _t.muted / _t.fg / _t.accent etc. when touching the file.
+tools/games/tetris.py
+tools/net/shell_tools/arp_scan.py
+tools/net/shell_tools/nmap.py
+tools/net/shell_tools/ping.py
+tools/wifi/evil_portal.py

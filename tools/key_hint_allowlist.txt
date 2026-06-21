@@ -1,0 +1,26 @@
+# key-hint-guard allowlist — migration backlog
+# These files use KEY1–KEY5 as display labels instead of TAB / F1–F4 (ADR-0012 violation).
+# Do NOT add new entries. Migrate each to F1–F4 labels when touching the file.
+tools/ble/ble_spam.py
+tools/ble/findmy_beacon.py
+tools/companion/codegotchi.py
+tools/games/pong.py
+tools/games/tetris.py
+tools/gps/gps_info.py
+tools/ir/tvbgone.py
+tools/lora/lora_radio.py
+tools/net/anomaly_detector.py
+tools/net/cctv_scanner.py
+tools/nfc/nfc_scan.py
+tools/rf/nrf24_mousejack.py
+tools/rf/rf_scan.py
+tools/system/file_manager.py
+tools/system/web_server_tool.py
+tools/wifi/eapol_inject.py
+tools/wifi/evil_twin.py
+tools/wifi/karma.py
+tools/wifi/multissid_tracker.py
+tools/wifi/probe_scan.py
+tools/wifi/station_scan.py
+tools/wifi/wpa_crack.py
+tools/wifi/wps_attack.py

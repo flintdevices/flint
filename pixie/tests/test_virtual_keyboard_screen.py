@@ -1,6 +1,8 @@
 from PIL import Image, ImageDraw
 from pixie.screens.virtual_keyboard_screen import VirtualKeyboardScreen
+from pixie.text_entry import open_text_entry
 from pixie.theme_provider import MockThemeProvider
+from pixie.widgets.text_input import TextInput
 
 
 def _render(screen):
@@ -32,9 +34,6 @@ def test_render_does_not_raise_with_focus_on_first_key():
     screen.render(draw, img, MockThemeProvider())
     assert img.size == (320, 170)
 
-
-from pixie.text_entry import open_text_entry
-from pixie.widgets.text_input import TextInput
 
 
 def test_text_input_context_forwarded_to_virtual_keyboard():
