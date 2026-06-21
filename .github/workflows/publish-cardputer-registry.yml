@@ -66,9 +66,35 @@ jobs:
           git commit -m "publish: flint ${VERSION}"
           git push --force origin "flint-${VERSION}"
 
-      - name: Print pull request URL
+      - name: Close stale registry PRs
+        env:
+          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
-          VERSION=${{ steps.version.outputs.value }}
-          BODY=$(python3 -c "import urllib.parse; print(urllib.parse.quote('flint v${VERSION}\n\nOffensive security firmware for the M5Stack CardputerZero.\n\nWebsite: https://flintdevices.dev'))")
-          echo "✅ Branch pushed. Open the PR here:"
-          echo "https://github.com/CardputerZero/packages/compare/main...flintdevices:cardputer-zero-packages:flint-${VERSION}?quick_pull=1&title=publish%3A+flint+${VERSION}&body=${BODY}"
+          set -euo pipefail
+          gh pr list \
+            --repo CardputerZero/packages \
+            --state open \
+            --author "@me" \
+            --json number,title \
+            --jq '.[] | select(.title | startswith("publish: flint")) | .number' \
+          | while read -r pr_num; do
+              gh pr close "$pr_num" \
+                --repo CardputerZero/packages \
+                --comment "Superseded by flint v${VERSION}"
+              echo "Closed PR #${pr_num}"
+            done
+
+      - name: Open PR to CardputerZero/packages
+        env:
+          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          PR_URL=$(gh pr create \
+            --repo CardputerZero/packages \
+            --head "flintdevices:flint-${VERSION}" \
+            --base main \
+            --title "publish: flint ${VERSION}" \
+            --body "$(printf 'flint v%s\n\nOffensive security firmware for the M5Stack CardputerZero.\n\nWebsite: https://flintdevices.dev' "${VERSION}")")
+          echo "✅ PR opened: ${PR_URL}"
