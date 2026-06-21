@@ -281,3 +281,10 @@ def test_key2_returns_action_in_dir_mode(tmp_tree):
     result = screen.on_key("KEY2")
     assert result == "ACTION"
     assert selected == []  # on_select NOT called — caller decides what to do
+
+
+def test_render_with_mode_dir_does_not_raise(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="dir")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    screen.render(draw, img, Theme())  # must not raise with [DIR] badge

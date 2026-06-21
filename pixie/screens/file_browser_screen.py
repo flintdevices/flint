@@ -135,7 +135,7 @@ class FileBrowserScreen:
         draw_tool_header(draw, img, self._title)
 
         crumb_h = _t.font_size_sm + _t.padding_y
-        self._render_breadcrumb(draw, font, w, HEADER_H, crumb_h, _t)
+        self._render_breadcrumb(draw, font, icon_font, w, HEADER_H, crumb_h, _t)
 
         row_h = _t.font_size_sm + _t.padding_y + 4
         top = HEADER_H + crumb_h + _t.padding_y
@@ -165,13 +165,27 @@ class FileBrowserScreen:
         footer = hints if hints is not None else [("▲▼", "Scroll"), ("OK", "Open"), ("BACK", "Back")]
         render_key_hints(draw, img, hints=footer, text_color=_t.muted)
 
-    def _render_breadcrumb(self, draw: "RenderTarget", font: Any, w: int, y_top: int, crumb_h: int, _t: Any) -> None:
+    def _render_breadcrumb(self, draw: "RenderTarget", font: Any, icon_font: Any, w: int, y_top: int, crumb_h: int, _t: Any) -> None:
+        draw.rectangle([0, y_top, w, y_top + crumb_h], fill=_t.bg)
+
+        badge = f"[{self._mode.upper()}]"
+        badge_font = load_font(_t.font_size_xs)
+        try:
+            badge_w = int(draw.textlength(badge, font=badge_font))
+        except Exception:
+            badge_w = len(badge) * 5
+
+        max_chars = max(1, (w - badge_w - 12) // max(1, int(_t.font_size_sm * 0.6)))
         crumb = str(self._cwd)
-        max_chars = (w - 8) // 6
         if len(crumb) > max_chars:
             crumb = "…" + crumb[-(max_chars - 1):]
-        y = y_top + (crumb_h - font.size) // 2 if hasattr(font, "size") else y_top
+
+        y = y_top + (crumb_h - _t.font_size_sm) // 2
         draw.text((4, y), crumb, font=font, fill=_t.muted)
+
+        badge_x = w - badge_w - 4
+        badge_y = y_top + (crumb_h - _t.font_size_xs) // 2
+        draw.text((badge_x, badge_y), badge, font=badge_font, fill=_t.accent)
 
     def _render_empty(self, draw: "RenderTarget", font: Any, top: int, bottom: int, w: int, _t: Any) -> None:
         msg = "Empty directory"
