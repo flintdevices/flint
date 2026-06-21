@@ -49,6 +49,7 @@ class CodeGotchiTool:
         self._happy_until: float = 0.0
         self._last_tool_seen: str = ""
         self._last_tool_time: float = 0.0
+        self._last_state: str = ""
         self._approval_modal: Modal | None = None
         self._sessions_table: ScrollableTable = ScrollableTable(
             columns=["CLIENT", "CALLS", "TIME"],
@@ -68,6 +69,7 @@ class CodeGotchiTool:
         self._happy_until = 0.0
         self._last_tool_seen = ""
         self._last_tool_time = 0.0
+        self._last_state = ""
         self._approval_modal = None
         self._sessions_table.rows = []
         self._sessions_table.scroll_offset = 0
@@ -80,32 +82,34 @@ class CodeGotchiTool:
         current_tier = rt.tier
 
         if rt.approval_pending:
-            return "approval"
+            state = "approval"
+        else:
+            if current_tool != self._last_tool_seen:
+                self._last_tool_seen = current_tool
+                if current_tool:
+                    self._last_tool_time = now
 
-        if current_tool != self._last_tool_seen:
-            self._last_tool_seen = current_tool
-            if current_tool:
-                self._last_tool_time = now
+            if current_tier > self._prev_tier:
+                self._prev_tier = current_tier
+                self._happy_until = now + 2.0
 
-        if current_tier > self._prev_tier:
-            self._prev_tier = current_tier
-            self._happy_until = now + 2.0
+            if now < self._happy_until:
+                state = "happy"
+            elif rt.connected and current_tool and rt.status == "thinking":
+                state = "thinking"
+            elif rt.connected and current_tool and (now - self._last_tool_time) < 3.0:
+                state = "working"
+            else:
+                state = "idle"
 
-        if now < self._happy_until:
-            _notif.post("codegotchi", "Level up! 🎉")
-            return "happy"
+        if state != self._last_state:
+            self._last_state = state
+            if state == "happy":
+                _notif.post("codegotchi", "Level up! 🎉")
+            elif state in ("thinking", "working"):
+                _notif.post("codegotchi", current_tool or "Working…")
 
-        if rt.connected and current_tool and rt.status == "thinking":
-            _notif.post("codegotchi", rt.last_tool or "Working…")
-            return "thinking"
-
-        recently_active = current_tool and (now - self._last_tool_time) < 3.0
-
-        if rt.connected and recently_active:
-            _notif.post("codegotchi", rt.last_tool or "Working…")
-            return "working"
-
-        return "idle"
+        return state
 
     def render(self, c: ScaledDraw, img, theme: "Theme | None" = None) -> None:
         from flint.ui.theme import Theme

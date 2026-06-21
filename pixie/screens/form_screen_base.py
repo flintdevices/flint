@@ -112,7 +112,7 @@ class FormScreenBase:
             self._scroll_offset = row_idx - visible + 1
 
     def _key_hints(self) -> list[tuple[str, str]]:
-        return [("▲▼", "Scroll"), ("◄►", "Edit"), ("OK", "Run")]
+        return [("▲▼", "Scroll"), ("◄ ►", "Edit"), ("OK", "Run")]
 
     def on_key(self, key: str) -> str | tuple | None:
         if self._editor is not None:

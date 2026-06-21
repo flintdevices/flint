@@ -234,7 +234,7 @@ class ListMenuScreen:
 
         focused_item = self._items[self._focus.index] if self._items else None
         if focused_item and focused_item.choices:
-            hints = [("▲▼", "Scroll"), ("◄►", "Cycle")]
+            hints = [("▲▼", "Scroll"), ("◄ ►", "Cycle")]
         else:
             hints = [("▲▼", "Scroll"), ("OK", "Open")]
         if self._show_exit:

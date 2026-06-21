@@ -124,8 +124,12 @@ class VirtualKeyboardScreen:
         font_xs = load_font(t.font_size_xs)
         bold_xs = load_bold_font(t.font_size_xs)
 
+        # Field label
+        label_y = HEADER_H + 4
+        draw.text((4, label_y), self._title + ":", fill=t.muted, font=font_xs)
+
         # Text input display area
-        input_y = HEADER_H + 4
+        input_y = label_y + t.font_size_xs + 2
         input_h = t.font_size_sm + 4
         draw.rectangle([(4, input_y), (w - 4, input_y + input_h)], fill=None, outline=t.accent, width=1)
         _draw_glow(img, 4, input_y, w - 8, input_h, t.accent, alpha=40, spread=2)
@@ -163,5 +167,5 @@ class VirtualKeyboardScreen:
                     lw = len(label) * 5
                 draw.text((x + (key_w - lw) // 2, y + 1), label, fill=lc, font=lf)
 
-        hints = [("▲▼◄►", "Move"), ("OK", "Type"), ("F1", "Shift"), ("BACK", "Cancel")]
+        hints = [("▲▼◄ ►", "Move"), ("OK", "Type"), ("F1", "Shift"), ("BACK", "Cancel")]
         render_key_hints(draw, img, hints, text_color=t.muted)
