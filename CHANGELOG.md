@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.38] - 2026-06-21
+
+### Web
+- **Improved:** High-resolution screen display and more reliable WebSocket reconnection
+
+---
+
 ## [0.0.35] - 2026-06-21
 
 ### Capture Reel
