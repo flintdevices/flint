@@ -9,7 +9,8 @@ from pixie.font import load_font
 from pixie.key_hints import HINT_H, render_key_hints
 from pixie.primitives import HEADER_H, draw_tool_header
 from pixie.text_entry import open_text_entry
-from pixie.tokens import STONE_700, TEXT_MUTED
+from pixie.tokens import FORM_RADIUS, STONE_700, TEXT_MUTED
+from pixie.widgets.toggle_switch import ToggleSwitch
 from pixie.widgets.scrollbar import draw_scrollbar
 from pixie.widgets.string_editor import StringEditor
 
@@ -156,15 +157,19 @@ class FormScreenBase:
         if row.type in ("readonly", "loading"):
             return None
 
-        if key == "OK" and row.type == "string":
-            current = str(self._values.get(row.key, ""))
-            def _setter(v: str, k: str = row.key) -> None:
-                self._values[k] = v
-            push = open_text_entry(row.label, current, _setter, self._has_keyboard, context=self._title)
-            if push is not None:
-                return push
-            self._editor = StringEditor(current)
-            return None
+        if key == "OK":
+            if row.type == "string":
+                current = str(self._values.get(row.key, ""))
+                def _setter(v: str, k: str = row.key) -> None:
+                    self._values[k] = v
+                push = open_text_entry(row.label, current, _setter, self._has_keyboard, context=self._title)
+                if push is not None:
+                    return push
+                self._editor = StringEditor(current)
+                return None
+            if row.type == "bool":
+                self._values[row.key] = not self._values[row.key]
+                return None
 
         if key in ("LEFT", "RIGHT"):
             delta = 1 if key == "RIGHT" else -1
@@ -226,16 +231,28 @@ class FormScreenBase:
             label_color = t.accent if selected else t.muted
             draw.text((label_x, y + 2), row.label.upper(), fill=label_color, font=font_xs)
 
-            if row.type != "readonly":
+            if row.type not in ("readonly", "bool"):
                 box_color = t.accent if selected else STONE_700
-                draw.rectangle(
+                draw.rounded_rectangle(
                     [label_x + label_w - 2, y, value_right, y + _ROW_H - 2],
-                    fill=None, outline=box_color, width=1,
+                    radius=FORM_RADIUS,
+                    fill=None,
+                    outline=box_color,
+                    width=1,
                 )
 
             val = self._values.get(row.key, "")
 
-            if row.type == "range":
+            if row.type == "bool":
+                ToggleSwitch(value=bool(val)).render(
+                    draw,
+                    img,
+                    rect=(label_x + label_w, y, value_right - (label_x + label_w), _ROW_H),
+                    focused=selected,
+                    accent=t.accent,
+                    muted=STONE_700,
+                )
+            elif row.type == "range":
                 # Draw a horizontal slider bar in the value area
                 bar_x0 = label_x + label_w
                 bar_x1 = value_right - 28  # leave room for numeric readout
@@ -292,7 +309,7 @@ class FormScreenBase:
             btn_outline = t.accent if self.at_button else STONE_700
             bx0 = w // 4
             bx1 = w * 3 // 4
-            draw.rectangle([bx0, by, bx1, by + _ROW_H], fill=None, outline=btn_outline, width=1)
+            draw.rounded_rectangle([bx0, by, bx1, by + _ROW_H], radius=FORM_RADIUS, fill=None, outline=btn_outline, width=1)
             try:
                 tw = int(draw.textlength(self._button_label, font=font_sm))
             except Exception:
