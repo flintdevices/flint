@@ -32,6 +32,7 @@ def _make_runtime():
     rt._approval_result = []
     rt._approval_event = None
     rt._approval_started_at = 0.0
+    rt._sessions = {}
     return rt
 
 
@@ -47,7 +48,7 @@ def test_should_autostart_returns_false(ctx):
 
 def test_on_tool_event_increments_counter():
     rt = _make_runtime()
-    rt.on_tool_event("Bash")
+    rt.on_tool_event("10.0.0.1:5000", "Bash")
     assert rt._session_tool_calls == 1
     assert rt._last_tool == "Bash"
     assert rt._status == "thinking"
@@ -55,17 +56,17 @@ def test_on_tool_event_increments_counter():
 
 def test_on_tool_event_multiple():
     rt = _make_runtime()
-    rt.on_tool_event("Read")
-    rt.on_tool_event("Write")
-    rt.on_tool_event("Bash")
+    rt.on_tool_event("10.0.0.1:5000", "Read")
+    rt.on_tool_event("10.0.0.1:5000", "Write")
+    rt.on_tool_event("10.0.0.1:5000", "Bash")
     assert rt._session_tool_calls == 3
 
 
 def test_on_session_end_resets_counter():
     rt = _make_runtime()
-    rt.on_tool_event("Bash")
-    rt.on_tool_event("Bash")
-    rt.on_session_end()
+    rt.on_tool_event("10.0.0.1:5000", "Bash")
+    rt.on_tool_event("10.0.0.1:5000", "Bash")
+    rt.on_session_end("10.0.0.1:5000")
     assert rt._session_tool_calls == 0
     assert rt._status == "idle"
 
@@ -73,16 +74,16 @@ def test_on_session_end_resets_counter():
 def test_on_session_end_accumulates_lifetime_tool_calls():
     rt = _make_runtime()
     rt._stats = GotchiStats(lifetime_tool_calls=50)
-    rt.on_tool_event("Bash")
-    rt.on_tool_event("Read")
-    rt.on_session_end()
+    rt.on_tool_event("10.0.0.1:5000", "Bash")
+    rt.on_tool_event("10.0.0.1:5000", "Read")
+    rt.on_session_end("10.0.0.1:5000")
     assert rt._stats.lifetime_tool_calls == 52
 
 
 def test_status_property():
     rt = _make_runtime()
     assert rt.status == "idle"
-    rt.on_tool_event("Bash")
+    rt.on_tool_event("10.0.0.1:5000", "Bash")
     assert rt.status == "thinking"
 
 
@@ -113,6 +114,8 @@ def test_running_is_false_after_tcp_thread_raises():
     rt._approval_context = ""
     rt._approval_result = []
     rt._approval_event = None
+    rt._approval_started_at = 0.0
+    rt._sessions = {}
 
     # Patch _add_icon/_remove_icon to be no-ops
     with patch.object(rt, "_add_icon"), patch.object(rt, "_remove_icon"):
@@ -254,8 +257,8 @@ def test_approval_pending_auto_clears_after_timeout():
     rt.on_approval_request("Edit: main.py")
     assert rt._approval_pending is True
 
-    # Simular que o CC já resolveu há 11s (timeout=10s)
-    rt._approval_started_at = time.monotonic() - 11.0
+    # Simular que o CC já resolveu há 61s (timeout=60s)
+    rt._approval_started_at = time.monotonic() - 61.0
 
     rt.tick_approval_timeout()
 
@@ -276,7 +279,7 @@ def test_approval_pending_not_cleared_before_timeout():
 
     rt.tick_approval_timeout()
 
-    assert rt._approval_pending is True, "aprovação não deve limpar antes dos 10s de timeout"
+    assert rt._approval_pending is True, "aprovação não deve limpar antes dos 60s de timeout"
 
 
 def test_load_stats_not_called_in_start_directly(ctx):

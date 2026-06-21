@@ -9,6 +9,7 @@ from typing import Any
 from flint.core.background_service import BackgroundServiceRuntime
 from flint.core.service_registry import flint_background_service
 from flint.gotchi.stats import GotchiStats, end_session, load_stats, save_stats, start_session, tier_for
+from flint.gotchi.session import SessionInfo, infer_client
 
 GOTCHI_TCP_PORT = 7801
 _ICON = chr(0xF1AE)
@@ -36,6 +37,7 @@ class GotchiRuntime(BackgroundServiceRuntime):
         self._approval_result: list[str] = []
         self._approval_event: asyncio.Event | None = None
         self._approval_started_at: float = 0.0
+        self._sessions: dict[str, SessionInfo] = {}
 
     @property
     def status(self) -> str:
@@ -79,7 +81,7 @@ class GotchiRuntime(BackgroundServiceRuntime):
             self._approval_started_at = time.monotonic()
         self._switch_icon(_ICON_ALERT)
 
-    _APPROVAL_TIMEOUT = 10.0
+    _APPROVAL_TIMEOUT = 60.0
 
     def tick_approval_timeout(self) -> None:
         with self._lock:
@@ -90,6 +92,7 @@ class GotchiRuntime(BackgroundServiceRuntime):
                 self._approval_context = ""
         if not self._approval_pending:
             self._restore_normal_icon()
+        self.tick_sessions()
 
     def on_approval_done(self) -> None:
         with self._lock:
@@ -124,7 +127,7 @@ class GotchiRuntime(BackgroundServiceRuntime):
                 pass
         self._status_icons.append(_ICON)
 
-    def on_tool_event(self, tool_name: str) -> None:
+    def on_tool_event(self, conn_id: str, tool_name: str) -> None:
         with self._lock:
             today = date.today().isoformat()
             self._stats = start_session(self._stats, today)
@@ -133,8 +136,17 @@ class GotchiRuntime(BackgroundServiceRuntime):
             self._status = "thinking"
             if self._ctx is not None:
                 save_stats(self._ctx.hal, self._ctx, self._stats)
+            if conn_id not in self._sessions:
+                self._sessions[conn_id] = SessionInfo(
+                    id=conn_id,
+                    client=infer_client(tool_name),
+                )
+            sess = self._sessions[conn_id]
+            sess.tool_calls += 1
+            sess.last_tool = tool_name
+            sess.status = "active"
 
-    def on_session_end(self) -> None:
+    def on_session_end(self, conn_id: str) -> None:
         with self._lock:
             calls = self._session_tool_calls
             self._stats = end_session(self._stats, calls)
@@ -142,6 +154,31 @@ class GotchiRuntime(BackgroundServiceRuntime):
             self._status = "idle"
             if self._ctx is not None:
                 save_stats(self._ctx.hal, self._ctx, self._stats)
+            if conn_id in self._sessions:
+                self._sessions[conn_id].status = "ended"
+                self._sessions[conn_id].ended_at = time.monotonic()
+
+    _SESSION_ENDED_TTL = 600.0  # 10 minutes
+
+    def tick_sessions(self) -> None:
+        now = time.monotonic()
+        with self._lock:
+            to_remove = [
+                sid for sid, s in self._sessions.items()
+                if s.status == "ended"
+                and s.ended_at is not None
+                and now - s.ended_at >= self._SESSION_ENDED_TTL
+            ]
+            for sid in to_remove:
+                del self._sessions[sid]
+
+    def sessions_snapshot(self) -> list[SessionInfo]:
+        with self._lock:
+            return list(self._sessions.values())
+
+    def dismiss_session(self, conn_id: str) -> None:
+        with self._lock:
+            self._sessions.pop(conn_id, None)
 
     @property
     def error(self) -> str | None:
