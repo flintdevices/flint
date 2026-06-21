@@ -1,0 +1,17 @@
+{
+  "slug": "26_virtual_keyboard",
+  "title": "Virtual Keyboard",
+  "description": "On-screen keyboard for password entry on keyboardless devices.",
+  "screen_type": "VirtualKeyboardScreen",
+  "category": "WiFi",
+  "tags": [
+    "keyboard",
+    "text-entry",
+    "password",
+    "wifi"
+  ],
+  "files": {
+    "1x": "1x/26_virtual_keyboard.png",
+    "2x": "2x/26_virtual_keyboard.png"
+  }
+}

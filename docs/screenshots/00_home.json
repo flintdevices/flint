@@ -1,0 +1,16 @@
+{
+  "slug": "00_home",
+  "title": "Home",
+  "description": "Home screen with clock, mascot, and quick-access shortcuts.",
+  "screen_type": "ToolScreen",
+  "category": "Navigation",
+  "tags": [
+    "home",
+    "clock",
+    "mascot"
+  ],
+  "files": {
+    "1x": "1x/00_home.png",
+    "2x": "2x/00_home.png"
+  }
+}

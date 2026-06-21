@@ -10,6 +10,7 @@
   "source_repo": "https://github.com/flintdevices/flint",
   "icon": "flint.png",
   "screenshots": [
+    "screenshots/00_home.png",
     "screenshots/00_home_list.png",
     "screenshots/01_home_carousel.png",
     "screenshots/02_wifi_scan.png",
@@ -35,7 +36,8 @@
     "screenshots/22_evil_portal_config.png",
     "screenshots/23_file_manager.png",
     "screenshots/24_mac_tracker.png",
-    "screenshots/25_pwnagotchi.png"
+    "screenshots/25_pwnagotchi.png",
+    "screenshots/26_virtual_keyboard.png"
   ],
   "permissions": {
     "network": true,

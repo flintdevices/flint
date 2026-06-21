@@ -65,6 +65,8 @@ class Shot:
 # Home carousel category order (registry.categories(), sorted A-Z, System pinned last):
 # [0] Bluetooth  [1] GPS  [2] Games  [3] IR  [4] JS Interpreter  [5] LoRa
 # [6] NFC  [7] Network  [8] RF  [9] Tools  [10] WiFi  [11] System
+_TO_HOME_MENU = ["OK"]  # Home screen → menu carousel
+
 _TO_BLE = ["OK"]  # Bluetooth is home idx 0
 _TO_GPS = ["RIGHT"] * 1 + ["OK"]
 _TO_LORA = ["RIGHT"] * 5 + ["OK"]
@@ -74,6 +76,9 @@ _TO_RF = ["RIGHT"] * 8 + ["OK"]
 _TO_TOOLS = ["RIGHT"] * 9 + ["OK"]  # Tools idx 9
 _TO_WIFI = ["RIGHT"] * 10 + ["OK"]
 _TO_SYS = ["RIGHT"] * 11 + ["OK"]
+
+# Within WiFi carousel: Settings is pinned last at idx 19
+_TO_WIFI_SETTINGS = _TO_WIFI + ["RIGHT"] * 19 + ["OK"] + ["RIGHT"] + ["OK"] + ["OK"]
 
 # GPS: GPS Info(0), Settings(1); opens with live polling
 _START_GPS_INFO = _TO_GPS + ["OK"]
@@ -121,6 +126,17 @@ _START_RF_SCAN = _TO_RF + ["RIGHT"] * 1 + ["OK"] + ["TAB"]
 
 
 SHOTS: list[tuple[Shot, list[str]]] = [
+    (
+        Shot(
+            slug="00_home",
+            title="Home",
+            description="Home screen with clock, mascot, and quick-access shortcuts.",
+            screen_type="ToolScreen",
+            category="Navigation",
+            tags=["home", "clock", "mascot"],
+        ),
+        [],
+    ),
     (
         Shot(
             slug="01_home_carousel",
@@ -396,7 +412,23 @@ SHOTS: list[tuple[Shot, list[str]]] = [
         ),
         _TO_WIFI + ["RIGHT"] * 13 + ["OK"],  # PWNAGOTCHI idx 13, auto-starts
     ),
+    (
+        Shot(
+            slug="26_virtual_keyboard",
+            title="Virtual Keyboard",
+            description="On-screen keyboard for password entry on keyboardless devices.",
+            screen_type="VirtualKeyboardScreen",
+            category="WiFi",
+            tags=["keyboard", "text-entry", "password", "wifi"],
+        ),
+        _TO_WIFI_SETTINGS + ["RIGHT"],  # Settings status view → networks view
+    ),
 ]
+
+# Phase-2 keys — sent after settle window, for slugs that need an action post-settle
+_PHASE2_KEYS: dict[str, list[str]] = {
+    "26_virtual_keyboard": ["OK"],  # OK on first WPA2 AP → pushes VirtualKeyboardScreen
+}
 
 SHOT_LIST_MENU = Shot(
     slug="00_home_list",
@@ -526,12 +558,19 @@ async def _recv(ws, timeout: float = 2.0) -> bytes:
         return b""
 
 
-async def _navigate_and_capture(slug: str, keys: list[str]) -> bytes:
+async def _navigate_and_capture(
+    slug: str,
+    keys: list[str],
+    phase2_keys: list[str] | None = None,
+) -> bytes:
     """Open a 1x WS connection, navigate key-by-key, and return the final frame.
 
     Strategy: send each key then wait for the resulting frame (send→recv per key).
     This guarantees we see the state after each keypress. After all keys, poll
     for any additional frames during a settle window (needed for running tools).
+
+    Some screens (e.g. virtual keyboard) require a phase-2 key press after the
+    settle window — pass them via phase2_keys.
     """
     url_1x = _ws_url("/ws/screen", 1)
 
@@ -558,10 +597,11 @@ async def _navigate_and_capture(slug: str, keys: list[str]) -> bytes:
         "21_snake": 2.0,
         "24_mac_tracker": 4.0,
         "25_pwnagotchi": 4.0,
+        "26_virtual_keyboard": 1.2,  # wait for AP scan to complete
     }
 
     async with ws_connect(url_1x, ping_interval=None) as ws:
-        # Consume the initial home carousel frame
+        # Consume the initial home screen frame
         frame = await _recv(ws, timeout=5.0)
         if not frame:
             return b""
@@ -585,12 +625,21 @@ async def _navigate_and_capture(slug: str, keys: list[str]) -> bytes:
                 if f:
                     frame = f
 
+        # Phase-2 keys sent after settle (e.g. OK to open virtual keyboard)
+        if phase2_keys:
+            for key in phase2_keys:
+                await ws.send(key)
+                f = await _recv(ws, timeout=1.0)
+                if f:
+                    frame = f
+
         return frame
 
 
 async def _capture_shot(shot: Shot, keys: list[str]) -> None:
     """Navigate to a shot, capture 1x frame, upscale to 2x with PIL."""
-    frame_1x = await _navigate_and_capture(shot.slug, keys)
+    phase2 = _PHASE2_KEYS.get(shot.slug)
+    frame_1x = await _navigate_and_capture(shot.slug, keys, phase2_keys=phase2)
 
     img_1x = _jpeg_to_png(frame_1x)
     # Upscale 2x with nearest-neighbour to preserve pixel-art sharpness
@@ -637,13 +686,19 @@ async def capture_all() -> None:
     for shot, keys in SHOTS:
         print(f"\n→ {shot.slug}")
 
-        # Fresh app instance per shot — always starts at home carousel index 0
+        # Fresh app instance per shot — always starts at home screen
+        # Prepend OK key to navigate from home → menu for all shots except the home screen itself
+        if shot.slug == "00_home":
+            actual_keys: list[str] = []
+        else:
+            actual_keys = _TO_HOME_MENU + keys
+
         _AUTH_TOKEN = None
         await _kill_port()
         proc = await start_app()
 
         try:
-            await _capture_shot(shot, keys)
+            await _capture_shot(shot, actual_keys)
         finally:
             proc.send_signal(signal.SIGTERM)
             try:
@@ -687,7 +742,7 @@ async def capture_list_menu() -> None:
         await _kill_port()
         proc = await start_app()
         try:
-            frame_1x = await _navigate_and_capture(SHOT_LIST_MENU.slug, [])
+            frame_1x = await _navigate_and_capture(SHOT_LIST_MENU.slug, _TO_HOME_MENU)
             img_1x = _jpeg_to_png(frame_1x)
             w, h = img_1x.size
             img_2x = resize_nearest(img_1x, (w * 2, h * 2))
