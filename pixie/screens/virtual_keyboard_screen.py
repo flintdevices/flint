@@ -33,11 +33,13 @@ class VirtualKeyboardScreen:
         initial: str = "",
         on_submit: Callable[[str], None] = lambda _: None,
         module_name: str = "",
+        context: str = "",
     ) -> None:
         self._title = title
         self._text = initial
         self._on_submit = on_submit
         self._module_name = module_name
+        self._context = context
         self._row = 0
         self._col = 0
         self._shift = False
@@ -93,7 +95,8 @@ class VirtualKeyboardScreen:
 
         w, h = img.width, img.height
         draw.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(draw, img, self._title, title_color=t.fg, bg_color=t.status_bg)
+        display_title = f"{self._context} › {self._title}" if self._context else self._title
+        draw_tool_header(draw, img, display_title, title_color=t.fg, bg_color=t.status_bg)
 
         font_sm = load_font(t.font_size_sm)
         font_xs = load_font(t.font_size_xs)
