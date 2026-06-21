@@ -124,7 +124,8 @@ def test_action_menu_for_dir_excludes_open_edit(tmp_path):
     t.init(ctx)
     t.on_key(ctx, "DOWN")   # focus subdir
     t.on_key(ctx, "KEY2")
-    assert "Open/Edit" not in t._action_items
+    assert t._context_menu is not None
+    assert "Open/Edit" not in t._context_menu._items
 
 
 def test_action_menu_for_file_includes_open_edit(tmp_path):
@@ -136,7 +137,8 @@ def test_action_menu_for_file_includes_open_edit(tmp_path):
     t.init(ctx)
     t.on_key(ctx, "DOWN")   # focus hello.txt
     t.on_key(ctx, "KEY2")
-    assert "Open/Edit" in t._action_items
+    assert t._context_menu is not None
+    assert "Open/Edit" in t._context_menu._items
 
 
 def test_render_action_menu_does_not_raise(tmp_path):
@@ -227,7 +229,8 @@ def _enter_delete(tmp_path, is_dir=False):
     t.on_key(ctx, "DOWN")    # focus item
     t.on_key(ctx, "KEY2")    # action menu
     # Delete is last item; navigate to it
-    for _ in range(len(t._action_items) - 1):
+    assert t._context_menu is not None
+    for _ in range(len(t._context_menu._items) - 1):
         t.on_key(ctx, "DOWN")
     t.on_key(ctx, "OK")      # select Delete
     return t, ctx, tmp_path
@@ -265,7 +268,8 @@ def test_delete_non_empty_dir_shows_error(tmp_path):
     t.init(ctx)
     t.on_key(ctx, "DOWN")    # focus outer
     t.on_key(ctx, "KEY2")
-    for _ in range(len(t._action_items) - 1):
+    assert t._context_menu is not None
+    for _ in range(len(t._context_menu._items) - 1):
         t.on_key(ctx, "DOWN")
     t.on_key(ctx, "OK")      # select Delete
     t.on_key(ctx, "OK")      # confirm

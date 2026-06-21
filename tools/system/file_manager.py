@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    BG_ELEVATED, BG_SECONDARY, TEXT_INVERSE,
+    BG_ELEVATED, BG_SECONDARY,
 )
 from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints, HINT_H as _HINT_H
@@ -20,6 +20,7 @@ from flint.ui.primitives import draw_tool_header, HEADER_H, draw_alert
 from pixie.screens.file_browser_screen import FileBrowserScreen
 from flint.ui.theme import Theme
 from pixie.widgets.modal import Modal
+from pixie.widgets.context_menu import ContextMenu
 from pixie.widgets.stat_card import StatCard
 from pixie.text_entry import open_text_entry
 from pixie.widgets.stats_grid import StatsGrid
@@ -51,8 +52,7 @@ class FileManagerTool:
         self._state: _State = _State.BROWSE
         self._browser: FileBrowserScreen | None = None
         self._ctx: FlintContext | None = None
-        self._action_items: list[str] = []
-        self._action_focus: FocusRing = FocusRing(1)
+        self._context_menu: ContextMenu | None = None
         self._rename_editor: StringEditor | None = None
         self._rename_target: Path | None = None
         self._error: str | None = None
@@ -139,27 +139,25 @@ class FileManagerTool:
         entry = self._browser.focused_entry if self._browser else None
         is_dir = entry.is_dir if entry else True
         if is_dir:
-            self._action_items = ["New Folder", "Rename", "Move", "Details", "Delete"]
+            items = ["New Folder", "Rename", "Move", "Details", "Delete"]
         else:
-            self._action_items = ["New Folder", "Open/Edit", "Rename", "Move", "Details", "Delete"]
-        self._action_focus = FocusRing(len(self._action_items))
+            items = ["New Folder", "Open/Edit", "Rename", "Move", "Details", "Delete"]
+        name = entry.name if entry else ""
+        title = name[:26] + "…" if len(name) > 26 else name
+        self._context_menu = ContextMenu(
+            title=title or "ACTIONS",
+            items=items,
+            on_select=lambda action: self._dispatch_action(self._ctx, action),
+        )
         self._state = _State.ACTION_MENU
 
     def _on_key_action_menu(self, ctx: FlintContext, key: str) -> str | tuple | None:
-        if key == "BACK":
+        if self._context_menu and self._context_menu.active:
+            self._context_menu.on_key(key)
+            if not self._context_menu.active and self._state == _State.ACTION_MENU:
+                self._state = _State.BROWSE
+        elif key == "BACK":
             self._state = _State.BROWSE
-            return None
-        if key == "UP":
-            self._action_focus.move_prev()
-            return None
-        if key == "DOWN":
-            self._action_focus.move_next()
-            return None
-        if key == "OK":
-            action = self._action_items[self._action_focus.index]
-            result = self._dispatch_action(ctx, action)
-            if isinstance(result, tuple):
-                return result
         return None
 
     def _dispatch_action(self, ctx: FlintContext, action: str) -> tuple | None:
@@ -523,36 +521,6 @@ class FileManagerTool:
 
         render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Create"), ("BACK", "Cancel")], text_color=t.muted)
 
-    def _render_action_menu(self, c: ScaledDraw, img, t: Theme) -> None:
-        w, h = img.width, img.height
-        pad_x, pad_y = 40, 30
-        box_x0, box_y0 = pad_x, pad_y
-        box_x1, box_y1 = w - pad_x, h - pad_y
-
-        c.rectangle([0, 0, w, h], fill=t.bg)
-        c.rectangle([box_x0, box_y0, box_x1, box_y1], fill=BG_ELEVATED)
-        c.rectangle([box_x0, box_y0, box_x1, box_y1], outline=t.muted, width=1)
-
-        font = _default_font(t.font_size_sm)
-        c.text((box_x0 + 8, box_y0 + 4), "ACTIONS", fill=t.accent, font=font)
-        c.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=t.muted, width=1)
-
-        row_h = t.font_size_sm + 4
-        y = box_y0 + 20
-        for i, item in enumerate(self._action_items):
-            focused = self._action_focus.is_focused(i)
-            if focused:
-                c.rectangle([box_x0 + 2, y - 1, box_x1 - 2, y + row_h - 1], fill=t.accent)
-            c.text(
-                (box_x0 + 8, y),
-                item,
-                font=font,
-                fill=TEXT_INVERSE if focused else t.fg,
-            )
-            y += row_h
-
-        render_key_hints(c, img, hints=[("▲▼", "Select"), ("OK", "Confirm"), ("BACK", "Cancel")], text_color=t.muted)
-
     def _render_rename(self, c: ScaledDraw, img, t: Theme) -> None:
         assert self._rename_editor is not None
         w, h = img.width, img.height
@@ -579,7 +547,8 @@ class FileManagerTool:
         elif self._state == _State.ACTION_MENU:
             assert self._browser is not None
             self._browser.render(c, img, t)
-            self._render_action_menu(c, img, t)
+            if self._context_menu and self._context_menu.active:
+                self._context_menu.render(c, img, theme=t)
         elif self._state == _State.RENAME:
             assert self._browser is not None
             self._browser.render(c, img, t)
