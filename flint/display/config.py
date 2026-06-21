@@ -92,5 +92,15 @@ class ScaledDraw:
             width=max(1, int(width * self._scale)), **kw
         )
 
+    def rounded_rectangle(self, xy, radius=0, fill=None, outline=None, width=1, **kw):
+        self._draw.rounded_rectangle(
+            self._s(xy),
+            radius=max(1, int(radius * self._scale)) if radius else 0,
+            fill=fill,
+            outline=outline,
+            width=max(1, int(width * self._scale)),
+            **kw,
+        )
+
     def __getattr__(self, name):
         return getattr(self._draw, name)
