@@ -14,7 +14,7 @@ _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
-.PHONY: setup run run-real run-cgroup test test-pixie lint clean deploy run-dev build-helpers deb deb-arm64 deb-armhf release changelog check-tools ship
+.PHONY: setup run run-real run-cgroup test test-pixie lint clean deploy run-dev build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
@@ -145,8 +145,15 @@ ship:
 	$(MAKE) release VERSION=$(VERSION)
 	git push origin main v$(VERSION)
 
+CC_ARM64 ?= aarch64-linux-gnu-gcc
+CC_ARMHF ?= arm-linux-gnueabihf-gcc
+
 HELPERS_DIR = packaging/helpers
 HELPERS_OUT = dist/helpers
+HELPERS_ARM64_OUT = dist/helpers-arm64
+HELPERS_ARMHF_OUT = dist/helpers-armhf
+
+HELPER_NAMES := flint-iface-monitor flint-iface-managed flint-ap-up flint-ap-down flint-nat-up flint-nat-down
 
 build-helpers:
 	mkdir -p $(HELPERS_OUT)
@@ -168,6 +175,16 @@ build-helpers:
 	$(CC) -Wall -Wextra -O2 -static \
 	    -o $(HELPERS_OUT)/flint-nat-down \
 	    $(HELPERS_DIR)/flint-nat-down.c
+
+build-helpers-arm64:
+	mkdir -p $(HELPERS_ARM64_OUT)
+	$(foreach h,$(HELPER_NAMES),$(CC_ARM64) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_ARM64_OUT)/$(h) $(HELPERS_DIR)/$(h).c;)
+
+build-helpers-armhf:
+	mkdir -p $(HELPERS_ARMHF_OUT)
+	$(foreach h,$(HELPER_NAMES),$(CC_ARMHF) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_ARMHF_OUT)/$(h) $(HELPERS_DIR)/$(h).c;)
 
 deb: build-helpers
 	rm -rf dist/deb
@@ -205,18 +222,18 @@ deb: build-helpers
 	    dist/flint_$(DEB_VERSION)_all.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_all.deb"
 
-deb-arm64: build-helpers
+deb-arm64: build-helpers-arm64
 	rm -rf dist/deb-arm64
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/local/bin
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers
-	cp $(HELPERS_OUT)/flint-iface-monitor \
-	   $(HELPERS_OUT)/flint-iface-managed \
-	   $(HELPERS_OUT)/flint-ap-up \
-	   $(HELPERS_OUT)/flint-ap-down \
-	   $(HELPERS_OUT)/flint-nat-up \
-	   $(HELPERS_OUT)/flint-nat-down \
+	cp $(HELPERS_ARM64_OUT)/flint-iface-monitor \
+	   $(HELPERS_ARM64_OUT)/flint-iface-managed \
+	   $(HELPERS_ARM64_OUT)/flint-ap-up \
+	   $(HELPERS_ARM64_OUT)/flint-ap-down \
+	   $(HELPERS_ARM64_OUT)/flint-nat-up \
+	   $(HELPERS_ARM64_OUT)/flint-nat-down \
 	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/
@@ -241,18 +258,18 @@ deb-arm64: build-helpers
 	    dist/flint_$(DEB_VERSION)_arm64.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_arm64.deb"
 
-deb-armhf: build-helpers
+deb-armhf: build-helpers-armhf
 	rm -rf dist/deb-armhf
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/DEBIAN
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/local/bin
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers
-	cp $(HELPERS_OUT)/flint-iface-monitor \
-	   $(HELPERS_OUT)/flint-iface-managed \
-	   $(HELPERS_OUT)/flint-ap-up \
-	   $(HELPERS_OUT)/flint-ap-down \
-	   $(HELPERS_OUT)/flint-nat-up \
-	   $(HELPERS_OUT)/flint-nat-down \
+	cp $(HELPERS_ARMHF_OUT)/flint-iface-monitor \
+	   $(HELPERS_ARMHF_OUT)/flint-iface-managed \
+	   $(HELPERS_ARMHF_OUT)/flint-ap-up \
+	   $(HELPERS_ARMHF_OUT)/flint-ap-down \
+	   $(HELPERS_ARMHF_OUT)/flint-nat-up \
+	   $(HELPERS_ARMHF_OUT)/flint-nat-down \
 	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/

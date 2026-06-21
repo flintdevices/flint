@@ -28,8 +28,8 @@ jobs:
             echo "No release notes found for v${{ env.VERSION }}" > /tmp/release_notes.md
           fi
 
-      - name: Install dpkg
-        run: sudo apt-get install -y dpkg
+      - name: Install dpkg and cross-compilers
+        run: sudo apt-get install -y dpkg gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf
 
       - name: Build .deb
         run: |
