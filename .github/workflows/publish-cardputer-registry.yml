@@ -66,35 +66,11 @@ jobs:
           git commit -m "publish: flint ${VERSION}"
           git push --force origin "flint-${VERSION}"
 
-      - name: Close stale registry PRs
+      - name: Print PR URL
         env:
-          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
           VERSION: ${{ steps.version.outputs.value }}
         run: |
-          set -euo pipefail
-          gh pr list \
-            --repo CardputerZero/packages \
-            --state open \
-            --author "@me" \
-            --json number,title \
-            --jq '.[] | select(.title | startswith("publish: flint")) | .number' \
-          | while read -r pr_num; do
-              gh pr close "$pr_num" \
-                --repo CardputerZero/packages \
-                --comment "Superseded by flint v${VERSION}"
-              echo "Closed PR #${pr_num}"
-            done
-
-      - name: Open PR to CardputerZero/packages
-        env:
-          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
-          VERSION: ${{ steps.version.outputs.value }}
-        run: |
-          set -euo pipefail
-          PR_URL=$(gh pr create \
-            --repo CardputerZero/packages \
-            --head "flintdevices:flint-${VERSION}" \
-            --base main \
-            --title "publish: flint ${VERSION}" \
-            --body "$(printf 'flint v%s\n\nOffensive security firmware for the M5Stack CardputerZero.\n\nWebsite: https://flintdevices.dev' "${VERSION}")")
-          echo "✅ PR opened: ${PR_URL}"
+          TITLE="publish%3A%20flint%20${VERSION}"
+          BODY="flint%20v${VERSION}%0A%0AOffensive%20security%20firmware%20for%20the%20M5Stack%20CardputerZero.%0A%0AWebsite%3A%20https%3A%2F%2Fflintdevices.dev"
+          echo "✅ Branch pushed. Open PR manually:"
+          echo "https://github.com/CardputerZero/packages/compare/main...flintdevices:flint-${VERSION}?expand=1&title=${TITLE}&body=${BODY}"
