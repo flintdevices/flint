@@ -10,6 +10,7 @@ from pixie.widgets.button import Button
 from pixie.widgets.text_input import TextInput
 from pixie.widgets.select_field import SelectField
 from pixie.widgets.modal import Modal
+from pixie.widgets.context_menu import ContextMenu
 from pixie.widgets.canvas import Canvas
 from pixie.widgets.step_histogram import StepHistogram
 from pixie.widgets.pie_chart import PieChart
@@ -24,6 +25,7 @@ __all__ = [
     "StringEditor",
     "Button", "TextInput", "SelectField",
     "Modal",
+    "ContextMenu",
     "Canvas",
     "StepHistogram",
     "PieChart",
