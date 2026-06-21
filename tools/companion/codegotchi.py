@@ -13,6 +13,8 @@ from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.widgets.modal import Modal
+from pixie.widgets.context_menu import ContextMenu
+from pixie.widgets.scrollable_table import ScrollableTable
 from flint.web import codegotchi as _codegotchi
 from flint.web.runtime import RUNTIME as WEB_RUNTIME
 
@@ -23,8 +25,8 @@ if TYPE_CHECKING:
 _TIER_NAMES = ["Egg", "Chick", "Claude", "Legend"]
 _TIER_XP_MAX = [100, 500, 2000, 9999]
 
-_SCREENS = 3
-_SCREEN_LABELS = ["Status", "Stats", "Install"]
+_SCREENS = 4
+_SCREEN_LABELS = ["Status", "Sessions", "Stats", "Install"]
 
 _PET_X = 56
 _PAD_X = 12
@@ -48,6 +50,12 @@ class CodeGotchiTool:
         self._last_tool_seen: str = ""
         self._last_tool_time: float = 0.0
         self._approval_modal: Modal | None = None
+        self._sessions_table: ScrollableTable = ScrollableTable(
+            columns=["CLIENT", "CALLS", "TIME"],
+            col_widths=[156, 56, 60],
+        )
+        self._sessions_menu: ContextMenu | None = None
+        self._sessions_selected_id: str = ""
 
     def init(self, ctx: "FlintContext") -> None:
         CODEGOTCHI_RUNTIME.start(ctx)
@@ -61,6 +69,10 @@ class CodeGotchiTool:
         self._last_tool_seen = ""
         self._last_tool_time = 0.0
         self._approval_modal = None
+        self._sessions_table.rows = []
+        self._sessions_table.scroll_offset = 0
+        self._sessions_menu = None
+        self._sessions_selected_id = ""
 
     def _resolve_state(self, rt) -> str:
         now = time.monotonic()
@@ -126,10 +138,16 @@ class CodeGotchiTool:
             if self._approval_modal and self._approval_modal.active:
                 self._approval_modal.render(c, img, theme=_t)
             return
+        if self._approval_modal and self._approval_modal.active:
+            self._approval_modal.dismiss()
 
-        if self._screen == 0:
+        if self._sessions_menu and self._sessions_menu.active:
+            self._sessions_menu.render(c, img, theme=_t)
+        elif self._screen == 0:
             self._render_status(c, stats, rt, body_y, font_sm, font_base, _t)
         elif self._screen == 1:
+            self._render_sessions(c, img, rt, body_y, font_sm, _t)
+        elif self._screen == 2:
             self._render_stats(c, stats, tier, w, body_y, font_sm, font_base, _t)
         else:
             self._render_install(c, img, font_sm, font_base, _t)
@@ -137,6 +155,10 @@ class CodeGotchiTool:
         hints = [("◄ ►", "Screen"), ("BACK", "Exit")]
         if self._screen == 0 and rt.error:
             hints.insert(0, ("OK", "Clear"))
+        elif self._screen == 1:
+            hints.insert(0, ("▲▼", "Scroll"))
+            if rt.sessions_snapshot():
+                hints.insert(0, ("OK", "Actions"))
         elif rt.connected:
             hints.insert(0, ("OK", "Stop"))
         else:
@@ -159,6 +181,33 @@ class CodeGotchiTool:
             y = cy - 24 + i * 14 + (16 if err else 0)
             c.text((_INFO_X, y), label, font=font_sm, fill=_t.muted)
             c.text((_INFO_X + 56, y), value, font=font_sm, fill=_t.fg)
+
+    def _render_sessions(self, c: ScaledDraw, img, rt, body_y, font_sm, _t) -> None:
+        sessions = rt.sessions_snapshot()
+        rows = []
+        for s in sessions:
+            host = s.id.split(":")[0]
+            client_label = f"{s.client}@{host}"
+            if len(client_label) > 20:
+                client_label = client_label[:19] + "…"
+            time_label = "ended" if s.status == "ended" else s.elapsed_label()
+            rows.append([client_label, str(s.tool_calls), time_label])
+        self._sessions_table.rows = rows
+
+        w, h = img.width, img.height
+        table_y = HEADER_H + 2
+        table_h = h - HEADER_H - HINT_H - 2
+
+        if not rows:
+            c.text(
+                (w // 2 - 30, body_y - 6),
+                "No sessions",
+                font=font_sm,
+                fill=_t.muted,
+            )
+            return
+
+        self._sessions_table.render(c, img, rect=(0, table_y, w, table_h))
 
     def _render_stats(self, c, stats, tier, w, cy, font_sm, font_base, _t) -> None:
         xp = stats.lifetime_tool_calls
@@ -247,10 +296,26 @@ class CodeGotchiTool:
             if self._approval_modal and self._approval_modal.active:
                 self._approval_modal.on_key(key)
             return None
+        if self._sessions_menu and self._sessions_menu.active:
+            self._sessions_menu.on_key(key)
+            return None
         if key in ("OK", "KEY1"):
             if self._screen == 0 and rt.error:
                 with rt._lock:
                     rt._error = None
+            elif self._screen == 1:
+                sessions = rt.sessions_snapshot()
+                idx = self._sessions_table.scroll_offset
+                if 0 <= idx < len(sessions):
+                    s = sessions[idx]
+                    self._sessions_selected_id = s.id
+                    host = s.id.split(":")[0]
+                    title = f"{s.client}@{host}"[:26]
+                    self._sessions_menu = ContextMenu(
+                        title=title,
+                        items=["Dismiss"],
+                        on_select=self._on_session_action,
+                    )
             elif rt.connected:
                 rt.stop()
             else:
@@ -259,7 +324,18 @@ class CodeGotchiTool:
         if key in ("BACK", "LONG_BACK"):
             return "BACK"
         if key in ("RIGHT", "DOWN"):
-            self._screen = (self._screen + 1) % _SCREENS
+            if self._screen == 1 and key == "DOWN":
+                self._sessions_table.on_key("DOWN")
+            else:
+                self._screen = (self._screen + 1) % _SCREENS
         elif key in ("LEFT", "UP"):
-            self._screen = (self._screen - 1) % _SCREENS
+            if self._screen == 1 and key == "UP":
+                self._sessions_table.on_key("UP")
+            else:
+                self._screen = (self._screen - 1) % _SCREENS
         return None
+
+    def _on_session_action(self, action: str) -> None:
+        rt = CODEGOTCHI_RUNTIME
+        if action == "Dismiss":
+            rt.dismiss_session(self._sessions_selected_id)

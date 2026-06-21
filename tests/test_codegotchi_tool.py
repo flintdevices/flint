@@ -61,6 +61,8 @@ def test_right_cycles_screens(ctx):
     tool.on_key(ctx, "RIGHT")
     assert tool._screen == 2
     tool.on_key(ctx, "RIGHT")
+    assert tool._screen == 3
+    tool.on_key(ctx, "RIGHT")
     assert tool._screen == 0
     tool.deinit(ctx)
 
@@ -69,7 +71,7 @@ def test_left_cycles_screens_backwards(ctx):
     tool = _tool()
     tool.init(ctx)
     tool.on_key(ctx, "LEFT")
-    assert tool._screen == 2
+    assert tool._screen == 3
     tool.deinit(ctx)
 
 
@@ -99,7 +101,7 @@ def test_device_hostname_called_once_not_per_frame(ctx):
     from unittest.mock import patch
     tool = _tool()
     tool.init(ctx)
-    tool._screen = 2
+    tool._screen = 3  # Install screen is now index 3
     img = Image.new("RGB", (320, 170))
     draw = ImageDraw.Draw(img)
     call_count = []
@@ -138,7 +140,7 @@ def test_install_url_uses_web_runtime_port(ctx):
     from flint.web.runtime import RUNTIME as WEB_RUNTIME
     tool = _tool()
     tool.init(ctx)
-    tool._screen = 2
+    tool._screen = 3  # Install screen is now index 3
     # Reset cached URL so it re-derives in this test
     tool._install_url = ""
     tool._qr_img = None
