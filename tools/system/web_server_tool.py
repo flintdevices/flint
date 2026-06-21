@@ -4,7 +4,8 @@ import socket
 import threading
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import SUCCESS, TEXT_MUTED, WARNING, ERROR
+from flint.display.theme import SUCCESS, WARNING, ERROR
+from flint.ui.theme import Theme
 from flint.web.auth import AuthManager
 from flint.web.runtime import RUNTIME
 from flint.ui.key_hints import render_key_hints
@@ -120,7 +121,7 @@ class WebServerTool:
                 screen_cast.set_loop(None)
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        t = theme
+        t = theme or Theme()
         y0 = t.status_bar_h + t.padding_y + 4
         font_base = _default_font(t.font_size_sm)
         font_mono = _default_font(t.font_size_xs)
@@ -128,14 +129,14 @@ class WebServerTool:
 
         configured = bool(self._auth and self._auth.is_configured())
         cred_label = "CREDENTIALS: SET" if configured else "CREDENTIALS: NOT SET"
-        cred_color = TEXT_MUTED if configured else WARNING
+        cred_color = t.muted if configured else WARNING
 
         if RUNTIME.running:
             c.text((t.padding_x, y0), "STATUS: RUNNING", fill=SUCCESS, font=font_base)
             c.text((t.padding_x, y0 + 16), f"IP: {RUNTIME.ip}", fill=t.fg, font=font_base)
             c.text((t.padding_x, y0 + 32), f"PORT: {RUNTIME.port}", fill=t.fg, font=font_base)
             c.text((t.padding_x, y0 + 52), cred_label, fill=cred_color, font=font_mono)
-            render_key_hints(c, img, [("OK", "Stop"), ("BACK", "Exit")])
+            render_key_hints(c, img, [("OK", "Stop"), ("BACK", "Exit")], text_color=t.muted)
             return
 
         if self._error_msg:
@@ -144,7 +145,7 @@ class WebServerTool:
                 err = err[:45] + "..."
             c.text((t.padding_x, y0), err, fill=ERROR, font=font_mono)
         else:
-            c.text((t.padding_x, y0), "STATUS: STOPPED", fill=TEXT_MUTED, font=font_base)
+            c.text((t.padding_x, y0), "STATUS: STOPPED", fill=t.muted, font=font_base)
 
         fy = y0 + 16
         field_w = img.width - t.padding_x * 2
@@ -188,7 +189,7 @@ class WebServerTool:
 
         c.text((t.padding_x, fy + 92), cred_label, fill=cred_color, font=font_mono)
 
-        render_key_hints(c, img, [("▲▼", "Focus"), ("OK", "Select"), ("BACK", "Exit")])
+        render_key_hints(c, img, [("▲▼", "Focus"), ("OK", "Select"), ("BACK", "Exit")], text_color=t.muted)
 
     def is_text_editing(self, ctx) -> bool:
         return self._inp_user.is_editing() or self._inp_pass.is_editing()

@@ -2,7 +2,7 @@ from __future__ import annotations
 import threading
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import SUCCESS, WARNING, ERROR, TEXT_MUTED
+from flint.display.theme import SUCCESS, WARNING, ERROR
 from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints
 
@@ -55,8 +55,8 @@ class WifiScan:
             return
 
         if not self._aps:
-            c.text((t.padding_x, y_start), "NO NETWORKS FOUND.", fill=TEXT_MUTED, font=font_base)
-            render_key_hints(c, img, [("OK", "Rescan")])
+            c.text((t.padding_x, y_start), "NO NETWORKS FOUND.", fill=t.muted, font=font_base)
+            render_key_hints(c, img, [("OK", "Rescan")], text_color=t.muted)
             return
 
         c.text((t.padding_x, y_start), f"FOUND {len(self._aps)} NETWORKS:", fill=SUCCESS, font=font_base)
@@ -69,7 +69,7 @@ class WifiScan:
             c.text((t.padding_x, y), f"{ssid:<16} {rssi:>4}dBm {sec}", fill=t.fg, font=font_mono)
             y += t.font_size_xs + 4
 
-        render_key_hints(c, img, [("OK", "Rescan")])
+        render_key_hints(c, img, [("OK", "Rescan")], text_color=t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
         if key == "BACK":

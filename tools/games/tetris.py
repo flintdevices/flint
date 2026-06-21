@@ -7,15 +7,14 @@ from typing import TYPE_CHECKING
 
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
+from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    VOID, BG_PRIMARY, STONE_700, STONE_600, STONE_800,
-    TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
     CYAN_500, CYAN_600, SUCCESS, WARNING, ERROR, INFO,
-    load_font,
+    TEXT_SECONDARY,
 )
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
+from flint.ui.theme import Theme
 from pixie.widgets.canvas import Canvas
 
 if TYPE_CHECKING:
@@ -178,12 +177,11 @@ class TetrisTool:
         self._stop = True
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
 
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
-        draw_tool_header(c, img, "TETRIS", title_color=TEXT_ACCENT)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
+        draw_tool_header(c, img, "TETRIS", title_color=_t.accent, bg_color=_t.status_bg)
 
         with self._lock:
             board = [row[:] for row in self._board]
@@ -208,19 +206,19 @@ class TetrisTool:
             draw, rect, score, level, lines, nidx, nshape, _t
         )).render(c, img, panel_rect)
 
-        render_key_hints(c, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("BACK", "Exit")])
+        render_key_hints(c, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("BACK", "Exit")], text_color=_t.muted)
 
     def _paint_board(self, c, rect, board, piece, px, py, pcolor, game_over, _t) -> None:
         x, y, w, h = rect
-        c.rectangle([(0, 0), (w, h)], fill=BG_PRIMARY, outline=STONE_600)
+        c.rectangle([(0, 0), (w, h)], fill=_t.status_bg, outline=_t.muted)
 
         # Faint grid
         for gc in range(1, _BOARD_W):
             lx = gc * _CELL
-            c.line([(lx, 0), (lx, h - 1)], fill=STONE_800, width=1)
+            c.line([(lx, 0), (lx, h - 1)], fill=_t.bg, width=1)
         for gr in range(1, _BOARD_H):
             ly = gr * _CELL
-            c.line([(0, ly), (w - 1, ly)], fill=STONE_800, width=1)
+            c.line([(0, ly), (w - 1, ly)], fill=_t.bg, width=1)
 
         # Board cells
         for r in range(_BOARD_H):
@@ -248,25 +246,25 @@ class TetrisTool:
             draw_banner(c, (ov_x, ov_y, ov_x + ov_w, ov_y + 28), "GAME OVER", "OK to restart", ERROR)
 
     def _paint_panel(self, c, rect, score, level, lines, nidx, nshape, _t) -> None:
-        font_xs = load_font("xs")
-        font_sm = load_font("sm")
+        font_xs = _default_font(_t.font_size_xs)
+        font_sm = _default_font(_t.font_size_sm)
         x, y, w, h = rect
         sy = 2
-        c.text((0, sy), "SCORE", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, sy), "SCORE", font=font_xs, fill=_t.muted)
         sy += 11
-        c.text((0, sy), str(score), font=font_sm, fill=TEXT_PRIMARY)
+        c.text((0, sy), str(score), font=font_sm, fill=_t.fg)
         sy += 16
-        c.text((0, sy), "LVL", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, sy), "LVL", font=font_xs, fill=_t.muted)
         sy += 11
         c.text((0, sy), str(level), font=font_sm, fill=SUCCESS)
         sy += 16
-        c.text((0, sy), "LINES", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, sy), "LINES", font=font_xs, fill=_t.muted)
         sy += 11
         c.text((0, sy), str(lines), font=font_sm, fill=INFO)
         sy += 18
-        c.line([(0, sy), (w, sy)], fill=STONE_700, width=1)
+        c.line([(0, sy), (w, sy)], fill=_t.muted, width=1)
         sy += 4
-        c.text((0, sy), "NEXT", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, sy), "NEXT", font=font_xs, fill=_t.muted)
         sy += 11
         ncolor = _COLORS[nidx]
         for r, row in enumerate(nshape):

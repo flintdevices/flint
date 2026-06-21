@@ -18,12 +18,7 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.display.theme import (
-    ERROR,
-    SUCCESS,
-    WARNING,
-    STONE_400,
-)
+from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.theme import Theme
 from flint.wifi.evil_portal_runtime import EVIL_PORTAL_RUNTIME
 
@@ -272,7 +267,7 @@ class EvilPortalTool(NavigationMixin):
                 + (content_h - _ROW_H - bar_h) * self._creds_scroll
                 // max(1, len(rows) - max_rows)
             )
-            c.rectangle([img.width - 2, bar_y, img.width - 1, bar_y + bar_h], fill=STONE_400)
+            c.rectangle([img.width - 2, bar_y, img.width - 1, bar_y + bar_h], fill=_t.muted)
 
         if not rows:
             c.text((4, content_y + 6), "No credentials captured yet.", fill=_t.muted, font=font_sm)

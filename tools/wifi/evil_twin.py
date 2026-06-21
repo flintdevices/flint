@@ -25,23 +25,16 @@ from typing import Any
 from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
+from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    VOID,
-    BG_SECONDARY,
-    STONE_700,
-    STONE_800,
-    BG_ELEVATED,
-    TEXT_PRIMARY,
-    TEXT_MUTED,
-    CYAN_500,
     SUCCESS,
     WARNING,
     ERROR,
     INFO,
-    load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header
+from flint.ui.theme import Theme
 
 _ASSETS = Path(__file__).parent / "assets"
 _HOSTAPD_TPL = (_ASSETS / "hostapd_evil_twin.conf.tpl").read_text()
@@ -152,13 +145,14 @@ class EvilTwinTool(NavigationMixin):
         self._stop_attack()
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        c.rectangle([(0, 0), (img.width, img.height)], fill=VOID)
+        _t = theme or Theme()
+        c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
         if self.current_view == "SCAN":
-            self._render_scan(c, img)
+            self._render_scan(c, img, _t)
         elif self._view_tab == "ATTACK":
-            self._render_attack(c, img)
+            self._render_attack(c, img, _t)
         else:
-            self._render_creds(c, img)
+            self._render_creds(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self.current_view == "SCAN":
@@ -217,24 +211,21 @@ class EvilTwinTool(NavigationMixin):
     # Rendering
     # ------------------------------------------------------------------
 
-    def _render_header(self, c: ScaledDraw, img, title: str) -> None:
-        font = load_font("xs")
-        c.rectangle([(0, 0), (img.width, _HEADER_H)], fill=BG_SECONDARY)
-        c.line([(0, _HEADER_H), (img.width, _HEADER_H)], fill=STONE_700)
-        c.text((_PAD_X, 4), title, fill=CYAN_500, font=font)
+    def _render_header(self, c: ScaledDraw, img, title: str, _t: Theme) -> None:
+        draw_tool_header(c, img, title, title_color=_t.accent, bg_color=_t.status_bg)
 
-    def _render_scan(self, c: ScaledDraw, img) -> None:
-        font = load_font("xs")
-        self._render_header(c, img, "EVIL TWIN — SCAN")
+    def _render_scan(self, c: ScaledDraw, img, _t: Theme) -> None:
+        font = _default_font(_t.font_size_xs)
+        self._render_header(c, img, "EVIL TWIN — SCAN", _t)
 
         y = _HEADER_H + _PAD_Y + 2
-        msg_color = WARNING if "Scanning" in self._status_msg else TEXT_MUTED
+        msg_color = WARNING if "Scanning" in self._status_msg else _t.muted
         c.text((_PAD_X, y), self._status_msg[:44], fill=msg_color, font=font)
         y += _ROW_H
 
         if self._error:
             c.text((_PAD_X, y), f"ERR: {self._error[:40]}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("TAB", "Retry"), ("BACK", "Exit")])
+            render_key_hints(c, img, [("TAB", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         content_bottom = img.height - HINT_H - _PAD_Y
@@ -243,23 +234,23 @@ class EvilTwinTool(NavigationMixin):
 
         for i, ap in enumerate(visible):
             ry = y + i * _ROW_H
-            bg = STONE_800 if i % 2 == 0 else BG_ELEVATED
+            bg = _t.status_bg if i % 2 == 0 else _t.bg
             c.rectangle([(0, ry), (img.width, ry + _ROW_H - 1)], fill=bg)
             ssid_txt = ap["ssid"][:18] if ap.get("ssid") else "<hidden>"
             rssi = ap.get("rssi", ap.get("signal", "?"))
             ch = ap.get("channel", "?")
             label = f"{ssid_txt:<18} {rssi:>4} ch{ch}"
-            fg = CYAN_500 if i == 0 else TEXT_PRIMARY
+            fg = _t.accent if i == 0 else _t.fg
             c.text((_PAD_X, ry + 2), label, fill=fg, font=font)
 
         if not self._ap_list:
-            c.text((_PAD_X, y + 8), "No APs. Press TAB to scan.", fill=TEXT_MUTED, font=font)
+            c.text((_PAD_X, y + 8), "No APs. Press TAB to scan.", fill=_t.muted, font=font)
 
-        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("TAB", "Scan"), ("BACK", "Exit")])
+        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("TAB", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
 
-    def _render_attack(self, c: ScaledDraw, img) -> None:
-        font = load_font("xs")
-        self._render_header(c, img, "EVIL TWIN — ATTACK")
+    def _render_attack(self, c: ScaledDraw, img, _t: Theme) -> None:
+        font = _default_font(_t.font_size_xs)
+        self._render_header(c, img, "EVIL TWIN — ATTACK", _t)
 
         y = _HEADER_H + _PAD_Y + 4
 
@@ -274,15 +265,15 @@ class EvilTwinTool(NavigationMixin):
 
         c.text((_PAD_X, y), f"Status: {status_txt}", fill=status_color, font=font)
         y += _ROW_H
-        c.text((_PAD_X, y), f"Target: {target_ssid[:28]}", fill=TEXT_PRIMARY, font=font)
+        c.text((_PAD_X, y), f"Target: {target_ssid[:28]}", fill=_t.fg, font=font)
         y += _ROW_H
-        c.text((_PAD_X, y), msg[:44], fill=TEXT_MUTED, font=font)
+        c.text((_PAD_X, y), msg[:44], fill=_t.muted, font=font)
         y += _ROW_H + 4
 
-        c.line([(0, y), (img.width, y)], fill=STONE_700)
+        c.line([(0, y), (img.width, y)], fill=_t.muted)
         y += 4
 
-        cred_color = WARNING if cred_count else TEXT_MUTED
+        cred_color = WARNING if cred_count else _t.muted
         c.text((_PAD_X, y), f"Creds captured: {cred_count}", fill=cred_color, font=font)
         y += _ROW_H
 
@@ -298,20 +289,20 @@ class EvilTwinTool(NavigationMixin):
                       f"ERR: {self._error[:40]}", fill=ERROR, font=font)
 
         action = "Stop" if running else "Back"
-        render_key_hints(c, img, [("OK", action), ("►", "Creds"), ("BACK", "Stop")])
+        render_key_hints(c, img, [("OK", action), ("►", "Creds"), ("BACK", "Stop")], text_color=_t.muted)
 
-    def _render_creds(self, c: ScaledDraw, img) -> None:
-        font = load_font("xs")
-        self._render_header(c, img, "EVIL TWIN — CREDS")
+    def _render_creds(self, c: ScaledDraw, img, _t: Theme) -> None:
+        font = _default_font(_t.font_size_xs)
+        self._render_header(c, img, "EVIL TWIN — CREDS", _t)
 
         content_top = _HEADER_H
         content_bottom = img.height - HINT_H
 
         # Table header row
-        c.rectangle([(0, content_top), (img.width, content_top + _ROW_H)], fill=STONE_800)
-        c.text((_PAD_X, content_top + 2), "IP", fill=TEXT_MUTED, font=font)
-        c.text((80, content_top + 2), "FIELD", fill=TEXT_MUTED, font=font)
-        c.text((160, content_top + 2), "VALUE", fill=TEXT_MUTED, font=font)
+        c.rectangle([(0, content_top), (img.width, content_top + _ROW_H)], fill=_t.status_bg)
+        c.text((_PAD_X, content_top + 2), "IP", fill=_t.muted, font=font)
+        c.text((80, content_top + 2), "FIELD", fill=_t.muted, font=font)
+        c.text((160, content_top + 2), "VALUE", fill=_t.muted, font=font)
         content_top += _ROW_H
 
         with self._lock:
@@ -328,16 +319,16 @@ class EvilTwinTool(NavigationMixin):
 
         for i, (ip, field, val) in enumerate(visible):
             ry = content_top + i * _ROW_H
-            bg = STONE_800 if i % 2 == 0 else BG_ELEVATED
+            bg = _t.status_bg if i % 2 == 0 else _t.bg
             c.rectangle([(0, ry), (img.width - 3, ry + _ROW_H - 1)], fill=bg)
-            c.text((_PAD_X, ry + 2), ip, fill=TEXT_PRIMARY, font=font)
-            c.text((80, ry + 2), field, fill=TEXT_PRIMARY, font=font)
+            c.text((_PAD_X, ry + 2), ip, fill=_t.fg, font=font)
+            c.text((80, ry + 2), field, fill=_t.fg, font=font)
             c.text((160, ry + 2), val, fill=WARNING, font=font)
 
         if not rows:
-            c.text((_PAD_X, content_top + 8), "No credentials yet.", fill=TEXT_MUTED, font=font)
+            c.text((_PAD_X, content_top + 8), "No credentials yet.", fill=_t.muted, font=font)
 
-        render_key_hints(c, img, [("◄", "Back"), ("▲▼", "Scroll")])
+        render_key_hints(c, img, [("◄", "Back"), ("▲▼", "Scroll")], text_color=_t.muted)
 
     # ------------------------------------------------------------------
     # Scan worker

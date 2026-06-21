@@ -6,15 +6,12 @@ from collections import deque
 
 from flint.core.context import FlintContext
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
-from flint.display.theme import (
-    load_font,
-    VOID, BG_SECONDARY, STONE_700,
-    TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT,
-    CYAN_500, WARNING, ERROR, SUCCESS,
-)
-from pixie.widgets import LineChart
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import WARNING, ERROR, SUCCESS
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header
+from flint.ui.theme import Theme
+from pixie.widgets import LineChart
 
 _HEADER_H = 18
 _PAD_X = 4
@@ -83,24 +80,23 @@ class SigMon:
         self._running = False
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        _t = theme or Theme()
         w, h = img.width, img.height
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
 
         # Background
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
         # Header
-        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        c.text((_PAD_X, 3), "SIGNAL MONITOR", font=font_sm, fill=TEXT_PRIMARY)
-        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        draw_tool_header(c, img, "SIGNAL MONITOR", title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error[:38]}", font=font_sm, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         samples = list(self._samples)
@@ -108,8 +104,8 @@ class SigMon:
         # Target info row
         ssid_label = self._ssid[:20] if self._ssid else "SCANNING..."
         bssid_label = self._bssid.upper() if self._bssid else ""
-        c.text((_PAD_X, content_top + 2), ssid_label, font=font_sm, fill=TEXT_ACCENT)
-        c.text((_PAD_X + 140, content_top + 2), bssid_label, font=font_xs, fill=TEXT_MUTED)
+        c.text((_PAD_X, content_top + 2), ssid_label, font=font_sm, fill=_t.accent)
+        c.text((_PAD_X + 140, content_top + 2), bssid_label, font=font_xs, fill=_t.muted)
 
         # Current RSSI badge
         if samples:
@@ -120,17 +116,17 @@ class SigMon:
 
         if not samples or len(samples) < 2:
             msg = "COLLECTING DATA..." if self._running else "NO DATA"
-            c.text((_PAD_X, content_top + 20), msg, font=font_sm, fill=TEXT_MUTED)
-            render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")])
+            c.text((_PAD_X, content_top + 20), msg, font=font_sm, fill=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         # LineChart occupies remaining content area
         chart_top = content_top + 16
         chart_h = content_bottom - chart_top - 2
-        chart = LineChart(samples=samples, label="dBm", color=CYAN_500)
+        chart = LineChart(samples=samples, label="dBm", color=_t.accent)
         chart.render(c, img, (_PAD_X, chart_top, w - _PAD_X * 2, chart_h))
 
-        render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")])
+        render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "OK":

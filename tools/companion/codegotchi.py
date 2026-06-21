@@ -7,7 +7,8 @@ from flint import notifications as _notif
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import BG_ELEVATED, ERROR
+from flint.display.theme import ERROR
+from flint.ui.theme import Theme
 from flint.gotchi.pet import render_pet
 from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
 from flint.ui.key_hints import render_key_hints, HINT_H
@@ -20,7 +21,6 @@ from flint.web.runtime import RUNTIME as WEB_RUNTIME
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
-    from flint.ui.theme import Theme
 
 _TIER_NAMES = ["Egg", "Chick", "Claude", "Legend"]
 _TIER_XP_MAX = [100, 500, 2000, 9999]
@@ -110,7 +110,6 @@ class CodeGotchiTool:
         return state
 
     def render(self, c: ScaledDraw, img, theme: "Theme | None" = None) -> None:
-        from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.size
         font_sm = _default_font(_t.font_size_sm)
@@ -229,7 +228,7 @@ class CodeGotchiTool:
 
         bar_y = cy + 28
         bar_w = w - _INFO_X - _PAD_X
-        c.rectangle([_INFO_X, bar_y, _INFO_X + bar_w, bar_y + 6], fill=BG_ELEVATED)
+        c.rectangle([_INFO_X, bar_y, _INFO_X + bar_w, bar_y + 6], fill=_t.status_bg)
         xp_prev = [0, 100, 500, 2000][min(tier, 3)]
         if xp_max > xp_prev:
             fill_w = int(bar_w * min(xp - xp_prev, xp_max - xp_prev) / (xp_max - xp_prev))

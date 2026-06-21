@@ -8,10 +8,9 @@ from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import (
-    STONE_700, SUCCESS, ERROR, INFO,
-)
+from flint.display.theme import SUCCESS, ERROR, INFO
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from pixie.screens.warning_screen import WarningScreen
 
@@ -184,7 +183,6 @@ class WpsAttackTool(NavigationMixin):
     # ------------------------------------------------------------------
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        from flint.ui.theme import Theme
         _t = theme or Theme()
         c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
         if not self._warning.acknowledged:
@@ -257,7 +255,7 @@ class WpsAttackTool(NavigationMixin):
             y += _ROW_H
 
         # Live log — fill remaining space
-        c.line([(0, y), (img.width, y)], fill=STONE_700)
+        c.line([(0, y), (img.width, y)], fill=_t.muted)
         y += 2
         with self._lock:
             lines = list(self._log_lines)

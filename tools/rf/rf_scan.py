@@ -2,14 +2,13 @@ from __future__ import annotations
 import threading
 
 from flint.core.tool import flint_tool
+from flint.display.config import _default_font
 from flint.display.theme import (
-    VOID,
-    TEXT_MUTED,
     WARNING, ERROR,
-    load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
+from flint.ui.theme import Theme
 from pixie.widgets import StatsGrid, StatCard
 
 _HEADER_H = HEADER_H
@@ -50,14 +49,15 @@ class RfScanTool:
         self._scanning = False
 
     def render(self, c, img, theme=None) -> None:
+        _t = theme or Theme()
         w, h = img.width, img.height
 
-        font_base = load_font("base")
+        font_base = _default_font(_t.font_size_md)
 
         # Background
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(c, img, "RF SCAN & COPY")
+        draw_tool_header(c, img, "RF SCAN & COPY", title_color=_t.accent, bg_color=_t.status_bg)
         freq_label = f"{self._freq_mhz:.2f} MHz"
         badge_w = len(freq_label) * 6 + 8
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), freq_label, variant="cyan")
@@ -68,17 +68,17 @@ class RfScanTool:
 
         if self._error:
             c.text((_PAD_X, cy), f"ERR: {self._error[:38]}", font=font_base, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         if self._scanning:
             c.text((_PAD_X, cy), "Scanning...", font=font_base, fill=WARNING)
-            render_key_hints(c, img, hints=[("BACK", "Stop")])
+            render_key_hints(c, img, hints=[("BACK", "Stop")], text_color=_t.muted)
             return
 
         if self._signal is None:
-            c.text((_PAD_X, cy), "Press OK to scan for a signal.", font=font_base, fill=TEXT_MUTED)
-            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")])
+            c.text((_PAD_X, cy), "Press OK to scan for a signal.", font=font_base, fill=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         # Signal captured — render stats grid
@@ -101,7 +101,7 @@ class RfScanTool:
             ("OK",   "Replay"),
             ("TAB",  "Re-scan"),
             ("BACK", "Exit"),
-        ])
+        ], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
         if key in ("KEY1", "TAB") and not self._scanning:

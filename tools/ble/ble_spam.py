@@ -202,7 +202,8 @@ class BleSpamTool:
             self._warning.render(c, img, _t)
             return
 
-        draw_tool_header(c, img, "BLE SPAM")
+        c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
+        draw_tool_header(c, img, "BLE SPAM", title_color=_t.accent, bg_color=_t.status_bg)
 
         if self._running:
             self._draw_running_layout(c, img, _t)

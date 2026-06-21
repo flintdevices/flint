@@ -5,13 +5,10 @@ from typing import Any
 
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
-from flint.display.theme import (
-    BG_SECONDARY, ERROR, STONE_700, SUCCESS,
-    TEXT_PRIMARY, VOID, WARNING,
-    load_font,
-)
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.ui.theme import Theme
 from pixie.widgets import ScrollableTable
 
 _HEADER_H = 18
@@ -76,25 +73,26 @@ class MACTracker:
         self._running = False
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        _t = theme or Theme()
         w, h = img.width, img.height
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
 
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
+        c.rectangle([(0, 0), (w, _HEADER_H)], fill=_t.status_bg)
         title = "MAC TRACKER"
         with self._lock:
             count = len(self._seen)
         status_color = WARNING if self._running else (SUCCESS if not self._error else ERROR)
         status_text = "SCANNING" if self._running else ("ERROR" if self._error else "IDLE")
-        c.text((_PAD_X, 3), title, font=font_sm, fill=TEXT_PRIMARY)
+        c.text((_PAD_X, 3), title, font=font_sm, fill=_t.fg)
         c.text((w - 80, 3), f"{status_text} ({count})", font=font_sm, fill=status_color)
-        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=_t.muted)
 
         if self._error:
             c.text((_PAD_X, _HEADER_H + _PAD_Y + 4), f"ERR: {self._error[:42]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         content_top = _HEADER_H + _PAD_Y
@@ -128,7 +126,7 @@ class MACTracker:
         else:
             hints.append(("OK", "Stop"))
         hints += [("▲▼", "Scroll"), ("BACK", "Exit")]
-        render_key_hints(c, img, hints=hints)
+        render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if key == "OK":

@@ -21,7 +21,6 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.config import _default_font
 from flint.display.theme import (
-    BG_ELEVATED, BG_SECONDARY, STONE_400,
     WARNING, SUCCESS,
 )
 from flint.ui.theme import Theme
@@ -828,7 +827,7 @@ class CctvScannerTool:
                 abs_idx     = scroll + i
                 ry          = content_top + i * _ROW_H
                 is_selected = abs_idx == selected_idx
-                bg = _t.accent if is_selected else (BG_ELEVATED if i % 2 == 0 else BG_SECONDARY)
+                bg = _t.accent if is_selected else (_t.status_bg if i % 2 == 0 else _t.bg)
                 c.rectangle([(0, ry), (w - 1, ry + _ROW_H - 1)], fill=bg)
                 tc = _t.accent if is_selected else _t.muted
                 cred_mark = "*" if cam["creds"] else ""
@@ -880,7 +879,7 @@ class CctvScannerTool:
 
         for i, (label, value) in enumerate(visible):
             ry = content_top + i * _ROW_H
-            bg = BG_ELEVATED if i % 2 == 0 else BG_SECONDARY
+            bg = _t.status_bg if i % 2 == 0 else _t.bg
             c.rectangle([(0, ry), (w, ry + _ROW_H - 1)], fill=bg)
 
             # Highlight credential rows
@@ -895,7 +894,7 @@ class CctvScannerTool:
             total_h = footer_y - content_top
             bar_h   = max(8, total_h * max_visible // max(1, len(lines)))
             bar_y   = content_top + (total_h - bar_h) * scroll // max(1, max_scroll)
-            c.rectangle([(w - 3, bar_y), (w - 1, bar_y + bar_h)], fill=STONE_400)
+            c.rectangle([(w - 3, bar_y), (w - 1, bar_y + bar_h)], fill=_t.fg)
 
         hints = [("▲▼", "Scroll")]
         if cam["mjpeg_urls"]:

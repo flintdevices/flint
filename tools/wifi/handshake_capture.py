@@ -9,9 +9,7 @@ from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import (
-    STONE_700, SUCCESS, ERROR, INFO,
-)
+from flint.display.theme import SUCCESS, ERROR, INFO
 from flint.ui.key_hints import render_key_hints
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamScreen, ParamDef
@@ -273,7 +271,7 @@ class HandshakeCapture(NavigationMixin):
         c.text((_PAD_X, y), f"{indicator}{self._status[:38]}", fill=status_color, font=font)
         y += 14
 
-        c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
+        c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=_t.muted)
         y += 4
 
         if self._param_screen:

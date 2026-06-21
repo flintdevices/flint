@@ -7,17 +7,11 @@ from typing import Any
 
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
+from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    CYAN_500,
     ERROR,
-    STONE_700,
     SUCCESS,
-    TEXT_MUTED,
-    TEXT_PRIMARY,
-    VOID,
     WARNING,
-    load_font,
 )
 from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints
@@ -204,11 +198,11 @@ class TvBGoneTool:
     def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
         t = theme or Theme()
         w, h = img.width, img.height
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+        font_sm = _default_font(t.font_size_sm)
+        font_xs = _default_font(t.font_size_xs)
 
-        c.rectangle([(0, 0), (w, h)], fill=t.bg if hasattr(t, "bg") else VOID)
-        draw_tool_header(c, img, "TV-B-GONE")
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "TV-B-GONE", title_color=t.accent, bg_color=t.status_bg)
 
         if self._state == "idle":
             self._render_idle(c, img, t, w, h, font_sm, font_xs)
@@ -247,10 +241,10 @@ class TvBGoneTool:
             desc = f"{_REGION_COUNTS['NA']} codes  (North America / Asia)"
         else:
             desc = f"{_REGION_COUNTS['EU']} codes  (Europe / Middle East)"
-        c.text((_PAD_X, y), desc, fill=TEXT_MUTED, font=font_xs)
+        c.text((_PAD_X, y), desc, fill=t.muted, font=font_xs)
         y += _ROW_H + 6
 
-        c.line([(0, y), (w, y)], fill=STONE_700)
+        c.line([(0, y), (w, y)], fill=t.muted)
         y += 4
 
         self._brand_sel.render(
@@ -262,9 +256,9 @@ class TvBGoneTool:
         y += field_h + 2
 
         count = len(_brand_index.get(self._brand_slug, []))
-        c.text((_PAD_X, y), f"{count} power codes", fill=TEXT_MUTED, font=font_xs)
+        c.text((_PAD_X, y), f"{count} power codes", fill=t.muted, font=font_xs)
 
-        render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Focus"), ("◄ ►", "Select"), ("BACK", "Exit")])
+        render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Focus"), ("◄ ►", "Select"), ("BACK", "Exit")], text_color=t.muted)
 
     def _render_running(
         self,
@@ -278,7 +272,7 @@ class TvBGoneTool:
     ) -> None:
         is_paused = self._state == "paused"
         status_txt = "PAUSED" if is_paused else "SENDING"
-        status_color = WARNING if is_paused else CYAN_500
+        status_color = WARNING if is_paused else t.accent
 
         c.text((w - 70, 4), status_txt, fill=status_color, font=font_sm)
 
@@ -288,28 +282,28 @@ class TvBGoneTool:
             info = f"Brand: {_brand_display(self._brand_slug)}"
         else:
             info = f"Region: {self._region_sel.value}"
-        c.text((_PAD_X, y), info, fill=TEXT_MUTED, font=font_xs)
+        c.text((_PAD_X, y), info, fill=t.muted, font=font_xs)
         y += _ROW_H
 
         pct = int((self._index / max(self._total, 1)) * 100)
-        c.text((_PAD_X, y), f"Code {self._index + 1}/{self._total}", fill=TEXT_PRIMARY, font=font_sm)
+        c.text((_PAD_X, y), f"Code {self._index + 1}/{self._total}", fill=t.fg, font=font_sm)
         pct_str = f"{pct}%"
         pct_x = w - _PAD_X - c.textlength(pct_str, font=font_sm)
-        c.text((pct_x, y), pct_str, fill=TEXT_MUTED, font=font_xs)
+        c.text((pct_x, y), pct_str, fill=t.muted, font=font_xs)
         y += _ROW_H + 2
 
-        c.text((_PAD_X, y), self._cur_name[:36], fill=TEXT_MUTED, font=font_xs)
+        c.text((_PAD_X, y), self._cur_name[:36], fill=t.muted, font=font_xs)
         y += _ROW_H + 4
 
         bar_x = _PAD_X
         bar_w = w - _PAD_X * 2
-        c.rectangle([bar_x, y, bar_x + bar_w, y + _BAR_H], fill=STONE_700)
+        c.rectangle([bar_x, y, bar_x + bar_w, y + _BAR_H], fill=t.muted)
         fill_w = int(bar_w * pct / 100)
         if fill_w > 0:
-            c.rectangle([bar_x, y, bar_x + fill_w, y + _BAR_H], fill=CYAN_500)
+            c.rectangle([bar_x, y, bar_x + fill_w, y + _BAR_H], fill=t.accent)
 
         pause_label = "Resume" if is_paused else "Pause"
-        render_key_hints(c, img, [("OK", pause_label), ("BACK", "Cancel")])
+        render_key_hints(c, img, [("OK", pause_label), ("BACK", "Cancel")], text_color=t.muted)
 
     def _render_done(
         self,
@@ -329,8 +323,8 @@ class TvBGoneTool:
             summary = f"{self._total} codes  ({_brand_display(self._brand_slug)})"
         else:
             summary = f"{self._total} codes  (Region: {self._region_sel.value})"
-        c.text((_PAD_X, y), summary, fill=TEXT_MUTED, font=font_xs)
-        render_key_hints(c, img, [("OK", "Again"), ("BACK", "Exit")])
+        c.text((_PAD_X, y), summary, fill=t.muted, font=font_xs)
+        render_key_hints(c, img, [("OK", "Again"), ("BACK", "Exit")], text_color=t.muted)
 
     def _render_error(
         self,
@@ -346,4 +340,4 @@ class TvBGoneTool:
         y = _HEADER_H + _PAD_Y + 12
         msg = (self._error or "Unknown error")[:36]
         c.text((_PAD_X, y), msg, fill=ERROR, font=font_sm)
-        render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")])
+        render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=t.muted)

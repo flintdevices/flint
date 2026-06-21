@@ -2,11 +2,9 @@ from __future__ import annotations
 import threading
 
 from flint.core.tool import flint_tool
+from flint.display.config import _default_font
 from flint.display.theme import (
-    VOID,
-    TEXT_MUTED, TEXT_ACCENT,
     SUCCESS, WARNING, ERROR,
-    load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
@@ -58,13 +56,13 @@ class LoraRadioTool:
         self._receiving = False
 
     def render(self, c, img, theme=None) -> None:
-        from flint.ui.theme import Theme  # deferred: avoids display→ui circular import
+        from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
-        font_sm   = load_font("sm")
-        font_base = load_font("base")
+        font_sm   = _default_font(_t.font_size_sm)
+        font_base = _default_font(_t.font_size_md)
 
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
         with self._lock:
             history    = list(self._history)
@@ -75,9 +73,9 @@ class LoraRadioTool:
             last_rssi  = self._last_rssi
             last_snr   = self._last_snr
 
-        draw_tool_header(c, img, "LORA RADIO")
+        draw_tool_header(c, img, "LORA RADIO", title_color=_t.accent, bg_color=_t.status_bg)
         freq_label = f"{self._freq_mhz:.1f}MHz  SF{self._sf}  BW{int(self._bw_khz)}"
-        c.text((w - 110, 4), freq_label, font=font_sm, fill=TEXT_ACCENT)
+        c.text((w - 110, 4), freq_label, font=font_sm, fill=_t.accent)
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
@@ -98,7 +96,7 @@ class LoraRadioTool:
                 font=font_base, fill=SUCCESS,
             )
         else:
-            c.text((_PAD_X, status_y), "Ready. OK=TX  TAB=RX", font=font_base, fill=TEXT_MUTED)
+            c.text((_PAD_X, status_y), "Ready. OK=TX  TAB=RX", font=font_base, fill=_t.muted)
 
         # Message history table
         table_top = status_y + _ROW_H + 2
@@ -119,17 +117,17 @@ class LoraRadioTool:
             table = ScrollableTable(columns=col_headers, col_widths=col_widths, rows=rows_data)
             table.render(c, img, (0, table_top, w, content_bottom - table_top))
         else:
-            c.text((_PAD_X, table_top + 4), "No messages.", font=font_base, fill=TEXT_MUTED)
+            c.text((_PAD_X, table_top + 4), "No messages.", font=font_base, fill=_t.muted)
 
         # Key hints
         if self._receiving:
-            render_key_hints(c, img, hints=[("BACK", "Stop")])
+            render_key_hints(c, img, hints=[("BACK", "Stop")], text_color=_t.muted)
         else:
             render_key_hints(c, img, hints=[
                 ("OK",  "Send"),
                 ("TAB", "Receive"),
                 ("BACK", "Exit"),
-            ])
+            ], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
         if key in ("KEY1", "TAB") and not self._receiving:

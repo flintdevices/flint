@@ -7,15 +7,13 @@ from typing import TYPE_CHECKING
 
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
+from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    VOID, BG_PRIMARY, STONE_700, STONE_600,
-    TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT,
-    CYAN_500, SUCCESS, ERROR,
-    load_font,
+    SUCCESS, ERROR,
 )
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
+from flint.ui.theme import Theme
 from pixie.widgets.canvas import Canvas
 
 if TYPE_CHECKING:
@@ -124,12 +122,11 @@ class SnakeTool:
         self._stop = True
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
 
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
-        draw_tool_header(c, img, "SNAKE", title_color=TEXT_ACCENT)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
+        draw_tool_header(c, img, "SNAKE", title_color=_t.accent, bg_color=_t.status_bg)
 
         with self._lock:
             snake = list(self._snake)
@@ -148,14 +145,14 @@ class SnakeTool:
             draw, rect, score, game_over, _t
         )).render(c, img, panel_rect)
 
-        render_key_hints(c, img, hints=[("▲▼◄ ►", "Move"), ("OK", "Restart"), ("BACK", "Exit")])
+        render_key_hints(c, img, hints=[("▲▼◄ ►", "Move"), ("OK", "Restart"), ("BACK", "Exit")], text_color=_t.muted)
 
     def _paint_board(self, c, rect, snake, food, game_over, _t) -> None:
         x, y, w, h = rect
-        c.rectangle([(0, 0), (w - 1, h - 1)], fill=BG_PRIMARY, outline=STONE_600)
+        c.rectangle([(0, 0), (w - 1, h - 1)], fill=_t.status_bg, outline=_t.muted)
 
         for i, (gx, gy) in enumerate(snake):
-            color = CYAN_500 if i == 0 else TEXT_ACCENT
+            color = _t.accent if i == 0 else _t.fg
             px = gx * _CELL
             py = gy * _CELL
             c.rectangle([(px + 1, py + 1), (px + _CELL - 1, py + _CELL - 1)], fill=color)
@@ -171,23 +168,23 @@ class SnakeTool:
             draw_banner(c, (ov_x1, ov_y1, ov_x2, ov_y1 + 32), "GAME OVER", "OK to restart", ERROR)
 
     def _paint_panel(self, c, rect, score, game_over, _t) -> None:
-        font_xs = load_font("xs")
-        font_sm = load_font("sm")
+        font_xs = _default_font(_t.font_size_xs)
+        font_sm = _default_font(_t.font_size_sm)
         x, y, w, h = rect
         py = 4
-        c.text((0, py), "SCORE", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, py), "SCORE", font=font_xs, fill=_t.muted)
         py += 12
-        c.text((0, py), str(score), font=font_sm, fill=TEXT_PRIMARY)
+        c.text((0, py), str(score), font=font_sm, fill=_t.fg)
         py += 20
-        c.line([(0, py), (w, py)], fill=STONE_700, width=1)
+        c.line([(0, py), (w, py)], fill=_t.muted, width=1)
         py += 4
-        c.text((0, py), "▲▼◄ ►", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, py), "▲▼◄ ►", font=font_xs, fill=_t.muted)
         py += 12
-        c.text((0, py), "Move", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, py), "Move", font=font_xs, fill=_t.muted)
         py += 14
-        c.text((0, py), "OK", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, py), "OK", font=font_xs, fill=_t.muted)
         py += 12
-        c.text((0, py), "Restart", font=font_xs, fill=TEXT_MUTED)
+        c.text((0, py), "Restart", font=font_xs, fill=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":

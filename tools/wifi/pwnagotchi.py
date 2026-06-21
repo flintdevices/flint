@@ -4,14 +4,11 @@ from typing import Any
 
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
-from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
-    TEXT_MUTED,
-    CYAN_500, ERROR, INFO,
-    load_font,
-)
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import ERROR, INFO
 from flint.ui.key_hints import render_key_hints
+from flint.ui.primitives import draw_tool_header
+from flint.ui.theme import Theme
 from pixie.widgets import ScrollableTable
 
 _HEADER_H = 18
@@ -69,25 +66,22 @@ class PwnagotchiDetector:
         return None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
 
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        # Header
-        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        c.text((_PAD_X, 3), "PWNAGOTCHI", font=font_sm, fill=CYAN_500)
-        status_color = INFO if self._running else TEXT_MUTED
+        draw_tool_header(c, img, "PWNAGOTCHI", title_color=_t.accent, bg_color=_t.status_bg)
+
+        status_color = INFO if self._running else _t.muted
         status_text = "LIVE" if self._running else "IDLE"
         c.text((w - 30, 3), status_text, font=font_sm, fill=status_color)
-        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         if self._error:
             c.text((_PAD_X, _HEADER_H + 8), f"ERR: {self._error[:44]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")])
+            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         content_top = _HEADER_H + _PAD_Y
@@ -95,7 +89,7 @@ class PwnagotchiDetector:
 
         if not self._peers:
             msg = "Scanning..." if self._running else "No peers found"
-            c.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=TEXT_MUTED)
+            c.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=_t.muted)
         else:
             rows = [
                 [
@@ -119,7 +113,7 @@ class PwnagotchiDetector:
             self._table.render(c, img, table_rect)
 
         hint = [("OK", "Stop"), ("BACK", "Exit")] if self._running else [("OK", "Scan"), ("BACK", "Exit")]
-        render_key_hints(c, img, hint)
+        render_key_hints(c, img, hint, text_color=_t.muted)
 
     def _start_scan(self) -> None:
         self._running = True

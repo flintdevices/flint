@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import threading
-import time
 from collections import deque
 from typing import TYPE_CHECKING
 
@@ -9,12 +8,11 @@ from typing import TYPE_CHECKING
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    STONE_700,
     SUCCESS, WARNING, ERROR,
-    load_font,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
+from flint.ui.theme import Theme
 from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
 from pixie.widgets.canvas import Canvas
 from pixie.widgets.step_histogram import StepHistogram
@@ -92,6 +90,7 @@ class SysmonTool:
         self._running = False
         self._stop = False
         self._lock = threading.Lock()
+        self._refresh_event = threading.Event()
         self._cpu_pct: float = 0.0
         self._mem_used: int = 0
         self._mem_total: int = 0
@@ -114,16 +113,21 @@ class SysmonTool:
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
         self._stop = False
-        self._running = True
-        threading.Thread(target=self._worker, daemon=True).start()
+        if not self._running:
+            self._running = True
+            threading.Thread(target=self._worker, daemon=True).start()
 
     def _worker(self) -> None:
-        while not self._stop:
-            self._refresh()
-            deadline = time.monotonic() + _REFRESH_INTERVAL
-            while not self._stop and time.monotonic() < deadline:
-                time.sleep(0.1)
-        self._running = False
+        try:
+            while not self._stop:
+                try:
+                    self._refresh()
+                except Exception:
+                    pass
+                self._refresh_event.wait(timeout=_REFRESH_INTERVAL)
+                self._refresh_event.clear()
+        finally:
+            self._running = False
 
     def _refresh(self) -> None:
         if self._ctx is None:
@@ -165,7 +169,6 @@ class SysmonTool:
         self._ctx = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
 
@@ -227,8 +230,7 @@ class SysmonTool:
                 screen = self._build_net_info_list(iface_ips)
                 screen.render(c, img, _t)
 
-        if view_name in ("Dashboard", "CPU Graph"):
-            render_key_hints(c, img, [("◄ ►", "Switch"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("◄ ►", "Switch"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
 
     def _paint_dashboard(
         self, c, rect,
@@ -238,11 +240,11 @@ class SysmonTool:
         uptime, load, cpu_hist, mem_hist, _t,
     ) -> None:
         _x, _y, w, h = rect
-        font_xs = load_font("xs")
+        font_xs = _default_font(_t.font_size_xs)
 
         # Vertical column dividers
-        c.line([(_COL2_X - 1, 0), (_COL2_X - 1, h)], fill=STONE_700, width=1)
-        c.line([(_COL3_X - 1, 0), (_COL3_X - 1, h)], fill=STONE_700, width=1)
+        c.line([(_COL2_X - 1, 0), (_COL2_X - 1, h)], fill=_t.muted, width=1)
+        c.line([(_COL3_X - 1, 0), (_COL3_X - 1, h)], fill=_t.muted, width=1)
 
         # ── Column 1: CPU + RAM ──────────────────────────────────────────────
         pad = 3
@@ -250,7 +252,7 @@ class SysmonTool:
         c.text((pad, 1), f"CPU  {cpu:.0f}%", font=font_xs, fill=cpu_color)
 
         half_h = (h - 14) // 2
-        StepHistogram(samples=cpu_hist, fg_color=cpu_color, bg_color=STONE_700).render(
+        StepHistogram(samples=cpu_hist, fg_color=cpu_color, bg_color=_t.muted).render(
             c, None, (pad, 12, _COL1_W - pad * 2, half_h)  # type: ignore[arg-type]
         )
 
@@ -260,14 +262,14 @@ class SysmonTool:
         ram_label = f"RAM  {mem}/{mem_total}" if mem_total > 0 else f"RAM  {mem}MB"
         c.text((pad, ram_y), ram_label, font=font_xs, fill=ram_color)
 
-        StepHistogram(samples=mem_hist, fg_color=ram_color, bg_color=STONE_700).render(
+        StepHistogram(samples=mem_hist, fg_color=ram_color, bg_color=_t.muted).render(
             c, None, (pad, ram_y + 11, _COL1_W - pad * 2, h - ram_y - 13)  # type: ignore[arg-type]
         )
 
         # ── Column 2: Storage ────────────────────────────────────────────────
         cx2 = _COL2_X
         c.text((cx2 + pad, 1), "Storage", font=font_xs, fill=_t.muted)
-        c.line([(cx2, 12), (cx2 + _COL2_W, 12)], fill=STONE_700, width=1)
+        c.line([(cx2, 12), (cx2 + _COL2_W, 12)], fill=_t.muted, width=1)
 
         sec_h = (h - 14) // 2
         pie_diam = min(sec_h - 4, 26)
@@ -284,12 +286,12 @@ class SysmonTool:
             int_pct = 0.0
             c.text((cx2 + pad, sec1_y + 11), "N/A", font=font_xs, fill=_t.muted)
         pie1_y = sec1_y + (sec_h - pie_diam) // 2
-        PieChart(used_pct=int_pct, used_color=_t.accent, bg_color=STONE_700).render(
+        PieChart(used_pct=int_pct, used_color=_t.accent, bg_color=_t.muted).render(
             c, None, (pie_x, pie1_y, pie_diam, pie_diam)  # type: ignore[arg-type]
         )
 
         div_y = 14 + sec_h
-        c.line([(cx2, div_y), (cx2 + _COL2_W, div_y)], fill=STONE_700, width=1)
+        c.line([(cx2, div_y), (cx2 + _COL2_W, div_y)], fill=_t.muted, width=1)
 
         # SD card
         sec2_y = div_y + 2
@@ -300,7 +302,7 @@ class SysmonTool:
             c.text((cx2 + pad, sec2_y + 11), f"Free {sd_free:.0f}G", font=font_xs, fill=_t.fg)
             c.text((cx2 + pad, sec2_y + 22), f"Cap: {sd_total:.0f}G", font=font_xs, fill=_t.muted)
             pie2_y = sec2_y + (sec_h - pie_diam) // 2
-            PieChart(used_pct=sd_pct, used_color=_t.accent, bg_color=STONE_700).render(
+            PieChart(used_pct=sd_pct, used_color=_t.accent, bg_color=_t.muted).render(
                 c, None, (pie_x, pie2_y, pie_diam, pie_diam)  # type: ignore[arg-type]
             )
         else:
@@ -310,7 +312,7 @@ class SysmonTool:
         # ── Column 3: Battery ────────────────────────────────────────────────
         cx3 = _COL3_X
         c.text((cx3 + pad, 1), "Battery", font=font_xs, fill=_t.muted)
-        c.line([(cx3, 12), (cx3 + _COL3_W, 12)], fill=STONE_700, width=1)
+        c.line([(cx3, 12), (cx3 + _COL3_W, 12)], fill=_t.muted, width=1)
 
         icon_w, icon_h = 52, 22
         icon_x = cx3 + (_COL3_W - icon_w) // 2
@@ -345,7 +347,7 @@ class SysmonTool:
 
     def _paint_cpu_graph(self, c, rect, cpu, cpu_hist, _t) -> None:
         x, y_off, w, h = rect
-        font_xs = load_font("xs")
+        font_xs = _default_font(_t.font_size_xs)
 
         graph_left = 20
         graph_right = w - _PAD_X
@@ -391,5 +393,5 @@ class SysmonTool:
         elif key == "LEFT":
             self._view_idx = (self._view_idx - 1) % len(_VIEWS)
         elif key == "OK":
-            threading.Thread(target=self._refresh, daemon=True).start()
+            self._refresh_event.set()
         return None

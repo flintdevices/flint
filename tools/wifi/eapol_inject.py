@@ -4,15 +4,11 @@ from typing import Any
 
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
-from flint.display.theme import (
-    VOID, STONE_700,
-    TEXT_MUTED,
-    ERROR, INFO,
-    load_font,
-)
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import ERROR, INFO
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
+from flint.ui.theme import Theme
 from pixie.widgets import ScrollableTable
 
 _PAD_X    = 4
@@ -66,15 +62,14 @@ class EapolInjectTool:
         self._running = False
 
     def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
-        from flint.ui.theme import Theme
-        _theme = theme or Theme()
+        _t = theme or Theme()
         w, h = img.width, img.height
 
-        font_xs = load_font("xs")
+        font_xs = _default_font(_t.font_size_xs)
 
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(c, img, "EAPOL INJECT", title_color=_theme.fg, bg_color=_theme.status_bg)
+        draw_tool_header(c, img, "EAPOL INJECT", title_color=_t.accent, bg_color=_t.status_bg)
 
         mode_badge = "ACTIVE" if self._mode == "active" else "PASSIVE"
         badge_variant = "warning" if self._mode == "active" else "cyan"
@@ -92,7 +87,7 @@ class EapolInjectTool:
             error = self._error
 
         # Stats row
-        status_color = INFO if running else TEXT_MUTED
+        status_color = INFO if running else _t.muted
         indicator = "● " if running else "■ "
         c.text(
             (_PAD_X, content_top),
@@ -104,15 +99,15 @@ class EapolInjectTool:
 
         if error:
             c.text((_PAD_X, content_top), f"ERR: {error[:42]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
-        c.line([(0, content_top), (w, content_top)], fill=STONE_700)
+        c.line([(0, content_top), (w, content_top)], fill=_t.muted)
         content_top += 2
 
         if not rows:
             msg = "Sniffing..." if running else "No frames captured"
-            c.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=TEXT_MUTED)
+            c.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=_t.muted)
         else:
             # Build table: BSSID | Client | M1 M2 M3 M4
             col_w = [100, 100, 16, 16, 16, 16]
@@ -145,7 +140,7 @@ class EapolInjectTool:
             table.render(c, img, table_rect)
 
         hints = [("OK", "Start" if not running else "Stop"), ("TAB", "Mode"), ("BACK", "Exit")]
-        render_key_hints(c, img, hints=hints)
+        render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if key == "OK":

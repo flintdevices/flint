@@ -1,5 +1,6 @@
 from __future__ import annotations
 from flint.core.tool import flint_tool
+from flint.ui.theme import Theme
 
 
 @flint_tool
@@ -17,8 +18,9 @@ class DummyTool:
         pass
 
     def render(self, c, img, theme=None) -> None:
-        c.rectangle([0, 0, img.width, img.height], fill="black")
-        c.text((10, 10), "Dummy tool\nPress BACK to exit", fill="white")
+        _t = theme or Theme()
+        c.rectangle([0, 0, img.width, img.height], fill=_t.bg)
+        c.text((10, 10), "Dummy tool\nPress BACK to exit", fill=_t.fg)
 
     def on_key(self, ctx, key: str) -> str | None:
         if key == "BACK":

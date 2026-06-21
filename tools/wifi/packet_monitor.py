@@ -5,13 +5,11 @@ from typing import Any
 
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
-from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
-    CYAN_500, INFO, WARNING, ERROR, TEXT_MUTED,
-    load_font,
-)
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import INFO, WARNING, ERROR
 from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header
+from flint.ui.theme import Theme
 from pixie.widgets import LineChart
 
 _HEADER_H  = 18
@@ -40,7 +38,7 @@ class PacketMonitor:
         self._current_channel: int = 0
         self._stop_event = threading.Event()
         self._ctx: Any = None
-        self._chart = LineChart(samples=[], label="pkt/s", color=CYAN_500)
+        self._chart = LineChart(samples=[], label="pkt/s", color=(0, 210, 211))
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
@@ -75,38 +73,36 @@ class PacketMonitor:
         return None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        from flint.ui.theme import Theme
-        _ = theme or Theme()
+        _t = theme or Theme()
         w, h = img.width, img.height
 
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
 
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
         mode_label = "RATE" if self._mode == _MODE_RATE else "SWEEP"
-        c.text((_PAD_X, 3), f"PACKET MONITOR · {mode_label}", font=font_sm, fill=CYAN_500)
-        status_color = INFO if self._running else TEXT_MUTED
+        draw_tool_header(c, img, f"PACKET MONITOR · {mode_label}", title_color=_t.accent, bg_color=_t.status_bg)
+
+        status_color = INFO if self._running else _t.muted
         status_text  = "LIVE" if self._running else "IDLE"
         c.text((w - 28, 3), status_text, font=font_sm, fill=status_color)
-        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
 
         if self._error:
             c.text((_PAD_X, content_top + 6), f"ERR: {self._error[:44]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         if self._mode == _MODE_RATE:
-            self._render_rate(c, img, font_xs, content_top, content_bottom, w)
+            self._render_rate(c, img, font_xs, content_top, content_bottom, w, _t)
         else:
-            self._render_sweep(c, img, font_xs, content_top, content_bottom, w)
+            self._render_sweep(c, img, font_xs, content_top, content_bottom, w, _t)
 
         ok_label = "Stop" if self._running else "Start"
-        render_key_hints(c, img, hints=[("OK", ok_label), ("←/→", "Mode"), ("BACK", "Exit")])
+        render_key_hints(c, img, hints=[("OK", ok_label), ("←/→", "Mode"), ("BACK", "Exit")], text_color=_t.muted)
 
     # ------------------------------------------------------------------
 
@@ -118,19 +114,21 @@ class PacketMonitor:
         top: int,
         bottom: int,
         w: int,
+        _t: Theme,
     ) -> None:
         samples = list(self._rate_samples)
         if not samples:
             msg = "Sniffing..." if self._running else "No data"
-            c.text((_PAD_X, top + 8), msg, font=font_xs, fill=TEXT_MUTED)
+            c.text((_PAD_X, top + 8), msg, font=font_xs, fill=_t.muted)
             return
 
         self._chart.samples = [float(s) for s in samples]
+        self._chart.color = _t.accent
         chart_rect = (_PAD_X, top + 2, w - _PAD_X * 2, bottom - top - 4)
         self._chart.render(c, img, chart_rect)
 
         ch_text = f"CH {self._current_channel}" if self._current_channel else "CH ?"
-        c.text((_PAD_X, bottom - 10), ch_text, font=font_xs, fill=TEXT_MUTED)
+        c.text((_PAD_X, bottom - 10), ch_text, font=font_xs, fill=_t.muted)
 
     def _render_sweep(
         self,
@@ -140,11 +138,12 @@ class PacketMonitor:
         top: int,
         bottom: int,
         w: int,
+        _t: Theme,
     ) -> None:
         counts = self._channel_counts
         if not counts:
             msg = "Sweeping..." if self._running else "No data"
-            c.text((_PAD_X, top + 8), msg, font=font_xs, fill=TEXT_MUTED)
+            c.text((_PAD_X, top + 8), msg, font=font_xs, fill=_t.muted)
             return
 
         max_count = max(counts.values()) or 1
@@ -161,9 +160,9 @@ class PacketMonitor:
             x1 = x0 + bar_w
             y1 = bottom - 12
             y0 = y1 - bar_h
-            color = WARNING if cnt == max(counts.values()) else CYAN_500
+            color = WARNING if cnt == max(counts.values()) else _t.accent
             c.rectangle([(x0, y0), (x1, y1)], fill=color)
-            c.text((x0, label_y), str(ch), font=font_xs, fill=TEXT_MUTED)
+            c.text((x0, label_y), str(ch), font=font_xs, fill=_t.muted)
 
     # ------------------------------------------------------------------
 

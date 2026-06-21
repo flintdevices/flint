@@ -8,13 +8,11 @@ from typing import Any
 
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
-from flint.display.theme import (
-    BG_SECONDARY, CYAN_500, ERROR, INFO, STONE_700,
-    SUCCESS, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY, VOID, WARNING,
-    load_font,
-)
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
 from flint.ui.key_hints import render_key_hints
+from flint.ui.primitives import draw_tool_header
+from flint.ui.theme import Theme
 from pixie.widgets import ScrollableTable
 from tools.wifi._chanhop import channel_hop_loop
 
@@ -71,18 +69,18 @@ class ProbeScan(NavigationMixin):
             self._mon_iface = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        _t = theme or Theme()
         w, h = img.width, img.height
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
-        self._render_header(c, w)
-        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
+        self._render_header(c, img, w, _t)
 
         if self.current_view == "detail":
-            self._render_detail(c, img)
+            self._render_detail(c, img, _t)
         else:
-            self._render_devices(c, img)
+            self._render_devices(c, img, _t)
 
         if self._export_msg:
-            font = load_font("xs")
+            font = _default_font(_t.font_size_xs)
             c.text((_PAD_X, _HEADER_H + _PAD_Y), self._export_msg, fill=SUCCESS, font=font)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
@@ -199,51 +197,50 @@ class ProbeScan(NavigationMixin):
     # Rendering helpers
     # ------------------------------------------------------------------
 
-    def _render_header(self, c: ScaledDraw, w: int) -> None:
-        font = load_font("sm")
-        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        c.text((_PAD_X, 4), "PROBE SCAN", fill=CYAN_500, font=font)
-        status_color = INFO if self._running else TEXT_MUTED
+    def _render_header(self, c: ScaledDraw, img, w: int, _t: Theme) -> None:
+        draw_tool_header(c, img, "PROBE SCAN", title_color=_t.accent, bg_color=_t.status_bg)
+        font = _default_font(_t.font_size_sm)
+        status_color = INFO if self._running else _t.muted
         status = "RUN" if self._running else "IDLE"
         with self._lock:
             count = len(self._probes)
         summary = f"{count} dev  {status}"
         c.text((w - 72, 4), summary, fill=status_color, font=font)
 
-    def _render_devices(self, c: ScaledDraw, img) -> None:
-        font = load_font("xs")
+    def _render_devices(self, c: ScaledDraw, img, _t: Theme) -> None:
+        font = _default_font(_t.font_size_xs)
         content_top = _HEADER_H + _PAD_Y
         content_bottom = img.height - _FOOTER_H - _PAD_Y
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")])
+            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         if not self._table.rows:
             msg = "OK: start capture" if not self._running else "Scanning..."
-            color = TEXT_MUTED if not self._running else WARNING
+            color = _t.muted if not self._running else WARNING
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
-            render_key_hints(c, img, [("OK", "Start"), ("F2", "Export")])
+            render_key_hints(c, img, [("OK", "Start"), ("F2", "Export")], text_color=_t.muted)
             return
 
         rect = (0, content_top, img.width, content_bottom)
         self._table.render(c, img, rect)
 
         hints = [("OK", "Stop" if self._running else "Start"), ("F2", "Export"), ("▶", "Detail")]
-        render_key_hints(c, img, hints)
+        render_key_hints(c, img, hints, text_color=_t.muted)
 
-    def _render_detail(self, c: ScaledDraw, img) -> None:
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+    def _render_detail(self, c: ScaledDraw, img, _t: Theme) -> None:
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
         content_top = _HEADER_H + _PAD_Y
 
         with self._lock:
             rows = sorted(self._probes.items(), key=lambda kv: len(kv[1]), reverse=True)
 
         if not rows or self._selected_idx >= len(rows):
-            c.text((_PAD_X, content_top + 8), "No device selected", fill=TEXT_MUTED, font=font_xs)
-            render_key_hints(c, img, [("◀", "Back")])
+            c.text((_PAD_X, content_top + 8), "No device selected", fill=_t.muted, font=font_xs)
+            render_key_hints(c, img, [("◀", "Back")], text_color=_t.muted)
             return
 
         mac, ssids = rows[self._selected_idx]
@@ -252,18 +249,18 @@ class ProbeScan(NavigationMixin):
         ssid_list = sorted(ssids)
 
         y = content_top + 2
-        c.text((_PAD_X, y), mac, fill=CYAN_500, font=font_sm)
+        c.text((_PAD_X, y), mac, fill=_t.accent, font=font_sm)
         y += _ROW_H
-        c.text((_PAD_X, y), f"RSSI: {rssi_str}", fill=TEXT_SECONDARY, font=font_xs)
+        c.text((_PAD_X, y), f"RSSI: {rssi_str}", fill=_t.muted, font=font_xs)
         y += _ROW_H
-        c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
+        c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=_t.muted)
         y += 4
 
         detail_rows = (img.height - _FOOTER_H - y) // _ROW_H
         visible = ssid_list[self._detail_scroll:self._detail_scroll + detail_rows]
         for ssid in visible:
             label = ssid if ssid else "<hidden>"
-            c.text((_PAD_X + 4, y), label[:36], fill=TEXT_PRIMARY, font=font_xs)
+            c.text((_PAD_X + 4, y), label[:36], fill=_t.fg, font=font_xs)
             y += _ROW_H
 
-        render_key_hints(c, img, [("◀", "Back"), ("▲▼", "Scroll")])
+        render_key_hints(c, img, [("◀", "Back"), ("▲▼", "Scroll")], text_color=_t.muted)

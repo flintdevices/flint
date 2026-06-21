@@ -7,15 +7,13 @@ from typing import TYPE_CHECKING
 
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
+from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
-    VOID, BG_PRIMARY, STONE_700, STONE_600,
-    TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT,
-    CYAN_500, SUCCESS, WARNING, ERROR,
-    load_font,
+    SUCCESS, WARNING, ERROR,
 )
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
+from flint.ui.theme import Theme
 from pixie.widgets.canvas import Canvas
 
 if TYPE_CHECKING:
@@ -173,38 +171,37 @@ class PongTool:
         self._stop = True
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        from flint.ui.theme import Theme
         _t = theme or Theme()
         w, h = img.width, img.height
-        font_sm = load_font("sm")
+        font_sm = _default_font(_t.font_size_sm)
 
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
-        draw_tool_header(c, img, "PONG", title_color=TEXT_ACCENT)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
+        draw_tool_header(c, img, "PONG", title_color=_t.accent, bg_color=_t.status_bg)
 
         with self._lock:
             s = dict(self._state)
 
         score_txt = f"{s['p_score']}  —  {s['ai_score']}"
         sw = len(score_txt) * 7
-        c.text((w // 2 - sw // 2, 3), score_txt, font=font_sm, fill=TEXT_PRIMARY)
+        c.text((w // 2 - sw // 2, 3), score_txt, font=font_sm, fill=_t.fg)
 
         Canvas(painter=lambda draw, img, rect: self._paint_game(draw, rect, s, _t)).render(
             c, img, (_GX, _GY, _GW, _GH)
         )
 
-        render_key_hints(c, img, hints=[("▲▼", "Move"), ("OK", "Start"), ("TAB", "Reset"), ("BACK", "Exit")])
+        render_key_hints(c, img, hints=[("▲▼", "Move"), ("OK", "Start"), ("TAB", "Reset"), ("BACK", "Exit")], text_color=_t.muted)
 
     def _paint_game(self, c, rect, s, _t) -> None:
         x, y, w, h = rect
-        c.rectangle([(0, 0), (w - 1, h - 1)], fill=BG_PRIMARY, outline=STONE_600)
+        c.rectangle([(0, 0), (w - 1, h - 1)], fill=_t.status_bg, outline=_t.muted)
 
         # Center dashes
         for yy in range(4, h, 8):
-            c.line([(w // 2, yy), (w // 2, min(yy + 4, h))], fill=STONE_700, width=1)
+            c.line([(w // 2, yy), (w // 2, min(yy + 4, h))], fill=_t.muted, width=1)
 
         # Player paddle
         py1 = int(s["player_y"])
-        c.rectangle([(8, py1), (8 + _PADDLE_W, py1 + _PADDLE_H)], fill=CYAN_500)
+        c.rectangle([(8, py1), (8 + _PADDLE_W, py1 + _PADDLE_H)], fill=_t.accent)
 
         # AI paddle
         ax = w - 8 - _PADDLE_W
@@ -217,12 +214,12 @@ class PongTool:
         c.rectangle([(bx, by), (bx + _BALL_SIZE, by + _BALL_SIZE)], fill=SUCCESS)
 
         # Overlays
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
         if s["paused"] and not s["game_over"]:
             mid_x = w // 2
-            c.text((mid_x - 20, h // 2 - 8), "PAUSED", font=font_sm, fill=TEXT_MUTED)
-            c.text((mid_x - 28, h // 2 + 4), "OK to start", font=font_xs, fill=TEXT_MUTED)
+            c.text((mid_x - 20, h // 2 - 8), "PAUSED", font=font_sm, fill=_t.muted)
+            c.text((mid_x - 28, h // 2 + 4), "OK to start", font=font_xs, fill=_t.muted)
 
         if s["game_over"]:
             winner = "YOU WIN!" if s["p_score"] >= _WIN_SCORE else "AI WINS"

@@ -5,10 +5,11 @@ from typing import Any
 
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
-from flint.display.theme import ERROR, WARNING, TEXT_SIZE
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import ERROR, WARNING
 from flint.ui.key_hints import HINT_H
 from flint.ui.primitives import HEADER_H, draw_badge
+from flint.ui.theme import Theme
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from flint.ble.findmy_runtime import FINDMY_RUNTIME
 
@@ -212,8 +213,8 @@ class FindMyBeaconTool(FormScreenBase):
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), label, variant=variant)
 
     def _draw_hints_overlay(self, c: ScaledDraw, img) -> None:
-        from flint.display.config import _default_font
-        font_xs = _default_font(TEXT_SIZE["xs"])
+        _t = Theme()
+        font_xs = _default_font(_t.font_size_xs)
         h = img.height
         if self._error:
             c.text((4, h - HINT_H - 14), self._error[:48], font=font_xs, fill=ERROR)

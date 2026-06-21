@@ -11,9 +11,6 @@ from typing import TYPE_CHECKING
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import (
-    BG_ELEVATED, BG_SECONDARY,
-)
 from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints, HINT_H as _HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H, draw_alert
@@ -57,6 +54,7 @@ class FileManagerTool:
         self._rename_target: Path | None = None
         self._error: str | None = None
         self._modal: Modal | None = None
+        self._pending_push: tuple | None = None
         self._delete_target: Path | None = None
         self._move_browser: FileBrowserScreen | None = None
         self._move_target: Path | None = None
@@ -147,17 +145,29 @@ class FileManagerTool:
         self._context_menu = ContextMenu(
             title=title or "ACTIONS",
             items=items,
-            on_select=lambda action: self._dispatch_action(self._ctx, action),
+            on_select=lambda action: self._on_context_select(action),
         )
         self._state = _State.ACTION_MENU
 
+    def _on_context_select(self, action: str) -> None:
+        if self._ctx is not None:
+            self._pending_push = self._dispatch_action(self._ctx, action)
+
     def _on_key_action_menu(self, ctx: FlintContext, key: str) -> str | tuple | None:
+        if self._pending_push is not None:
+            result = self._pending_push
+            self._pending_push = None
+            return result
         if self._context_menu and self._context_menu.active:
             self._context_menu.on_key(key)
             if not self._context_menu.active and self._state == _State.ACTION_MENU:
                 self._state = _State.BROWSE
         elif key == "BACK":
             self._state = _State.BROWSE
+        if self._pending_push is not None:
+            result = self._pending_push
+            self._pending_push = None
+            return result
         return None
 
     def _dispatch_action(self, ctx: FlintContext, action: str) -> tuple | None:
@@ -345,7 +355,7 @@ class FileManagerTool:
                 focused = self._editor_focus.is_focused(abs_i)
                 y = top + i * row_h
                 if focused:
-                    c.rectangle([0, y - 1, w, y + row_h - 1], fill=BG_SECONDARY)
+                    c.rectangle([0, y - 1, w, y + row_h - 1], fill=t.status_bg)
                 num = f"{abs_i + 1:3d} "
                 line_text = (
                     self._line_editor.display
@@ -513,7 +523,7 @@ class FileManagerTool:
         box_x1, box_y1 = w - pad_x, h - pad_y
 
         c.rectangle([0, 0, w, h], fill=t.bg)
-        c.rectangle([box_x0, box_y0, box_x1, box_y1], fill=BG_ELEVATED)
+        c.rectangle([box_x0, box_y0, box_x1, box_y1], fill=t.status_bg)
         c.rectangle([box_x0, box_y0, box_x1, box_y1], outline=t.muted, width=1)
 
         font = _default_font(t.font_size_sm)
@@ -531,7 +541,7 @@ class FileManagerTool:
         box_x1, box_y1 = w - pad_x, h - pad_y
 
         c.rectangle([0, 0, w, h], fill=t.bg)
-        c.rectangle([box_x0, box_y0, box_x1, box_y1], fill=BG_ELEVATED)
+        c.rectangle([box_x0, box_y0, box_x1, box_y1], fill=t.status_bg)
         c.rectangle([box_x0, box_y0, box_x1, box_y1], outline=t.muted, width=1)
 
         font = _default_font(t.font_size_sm)

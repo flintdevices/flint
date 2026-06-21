@@ -6,14 +6,11 @@ from typing import Any
 
 
 from flint.core.tool import flint_tool
-from flint.display.config import ScaledDraw
-from flint.display.theme import (
-    VOID, BG_SECONDARY, STONE_700,
-    TEXT_SECONDARY, TEXT_MUTED,
-    CYAN_500, WARNING, ERROR,
-    load_font,
-)
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import WARNING, ERROR
 from flint.ui.key_hints import render_key_hints
+from flint.ui.primitives import draw_tool_header
+from flint.ui.theme import Theme
 from pixie.widgets import ScrollableTable
 
 _ASSETS = Path(__file__).parent / "assets"
@@ -173,21 +170,20 @@ class EvilTwinDetect:
         return None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        _t = theme or Theme()
         w, h = img.width, img.height
-        font_sm = load_font("sm")
-        font_xs = load_font("xs")
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
 
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        # Header
-        c.rectangle([(0, 0), (w, _HEADER_H)], fill=BG_SECONDARY)
-        c.text((_PAD_X, 3), "EVIL TWIN DETECT", font=font_sm, fill=CYAN_500)
+        draw_tool_header(c, img, "EVIL TWIN DETECT", title_color=_t.accent, bg_color=_t.status_bg)
 
         # Status indicator
         count = len(self._threats)
         if self._running:
             status = "SCANNING..."
-            status_color = TEXT_SECONDARY
+            status_color = _t.muted
         elif self._error:
             status = f"ERR: {self._error[:18]}"
             status_color = ERROR
@@ -196,16 +192,15 @@ class EvilTwinDetect:
             status_color = WARNING
         else:
             status = "CLEAN"
-            status_color = TEXT_MUTED
+            status_color = _t.muted
 
         c.text((w - 80, 3), status, font=font_xs, fill=status_color)
-        c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=STONE_700)
 
         content_top = _HEADER_H + _PAD_Y
 
         if not self._threats:
             msg = "Scanning for threats..." if self._running else "No threats detected"
-            c.text((_PAD_X, content_top + 20), msg, font=font_sm, fill=TEXT_MUTED)
+            c.text((_PAD_X, content_top + 20), msg, font=font_sm, fill=_t.muted)
         else:
             # Build or reuse table; rebuild when threats list changes
             if self._table is None:
@@ -223,4 +218,4 @@ class EvilTwinDetect:
             hints = [("OK", "Stop"), ("BACK", "Exit")]
         else:
             hints = [("OK", "Rescan"), ("▲▼", "Scroll"), ("BACK", "Exit")]
-        render_key_hints(c, img, hints=hints)
+        render_key_hints(c, img, hints=hints, text_color=_t.muted)

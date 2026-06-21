@@ -2,13 +2,13 @@ from __future__ import annotations
 import threading
 
 from flint.core.tool import flint_tool
+from flint.display.config import _default_font
 from flint.display.theme import (
-    VOID,
-    TEXT_MUTED, WARNING,
-    load_font,
+    WARNING,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
+from flint.ui.theme import Theme
 from pixie.widgets import ScrollableTable
 
 _HEADER_H = HEADER_H
@@ -45,12 +45,13 @@ class NfcScanTool:
         self._state = _IDLE
 
     def render(self, c, img, theme=None) -> None:
+        _t = theme or Theme()
         w, h = img.width, img.height
-        font_base = load_font("base")
+        font_base = _default_font(_t.font_size_md)
 
-        c.rectangle([(0, 0), (w, h)], fill=VOID)
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(c, img, "NFC SCAN")
+        draw_tool_header(c, img, "NFC SCAN", title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
@@ -58,7 +59,7 @@ class NfcScanTool:
 
         if self._state == _SCANNING:
             c.text((_PAD_X, cy), "Scanning", font=font_base, fill=WARNING)
-            render_key_hints(c, img, hints=[("BACK", "Stop")])
+            render_key_hints(c, img, hints=[("BACK", "Stop")], text_color=_t.muted)
             return
 
         if self._state == _RESULTS and self._tags:
@@ -73,16 +74,16 @@ class NfcScanTool:
             )
             rect = (0, content_top, w, content_bottom)
             table.render(c, img, rect)
-            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")])
+            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         if self._state == _RESULTS and not self._tags:
-            c.text((_PAD_X, cy), "No Tags Found", font=font_base, fill=TEXT_MUTED)
-            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")])
+            c.text((_PAD_X, cy), "No Tags Found", font=font_base, fill=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         # IDLE
-        render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")])
+        render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
         if key in ("OK", "KEY1", "TAB") and self._state != _SCANNING:

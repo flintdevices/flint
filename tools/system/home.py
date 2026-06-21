@@ -90,7 +90,8 @@ class HomeTool:
             return None
 
         if key == "OK":
-            ctx.nav.push(self._menu_screen)  # type: ignore[union-attr]
+            if self._menu_screen is not None:
+                ctx.nav.push(self._menu_screen)  # type: ignore[union-attr]
             return None
         if key == "TAB":
             self._help_panel = InfoPanel(
@@ -124,7 +125,6 @@ class HomeTool:
         ctx: "FlintContext",
         theme: "Theme | None" = None,
     ) -> None:
-        from pixie.tokens import TEXT_MUTED
         t = theme or Theme()
         x0, y0, x1, y1 = rect
         cx = (x0 + x1) // 2
@@ -147,7 +147,7 @@ class HomeTool:
         c.rectangle([cx - 18, cy - 9, cx + 18, cy + 9], fill=t.accent)
         c.text((cx, cy), "Menu", fill=t.bg, font=font, anchor="mm")
 
-        c.text((cx, y1 - 2), "[BACK] Close", fill=TEXT_MUTED, font=font, anchor="mb")
+        c.text((cx, y1 - 2), "[BACK] Close", fill=t.muted, font=font, anchor="mb")
 
     def render(self, draw: ScaledDraw, img, theme: Theme | None = None) -> None:
         t = theme or Theme()

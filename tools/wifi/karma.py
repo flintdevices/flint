@@ -29,7 +29,6 @@ from flint.display.config import _default_font
 from flint.display.theme import (
     ERROR,
     INFO,
-    STONE_700,
     SUCCESS,
     WARNING,
 )
@@ -344,7 +343,7 @@ class KarmaTool(NavigationMixin):
         y += _ROW_H
 
         if last:
-            c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=STONE_700)
+            c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=_t.muted)
             y += 4
             first_field = next(iter(last["fields"].items()), ("?", "?"))
             val_str = str(first_field[1])[:28]
