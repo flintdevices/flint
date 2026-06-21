@@ -73,18 +73,32 @@ const statusLive = document.getElementById('status-live');
 
 const _logicalW = 320;
 const _logicalH = 170;
-const _forcedScale = parseInt(new URLSearchParams(location.search).get('scale') || '1', 10);
 
-function setupHiDPI() {
-  const DPR = Math.max(1, Math.floor(window.devicePixelRatio || 1));
-  const ctx = screen.getContext('2d');
-  screen.width  = _logicalW * _forcedScale * DPR;
-  screen.height = _logicalH * _forcedScale * DPR;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+// CSS renders the canvas at 640px wide (2× logical). We need the canvas backing
+// store to match the physical pixels: css_width * DPR.
+function _screenScale() {
+  const cssW = screen.getBoundingClientRect().width || 640;
+  const DPR  = window.devicePixelRatio || 1;
+  return Math.max(1, Math.round((cssW / _logicalW) * DPR));
 }
-setupHiDPI();
-window.addEventListener('resize', setupHiDPI);
+
+let _currentScale = 0;
+
+function setupCanvas() {
+  const scale = _screenScale();
+  if (scale === _currentScale) return scale;
+  _currentScale = scale;
+  screen.width  = _logicalW * scale;
+  screen.height = _logicalH * scale;
+  const ctx = screen.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  return scale;
+}
+setupCanvas();
+window.addEventListener('resize', () => {
+  const newScale = _screenScale();
+  if (newScale !== _currentScale) reconnect();
+});
 
 let ws = null;
 let reconnectTimer = null;
@@ -105,9 +119,16 @@ function setLive(live) {
   }
 }
 
+function reconnect() {
+  if (ws) { ws.close(); ws = null; }
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  connect();
+}
+
 function connect() {
   if (ws) return;
-  const wsPath = _forcedScale === 2 ? '/ws/screen?scale=2' : '/ws/screen';
+  const scale = setupCanvas();
+  const wsPath = scale > 1 ? `/ws/screen?scale=${scale}` : '/ws/screen';
   ws = new WebSocket(wsUrl(wsPath));
   ws.binaryType = 'arraybuffer';
 
