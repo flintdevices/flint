@@ -296,3 +296,11 @@ def test_render_split_panel_does_not_raise(tmp_tree):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     screen.render(draw, img, Theme())
+
+
+def test_focused_entry_is_first_by_default(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file", filter=".js")
+    # entries: .., alpha/, beta/, foo.js, zap.js — focus starts at 0
+    assert screen._focus.index == 0
+    assert screen.focused_entry is not None
+    assert screen.focused_entry.name == ".."

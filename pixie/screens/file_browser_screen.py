@@ -155,7 +155,7 @@ class FileBrowserScreen:
         elif not self._entries:
             self._render_empty(draw, font, top, bottom, w, _t)
         else:
-            self._render_entries(draw, font, icon_font, top, row_h, visible, w, _t)
+            self._render_list_panel(draw, font, icon_font, top, row_h, visible, left_w, _t)
             self._render_divider(draw, left_w, top, bottom)
             draw_scrollbar(
                 draw,
@@ -206,7 +206,29 @@ class FileBrowserScreen:
         y = top + (bottom - top) // 2
         draw.text((x, y), msg, font=font, fill=_t.muted)
 
-    def _render_entries(self, draw: "RenderTarget", font: Any, icon_font: Any, top: int, row_h: int, visible: int, w: int, _t: Any) -> None:
+    def _render_list_panel(
+        self,
+        draw: "RenderTarget",
+        font: Any,
+        icon_font: Any,
+        top: int,
+        row_h: int,
+        visible: int,
+        left_w: int,
+        _t: Any,
+    ) -> None:
+        # Find index of first file (after dirs) for dotted separator
+        first_file_abs = None
+        for i, e in enumerate(self._entries):
+            if not e.is_dir:
+                first_file_abs = i
+                break
+        has_both = first_file_abs is not None and any(e.is_dir for e in self._entries)
+
+        approx_char_w = max(1, int(_t.font_size_sm * 0.6))
+        prefix_w = _t.font_size_sm + 4
+        available_chars = max(1, (left_w - prefix_w - 8) // approx_char_w)
+
         for i in range(visible):
             abs_i = self._scroll + i
             if abs_i >= len(self._entries):
@@ -215,12 +237,28 @@ class FileBrowserScreen:
             focused = abs_i == self._focus.index
             y = top + i * row_h
 
+            # Dotted separator between dirs and files
+            if has_both and abs_i == first_file_abs:
+                sep_y = y - 2
+                for sx in range(0, left_w, 4):
+                    draw.rectangle([sx, sep_y, sx + 2, sep_y], fill=STONE_700)
+
+            # Focus row background + left accent bar
             if focused:
-                draw.rectangle([0, y - 2, w, y + row_h - 2], fill=BG_SECONDARY)
+                draw.rectangle([0, y - 2, left_w - 1, y + row_h - 2], fill=BG_ELEVATED)
+                draw.rectangle([0, y - 2, 1, y + row_h - 2], fill=_t.accent)
 
-            color = _t.accent if focused else (_t.muted if entry.is_dir else _t.fg)
+            color = _t.accent if (focused or entry.is_dir) else _t.fg
+            if not focused and not entry.is_dir:
+                color = _t.muted
+
             icon = _ICON_DIR if entry.is_dir else _ICON_FILE
-            label = (entry.name + "/") if entry.is_dir else entry.name
+            prefix = "▸ " if entry.is_dir else "  "
 
-            draw.text((4, y), icon, font=icon_font, fill=color)
-            draw.text((4 + row_h, y), label, font=font, fill=color)
+            name = entry.name + ("/" if entry.is_dir else "")
+            if len(name) > available_chars:
+                name = name[:available_chars - 1] + "…"
+
+            draw.text((4, y), prefix, font=font, fill=color)
+            draw.text((4 + _t.font_size_sm, y), icon, font=icon_font, fill=color)
+            draw.text((4 + _t.font_size_sm + prefix_w, y), name, font=font, fill=color)
