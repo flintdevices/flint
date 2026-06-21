@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import Callable, TYPE_CHECKING
 
 from pixie.font import load_font, load_icon_font
-from pixie.tokens import BG_ELEVATED, STONE_600, TEXT_INVERSE, VOID, TEXT_SIZE, CYAN_500, TEXT_MUTED
+from pixie.tokens import BG_ELEVATED, STONE_600, TEXT_INVERSE, TEXT_PRIMARY, VOID, TEXT_SIZE, CYAN_500, TEXT_MUTED
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -34,6 +34,9 @@ class Modal:
     @property
     def active(self) -> bool:
         return self._active
+
+    def dismiss(self) -> None:
+        self._active = False
 
     def on_key(self, key: str) -> None:
         if key in ("LEFT", "RIGHT"):
@@ -84,7 +87,7 @@ class Modal:
 
         msg_y = box_y0 + 22
         for line in self._message.split("\n"):
-            draw.text((box_x0 + 8, msg_y), line, fill=TEXT_INVERSE, font=font_xs)
+            draw.text((box_x0 + 8, msg_y), line, fill=TEXT_PRIMARY, font=font_xs)
             msg_y += 12
 
         btn_y = box_y1 - 20

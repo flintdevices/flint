@@ -22,6 +22,7 @@ class ScrollableTable:
     rows: list[list[str]] = field(default_factory=list)
     scroll_offset: int = 0
     highlight_last: bool = False
+    selected_index: int | None = None
 
     def on_key(self, key: str) -> None:
         if key == "DOWN":
@@ -50,14 +51,12 @@ class ScrollableTable:
 
         for i, row in enumerate(visible):
             ry = y + _ROW_H + i * _ROW_H
-            bg = BG_ELEVATED if i % 2 == 0 else BG_SECONDARY
+            abs_idx = self.scroll_offset + i
+            is_selected = self.selected_index is not None and abs_idx == self.selected_index
+            is_last = self.highlight_last and abs_idx == len(self.rows) - 1
+            bg = CYAN_500 if is_selected else (BG_ELEVATED if i % 2 == 0 else BG_SECONDARY)
             draw.rectangle([x, ry, x + w - 3, ry + _ROW_H - 1], fill=bg)
-
-            is_last = (
-                self.highlight_last
-                and (self.scroll_offset + i) == len(self.rows) - 1
-            )
-            text_color = CYAN_500 if is_last else TEXT_PRIMARY
+            text_color = STONE_800 if is_selected else (CYAN_500 if is_last else TEXT_PRIMARY)
 
             cx = x
             for cell, cw in zip(row, self.col_widths):

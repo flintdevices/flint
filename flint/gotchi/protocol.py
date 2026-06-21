@@ -24,7 +24,7 @@ async def run_server(
 ) -> None:
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peername = writer.get_extra_info("peername")
-        conn_id = f"{peername[0]}:{peername[1]}" if peername else "unknown"
+        conn_id = peername[0] if peername else "unknown"
         try:
             while True:
                 line = await reader.readline()

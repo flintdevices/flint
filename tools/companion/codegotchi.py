@@ -130,7 +130,8 @@ class CodeGotchiTool:
         body_y = HEADER_H + (h - HEADER_H - HINT_H) // 2
 
         _state = self._resolve_state(rt)
-        render_pet(c, _PET_X, body_y, tier, self._frame, _state)  # type: ignore[arg-type]
+        if self._screen != 1:
+            render_pet(c, _PET_X, body_y, tier, self._frame, _state)  # type: ignore[arg-type]
         self._frame = (self._frame + 1) % 64
 
         if rt.approval_pending:
@@ -193,6 +194,7 @@ class CodeGotchiTool:
             time_label = "ended" if s.status == "ended" else s.elapsed_label()
             rows.append([client_label, str(s.tool_calls), time_label])
         self._sessions_table.rows = rows
+        self._sessions_table.selected_index = self._sessions_table.scroll_offset
 
         w, h = img.width, img.height
         table_y = HEADER_H + 2

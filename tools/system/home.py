@@ -36,7 +36,7 @@ class HomeTool:
     icon = None
     hidden = True
 
-    def __init__(self, menu_screen: "Screen") -> None:
+    def __init__(self, menu_screen: "Screen | None" = None) -> None:
         self._menu_screen = menu_screen
         self._mascot = None
         self._mascot_loaded = False
