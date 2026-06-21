@@ -8,6 +8,7 @@ def open_text_entry(
     initial: str,
     on_submit: Callable[[str], None],
     has_keyboard: bool,
+    context: str = "",
 ) -> tuple | None:
     """Return ("PUSH", VirtualKeyboardScreen) when no keyboard, else None.
 
@@ -17,4 +18,9 @@ def open_text_entry(
     if has_keyboard:
         return None
     from pixie.screens.virtual_keyboard_screen import VirtualKeyboardScreen
-    return ("PUSH", VirtualKeyboardScreen(title=title, initial=initial, on_submit=on_submit))
+    return ("PUSH", VirtualKeyboardScreen(
+        title=title,
+        initial=initial,
+        on_submit=on_submit,
+        context=context,
+    ))

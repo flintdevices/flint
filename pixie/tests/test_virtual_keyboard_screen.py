@@ -31,3 +31,20 @@ def test_render_does_not_raise_with_focus_on_first_key():
     draw = ImageDraw.Draw(img)
     screen.render(draw, img, MockThemeProvider())
     assert img.size == (320, 170)
+
+
+from pixie.text_entry import open_text_entry
+
+
+def test_open_text_entry_passes_context_to_screen():
+    result = open_text_entry(
+        title="SSID",
+        initial="",
+        on_submit=lambda v: None,
+        has_keyboard=False,
+        context="WiFi Manager",
+    )
+    assert result is not None
+    kind, screen = result
+    assert kind == "PUSH"
+    assert screen._context == "WiFi Manager"

@@ -160,7 +160,7 @@ class FormScreenBase:
             current = str(self._values.get(row.key, ""))
             def _setter(v: str, k: str = row.key) -> None:
                 self._values[k] = v
-            push = open_text_entry(row.label, current, _setter, self._has_keyboard)
+            push = open_text_entry(row.label, current, _setter, self._has_keyboard, context=self._title)
             if push is not None:
                 return push
             self._editor = StringEditor(current)
