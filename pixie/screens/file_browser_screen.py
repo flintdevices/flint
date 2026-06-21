@@ -157,6 +157,7 @@ class FileBrowserScreen:
         else:
             self._render_list_panel(draw, font, icon_font, top, row_h, visible, left_w, _t)
             self._render_divider(draw, left_w, top, bottom)
+            self._render_info_panel(draw, font, right_x, right_w, top, bottom, _t)
             draw_scrollbar(
                 draw,
                 x=left_w - 4,
@@ -193,8 +194,71 @@ class FileBrowserScreen:
         badge_y = y_top + (crumb_h - _t.font_size_xs) // 2
         draw.text((badge_x, badge_y), badge, font=badge_font, fill=_t.accent)
 
+    @staticmethod
+    def _format_size(n: int) -> str:
+        if n < 1024:
+            return f"{n} B"
+        if n < 1024 * 1024:
+            return f"{n // 1024} KB"
+        return f"{n / (1024 * 1024):.1f} MB"
+
     def _render_divider(self, draw: "RenderTarget", x: int, y_top: int, y_bottom: int) -> None:
         draw.line([(x, y_top), (x, y_bottom)], fill=STONE_700, width=1)
+
+    def _render_info_panel(
+        self,
+        draw: "RenderTarget",
+        font: Any,
+        right_x: int,
+        right_w: int,
+        top: int,
+        bottom: int,
+        _t: Any,
+    ) -> None:
+        entry = self.focused_entry
+        if entry is None:
+            return
+
+        pad = 4
+        x = right_x + pad
+        font_xs = load_font(_t.font_size_xs)
+
+        approx_char_w = max(1, int(_t.font_size_sm * 0.6))
+        available_chars = max(1, (right_w - pad * 2) // approx_char_w)
+        name = entry.name + ("/" if entry.is_dir else "")
+        if len(name) > available_chars:
+            name = name[:available_chars - 1] + "…"
+
+        name_color = _t.accent if entry.is_dir else _t.fg
+        draw.text((x, top + 2), name, font=font, fill=name_color)
+
+        sep_y = top + _t.font_size_sm + 6
+        draw.line([(right_x + 2, sep_y), (right_x + right_w - 2, sep_y)], fill=STONE_700, width=1)
+
+        row_h = _t.font_size_xs + 4
+        label_x = x
+        value_x = x + 36
+        y = sep_y + 4
+
+        def _draw_row(label: str, value: str, value_color: tuple) -> None:
+            nonlocal y
+            draw.text((label_x, y), label, font=font_xs, fill=_t.muted)
+            draw.text((value_x, y), value, font=font_xs, fill=value_color)
+            y += row_h
+
+        _draw_row("TYPE", "DIR" if entry.is_dir else "FILE",
+                  _t.accent if entry.is_dir else _t.fg)
+
+        if not entry.is_dir:
+            try:
+                size = entry.path.stat().st_size
+                size_str = self._format_size(size)
+            except OSError:
+                size_str = "—"
+            _draw_row("SIZE", size_str, _t.fg)
+
+            ext = entry.path.suffix or "—"
+            _draw_row("EXT", ext, _t.fg)
 
     def _render_empty(self, draw: "RenderTarget", font: Any, top: int, bottom: int, w: int, _t: Any) -> None:
         msg = "Empty directory"

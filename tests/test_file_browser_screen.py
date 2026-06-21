@@ -304,3 +304,22 @@ def test_focused_entry_is_first_by_default(tmp_tree):
     assert screen._focus.index == 0
     assert screen.focused_entry is not None
     assert screen.focused_entry.name == ".."
+
+
+def test_render_info_panel_file_does_not_raise(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file")
+    # Navigate to foo.js: entries are .., alpha/, beta/, foo.js, bar.txt, zap.js
+    screen.on_key("DOWN")  # alpha
+    screen.on_key("DOWN")  # beta
+    screen.on_key("DOWN")  # foo.js
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    screen.render(draw, img, Theme())  # must not raise with file focused
+
+
+def test_render_info_panel_dir_does_not_raise(tmp_tree):
+    screen, _ = _make_browser(tmp_tree, mode="file")
+    screen.on_key("DOWN")  # move to alpha/
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    screen.render(draw, img, Theme())  # must not raise with dir focused
