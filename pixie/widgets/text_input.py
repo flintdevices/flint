@@ -18,6 +18,7 @@ class TextInput:
     label: str
     value: str = ""
     mask: bool = False
+    context: str = ""
     _editor: StringEditor | None = field(default=None, init=False, repr=False)
 
     def is_editing(self) -> bool:
@@ -38,6 +39,7 @@ class TextInput:
                 self.label, self.value,
                 lambda v: setattr(self, "value", v),
                 has_keyboard,
+                context=self.context,
             )
             if push is not None:
                 return push

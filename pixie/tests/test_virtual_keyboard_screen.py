@@ -34,6 +34,16 @@ def test_render_does_not_raise_with_focus_on_first_key():
 
 
 from pixie.text_entry import open_text_entry
+from pixie.widgets.text_input import TextInput
+
+
+def test_text_input_context_forwarded_to_virtual_keyboard():
+    field = TextInput(label="PASSWORD", value="", context="Web Server")
+    result = field.on_key("OK", has_keyboard=False)
+    assert result is not None
+    kind, screen = result
+    assert kind == "PUSH"
+    assert screen._context == "Web Server"
 
 
 def test_open_text_entry_passes_context_to_screen():
