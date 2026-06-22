@@ -45,6 +45,13 @@ class EvilPortalTool(NavigationMixin):
     name = "Evil Portal"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+Serves a captive portal page to capture credentials.
+
+# Controls
+OK      Start / stop
+BACK    Exit
+"""
     dependencies = [
         Dependency(name="hostapd", required=True),
         Dependency(name="dnsmasq", required=True),

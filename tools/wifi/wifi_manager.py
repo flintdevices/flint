@@ -21,6 +21,14 @@ class WifiManagerTool(NavigationMixin):
     name = "Settings"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+Connect to, disconnect from, and manage Wi-Fi networks.
+
+# Controls
+▲▼      Navigate networks
+OK      Connect / disconnect
+BACK    Exit
+"""
 
     _STATUS_ICON = chr(0xF1EB)  # fa-wifi
 

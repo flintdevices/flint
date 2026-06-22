@@ -17,6 +17,13 @@ class AireplayNgTool(ShellTool):
     name = "Aireplay-ng"
     category = "WiFi"
     icon = chr(0xF0E7)  # fa-bolt
+    help_text = """\
+Packet injection tool for 802.11 attacks.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/wifi/shell_tools/aireplay_ng.yaml"
 
     def _build_argv(self) -> list[str]:

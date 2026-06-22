@@ -12,7 +12,6 @@ from flint.ui.mascot import load_mascot
 from flint.ui.primitives import HEADER_H
 from flint.ui.theme import Theme
 from pixie.widgets.canvas import Canvas
-from pixie.widgets.info_panel import InfoPanel
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -34,7 +33,19 @@ class HomeTool:
     name = "Home"
     category = "System"
     icon = None
+    help_text = """\
+The flint home screen with D-pad shortcuts.
+
+# Controls
+OK      Open menu
+▲▼◄►    Launch shortcut tool
+BACK    Exit
+"""
     hidden = True
+
+    @property
+    def help_painter(self):
+        return lambda draw, img, rect: self._paint_help(draw, img, rect, self._ctx, self._theme_cache)
 
     def __init__(self, menu_screen: "Screen | None" = None) -> None:
         self._menu_screen = menu_screen
@@ -44,7 +55,6 @@ class HomeTool:
         self._shortcut_down: str = "file_manager"
         self._shortcut_left: str = "codegotchi"
         self._shortcut_right: str = "sysmon"
-        self._help_panel: InfoPanel | None = None
         self._fallback_msg: str = random.choice(_FALLBACK_MESSAGES)
         self._ctx: "FlintContext | None" = None
         self._theme_cache: "Theme | None" = None
@@ -56,14 +66,12 @@ class HomeTool:
         self._shortcut_left = prefs.shortcut_left
         self._shortcut_right = prefs.shortcut_right
         self._mascot = None  # loaded lazily on first render
-        self._help_panel = None
         self._mascot_loaded = False
         self._ctx = ctx
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._mascot = None
         self._mascot_loaded = False
-        self._help_panel = None
 
     def _tool_name(self, ctx: "FlintContext", tool_id: str) -> str:
         try:
@@ -85,19 +93,9 @@ class HomeTool:
             pass
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
-        if self._help_panel and self._help_panel.active:
-            self._help_panel.on_key(key)
-            return None
-
         if key == "OK":
             if self._menu_screen is not None:
                 ctx.nav.push(self._menu_screen)  # type: ignore[union-attr]
-            return None
-        if key == "TAB":
-            self._help_panel = InfoPanel(
-                title="D-PAD SHORTCUTS",
-                painter=lambda c, img, rect: self._paint_help(c, img, rect, self._ctx, self._theme_cache),  # type: ignore[arg-type]
-            )
             return None
         if key == "UP":
             self._push_shortcut(ctx, self._shortcut_up)
@@ -205,9 +203,5 @@ class HomeTool:
         c.line([(bx0 - 6, by0 + 9), (bx0, by0 + 12)], fill=t.accent, width=1)
         c.text((bx0 + 6, by0 + 5), msg, fill=t.fg, font=font_xs)
 
-        # Help panel overlay
-        if self._help_panel and self._help_panel.active:
-            self._help_panel.render(c, img, t)
-
         # Key hints
-        render_key_hints(c, img, hints=[("OK", "Menu"), ("TAB", "Help"), ("BACK 1s", "Exit")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("OK", "Menu"), ("BACK 1s", "Exit")], text_color=t.muted)

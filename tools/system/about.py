@@ -65,6 +65,12 @@ class AboutTool:
     name = "About"
     category = "System"
     icon = chr(0xF05A)  # fa-circle-info
+    help_text = """\
+Displays flint firmware version, hardware info, and license.
+
+# Controls
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._tab = 0

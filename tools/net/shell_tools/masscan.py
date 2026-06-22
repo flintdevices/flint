@@ -8,4 +8,11 @@ class MasscanTool(ShellTool):
     name = "Masscan"
     category = "Network"
     icon = chr(0xF05B)  # fa-crosshairs
+    help_text = """\
+Extremely fast TCP port scanner.
+
+# Controls
+OK      Run scan
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/masscan.yaml"

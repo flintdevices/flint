@@ -66,6 +66,13 @@ class _ProgressWidget:
 class NmapTool(ShellTool):
     id = "nmap"
     icon = ""
+    help_text = """\
+Network mapper and port scanner.
+
+# Controls
+OK      Run scan
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/nmap.yaml"
 
     def _build_nmap_argv(self) -> list[str]:

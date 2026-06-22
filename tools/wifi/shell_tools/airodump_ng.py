@@ -19,6 +19,13 @@ class AirodumpNgTool(ShellTool):
     name = "Airodump-ng"
     category = "WiFi"
     icon = ""
+    help_text = """\
+802.11 packet capture and network scanner.
+
+# Controls
+OK      Run / stop
+BACK    Exit
+"""
     tool_yaml = "tools/wifi/shell_tools/airodump_ng.yaml"
 
     def _make_screens(self, stats: AirodumpStats) -> list:

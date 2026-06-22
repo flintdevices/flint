@@ -21,6 +21,15 @@ class SettingsTool:
     name = "Settings"
     category = "System"
     icon = chr(0xF013)  # fa-gear
+    help_text = """\
+Configure theme, display, and device preferences.
+
+# Controls
+▲▼      Navigate
+◄ ►     Change value
+OK      Save
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._theme = _THEME_CHOICES[0]

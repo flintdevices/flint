@@ -8,4 +8,11 @@ class DigTool(ShellTool):
     name = "Dig"
     category = "Network"
     icon = chr(0xF0AC)  # fa-globe
+    help_text = """\
+DNS lookup utility.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/dig.yaml"

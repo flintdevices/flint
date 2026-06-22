@@ -9,6 +9,15 @@ class RfSettings(HwSettingsBase):
     name = "Settings"
     category = "RF"
     icon = None
+    help_text = """\
+Configure CC1101 RF module pins and frequency.
+
+# Controls
+▲▼      Navigate
+◄ ►     Change value
+OK      Save
+BACK    Exit
+"""
     hw_category = "rf"
     pins_class = RfPins
     board_pins_attr = "rf_pins"

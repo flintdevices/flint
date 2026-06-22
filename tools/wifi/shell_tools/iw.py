@@ -10,6 +10,13 @@ class IwTool(ShellTool):
     name = "Iw"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+nl80211-based wireless interface configuration tool.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/wifi/shell_tools/iw.yaml"
 
     def _build_argv(self) -> list[str]:

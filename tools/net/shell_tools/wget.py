@@ -8,4 +8,11 @@ class WgetTool(ShellTool):
     name = "Wget"
     category = "Network"
     icon = chr(0xF0AC)  # fa-globe
+    help_text = """\
+Non-interactive HTTP/FTP downloader.
+
+# Controls
+OK      Download
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/wget.yaml"

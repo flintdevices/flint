@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import logging
+import textwrap
 from typing import Any, TYPE_CHECKING
 
-from pixie.tokens import BG_PRIMARY, ERROR, TEXT_SECONDARY, TEXT_MUTED, TEXT_SIZE
+from pixie.key_hints import set_extra_hints, clear_extra_hints
+from pixie.tokens import BG_PRIMARY, ERROR, TEXT_SECONDARY, TEXT_MUTED, TEXT_SIZE, CYAN_500, STONE_400
 from pixie.font import load_font
+from pixie.widgets.info_panel import InfoPanel, Rect
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -13,6 +16,8 @@ if TYPE_CHECKING:
     from flint.core.tool import FlintTool
 
 _log = logging.getLogger(__name__)
+
+_F1_KEYS = {"KEY1", "F1"}   # both spellings resolve to the help action
 
 
 def _render_error(
@@ -31,11 +36,37 @@ def _render_error(
     draw.text((w // 2, h // 2 + 16), msg, fill=TEXT_MUTED, font=font_sm, anchor="mm")
 
 
+def _make_text_painter(text: str) -> "Any":
+    """Return an InfoPanel painter that renders help_text with heading support."""
+    lines = text.splitlines()
+    line_h = TEXT_SIZE["sm"] + 3
+
+    def painter(draw: "RenderTarget", img: "Image.Image", rect: Rect) -> int:
+        font_sm = load_font(TEXT_SIZE["sm"])
+        x0, y0, x1, _ = rect
+        max_w = x1 - x0
+        y = y0
+        for raw in lines:
+            if raw.startswith("#"):
+                heading = raw.lstrip("#").strip()
+                draw.text((x0, y), heading, fill=CYAN_500, font=font_sm)
+                y += line_h
+            else:
+                wrapped = textwrap.wrap(raw, width=max(1, max_w // (TEXT_SIZE["sm"] - 2))) if raw.strip() else [""]
+                for wline in wrapped:
+                    draw.text((x0, y), wline, fill=STONE_400, font=font_sm)
+                    y += line_h
+        return y - y0  # total content height
+
+    return painter
+
+
 class ToolScreen:
     def __init__(self, tool: "FlintTool", ctx: "FlintContext") -> None:
         self._tool = tool
         self._ctx = ctx
         self._error: Exception | None = None
+        self._help_panel: InfoPanel | None = None
         ctx.tool_id = tool.id
         try:
             tool.init(ctx)
@@ -51,12 +82,27 @@ class ToolScreen:
         if self._error is not None:
             _render_error(draw, img, self._tool.name, self._error)
             return
+        has_help = bool(
+            getattr(self._tool, "help_text", None)
+            or getattr(self._tool, "help_painter", None)
+        )
+        help_panel_open = bool(self._help_panel and self._help_panel.active)
         try:
+            # Inject F1=Help into every render_key_hints call the tool makes,
+            # so the hint is included in layout calculations (not drawn on top).
+            if has_help and not help_panel_open:
+                set_extra_hints([("F1", "Help")])
             self._tool.render(draw, img, theme)
         except Exception as exc:
             _log.exception("tool %s render raised", self._tool.id)
             self._error = exc
             _render_error(draw, img, self._tool.name, exc)
+            return
+        finally:
+            clear_extra_hints()
+
+        if help_panel_open:
+            self._help_panel.render(draw, img, theme)  # type: ignore[union-attr]
 
     def is_text_editing(self) -> bool:
         fn = getattr(self._tool, "is_text_editing", None)
@@ -65,6 +111,22 @@ class ToolScreen:
         return False
 
     def on_key(self, key: str) -> str | None:
+        # Route all keys to the help panel while it is active
+        if self._help_panel and self._help_panel.active:
+            self._help_panel.on_key(key)
+            return None
+
+        # F1 / KEY1 is universally reserved for help
+        if key in _F1_KEYS:
+            painter = getattr(self._tool, "help_painter", None)
+            text = getattr(self._tool, "help_text", None)
+            if painter or text:
+                self._help_panel = InfoPanel(
+                    title=self._tool.name.upper(),
+                    painter=painter if painter else _make_text_painter(text or ""),
+                )
+            return None  # consume F1 always
+
         on_key = getattr(self._tool, "on_key", None)
         if callable(on_key):
             try:

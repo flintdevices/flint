@@ -23,6 +23,13 @@ class ArpScanTool(ShellTool):
     name = "ARP Scan"
     category = "Network"
     icon = ""
+    help_text = """\
+Discovers hosts on the LAN using ARP requests.
+
+# Controls
+OK      Run scan
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/arp_scan.yaml"
 
     def _make_screens(self, stats: ArpStats) -> list:

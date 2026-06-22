@@ -68,12 +68,34 @@ Assign actions to keys in strict priority order — no skipping:
 | 1 | `OK` | Primary action (start, confirm, run) |
 | 2 | `BACK` | Exit / cancel (always reserved) |
 | 3 | `TAB` | Secondary action (toggle, alternate view) |
-| 4 | `F1` / `KEY1` | Additional action |
+| 4 | `F1` / `KEY1` | **Help (reserved)** — intercepted by `ToolScreen`; do not use for other actions |
 | 5 | `F2` / `KEY2` | Additional action |
 | 6 | `F3` / `KEY3` | Additional action |
 | 7 | `F4` / `KEY4` | Additional action |
 
 `OK` must always be the entry point to the primary action. A tool may not use `TAB` for an action while `OK` is idle.
+
+## Help text (mandatory, ADR-0014)
+
+Every tool must define `help_text` as a class attribute immediately after `icon`:
+
+```python
+    help_text = """\
+# Tool Name
+One-line description of what the tool does.
+
+# Controls
+OK      Primary action
+TAB     Secondary action (if any)
+BACK    Exit
+"""
+```
+
+- Lines starting with `#` are rendered as headings (accent color).
+- All other lines are body text (muted color). Scroll is automatic.
+- F1 is **reserved for help**. Never use F1 / KEY1 for any other action.
+- For rich help (custom layout), define `help_painter` instead or alongside `help_text`.
+- Display labels in `help_text` must use human-readable tokens (`F1`–`F4`, `TAB`) — never `KEY1`–`KEY5`.
 
 ## UI rules (enforced at PR review)
 

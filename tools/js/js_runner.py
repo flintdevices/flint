@@ -47,6 +47,14 @@ class JsRunnerTool:
     name = "JS Runner"
     category = "JS Interpreter"
     icon = chr(0xF121)  # fa-code
+    help_text = """\
+Runs JavaScript payloads via a Ducky-style HID attack.
+
+# Controls
+OK      Run selected script
+▲▼      Navigate scripts
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._ctx: FlintContext | None = None

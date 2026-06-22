@@ -28,6 +28,14 @@ class PacketMonitor:
     name = "PACKET MONITOR"
     category = "WiFi"
     icon = chr(0xF201)  # fa-chart-line
+    help_text = """\
+Live capture and display of 802.11 packets in monitor mode.
+
+# Controls
+OK      Start / stop
+▲▼      Scroll
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._running = False

@@ -8,7 +8,6 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
-from pixie.keys import KEY1
 from pixie.widgets import ScrollableTable
 
 _HEADER_H  = HEADER_H
@@ -30,6 +29,14 @@ class LoraRadioTool:
     name     = "LoRa Radio"
     category = "LoRa"
     icon     = None
+    help_text = """\
+Point-to-point LoRa transceiver using the SX1262 module.
+
+# Controls
+OK      Transmit a test packet
+TAB     Start receiving
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._receiving: bool = False
@@ -131,7 +138,7 @@ class LoraRadioTool:
             ], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
-        if key in (KEY1, "TAB") and not self._receiving:
+        if key == "TAB" and not self._receiving:
             self._error = None
             self._tx_sent = False
             self._stop.clear()

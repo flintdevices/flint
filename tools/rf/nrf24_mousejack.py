@@ -7,7 +7,6 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.theme import Theme
-from pixie.keys import KEY1
 from pixie.text_entry import open_text_entry
 from pixie.widgets import ScrollableTable, StringEditor
 
@@ -28,6 +27,16 @@ class Nrf24MousejackTool:
     name     = "MouseJack"
     category = "RF"
     icon     = ""  # fa-wifi
+
+    help_text = """\
+Exploits the MouseJack vulnerability in wireless mice (nRF24L01+).
+
+# Controls
+▲▼      Select target device
+OK      Inject keystrokes
+TAB     Re-scan for devices
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._state     = _STATE_IDLE
@@ -173,7 +182,7 @@ class Nrf24MousejackTool:
                 self._editor = StringEditor(initial="")
                 self._state = _STATE_INJECT
 
-            elif key in ("TAB", KEY1):
+            elif key == "TAB":
                 self._targets = []
                 self._table = None
                 self._error = None

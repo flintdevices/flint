@@ -26,6 +26,14 @@ class SigMon:
     name = "Signal Monitor"
     category = "WiFi"
     icon = chr(0xF012)  # fa-signal
+    help_text = """\
+Wi-Fi signal monitor — tracks RSSI over time.
+
+# Controls
+OK      Start / stop
+▲▼      Scroll
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._samples: deque[float] = deque(maxlen=_MAX_SAMPLES)

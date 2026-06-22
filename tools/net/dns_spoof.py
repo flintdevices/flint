@@ -73,6 +73,13 @@ class DNSSpoofTool(NavigationMixin):
     name = "DNS Spoof"
     category = "Network"
     icon = chr(0xF630)  # fa-masks-theater
+    help_text = """\
+Responds to DNS queries with a spoofed IP address.
+
+# Controls
+OK      Start / stop
+BACK    Exit
+"""
 
     dependencies = [
         Dependency(name="ettercap", required=True),

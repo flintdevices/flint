@@ -8,4 +8,11 @@ class WhoisTool(ShellTool):
     name = "Whois"
     category = "Network"
     icon = chr(0xF0AC)  # fa-globe
+    help_text = """\
+Query domain and IP registration information.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/whois.yaml"

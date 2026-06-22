@@ -8,4 +8,11 @@ class NetcatTool(ShellTool):
     name = "Netcat"
     category = "Network"
     icon = chr(0xF120)  # fa-terminal
+    help_text = """\
+TCP/UDP networking utility — connect or listen.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/nc.yaml"

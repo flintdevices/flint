@@ -60,6 +60,14 @@ class SnakeTool:
     name = "Snake"
     category = "Games"
     icon = chr(0xF11B)  # fa-gamepad
+    help_text = """\
+Classic Snake game.
+
+# Controls
+UP / DOWN / LEFT / RIGHT   Steer
+OK                         Pause / resume
+BACK                       Exit
+"""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

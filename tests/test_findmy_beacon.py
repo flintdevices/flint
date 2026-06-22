@@ -92,14 +92,6 @@ def test_on_key_tab_toggles_beacon(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_key1_toggles_beacon(tool, ctx):
-    tool.init(ctx)
-    time.sleep(0.15)
-    tool.on_key(ctx, "KEY1")
-    assert FINDMY_RUNTIME.active
-    tool.deinit(ctx)
-
-
 def test_deinit_does_not_stop_beacon(tool, ctx):
     tool.init(ctx)
     time.sleep(0.15)

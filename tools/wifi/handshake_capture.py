@@ -39,6 +39,14 @@ class HandshakeCapture(NavigationMixin):
     name = "Handshake Capture"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+Captures WPA/WPA2 4-way handshakes via deauth + sniff.
+
+# Controls
+▲▼      Select target AP
+OK      Start / stop capture
+BACK    Exit
+"""
     dependencies = [
         Dependency(name="airodump-ng", required=True),
         Dependency(name="aireplay-ng", required=False),

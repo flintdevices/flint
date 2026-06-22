@@ -139,6 +139,14 @@ class BleSpamTool:
     name = "BLE Spam"
     category = "Bluetooth"
     icon = None
+    help_text = """\
+Floods nearby devices with Bluetooth Low Energy advertisement packets.
+
+# Controls
+OK      Start / stop spam
+TAB     Switch target type
+BACK    Exit
+"""
     dependencies = [Dependency(name="bluez", required=True)]
 
     def __init__(self) -> None:

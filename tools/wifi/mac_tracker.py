@@ -22,6 +22,14 @@ class MACTracker:
     name = "MAC TRACKER"
     category = "WiFi"
     icon = chr(0xF05B)  # fa-crosshairs
+    help_text = """\
+Tracks device presence by monitoring 802.11 probe frames.
+
+# Controls
+OK      Start / stop
+▲▼      Scroll list
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

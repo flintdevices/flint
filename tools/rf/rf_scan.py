@@ -9,7 +9,6 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
-from pixie.keys import KEY1
 from pixie.widgets import StatsGrid, StatCard
 
 _HEADER_H = HEADER_H
@@ -26,6 +25,14 @@ class RfScanTool:
     name     = "RF Scan"
     category = "RF"
     icon     = ""  # fa-broadcast-tower
+    help_text = """# RF Scan
+Scans the 433/315 MHz bands for RF signals using the CC1101 module.
+
+# Controls
+OK      Scan / Replay captured signal
+TAB     Re-scan
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._scanning: bool = False
@@ -105,7 +112,7 @@ class RfScanTool:
         ], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
-        if key in (KEY1, "TAB") and not self._scanning:
+        if key == "TAB" and not self._scanning:
             self._signal = None
             self._error  = None
             self._stop.clear()

@@ -8,4 +8,11 @@ class WavemonTool(ShellTool):
     name = "Wavemon"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+Wi-Fi signal strength and quality monitor.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/wifi/shell_tools/wavemon.yaml"

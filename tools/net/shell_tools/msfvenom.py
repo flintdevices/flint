@@ -10,6 +10,13 @@ class MsfvenomTool(ShellTool):
 
     id = "msfvenom"
     icon = chr(0xF1E2)  # fa-bomb
+    help_text = """\
+Metasploit payload generator.
+
+# Controls
+OK      Generate
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/msfvenom.yaml"
 
     def _build_argv(self) -> list[str]:

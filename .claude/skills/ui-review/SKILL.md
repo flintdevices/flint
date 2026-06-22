@@ -119,6 +119,9 @@ Key priority order is **mandatory**: `OK → BACK → TAB → F1 → F2 → F3 �
 | K5 | No key priority skipping: `TAB` is not bound while `OK` is idle; `F2` is not bound while `TAB` is idle | |
 | K6 | `on_key` handlers accept both `KEYx` and `Fx` tokens for the same action (e.g. `key in ("KEY2", "F2")`) | |
 | K7 | Footer hint bar uses human-readable tokens (`TAB`, `F1`, `F2` …) — never `KEY1`…`KEY5` | |
+| K8 | **F1 / KEY1 is reserved for help** — tool does not bind any other action to F1/KEY1 (ADR-0014) | |
+| K9 | Tool defines `help_text` class attribute — mandatory on all tools (ADR-0014) | |
+| K10 | `help_text` display labels use human-readable tokens (`F1`–`F4`, `TAB`) — never `KEY1`–`KEY5` (caught by key-hint-guard CI) | |
 
 ### 3F — Code hygiene
 

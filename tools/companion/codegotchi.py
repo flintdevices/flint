@@ -40,6 +40,13 @@ class CodeGotchiTool:
     name = "CodeGotchi"
     category = "Tools"
     icon = chr(0xF1AE)
+    help_text = """\
+Virtual hacking companion — keep it alive and level it up.
+
+# Controls
+OK / F1     Feed / interact
+BACK        Exit
+"""
 
     def __init__(self) -> None:
         self._screen: int = 0

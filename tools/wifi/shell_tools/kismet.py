@@ -8,4 +8,11 @@ class KismetTool(ShellTool):
     name = "Kismet"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+Wireless network detector, sniffer, and IDS.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/wifi/shell_tools/kismet.yaml"

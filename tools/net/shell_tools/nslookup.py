@@ -8,4 +8,11 @@ class NslookupTool(ShellTool):
     name = "Nslookup"
     category = "Network"
     icon = chr(0xF0AC)  # fa-globe
+    help_text = """\
+DNS name server lookup.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/nslookup.yaml"

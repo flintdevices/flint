@@ -53,6 +53,14 @@ class WpaCrack:
     name = "WPA Crack"
     category = "WiFi"
     icon = chr(0xF084)  # fa-key
+    help_text = """\
+Offline WPA/WPA2 dictionary attack against a captured handshake.
+
+# Controls
+▲▼      Select handshake / wordlist
+OK      Start crack
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._phase = "files"  # files | analyzing | network_select | wordlist | cracking | results

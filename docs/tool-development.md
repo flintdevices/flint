@@ -75,6 +75,27 @@ def render(self, draw, img):
 
 `HINT_H = 13` is the height of the footer bar. Subtract it from your content area to avoid overlap.
 
+## Help text (mandatory)
+
+Every tool must define a `help_text` class attribute immediately after `icon`. It is shown when the user presses F1:
+
+```python
+    help_text = """\
+# My Tool
+One-line description of what the tool does.
+
+# Controls
+OK      Primary action
+TAB     Secondary action (if any)
+BACK    Exit
+"""
+```
+
+- Lines starting with `#` are rendered as headings (accent color).
+- All other lines are body text. Content scrolls automatically with UP/DOWN.
+- **F1 is reserved for help** — never use F1 / KEY1 for any other action (ADR-0014).
+- For a rich custom layout, define `help_painter(draw, img, rect) -> int | None` instead.
+
 ## Focus management
 
 For screens with multiple interactive elements, use `FocusRing`:

@@ -10,6 +10,13 @@ class PMKIDCaptureTool(ShellTool):
     name = "PMKID Capture"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+Captures PMKID hashes from WPA2 APs without requiring a client.
+
+# Controls
+OK      Start / stop
+BACK    Exit
+"""
     tool_yaml = "tools/wifi/shell_tools/pmkid_capture.yaml"
 
     def display_parser(self, line: str) -> str | None:

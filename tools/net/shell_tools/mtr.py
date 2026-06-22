@@ -20,6 +20,13 @@ class MtrTool(ShellTool):
     name = "MTR"
     category = "Network"
     icon = ""
+    help_text = """\
+Network diagnostic combining ping and traceroute.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/mtr.yaml"
 
     def _make_screens(self, stats: MtrStats) -> list:

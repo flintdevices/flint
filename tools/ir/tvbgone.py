@@ -17,7 +17,6 @@ from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from pixie.keys import KEY1
 from pixie.widgets import SelectField
 from tools.ir._parser import parse_ir_file
 
@@ -94,6 +93,15 @@ class TvBGoneTool:
     name = "TV-B-Gone"
     category = "IR"
     icon = ""
+    help_text = """\
+Sends IR power-off codes for hundreds of TV models.
+
+# Controls
+OK / TAB   Start / stop blasting codes
+▲▼         Switch focus (Region / Brand)
+◄ ►        Change selection
+BACK       Exit
+"""
 
     def __init__(self) -> None:
         self._region_sel = SelectField("Region", list(_REGIONS), _REGIONS[0])
@@ -171,20 +179,20 @@ class TvBGoneTool:
                     self._region_sel.on_key(key)
                 elif self._focus.is_focused(_FOCUS_BRAND) and _brand_list:
                     self._brand_sel.on_key(key)
-            elif key in ("OK", KEY1, "TAB"):
+            elif key in ("OK", "TAB"):
                 self._start()
             elif key == "BACK":
                 return "BACK"
 
         elif self._state in ("running", "paused"):
-            if key in ("OK", KEY1, "TAB"):
+            if key in ("OK", "TAB"):
                 self._state = "paused" if self._state == "running" else "running"
             elif key == "BACK":
                 self._cancelled = True
                 self._state = "idle"
 
         elif self._state in ("done", "error"):
-            if key in ("OK", KEY1, "TAB"):
+            if key in ("OK", "TAB"):
                 self._state = "idle"
                 self._index = 0
                 self._error = None

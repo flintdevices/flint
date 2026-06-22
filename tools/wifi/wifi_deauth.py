@@ -21,6 +21,14 @@ class WifiDeauth(NavigationMixin):
     name = "DEAUTH"
     category = "WiFi"
     icon = chr(0xF0E7)  # fa-bolt
+    help_text = """\
+Sends 802.11 deauthentication frames to disconnect clients.
+
+# Controls
+▲▼      Select target
+OK      Start / stop attack
+BACK    Exit
+"""
     dependencies = [Dependency(name="aireplay-ng", required=True)]
 
     def __init__(self) -> None:

@@ -1,4 +1,6 @@
 from __future__ import annotations
+
+import threading
 from typing import TYPE_CHECKING
 
 from PIL import ImageDraw
@@ -26,6 +28,18 @@ _BTN_GAP = 3
 _BTN_PAD_X = 3
 _DIVIDER_PAD = 2
 
+_local = threading.local()
+
+
+def set_extra_hints(hints: list[tuple[str, str]]) -> None:
+    """Append extra hints to every render_key_hints call on this thread."""
+    _local.extra = hints
+
+
+def clear_extra_hints() -> None:
+    """Clear any pending extra hints for this thread."""
+    _local.extra = []
+
 
 def render_key_hints(
     draw: "RenderTarget",
@@ -35,6 +49,13 @@ def render_key_hints(
     sep_color: tuple[int, int, int] = STONE_700,
     text_color: tuple[int, int, int] = TEXT_MUTED,
 ) -> None:
+    extra: list[tuple[str, str]] = getattr(_local, "extra", [])
+    if extra:
+        existing_keys = {h[0] for h in hints}
+        to_add = [h for h in extra if h[0] not in existing_keys]
+        if to_add:
+            hints = list(hints) + to_add
+
     if not hints:
         return
 

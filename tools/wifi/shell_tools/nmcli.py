@@ -10,6 +10,13 @@ class NmcliTool(ShellTool):
     name = "Nmcli"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+NetworkManager command-line interface.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/wifi/shell_tools/nmcli.yaml"
 
     def _build_argv(self) -> list[str]:
