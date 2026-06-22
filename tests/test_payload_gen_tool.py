@@ -1,0 +1,344 @@
+import os
+import struct
+import socket
+import time
+import tempfile
+from pathlib import Path
+
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import pytest
+from PIL import Image
+from flint.display.config import ScaledDraw
+from flint.core.context import FlintContext
+from flint.core.registry import Registry
+from flint.hal.factory import get_hal
+from tools.system.payload_gen import PayloadGenTool
+from tools.system._shellcode import (
+    PAYLOADS,
+    generate_shellcode,
+    format_raw,
+    format_c,
+    format_python,
+    format_hex,
+    format_elf,
+)
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+@pytest.fixture
+def tool():
+    return PayloadGenTool()
+
+
+# --- registry / contract ---
+
+def test_tool_registered():
+    reg = Registry()
+    reg.discover("tools")
+    t = reg.get("payload_gen")
+    assert t is not None
+    assert t.name
+    assert t.category
+
+
+def test_init_returns_under_16ms(tool, ctx):
+    start = time.perf_counter()
+    tool.init(ctx)
+    elapsed = time.perf_counter() - start
+    tool.deinit(ctx)
+    assert elapsed < 0.016, f"init took {elapsed*1000:.1f}ms, must be < 16ms"
+
+
+def test_deinit_idempotent(tool, ctx):
+    tool.init(ctx)
+    tool.deinit(ctx)
+    tool.deinit(ctx)
+
+
+def test_render_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+# --- YAML / param presence ---
+
+def test_has_expected_params(tool, ctx):
+    tool.init(ctx)
+    keys = [p.key for p in tool._param_screen._params]
+    for k in ("payload", "lhost", "lport", "format", "outfile"):
+        assert k in keys, f"missing param: {k}"
+
+
+def test_payload_is_enum_with_choices(tool, ctx):
+    tool.init(ctx)
+    params = {p.key: p for p in tool._param_screen._params}
+    assert params["payload"].type == "enum"
+    assert len(params["payload"].choices) >= 2
+
+
+def test_outfile_is_required(tool, ctx):
+    tool.init(ctx)
+    params = {p.key: p for p in tool._param_screen._params}
+    assert params["outfile"].required is True
+
+
+def test_format_choices_include_expected(tool, ctx):
+    tool.init(ctx)
+    params = {p.key: p for p in tool._param_screen._params}
+    choices = params["format"].choices
+    for f in ("raw", "c", "python", "elf", "hex"):
+        assert f in choices, f"missing format: {f}"
+
+
+def test_lport_default_is_4444(tool, ctx):
+    tool.init(ctx)
+    params = {p.key: p for p in tool._param_screen._params}
+    assert params["lport"].default == 4444
+
+
+# --- shellcode templates ---
+
+def test_payloads_dict_has_required_keys():
+    expected = {
+        "linux/x64/shell_reverse_tcp",
+        "linux/x86/shell_reverse_tcp",
+        "linux/x64/shell_bind_tcp",
+        "linux/x86/shell_bind_tcp",
+    }
+    assert expected.issubset(set(PAYLOADS.keys()))
+
+
+def test_each_payload_has_template_and_offsets():
+    for name, meta in PAYLOADS.items():
+        assert "template" in meta, f"{name}: missing 'template'"
+        assert "port_offset" in meta, f"{name}: missing 'port_offset'"
+        assert isinstance(meta["template"], (bytes, bytearray)), f"{name}: template not bytes"
+        assert len(meta["template"]) > 0, f"{name}: empty template"
+
+
+def test_reverse_tcp_has_ip_offset():
+    for name, meta in PAYLOADS.items():
+        if "reverse" in name:
+            assert "ip_offset" in meta, f"{name}: missing 'ip_offset'"
+
+
+# --- LHOST/LPORT patching ---
+
+def test_x64_reverse_port_patched_at_correct_offset():
+    meta = PAYLOADS["linux/x64/shell_reverse_tcp"]
+    sc = generate_shellcode("linux/x64/shell_reverse_tcp", lhost="127.0.0.1", lport=1234)
+    port_offset = meta["port_offset"]
+    port_bytes = struct.pack(">H", 1234)
+    assert sc[port_offset:port_offset + 2] == port_bytes, (
+        f"port not at offset {port_offset}: got {sc[port_offset:port_offset+2].hex()}"
+    )
+
+
+def test_x64_reverse_ip_patched_at_correct_offset():
+    meta = PAYLOADS["linux/x64/shell_reverse_tcp"]
+    sc = generate_shellcode("linux/x64/shell_reverse_tcp", lhost="10.0.0.1", lport=4444)
+    ip_offset = meta["ip_offset"]
+    ip_bytes = socket.inet_aton("10.0.0.1")
+    assert sc[ip_offset:ip_offset + 4] == ip_bytes, (
+        f"IP not at offset {ip_offset}: got {sc[ip_offset:ip_offset+4].hex()}"
+    )
+
+
+def test_x86_reverse_port_patched_at_correct_offset():
+    meta = PAYLOADS["linux/x86/shell_reverse_tcp"]
+    sc = generate_shellcode("linux/x86/shell_reverse_tcp", lhost="127.0.0.1", lport=9999)
+    port_offset = meta["port_offset"]
+    port_bytes = struct.pack(">H", 9999)
+    assert sc[port_offset:port_offset + 2] == port_bytes
+
+
+def test_x86_reverse_ip_patched_at_correct_offset():
+    meta = PAYLOADS["linux/x86/shell_reverse_tcp"]
+    sc = generate_shellcode("linux/x86/shell_reverse_tcp", lhost="192.168.1.100", lport=4444)
+    ip_offset = meta["ip_offset"]
+    ip_bytes = socket.inet_aton("192.168.1.100")
+    assert sc[ip_offset:ip_offset + 4] == ip_bytes
+
+
+def test_x64_bind_port_patched():
+    meta = PAYLOADS["linux/x64/shell_bind_tcp"]
+    sc = generate_shellcode("linux/x64/shell_bind_tcp", lhost="0.0.0.0", lport=5555)
+    port_offset = meta["port_offset"]
+    port_bytes = struct.pack(">H", 5555)
+    assert sc[port_offset:port_offset + 2] == port_bytes
+
+
+def test_x86_bind_port_patched():
+    meta = PAYLOADS["linux/x86/shell_bind_tcp"]
+    sc = generate_shellcode("linux/x86/shell_bind_tcp", lhost="0.0.0.0", lport=7777)
+    port_offset = meta["port_offset"]
+    port_bytes = struct.pack(">H", 7777)
+    assert sc[port_offset:port_offset + 2] == port_bytes
+
+
+def test_generate_shellcode_roundtrip_port():
+    for name in PAYLOADS:
+        sc = generate_shellcode(name, lhost="127.0.0.1", lport=1337)
+        port_offset = PAYLOADS[name]["port_offset"]
+        port_bytes = struct.pack(">H", 1337)
+        assert sc[port_offset:port_offset + 2] == port_bytes, f"{name}: port not patched"
+
+
+def test_generate_preserves_template_length():
+    for name in PAYLOADS:
+        original_len = len(PAYLOADS[name]["template"])
+        sc = generate_shellcode(name, lhost="127.0.0.1", lport=4444)
+        assert len(sc) == original_len, f"{name}: length changed after patching"
+
+
+# --- output formats ---
+
+def _shellcode():
+    return generate_shellcode("linux/x64/shell_reverse_tcp", lhost="127.0.0.1", lport=4444)
+
+
+def test_format_raw_returns_bytes():
+    sc = _shellcode()
+    out = format_raw(sc)
+    assert isinstance(out, bytes)
+    assert out == bytes(sc)
+
+
+def test_format_c_contains_array_syntax():
+    sc = _shellcode()
+    out = format_c(sc)
+    assert "unsigned char" in out
+    assert "\\x" in out
+
+
+def test_format_python_contains_b_prefix():
+    sc = _shellcode()
+    out = format_python(sc)
+    assert out.startswith('b"') or out.startswith("b'")
+    assert "\\x" in out
+
+
+def test_format_hex_is_valid_hex():
+    sc = _shellcode()
+    out = format_hex(sc)
+    assert isinstance(out, str)
+    bytes.fromhex(out)  # raises if invalid
+
+
+def test_format_hex_length():
+    sc = _shellcode()
+    out = format_hex(sc)
+    assert len(out) == len(sc) * 2
+
+
+def test_format_elf_x64_has_magic():
+    sc = _shellcode()
+    elf = format_elf(sc, arch="x64")
+    assert isinstance(elf, bytes)
+    assert elf[:4] == b"\x7fELF"
+
+
+def test_format_elf_x64_is_64bit():
+    sc = _shellcode()
+    elf = format_elf(sc, arch="x64")
+    assert elf[4] == 2  # EI_CLASS = ELFCLASS64
+
+
+def test_format_elf_x86_has_magic():
+    sc = generate_shellcode("linux/x86/shell_reverse_tcp", lhost="127.0.0.1", lport=4444)
+    elf = format_elf(sc, arch="x86")
+    assert elf[:4] == b"\x7fELF"
+    assert elf[4] == 1  # EI_CLASS = ELFCLASS32
+
+
+def test_format_elf_contains_shellcode():
+    sc = _shellcode()
+    elf = format_elf(sc, arch="x64")
+    assert bytes(sc) in elf
+
+
+# --- tool write-to-file integration ---
+
+def test_tool_writes_raw_file(tool, ctx):
+    tool.init(ctx)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        outpath = f.name
+
+    try:
+        tool._param_screen.values["payload"] = "linux/x64/shell_reverse_tcp"
+        tool._param_screen.values["lhost"] = "127.0.0.1"
+        tool._param_screen.values["lport"] = 4444
+        tool._param_screen.values["format"] = "raw"
+        tool._param_screen.values["outfile"] = outpath
+
+        tool._generate()
+
+        data = Path(outpath).read_bytes()
+        assert len(data) > 0
+        assert data == bytes(generate_shellcode(
+            "linux/x64/shell_reverse_tcp", lhost="127.0.0.1", lport=4444
+        ))
+    finally:
+        Path(outpath).unlink(missing_ok=True)
+        tool.deinit(ctx)
+
+
+def test_tool_writes_elf_file(tool, ctx):
+    tool.init(ctx)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".elf") as f:
+        outpath = f.name
+
+    try:
+        tool._param_screen.values["payload"] = "linux/x64/shell_reverse_tcp"
+        tool._param_screen.values["lhost"] = "127.0.0.1"
+        tool._param_screen.values["lport"] = 4444
+        tool._param_screen.values["format"] = "elf"
+        tool._param_screen.values["outfile"] = outpath
+
+        tool._generate()
+
+        data = Path(outpath).read_bytes()
+        assert data[:4] == b"\x7fELF"
+    finally:
+        Path(outpath).unlink(missing_ok=True)
+        tool.deinit(ctx)
+
+
+def test_tool_bad_outfile_sets_error(tool, ctx):
+    tool.init(ctx)
+    tool._param_screen.values["payload"] = "linux/x64/shell_reverse_tcp"
+    tool._param_screen.values["lhost"] = "127.0.0.1"
+    tool._param_screen.values["lport"] = 4444
+    tool._param_screen.values["format"] = "raw"
+    tool._param_screen.values["outfile"] = "/nonexistent_dir_xyz/payload.bin"
+
+    tool._generate()
+    assert tool._error is not None
+    tool.deinit(ctx)
+
+
+# --- on_key / state machine ---
+
+def test_back_on_params_exits(tool, ctx):
+    tool.init(ctx)
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK"
+    tool.deinit(ctx)
+
+
+def test_render_result_state_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._state = "RESULT"
+    tool._result_msg = "Done: /tmp/payload.bin (76 bytes)"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)

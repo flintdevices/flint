@@ -1,0 +1,219 @@
+"""
+Dependency-free on-device payload generator.
+
+Produces basic reverse/bind shell shellcode without requiring Metasploit.
+This is the lightweight companion to the msfvenom shell tool: it covers the
+most common offensive primitive (TCP reverse/bind shell) in pure Python, with
+a footprint of KB instead of ~1.5 GB.
+
+WARNING: Basic shellcode only — no encoders, no Meterpreter, no staged
+payloads. For full Metasploit capability use the msfvenom tool instead.
+
+Listener: pair with the existing nc tool — 'nc -lvnp <LPORT>' — for a
+fully on-device, dependency-free workflow.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from flint.core.tool import flint_tool
+from flint.display.theme import SUCCESS, ERROR
+from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, HEADER_H
+from flint.ui.theme import Theme
+from pixie.font import load_font
+from pixie.render_target import RenderTarget
+from pixie.screens.param_screen import ParamScreen, ParamDef
+from pixie.widgets.canvas import Canvas
+from tools.system._shellcode import (
+    PAYLOADS,
+    generate_shellcode,
+    format_raw,
+    format_c,
+    format_python,
+    format_hex,
+    format_elf,
+)
+
+if TYPE_CHECKING:
+    from flint.core.context import FlintContext
+
+_PAYLOAD_NAMES = list(PAYLOADS.keys())
+_FORMATS = ["raw", "c", "python", "elf", "hex"]
+
+_PARAMS = [
+    ParamDef(
+        key="payload",
+        label="Payload",
+        type="enum",
+        default=_PAYLOAD_NAMES[0],
+        choices=_PAYLOAD_NAMES,
+        description="Shellcode template (basic TCP shell, no encoder)",
+    ),
+    ParamDef(
+        key="lhost",
+        label="LHOST",
+        type="string",
+        default="192.168.1.10",
+        description="Callback IP (reverse) or bind address (bind; leave blank for 0.0.0.0)",
+    ),
+    ParamDef(
+        key="lport",
+        label="LPORT",
+        type="int",
+        default=4444,
+        min=1,
+        max=65535,
+    ),
+    ParamDef(
+        key="format",
+        label="Format",
+        type="enum",
+        default="elf",
+        choices=_FORMATS,
+    ),
+    ParamDef(
+        key="outfile",
+        label="Output",
+        type="string",
+        default="/tmp/payload.bin",
+        required=True,
+        description="Path to write generated payload",
+    ),
+]
+
+
+@flint_tool
+class PayloadGenTool:
+    """Pure-Python payload generator for basic TCP reverse/bind shells."""
+
+    id = "payload_gen"
+    name = "Payload Gen"
+    category = "Tools"
+    icon = chr(0xF192)  # fa-dot-circle-o
+
+    def __init__(self) -> None:
+        self._param_screen: ParamScreen | None = None
+        self._state: str = "PARAMS"
+        self._result_msg: str = ""
+        self._error: str | None = None
+
+    def init(self, ctx: "FlintContext") -> None:
+        has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
+        self._param_screen = ParamScreen(
+            "Payload Gen",
+            list(_PARAMS),
+            has_keyboard=has_keyboard,
+        )
+        self._state = "PARAMS"
+        self._result_msg = ""
+        self._error = None
+
+    def deinit(self, ctx: "FlintContext") -> None:
+        self._param_screen = None
+        self._state = "PARAMS"
+        self._error = None
+
+    def is_text_editing(self, ctx: "FlintContext") -> bool:
+        if self._state == "PARAMS" and self._param_screen is not None:
+            return self._param_screen.is_text_editing()
+        return False
+
+    def on_key(self, ctx: "FlintContext", key: str) -> str | tuple | None:
+        if self._state == "PARAMS":
+            if self._param_screen is None:
+                return None
+            result = self._param_screen.on_key(key)
+            if isinstance(result, tuple):
+                return result
+            if result == "RUN":
+                self._generate()
+                self._state = "RESULT"
+            elif result == "BACK":
+                return "BACK"
+        elif self._state == "RESULT":
+            if key == "BACK":
+                self._state = "PARAMS"
+                self._error = None
+        return None
+
+    def render(self, draw: "RenderTarget", img, theme: "Theme | None" = None) -> None:  # type: ignore[override]
+        if self._state == "PARAMS" and self._param_screen is not None:
+            self._param_screen.render(draw, img, theme)
+            return
+
+        t = theme if theme is not None else Theme()
+        color = ERROR if self._error else SUCCESS
+        label = "ERROR" if self._error else "DONE"
+        msg = self._error or self._result_msg
+
+        def _paint(c: RenderTarget, canvas_img, rect: tuple[int, int, int, int]) -> None:  # type: ignore[type-arg]
+            x0, y0, w, h = rect
+            font = load_font(t.font_size_sm)
+            font_xs = load_font(t.font_size_xs)
+
+            c.rectangle([(x0, y0), (x0 + w, y0 + h)], fill=t.bg)
+            draw_tool_header(c, canvas_img, "Payload Gen", title_color=t.fg, bg_color=t.status_bg)  # type: ignore[arg-type]
+
+            y = y0 + HEADER_H + 10
+            c.text((x0 + 8, y), label, fill=color, font=font)
+            y += t.font_size_sm + 6
+
+            max_chars = max(1, (w - 16) // max(1, t.font_size_sm // 2))
+            line = ""
+            for word in msg.split():
+                if len(line) + len(word) + 1 > max_chars:
+                    if line:
+                        c.text((x0 + 8, y), line, fill=t.fg, font=font)
+                        y += t.font_size_sm + 2
+                    line = word
+                else:
+                    line = (line + " " + word).strip()
+            if line:
+                c.text((x0 + 8, y), line, fill=t.fg, font=font)
+
+            note = "Basic shellcode only — not a msfvenom replacement."
+            note_y = y0 + h - HINT_H - t.font_size_xs - 4
+            c.text((x0 + 8, note_y), note, fill=t.muted, font=font_xs)
+
+        canvas = Canvas(painter=_paint)
+        canvas.render(draw, img, (0, 0, img.width, img.height))  # type: ignore[arg-type]
+        render_key_hints(draw, img, [("BACK", "Back")], text_color=t.muted)  # type: ignore[arg-type]
+
+    def _generate(self) -> None:
+        """Generate shellcode and write to outfile. Sets _error on failure."""
+        assert self._param_screen is not None
+        v = self._param_screen.values
+
+        payload = str(v.get("payload", "")).strip()
+        lhost = str(v.get("lhost", "127.0.0.1")).strip() or "127.0.0.1"
+        lport = int(v.get("lport", 4444))
+        fmt = str(v.get("format", "elf")).strip()
+        outfile = str(v.get("outfile", "")).strip()
+
+        try:
+            sc = generate_shellcode(payload, lhost=lhost, lport=lport)
+            meta = PAYLOADS[payload]
+            arch = meta.get("arch", "x64")
+
+            if fmt == "raw":
+                data: bytes = format_raw(sc)
+            elif fmt == "c":
+                data = format_c(sc).encode()
+            elif fmt == "python":
+                data = format_python(sc).encode()
+            elif fmt == "hex":
+                data = format_hex(sc).encode()
+            elif fmt == "elf":
+                data = format_elf(sc, arch=arch)
+            else:
+                data = format_raw(sc)
+
+            Path(outfile).write_bytes(data)
+            self._result_msg = f"{outfile} ({len(data)} bytes, {fmt})"
+            self._error = None
+        except Exception as exc:
+            self._error = str(exc)
+            self._result_msg = ""
