@@ -569,6 +569,47 @@ def test_http_server_url_property():
         Path(path).unlink(missing_ok=True)
 
 
+# --- SERVE_CONFIRM ---
+
+def test_back_on_serve_confirm_returns_params(tool, ctx):
+    tool.init(ctx)
+    tool._state = "SERVE_CONFIRM"
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK"
+    tool.deinit(ctx)
+
+
+def test_ok_on_serve_confirm_starts_server_and_transitions(tool, ctx):
+    tool.init(ctx)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        f.write(b"payload")
+        path = f.name
+    try:
+        tool._serve_file = path
+        tool._serve_port = 19220
+        tool._state = "SERVE_CONFIRM"
+        # Put the param screen focus on the button so OK triggers RUN
+        tool._serve_param_screen.values["port"] = 19220
+        tool._serve_param_screen.values["file"] = path
+        tool._serve_param_screen._index = len(tool._serve_param_screen._rows)
+        tool.on_key(ctx, "OK")
+        time.sleep(0.1)
+        assert tool._state == "SERVE"
+        assert tool._http_server is not None
+    finally:
+        tool.deinit(ctx)
+        Path(path).unlink(missing_ok=True)
+
+
+def test_render_serve_confirm_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._state = "SERVE_CONFIRM"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
 # --- _TcpListener ---
 
 def test_tcp_listener_listen_mode_accepts_connection():

@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from flint.core.tool import flint_tool
-from flint.display.theme import SUCCESS, ERROR
+from flint.display.theme import SUCCESS, ERROR, WARNING
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
@@ -288,12 +288,21 @@ class PayloadGenTool:
         self._serve_file: str = ""
         self._listen_port: int = 4444
         self._listen_mode: str = "listen"
+        self._serve_param_screen: ParamScreen | None = None
 
     def init(self, ctx: "FlintContext") -> None:
         has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
         self._param_screen = ParamScreen(
             "Payload Gen",
             list(_PARAMS),
+            has_keyboard=has_keyboard,
+        )
+        self._serve_param_screen = ParamScreen(
+            "Serve File",
+            [
+                ParamDef(key="port", label="Port", type="int", default=9191, min=1, max=65535),
+                ParamDef(key="file", label="File", type="string", default="/tmp/payload.bin", required=True),
+            ],
             has_keyboard=has_keyboard,
         )
         self._state = "PARAMS"
@@ -318,6 +327,8 @@ class PayloadGenTool:
     def is_text_editing(self, ctx: "FlintContext") -> bool:
         if self._state == "PARAMS" and self._param_screen is not None:
             return self._param_screen.is_text_editing()
+        if self._state == "SERVE_CONFIRM" and self._serve_param_screen is not None:
+            return self._serve_param_screen.is_text_editing()
         return False
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | tuple | None:
@@ -338,6 +349,29 @@ class PayloadGenTool:
                 return "BACK"
             if key == "OK" and not self._error:
                 self._state = "SERVE_CONFIRM"
+                if self._serve_param_screen is not None:
+                    self._serve_param_screen.values["port"] = self._serve_port
+                    self._serve_param_screen.values["file"] = self._serve_file
+        elif self._state == "SERVE_CONFIRM":
+            if self._serve_param_screen is None:
+                return None
+            result = self._serve_param_screen.on_key(key)
+            if isinstance(result, tuple):
+                return result
+            if result == "RUN":
+                port = int(self._serve_param_screen.values.get("port", 9191))
+                file_path = str(self._serve_param_screen.values.get("file", "")).strip()
+                self._serve_port = port
+                self._serve_file = file_path
+                try:
+                    self._http_server = _HttpFileServer()
+                    self._http_server.start(file_path, port=port)
+                    self._state = "SERVE"
+                except Exception as exc:
+                    self._error = str(exc)
+                    self._state = "SERVE_CONFIRM"
+            elif result == "BACK":
+                return "BACK"
         return None
 
     def render(self, draw: "RenderTarget", img, theme: "Theme | None" = None) -> None:  # type: ignore[override]
@@ -345,10 +379,11 @@ class PayloadGenTool:
             self._param_screen.render(draw, img, theme)
             return
 
+        if self._state == "SERVE_CONFIRM" and self._serve_param_screen is not None:
+            self._serve_param_screen.render(draw, img, theme)
+            return
+
         t = theme if theme is not None else Theme()
-        color = ERROR if self._error else SUCCESS
-        label = "ERROR" if self._error else "DONE"
-        msg = self._error or self._result_msg
 
         def _paint(c: RenderTarget, canvas_img, rect: tuple[int, int, int, int]) -> None:  # type: ignore[type-arg]
             x0, y0, w, h = rect
@@ -359,29 +394,79 @@ class PayloadGenTool:
             draw_tool_header(c, canvas_img, "Payload Gen", title_color=t.fg, bg_color=t.status_bg)  # type: ignore[arg-type]
 
             y = y0 + HEADER_H + 10
-            c.text((x0 + 8, y), label, fill=color, font=font)
-            y += t.font_size_sm + 6
 
-            max_chars = max(1, (w - 16) // max(1, t.font_size_sm // 2))
-            line = ""
-            for word in msg.split():
-                if len(line) + len(word) + 1 > max_chars:
-                    if line:
-                        c.text((x0 + 8, y), line, fill=t.fg, font=font)
-                        y += t.font_size_sm + 2
-                    line = word
-                else:
-                    line = (line + " " + word).strip()
-            if line:
-                c.text((x0 + 8, y), line, fill=t.fg, font=font)
+            if self._state == "RESULT":
+                color = ERROR if self._error else SUCCESS
+                label = "ERROR" if self._error else "DONE"
+                msg = self._error or self._result_msg
+                c.text((x0 + 8, y), label, fill=color, font=font)
+                y += t.font_size_sm + 6
+                max_chars = max(1, (w - 16) // max(1, t.font_size_sm // 2))
+                line = ""
+                for word in msg.split():
+                    if len(line) + len(word) + 1 > max_chars:
+                        if line:
+                            c.text((x0 + 8, y), line, fill=t.fg, font=font)
+                            y += t.font_size_sm + 2
+                        line = word
+                    else:
+                        line = (line + " " + word).strip()
+                if line:
+                    c.text((x0 + 8, y), line, fill=t.fg, font=font)
+                note = "Basic shellcode only — not a msfvenom replacement."
+                note_y = y0 + h - HINT_H - t.font_size_xs - 4
+                c.text((x0 + 8, note_y), note, fill=t.muted, font=font_xs)
 
-            note = "Basic shellcode only — not a msfvenom replacement."
-            note_y = y0 + h - HINT_H - t.font_size_xs - 4
-            c.text((x0 + 8, note_y), note, fill=t.muted, font=font_xs)
+            elif self._state == "SERVE":
+                c.text((x0 + 8, y), "SERVING", fill=SUCCESS, font=font)
+                y += t.font_size_sm + 6
+                url = self._http_server.url if self._http_server else f":{self._serve_port}"
+                max_chars_xs = max(1, (w - 16) // max(1, t.font_size_xs // 2))
+                for i in range(0, len(url), max_chars_xs):
+                    c.text((x0 + 8, y), url[i:i + max_chars_xs], fill=t.fg, font=font_xs)
+                    y += t.font_size_xs + 2
+
+            elif self._state == "LISTEN_CONFIRM":
+                c.text((x0 + 8, y), "LISTENER", fill=t.fg, font=font)
+                y += t.font_size_sm + 8
+                port_label = f"Port: {self._listen_port}"
+                mode_label = f"Mode: {'LISTEN' if self._listen_mode == 'listen' else 'CONNECT'}"
+                c.text((x0 + 8, y), port_label, fill=t.fg, font=font_xs)
+                y += t.font_size_xs + 4
+                c.text((x0 + 8, y), mode_label, fill=t.muted, font=font_xs)
+
+            elif self._state == "LISTEN":
+                has_peer = self._listener is not None and self._listener.peer is not None
+                status = f"Connected: {self._listener.peer}" if has_peer else "Waiting..."  # type: ignore[union-attr]
+                status_color = SUCCESS if has_peer else WARNING
+                c.text((x0 + 8, y), status, fill=status_color, font=font)
+                y += t.font_size_sm + 6
+                lines = self._listener.lines if self._listener else []
+                line_h = t.font_size_xs + 2
+                max_chars_xs = max(1, (w - 16) // max(1, t.font_size_xs // 2))
+                max_lines = max(1, (h - (y - y0) - HINT_H - 4) // line_h)
+                for ln in lines[-max_lines:]:
+                    c.text((x0 + 8, y), ln[:max_chars_xs], fill=t.fg, font=font_xs)
+                    y += line_h
 
         canvas = Canvas(painter=_paint)
         canvas.render(draw, img, (0, 0, img.width, img.height))  # type: ignore[arg-type]
-        render_key_hints(draw, img, [("BACK", "Back")], text_color=t.muted)  # type: ignore[arg-type]
+
+        hints: list[tuple[str, str]]
+        if self._state == "RESULT":
+            if self._error:
+                hints = [("BACK", "Back")]
+            else:
+                hints = [("OK", "Next"), ("BACK", "Back")]
+        elif self._state == "SERVE":
+            hints = [("OK", "Next"), ("BACK", "Stop")]
+        elif self._state == "LISTEN_CONFIRM":
+            hints = [("OK", "Listen"), ("BACK", "Back")]
+        elif self._state == "LISTEN":
+            hints = [("BACK", "Stop")]
+        else:
+            hints = [("BACK", "Back")]
+        render_key_hints(draw, img, hints, text_color=t.muted)  # type: ignore[arg-type]
 
     def _generate(self) -> None:
         """Generate shellcode and write to outfile. Sets _error on failure."""
