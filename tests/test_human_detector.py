@@ -1,6 +1,7 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import math
 import time
 
 import pytest
@@ -11,6 +12,8 @@ from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
 from tools.wifi.human_detector import _THRESHOLD_STEP
+
+_TAU = math.tau
 
 
 def _variance(values: list[float]) -> float:
@@ -360,3 +363,45 @@ def test_on_key_key3_lowers_threshold(tool, ctx):
         "KEY3 must alias F3 and lower the threshold"
     )
     tool.deinit(ctx)
+
+
+# ── Task 1: Blip/Ripple helpers ───────────────────────────────────────────────
+
+
+def test_blip_angle_stable_for_bssid():
+    """Same BSSID always produces the same angle."""
+    from tools.wifi.human_detector import _blip_angle
+    a1 = _blip_angle("AA:BB:CC:DD:EE:01")
+    a2 = _blip_angle("AA:BB:CC:DD:EE:01")
+    assert a1 == a2
+    assert 0.0 <= a1 < _TAU
+
+
+def test_blip_angle_differs_per_bssid():
+    """Different BSSIDs produce different angles (for our fixture set)."""
+    from tools.wifi.human_detector import _blip_angle
+    assert _blip_angle("AA:BB:CC:DD:EE:01") != _blip_angle("AA:BB:CC:DD:EE:02")
+
+
+def test_blip_radius_strong_rssi():
+    """Strong RSSI (-45 dBm) maps to radius <= 0.36 * R."""
+    from tools.wifi.human_detector import _blip_radius
+    R = 58
+    r = _blip_radius(-45.0, R)
+    assert r <= 0.36 * R, f"Expected radius <= {0.36*R:.1f}, got {r:.1f}"
+
+
+def test_blip_radius_weak_rssi():
+    """Weak RSSI (-90 dBm) maps to radius >= 0.85 * R."""
+    from tools.wifi.human_detector import _blip_radius
+    R = 58
+    r = _blip_radius(-90.0, R)
+    assert r >= 0.85 * R, f"Expected radius >= {0.85*R:.1f}, got {r:.1f}"
+
+
+def test_blip_radius_clamps():
+    """Extreme RSSI values stay within [0.30R, 0.90R]."""
+    from tools.wifi.human_detector import _blip_radius
+    R = 58
+    assert _blip_radius(-10.0, R) == pytest.approx(0.30 * R)
+    assert _blip_radius(-120.0, R) == pytest.approx(0.90 * R)

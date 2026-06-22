@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import math
 import threading
 import time
 from collections import deque
+from dataclasses import dataclass
 from typing import Any
 
 from flint.core.tool import flint_tool
@@ -20,6 +22,45 @@ _RSSI_WINDOW = 60
 _DEFAULT_THRESHOLD = 0.30
 _THRESHOLD_STEP = 0.05
 _CALIBRATE_SECS = 3.0
+
+_TAU = math.tau
+_RADAR_R = 58
+_RADAR_CX = 160
+_RADAR_CY = 83
+_BLIP_MAX = 12
+_BLIP_TTL = 15.0
+_RIPPLE_DURATION = 0.6
+_RIPPLE_MAX_R = 12
+_SWEEP_PERIOD = 6.0
+_SWEEP_TRAIL = 22
+
+
+@dataclass
+class Blip:
+    bssid: str
+    angle: float
+    radius: float
+    rssi: float
+    born: float
+    last_seen: float
+
+
+@dataclass
+class Ripple:
+    cx: int
+    cy: int
+    born: float
+
+
+def _blip_angle(bssid: str) -> float:
+    """Stable angle in [0, TAU) for a given BSSID."""
+    return (int(bssid.replace(":", ""), 16) % 1000) / 1000 * _TAU
+
+
+def _blip_radius(rssi: float, R: float) -> float:
+    """Map RSSI (dBm) to radius in px. Strong (-45) → close, weak (-90) → far."""
+    t = max(0.0, min(1.0, (rssi + 45.0) / -45.0))
+    return R * (0.30 + t * 0.60)
 
 
 def _population_variance(values: list[float]) -> float:
