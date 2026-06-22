@@ -93,7 +93,7 @@ class InfoPanel:
 
         # Clip overflow: repaint areas outside the body rect with panel background.
         # Top overflow (content drew above the header divider):
-        draw.rectangle([x0, y0, x1, y0 + 21], fill=BG_ELEVATED)
+        draw.rectangle([x0, y0, x1, body_rect[1]], fill=BG_ELEVATED)
         # Bottom overflow (content drew below the panel bottom):
         draw.rectangle([x0, y1, x1, h], fill=VOID)
         # Left overflow (content drew outside left edge of panel):

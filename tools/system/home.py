@@ -205,4 +205,4 @@ BACK    Exit
         c.text((bx0 + 6, by0 + 5), msg, fill=t.fg, font=font_xs)
 
         # Key hints
-        render_key_hints(c, img, hints=[("OK", "Menu"), ("F1", "Help"), ("BACK 1s", "Exit")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("OK", "Menu"), ("BACK 1s", "Exit")], text_color=t.muted)
