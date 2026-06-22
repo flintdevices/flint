@@ -407,6 +407,97 @@ def test_blank_lhost_on_reverse_tcp_sets_error(tool, ctx):
     tool.deinit(ctx)
 
 
+# --- generate populates serve/listen fields ---
+
+def test_generate_populates_serve_file(tool, ctx):
+    tool.init(ctx)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        outpath = f.name
+    try:
+        tool._param_screen.values["payload"] = "linux/x64/shell_reverse_tcp"
+        tool._param_screen.values["lhost"] = "127.0.0.1"
+        tool._param_screen.values["lport"] = 4444
+        tool._param_screen.values["format"] = "raw"
+        tool._param_screen.values["outfile"] = outpath
+        tool._generate()
+        assert tool._serve_file == outpath
+    finally:
+        Path(outpath).unlink(missing_ok=True)
+        tool.deinit(ctx)
+
+
+def test_generate_populates_listen_port(tool, ctx):
+    tool.init(ctx)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        outpath = f.name
+    try:
+        tool._param_screen.values["payload"] = "linux/x64/shell_reverse_tcp"
+        tool._param_screen.values["lhost"] = "127.0.0.1"
+        tool._param_screen.values["lport"] = 1234
+        tool._param_screen.values["format"] = "raw"
+        tool._param_screen.values["outfile"] = outpath
+        tool._generate()
+        assert tool._listen_port == 1234
+    finally:
+        Path(outpath).unlink(missing_ok=True)
+        tool.deinit(ctx)
+
+
+def test_generate_reverse_sets_listen_mode(tool, ctx):
+    tool.init(ctx)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        outpath = f.name
+    try:
+        tool._param_screen.values["payload"] = "linux/x64/shell_reverse_tcp"
+        tool._param_screen.values["lhost"] = "127.0.0.1"
+        tool._param_screen.values["lport"] = 4444
+        tool._param_screen.values["format"] = "raw"
+        tool._param_screen.values["outfile"] = outpath
+        tool._generate()
+        assert tool._listen_mode == "listen"
+    finally:
+        Path(outpath).unlink(missing_ok=True)
+        tool.deinit(ctx)
+
+
+def test_generate_bind_sets_connect_mode(tool, ctx):
+    tool.init(ctx)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        outpath = f.name
+    try:
+        tool._param_screen.values["payload"] = "linux/x64/shell_bind_tcp"
+        tool._param_screen.values["lhost"] = "0.0.0.0"
+        tool._param_screen.values["lport"] = 4444
+        tool._param_screen.values["format"] = "raw"
+        tool._param_screen.values["outfile"] = outpath
+        tool._generate()
+        assert tool._listen_mode == "connect"
+    finally:
+        Path(outpath).unlink(missing_ok=True)
+        tool.deinit(ctx)
+
+
+# --- RESULT → SERVE_CONFIRM transition ---
+
+def test_ok_on_done_result_transitions_to_serve_confirm(tool, ctx):
+    tool.init(ctx)
+    tool._state = "RESULT"
+    tool._result_msg = "/tmp/x (76 bytes, raw)"
+    tool._error = None
+    tool.on_key(ctx, "OK")
+    assert tool._state == "SERVE_CONFIRM"
+    tool.deinit(ctx)
+
+
+def test_ok_on_error_result_does_not_transition(tool, ctx):
+    tool.init(ctx)
+    tool._state = "RESULT"
+    tool._error = "some error"
+    tool.on_key(ctx, "OK")
+    assert tool._state == "RESULT"
+    tool.deinit(ctx)
+
+
 # --- _HttpFileServer ---
 
 def test_http_server_serves_file():

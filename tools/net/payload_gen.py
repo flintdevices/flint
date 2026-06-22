@@ -336,6 +336,8 @@ class PayloadGenTool:
         elif self._state == "RESULT":
             if key == "BACK":
                 return "BACK"
+            if key == "OK" and not self._error:
+                self._state = "SERVE_CONFIRM"
         return None
 
     def render(self, draw: "RenderTarget", img, theme: "Theme | None" = None) -> None:  # type: ignore[override]
@@ -422,6 +424,9 @@ class PayloadGenTool:
 
             Path(outfile).write_bytes(data)
             with self._lock:
+                self._serve_file = outfile
+                self._listen_port = lport
+                self._listen_mode = "listen" if "reverse" in payload else "connect"
                 self._result_msg = f"{outfile} ({len(data)} bytes, {fmt})"
                 self._error = None
         except Exception as exc:
