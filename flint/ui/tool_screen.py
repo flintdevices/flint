@@ -4,8 +4,9 @@ import logging
 import textwrap
 from typing import Any, TYPE_CHECKING
 
-from pixie.tokens import BG_PRIMARY, ERROR, TEXT_SECONDARY, TEXT_MUTED, TEXT_SIZE, CYAN_500, STONE_400
+from pixie.tokens import BG_PRIMARY, BG_ELEVATED, ERROR, TEXT_SECONDARY, TEXT_MUTED, TEXT_SIZE, CYAN_500, STONE_400, STONE_700, TEXT_PRIMARY
 from pixie.font import load_font
+from pixie.key_hints import HINT_H
 from pixie.widgets.info_panel import InfoPanel, Rect
 
 if TYPE_CHECKING:
@@ -13,11 +14,44 @@ if TYPE_CHECKING:
     from pixie.render_target import RenderTarget
     from flint.core.context import FlintContext
     from flint.core.tool import FlintTool
-    from flint.ui.theme import Theme
 
 _log = logging.getLogger(__name__)
 
 _F1_KEYS = {"KEY1", "F1"}   # both spellings resolve to the help action
+
+_F1_BADGE_PAD_X = 3
+_F1_BADGE_PAD_Y = 1
+
+
+def _render_f1_badge(draw: Any, img: "Image.Image") -> None:
+    """Draw a small F1=Help badge at the far right of the hint bar."""
+    w, h = img.width, img.height
+    font = load_font(TEXT_SIZE["xs"])
+    key_label = "F1"
+    action_label = "Help"
+    # Measure text widths via a PIL draw object
+    from PIL import ImageDraw as _PilDraw
+    _m = _PilDraw.Draw(img)
+    try:
+        kw = int(_m.textlength(key_label, font=font))
+        lw = int(_m.textlength(action_label, font=font))
+    except Exception:
+        kw = len(key_label) * 5
+        lw = len(action_label) * 5
+    divider_pad = 2
+    btn_w = _F1_BADGE_PAD_X + kw + divider_pad + 1 + divider_pad + lw + _F1_BADGE_PAD_X
+    btn_h = HINT_H - 1
+    y0 = h - HINT_H + 1
+    y1 = y0 + btn_h - 1
+    x1 = w - 3
+    x0 = x1 - btn_w
+    draw.rectangle([(x0, y0), (x1, y1)], fill=BG_ELEVATED)
+    draw.rectangle([(x0, y0), (x1, y1)], outline=STONE_700, width=1)
+    text_y = y0 + (btn_h - TEXT_SIZE["xs"]) // 2
+    draw.text((x0 + _F1_BADGE_PAD_X, text_y), key_label, fill=TEXT_MUTED, font=font)
+    divider_x = x0 + _F1_BADGE_PAD_X + kw + divider_pad
+    draw.line([(divider_x, y0 + 1), (divider_x, y1 - 1)], fill=STONE_700, width=1)
+    draw.text((divider_x + divider_pad, text_y), action_label, fill=TEXT_PRIMARY, font=font)
 
 
 def _render_error(
@@ -89,6 +123,15 @@ class ToolScreen:
             self._error = exc
             _render_error(draw, img, self._tool.name, exc)
             return
+
+        # Inject F1=Help badge in the bottom-right of the hint bar when tool
+        # has help content and the panel is not already open.
+        has_help = bool(
+            getattr(self._tool, "help_text", None)
+            or getattr(self._tool, "help_painter", None)
+        )
+        if has_help and not (self._help_panel and self._help_panel.active):
+            _render_f1_badge(draw, img)
 
         if self._help_panel and self._help_panel.active:
             self._help_panel.render(draw, img, theme)

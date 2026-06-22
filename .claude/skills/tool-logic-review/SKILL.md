@@ -96,6 +96,12 @@ Common gaps to check:
 - Keys handled in `on_key` that are NOT in the hints (invisible actions)?
 - Hints updated when mode/state changes the set of valid keys?
 
+### 11. F1 / help_text (ADR-0014)
+
+- Does the tool define `help_text`? If not, flag it — mandatory for all tools.
+- Does the tool use F1 / KEY1 for any action other than help? If so, flag it — F1 is reserved by `ToolScreen` (ADR-0014). Remove the KEY1/F1 binding from `on_key`.
+- Does `help_text` contain `KEY1`–`KEY5` as display labels? If so, flag it — use `F1`–`F4` or `TAB` instead (the key-hint guard will catch this in CI).
+
 ---
 
 ## Output Format

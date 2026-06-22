@@ -371,9 +371,11 @@ Run the ui-review checklist mentally before `make lint && make test`:
 - [ ] No decoration (no gradients, no heavy shadows, radius ≤ 2px)
 - [ ] Labels are short, uppercase or title-case
 - [ ] No direct `draw.text()` / `draw.rectangle()` / `draw.line()` / `draw.ellipse()` in tool code — use existing widgets or `Canvas`
-- [ ] Key priority order followed (ADR-0012): `OK → BACK → TAB → F1 → F2 → F3 → F4` — no skipping, no lower-priority key bound while higher is idle
+- [ ] Key priority order followed (ADR-0012): `OK → BACK → TAB → F1(reserved) → F2 → F3 → F4` — no skipping, no lower-priority key bound while higher is idle
+- [ ] **F1 / KEY1 is reserved for help (ADR-0014)** — tool must NOT use F1 for any other action; `ToolScreen` intercepts it
+- [ ] Tool defines `help_text` (or `help_painter` for rich content) — mandatory (ADR-0014)
 - [ ] Primary action reachable via OK (keyboard-optional); BACK exits in all states
-- [ ] `on_key` accepts both `KEYx` and `Fx` tokens for the same slot (e.g. `key in ("KEY2", "F2")`)
+- [ ] `on_key` accepts both `KEYx` and `Fx` tokens for the same slot starting at F2 (e.g. `key in ("KEY2", "F2")`)
 - [ ] Footer uses `render_key_hints()` — not a hand-drawn bar
 - [ ] `render_key_hints()` called with `text_color=_t.muted`
 - [ ] Footer `HINT_H` space is subtracted from content bottom
