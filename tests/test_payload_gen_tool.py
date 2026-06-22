@@ -360,7 +360,6 @@ def test_back_on_result_exits_tool(tool, ctx):
 
 def test_generate_does_not_block_on_key(tool, ctx):
     """_generate must run in a worker thread; on_key('OK') must return before file is written."""
-    import threading
     import tempfile
 
     tool.init(ctx)
@@ -622,7 +621,7 @@ def test_tcp_listener_listen_mode_accepts_connection():
             conn.sendall(b"hello\n")
             time.sleep(0.1)
         lines = listener.lines
-        assert any("hello" in l for l in lines)
+        assert any("hello" in ln for ln in lines)
     finally:
         listener.stop()
 
@@ -633,7 +632,7 @@ def test_tcp_listener_peer_is_set_after_connect():
     listener.start(host="127.0.0.1", port=19201, mode="listen")
     time.sleep(0.05)
     try:
-        with socket.create_connection(("127.0.0.1", 19201), timeout=2) as conn:
+        with socket.create_connection(("127.0.0.1", 19201), timeout=2):
             time.sleep(0.1)
         deadline = time.perf_counter() + 2
         while listener.peer is None and time.perf_counter() < deadline:
@@ -649,6 +648,34 @@ def test_tcp_listener_stop_is_idempotent():
     listener.start(host="127.0.0.1", port=19202, mode="listen")
     listener.stop()
     listener.stop()  # must not raise
+
+
+# --- LISTEN_CONFIRM port editing ---
+
+def test_listen_confirm_uses_updated_port(tool, ctx):
+    tool.init(ctx)
+    tool._state = "LISTEN_CONFIRM"
+    tool._listen_port = 4444
+    tool._listen_mode = "listen"
+    # Simulate user changing port to 5555
+    tool._listen_port_input.value = "5555"
+    tool.on_key(ctx, "OK")
+    time.sleep(0.05)
+    assert tool._listener is not None
+    # listener was started — check the port it bound
+    import socket as _socket
+    test_sock = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+    test_sock.setsockopt(_socket.SOL_SOCKET, _socket.SO_REUSEADDR, 1)
+    try:
+        test_sock.bind(("0.0.0.0", 5555))
+        test_sock.listen(1)
+        bound_ok = True
+    except OSError:
+        bound_ok = False
+    finally:
+        test_sock.close()
+    tool.deinit(ctx)
+    assert not bound_ok, "Listener should have bound 5555"
 
 
 # --- SERVE ---
@@ -831,6 +858,6 @@ def test_tcp_listener_connect_mode_receives_data():
     time.sleep(0.2)
     try:
         lines = listener.lines
-        assert any("bind-shell-banner" in l for l in lines)
+        assert any("bind-shell-banner" in ln for ln in lines)
     finally:
         listener.stop()

@@ -25,6 +25,8 @@ from typing import TYPE_CHECKING
 
 from flint.core.tool import flint_tool
 from flint.display.theme import SUCCESS, ERROR, WARNING
+from flint.ui.focus import FocusRing
+from pixie.widgets.text_input import TextInput
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
@@ -289,6 +291,8 @@ class PayloadGenTool:
         self._listen_port: int = 4444
         self._listen_mode: str = "listen"
         self._serve_param_screen: ParamScreen | None = None
+        self._listen_port_input: TextInput | None = None
+        self._listen_focus = FocusRing(1)
 
     def init(self, ctx: "FlintContext") -> None:
         has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
@@ -305,6 +309,8 @@ class PayloadGenTool:
             ],
             has_keyboard=has_keyboard,
         )
+        self._listen_port_input = TextInput(label="Port", value=str(self._listen_port), context="Listener")
+        self._listen_focus = FocusRing(1)
         self._state = "PARAMS"
         self._result_msg = ""
         self._error = None
@@ -329,6 +335,8 @@ class PayloadGenTool:
             return self._param_screen.is_text_editing()
         if self._state == "SERVE_CONFIRM" and self._serve_param_screen is not None:
             return self._serve_param_screen.is_text_editing()
+        if self._state == "LISTEN_CONFIRM" and self._listen_port_input is not None:
+            return self._listen_port_input.is_editing()
         return False
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | tuple | None:
@@ -352,6 +360,8 @@ class PayloadGenTool:
                 if self._serve_param_screen is not None:
                     self._serve_param_screen.values["port"] = self._serve_port
                     self._serve_param_screen.values["file"] = self._serve_file
+                if self._listen_port_input is not None:
+                    self._listen_port_input.value = str(self._listen_port)
         elif self._state == "SERVE_CONFIRM":
             if self._serve_param_screen is None:
                 return None
@@ -383,17 +393,28 @@ class PayloadGenTool:
         elif self._state == "LISTEN_CONFIRM":
             if key == "BACK":
                 return "BACK"
-            if key == "OK":
+            has_kb = getattr(ctx.capabilities, "has_keyboard", True)
+            if self._listen_port_input is not None and self._listen_port_input.is_editing():
+                r = self._listen_port_input.on_key(key, has_keyboard=has_kb)
+                if isinstance(r, tuple):
+                    return r
+            elif key == "OK":
                 try:
+                    port = int(self._listen_port_input.value) if self._listen_port_input else self._listen_port
+                    self._listen_port = port
                     self._listener = _TcpListener()
                     self._listener.start(
                         host="0.0.0.0" if self._listen_mode == "listen" else "",
-                        port=self._listen_port,
+                        port=port,
                         mode=self._listen_mode,
                     )
                     self._state = "LISTEN"
                 except Exception as exc:
                     self._error = str(exc)
+            elif self._listen_port_input is not None:
+                r = self._listen_port_input.on_key(key, has_keyboard=has_kb)
+                if isinstance(r, tuple):
+                    return r
         elif self._state == "LISTEN":
             if key == "BACK":
                 if self._listener is not None:
@@ -460,10 +481,15 @@ class PayloadGenTool:
             elif self._state == "LISTEN_CONFIRM":
                 c.text((x0 + 8, y), "LISTENER", fill=t.fg, font=font)
                 y += t.font_size_sm + 8
-                port_label = f"Port: {self._listen_port}"
+                if self._listen_port_input is not None:
+                    self._listen_port_input.render(
+                        c, canvas_img,
+                        rect=(x0 + 8, y, w - 16, 14),
+                        focused=True,
+                        has_keyboard=True,
+                    )
+                    y += 20
                 mode_label = f"Mode: {'LISTEN' if self._listen_mode == 'listen' else 'CONNECT'}"
-                c.text((x0 + 8, y), port_label, fill=t.fg, font=font_xs)
-                y += t.font_size_xs + 4
                 c.text((x0 + 8, y), mode_label, fill=t.muted, font=font_xs)
 
             elif self._state == "LISTEN":
