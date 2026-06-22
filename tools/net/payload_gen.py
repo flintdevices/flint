@@ -104,6 +104,123 @@ class _HttpFileServer:
             self._thread = None
 
 
+class _TcpListener:
+    """Catches a reverse shell (listen) or connects to a bind shell (connect).
+    Received lines go into a capped deque; read via .lines snapshot."""
+
+    _MAX_LINES = 200
+
+    def __init__(self) -> None:
+        self._thread: threading.Thread | None = None
+        self._sock: socket.socket | None = None
+        self._stop_event = threading.Event()
+        self._buf: collections.deque[str] = collections.deque(maxlen=self._MAX_LINES)
+        self._lock = threading.Lock()
+        self._peer: str | None = None
+
+    @property
+    def lines(self) -> list[str]:
+        with self._lock:
+            return list(self._buf)
+
+    @property
+    def peer(self) -> str | None:
+        with self._lock:
+            return self._peer
+
+    def start(self, host: str, port: int, mode: str) -> None:
+        self._stop_event.clear()
+        self._thread = threading.Thread(
+            target=self._run, args=(host, port, mode), daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            except OSError:
+                pass
+            self._sock = None
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+            self._thread = None
+
+    def _run(self, host: str, port: int, mode: str) -> None:
+        try:
+            if mode == "listen":
+                self._run_listen(host, port)
+            else:
+                self._run_connect(host, port)
+        except OSError as exc:
+            with self._lock:
+                self._buf.append(f"[error] {exc}")
+
+    def _run_listen(self, host: str, port: int) -> None:
+        server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server_sock.settimeout(1.0)
+        server_sock.bind((host, port))
+        server_sock.listen(1)
+        self._sock = server_sock
+        conn = None
+        try:
+            while not self._stop_event.is_set():
+                try:
+                    conn, addr = server_sock.accept()
+                    break
+                except socket.timeout:
+                    continue
+            if conn is None:
+                return
+            with self._lock:
+                self._peer = f"{addr[0]}:{addr[1]}"
+            self._read_socket(conn)
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+            try:
+                server_sock.close()
+            except OSError:
+                pass
+
+    def _run_connect(self, host: str, port: int) -> None:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(5.0)
+        sock.connect((host, port))
+        sock.settimeout(None)
+        self._sock = sock
+        with self._lock:
+            self._peer = f"{host}:{port}"
+        self._read_socket(sock)
+
+    def _read_socket(self, conn: socket.socket) -> None:
+        conn.settimeout(0.5)
+        buf = b""
+        while not self._stop_event.is_set():
+            try:
+                chunk = conn.recv(4096)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            if not chunk:
+                break
+            buf += chunk
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                decoded = line.decode("utf-8", errors="replace").rstrip("\r")
+                with self._lock:
+                    self._buf.append(decoded)
+        if buf:
+            with self._lock:
+                self._buf.append(buf.decode("utf-8", errors="replace"))
+
+
 _PAYLOAD_NAMES = list(PAYLOADS.keys())
 _FORMATS = ["raw", "c", "python", "elf", "hex"]
 

@@ -476,3 +476,78 @@ def test_http_server_url_property():
             srv.stop()
     finally:
         Path(path).unlink(missing_ok=True)
+
+
+# --- _TcpListener ---
+
+def test_tcp_listener_listen_mode_accepts_connection():
+    from tools.net.payload_gen import _TcpListener
+    listener = _TcpListener()
+    listener.start(host="127.0.0.1", port=19200, mode="listen")
+    time.sleep(0.05)
+    try:
+        with socket.create_connection(("127.0.0.1", 19200), timeout=2) as conn:
+            conn.sendall(b"hello\n")
+            time.sleep(0.1)
+        lines = listener.lines
+        assert any("hello" in l for l in lines)
+    finally:
+        listener.stop()
+
+
+def test_tcp_listener_peer_is_set_after_connect():
+    from tools.net.payload_gen import _TcpListener
+    listener = _TcpListener()
+    listener.start(host="127.0.0.1", port=19201, mode="listen")
+    time.sleep(0.05)
+    try:
+        with socket.create_connection(("127.0.0.1", 19201), timeout=2) as conn:
+            time.sleep(0.1)
+        deadline = time.perf_counter() + 2
+        while listener.peer is None and time.perf_counter() < deadline:
+            time.sleep(0.05)
+        assert listener.peer is not None
+    finally:
+        listener.stop()
+
+
+def test_tcp_listener_stop_is_idempotent():
+    from tools.net.payload_gen import _TcpListener
+    listener = _TcpListener()
+    listener.start(host="127.0.0.1", port=19202, mode="listen")
+    listener.stop()
+    listener.stop()  # must not raise
+
+
+def test_tcp_listener_connect_mode_receives_data():
+    from tools.net.payload_gen import _TcpListener
+    # Start a local echo-like server first
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", 19203))
+    srv.listen(1)
+    srv.settimeout(3)
+
+    def _server():
+        try:
+            conn, _ = srv.accept()
+            conn.sendall(b"bind-shell-banner\n")
+            conn.close()
+        except Exception:
+            pass
+        finally:
+            srv.close()
+
+    t = _threading.Thread(target=_server, daemon=True)
+    t.start()
+    time.sleep(0.05)
+
+    listener = _TcpListener()
+    listener.start(host="127.0.0.1", port=19203, mode="connect")
+    t.join(timeout=3)
+    time.sleep(0.2)
+    try:
+        lines = listener.lines
+        assert any("bind-shell-banner" in l for l in lines)
+    finally:
+        listener.stop()
