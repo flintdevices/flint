@@ -476,3 +476,24 @@ def test_render_radar_does_not_raise(tool, ctx):
     draw = ScaledDraw(img)
     tool.render(draw, img)
     tool.deinit(ctx)
+
+
+# ── Task 5: Radar painter content ────────────────────────────────────────────
+
+
+def test_render_radar_has_content(tool, ctx):
+    """Radar mode must draw visible content in the radar area (not blank)."""
+    tool.init(ctx)
+    tool._mode = "radar"
+    tool._on_beacon({"bssid": "AA:BB:CC:DD:EE:01", "rssi": -60})
+    time.sleep(0.15)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+    cx, cy, R = 160, 83, 58
+    ring_pixels = [
+        img.getpixel((int(cx + R * 0.5 * math.cos(a)), int(cy + R * 0.5 * math.sin(a))))
+        for a in [i * _TAU / 8 for i in range(8)]
+    ]
+    assert any(sum(p) > 40 for p in ring_pixels), "Radar grid must be visible"

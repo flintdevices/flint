@@ -356,5 +356,119 @@ BACK: Exit
         render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
 
     def _render_radar(self, c: Any, img: Any, snap: dict, _t: Any) -> None:
-        # Placeholder — implemented in Task 5
+        h = img.height
+        content_h = h - HINT_H - _PAD_Y - _HEADER_H
+        content_y = _HEADER_H
+
+        def _paint(draw: Any, bimg: Any, rect: tuple) -> None:
+            rx, ry, rw, rh = rect
+            cx = rw // 2
+            cy = rh // 2 - 8
+            R = _RADAR_R
+            now = time.monotonic()
+            sweep = (now % _SWEEP_PERIOD) / _SWEEP_PERIOD * _TAU
+
+            self._draw_grid(draw, cx, cy, R, _t)
+            self._spawn_ripples(cx, cy, R, sweep, now)
+            self._draw_ripples(draw, now, _t)
+            self._draw_blips(draw, cx, cy, R, now, _t)
+            self._draw_sweep(draw, cx, cy, R, sweep, snap["motion_now"], _t)
+            self._draw_radar_status(draw, bimg, snap, _t)
+
+        Canvas(painter=_paint).render(c, img, (0, content_y, img.width, content_h))
         render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
+
+    def _draw_grid(self, draw: Any, cx: int, cy: int, R: int, _t: Any) -> None:
+        for frac in (0.33, 0.66, 1.00):
+            r = int(R * frac)
+            draw.ellipse([(cx - r, cy - r), (cx + r, cy + r)], outline=_t.muted)
+        font = _default_font(_t.font_size_xs)
+        for label, dx, dy in [("N", 0, -1), ("S", 0, 1), ("E", 1, 0), ("W", -1, 0)]:
+            lx = cx + int(dx * (R + 4)) - 2
+            ly = cy + int(dy * (R + 4)) - 4
+            draw.text((lx, ly), label, font=font, fill=_t.muted)
+
+    def _spawn_ripples(self, cx: int, cy: int, R: int, sweep: float, now: float) -> None:
+        for blip in list(self._blips.values()):
+            diff = (sweep - blip.angle) % _TAU
+            if diff < 0.15 or diff > _TAU - 0.15:
+                bx = cx + int(math.cos(blip.angle) * blip.radius)
+                by = cy + int(math.sin(blip.angle) * blip.radius)
+                if not any(abs(r.cx - bx) < 4 and abs(r.cy - by) < 4
+                           and now - r.born < 0.3 for r in self._ripples):
+                    self._ripples.append(Ripple(cx=bx, cy=by, born=now))
+        self._ripples = [r for r in self._ripples if now - r.born < _RIPPLE_DURATION]
+
+    def _draw_ripples(self, draw: Any, now: float, _t: Any) -> None:
+        from pixie.tokens import CYAN_500
+        for ripple in self._ripples:
+            age = (now - ripple.born) / _RIPPLE_DURATION
+            r = int(age * _RIPPLE_MAX_R)
+            if r < 1:
+                continue
+            color = (CYAN_500[0], CYAN_500[1], CYAN_500[2])
+            draw.ellipse(
+                [(ripple.cx - r, ripple.cy - r), (ripple.cx + r, ripple.cy + r)],
+                outline=color,
+            )
+
+    def _draw_blips(self, draw: Any, cx: int, cy: int, R: int, now: float, _t: Any) -> None:
+        from pixie.tokens import SUCCESS
+        for blip in self._blips.values():
+            bx = cx + int(math.cos(blip.angle) * blip.radius)
+            by = cy + int(math.sin(blip.angle) * blip.radius)
+            age = now - blip.last_seen
+            color = _t.muted if age > 10.0 else SUCCESS
+            draw.ellipse([(bx - 2, by - 2), (bx + 2, by + 2)], fill=color)
+
+    def _draw_sweep(self, draw: Any, cx: int, cy: int, R: int,
+                    sweep: float, motion: float, _t: Any) -> None:
+        from pixie.tokens import CYAN_500
+        for i in range(_SWEEP_TRAIL):
+            frac = i / _SWEEP_TRAIL
+            a = sweep - frac * 0.6
+            tr = int(R * (1.0 - frac * 0.1))
+            ex = cx + int(math.cos(a) * tr)
+            ey = cy + int(math.sin(a) * tr)
+            bright = max(0.0, 1.0 - frac) * (0.3 + 0.7 * motion)
+            cr = int(_t.muted[0] + (CYAN_500[0] - _t.muted[0]) * bright)
+            cg = int(_t.muted[1] + (CYAN_500[1] - _t.muted[1]) * bright)
+            cb = int(_t.muted[2] + (CYAN_500[2] - _t.muted[2]) * bright)
+            draw.line([(cx, cy), (ex, ey)], fill=(cr, cg, cb), width=1)
+
+    def _draw_radar_status(self, draw: Any, img: Any, snap: dict, _t: Any) -> None:
+        from pixie.tokens import SUCCESS
+        font = _default_font(_t.font_size_xs)
+        h = img.height if hasattr(img, "height") else 100
+        sy = h - HINT_H - 14
+
+        if snap["presence"]:
+            blink_on = int(time.monotonic() * 2) % 2 == 0
+            left = ">>CONTACT<<" if blink_on else ""
+            left_color = ERROR
+        else:
+            left = "SCANNING.."
+            left_color = SUCCESS
+        draw.text((_PAD_X, sy), left, font=font, fill=left_color)
+
+        if self._last_blip_bearing is not None:
+            center = f"BRG:{int(self._last_blip_bearing):03d}"
+        else:
+            center = f"T:{int(snap['threshold'] * 100):02d}%"
+        w = img.width if hasattr(img, "width") else 320
+        try:
+            cw = int(font.getlength(center))
+        except Exception:
+            cw = len(center) * 5
+        draw.text(((w - cw) // 2, sy), center, font=font, fill=_t.muted)
+
+        if self._blips:
+            best_rssi = max(b.rssi for b in self._blips.values())
+            right = f"AP:{snap['ap_count']} M:{int(snap['motion_now']*100)}% {int(best_rssi)}dBm"
+        else:
+            right = f"AP:{snap['ap_count']} M:{int(snap['motion_now']*100)}%"
+        try:
+            rw = int(font.getlength(right))
+        except Exception:
+            rw = len(right) * 5
+        draw.text((w - rw - _PAD_X, sy), right, font=font, fill=_t.muted)
