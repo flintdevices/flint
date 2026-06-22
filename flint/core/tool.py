@@ -6,6 +6,7 @@ if TYPE_CHECKING:
     from flint.core.context import FlintContext
     from flint.display.config import ScaledDraw
     from flint.ui.theme import Theme
+    from pixie.widgets.info_panel import Painter
 
 
 @runtime_checkable
@@ -14,6 +15,9 @@ class FlintTool(Protocol):
     name: str
     category: str
     icon: str | None
+    # Optional help attributes — accessed via getattr(); not required by protocol
+    # help_text: str | None
+    # help_painter: Painter | None
 
     def init(self, ctx: FlintContext) -> None:
         """Must return in < 16ms. No blocking I/O."""
