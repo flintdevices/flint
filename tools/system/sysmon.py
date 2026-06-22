@@ -84,6 +84,14 @@ class SysmonTool:
     name = "Sys Monitor"
     category = "System"
     icon = chr(0xF625)  # fa-gauge
+    help_text = """\
+# SysMon
+System resource monitor — CPU, memory, temperature.
+
+# Controls
+TAB     Refresh
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._view_idx = 0

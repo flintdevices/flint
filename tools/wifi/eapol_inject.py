@@ -24,6 +24,14 @@ class EapolInjectTool:
     name = "EAPOL Inject"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+# EAPOL Inject
+Injects EAPOL deauthentication frames to force handshakes.
+
+# Controls
+OK      Start / stop
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._mode: str = "passive"

@@ -9,6 +9,16 @@ class IrSettings(HwSettingsBase):
     name = "Settings"
     category = "IR"
     icon = None
+    help_text = """\
+# IR Settings
+Configure IR transmitter and receiver GPIO pins.
+
+# Controls
+▲▼      Navigate rows
+◄ ►     Change value
+OK      Save
+BACK    Exit
+"""
     hw_category = "ir"
     pins_class = IrPins
     board_pins_attr = "ir_pins"

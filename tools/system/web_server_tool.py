@@ -30,6 +30,14 @@ class WebServerTool:
     name = "Web Server"
     category = "System"
     icon = chr(0xF120)  # fa-terminal
+    help_text = """\
+# Web Server
+Starts the flint web interface for browser-based control.
+
+# Controls
+OK      Start / stop server
+BACK    Exit
+"""
 
     def __init__(self):
         self._port = 8080  # bind target; RUNTIME.port reflects the live server

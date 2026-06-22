@@ -26,6 +26,15 @@ class BeaconMonitor:
     name = "BEACON MONITOR"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+# Beacon Monitor
+Passively monitors 802.11 beacon frames and lists nearby APs.
+
+# Controls
+OK      Start / stop
+▲▼      Scroll
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._running = False

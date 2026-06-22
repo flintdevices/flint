@@ -9,6 +9,14 @@ class DummyTool:
     name = "Dummy"
     category = "System"
     icon = chr(0xF0C3)  # fa-flask
+    help_text = """\
+# Dummy Tool
+Placeholder tool for testing and development.
+
+# Controls
+OK      No-op
+BACK    Exit
+"""
     hidden = True
 
     def init(self, ctx) -> None:

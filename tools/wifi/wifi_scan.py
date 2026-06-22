@@ -13,6 +13,15 @@ class WifiScan:
     name = "Scan"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+# Wi-Fi Scan
+Scans for nearby Wi-Fi access points and displays their details.
+
+# Controls
+OK      Scan
+▲▼      Scroll results
+BACK    Exit
+"""
 
     def __init__(self):
         self._aps: list[dict] = []

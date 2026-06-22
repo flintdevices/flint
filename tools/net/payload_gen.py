@@ -276,6 +276,16 @@ class PayloadGenTool:
     name = "Payload Gen"
     category = "Network"
     icon = chr(0xF192)  # fa-dot-circle-o
+    help_text = """\
+# Payload Gen
+Generates reverse-shell and exploitation payloads for various platforms.
+
+# Controls
+▲▼      Navigate options
+◄ ►     Change value
+OK      Generate
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._param_screen: ParamScreen | None = None

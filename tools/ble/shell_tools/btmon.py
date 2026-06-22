@@ -8,4 +8,12 @@ class BtmonTool(ShellTool):
     name = "Btmon"
     category = "Bluetooth"
     icon = ""  # fa-bluetooth
+    help_text = """\
+# Btmon
+Bluetooth monitor — captures and displays HCI packets.
+
+# Controls
+OK      Start / stop capture
+BACK    Exit
+"""
     tool_yaml = "tools/ble/shell_tools/btmon.yaml"

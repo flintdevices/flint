@@ -10,6 +10,14 @@ class BluetoothctlTool(ShellTool):
     name = "Bluetoothctl"
     category = "Bluetooth"
     icon = ""  # fa-bluetooth
+    help_text = """\
+# Bluetoothctl
+Interactive Bluetooth controller shell.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/ble/shell_tools/bluetoothctl.yaml"
 
     def _build_argv(self) -> list[str]:

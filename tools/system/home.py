@@ -33,6 +33,15 @@ class HomeTool:
     name = "Home"
     category = "System"
     icon = None
+    help_text = """\
+# Home
+The flint home screen with D-pad shortcuts.
+
+# Controls
+OK      Open menu
+▲▼◄►    Launch shortcut tool
+BACK    Exit
+"""
     hidden = True
 
     @property

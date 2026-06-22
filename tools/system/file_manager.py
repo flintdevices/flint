@@ -44,6 +44,15 @@ class FileManagerTool:
     name = "File Manager"
     category = "System"
     icon = chr(0xF07C)  # fa-folder-open
+    help_text = """\
+# File Manager
+Browse, view, and manage files on the device storage.
+
+# Controls
+▲▼      Navigate
+OK      Open / enter
+BACK    Go up / exit
+"""
 
     def __init__(self) -> None:
         self._root: Path = Path.home()

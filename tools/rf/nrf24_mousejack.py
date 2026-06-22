@@ -28,6 +28,17 @@ class Nrf24MousejackTool:
     category = "RF"
     icon     = ""  # fa-wifi
 
+    help_text = """\
+# MouseJack
+Exploits the MouseJack vulnerability in wireless mice (nRF24L01+).
+
+# Controls
+▲▼      Select target device
+OK      Inject keystrokes
+TAB     Re-scan for devices
+BACK    Exit
+"""
+
     def __init__(self) -> None:
         self._state     = _STATE_IDLE
         self._targets: list[dict] = []

@@ -115,6 +115,14 @@ class KarmaTool(NavigationMixin):
     name = "Karma Attack"
     category = "WiFi"
     icon = chr(0xF0E7)  # fa-bolt
+    help_text = """\
+# Karma
+Responds to probe requests with a matching AP to lure clients.
+
+# Controls
+OK      Start / stop
+BACK    Exit
+"""
     dependencies = [
         Dependency(name="hostapd", required=True),
         Dependency(name="dnsmasq", required=True),

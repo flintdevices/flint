@@ -8,4 +8,12 @@ class CurlTool(ShellTool):
     name = "Curl"
     category = "Network"
     icon = chr(0xF0AC)  # fa-globe
+    help_text = """\
+# cURL
+HTTP/HTTPS request tool.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/curl.yaml"

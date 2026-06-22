@@ -26,6 +26,14 @@ _CONTENT_H = DISPLAY_HEIGHT - _HEADER_H - _FOOTER_H
 class PingTool(ShellTool):
     id = "ping"
     icon = chr(0xF4D7)  # fa-route
+    help_text = """\
+# Ping
+Send ICMP echo requests to a host.
+
+# Controls
+OK      Run / stop
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/ping.yaml"
 
     def _make_screens(self, stats: PingStats) -> list:

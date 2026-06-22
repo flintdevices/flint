@@ -9,6 +9,16 @@ class GpsSettings(HwSettingsBase):
     name = "Settings"
     category = "GPS"
     icon = None
+    help_text = """\
+# GPS Settings
+Configure GPS module pins and baud rate.
+
+# Controls
+▲▼      Navigate
+◄ ►     Change value
+OK      Save
+BACK    Exit
+"""
     hw_category = "gps"
     pins_class = GpsPins
     board_pins_attr = "gps_pins"

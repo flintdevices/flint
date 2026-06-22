@@ -25,6 +25,14 @@ class PwnagotchiDetector:
     name = "PWNAGOTCHI"
     category = "WiFi"
     icon = chr(0xF6E2)  # fa-ghost
+    help_text = """\
+# Pwnagotchi
+AI-driven WPA handshake harvester companion integration.
+
+# Controls
+OK      Start / stop
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._running = False

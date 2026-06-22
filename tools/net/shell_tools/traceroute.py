@@ -8,6 +8,14 @@ class TracerouteTool(ShellTool):
     name = "Traceroute"
     category = "Network"
     icon = chr(0xF4D7)  # fa-route
+    help_text = """\
+# Traceroute
+Trace the network route to a destination host.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/traceroute.yaml"
 
     def display_parser(self, line: str) -> str | None:

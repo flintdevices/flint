@@ -8,4 +8,12 @@ class UbertoothTool(ShellTool):
     name = "Ubertooth"
     category = "Bluetooth"
     icon = ""  # fa-bluetooth
+    help_text = """\
+# Ubertooth
+Ubertooth One Bluetooth sniffer.
+
+# Controls
+OK      Start capture
+BACK    Exit
+"""
     tool_yaml = "tools/ble/shell_tools/ubertooth.yaml"

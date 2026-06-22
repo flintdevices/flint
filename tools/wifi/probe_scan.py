@@ -32,6 +32,15 @@ class ProbeScan(NavigationMixin):
     name = "PROBE SCAN"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+# Probe Scan
+Captures Wi-Fi probe requests to reveal device histories.
+
+# Controls
+OK      Start / stop
+▲▼      Scroll list
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

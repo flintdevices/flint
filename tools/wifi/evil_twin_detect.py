@@ -46,6 +46,14 @@ class EvilTwinDetect:
     name = "EVIL TWIN DETECT"
     category = "WiFi"
     icon = chr(0xF071)  # fa-triangle-exclamation
+    help_text = """\
+# Evil Twin Detect
+Detects rogue APs impersonating known networks.
+
+# Controls
+OK      Start / stop scan
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._running = False

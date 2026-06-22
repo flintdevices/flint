@@ -10,6 +10,14 @@ class AirmonNgTool(ShellTool):
     name = "Airmon-ng"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+# Airmon-ng
+Enable or disable monitor mode on a wireless interface.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/wifi/shell_tools/airmon_ng.yaml"
 
     def _build_argv(self) -> list[str]:

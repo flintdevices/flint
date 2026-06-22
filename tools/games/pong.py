@@ -143,6 +143,15 @@ class PongTool:
     name = "Pong"
     category = "Games"
     icon = chr(0xF11B)  # fa-gamepad
+    help_text = """\
+# Pong
+Classic two-paddle Pong game.
+
+# Controls
+UP / DOWN   Move paddle
+OK          Pause / resume
+BACK        Exit
+"""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

@@ -30,6 +30,15 @@ class WpsAttackTool(NavigationMixin):
     name = "WPS Attack"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+# WPS Attack
+Brute-forces WPS PINs to recover WPA passphrases.
+
+# Controls
+▲▼      Select target AP
+OK      Start attack
+BACK    Exit
+"""
     dependencies = [Dependency(name="reaver", required=True)]
 
     def __init__(self) -> None:

@@ -29,6 +29,14 @@ class GpsInfoTool:
     name     = "GPS Info"
     category = "GPS"
     icon     = None
+    help_text = """\
+# GPS Info
+Displays live GPS coordinates, altitude, and fix quality.
+
+# Controls
+OK      Refresh fix
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._fix: dict | None = None

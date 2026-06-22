@@ -97,6 +97,17 @@ class TetrisTool:
     name = "Tetris"
     category = "Games"
     icon = chr(0xF11B)  # fa-gamepad
+    help_text = """\
+# Tetris
+Classic Tetris block-stacking game.
+
+# Controls
+LEFT / RIGHT   Move piece
+UP             Rotate
+DOWN           Drop faster
+OK             Pause / resume
+BACK           Exit
+"""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

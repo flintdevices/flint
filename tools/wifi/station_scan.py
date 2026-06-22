@@ -131,6 +131,15 @@ class StationScanTool(NavigationMixin):
     name = "Station Scan"
     category = "WiFi"
     icon = ""
+    help_text = """\
+# Station Scan
+Discovers associated Wi-Fi client stations.
+
+# Controls
+OK      Start / stop
+▲▼      Scroll
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._clients: list[dict] = []

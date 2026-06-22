@@ -34,6 +34,15 @@ class MultiSSIDTracker(NavigationMixin):
     name = "MULTI-SSID"
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+# Multi-SSID Tracker
+Tracks clients across multiple SSIDs simultaneously.
+
+# Controls
+OK      Start / stop
+▲▼      Scroll
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

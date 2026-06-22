@@ -9,6 +9,16 @@ class NfcSettings(HwSettingsBase):
     name = "Settings"
     category = "NFC"
     icon = None
+    help_text = """\
+# NFC Settings
+Configure NFC module pins and protocol options.
+
+# Controls
+▲▼      Navigate
+◄ ►     Change value
+OK      Save
+BACK    Exit
+"""
     hw_category = "nfc"
     pins_class = NfcPins
     board_pins_attr = "nfc_pins"

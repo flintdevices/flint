@@ -27,6 +27,15 @@ class BeaconSpam(NavigationMixin):
     name = "BEACON SPAM"
     category = "WiFi"
     icon = chr(0xF519)  # fa-broadcast-tower
+    help_text = """\
+# Beacon Spam
+Broadcasts hundreds of fake Wi-Fi network names.
+
+# Controls
+OK      Start / stop
+TAB     Change mode
+BACK    Exit
+"""
     dependencies = [Dependency(name="mdk4", required=True)]
 
     def __init__(self) -> None:

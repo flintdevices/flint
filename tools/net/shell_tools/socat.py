@@ -8,4 +8,12 @@ class SocatTool(ShellTool):
     name = "Socat"
     category = "Network"
     icon = chr(0xF120)  # fa-terminal
+    help_text = """\
+# Socat
+Bidirectional data relay between two streams.
+
+# Controls
+OK      Run
+BACK    Exit
+"""
     tool_yaml = "tools/net/shell_tools/socat.yaml"
