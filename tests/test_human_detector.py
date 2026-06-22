@@ -448,3 +448,17 @@ def test_blip_expires_after_ttl(tool, ctx):
     tool._expire_blips()
     assert "AA:BB:CC:DD:EE:01" not in tool._blips
     tool.deinit(ctx)
+
+
+# ── Task 3: TAB toggle ────────────────────────────────────────────────────────
+
+
+def test_tab_toggles_mode(tool, ctx):
+    """TAB must cycle simple → radar → simple."""
+    tool.init(ctx)
+    assert tool._mode == "simple"
+    tool.on_key(ctx, "TAB")
+    assert tool._mode == "radar"
+    tool.on_key(ctx, "TAB")
+    assert tool._mode == "simple"
+    tool.deinit(ctx)

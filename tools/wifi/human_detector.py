@@ -203,6 +203,8 @@ BACK: Exit
             self._calibrate_until = time.monotonic() + _CALIBRATE_SECS
         elif key == "BACK":
             return "BACK"
+        elif key == "TAB":
+            self._mode = "radar" if self._mode == "simple" else "simple"
         elif key in ("F2", "KEY2"):
             self._engine.adjust_threshold(+_THRESHOLD_STEP)
         elif key in ("F3", "KEY3"):
