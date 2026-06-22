@@ -448,11 +448,22 @@ class PayloadGenTool:
             y = y0 + HEADER_H + 10
 
             if self._state == "RESULT":
-                color = ERROR if self._error else SUCCESS
-                label = "ERROR" if self._error else "DONE"
-                msg = self._error or self._result_msg
-                c.text((x0 + 8, y), label, fill=color, font=font)
-                y += t.font_size_sm + 6
+                if self._error:
+                    banner_bg = (80, 20, 20)
+                    banner_fg = ERROR
+                    label = "ERROR"
+                    msg = self._error
+                else:
+                    banner_bg = (10, 50, 20)
+                    banner_fg = SUCCESS
+                    label = "PAYLOAD READY"
+                    msg = self._result_msg
+                # Banner block
+                banner_h = t.font_size_sm + 10
+                c.rectangle([(x0, y), (x0 + w, y + banner_h)], fill=banner_bg)
+                c.text((x0 + 8, y + 5), label, fill=banner_fg, font=font)
+                y += banner_h + 8
+                # Message lines
                 max_chars = max(1, (w - 16) // max(1, t.font_size_sm // 2))
                 line = ""
                 for word in msg.split():
@@ -465,6 +476,11 @@ class PayloadGenTool:
                         line = (line + " " + word).strip()
                 if line:
                     c.text((x0 + 8, y), line, fill=t.fg, font=font)
+                    y += t.font_size_sm + 10
+                # Next-step prompt (success only)
+                if not self._error:
+                    prompt = "Press OK to serve & catch shell"
+                    c.text((x0 + 8, y), prompt, fill=SUCCESS, font=font_xs)
                 note = "Basic shellcode only — not a msfvenom replacement."
                 note_y = y0 + h - HINT_H - t.font_size_xs - 4
                 c.text((x0 + 8, note_y), note, fill=t.muted, font=font_xs)
