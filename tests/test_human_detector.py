@@ -462,3 +462,17 @@ def test_tab_toggles_mode(tool, ctx):
     tool.on_key(ctx, "TAB")
     assert tool._mode == "simple"
     tool.deinit(ctx)
+
+
+# ── Task 4: Render dispatch ───────────────────────────────────────────────────
+
+
+def test_render_radar_does_not_raise(tool, ctx):
+    """render() in radar mode must complete without raising."""
+    tool.init(ctx)
+    tool._mode = "radar"
+    time.sleep(0.15)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)

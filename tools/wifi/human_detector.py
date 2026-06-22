@@ -138,10 +138,17 @@ class HumanDetector:
     help_text = """\
 Human Detector uses Wi-Fi beacon RSSI variance to detect motion.
 
+TAB: Toggle between simple view and radar view
+
+Simple view:
 - Bar: current motion level (red = above threshold)
 - PRESENCE/CLEAR: detection state
-- THR: detection sensitivity threshold
 - Graph: 60-second motion history
+
+Radar view:
+- Sweep arm: rotates every 6 s, brighter when motion detected
+- Blips: each AP as a contact (strong = close, weak = far)
+- Ripples: ping effect when sweep crosses a contact
 
 OK: Calibrate (reset baseline)
 F2/F3: Raise/lower detection threshold
@@ -265,31 +272,42 @@ BACK: Exit
     def render(self, c: Any, img: Any, theme: Any = None) -> None:
         _t = theme or Theme()
         w, h = img.width, img.height
-        font_sm = _default_font(_t.font_size_sm)
-        font_xs = _default_font(_t.font_size_xs)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
         snap = self._engine.snapshot()
-
         ap_label = f"AP:{snap['ap_count']}"
         draw_tool_header(c, img, "HUMAN DETECTOR", status_text=ap_label)
 
-        y = _HEADER_H + _PAD_Y
-
-        _hints = [("OK", "Calibrate"), ("F2", "Raise"), ("F3", "Lower"), ("BACK", "Exit")]
-
         if self._error:
+            font_sm = _default_font(_t.font_size_sm)
+            y = _HEADER_H + _PAD_Y
             c.text((_PAD_X, y + 10), self._error, font=font_sm, fill=ERROR)
-            render_key_hints(c, img, _hints, text_color=_t.muted)
+            render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
             return
 
-        # ── Motion bar ────────────────────────────────────────────────────────────
+        if self._mode == "radar":
+            self._render_radar(c, img, snap, _t)
+        else:
+            self._render_simple(c, img, snap, _t)
+
+    def _key_hints(self) -> list[tuple[str, str]]:
+        tab_label = "Simple" if self._mode == "radar" else "Radar"
+        return [("OK", "Calibrate"), ("TAB", tab_label), ("BACK", "Exit")]
+
+    def _render_simple(self, c: Any, img: Any, snap: dict, _t: Any) -> None:
+        w, h = img.width, img.height
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
+
+        y = _HEADER_H + _PAD_Y
+
+        # ── Motion bar ────────────────────────────────────────────────────
         bar_h = 10
         bar_max_w = w - _PAD_X * 2 - 36
 
         def _paint_bar(draw: Any, bimg: Any, rect: tuple) -> None:
-            bx, by, bw, _ = rect
+            _, _, bw, _ = rect
             fill_w = max(1, round(snap["motion_now"] * bw))
             bar_color = ERROR if snap["presence"] else WARNING
             draw.rectangle([(0, 0), (bw, bar_h)], fill=_t.status_bg)
@@ -301,7 +319,7 @@ BACK: Exit
 
         y += bar_h + _PAD_Y + 2
 
-        # ── Presence badge + threshold ────────────────────────────────────────────
+        # ── Presence badge + threshold ─────────────────────────────────────
         badge_variant = "error" if snap["presence"] else "success"
         if self._calibrating:
             c.text((_PAD_X, y), "CALIBRATING...", font=font_sm, fill=WARNING)
@@ -315,7 +333,7 @@ BACK: Exit
 
         y += 14 + _PAD_Y
 
-        # ── LineChart ─────────────────────────────────────────────────────────────
+        # ── LineChart ──────────────────────────────────────────────────────
         chart_bottom = h - HINT_H - _PAD_Y
         chart_h = chart_bottom - y
         history = snap["history"]
@@ -335,5 +353,8 @@ BACK: Exit
 
                 Canvas(painter=_paint_thr_line).render(c, img, (plot_x, thr_y, plot_w, 1))
 
-        # ── Key hints ─────────────────────────────────────────────────────────────
-        render_key_hints(c, img, _hints, text_color=_t.muted)
+        render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
+
+    def _render_radar(self, c: Any, img: Any, snap: dict, _t: Any) -> None:
+        # Placeholder — implemented in Task 5
+        render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
