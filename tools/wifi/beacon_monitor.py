@@ -27,7 +27,6 @@ class BeaconMonitor:
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# Beacon Monitor
 Passively monitors 802.11 beacon frames and lists nearby APs.
 
 # Controls

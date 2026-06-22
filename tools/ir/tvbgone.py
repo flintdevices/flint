@@ -94,7 +94,6 @@ class TvBGoneTool:
     category = "IR"
     icon = ""
     help_text = """\
-# TV-B-Gone
 Sends IR power-off codes for hundreds of TV models.
 
 # Controls

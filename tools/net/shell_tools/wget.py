@@ -9,7 +9,6 @@ class WgetTool(ShellTool):
     category = "Network"
     icon = chr(0xF0AC)  # fa-globe
     help_text = """\
-# Wget
 Non-interactive HTTP/FTP downloader.
 
 # Controls

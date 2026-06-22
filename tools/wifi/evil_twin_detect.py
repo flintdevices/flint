@@ -47,7 +47,6 @@ class EvilTwinDetect:
     category = "WiFi"
     icon = chr(0xF071)  # fa-triangle-exclamation
     help_text = """\
-# Evil Twin Detect
 Detects rogue APs impersonating known networks.
 
 # Controls

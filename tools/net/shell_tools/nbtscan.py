@@ -9,7 +9,6 @@ class NbtscanTool(ShellTool):
     category = "Network"
     icon = chr(0xF05B)  # fa-crosshairs
     help_text = """\
-# NBTScan
 NetBIOS name table scanner.
 
 # Controls

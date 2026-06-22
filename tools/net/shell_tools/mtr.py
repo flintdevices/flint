@@ -21,7 +21,6 @@ class MtrTool(ShellTool):
     category = "Network"
     icon = ""
     help_text = """\
-# MTR
 Network diagnostic combining ping and traceroute.
 
 # Controls

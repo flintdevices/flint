@@ -9,7 +9,6 @@ class MasscanTool(ShellTool):
     category = "Network"
     icon = chr(0xF05B)  # fa-crosshairs
     help_text = """\
-# Masscan
 Extremely fast TCP port scanner.
 
 # Controls

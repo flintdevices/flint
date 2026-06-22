@@ -10,7 +10,6 @@ class RfSettings(HwSettingsBase):
     category = "RF"
     icon = None
     help_text = """\
-# RF Settings
 Configure CC1101 RF module pins and frequency.
 
 # Controls

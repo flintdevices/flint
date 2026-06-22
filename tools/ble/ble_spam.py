@@ -140,7 +140,6 @@ class BleSpamTool:
     category = "Bluetooth"
     icon = None
     help_text = """\
-# BLE Spam
 Floods nearby devices with Bluetooth Low Energy advertisement packets.
 
 # Controls

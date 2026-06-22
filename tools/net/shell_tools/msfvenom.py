@@ -11,7 +11,6 @@ class MsfvenomTool(ShellTool):
     id = "msfvenom"
     icon = chr(0xF1E2)  # fa-bomb
     help_text = """\
-# Msfvenom
 Metasploit payload generator.
 
 # Controls

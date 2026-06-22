@@ -27,7 +27,6 @@ class PingTool(ShellTool):
     id = "ping"
     icon = chr(0xF4D7)  # fa-route
     help_text = """\
-# Ping
 Send ICMP echo requests to a host.
 
 # Controls

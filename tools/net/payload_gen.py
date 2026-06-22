@@ -277,7 +277,6 @@ class PayloadGenTool:
     category = "Network"
     icon = chr(0xF192)  # fa-dot-circle-o
     help_text = """\
-# Payload Gen
 Generates reverse-shell and exploitation payloads for various platforms.
 
 # Controls

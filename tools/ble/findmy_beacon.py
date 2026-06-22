@@ -82,7 +82,6 @@ class FindMyBeaconTool(FormScreenBase):
     category = "Bluetooth"
     icon     = chr(0xF3C5)
     help_text = """\
-# FindMy Beacon
 Broadcasts an Apple FindMy advertisement packet to appear as a lost device.
 
 # Controls

@@ -34,7 +34,6 @@ class HomeTool:
     category = "System"
     icon = None
     help_text = """\
-# Home
 The flint home screen with D-pad shortcuts.
 
 # Controls

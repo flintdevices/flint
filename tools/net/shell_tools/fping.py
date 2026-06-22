@@ -9,7 +9,6 @@ class FpingTool(ShellTool):
     category = "Network"
     icon = chr(0xF4D7)  # fa-route
     help_text = """\
-# Fping
 Fast ping tool — sends ICMP to multiple targets.
 
 # Controls

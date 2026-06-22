@@ -9,7 +9,6 @@ class TracerouteTool(ShellTool):
     category = "Network"
     icon = chr(0xF4D7)  # fa-route
     help_text = """\
-# Traceroute
 Trace the network route to a destination host.
 
 # Controls

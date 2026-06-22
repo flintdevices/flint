@@ -11,7 +11,6 @@ class PMKIDCaptureTool(ShellTool):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# PMKID Capture
 Captures PMKID hashes from WPA2 APs without requiring a client.
 
 # Controls

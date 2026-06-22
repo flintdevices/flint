@@ -14,7 +14,6 @@ class WifiScan:
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# Wi-Fi Scan
 Scans for nearby Wi-Fi access points and displays their details.
 
 # Controls

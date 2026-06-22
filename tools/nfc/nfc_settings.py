@@ -10,7 +10,6 @@ class NfcSettings(HwSettingsBase):
     category = "NFC"
     icon = None
     help_text = """\
-# NFC Settings
 Configure NFC module pins and protocol options.
 
 # Controls

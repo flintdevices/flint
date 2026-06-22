@@ -40,7 +40,6 @@ class HandshakeCapture(NavigationMixin):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# Handshake Capture
 Captures WPA/WPA2 4-way handshakes via deauth + sniff.
 
 # Controls

@@ -10,7 +10,6 @@ class DummyTool:
     category = "System"
     icon = chr(0xF0C3)  # fa-flask
     help_text = """\
-# Dummy Tool
 Placeholder tool for testing and development.
 
 # Controls

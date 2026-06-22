@@ -22,7 +22,6 @@ class SettingsTool:
     category = "System"
     icon = chr(0xF013)  # fa-gear
     help_text = """\
-# Settings
 Configure theme, display, and device preferences.
 
 # Controls

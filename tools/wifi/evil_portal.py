@@ -46,7 +46,6 @@ class EvilPortalTool(NavigationMixin):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# Evil Portal
 Serves a captive portal page to capture credentials.
 
 # Controls

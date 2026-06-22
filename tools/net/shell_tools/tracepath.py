@@ -9,7 +9,6 @@ class TracepathTool(ShellTool):
     category = "Network"
     icon = chr(0xF4D7)  # fa-route
     help_text = """\
-# Tracepath
 Trace the network path to a host without raw sockets.
 
 # Controls

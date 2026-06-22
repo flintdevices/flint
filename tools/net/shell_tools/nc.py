@@ -9,7 +9,6 @@ class NetcatTool(ShellTool):
     category = "Network"
     icon = chr(0xF120)  # fa-terminal
     help_text = """\
-# Netcat
 TCP/UDP networking utility — connect or listen.
 
 # Controls

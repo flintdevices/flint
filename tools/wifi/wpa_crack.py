@@ -54,7 +54,6 @@ class WpaCrack:
     category = "WiFi"
     icon = chr(0xF084)  # fa-key
     help_text = """\
-# WPA Crack
 Offline WPA/WPA2 dictionary attack against a captured handshake.
 
 # Controls

@@ -98,7 +98,6 @@ class TetrisTool:
     category = "Games"
     icon = chr(0xF11B)  # fa-gamepad
     help_text = """\
-# Tetris
 Classic Tetris block-stacking game.
 
 # Controls

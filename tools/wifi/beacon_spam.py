@@ -28,7 +28,6 @@ class BeaconSpam(NavigationMixin):
     category = "WiFi"
     icon = chr(0xF519)  # fa-broadcast-tower
     help_text = """\
-# Beacon Spam
 Broadcasts hundreds of fake Wi-Fi network names.
 
 # Controls

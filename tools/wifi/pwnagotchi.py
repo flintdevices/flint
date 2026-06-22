@@ -26,7 +26,6 @@ class PwnagotchiDetector:
     category = "WiFi"
     icon = chr(0xF6E2)  # fa-ghost
     help_text = """\
-# Pwnagotchi
 AI-driven WPA handshake harvester companion integration.
 
 # Controls

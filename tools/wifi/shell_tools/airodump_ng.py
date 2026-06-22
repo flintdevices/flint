@@ -20,7 +20,6 @@ class AirodumpNgTool(ShellTool):
     category = "WiFi"
     icon = ""
     help_text = """\
-# Airodump-ng
 802.11 packet capture and network scanner.
 
 # Controls

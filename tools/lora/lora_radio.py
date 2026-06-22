@@ -30,7 +30,6 @@ class LoraRadioTool:
     category = "LoRa"
     icon     = None
     help_text = """\
-# LoRa Radio
 Point-to-point LoRa transceiver using the SX1262 module.
 
 # Controls

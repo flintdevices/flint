@@ -4,7 +4,7 @@ import logging
 import textwrap
 from typing import Any, TYPE_CHECKING
 
-from flint.ui.key_hints import set_extra_hints, clear_extra_hints
+from pixie.key_hints import set_extra_hints, clear_extra_hints
 from pixie.tokens import BG_PRIMARY, ERROR, TEXT_SECONDARY, TEXT_MUTED, TEXT_SIZE, CYAN_500, STONE_400
 from pixie.font import load_font
 from pixie.widgets.info_panel import InfoPanel, Rect

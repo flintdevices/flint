@@ -45,7 +45,6 @@ class FileManagerTool:
     category = "System"
     icon = chr(0xF07C)  # fa-folder-open
     help_text = """\
-# File Manager
 Browse, view, and manage files on the device storage.
 
 # Controls

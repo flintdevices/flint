@@ -18,7 +18,6 @@ class AireplayNgTool(ShellTool):
     category = "WiFi"
     icon = chr(0xF0E7)  # fa-bolt
     help_text = """\
-# Aireplay-ng
 Packet injection tool for 802.11 attacks.
 
 # Controls

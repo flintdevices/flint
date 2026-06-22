@@ -94,7 +94,6 @@ class AnomalyDetectorTool:
     category = "Network"
     icon = chr(0xF06E)  # fa-eye
     help_text = """\
-# Anomaly Detector
 Monitors Wi-Fi traffic and flags deviations from a learned baseline.
 
 # Controls

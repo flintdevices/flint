@@ -9,7 +9,6 @@ class CurlTool(ShellTool):
     category = "Network"
     icon = chr(0xF0AC)  # fa-globe
     help_text = """\
-# cURL
 HTTP/HTTPS request tool.
 
 # Controls

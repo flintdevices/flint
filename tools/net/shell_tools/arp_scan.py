@@ -24,7 +24,6 @@ class ArpScanTool(ShellTool):
     category = "Network"
     icon = ""
     help_text = """\
-# ARP Scan
 Discovers hosts on the LAN using ARP requests.
 
 # Controls

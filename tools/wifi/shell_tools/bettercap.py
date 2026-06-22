@@ -9,7 +9,6 @@ class BettercapTool(ShellTool):
     category = "WiFi"
     icon = chr(0xF0E7)  # fa-bolt
     help_text = """\
-# Bettercap
 Swiss-army knife for network attacks and monitoring.
 
 # Controls

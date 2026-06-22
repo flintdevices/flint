@@ -48,7 +48,6 @@ class JsRunnerTool:
     category = "JS Interpreter"
     icon = chr(0xF121)  # fa-code
     help_text = """\
-# JS Runner
 Runs JavaScript payloads via a Ducky-style HID attack.
 
 # Controls

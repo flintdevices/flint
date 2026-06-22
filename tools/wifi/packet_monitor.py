@@ -29,7 +29,6 @@ class PacketMonitor:
     category = "WiFi"
     icon = chr(0xF201)  # fa-chart-line
     help_text = """\
-# Packet Monitor
 Live capture and display of 802.11 packets in monitor mode.
 
 # Controls

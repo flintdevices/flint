@@ -9,7 +9,6 @@ class KismetTool(ShellTool):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# Kismet
 Wireless network detector, sniffer, and IDS.
 
 # Controls

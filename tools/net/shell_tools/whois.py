@@ -9,7 +9,6 @@ class WhoisTool(ShellTool):
     category = "Network"
     icon = chr(0xF0AC)  # fa-globe
     help_text = """\
-# Whois
 Query domain and IP registration information.
 
 # Controls

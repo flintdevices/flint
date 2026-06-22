@@ -31,7 +31,6 @@ class WebServerTool:
     category = "System"
     icon = chr(0xF120)  # fa-terminal
     help_text = """\
-# Web Server
 Starts the flint web interface for browser-based control.
 
 # Controls

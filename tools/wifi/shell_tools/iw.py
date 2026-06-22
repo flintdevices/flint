@@ -11,7 +11,6 @@ class IwTool(ShellTool):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# iw
 nl80211-based wireless interface configuration tool.
 
 # Controls

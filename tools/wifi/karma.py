@@ -116,7 +116,6 @@ class KarmaTool(NavigationMixin):
     category = "WiFi"
     icon = chr(0xF0E7)  # fa-bolt
     help_text = """\
-# Karma
 Responds to probe requests with a matching AP to lure clients.
 
 # Controls

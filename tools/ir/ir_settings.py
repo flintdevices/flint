@@ -10,7 +10,6 @@ class IrSettings(HwSettingsBase):
     category = "IR"
     icon = None
     help_text = """\
-# IR Settings
 Configure IR transmitter and receiver GPIO pins.
 
 # Controls

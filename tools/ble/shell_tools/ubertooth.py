@@ -9,7 +9,6 @@ class UbertoothTool(ShellTool):
     category = "Bluetooth"
     icon = ""  # fa-bluetooth
     help_text = """\
-# Ubertooth
 Ubertooth One Bluetooth sniffer.
 
 # Controls

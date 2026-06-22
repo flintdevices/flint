@@ -11,7 +11,6 @@ class NmcliTool(ShellTool):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# Nmcli
 NetworkManager command-line interface.
 
 # Controls

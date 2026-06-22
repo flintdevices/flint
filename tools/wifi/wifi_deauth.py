@@ -22,7 +22,6 @@ class WifiDeauth(NavigationMixin):
     category = "WiFi"
     icon = chr(0xF0E7)  # fa-bolt
     help_text = """\
-# Wi-Fi Deauth
 Sends 802.11 deauthentication frames to disconnect clients.
 
 # Controls

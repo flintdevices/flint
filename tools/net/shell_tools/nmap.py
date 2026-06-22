@@ -67,7 +67,6 @@ class NmapTool(ShellTool):
     id = "nmap"
     icon = ""
     help_text = """\
-# Nmap
 Network mapper and port scanner.
 
 # Controls

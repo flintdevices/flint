@@ -10,7 +10,6 @@ class LoraSettings(HwSettingsBase):
     category = "LoRa"
     icon = None
     help_text = """\
-# LoRa Settings
 Configure LoRa module frequency, spreading factor, and bandwidth.
 
 # Controls

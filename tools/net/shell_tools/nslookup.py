@@ -9,7 +9,6 @@ class NslookupTool(ShellTool):
     category = "Network"
     icon = chr(0xF0AC)  # fa-globe
     help_text = """\
-# Nslookup
 DNS name server lookup.
 
 # Controls

@@ -23,7 +23,6 @@ class MACTracker:
     category = "WiFi"
     icon = chr(0xF05B)  # fa-crosshairs
     help_text = """\
-# MAC Tracker
 Tracks device presence by monitoring 802.11 probe frames.
 
 # Controls

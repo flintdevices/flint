@@ -61,7 +61,6 @@ class SnakeTool:
     category = "Games"
     icon = chr(0xF11B)  # fa-gamepad
     help_text = """\
-# Snake
 Classic Snake game.
 
 # Controls

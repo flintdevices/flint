@@ -9,7 +9,6 @@ class DigTool(ShellTool):
     category = "Network"
     icon = chr(0xF0AC)  # fa-globe
     help_text = """\
-# Dig
 DNS lookup utility.
 
 # Controls

@@ -31,7 +31,6 @@ class WpsAttackTool(NavigationMixin):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# WPS Attack
 Brute-forces WPS PINs to recover WPA passphrases.
 
 # Controls

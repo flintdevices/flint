@@ -11,7 +11,6 @@ class AirmonNgTool(ShellTool):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# Airmon-ng
 Enable or disable monitor mode on a wireless interface.
 
 # Controls

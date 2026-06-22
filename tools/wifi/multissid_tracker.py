@@ -35,7 +35,6 @@ class MultiSSIDTracker(NavigationMixin):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# Multi-SSID Tracker
 Tracks clients across multiple SSIDs simultaneously.
 
 # Controls

@@ -9,7 +9,6 @@ class AvahiBrowseTool(ShellTool):
     category = "Network"
     icon = chr(0xF1C0)  # fa-database
     help_text = """\
-# Avahi Browse
 Discovers mDNS/DNS-SD services on the local network.
 
 # Controls

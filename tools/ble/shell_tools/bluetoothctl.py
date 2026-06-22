@@ -11,7 +11,6 @@ class BluetoothctlTool(ShellTool):
     category = "Bluetooth"
     icon = ""  # fa-bluetooth
     help_text = """\
-# Bluetoothctl
 Interactive Bluetooth controller shell.
 
 # Controls

@@ -101,7 +101,6 @@ class EvilTwinTool(NavigationMixin):
     category = "WiFi"
     icon = chr(0xF24D)  # fa-clone
     help_text = """\
-# Evil Twin
 Creates a rogue AP with the same SSID as a target network.
 
 # Controls

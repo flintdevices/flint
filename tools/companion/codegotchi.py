@@ -41,7 +41,6 @@ class CodeGotchiTool:
     category = "Tools"
     icon = chr(0xF1AE)
     help_text = """\
-# Codegotchi
 Virtual hacking companion — keep it alive and level it up.
 
 # Controls

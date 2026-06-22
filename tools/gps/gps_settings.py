@@ -10,7 +10,6 @@ class GpsSettings(HwSettingsBase):
     category = "GPS"
     icon = None
     help_text = """\
-# GPS Settings
 Configure GPS module pins and baud rate.
 
 # Controls

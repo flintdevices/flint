@@ -33,7 +33,6 @@ class ProbeScan(NavigationMixin):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# Probe Scan
 Captures Wi-Fi probe requests to reveal device histories.
 
 # Controls

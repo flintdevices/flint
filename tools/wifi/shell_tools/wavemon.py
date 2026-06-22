@@ -9,7 +9,6 @@ class WavemonTool(ShellTool):
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# Wavemon
 Wi-Fi signal strength and quality monitor.
 
 # Controls

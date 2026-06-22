@@ -9,7 +9,6 @@ class BtmonTool(ShellTool):
     category = "Bluetooth"
     icon = ""  # fa-bluetooth
     help_text = """\
-# Btmon
 Bluetooth monitor — captures and displays HCI packets.
 
 # Controls

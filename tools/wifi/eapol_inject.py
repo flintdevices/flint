@@ -25,7 +25,6 @@ class EapolInjectTool:
     category = "WiFi"
     icon = chr(0xF1EB)  # fa-wifi
     help_text = """\
-# EAPOL Inject
 Injects EAPOL deauthentication frames to force handshakes.
 
 # Controls

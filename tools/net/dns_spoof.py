@@ -74,7 +74,6 @@ class DNSSpoofTool(NavigationMixin):
     category = "Network"
     icon = chr(0xF630)  # fa-masks-theater
     help_text = """\
-# DNS Spoof
 Responds to DNS queries with a spoofed IP address.
 
 # Controls

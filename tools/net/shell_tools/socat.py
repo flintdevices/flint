@@ -9,7 +9,6 @@ class SocatTool(ShellTool):
     category = "Network"
     icon = chr(0xF120)  # fa-terminal
     help_text = """\
-# Socat
 Bidirectional data relay between two streams.
 
 # Controls

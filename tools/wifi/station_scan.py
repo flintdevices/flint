@@ -132,7 +132,6 @@ class StationScanTool(NavigationMixin):
     category = "WiFi"
     icon = ""
     help_text = """\
-# Station Scan
 Discovers associated Wi-Fi client stations.
 
 # Controls

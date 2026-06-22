@@ -27,7 +27,6 @@ class SigMon:
     category = "WiFi"
     icon = chr(0xF012)  # fa-signal
     help_text = """\
-# Sigmon
 Wi-Fi signal monitor — tracks RSSI over time.
 
 # Controls

@@ -144,7 +144,6 @@ class PongTool:
     category = "Games"
     icon = chr(0xF11B)  # fa-gamepad
     help_text = """\
-# Pong
 Classic two-paddle Pong game.
 
 # Controls

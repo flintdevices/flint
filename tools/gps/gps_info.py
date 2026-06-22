@@ -30,7 +30,6 @@ class GpsInfoTool:
     category = "GPS"
     icon     = None
     help_text = """\
-# GPS Info
 Displays live GPS coordinates, altitude, and fix quality.
 
 # Controls

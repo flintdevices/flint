@@ -9,7 +9,6 @@ class BleahTool(ShellTool):
     category = "Bluetooth"
     icon = ""  # fa-bluetooth
     help_text = """\
-# Bleah
 BLE scanner and enumerator wrapping the bleah tool.
 
 # Controls

@@ -11,7 +11,6 @@ class GatttoolTool(ShellTool):
     category = "Bluetooth"
     icon = ""  # fa-bluetooth
     help_text = """\
-# Gatttool
 GATT attribute protocol tool for BLE devices.
 
 # Controls

@@ -85,7 +85,6 @@ class SysmonTool:
     category = "System"
     icon = chr(0xF625)  # fa-gauge
     help_text = """\
-# SysMon
 System resource monitor — CPU, memory, temperature.
 
 # Controls

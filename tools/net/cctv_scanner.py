@@ -87,7 +87,6 @@ class CctvScannerTool:
     category = "Network"
     icon = ""
     help_text = """\
-# CCTV Scanner
 Discovers IP cameras on the local network and attempts default credentials.
 
 # Controls

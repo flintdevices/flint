@@ -29,7 +29,6 @@ class Nrf24MousejackTool:
     icon     = ""  # fa-wifi
 
     help_text = """\
-# MouseJack
 Exploits the MouseJack vulnerability in wireless mice (nRF24L01+).
 
 # Controls

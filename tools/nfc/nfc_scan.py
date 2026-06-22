@@ -27,7 +27,6 @@ class NfcScanTool:
     category = "NFC"
     icon     = None
     help_text = """\
-# NFC Scan
 Reads NFC tags (ISO 14443-A/B, FeliCa, MIFARE).
 
 # Controls
