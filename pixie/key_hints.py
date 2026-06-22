@@ -78,7 +78,10 @@ def render_key_hints(
         total = _BTN_PAD_X + kw + _DIVIDER_PAD + 1 + _DIVIDER_PAD + lw + _BTN_PAD_X
         btn_widths.append(total)
 
-    n = min(len(hints), 3)
+    # Allow 4 slots when extra hints were injected (e.g. F1=Help from ToolScreen),
+    # keep the original limit of 3 for tools that pass their own hints only.
+    max_slots = 4 if extra else 3
+    n = min(len(hints), max_slots)
     available = w - 2 * _BTN_MARGIN_SIDE - (n - 1) * _BTN_GAP
     btn_w = available // n
 
