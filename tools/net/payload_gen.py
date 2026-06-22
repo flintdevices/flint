@@ -380,6 +380,29 @@ class PayloadGenTool:
                     self._http_server.stop()
                     self._http_server = None
                 return "BACK"
+        elif self._state == "LISTEN_CONFIRM":
+            if key == "BACK":
+                return "BACK"
+            if key == "OK":
+                try:
+                    self._listener = _TcpListener()
+                    self._listener.start(
+                        host="0.0.0.0" if self._listen_mode == "listen" else "",
+                        port=self._listen_port,
+                        mode=self._listen_mode,
+                    )
+                    self._state = "LISTEN"
+                except Exception as exc:
+                    self._error = str(exc)
+        elif self._state == "LISTEN":
+            if key == "BACK":
+                if self._listener is not None:
+                    self._listener.stop()
+                    self._listener = None
+                if self._http_server is not None:
+                    self._http_server.stop()
+                    self._http_server = None
+                return "BACK"
         return None
 
     def render(self, draw: "RenderTarget", img, theme: "Theme | None" = None) -> None:  # type: ignore[override]

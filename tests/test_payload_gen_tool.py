@@ -689,6 +689,76 @@ def test_back_on_serve_stops_server_and_exits(tool, ctx):
         tool.deinit(ctx)
 
 
+# --- LISTEN_CONFIRM ---
+
+def test_back_on_listen_confirm_exits(tool, ctx):
+    tool.init(ctx)
+    tool._state = "LISTEN_CONFIRM"
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK"
+    tool.deinit(ctx)
+
+
+def test_ok_on_listen_confirm_starts_listener_and_transitions(tool, ctx):
+    tool.init(ctx)
+    tool._state = "LISTEN_CONFIRM"
+    tool._listen_port = 19240
+    tool._listen_mode = "listen"
+    tool.on_key(ctx, "OK")
+    time.sleep(0.05)
+    assert tool._state == "LISTEN"
+    assert tool._listener is not None
+    tool.deinit(ctx)
+
+
+def test_render_listen_confirm_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._state = "LISTEN_CONFIRM"
+    tool._listen_port = 4444
+    tool._listen_mode = "listen"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+# --- LISTEN ---
+
+def test_back_on_listen_stops_listener_and_exits(tool, ctx):
+    from tools.net.payload_gen import _TcpListener
+    tool.init(ctx)
+    tool._listener = _TcpListener()
+    tool._listener.start(host="127.0.0.1", port=19241, mode="listen")
+    tool._state = "LISTEN"
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK"
+    assert tool._listener is None
+    tool.deinit(ctx)
+
+
+def test_render_listen_state_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._state = "LISTEN"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_listen_state_with_connected_peer_does_not_raise(tool, ctx):
+    from tools.net.payload_gen import _TcpListener
+    tool.init(ctx)
+    tool._state = "LISTEN"
+    listener = _TcpListener()
+    listener._peer = "10.0.0.1:4444"
+    listener._buf.extend(["uid=0(root)", "id"])
+    tool._listener = listener
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
 # --- new state attributes ---
 
 def test_tool_has_post_gen_attributes(tool, ctx):
