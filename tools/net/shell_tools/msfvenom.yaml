@@ -1,0 +1,68 @@
+name: Msfvenom
+category: Network
+binary: msfvenom
+# metasploit-framework is NOT bundled and is intentionally kept out of the .deb
+# Recommends (~1.5GB). The tool surfaces as a missing dependency until the
+# operator installs msfvenom on a capable target. msfvenom is one-shot (generate
+# and exit), so it suits constrained ARM SBCs better than the resident
+# msfconsole/msfrpcd surfaces.
+# argv is built in msfvenom.py (_build_argv) because the datastore options
+# LHOST=/LPORT= are not flags. Leave args_order empty.
+args_order: []
+
+params:
+  payload:
+    label: "Payload"
+    type: enum
+    default: "linux/x64/meterpreter/reverse_tcp"
+    choices:
+      - "linux/x64/meterpreter/reverse_tcp"
+      - "linux/x86/meterpreter/reverse_tcp"
+      - "linux/x64/shell_reverse_tcp"
+      - "windows/x64/meterpreter/reverse_tcp"
+      - "windows/meterpreter/reverse_tcp"
+      - "windows/x64/shell_reverse_tcp"
+      - "python/meterpreter/reverse_tcp"
+      - "php/meterpreter/reverse_tcp"
+      - "android/meterpreter/reverse_tcp"
+      - "cmd/unix/reverse_bash"
+    description: "Common payload. Use Custom below for anything else."
+
+  payload_custom:
+    label: "Custom"
+    type: string
+    default: ""
+    description: "Advanced: full payload name, overrides Payload when set"
+
+  lhost:
+    label: "LHOST"
+    type: string
+    default: "192.168.1.10"
+    description: "Callback address for reverse payloads (empty = omit)"
+
+  lport:
+    label: "LPORT"
+    type: int
+    default: 4444
+    min: 1
+    max: 65535
+
+  format:
+    label: "Format"
+    type: enum
+    default: "elf"
+    choices: ["elf", "exe", "raw", "python", "bash", "c", "apk", "php", "macho", "psh"]
+
+  encoder:
+    label: "Encoder"
+    type: enum
+    default: ""
+    choices: ["", "x86/shikata_ga_nai", "x64/zutto_dekiru", "cmd/powershell_base64"]
+    description: "Optional encoder (empty = none)"
+
+  outfile:
+    label: "Output"
+    type: string
+    default: "/tmp/payload.bin"
+    required: true
+    description: "Path to write the generated payload"
