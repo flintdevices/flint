@@ -6,10 +6,15 @@ from collections import deque
 from typing import Any
 
 from flint.core.tool import flint_tool
+from flint.display.config import _default_font
+from flint.ui.theme import Theme
+from pixie.primitives import HEADER_H as _HEADER_H, draw_tool_header, draw_badge
+from pixie.key_hints import render_key_hints, HINT_H
+from pixie.tokens import WARNING, ERROR
+from pixie.widgets import LineChart, Canvas
 
-_HEADER_H = 18
 _PAD_X = 4
-_PAD_Y = 2
+_PAD_Y = 4
 _HISTORY_LEN = 60
 _RSSI_WINDOW = 60
 _DEFAULT_THRESHOLD = 0.30
@@ -28,6 +33,7 @@ class HumanDetectorEngine:
     """Pure detection engine — no HAL, no threading. Testable in isolation."""
 
     def __init__(self, threshold: float = _DEFAULT_THRESHOLD) -> None:
+        self._lock = threading.Lock()
         self._rssi_window: deque[float] = deque(maxlen=_RSSI_WINDOW)
         self._motion_history: deque[float] = deque(maxlen=_HISTORY_LEN)
         self.var_max: float = 1.0
@@ -38,33 +44,48 @@ class HumanDetectorEngine:
         self.ap_count: int = 0
 
     def push_rssi(self, rssi: float, bssid: str = "") -> None:
-        self._rssi_window.append(rssi)
-        if bssid:
-            self._bssids.add(bssid)
+        with self._lock:
+            self._rssi_window.append(rssi)
+            if bssid:
+                self._bssids.add(bssid)
 
     def tick(self) -> None:
-        self.ap_count = len(self._bssids)
-        self._bssids.clear()
-
-        var = _population_variance(list(self._rssi_window))
-        if var > self.var_max:
-            self.var_max = var
-        self.motion_now = min(var / self.var_max, 1.0)
-        self._motion_history.append(self.motion_now)
-        self.presence = self.motion_now > self.threshold
+        with self._lock:
+            self.ap_count = len(self._bssids)
+            self._bssids.clear()
+            var = _population_variance(list(self._rssi_window))
+            if var > self.var_max:
+                self.var_max = var
+            self.motion_now = min(var / self.var_max, 1.0)
+            self._motion_history.append(self.motion_now)
+            self.presence = self.motion_now > self.threshold
 
     def calibrate(self) -> None:
-        self._rssi_window.clear()
-        self._motion_history.clear()
-        self.var_max = 1.0
-        self.motion_now = 0.0
-        self.presence = False
+        with self._lock:
+            self._rssi_window.clear()
+            self._motion_history.clear()
+            self.var_max = 1.0
+            self.motion_now = 0.0
+            self.presence = False
 
     def adjust_threshold(self, delta: float) -> None:
-        self.threshold = max(0.05, min(0.95, self.threshold + delta))
+        with self._lock:
+            self.threshold = max(0.05, min(0.95, self.threshold + delta))
 
     def motion_history_list(self) -> list[float]:
-        return list(self._motion_history)
+        with self._lock:
+            return list(self._motion_history)
+
+    def snapshot(self) -> dict:
+        """Return a consistent point-in-time snapshot of display fields."""
+        with self._lock:
+            return {
+                "motion_now": self.motion_now,
+                "presence": self.presence,
+                "ap_count": self.ap_count,
+                "threshold": self.threshold,
+                "history": list(self._motion_history),
+            }
 
 
 @flint_tool
@@ -95,16 +116,23 @@ BACK: Exit
         self._ctx: Any = None
         self._worker: threading.Thread | None = None
         self._tick_worker: threading.Thread | None = None
+        self._error: str | None = None
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
         self._stop = threading.Event()
         self._engine = HumanDetectorEngine()
         self._calibrating = False
+        self._error = None
         try:
-            self._iface = ctx.hal.wifi_monitor_mode("")
-        except Exception:
-            self._iface = "wlan0mon"
+            iface = ctx.hal.wifi_monitor_mode("")
+            # monitor_mode("") returns "" in mock — treat empty string as failure
+            if not iface:
+                raise RuntimeError("monitor_mode returned empty interface name")
+            self._iface = iface
+        except Exception as exc:
+            self._error = f"Monitor mode unavailable: {exc}"
+            self._iface = None
         self._worker = threading.Thread(target=self._sniff_loop, daemon=True)
         self._worker.start()
         self._tick_worker = threading.Thread(target=self._tick_loop, daemon=True)
@@ -118,6 +146,7 @@ BACK: Exit
             except Exception:
                 pass
         self._iface = None
+        self._ctx = None
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if key == "OK":
@@ -125,11 +154,10 @@ BACK: Exit
             self._calibrating = True
             self._calibrate_until = time.monotonic() + _CALIBRATE_SECS
         elif key == "BACK":
-            self.deinit(ctx)
             return "BACK"
-        elif key == "F2":
+        elif key in ("F2", "KEY2"):
             self._engine.adjust_threshold(+_THRESHOLD_STEP)
-        elif key == "F3":
+        elif key in ("F3", "KEY3"):
             self._engine.adjust_threshold(-_THRESHOLD_STEP)
         return None
 
@@ -142,8 +170,8 @@ BACK: Exit
                 self._on_beacon,
                 self._stop.is_set,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            self._error = f"Sniff error: {exc}"
 
     def _on_beacon(self, beacon: dict) -> None:
         rssi = beacon.get("rssi", -80)
@@ -159,13 +187,6 @@ BACK: Exit
                 self._engine.tick()
 
     def render(self, c: Any, img: Any, theme: Any = None) -> None:
-        from flint.ui.theme import Theme
-        from flint.display.config import _default_font
-        from pixie.primitives import draw_tool_header, draw_badge
-        from pixie.key_hints import render_key_hints, HINT_H
-        from pixie.tokens import WARNING, ERROR
-        from pixie.widgets import LineChart
-
         _t = theme or Theme()
         w, h = img.width, img.height
         font_sm = _default_font(_t.font_size_sm)
@@ -173,34 +194,46 @@ BACK: Exit
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        ap_label = f"AP:{self._engine.ap_count}"
+        snap = self._engine.snapshot()
+
+        ap_label = f"AP:{snap['ap_count']}"
         draw_tool_header(c, img, "HUMAN DETECTOR", status_text=ap_label)
 
         y = _HEADER_H + _PAD_Y
 
+        _hints = [("OK", "Calibrate"), ("F2", "Raise"), ("F3", "Lower"), ("BACK", "Exit")]
+
+        if self._error:
+            c.text((_PAD_X, y + 10), self._error, font=font_sm, fill=ERROR)
+            render_key_hints(c, img, _hints, text_color=_t.muted)
+            return
+
         # ── Motion bar ────────────────────────────────────────────────────────────
-        bar_x0 = _PAD_X
-        bar_y0 = y + 2
         bar_h = 10
         bar_max_w = w - _PAD_X * 2 - 36
-        bar_fill_w = max(1, round(self._engine.motion_now * bar_max_w))
-        bar_color = ERROR if self._engine.presence else WARNING
-        c.rectangle([(bar_x0, bar_y0), (bar_x0 + bar_max_w, bar_y0 + bar_h)], fill=_t.status_bg)
-        c.rectangle([(bar_x0, bar_y0), (bar_x0 + bar_fill_w, bar_y0 + bar_h)], fill=bar_color)
-        val_label = f"{self._engine.motion_now:.2f}"
-        c.text((bar_x0 + bar_max_w + 4, bar_y0), val_label, font=font_xs, fill=_t.fg)
 
-        y += bar_h + _PAD_Y * 2 + 2
+        def _paint_bar(draw: Any, bimg: Any, rect: tuple) -> None:
+            bx, by, bw, _ = rect
+            fill_w = max(1, round(snap["motion_now"] * bw))
+            bar_color = ERROR if snap["presence"] else WARNING
+            draw.rectangle([(0, 0), (bw, bar_h)], fill=_t.status_bg)
+            draw.rectangle([(0, 0), (fill_w, bar_h)], fill=bar_color)
+
+        Canvas(painter=_paint_bar).render(c, img, (_PAD_X, y + 2, bar_max_w, bar_h))
+        val_label = f"{snap['motion_now']:.2f}"
+        c.text((_PAD_X + bar_max_w + 4, y + 2), val_label, font=font_xs, fill=_t.fg)
+
+        y += bar_h + _PAD_Y + 2
 
         # ── Presence badge + threshold ────────────────────────────────────────────
-        badge_variant = "error" if self._engine.presence else "success"
+        badge_variant = "error" if snap["presence"] else "success"
         if self._calibrating:
             c.text((_PAD_X, y), "CALIBRATING...", font=font_sm, fill=WARNING)
         else:
-            badge_label = "PRESENCE" if self._engine.presence else "CLEAR"
+            badge_label = "PRESENCE" if snap["presence"] else "CLEAR"
             draw_badge(img, (_PAD_X, y, _PAD_X + 68, y + 12), badge_label, draw=c, variant=badge_variant)
 
-        thr_label = f"THR:{self._engine.threshold:.2f} ▲▼"
+        thr_label = f"THR:{snap['threshold']:.2f} ▲▼"
         thr_w = font_xs.getlength(thr_label) if hasattr(font_xs, "getlength") else 60
         c.text((w - int(thr_w) - _PAD_X, y), thr_label, font=font_xs, fill=_t.muted)
 
@@ -209,21 +242,22 @@ BACK: Exit
         # ── LineChart ─────────────────────────────────────────────────────────────
         chart_bottom = h - HINT_H - _PAD_Y
         chart_h = chart_bottom - y
+        history = snap["history"]
         if chart_h > 20:
-            chart = LineChart(samples=self._engine.motion_history_list(), label="motion")
+            chart = LineChart(samples=history, label="motion")
             chart.render(c, img, (_PAD_X, y, w - _PAD_X * 2, chart_h))
 
-            # threshold reference line
-            if len(self._engine.motion_history_list()) >= 2:
+            if len(history) >= 2:
                 axis_label_w = 24
                 plot_x = _PAD_X + axis_label_w
                 plot_w = w - _PAD_X * 2 - axis_label_w - 4
-                thr_y = y + 4 + round((1.0 - self._engine.threshold) * (chart_h - 16))
-                c.line(
-                    [(plot_x, thr_y), (plot_x + plot_w, thr_y)],
-                    fill=_t.muted,
-                    width=1,
-                )
+                thr_y = y + 4 + round((1.0 - snap["threshold"]) * (chart_h - 16))
+
+                def _paint_thr_line(draw: Any, bimg: Any, rect: tuple) -> None:
+                    _, _, lw, _ = rect
+                    draw.line([(0, 0), (lw, 0)], fill=_t.muted, width=1)
+
+                Canvas(painter=_paint_thr_line).render(c, img, (plot_x, thr_y, plot_w, 1))
 
         # ── Key hints ─────────────────────────────────────────────────────────────
-        render_key_hints(c, img, [("OK", "Calibrate"), ("F2", "▲"), ("F3", "▼"), ("BACK", "Exit")])
+        render_key_hints(c, img, _hints, text_color=_t.muted)

@@ -58,7 +58,7 @@ class MockWifiHAL:
         }
 
     def monitor_mode(self, interface: str) -> str:
-        return interface
+        return interface or "wlan0mon"
 
     def disable_monitor_mode(self, interface: str) -> None:
         pass

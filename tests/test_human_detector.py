@@ -201,3 +201,162 @@ def test_render_calibrating_does_not_raise(tool, ctx):
     draw = ScaledDraw(img)
     tool.render(draw, img)  # must not raise during calibration
     tool.deinit(ctx)
+
+
+# ── New tests for the 6 issues found in review ────────────────────────────────
+
+
+def test_engine_has_lock():
+    """HumanDetectorEngine must carry a threading.Lock."""
+    from tools.wifi.human_detector import HumanDetectorEngine
+    import threading
+    eng = HumanDetectorEngine()
+    assert hasattr(eng, "_lock"), "engine must have a _lock attribute"
+    assert isinstance(eng._lock, type(threading.Lock())), "_lock must be a Lock"
+
+
+def test_engine_push_rssi_thread_safe():
+    """Concurrent push_rssi + tick must not raise RuntimeError."""
+    import threading
+    from tools.wifi.human_detector import HumanDetectorEngine
+    eng = HumanDetectorEngine()
+    errors = []
+
+    def pusher():
+        for _ in range(500):
+            try:
+                eng.push_rssi(-60.0 + (_ % 20), "AA:BB:CC:DD:EE:01")
+            except Exception as e:
+                errors.append(e)
+
+    def ticker():
+        for _ in range(100):
+            try:
+                eng.tick()
+            except Exception as e:
+                errors.append(e)
+
+    t1 = threading.Thread(target=pusher)
+    t2 = threading.Thread(target=ticker)
+    t1.start()
+    t2.start()
+    t1.join()
+    t2.join()
+    assert errors == [], f"Thread-safety errors: {errors}"
+
+
+def test_engine_calibrate_thread_safe():
+    """calibrate() called from main thread while tick() runs concurrently must not raise."""
+    import threading
+    from tools.wifi.human_detector import HumanDetectorEngine
+    eng = HumanDetectorEngine()
+    for v in [-60.0, -40.0]:
+        eng.push_rssi(v)
+    errors = []
+
+    def ticker():
+        for _ in range(200):
+            try:
+                eng.tick()
+            except Exception as e:
+                errors.append(e)
+
+    t = threading.Thread(target=ticker)
+    t.start()
+    for _ in range(50):
+        try:
+            eng.calibrate()
+        except Exception as e:
+            errors.append(e)
+    t.join()
+    assert errors == [], f"calibrate() thread-safety errors: {errors}"
+
+
+def test_on_key_back_does_not_call_deinit_twice(tool, ctx):
+    """on_key(BACK) must not trigger deinit internally — the shell calls deinit separately."""
+    deinit_calls = []
+    original_deinit = tool.deinit
+
+    def counting_deinit(c):
+        deinit_calls.append(1)
+        original_deinit(c)
+
+    tool.deinit = counting_deinit
+    tool.init(ctx)
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK"
+    # on_key itself must NOT call deinit — that's the shell's job
+    assert len(deinit_calls) == 0, (
+        f"on_key(BACK) called deinit {len(deinit_calls)} time(s); it must not"
+    )
+    tool.deinit(ctx)  # shell's call — must succeed cleanly
+
+
+def test_deinit_clears_ctx(tool, ctx):
+    """deinit must set _ctx = None for re-entry hygiene."""
+    tool.init(ctx)
+    tool.deinit(ctx)
+    assert tool._ctx is None, "_ctx must be None after deinit"
+
+
+def test_init_with_empty_iface_falls_back_gracefully(tool, ctx):
+    """When wifi_monitor_mode raises, the error is surfaced via _error, not silently ignored."""
+    def bad_monitor_mode(iface):
+        raise RuntimeError("no wifi interface")
+    ctx.hal.wifi_monitor_mode = bad_monitor_mode
+    tool.init(ctx)
+    assert tool._error is not None, (
+        "init must store an error message when monitor mode fails, not silently fall back"
+    )
+    tool.deinit(ctx)
+
+
+def test_render_shows_error_when_sniff_failed(tool, ctx):
+    """When sniffing fails, render must display the error instead of a blank screen."""
+    def bad_monitor_mode(iface):
+        raise RuntimeError("no wifi")
+    ctx.hal.wifi_monitor_mode = bad_monitor_mode
+    tool.init(ctx)
+    time.sleep(0.05)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+    # If error is shown, the image will have pixels set in the body area
+    body_pixels = [img.getpixel((x, 60)) for x in range(4, 316, 10)]
+    assert any(sum(p) > 30 for p in body_pixels), "Error message must be rendered"
+
+
+def test_sniff_loop_error_stored(tool, ctx):
+    """When wifi_sniff_beacons raises, the exception must be captured in _error."""
+    def broken_sniff(iface, on_beacon, stop_flag):
+        raise OSError("permission denied")
+
+    ctx.hal.wifi_sniff_beacons = broken_sniff
+    tool.init(ctx)
+    # Give the worker thread time to fail
+    time.sleep(0.1)
+    assert tool._error is not None, "_error must be set when sniff_beacons raises"
+    tool.deinit(ctx)
+
+
+def test_on_key_key2_raises_threshold(tool, ctx):
+    """KEY2 must be accepted as an alias for F2 (raise threshold)."""
+    tool.init(ctx)
+    before = tool._engine.threshold
+    tool.on_key(ctx, "KEY2")
+    assert tool._engine.threshold == pytest.approx(before + _THRESHOLD_STEP), (
+        "KEY2 must alias F2 and raise the threshold"
+    )
+    tool.deinit(ctx)
+
+
+def test_on_key_key3_lowers_threshold(tool, ctx):
+    """KEY3 must be accepted as an alias for F3 (lower threshold)."""
+    tool.init(ctx)
+    before = tool._engine.threshold
+    tool.on_key(ctx, "KEY3")
+    assert tool._engine.threshold == pytest.approx(before - _THRESHOLD_STEP), (
+        "KEY3 must alias F3 and lower the threshold"
+    )
+    tool.deinit(ctx)
