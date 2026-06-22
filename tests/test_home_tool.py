@@ -81,11 +81,10 @@ def test_up_pushes_tool_screen():
     ctx.nav.push.assert_called_once()
 
 
-def test_tab_activates_info_panel():
+def test_help_painter_is_callable():
+    # Help is now delivered via help_painter; ToolScreen handles F1 interception.
     t, ctx = _tool()
-    t.on_key(ctx, "TAB")
-    assert t._help_panel is not None
-    assert t._help_panel.active is True
+    assert callable(t.help_painter)
 
 
 def test_long_back_returns_quit():
