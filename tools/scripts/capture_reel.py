@@ -78,26 +78,34 @@ class Scene:
     label: str
     keys: list[str]
     settle: float
+    action_key: str | None = None   # key shown as badge at scene start
+    menu_mode: str = "carousel"     # "carousel" or "list" — written to prefs before app start
 
 
 _TO_HOME_MENU = ["OK"]
 
-_TO_WIFI = _TO_HOME_MENU + ["RIGHT"] * 10 + ["OK"]
-_TO_NET  = _TO_HOME_MENU + ["RIGHT"] * 7 + ["OK"]
-_TO_RF   = _TO_HOME_MENU + ["RIGHT"] * 8 + ["OK"]
-_TO_GPS  = _TO_HOME_MENU + ["RIGHT"] * 1 + ["OK"]
-_TO_NFC  = _TO_HOME_MENU + ["RIGHT"] * 6 + ["OK"]
-_TO_SYS  = _TO_HOME_MENU + ["RIGHT"] * 11 + ["OK"]
+_TO_TOOLS = _TO_HOME_MENU + ["RIGHT"] * 9 + ["OK"]
+_TO_WIFI  = _TO_HOME_MENU + ["RIGHT"] * 10 + ["OK"]
+_TO_NET   = _TO_HOME_MENU + ["RIGHT"] * 7 + ["OK"]
+_TO_RF    = _TO_HOME_MENU + ["RIGHT"] * 8 + ["OK"]
+_TO_NFC   = _TO_HOME_MENU + ["RIGHT"] * 6 + ["OK"]
+_TO_SYS   = _TO_HOME_MENU + ["RIGHT"] * 11 + ["OK"]
+
+# Network: Shell Tools slot is idx 3; Ping is sub-idx 11; 3 params → DOWN×3 + OK to run
+_TO_PING_RUN = _TO_NET + ["RIGHT"] * 3 + ["OK"] + ["RIGHT"] * 11 + ["OK"] + ["DOWN"] * 3 + ["OK"]
 
 SCENES: list[Scene] = [
-    Scene("home",    "Home",           [],                                          0.5),
-    Scene("wifi",    "WiFi Scan",      _TO_WIFI + ["RIGHT"] * 14 + ["OK"],         6.0),
-    Scene("deauth",  "Deauth Attack",  _TO_WIFI + ["RIGHT"] * 2 + ["OK"] + ["OK"] + ["DOWN"] * 4 + ["OK"], 6.0),
-    Scene("probe",   "Probe Scan",     _TO_WIFI + ["RIGHT"] * 12 + ["OK"] + ["TAB"], 4.0),
-    Scene("sysmon",  "System Monitor", _TO_SYS  + ["RIGHT"] * 2 + ["OK"],          3.0),
-    Scene("nfc",     "NFC Scan",       _TO_NFC  + ["OK"] + ["TAB"],                5.0),
-    Scene("rf",      "RF Scan",        _TO_RF   + ["OK"] + ["TAB"],                6.0),
-    Scene("gps",     "GPS Info",       _TO_GPS  + ["OK"],                          3.0),
+    # slug          label              keys                                                            settle  action   menu_mode
+    Scene("home",       "Home",           [],                                                          0.5,  None,  "carousel"),
+    Scene("list_menu",  "Categories",     _TO_HOME_MENU,                                              1.0,  "OK",   "list"),
+    Scene("wifi",       "WiFi Scan",      _TO_WIFI + ["RIGHT"] * 14 + ["OK"],                         6.0,  "OK",   "carousel"),
+    Scene("deauth",     "Deauth Attack",  _TO_WIFI + ["RIGHT"] * 2 + ["OK"] + ["OK"] + ["DOWN"] * 4 + ["OK"], 6.0, "OK", "carousel"),
+    Scene("sysmon",     "System Monitor", _TO_SYS  + ["RIGHT"] * 2 + ["OK"],                          3.0,  "OK",   "carousel"),
+    Scene("codegotchi", "CodeGotchi",     _TO_TOOLS + ["OK"],                                         3.0,  "OK",   "carousel"),
+    Scene("ping",       "Ping",           _TO_PING_RUN,                                               6.0,  "OK",   "carousel"),
+    Scene("nfc",        "NFC Scan",       _TO_NFC  + ["OK"] + ["TAB"],                                5.0,  "TAB",  "carousel"),
+    Scene("rf",         "RF Scan",        _TO_RF   + ["OK"] + ["TAB"],                                6.0,  "TAB",  "carousel"),
+    Scene("probe",      "Probe Scan",     _TO_WIFI + ["RIGHT"] * 12 + ["OK"] + ["TAB"],               4.0,  "TAB",  "carousel"),
 ]
 
 
@@ -160,6 +168,7 @@ async def _kill_port() -> None:
         if out.strip() == b"free":
             return
         await asyncio.sleep(0.25)
+    print(f"WARNING: port {PORT} may still be in use")
 
 
 async def _setup_auth() -> None:
@@ -250,6 +259,7 @@ async def build_reel() -> None:
             print(f"\n→ scene: {scene.slug} ({scene.label})")
             _AUTH_TOKEN = None
             await _kill_port()
+            _set_prefs(scene.menu_mode)
             proc = await _start_app()
 
             try:
@@ -306,22 +316,20 @@ async def build_reel() -> None:
     print(f"  size: {out_mp4.stat().st_size / 1024 / 1024:.1f} MB")
 
 
-def _set_prefs() -> dict:
-    import json
+def _set_prefs(menu_mode: str = "carousel") -> dict:
     prefs_path = Path.home() / ".flint" / "prefs.json"
     original: dict = {}
     try:
         if prefs_path.exists():
             original = json.loads(prefs_path.read_text())
         prefs_path.parent.mkdir(parents=True, exist_ok=True)
-        prefs_path.write_text(json.dumps({**original, "menu_mode": "carousel"}, indent=2))
+        prefs_path.write_text(json.dumps({**original, "menu_mode": menu_mode}, indent=2))
     except Exception as e:
         print(f"Warning: could not set prefs: {e}")
     return original
 
 
 def _restore_prefs(original: dict) -> None:
-    import json
     prefs_path = Path.home() / ".flint" / "prefs.json"
     try:
         if original:

@@ -25,9 +25,13 @@ CANVAS_H = 3840
 LAND_W = CANVAS_H   # 3840 (landscape sub-canvas width)
 LAND_H = CANVAS_W   # 2160 (landscape sub-canvas height)
 
-SCALE  = 12
-DISP_W = 320 * SCALE   # 3840
-DISP_H = 170 * SCALE   # 2040
+# The emulator renders at EMULATOR_SCALE=2 (640×340). The WebSocket multiplies
+# by SCALE on top of that, so the received JPEG is 320*2*SCALE × 170*2*SCALE.
+# We want the final JPEG to be LAND_W×(≤LAND_H) = 3840×2040, so SCALE=6.
+EMULATOR_SCALE = 2
+SCALE  = 6
+DISP_W = 320 * EMULATOR_SCALE * SCALE   # 3840
+DISP_H = 170 * EMULATOR_SCALE * SCALE   # 2040
 
 WATERMARK_COLOR: tuple[int, int, int, int] = (255, 255, 255, 64)   # white 25% alpha
 TRANSITION_FRAMES = 8
@@ -106,6 +110,9 @@ def add_watermark(img: Image.Image, rotated: bool = False) -> None:
     img.paste(rgba_base.convert("RGB"))
 
 
+BORDER_PX = 6   # border thickness in landscape pixels
+
+
 def compose_scene_frame(jpeg: bytes, label: str) -> Image.Image:
     """Compose a pre-scaled flint JPEG frame on the portrait canvas."""
     canvas = bg()
@@ -115,6 +122,15 @@ def compose_scene_frame(jpeg: bytes, label: str) -> Image.Image:
     ly = (LAND_H - DISP_H) // 2
     landscape.paste(disp, (lx, ly))
     ld = ImageDraw.Draw(landscape)
+
+    # Border around the display area
+    border = BORDER_PX
+    ld.rectangle(
+        [lx - border, ly - border, lx + DISP_W + border - 1, ly + DISP_H + border - 1],
+        outline=CYAN_500,
+        width=border,
+    )
+
     font_label = load_font(56)
     margin = 48
     ld.text(
@@ -124,6 +140,7 @@ def compose_scene_frame(jpeg: bytes, label: str) -> Image.Image:
         fill=CYAN_500,
         anchor="rb",
     )
+
     add_watermark(landscape, rotated=False)
     portrait = landscape.rotate(90, expand=True)
     canvas.paste(portrait, (0, 0))
