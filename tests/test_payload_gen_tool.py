@@ -651,6 +651,44 @@ def test_tcp_listener_stop_is_idempotent():
     listener.stop()  # must not raise
 
 
+# --- SERVE ---
+
+def test_render_serve_state_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._state = "SERVE"
+    tool._http_server = None
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_ok_on_serve_transitions_to_listen_confirm(tool, ctx):
+    tool.init(ctx)
+    tool._state = "SERVE"
+    tool.on_key(ctx, "OK")
+    assert tool._state == "LISTEN_CONFIRM"
+    tool.deinit(ctx)
+
+
+def test_back_on_serve_stops_server_and_exits(tool, ctx):
+    from tools.net.payload_gen import _HttpFileServer
+    tool.init(ctx)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        f.write(b"x")
+        path = f.name
+    try:
+        tool._http_server = _HttpFileServer()
+        tool._http_server.start(path, port=19230)
+        tool._state = "SERVE"
+        result = tool.on_key(ctx, "BACK")
+        assert result == "BACK"
+        assert tool._http_server is None
+    finally:
+        Path(path).unlink(missing_ok=True)
+        tool.deinit(ctx)
+
+
 # --- new state attributes ---
 
 def test_tool_has_post_gen_attributes(tool, ctx):

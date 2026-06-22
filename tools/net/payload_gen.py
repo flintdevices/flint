@@ -372,6 +372,14 @@ class PayloadGenTool:
                     self._state = "SERVE_CONFIRM"
             elif result == "BACK":
                 return "BACK"
+        elif self._state == "SERVE":
+            if key == "OK":
+                self._state = "LISTEN_CONFIRM"
+            elif key == "BACK":
+                if self._http_server is not None:
+                    self._http_server.stop()
+                    self._http_server = None
+                return "BACK"
         return None
 
     def render(self, draw: "RenderTarget", img, theme: "Theme | None" = None) -> None:  # type: ignore[override]
