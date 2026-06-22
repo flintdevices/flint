@@ -519,6 +519,49 @@ def test_tcp_listener_stop_is_idempotent():
     listener.stop()  # must not raise
 
 
+# --- new state attributes ---
+
+def test_tool_has_post_gen_attributes(tool, ctx):
+    tool.init(ctx)
+    assert hasattr(tool, "_http_server")
+    assert hasattr(tool, "_listener")
+    assert hasattr(tool, "_serve_port")
+    assert hasattr(tool, "_serve_file")
+    assert hasattr(tool, "_listen_port")
+    assert hasattr(tool, "_listen_mode")
+    tool.deinit(ctx)
+
+
+def test_serve_port_default_is_9191(tool, ctx):
+    tool.init(ctx)
+    assert tool._serve_port == 9191
+    tool.deinit(ctx)
+
+
+def test_deinit_stops_http_server(tool, ctx):
+    from tools.net.payload_gen import _HttpFileServer
+    tool.init(ctx)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        f.write(b"x")
+        path = f.name
+    try:
+        tool._http_server = _HttpFileServer()
+        tool._http_server.start(path, port=19210)
+        tool.deinit(ctx)
+        assert tool._http_server is None
+    finally:
+        Path(path).unlink(missing_ok=True)
+
+
+def test_deinit_stops_listener(tool, ctx):
+    from tools.net.payload_gen import _TcpListener
+    tool.init(ctx)
+    tool._listener = _TcpListener()
+    tool._listener.start(host="127.0.0.1", port=19211, mode="listen")
+    tool.deinit(ctx)
+    assert tool._listener is None
+
+
 def test_tcp_listener_connect_mode_receives_data():
     from tools.net.payload_gen import _TcpListener
     # Start a local echo-like server first

@@ -282,6 +282,12 @@ class PayloadGenTool:
         self._error: str | None = None
         self._worker: threading.Thread | None = None
         self._lock = threading.Lock()
+        self._http_server: _HttpFileServer | None = None
+        self._listener: _TcpListener | None = None
+        self._serve_port: int = 9191
+        self._serve_file: str = ""
+        self._listen_port: int = 4444
+        self._listen_mode: str = "listen"
 
     def init(self, ctx: "FlintContext") -> None:
         has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
@@ -298,9 +304,16 @@ class PayloadGenTool:
         if self._worker is not None:
             self._worker.join(timeout=2)
             self._worker = None
+        if self._listener is not None:
+            self._listener.stop()
+            self._listener = None
+        if self._http_server is not None:
+            self._http_server.stop()
+            self._http_server = None
         self._param_screen = None
         self._state = "PARAMS"
         self._error = None
+        self._serve_file = ""
 
     def is_text_editing(self, ctx: "FlintContext") -> bool:
         if self._state == "PARAMS" and self._param_screen is not None:
