@@ -26,7 +26,6 @@ from flint.display.theme import (
 from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import HEADER_H
-from pixie.keys import KEY1
 from pixie.widgets import StatCard, StatsGrid
 
 if TYPE_CHECKING:
@@ -87,6 +86,17 @@ class CctvScannerTool:
     name = "CCTV Scanner"
     category = "Network"
     icon = ""
+    help_text = """\
+# CCTV Scanner
+Discovers IP cameras on the local network and attempts default credentials.
+
+# Controls
+OK      Scan / select camera
+TAB     Switch scan mode (LAN / Single)
+▲▼      Navigate camera list
+▶       Camera list view
+BACK    Exit / go back
+"""
 
     _MODES = _MODES
 
@@ -634,7 +644,7 @@ class CctvScannerTool:
                         target=self._stream_worker,
                         args=(url, creds), daemon=True,
                     ).start()
-        elif key in (KEY1, "TAB"):
+        elif key == "TAB":
             if view == _VIEW_STATS:
                 with self._lock:
                     self._mode_idx = (self._mode_idx + 1) % len(_MODES)

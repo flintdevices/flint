@@ -10,7 +10,6 @@ from flint.display.theme import ERROR, WARNING
 from flint.ui.key_hints import HINT_H
 from flint.ui.primitives import HEADER_H, draw_badge
 from flint.ui.theme import Theme
-from pixie.keys import KEY1
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from flint.ble.findmy_runtime import FINDMY_RUNTIME
 
@@ -82,6 +81,16 @@ class FindMyBeaconTool(FormScreenBase):
     name     = "FindMy Beacon"
     category = "Bluetooth"
     icon     = chr(0xF3C5)
+    help_text = """\
+# FindMy Beacon
+Broadcasts an Apple FindMy advertisement packet to appear as a lost device.
+
+# Controls
+OK / TAB   Toggle beacon on / off
+◄ ►        Change setting
+▲▼         Navigate rows
+BACK       Exit
+"""
 
     def __init__(self) -> None:
         rows = [
@@ -174,7 +183,7 @@ class FindMyBeaconTool(FormScreenBase):
         pass  # beacon outlives the tool screen by design
 
     def on_key(self, ctx: Any, key: str) -> str | tuple | None:  # type: ignore[override]
-        if key in ("OK", "TAB", KEY1):
+        if key in ("OK", "TAB"):
             self._toggle_beacon()
             return None
         if key in ("LEFT", "RIGHT") and self.at_row("mac"):

@@ -81,10 +81,11 @@ def test_on_key_up_down_does_not_raise(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_key1_cycles_mode(tool, ctx):
+def test_on_key_tab_cycles_mode(tool, ctx):
+    # KEY1 was a redundant alias for TAB — removed (ADR-0014). TAB is the canonical key.
     tool.init(ctx)
     initial_mode = tool._mode_idx
-    tool.on_key(ctx, "KEY1")
+    tool.on_key(ctx, "TAB")
     assert tool._mode_idx != initial_mode or len(tool._MODES) == 1
     tool.deinit(ctx)
 

@@ -20,7 +20,7 @@ from flint.display.theme import (
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from pixie.keys import KEY1, KEY2
+from pixie.keys import KEY2
 from pixie.widgets import ScrollableTable, StatCard, StatsGrid
 
 if TYPE_CHECKING:
@@ -93,6 +93,18 @@ class AnomalyDetectorTool:
     name = "Anomaly Detector"
     category = "Network"
     icon = chr(0xF06E)  # fa-eye
+    help_text = """\
+# Anomaly Detector
+Monitors Wi-Fi traffic and flags deviations from a learned baseline.
+
+# Controls
+OK      Start / stop monitoring
+TAB     Start training on current traffic
+F2      Clear baseline and alerts
+◄ ►     Switch view (Live / Alerts / Stats)
+▲▼      Scroll alerts
+BACK    Exit
+"""
 
     def __init__(self) -> None:
         self._monitoring = False
@@ -404,7 +416,7 @@ class AnomalyDetectorTool:
                 threading.Thread(target=self._sniff_worker, daemon=True, name="flint-sniff").start()
                 threading.Thread(target=self._detect_worker, daemon=True, name="flint-detect").start()
 
-        elif key in (KEY1, "TAB") and self._monitoring and not self._training:
+        elif key == "TAB" and self._monitoring and not self._training:
             threading.Thread(target=self._train_worker, daemon=True).start()
 
         elif key in (KEY2, "F2"):
