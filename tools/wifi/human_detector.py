@@ -158,6 +158,10 @@ BACK: Exit
         self._worker: threading.Thread | None = None
         self._tick_worker: threading.Thread | None = None
         self._error: str | None = None
+        self._mode: str = "simple"
+        self._blips: dict[str, Blip] = {}
+        self._ripples: list[Ripple] = []
+        self._last_blip_bearing: float | None = None
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
@@ -165,6 +169,9 @@ BACK: Exit
         self._engine = HumanDetectorEngine()
         self._calibrating = False
         self._error = None
+        self._blips = {}
+        self._ripples = []
+        self._last_blip_bearing = None
         try:
             iface = ctx.hal.wifi_monitor_mode("")
             # monitor_mode("") returns "" in mock — treat empty string as failure
@@ -215,9 +222,34 @@ BACK: Exit
             self._error = f"Sniff error: {exc}"
 
     def _on_beacon(self, beacon: dict) -> None:
-        rssi = beacon.get("rssi", -80)
+        rssi = float(beacon.get("rssi", -80))
         bssid = beacon.get("bssid", "")
-        self._engine.push_rssi(float(rssi), bssid)
+        self._engine.push_rssi(rssi, bssid)
+        if not bssid:
+            return
+        now = time.monotonic()
+        if bssid in self._blips:
+            self._blips[bssid].rssi = rssi
+            self._blips[bssid].last_seen = now
+        else:
+            angle = _blip_angle(bssid)
+            self._blips[bssid] = Blip(
+                bssid=bssid,
+                angle=angle,
+                radius=_blip_radius(rssi, _RADAR_R),
+                rssi=rssi,
+                born=now,
+                last_seen=now,
+            )
+            self._last_blip_bearing = math.degrees(angle) % 360
+            if len(self._blips) > _BLIP_MAX:
+                oldest = min(self._blips, key=lambda k: self._blips[k].last_seen)
+                del self._blips[oldest]
+
+    def _expire_blips(self) -> None:
+        now = time.monotonic()
+        self._blips = {k: v for k, v in self._blips.items()
+                       if now - v.last_seen < _BLIP_TTL}
 
     def _tick_loop(self) -> None:
         while not self._stop.is_set():
@@ -226,6 +258,7 @@ BACK: Exit
                 self._calibrating = False
             if not self._calibrating:
                 self._engine.tick()
+            self._expire_blips()
 
     def render(self, c: Any, img: Any, theme: Any = None) -> None:
         _t = theme or Theme()

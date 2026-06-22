@@ -405,3 +405,46 @@ def test_blip_radius_clamps():
     R = 58
     assert _blip_radius(-10.0, R) == pytest.approx(0.30 * R)
     assert _blip_radius(-120.0, R) == pytest.approx(0.90 * R)
+
+
+# ── Task 2: Blip lifecycle ────────────────────────────────────────────────────
+
+
+def test_blip_created_on_beacon(tool, ctx):
+    """_on_beacon must create a Blip for a new BSSID."""
+    tool.init(ctx)
+    tool._on_beacon({"bssid": "AA:BB:CC:DD:EE:01", "rssi": -60})
+    assert "AA:BB:CC:DD:EE:01" in tool._blips
+    tool.deinit(ctx)
+
+
+def test_blip_updated_on_repeat_beacon(tool, ctx):
+    """_on_beacon must update rssi and last_seen for an existing BSSID."""
+    tool.init(ctx)
+    tool._on_beacon({"bssid": "AA:BB:CC:DD:EE:01", "rssi": -60})
+    born = tool._blips["AA:BB:CC:DD:EE:01"].born
+    tool._on_beacon({"bssid": "AA:BB:CC:DD:EE:01", "rssi": -55})
+    b = tool._blips["AA:BB:CC:DD:EE:01"]
+    assert b.rssi == pytest.approx(-55.0)
+    assert b.born == pytest.approx(born)
+    tool.deinit(ctx)
+
+
+def test_blip_cap_at_12(tool, ctx):
+    """More than 12 unique BSSIDs: oldest is evicted."""
+    tool.init(ctx)
+    for i in range(13):
+        tool._on_beacon({"bssid": f"AA:BB:CC:DD:EE:{i:02X}", "rssi": -60})
+    assert len(tool._blips) == 12
+    tool.deinit(ctx)
+
+
+def test_blip_expires_after_ttl(tool, ctx):
+    """Blips not seen for >15 s must be removed by _expire_blips."""
+    from tools.wifi.human_detector import _BLIP_TTL
+    tool.init(ctx)
+    tool._on_beacon({"bssid": "AA:BB:CC:DD:EE:01", "rssi": -60})
+    tool._blips["AA:BB:CC:DD:EE:01"].last_seen = time.monotonic() - _BLIP_TTL - 1.0
+    tool._expire_blips()
+    assert "AA:BB:CC:DD:EE:01" not in tool._blips
+    tool.deinit(ctx)
