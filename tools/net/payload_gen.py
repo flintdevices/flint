@@ -15,6 +15,7 @@ fully on-device, dependency-free workflow.
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -27,7 +28,7 @@ from pixie.font import load_font
 from pixie.render_target import RenderTarget
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from pixie.widgets.canvas import Canvas
-from tools.system._shellcode import (
+from tools.net._shellcode import (
     PAYLOADS,
     generate_shellcode,
     format_raw,
@@ -91,7 +92,7 @@ class PayloadGenTool:
 
     id = "payload_gen"
     name = "Payload Gen"
-    category = "Tools"
+    category = "Network"
     icon = chr(0xF192)  # fa-dot-circle-o
 
     def __init__(self) -> None:
@@ -99,6 +100,8 @@ class PayloadGenTool:
         self._state: str = "PARAMS"
         self._result_msg: str = ""
         self._error: str | None = None
+        self._worker: threading.Thread | None = None
+        self._lock = threading.Lock()
 
     def init(self, ctx: "FlintContext") -> None:
         has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
@@ -112,6 +115,9 @@ class PayloadGenTool:
         self._error = None
 
     def deinit(self, ctx: "FlintContext") -> None:
+        if self._worker is not None:
+            self._worker.join(timeout=2)
+            self._worker = None
         self._param_screen = None
         self._state = "PARAMS"
         self._error = None
@@ -129,14 +135,14 @@ class PayloadGenTool:
             if isinstance(result, tuple):
                 return result
             if result == "RUN":
-                self._generate()
                 self._state = "RESULT"
+                self._worker = threading.Thread(target=self._generate, daemon=True)
+                self._worker.start()
             elif result == "BACK":
                 return "BACK"
         elif self._state == "RESULT":
             if key == "BACK":
-                self._state = "PARAMS"
-                self._error = None
+                return "BACK"
         return None
 
     def render(self, draw: "RenderTarget", img, theme: "Theme | None" = None) -> None:  # type: ignore[override]
@@ -188,10 +194,20 @@ class PayloadGenTool:
         v = self._param_screen.values
 
         payload = str(v.get("payload", "")).strip()
-        lhost = str(v.get("lhost", "127.0.0.1")).strip() or "127.0.0.1"
+        lhost = str(v.get("lhost", "")).strip()
         lport = int(v.get("lport", 4444))
         fmt = str(v.get("format", "elf")).strip()
         outfile = str(v.get("outfile", "")).strip()
+
+        is_reverse = "reverse" in payload
+        if is_reverse and not lhost:
+            with self._lock:
+                self._error = "LHOST is required for reverse TCP payloads"
+                self._result_msg = ""
+            return
+
+        if not lhost:
+            lhost = "0.0.0.0"
 
         try:
             sc = generate_shellcode(payload, lhost=lhost, lport=lport)
@@ -212,8 +228,10 @@ class PayloadGenTool:
                 data = format_raw(sc)
 
             Path(outfile).write_bytes(data)
-            self._result_msg = f"{outfile} ({len(data)} bytes, {fmt})"
-            self._error = None
+            with self._lock:
+                self._result_msg = f"{outfile} ({len(data)} bytes, {fmt})"
+                self._error = None
         except Exception as exc:
-            self._error = str(exc)
-            self._result_msg = ""
+            with self._lock:
+                self._error = str(exc)
+                self._result_msg = ""

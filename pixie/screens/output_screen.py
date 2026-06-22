@@ -4,7 +4,9 @@ from typing import Callable, Any
 from PIL import Image
 
 from pixie.font import load_font
-from pixie.tokens import WARNING, ERROR
+from pixie.key_hints import HINT_H, render_key_hints
+from pixie.theme_provider import MockThemeProvider
+from pixie.tokens import WARNING, ERROR, SUCCESS
 from pixie.widgets.scrollbar import draw_scrollbar
 
 
@@ -55,13 +57,12 @@ class OutputScreen:
         return self._title
 
     def render(self, draw: Any, img: Image.Image, theme: Any = None) -> None:
-        from pixie.theme_provider import MockThemeProvider
         t = theme if theme is not None else MockThemeProvider()
         w, h = img.width, img.height
 
         status_font = load_font(t.font_size_xs)
         status_color = t.accent if self.status == "RUNNING" else (
-            (0, 255, 157) if self.status == "DONE" else ERROR
+            SUCCESS if self.status == "DONE" else ERROR
         )
         status_text = f"[{self.status}]"
         try:
@@ -76,8 +77,7 @@ class OutputScreen:
         )
 
         content_top = t.status_bar_h + t.font_size_xs + 4
-        footer_h = t.font_size_xs + 6
-        content_h = h - content_top - footer_h
+        content_h = h - content_top - HINT_H
         line_h = t.font_size_xs + 2
         visible_lines = max(1, content_h // line_h)
 
@@ -98,15 +98,5 @@ class OutputScreen:
                 accent=t.accent,
             )
 
-        back_text = "[BACK] Stop" if self.status == "RUNNING" else "[BACK] Back"
-        back_font = load_font(t.font_size_xs)
-        try:
-            tw_b = int(draw.textlength(back_text, font=back_font))
-        except Exception:
-            tw_b = len(back_text) * 6
-        draw.text(
-            (w - tw_b - t.padding_x, h - t.font_size_xs - 6),
-            back_text,
-            fill=t.muted,
-            font=back_font,
-        )
+        back_label = "Stop" if self.status == "RUNNING" else "Back"
+        render_key_hints(draw, img, [("BACK", back_label)], text_color=t.muted)

@@ -13,8 +13,8 @@ from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
-from tools.system.payload_gen import PayloadGenTool
-from tools.system._shellcode import (
+from tools.net.payload_gen import PayloadGenTool
+from tools.net._shellcode import (
     PAYLOADS,
     generate_shellcode,
     format_raw,
@@ -341,4 +341,65 @@ def test_render_result_state_does_not_raise(tool, ctx):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+# --- bug fixes ---
+
+def test_back_on_result_exits_tool(tool, ctx):
+    """BACK on RESULT screen must exit the tool, not silently return None."""
+    tool.init(ctx)
+    tool._state = "RESULT"
+    tool._result_msg = "/tmp/payload.bin (76 bytes, elf)"
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK", f"expected 'BACK', got {result!r}"
+    tool.deinit(ctx)
+
+
+def test_generate_does_not_block_on_key(tool, ctx):
+    """_generate must run in a worker thread; on_key('OK') must return before file is written."""
+    import threading
+    import tempfile
+
+    tool.init(ctx)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        outpath = f.name
+
+    try:
+        tool._param_screen.values["payload"] = "linux/x64/shell_reverse_tcp"
+        tool._param_screen.values["lhost"] = "127.0.0.1"
+        tool._param_screen.values["lport"] = 4444
+        tool._param_screen.values["format"] = "raw"
+        tool._param_screen.values["outfile"] = outpath
+
+        # Simulate the param screen returning RUN
+        tool._param_screen._submitted = True
+
+        start = time.perf_counter()
+        tool.on_key(ctx, "OK")
+        elapsed = time.perf_counter() - start
+
+        # on_key must return without waiting for disk I/O
+        assert elapsed < 0.016, f"on_key blocked for {elapsed*1000:.1f}ms — _generate must run in a thread"
+
+        # Wait for worker to finish
+        if tool._worker is not None:
+            tool._worker.join(timeout=2)
+    finally:
+        Path(outpath).unlink(missing_ok=True)
+        tool.deinit(ctx)
+
+
+def test_blank_lhost_on_reverse_tcp_sets_error(tool, ctx):
+    """Blank LHOST on a reverse TCP payload must set _error, not silently use 127.0.0.1."""
+    tool.init(ctx)
+    tool._param_screen.values["payload"] = "linux/x64/shell_reverse_tcp"
+    tool._param_screen.values["lhost"] = ""
+    tool._param_screen.values["lport"] = 4444
+    tool._param_screen.values["format"] = "raw"
+    tool._param_screen.values["outfile"] = "/tmp/payload_test.bin"
+
+    tool._generate()
+
+    assert tool._error is not None, "expected an error for blank LHOST on reverse TCP"
     tool.deinit(ctx)

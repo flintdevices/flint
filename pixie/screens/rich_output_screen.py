@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from pixie.font import load_font
+from pixie.key_hints import render_key_hints
 from pixie.tokens import (
     TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT, STONE_700,
     SUCCESS, ERROR, TEXT_SIZE,
@@ -14,7 +15,6 @@ if TYPE_CHECKING:
     from pixie.render_target import RenderTarget
 
 _HEADER_H = 18
-_FOOTER_H = 14
 
 
 @dataclass
@@ -79,14 +79,4 @@ class RichOutputScreen:
             layout.widget.render(draw, img, layout.rect)
 
     def _render_footer(self, draw: "RenderTarget", img: "Image.Image") -> None:
-        w, h = img.width, img.height
-        font = load_font(TEXT_SIZE["xs"])
-        y = h - _FOOTER_H + 2
-        draw.line([(0, h - _FOOTER_H), (w, h - _FOOTER_H)], fill=STONE_700, width=1)
-        draw.text((8, y), "[◄ ►] SCREENS", fill=TEXT_MUTED, font=font)
-        back_text = "[BACK]"
-        try:
-            tw = draw.textlength(back_text, font=font)
-        except Exception:
-            tw = len(back_text) * 6
-        draw.text((w - tw - 8, y), back_text, fill=TEXT_MUTED, font=font)
+        render_key_hints(draw, img, [("◄ ►", "Screens"), ("BACK", "Back")])
