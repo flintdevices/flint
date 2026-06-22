@@ -28,7 +28,7 @@ The Cardputer evdev layer exposes `F1`–`F4` via the Fn+digit row. The pygame e
 | 1 | `OK` | Enter / web OK button / D-pad OK |
 | 2 | `BACK` | Esc / Back button |
 | 3 | `TAB` | Tab key / Cardputer Tab |
-| 4 | `F1` / `KEY1` | Fn+1 / emulator F1 |
+| 4 | `F1` / `KEY1` | **Help (reserved)** — opens `InfoPanel` via `ToolScreen`; tools must not use F1 for any other purpose |
 | 5 | `F2` / `KEY2` | Fn+2 / emulator F2 |
 | 6 | `F3` / `KEY3` | Fn+3 / emulator F3 |
 | 7 | `F4` / `KEY4` | Fn+4 / emulator F4 |
