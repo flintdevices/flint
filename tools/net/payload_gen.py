@@ -15,6 +15,10 @@ fully on-device, dependency-free workflow.
 
 from __future__ import annotations
 
+import collections
+import http.server
+import socket
+import socketserver
 import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -40,6 +44,65 @@ from tools.net._shellcode import (
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
+
+def _get_local_ip() -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+
+
+class _HttpFileServer:
+    """Serves a single file over HTTP. Thread-safe start/stop."""
+
+    def __init__(self) -> None:
+        self._server: socketserver.TCPServer | None = None
+        self._thread: threading.Thread | None = None
+        self._port: int = 0
+        self._url: str = ""
+
+    @property
+    def port(self) -> int:
+        return self._port
+
+    @property
+    def url(self) -> str:
+        return self._url
+
+    def start(self, path: str, port: int) -> None:
+        file_bytes = Path(path).read_bytes()
+        filename = Path(path).name
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                self.send_header("Content-Length", str(len(file_bytes)))
+                self.end_headers()
+                self.wfile.write(file_bytes)
+
+            def log_message(self, fmt: str, *args: object) -> None:
+                pass
+
+        self._server = socketserver.TCPServer(("0.0.0.0", port), _Handler)
+        self._server.allow_reuse_address = True
+        self._port = port
+        ip = _get_local_ip()
+        self._url = f"http://{ip}:{port}/{filename}"
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        if self._server is not None:
+            self._server.shutdown()
+            self._server = None
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+            self._thread = None
+
 
 _PAYLOAD_NAMES = list(PAYLOADS.keys())
 _FORMATS = ["raw", "c", "python", "elf", "hex"]

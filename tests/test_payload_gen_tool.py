@@ -3,6 +3,8 @@ import struct
 import socket
 import time
 import tempfile
+import threading as _threading
+import urllib.request
 from pathlib import Path
 
 os.environ["FLINT_MOCK_HAL"] = "1"
@@ -403,3 +405,74 @@ def test_blank_lhost_on_reverse_tcp_sets_error(tool, ctx):
 
     assert tool._error is not None, "expected an error for blank LHOST on reverse TCP"
     tool.deinit(ctx)
+
+
+# --- _HttpFileServer ---
+
+def test_http_server_serves_file():
+    from tools.net.payload_gen import _HttpFileServer
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        f.write(b"\xde\xad\xbe\xef" * 4)
+        path = f.name
+    try:
+        srv = _HttpFileServer()
+        srv.start(path, port=19191)
+        try:
+            data = urllib.request.urlopen(f"http://127.0.0.1:{srv.port}/payload.bin", timeout=3).read()
+            assert data == b"\xde\xad\xbe\xef" * 4
+        finally:
+            srv.stop()
+    finally:
+        Path(path).unlink(missing_ok=True)
+
+
+def test_http_server_stop_is_idempotent():
+    from tools.net.payload_gen import _HttpFileServer
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        f.write(b"x")
+        path = f.name
+    try:
+        srv = _HttpFileServer()
+        srv.start(path, port=19192)
+        srv.stop()
+        srv.stop()  # must not raise
+    finally:
+        Path(path).unlink(missing_ok=True)
+
+
+def test_http_server_port_occupied_raises():
+    from tools.net.payload_gen import _HttpFileServer
+    import socket as _socket
+    blocker = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+    blocker.setsockopt(_socket.SOL_SOCKET, _socket.SO_REUSEADDR, 1)
+    blocker.bind(("127.0.0.1", 19193))
+    blocker.listen(1)
+    try:
+        srv = _HttpFileServer()
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+            f.write(b"x")
+            path = f.name
+        try:
+            with pytest.raises(OSError):
+                srv.start(path, port=19193)
+        finally:
+            Path(path).unlink(missing_ok=True)
+    finally:
+        blocker.close()
+
+
+def test_http_server_url_property():
+    from tools.net.payload_gen import _HttpFileServer
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
+        f.write(b"x")
+        path = f.name
+    try:
+        srv = _HttpFileServer()
+        srv.start(path, port=19194)
+        try:
+            assert srv.url.startswith("http://")
+            assert ":19194/" in srv.url
+        finally:
+            srv.stop()
+    finally:
+        Path(path).unlink(missing_ok=True)
