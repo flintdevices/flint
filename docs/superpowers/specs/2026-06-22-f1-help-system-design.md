@@ -154,7 +154,7 @@ All cases where KEY1 is used alongside TAB or OK for the same action — KEY1 is
 | `rf_scan` | KEY1 = Re-scan (same as TAB) | remove KEY1 |
 | `anomaly_detector` | KEY1 = Train (same as TAB) | remove KEY1 |
 | `cctv_scanner` | KEY1 = Mode (same as TAB) | remove KEY1 |
-| `nrf24_mousejack` | verify KEY1 usage | verify and remove if redundant |
+| `nrf24_mousejack` | KEY1 = Rescan (same as TAB) | remove KEY1 |
 
 No functional regression: in all cases the action remains reachable via TAB or OK.
 
