@@ -861,3 +861,27 @@ def test_tcp_listener_connect_mode_receives_data():
         assert any("bind-shell-banner" in ln for ln in lines)
     finally:
         listener.stop()
+
+
+# --- render smoke test for all states ---
+
+@pytest.mark.parametrize("state,setup", [
+    ("PARAMS", lambda t: None),
+    ("RESULT", lambda t: (setattr(t, "_result_msg", "/tmp/x (76 bytes, raw)"), setattr(t, "_error", None))),
+    ("RESULT_ERR", lambda t: setattr(t, "_error", "something broke")),
+    ("SERVE_CONFIRM", lambda t: setattr(t, "_state", "SERVE_CONFIRM")),
+    ("SERVE", lambda t: setattr(t, "_state", "SERVE")),
+    ("LISTEN_CONFIRM", lambda t: (setattr(t, "_state", "LISTEN_CONFIRM"), setattr(t, "_listen_port", 4444), setattr(t, "_listen_mode", "listen"))),
+    ("LISTEN", lambda t: setattr(t, "_state", "LISTEN")),
+])
+def test_render_all_states_do_not_raise(tool, ctx, state, setup):
+    tool.init(ctx)
+    if state != "RESULT_ERR":
+        tool._state = state
+    else:
+        tool._state = "RESULT"
+    setup(tool)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
