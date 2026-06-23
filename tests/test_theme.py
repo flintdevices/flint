@@ -110,6 +110,15 @@ def test_theme_font_icon_ttf_can_be_set():
     assert t.font_icon_ttf == "/some/path/font.ttf"
 
 
+def test_scaled_draw_polygon_scales_coords():
+    """polygon() must scale coordinates — check pixel at physical 2× location."""
+    img = Image.new("RGB", (60, 60), (0, 0, 0))
+    draw = ScaledDraw(img, scale=2)
+    draw.polygon([(5, 5), (25, 5), (15, 25)], fill=(255, 255, 255))
+    assert img.getpixel((10, 10)) == (255, 255, 255), "polygon not scaled: (10,10) should be white"
+    assert img.getpixel((5, 5)) == (0, 0, 0), "polygon not scaled: (5,5) should be black (outside scaled area)"
+
+
 def test_flipper_tokens_exist():
     from flint.display.theme import (
         FLIPPER_BG, FLIPPER_FG, FLIPPER_ACCENT, FLIPPER_MUTED, FLIPPER_STATUS

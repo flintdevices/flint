@@ -102,5 +102,8 @@ class ScaledDraw:
             **kw,
         )
 
+    def polygon(self, xy, fill=None, outline=None, **kw):
+        self._draw.polygon(self._s(xy), fill=fill, outline=outline, **kw)
+
     def __getattr__(self, name):
         return getattr(self._draw, name)
