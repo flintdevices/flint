@@ -3,20 +3,33 @@ import math
 from typing import Callable
 from PIL import ImageDraw
 
-# Color palettes per tier: body, eye_on, eye_off, accent, trace
 _COLORS = [
-    {"body": (40, 44, 52),  "eye_on": (80, 200, 120),  "eye_off": (20, 60, 30),  "accent": (60, 160, 100), "trace": (30, 34, 42)},
-    {"body": (44, 48, 60),  "eye_on": (80, 200, 120),  "eye_off": (20, 60, 30),  "accent": (100, 180, 140), "trace": (34, 38, 50)},
-    {"body": (30, 60, 100), "eye_on": (100, 180, 255), "eye_off": (20, 40, 80),  "accent": (60, 140, 220), "trace": (20, 44, 76)},
-    {"body": (60, 40, 10),  "eye_on": (255, 200, 60),  "eye_off": (80, 50, 10),  "accent": (220, 160, 20), "trace": (44, 30, 8)},
+    # Tier 0 — Egg (deep indigo)
+    {"body": (26, 30, 56),  "eye_core": (64, 96, 192),  "eye_mid": (30, 50, 120),
+     "eye_dark": (10, 12, 30), "accent": (48, 80, 160),  "trace": (18, 22, 44),
+     "eye_on": (64, 96, 192), "eye_off": (10, 12, 30)},
+    # Tier 1 — Chick (medium blue)
+    {"body": (30, 42, 69),  "eye_core": (64, 128, 208), "eye_mid": (26, 58, 128),
+     "eye_dark": (10, 16, 32), "accent": (80, 144, 220), "trace": (20, 30, 52),
+     "eye_on": (64, 128, 208), "eye_off": (10, 16, 32)},
+    # Tier 2 — Claude (electric blue/cyan)
+    {"body": (30, 48, 80),  "eye_core": (64, 176, 255), "eye_mid": (16, 80, 160),
+     "eye_dark": (8, 14, 26),  "accent": (48, 160, 220), "trace": (18, 34, 60),
+     "eye_on": (64, 176, 255), "eye_off": (8, 14, 26)},
+    # Tier 3 — Legend (gold/amber)
+    {"body": (42, 32, 16),  "eye_core": (224, 128, 0),  "eye_mid": (128, 64, 0),
+     "eye_dark": (16, 10, 2),  "accent": (192, 112, 0),  "trace": (30, 22, 8),
+     "eye_on": (224, 128, 0), "eye_off": (16, 10, 2)},
 ]
 
-_RED_ALERT = (220, 40, 40)
-_RED_OFF   = (60, 10, 10)
+_RED_ALERT    = (220, 40, 40)
+_RED_DIM      = (60, 10, 10)
+_RED_OFF      = _RED_DIM  # backward compat for old draw_eyes
+_EYE_HIGHLIGHT = (220, 240, 255)
 
-# Body dimensions
-_BW = 20  # body half-width
-_BH = 24  # body half-height
+# Old robot constants — kept until Task 8 removes old drawing functions
+_BW = 20
+_BH = 24
 
 
 def _pulse(frame: int, state: str) -> int:
@@ -25,6 +38,48 @@ def _pulse(frame: int, state: str) -> int:
     if state == "happy":
         return 3
     return int(2 * math.sin(frame * math.pi / 16))
+
+
+# Ghost body dimensions per tier (index 0 = egg, unused for ghost functions)
+_GHOST_HEAD_R  = [0, 13, 16, 19]   # head ellipse radius
+_GHOST_BODY_EXT = [0, 10, 14, 16]  # extra rect height below head
+_GHOST_TAIL_DEPTH = [0, 12, 14, 16]  # max tail wave depth
+_GHOST_TAIL_WAVES = [0,  2,  3,  3]  # number of tail lobes
+
+_EGG_RX = 16  # egg half-width
+_EGG_RY = 20  # egg half-height
+
+
+def _float_dy(frame: int, state: str) -> int:
+    """Vertical float offset (logical px). Positive = down."""
+    if state == "approval":
+        return 0
+    amp = 5 if state == "happy" else 3
+    return int(amp * math.sin(frame * math.pi / 16))
+
+
+def _tail_phase(frame: int, state: str) -> float:
+    """Phase offset for tail wave animation (radians)."""
+    if state == "approval":
+        return 0.0
+    if state in ("happy", "working"):
+        return frame * math.pi / 8
+    return frame * math.pi / 16
+
+
+def _wave_polygon(cx: int, base_y: int, half_w: int, depth: int,
+                  n_waves: int, phase: float) -> list:
+    """Return list of (x, y) points for a ghost tail polygon."""
+    n_pts = n_waves * 10 + 1
+    pts: list = [(cx - half_w, base_y)]
+    for i in range(n_pts):
+        t = i / max(n_pts - 1, 1)
+        x = cx - half_w + int(t * 2 * half_w)
+        wave = (1.0 - math.cos(t * n_waves * 2 * math.pi + phase)) / 2.0
+        y = base_y + int(depth * wave)
+        pts.append((x, y))
+    pts.append((cx + half_w, base_y))
+    return pts
 
 
 def draw_body(draw: ImageDraw.ImageDraw, cx: int, cy: int, frame: int, state: str, tier: int = 0) -> None:
