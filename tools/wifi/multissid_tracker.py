@@ -52,6 +52,7 @@ BACK    Exit
         self._error: str | None = None
         self._ctx: Any = None
         self._mon_iface: str | None = None
+        self._iface: str = ""
         self._selected_idx = 0
         self._detail_scroll = 0
         self._export_msg: str | None = None
@@ -67,6 +68,8 @@ BACK    Exit
         self._error = None
         self._export_msg = None
         self._nav_init("devices")
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
@@ -124,13 +127,11 @@ BACK    Exit
         else:
             self._running = True
             self._error = None
-            ifaces = self._ctx.hal.sys_net_interfaces() or []
-            wlan = next((i for i in ifaces if i.startswith("wlan")), None)
-            if not wlan:
+            if not self._iface:
                 self._error = "No wlan interface"
                 self._running = False
                 return
-            threading.Thread(target=self._sniff_worker, args=(wlan,), daemon=True).start()
+            threading.Thread(target=self._sniff_worker, args=(self._iface,), daemon=True).start()
 
     def _sniff_worker(self, iface: str) -> None:
         self._mon_iface = None

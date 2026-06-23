@@ -52,7 +52,8 @@ BACK    Exit
         self._scroll_offset = 0
         self._stop_event = threading.Event()
         self._table = None
-        self._iface = None
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
         self._start_scan()
 
     def deinit(self, ctx: Any) -> None:
@@ -144,12 +145,10 @@ BACK    Exit
             self._beacons = list(seen.values())
 
         try:
-            ifaces = self._ctx.hal.sys_net_interfaces() or []
-            wlan = next((i for i in ifaces if i.startswith("wlan")), None)
-            if not wlan:
+            if not self._iface:
                 self._error = "No wlan interface"
                 return
-            mon_iface = self._ctx.hal.wifi_monitor_mode(wlan)
+            mon_iface = self._ctx.hal.wifi_monitor_mode(self._iface)
             self._ctx.hal.wifi_sniff_beacons(
                 mon_iface,
                 on_beacon,

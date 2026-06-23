@@ -165,33 +165,54 @@ BACK: Exit
         self._worker: threading.Thread | None = None
         self._tick_worker: threading.Thread | None = None
         self._error: str | None = None
+        self._sniff_dead: bool = False
         self._mode: str = "simple"
+        # _blips_lock guards _blips, _ripples, and _last_blip_bearing
+        self._blips_lock = threading.Lock()
         self._blips: dict[str, Blip] = {}
         self._ripples: list[Ripple] = []
         self._last_blip_bearing: float | None = None
 
     def init(self, ctx: Any) -> None:
+        # Signal any workers from a previous init to stop, then wait for them.
+        self._stop.set()
+        if self._worker is not None:
+            self._worker.join(timeout=2.0)
+        if self._tick_worker is not None:
+            self._tick_worker.join(timeout=2.0)
+
         self._ctx = ctx
         self._stop = threading.Event()
         self._engine = HumanDetectorEngine()
         self._calibrating = False
         self._error = None
-        self._blips = {}
-        self._ripples = []
-        self._last_blip_bearing = None
+        self._sniff_dead = False
+        with self._blips_lock:
+            self._blips = {}
+            self._ripples = []
+            self._last_blip_bearing = None
+
+        iface: str | None = None
         try:
-            iface = ctx.hal.wifi_monitor_mode("")
-            # monitor_mode("") returns "" in mock — treat empty string as failure
+            ifaces = ctx.hal.sys_net_interfaces() or []
+            default_iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "")
+            iface = ctx.hal.wifi_monitor_mode(default_iface)
             if not iface:
                 raise RuntimeError("monitor_mode returned empty interface name")
             self._iface = iface
         except Exception as exc:
             self._error = f"Monitor mode unavailable: {exc}"
             self._iface = None
-        self._worker = threading.Thread(target=self._sniff_loop, daemon=True)
-        self._worker.start()
-        self._tick_worker = threading.Thread(target=self._tick_loop, daemon=True)
-        self._tick_worker.start()
+
+        # Only start workers when monitor mode succeeded.
+        if self._iface:
+            self._worker = threading.Thread(target=self._sniff_loop, daemon=True)
+            self._worker.start()
+            self._tick_worker = threading.Thread(target=self._tick_loop, daemon=True)
+            self._tick_worker.start()
+        else:
+            self._worker = None
+            self._tick_worker = None
 
     def deinit(self, ctx: Any) -> None:
         self._stop.set()
@@ -204,6 +225,12 @@ BACK: Exit
         self._ctx = None
 
     def on_key(self, ctx: Any, key: str) -> str | None:
+        # When an error is active, only BACK is meaningful.
+        if self._error:
+            if key == "BACK":
+                return "BACK"
+            return None
+
         if key == "OK":
             self._engine.calibrate()
             self._calibrating = True
@@ -229,6 +256,7 @@ BACK: Exit
             )
         except Exception as exc:
             self._error = f"Sniff error: {exc}"
+            self._sniff_dead = True
 
     def _on_beacon(self, beacon: dict) -> None:
         rssi = float(beacon.get("rssi", -80))
@@ -237,28 +265,31 @@ BACK: Exit
         if not bssid:
             return
         now = time.monotonic()
-        if bssid in self._blips:
-            self._blips[bssid].rssi = rssi
-            self._blips[bssid].last_seen = now
-        else:
-            angle = _blip_angle(bssid)
-            self._blips[bssid] = Blip(
-                bssid=bssid,
-                angle=angle,
-                radius=_blip_radius(rssi, _RADAR_R),
-                rssi=rssi,
-                born=now,
-                last_seen=now,
-            )
-            self._last_blip_bearing = math.degrees(angle) % 360
-            if len(self._blips) > _BLIP_MAX:
-                oldest = min(self._blips, key=lambda k: self._blips[k].last_seen)
-                del self._blips[oldest]
+        with self._blips_lock:
+            if bssid in self._blips:
+                self._blips[bssid].rssi = rssi
+                self._blips[bssid].radius = _blip_radius(rssi, _RADAR_R)  # fix #6
+                self._blips[bssid].last_seen = now
+            else:
+                angle = _blip_angle(bssid)
+                self._blips[bssid] = Blip(
+                    bssid=bssid,
+                    angle=angle,
+                    radius=_blip_radius(rssi, _RADAR_R),
+                    rssi=rssi,
+                    born=now,
+                    last_seen=now,
+                )
+                self._last_blip_bearing = math.degrees(angle) % 360
+                if len(self._blips) > _BLIP_MAX:
+                    oldest = min(self._blips, key=lambda k: self._blips[k].last_seen)
+                    del self._blips[oldest]
 
     def _expire_blips(self) -> None:
         now = time.monotonic()
-        self._blips = {k: v for k, v in self._blips.items()
-                       if now - v.last_seen < _BLIP_TTL}
+        with self._blips_lock:
+            self._blips = {k: v for k, v in self._blips.items()
+                           if now - v.last_seen < _BLIP_TTL}
 
     def _tick_loop(self) -> None:
         while not self._stop.is_set():
@@ -283,7 +314,7 @@ BACK: Exit
             font_sm = _default_font(_t.font_size_sm)
             y = _HEADER_H + _PAD_Y
             c.text((_PAD_X, y + 10), self._error, font=font_sm, fill=ERROR)
-            render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
+            render_key_hints(c, img, [("BACK", "Exit")], text_color=_t.muted)
             return
 
         if self._mode == "radar":
@@ -293,7 +324,13 @@ BACK: Exit
 
     def _key_hints(self) -> list[tuple[str, str]]:
         tab_label = "Simple" if self._mode == "radar" else "Radar"
-        return [("OK", "Calibrate"), ("TAB", tab_label), ("BACK", "Exit")]
+        return [
+            ("OK", "Calibrate"),
+            ("TAB", tab_label),
+            ("F2", "THR+"),
+            ("F3", "THR-"),
+            ("BACK", "Exit"),
+        ]
 
     def _render_simple(self, c: Any, img: Any, snap: dict, _t: Any) -> None:
         w, h = img.width, img.height
@@ -360,6 +397,12 @@ BACK: Exit
         content_h = h - HINT_H - _PAD_Y - _HEADER_H
         content_y = _HEADER_H
 
+        # Snapshot blips/ripples under lock so the painter works on a stable copy.
+        with self._blips_lock:
+            blips = dict(self._blips)
+            ripples = list(self._ripples)
+            last_bearing = self._last_blip_bearing
+
         def _paint(draw: Any, bimg: Any, rect: tuple) -> None:
             rx, ry, rw, rh = rect
             cx = rw // 2
@@ -369,11 +412,13 @@ BACK: Exit
             sweep = (now % _SWEEP_PERIOD) / _SWEEP_PERIOD * _TAU
 
             self._draw_grid(draw, cx, cy, R, _t)
-            self._spawn_ripples(cx, cy, R, sweep, now)
-            self._draw_ripples(draw, now, _t)
-            self._draw_blips(draw, cx, cy, R, now, _t)
+            new_ripples = self._spawn_ripples_pure(blips, ripples, cx, cy, R, sweep, now)
+            with self._blips_lock:
+                self._ripples = new_ripples
+            self._draw_ripples(draw, new_ripples, now, _t)
+            self._draw_blips(draw, blips, cx, cy, R, now, _t)
             self._draw_sweep(draw, cx, cy, R, sweep, snap["motion_now"], _t)
-            self._draw_radar_status(draw, bimg, snap, _t)
+            self._draw_radar_status(draw, bimg, snap, last_bearing, _t)
 
         Canvas(painter=_paint).render(c, img, (0, content_y, img.width, content_h))
         render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
@@ -388,20 +433,31 @@ BACK: Exit
             ly = cy + int(dy * (R + 4)) - 4
             draw.text((lx, ly), label, font=font, fill=_t.muted)
 
-    def _spawn_ripples(self, cx: int, cy: int, R: int, sweep: float, now: float) -> None:
-        for blip in list(self._blips.values()):
+    def _spawn_ripples_pure(
+        self,
+        blips: dict[str, Blip],
+        ripples: list[Ripple],
+        cx: int,
+        cy: int,
+        R: int,
+        sweep: float,
+        now: float,
+    ) -> list[Ripple]:
+        """Return a new ripple list (no mutation of shared state)."""
+        result = [r for r in ripples if now - r.born < _RIPPLE_DURATION]
+        for blip in blips.values():
             diff = (sweep - blip.angle) % _TAU
             if diff < 0.15 or diff > _TAU - 0.15:
                 bx = cx + int(math.cos(blip.angle) * blip.radius)
                 by = cy + int(math.sin(blip.angle) * blip.radius)
                 if not any(abs(r.cx - bx) < 4 and abs(r.cy - by) < 4
-                           and now - r.born < 0.3 for r in self._ripples):
-                    self._ripples.append(Ripple(cx=bx, cy=by, born=now))
-        self._ripples = [r for r in self._ripples if now - r.born < _RIPPLE_DURATION]
+                           and now - r.born < 0.3 for r in result):
+                    result.append(Ripple(cx=bx, cy=by, born=now))
+        return result
 
-    def _draw_ripples(self, draw: Any, now: float, _t: Any) -> None:
+    def _draw_ripples(self, draw: Any, ripples: list[Ripple], now: float, _t: Any) -> None:
         from pixie.tokens import CYAN_500
-        for ripple in self._ripples:
+        for ripple in ripples:
             age = (now - ripple.born) / _RIPPLE_DURATION
             r = int(age * _RIPPLE_MAX_R)
             if r < 1:
@@ -412,9 +468,18 @@ BACK: Exit
                 outline=color,
             )
 
-    def _draw_blips(self, draw: Any, cx: int, cy: int, R: int, now: float, _t: Any) -> None:
+    def _draw_blips(
+        self,
+        draw: Any,
+        blips: dict[str, Blip],
+        cx: int,
+        cy: int,
+        R: int,
+        now: float,
+        _t: Any,
+    ) -> None:
         from pixie.tokens import SUCCESS
-        for blip in self._blips.values():
+        for blip in blips.values():
             bx = cx + int(math.cos(blip.angle) * blip.radius)
             by = cy + int(math.sin(blip.angle) * blip.radius)
             age = now - blip.last_seen
@@ -436,7 +501,14 @@ BACK: Exit
             cb = int(_t.muted[2] + (CYAN_500[2] - _t.muted[2]) * bright)
             draw.line([(cx, cy), (ex, ey)], fill=(cr, cg, cb), width=1)
 
-    def _draw_radar_status(self, draw: Any, img: Any, snap: dict, _t: Any) -> None:
+    def _draw_radar_status(
+        self,
+        draw: Any,
+        img: Any,
+        snap: dict,
+        last_bearing: float | None,
+        _t: Any,
+    ) -> None:
         from pixie.tokens import SUCCESS
         font = _default_font(_t.font_size_xs)
         h = img.height if hasattr(img, "height") else 100
@@ -451,8 +523,8 @@ BACK: Exit
             left_color = SUCCESS
         draw.text((_PAD_X, sy), left, font=font, fill=left_color)
 
-        if self._last_blip_bearing is not None:
-            center = f"BRG:{int(self._last_blip_bearing):03d}"
+        if last_bearing is not None:
+            center = f"BRG:{int(last_bearing):03d}"
         else:
             center = f"T:{int(snap['threshold'] * 100):02d}%"
         w = img.width if hasattr(img, "width") else 320
@@ -462,8 +534,10 @@ BACK: Exit
             cw = len(center) * 5
         draw.text(((w - cw) // 2, sy), center, font=font, fill=_t.muted)
 
-        if self._blips:
-            best_rssi = max(b.rssi for b in self._blips.values())
+        with self._blips_lock:
+            blips_snapshot = dict(self._blips)
+        if blips_snapshot:
+            best_rssi = max(b.rssi for b in blips_snapshot.values())
             right = f"AP:{snap['ap_count']} M:{int(snap['motion_now']*100)}% {int(best_rssi)}dBm"
         else:
             right = f"AP:{snap['ap_count']} M:{int(snap['motion_now']*100)}%"

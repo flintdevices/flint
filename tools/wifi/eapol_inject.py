@@ -54,16 +54,10 @@ BACK    Exit
         self._complete_hs = 0
         self._scroll_offset = 0
         self._aps = {}
-        self._iface = self._detect_iface(ctx)
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0mon")
         self._running = True
         threading.Thread(target=self._sniff_worker, daemon=True).start()
-
-    def _detect_iface(self, ctx: Any) -> str:
-        ifaces = ctx.hal.sys_net_interfaces() or []
-        for i in ifaces:
-            if "mon" in i:
-                return i
-        return ifaces[0] if ifaces else "wlan0mon"
 
     def deinit(self, ctx: Any) -> None:
         self._stop_flag = True

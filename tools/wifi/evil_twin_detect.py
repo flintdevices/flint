@@ -73,7 +73,7 @@ BACK    Exit
         self._table = None
         self._stop_event = threading.Event()
         ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
-        self._iface = ifaces[0]
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0])
         threading.Thread(target=self._worker, daemon=True).start()
 
     def deinit(self, ctx: Any) -> None:
@@ -163,7 +163,7 @@ BACK    Exit
                 self._table = None
                 self._stop_event = threading.Event()
                 ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
-                self._iface = ifaces[0]
+                self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0])
                 threading.Thread(target=self._worker, daemon=True).start()
             else:
                 self._stop_event.set()

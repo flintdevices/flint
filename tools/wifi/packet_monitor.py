@@ -40,6 +40,7 @@ BACK    Exit
     def __init__(self) -> None:
         self._running = False
         self._error: str | None = None
+        self._iface: str = ""
         self._mode: str = _MODE_RATE
         self._rate_samples: deque[float] = deque(maxlen=_MAX_SAMPLES)
         self._channel_counts: dict[int, int] = {}
@@ -55,6 +56,8 @@ BACK    Exit
         self._channel_counts = {}
         self._current_channel = 0
         self._stop_event = threading.Event()
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
         self._start_worker()
 
     def deinit(self, ctx: Any) -> None:
@@ -181,12 +184,10 @@ BACK    Exit
     def _worker(self) -> None:
         mon_iface = None
         try:
-            ifaces = self._ctx.hal.sys_net_interfaces() or []
-            wlan = next((i for i in ifaces if i.startswith("wlan")), None)
-            if not wlan:
+            if not self._iface:
                 self._error = "No wlan interface"
                 return
-            mon_iface = self._ctx.hal.wifi_monitor_mode(wlan)
+            mon_iface = self._ctx.hal.wifi_monitor_mode(self._iface)
 
             def _on_tick(channel: int, count: int) -> None:
                 self._current_channel = channel

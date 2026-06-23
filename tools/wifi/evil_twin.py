@@ -25,6 +25,7 @@ from typing import Any
 from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
+from pixie.screens.param_screen import ParamScreen, ParamDef
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
     SUCCESS,
@@ -126,6 +127,7 @@ BACK    Exit
         self._target: dict | None = None
         self._deauth_iface: str | None = None
         self._ap_iface: str | None = None
+        self._param_screen: ParamScreen | None = None
         self._http_server: http.server.HTTPServer | None = None
         self._ctx: Any = None
         self._lock = threading.Lock()
@@ -138,7 +140,7 @@ BACK    Exit
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
-        self._nav_init("SCAN")
+        self._nav_init("CONFIG")
         self._view_tab = "ATTACK"
         self._ap_list = []
         self._scroll = 0
@@ -149,6 +151,25 @@ BACK    Exit
         self._creds_scroll = 0
         self._target = None
         self._stop_event.clear()
+        ifaces = ctx.hal.sys_net_interfaces() or ["wlan0"]
+        wlan_ifaces = [i for i in ifaces if i.startswith("wlan")] or ifaces
+        default_deauth = wlan_ifaces[0] if wlan_ifaces else "wlan0"
+        default_ap = wlan_ifaces[1] if len(wlan_ifaces) > 1 else default_deauth
+        self._param_screen = ParamScreen(
+            title="Evil Twin",
+            params=[
+                ParamDef(
+                    key="deauth_iface", label="Deauth Iface", type="iface",
+                    default=default_deauth, choices=wlan_ifaces,
+                    description="Interface for monitor mode + deauth frames",
+                ),
+                ParamDef(
+                    key="ap_iface", label="AP Iface", type="iface",
+                    default=default_ap, choices=wlan_ifaces,
+                    description="Interface for rogue AP (hostapd)",
+                ),
+            ],
+        )
 
     def deinit(self, ctx: Any) -> None:
         self._stop_attack()
@@ -156,7 +177,10 @@ BACK    Exit
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         _t = theme or Theme()
         c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
-        if self.current_view == "SCAN":
+        if self.current_view == "CONFIG":
+            if self._param_screen:
+                self._param_screen.render(c, img, _t)
+        elif self.current_view == "SCAN":
             self._render_scan(c, img, _t)
         elif self._view_tab == "ATTACK":
             self._render_attack(c, img, _t)
@@ -164,6 +188,17 @@ BACK    Exit
             self._render_creds(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
+        if self.current_view == "CONFIG":
+            if self._param_screen:
+                result = self._param_screen.on_key(key)
+                if result == "RUN":
+                    v = self._param_screen.values
+                    self._deauth_iface = str(v.get("deauth_iface", "wlan0"))
+                    self._ap_iface = str(v.get("ap_iface", "wlan0"))
+                    self._nav_push("SCAN")
+                elif key == "BACK":
+                    return self._nav_pop()
+            return None
         if self.current_view == "SCAN":
             if key == "BACK":
                 return self._nav_pop()
@@ -384,17 +419,8 @@ BACK    Exit
         channel = str(target.get("channel", 6) or 6)
         bssid = target.get("bssid", "")
 
-        ifaces = hal.sys_net_interfaces()
-        wlan_ifaces = [i for i in ifaces if i.startswith("wlan")]
-        if len(wlan_ifaces) < 2:
-            raise RuntimeError(
-                f"Evil Twin requires 2 WiFi adapters (built-in + USB dongle). "
-                f"Found wlan interfaces: {wlan_ifaces}. "
-                f"All interfaces: {ifaces}"
-            )
-
-        self._deauth_iface = wlan_ifaces[0]
-        self._ap_iface = wlan_ifaces[1]
+        if not self._deauth_iface or not self._ap_iface:
+            raise RuntimeError("Adapter not configured — go back to CONFIG")
 
         with self._lock:
             self._status_msg = "Enabling monitor mode..."

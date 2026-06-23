@@ -154,6 +154,7 @@ BACK    Exit
         self._spawn_thread: threading.Thread | None = None
         self._csv_prefix = "/tmp/flint_stascan"
         self._mon_iface: str | None = None
+        self._iface: str = ""
         self._table: ScrollableTable | None = None
 
     def init(self, ctx: "FlintContext") -> None:
@@ -170,21 +171,21 @@ BACK    Exit
             columns=["MAC", "AP/ESSID", "PWR", "PKTS"],
             col_widths=[110, 108, 36, 38],
         )
-        threading.Thread(target=self._worker, daemon=True).start()
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
+        threading.Thread(target=self._worker, args=(self._iface,), daemon=True).start()
 
-    def _worker(self) -> None:
+    def _worker(self, iface: str) -> None:
         import glob
 
         ctx = self._ctx
         try:
-            ifaces = ctx.hal.sys_net_interfaces()
-            wlan = next((i for i in ifaces if i.startswith("wlan")), None)
-            if not wlan:
+            if not iface:
                 self._error = "No wlan interface"
                 self._running = False
                 return
 
-            self._mon_iface = ctx.hal.wifi_monitor_mode(wlan)
+            self._mon_iface = ctx.hal.wifi_monitor_mode(iface)
 
             with self._lock:
                 self._status = "Scanning..."

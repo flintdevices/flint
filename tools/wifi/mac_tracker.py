@@ -38,6 +38,8 @@ BACK    Exit
         self._running = False
         self._error: str | None = None
         self._ctx: Any = None
+        self._iface: str = ""
+        self._mon_iface: str | None = None
         self._table = ScrollableTable(
             columns=["MAC", "Last Seen", "RSSI", "Frames"],
             col_widths=[96, 80, 40, 40],
@@ -46,20 +48,27 @@ BACK    Exit
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
         self._error = None
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
         self._running = True
-        threading.Thread(target=self._worker, daemon=True).start()
+        threading.Thread(target=self._worker, args=(self._iface,), daemon=True).start()
 
-    def _worker(self) -> None:
+    def _worker(self, iface: str) -> None:
         try:
-            ifaces = self._ctx.hal.sys_net_interfaces()
-            wlan = next((i for i in ifaces if i.startswith("wlan")), "wlan0")
-            mon_iface = self._ctx.hal.wifi_monitor_mode(wlan)
+            mon_iface = self._ctx.hal.wifi_monitor_mode(iface)
+            self._mon_iface = mon_iface
             self._ctx.hal.wifi_sniff_probes(mon_iface, self._on_frame, lambda: not self._running)
         except Exception as e:
             with self._lock:
                 self._error = str(e)
         finally:
             self._running = False
+            if self._mon_iface is not None:
+                try:
+                    self._ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+                except Exception:
+                    pass
+                self._mon_iface = None
 
     def _on_frame(self, mac: str, ssid: str, rssi: "int | None") -> None:
         now = datetime.now()
@@ -79,6 +88,12 @@ BACK    Exit
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
+        if self._mon_iface is not None:
+            try:
+                ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+            except Exception:
+                pass
+            self._mon_iface = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         _t = theme or Theme()
@@ -141,7 +156,7 @@ BACK    Exit
             if not self._running:
                 self._error = None
                 self._running = True
-                threading.Thread(target=self._worker, daemon=True).start()
+                threading.Thread(target=self._worker, args=(self._iface,), daemon=True).start()
             else:
                 self._running = False
         elif key in ("UP", "DOWN"):

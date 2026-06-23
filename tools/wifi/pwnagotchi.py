@@ -36,6 +36,7 @@ BACK    Exit
     def __init__(self) -> None:
         self._running = False
         self._error: str | None = None
+        self._iface: str = ""
         self._peers: dict[str, dict] = {}
         self._stop_event = threading.Event()
         self._table: ScrollableTable | None = None
@@ -48,6 +49,8 @@ BACK    Exit
         self._peers = {}
         self._stop_event = threading.Event()
         self._table = None
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0mon")
         self._start_scan()
 
     def deinit(self, ctx: Any) -> None:
@@ -127,8 +130,7 @@ BACK    Exit
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _worker(self) -> None:
-        ifaces = self._ctx.hal.sys_net_interfaces() or ["wlan0mon"]
-        iface = ifaces[0]
+        iface = self._iface
 
         def on_peer(peer: dict) -> None:
             key = peer.get("bssid", "")

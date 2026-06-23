@@ -89,6 +89,7 @@ def test_on_key_ok_with_no_aps_does_not_raise(tool, ctx):
 
 def test_on_key_ok_with_aps_launches_attack(tool, ctx):
     tool.init(ctx)
+    tool._nav_push("SCAN")  # skip CONFIG — test focuses on SCAN→ATTACK transition
     tool._ap_list = [{"ssid": "TestNet", "bssid": "aa:bb:cc:dd:ee:ff", "channel": 6, "rssi": -60}]
     tool._scroll = 0
     tool.on_key(ctx, "OK")
@@ -99,6 +100,7 @@ def test_on_key_ok_with_aps_launches_attack(tool, ctx):
 
 def test_on_key_up_down_scroll_scan(tool, ctx):
     tool.init(ctx)
+    tool._nav_push("SCAN")  # skip CONFIG
     tool._ap_list = [
         {"ssid": f"Net{i}", "bssid": f"aa:bb:cc:dd:ee:{i:02x}", "channel": 1, "rssi": -70}
         for i in range(5)
@@ -113,6 +115,7 @@ def test_on_key_up_down_scroll_scan(tool, ctx):
 
 def test_scroll_does_not_go_negative(tool, ctx):
     tool.init(ctx)
+    tool._nav_push("SCAN")  # skip CONFIG
     tool._ap_list = [{"ssid": "X", "bssid": "aa:bb:cc:dd:ee:ff", "channel": 1, "rssi": -50}]
     tool._scroll = 0
     tool.on_key(ctx, "UP")
