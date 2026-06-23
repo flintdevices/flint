@@ -6,6 +6,24 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.39] - 2026-06-23
+
+### Gotchi
+- **New:** Hacker Spirit pet character with enhanced animations and notifications
+
+### Tools
+- **New:** HumanDetector — detects human presence via Wi-Fi RSSI variance with real-time motion visualization and optional PPI radar mode (TAB toggle)
+- **New:** PayloadGenerator — pure Python reverse/bind shell generator with integrated HTTP file server and TCP listener for catching shells
+
+### User Interface
+- **New:** Universal F1 help system — every tool now has contextual help accessible via F1 with scrollable content
+- **New:** Animated Flint logo on splash screen
+
+### Wi-Fi
+- **Fixed:** Wi-Fi tools now consistently select the correct network interface, preventing accidental use of eth0 instead of wlan* adapters
+
+---
+
 ## [0.0.38] - 2026-06-21
 
 ### Web
