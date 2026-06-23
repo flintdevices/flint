@@ -35,42 +35,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Clone fork and sync with upstream
-        run: |
-          git clone https://x-access-token:${{ secrets.REGISTRY_PAT }}@github.com/flintdevices/cardputer-zero-packages.git registry
-          cd registry
-          git lfs install
-          git remote add upstream https://github.com/CardputerZero/packages.git
-          git fetch upstream
-          git reset --hard upstream/main
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Create branch and add package
-        run: |
-          VERSION=${{ steps.version.outputs.value }}
-          cd registry
-          git checkout -b "flint-${VERSION}"
-
-          mkdir -p pool/main/flint/screenshots
-
-          cp ../dist/flint_${VERSION}_arm64.deb pool/main/flint/
-          cp ../share/images/flint.png pool/main/flint/
-          cp ../docs/screenshots/1x/*.png pool/main/flint/screenshots/
-
-          if [ ! -f pool/main/flint/meta.json ]; then
-            cp ../packaging/registry-meta.json pool/main/flint/meta.json
-          fi
-
-          git add pool/main/flint/
-          git commit -m "publish: flint ${VERSION}"
-          git push --force origin "flint-${VERSION}"
-
-      - name: Print PR URL
+      - name: Push publish branch
         env:
+          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
+          TAG_NAME: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.value }}
-        run: |
-          TITLE="publish%3A%20flint%20${VERSION}"
-          BODY="flint%20v${VERSION}%0A%0AOffensive%20security%20firmware%20for%20the%20M5Stack%20CardputerZero.%0A%0AWebsite%3A%20https%3A%2F%2Fflintdevices.dev"
-          echo "✅ Branch pushed. Open PR manually:"
-          echo "https://github.com/CardputerZero/packages/compare/main...flintdevices:flint-${VERSION}?expand=1&title=${TITLE}&body=${BODY}"
+          DEB_FILE: dist/flint_${{ steps.version.outputs.value }}_arm64.deb
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: python3 scripts/publish-registry.py push
+
+      - name: Close stale PRs
+        env:
+          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
+          GH_PR_TOKEN: ${{ secrets.REGISTRY_PR_PAT }}
+          TAG_NAME: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: python3 scripts/publish-registry.py close-stale
+
+      - name: Open PR
+        env:
+          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
+          GH_PR_TOKEN: ${{ secrets.REGISTRY_PR_PAT }}
+          TAG_NAME: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: python3 scripts/publish-registry.py open-pr
