@@ -18,14 +18,14 @@ def test_latest_is_none_initially():
 def test_post_stores_message():
     m = _fresh()
     m.post("src", "hello")
-    assert m.latest() == "hello"
+    assert m.latest() == "src: hello"
 
 
 def test_post_overwrites_previous():
     m = _fresh()
     m.post("a", "first")
     m.post("b", "second")
-    assert m.latest() == "second"
+    assert m.latest() == "b: second"
 
 
 def test_clear_resets_to_none():

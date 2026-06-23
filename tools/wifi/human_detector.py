@@ -239,9 +239,9 @@ BACK: Exit
             return "BACK"
         elif key == "TAB":
             self._mode = "radar" if self._mode == "simple" else "simple"
-        elif key in ("F2", "KEY2"):
+        elif key == "F2":
             self._engine.adjust_threshold(+_THRESHOLD_STEP)
-        elif key in ("F3", "KEY3"):
+        elif key == "F3":
             self._engine.adjust_threshold(-_THRESHOLD_STEP)
         return None
 
@@ -343,14 +343,10 @@ BACK: Exit
         bar_h = 10
         bar_max_w = w - _PAD_X * 2 - 36
 
-        def _paint_bar(draw: Any, bimg: Any, rect: tuple) -> None:
-            _, _, bw, _ = rect
-            fill_w = max(1, round(snap["motion_now"] * bw))
-            bar_color = ERROR if snap["presence"] else WARNING
-            draw.rectangle([(0, 0), (bw, bar_h)], fill=_t.status_bg)
-            draw.rectangle([(0, 0), (fill_w, bar_h)], fill=bar_color)
-
-        Canvas(painter=_paint_bar).render(c, img, (_PAD_X, y + 2, bar_max_w, bar_h))
+        fill_w = max(1, round(snap["motion_now"] * bar_max_w))
+        bar_color = ERROR if snap["presence"] else WARNING
+        c.rectangle([(_PAD_X, y + 2), (_PAD_X + bar_max_w, y + 2 + bar_h)], fill=_t.status_bg)
+        c.rectangle([(_PAD_X, y + 2), (_PAD_X + fill_w, y + 2 + bar_h)], fill=bar_color)
         val_label = f"{snap['motion_now']:.2f}"
         c.text((_PAD_X + bar_max_w + 4, y + 2), val_label, font=font_xs, fill=_t.fg)
 
@@ -384,43 +380,35 @@ BACK: Exit
                 plot_w = w - _PAD_X * 2 - axis_label_w - 4
                 thr_y = y + 4 + round((1.0 - snap["threshold"]) * (chart_h - 16))
 
-                def _paint_thr_line(draw: Any, bimg: Any, rect: tuple) -> None:
-                    _, _, lw, _ = rect
-                    draw.line([(0, 0), (lw, 0)], fill=_t.muted, width=1)
-
-                Canvas(painter=_paint_thr_line).render(c, img, (plot_x, thr_y, plot_w, 1))
+                c.line([(plot_x, thr_y), (plot_x + plot_w, thr_y)], fill=_t.muted, width=1)
 
         render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
 
     def _render_radar(self, c: Any, img: Any, snap: dict, _t: Any) -> None:
         h = img.height
         content_h = h - HINT_H - _PAD_Y - _HEADER_H
-        content_y = _HEADER_H
 
-        # Snapshot blips/ripples under lock so the painter works on a stable copy.
+        # Snapshot blips/ripples under lock so the drawing works on a stable copy.
         with self._blips_lock:
             blips = dict(self._blips)
             ripples = list(self._ripples)
             last_bearing = self._last_blip_bearing
 
-        def _paint(draw: Any, bimg: Any, rect: tuple) -> None:
-            rx, ry, rw, rh = rect
-            cx = rw // 2
-            cy = rh // 2 - 8
-            R = _RADAR_R
-            now = time.monotonic()
-            sweep = (now % _SWEEP_PERIOD) / _SWEEP_PERIOD * _TAU
+        cx = img.width // 2
+        cy = _HEADER_H + content_h // 2 - 8
+        R = _RADAR_R
+        now = time.monotonic()
+        sweep = (now % _SWEEP_PERIOD) / _SWEEP_PERIOD * _TAU
 
-            self._draw_grid(draw, cx, cy, R, _t)
-            new_ripples = self._spawn_ripples_pure(blips, ripples, cx, cy, R, sweep, now)
-            with self._blips_lock:
-                self._ripples = new_ripples
-            self._draw_ripples(draw, new_ripples, now, _t)
-            self._draw_blips(draw, blips, cx, cy, R, now, _t)
-            self._draw_sweep(draw, cx, cy, R, sweep, snap["motion_now"], _t)
-            self._draw_radar_status(draw, bimg, snap, last_bearing, _t)
+        self._draw_grid(c, cx, cy, R, _t)
+        new_ripples = self._spawn_ripples_pure(blips, ripples, cx, cy, R, sweep, now)
+        with self._blips_lock:
+            self._ripples = new_ripples
+        self._draw_ripples(c, new_ripples, now, _t)
+        self._draw_blips(c, blips, cx, cy, R, now, _t)
+        self._draw_sweep(c, cx, cy, R, sweep, snap["motion_now"], _t)
+        self._draw_radar_status(c, img, snap, last_bearing, _t)
 
-        Canvas(painter=_paint).render(c, img, (0, content_y, img.width, content_h))
         render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
 
     def _draw_grid(self, draw: Any, cx: int, cy: int, R: int, _t: Any) -> None:

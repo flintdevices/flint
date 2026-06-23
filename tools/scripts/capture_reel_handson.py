@@ -27,6 +27,8 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
+from PIL import Image
+
 from flint.display.handson_compositor import (
     CANVAS_W,
     CANVAS_H,
