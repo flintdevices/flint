@@ -10,6 +10,7 @@ from typing import Any
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.ui.theme import Theme
+from pixie.keys import KEY2, KEY3
 from pixie.primitives import HEADER_H as _HEADER_H, draw_tool_header, draw_badge
 from pixie.key_hints import render_key_hints, HINT_H
 from pixie.tokens import WARNING, ERROR
@@ -239,9 +240,9 @@ BACK: Exit
             return "BACK"
         elif key == "TAB":
             self._mode = "radar" if self._mode == "simple" else "simple"
-        elif key == "F2":
+        elif key in ("F2", KEY2):
             self._engine.adjust_threshold(+_THRESHOLD_STEP)
-        elif key == "F3":
+        elif key in ("F3", KEY3):
             self._engine.adjust_threshold(-_THRESHOLD_STEP)
         return None
 
@@ -388,7 +389,6 @@ BACK: Exit
         h = img.height
         content_h = h - HINT_H - _PAD_Y - _HEADER_H
 
-        # Snapshot blips/ripples under lock so the drawing works on a stable copy.
         with self._blips_lock:
             blips = dict(self._blips)
             ripples = list(self._ripples)
@@ -400,26 +400,29 @@ BACK: Exit
         now = time.monotonic()
         sweep = (now % _SWEEP_PERIOD) / _SWEEP_PERIOD * _TAU
 
-        self._draw_grid(c, cx, cy, R, _t)
-        new_ripples = self._spawn_ripples_pure(blips, ripples, cx, cy, R, sweep, now)
-        with self._blips_lock:
-            self._ripples = new_ripples
-        self._draw_ripples(c, new_ripples, now, _t)
-        self._draw_blips(c, blips, cx, cy, R, now, _t)
-        self._draw_sweep(c, cx, cy, R, sweep, snap["motion_now"], _t)
-        self._draw_radar_status(c, img, snap, last_bearing, _t)
+        def _paint_radar(d, im, rect):
+            self._draw_grid(d, cx, cy, R, _t)
+            new_ripples = self._spawn_ripples_pure(blips, ripples, cx, cy, R, sweep, now)
+            with self._blips_lock:
+                self._ripples = new_ripples
+            self._draw_ripples(d, new_ripples, now, _t)
+            self._draw_blips(d, blips, cx, cy, R, now, _t)
+            self._draw_sweep(d, cx, cy, R, sweep, snap["motion_now"], _t)
+            self._draw_radar_status(d, im, snap, last_bearing, _t)
 
+        content_rect = (0, _HEADER_H, img.width, h - HINT_H - _PAD_Y - _HEADER_H)
+        Canvas(painter=_paint_radar).render(c, img, content_rect)
         render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
 
-    def _draw_grid(self, draw: Any, cx: int, cy: int, R: int, _t: Any) -> None:
+    def _draw_grid(self, d: Any, cx: int, cy: int, R: int, _t: Any) -> None:
         for frac in (0.33, 0.66, 1.00):
             r = int(R * frac)
-            draw.ellipse([(cx - r, cy - r), (cx + r, cy + r)], outline=_t.muted)
+            d.ellipse([(cx - r, cy - r), (cx + r, cy + r)], outline=_t.muted)
         font = _default_font(_t.font_size_xs)
         for label, dx, dy in [("N", 0, -1), ("S", 0, 1), ("E", 1, 0), ("W", -1, 0)]:
             lx = cx + int(dx * (R + 4)) - 2
             ly = cy + int(dy * (R + 4)) - 4
-            draw.text((lx, ly), label, font=font, fill=_t.muted)
+            d.text((lx, ly), label, font=font, fill=_t.muted)
 
     def _spawn_ripples_pure(
         self,
@@ -443,22 +446,20 @@ BACK: Exit
                     result.append(Ripple(cx=bx, cy=by, born=now))
         return result
 
-    def _draw_ripples(self, draw: Any, ripples: list[Ripple], now: float, _t: Any) -> None:
-        from pixie.tokens import CYAN_500
+    def _draw_ripples(self, d: Any, ripples: list[Ripple], now: float, _t: Any) -> None:
         for ripple in ripples:
             age = (now - ripple.born) / _RIPPLE_DURATION
             r = int(age * _RIPPLE_MAX_R)
             if r < 1:
                 continue
-            color = (CYAN_500[0], CYAN_500[1], CYAN_500[2])
-            draw.ellipse(
+            d.ellipse(
                 [(ripple.cx - r, ripple.cy - r), (ripple.cx + r, ripple.cy + r)],
-                outline=color,
+                outline=_t.accent,
             )
 
     def _draw_blips(
         self,
-        draw: Any,
+        d: Any,
         blips: dict[str, Blip],
         cx: int,
         cy: int,
@@ -472,11 +473,10 @@ BACK: Exit
             by = cy + int(math.sin(blip.angle) * blip.radius)
             age = now - blip.last_seen
             color = _t.muted if age > 10.0 else SUCCESS
-            draw.ellipse([(bx - 2, by - 2), (bx + 2, by + 2)], fill=color)
+            d.ellipse([(bx - 2, by - 2), (bx + 2, by + 2)], fill=color)
 
-    def _draw_sweep(self, draw: Any, cx: int, cy: int, R: int,
+    def _draw_sweep(self, d: Any, cx: int, cy: int, R: int,
                     sweep: float, motion: float, _t: Any) -> None:
-        from pixie.tokens import CYAN_500
         for i in range(_SWEEP_TRAIL):
             frac = i / _SWEEP_TRAIL
             a = sweep - frac * 0.6
@@ -484,14 +484,14 @@ BACK: Exit
             ex = cx + int(math.cos(a) * tr)
             ey = cy + int(math.sin(a) * tr)
             bright = max(0.0, 1.0 - frac) * (0.3 + 0.7 * motion)
-            cr = int(_t.muted[0] + (CYAN_500[0] - _t.muted[0]) * bright)
-            cg = int(_t.muted[1] + (CYAN_500[1] - _t.muted[1]) * bright)
-            cb = int(_t.muted[2] + (CYAN_500[2] - _t.muted[2]) * bright)
-            draw.line([(cx, cy), (ex, ey)], fill=(cr, cg, cb), width=1)
+            cr = int(_t.muted[0] + (_t.accent[0] - _t.muted[0]) * bright)
+            cg = int(_t.muted[1] + (_t.accent[1] - _t.muted[1]) * bright)
+            cb = int(_t.muted[2] + (_t.accent[2] - _t.muted[2]) * bright)
+            d.line([(cx, cy), (ex, ey)], fill=(cr, cg, cb), width=1)
 
     def _draw_radar_status(
         self,
-        draw: Any,
+        d: Any,
         img: Any,
         snap: dict,
         last_bearing: float | None,
@@ -509,7 +509,7 @@ BACK: Exit
         else:
             left = "SCANNING.."
             left_color = SUCCESS
-        draw.text((_PAD_X, sy), left, font=font, fill=left_color)
+        d.text((_PAD_X, sy), left, font=font, fill=left_color)
 
         if last_bearing is not None:
             center = f"BRG:{int(last_bearing):03d}"
@@ -520,7 +520,7 @@ BACK: Exit
             cw = int(font.getlength(center))
         except Exception:
             cw = len(center) * 5
-        draw.text(((w - cw) // 2, sy), center, font=font, fill=_t.muted)
+        d.text(((w - cw) // 2, sy), center, font=font, fill=_t.muted)
 
         with self._blips_lock:
             blips_snapshot = dict(self._blips)
@@ -533,4 +533,4 @@ BACK: Exit
             rw = int(font.getlength(right))
         except Exception:
             rw = len(right) * 5
-        draw.text((w - rw - _PAD_X, sy), right, font=font, fill=_t.muted)
+        d.text((w - rw - _PAD_X, sy), right, font=font, fill=_t.muted)

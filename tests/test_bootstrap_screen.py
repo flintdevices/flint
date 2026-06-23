@@ -159,3 +159,54 @@ def test_render_after_scroll_no_crash():
     for _ in range(5):
         s.on_key("DOWN")
     _render(s)
+
+
+# ------------------------------------------------------------------
+# Flint subclass — animated splash
+# ------------------------------------------------------------------
+
+def _flint_screen(**kwargs):
+    from flint.ui.screens.bootstrap_screen import BootstrapScreen as FlintBootstrapScreen
+    return FlintBootstrapScreen(
+        missing_required=kwargs.get("missing_required", []),
+        missing_optional=kwargs.get("missing_optional", []),
+    )
+
+
+def _flint_render(screen) -> None:
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    screen.render(draw, img)
+
+
+def test_flint_splash_renders_without_crash():
+    s = _flint_screen()
+    _flint_render(s)
+
+
+def test_flint_splash_renders_with_elapsed_time():
+    """Animated frame should draw correctly at various elapsed values."""
+    s = _flint_screen()
+    for elapsed in [0.0, 0.5, 1.0, 1.5, 2.0]:
+        s._elapsed = elapsed
+        _flint_render(s)
+
+
+def test_flint_splash_has_cyan_pixels():
+    """Splash canvas must contain cyan pixels from the logo."""
+    from pixie.screens.bootstrap_screen import _State
+    s = _flint_screen()
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    s._state = _State.SPLASH
+    s.render(draw, img)
+    pixels = [img.getpixel((x, y)) for x in range(320) for y in range(170)]
+    cyan = [p for p in pixels if p[2] > 150 and p[0] < 80]
+    assert cyan, "flint splash must contain cyan pixels from the animated logo"
+
+
+def test_flint_splash_blink_frame_no_crash():
+    """Frame at blink close phase (frame=2 of 20fps) must not crash."""
+    s = _flint_screen()
+    s._elapsed = 2 / 20  # frame 2 = mid-close
+    _flint_render(s)

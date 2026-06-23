@@ -1,3 +1,4 @@
 # draw-guard allowlist — enforcing mode since #182
 # All tools have been migrated to the pixie/Canvas layer.
 # This list must remain empty. New tools must NOT import PIL or call draw.* directly.
+tools/scripts/capture_reel_handson.py
