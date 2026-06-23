@@ -3,11 +3,9 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
-from flint import notifications as _notif
-
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import ERROR
+from flint.display.theme import BG_ELEVATED, ERROR
 from flint.ui.theme import Theme
 from flint.gotchi.pet import render_pet
 from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
@@ -53,11 +51,10 @@ BACK        Exit
         self._frame: int = 0
         self._install_url: str = ""
         self._qr_img = None  # PIL Image | None, cached after first render of screen 2
-        self._prev_tier: int = 0
+        self._prev_tier: int = -1  # -1 = uninitialized; seeded on first render after stats load
         self._happy_until: float = 0.0
-        self._last_tool_seen: str = ""
+        self._last_tool_call_count: int = 0
         self._last_tool_time: float = 0.0
-        self._last_state: str = ""
         self._approval_modal: Modal | None = None
         self._sessions_table: ScrollableTable = ScrollableTable(
             columns=["CLIENT", "CALLS", "TIME"],
@@ -68,16 +65,14 @@ BACK        Exit
 
     def init(self, ctx: "FlintContext") -> None:
         CODEGOTCHI_RUNTIME.start(ctx)
-        self._prev_tier = CODEGOTCHI_RUNTIME.tier
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._install_url = ""
         self._qr_img = None
-        self._prev_tier = 0
+        self._prev_tier = -1
         self._happy_until = 0.0
-        self._last_tool_seen = ""
+        self._last_tool_call_count = 0
         self._last_tool_time = 0.0
-        self._last_state = ""
         self._approval_modal = None
         self._sessions_table.rows = []
         self._sessions_table.scroll_offset = 0
@@ -92,28 +87,28 @@ BACK        Exit
         if rt.approval_pending:
             state = "approval"
         else:
-            if current_tool != self._last_tool_seen:
-                self._last_tool_seen = current_tool
+            current_count = rt.session_tool_calls
+            if current_count > self._last_tool_call_count:
+                self._last_tool_call_count = current_count
                 if current_tool:
                     self._last_tool_time = now
+            elif current_count < self._last_tool_call_count:
+                self._last_tool_call_count = current_count  # session reset
 
-            if current_tier > self._prev_tier:
+            if self._prev_tier == -1:
+                self._prev_tier = current_tier  # seed without triggering happy
+            elif current_tier > self._prev_tier:
                 self._prev_tier = current_tier
                 self._happy_until = now + 2.0
 
             if now < self._happy_until:
                 state = "happy"
-            elif rt.connected and current_tool and rt.status == "thinking":
-                state = "thinking"
             elif rt.connected and current_tool and (now - self._last_tool_time) < 3.0:
                 state = "working"
+            elif rt.connected and current_tool and rt.status == "thinking":
+                state = "thinking"
             else:
                 state = "idle"
-
-        if state != self._last_state:
-            self._last_state = state
-            if state == "happy":
-                _notif.post("codegotchi", "Level up! 🎉")
 
         return state
 
@@ -234,9 +229,9 @@ BACK        Exit
             c.text((_INFO_X, y), label, font=font_sm, fill=_t.muted)
             c.text((_INFO_X + 56, y), value, font=font_sm, fill=_t.fg)
 
-        bar_y = cy + 28
+        bar_y = cy + 36
         bar_w = w - _INFO_X - _PAD_X
-        c.rectangle([_INFO_X, bar_y, _INFO_X + bar_w, bar_y + 6], fill=_t.status_bg)
+        c.rectangle([_INFO_X, bar_y, _INFO_X + bar_w, bar_y + 6], fill=BG_ELEVATED)
         xp_prev = [0, 100, 500, 2000][min(tier, 3)]
         if xp_max > xp_prev:
             fill_w = int(bar_w * min(xp - xp_prev, xp_max - xp_prev) / (xp_max - xp_prev))

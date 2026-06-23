@@ -80,6 +80,7 @@ class GotchiRuntime(BackgroundServiceRuntime):
             self._approval_pending = True
             self._approval_context = context
             self._approval_started_at = time.monotonic()
+        _notif.post("codegotchi", "Approve tool use?")
         self._switch_icon(_ICON_ALERT)
 
     _APPROVAL_TIMEOUT = 60.0
@@ -155,7 +156,9 @@ class GotchiRuntime(BackgroundServiceRuntime):
     def on_session_end(self, conn_id: str) -> None:
         with self._lock:
             calls = self._session_tool_calls
+            old_tier = tier_for(self._stats.lifetime_tool_calls)
             self._stats = end_session(self._stats, calls)
+            new_tier = tier_for(self._stats.lifetime_tool_calls)
             self._session_tool_calls = 0
             self._status = "idle"
             if self._ctx is not None:
@@ -163,6 +166,10 @@ class GotchiRuntime(BackgroundServiceRuntime):
             if conn_id in self._sessions:
                 self._sessions[conn_id].status = "ended"
                 self._sessions[conn_id].ended_at = time.monotonic()
+        tool_word = "tool" if calls == 1 else "tools"
+        _notif.post("codegotchi", f"Session done — {calls} {tool_word}")
+        if new_tier > old_tier:
+            _notif.post("codegotchi", f"Level up! Tier {new_tier}")
 
     _SESSION_ENDED_TTL = 600.0  # 10 minutes
 

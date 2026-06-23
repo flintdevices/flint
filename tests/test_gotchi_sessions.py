@@ -16,8 +16,8 @@ def test_infer_claude_bash():
 def test_infer_claude_read():
     assert infer_client("Read") == "claude"
 
-def test_infer_opencode_shell():
-    assert infer_client("shell") == "opencode"
+def test_infer_opencode_bash():
+    assert infer_client("bash") == "opencode"
 
 def test_infer_unknown():
     assert infer_client("some_mystery_tool") == "unknown"

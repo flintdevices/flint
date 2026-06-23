@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import math
+import threading
 import time
 
 import pytest
@@ -497,3 +498,148 @@ def test_render_radar_has_content(tool, ctx):
         for a in [i * _TAU / 8 for i in range(8)]
     ]
     assert any(sum(p) > 40 for p in ring_pixels), "Radar grid must be visible"
+
+
+# ── New tests for issues found in /tool-review ───────────────────────────────
+
+
+# Issue #4: duplicate tick_loop on rapid re-entry
+def test_no_duplicate_tick_loop_on_reinit(tool, ctx):
+    """Calling init() twice must not leave two _tick_loop threads running simultaneously.
+    We measure engine tick count: a duplicate _tick_loop would cause ~2 ticks/s instead of 1."""
+    tool.init(ctx)
+    first_worker = tool._tick_worker
+    tool.init(ctx)  # simulate rapid re-entry
+    time.sleep(0.5)
+    # The old tick worker must have stopped
+    if first_worker is not None:
+        first_worker.join(timeout=2.0)
+        assert not first_worker.is_alive(), (
+            "Old _tick_loop must stop when init() is called again; "
+            "otherwise duplicate workers accumulate"
+        )
+    tool.deinit(ctx)
+
+
+# Issue #1/#2/#3: thread safety on _blips and _calibrating
+def test_blips_thread_safety_concurrent_beacon_and_expire(tool, ctx):
+    """Concurrent _on_beacon from sniff worker and _expire_blips from tick worker must not raise."""
+    tool.init(ctx)
+    errors = []
+    stop = threading.Event()
+
+    def beacon_writer():
+        i = 0
+        while not stop.is_set():
+            try:
+                tool._on_beacon({"bssid": f"AA:BB:CC:DD:EE:{i%256:02X}", "rssi": -60})
+                i += 1
+            except Exception as e:
+                errors.append(e)
+
+    def expirer():
+        while not stop.is_set():
+            try:
+                tool._expire_blips()
+            except Exception as e:
+                errors.append(e)
+
+    t1 = threading.Thread(target=beacon_writer, daemon=True)
+    t2 = threading.Thread(target=expirer, daemon=True)
+    t1.start()
+    t2.start()
+    time.sleep(0.3)
+    stop.set()
+    t1.join(timeout=1.0)
+    t2.join(timeout=1.0)
+    tool.deinit(ctx)
+    assert errors == [], f"Thread-safety errors: {errors}"
+
+
+def test_calibrating_flag_thread_safety(tool, ctx):
+    """on_key(OK) setting _calibrating while _tick_loop reads it must not corrupt state."""
+    tool.init(ctx)
+    errors = []
+    stop = threading.Event()
+
+    def spammer():
+        while not stop.is_set():
+            try:
+                tool.on_key(ctx, "OK")
+            except Exception as e:
+                errors.append(e)
+
+    t = threading.Thread(target=spammer, daemon=True)
+    t.start()
+    time.sleep(0.3)
+    stop.set()
+    t.join(timeout=1.0)
+    tool.deinit(ctx)
+    assert errors == [], f"Calibrating-flag thread errors: {errors}"
+
+
+# Issue #6: blip.radius frozen after first beacon
+def test_blip_radius_updated_on_subsequent_beacon(tool, ctx):
+    """When a known BSSID arrives with a different RSSI, its radius must be updated."""
+    from tools.wifi.human_detector import _blip_radius, _RADAR_R
+    tool.init(ctx)
+    tool._on_beacon({"bssid": "AA:BB:CC:DD:EE:01", "rssi": -90})
+    r_weak = tool._blips["AA:BB:CC:DD:EE:01"].radius
+    tool._on_beacon({"bssid": "AA:BB:CC:DD:EE:01", "rssi": -45})
+    r_strong = tool._blips["AA:BB:CC:DD:EE:01"].radius
+    expected_strong = _blip_radius(-45.0, _RADAR_R)
+    assert r_strong == pytest.approx(expected_strong), (
+        f"radius must update on re-beacon: expected {expected_strong:.1f}, got {r_strong:.1f}"
+    )
+    assert r_strong < r_weak, "Strong RSSI should put the blip closer (smaller radius)"
+    tool.deinit(ctx)
+
+
+# Issue #9: F2/F3 missing from key hints
+def test_key_hints_include_threshold_controls(tool, ctx):
+    """Key hints must expose F2 and F3 (threshold raise/lower) in both modes."""
+    tool.init(ctx)
+    for mode in ("simple", "radar"):
+        tool._mode = mode
+        hints = tool._key_hints()
+        keys = [k for k, _ in hints]
+        assert "F2" in keys, f"F2 must appear in key hints in {mode} mode"
+        assert "F3" in keys, f"F3 must appear in key hints in {mode} mode"
+    tool.deinit(ctx)
+
+
+# Issue #5: sniff loop death invisible to UI
+def test_sniff_dead_flag_set_on_sniff_error(tool, ctx):
+    """When wifi_sniff_beacons raises, _sniff_dead must be True so the UI can show it."""
+    def broken_sniff(iface, on_beacon, stop_flag):
+        raise OSError("permission denied")
+
+    ctx.hal.wifi_sniff_beacons = broken_sniff
+    tool.init(ctx)
+    time.sleep(0.15)
+    assert getattr(tool, "_sniff_dead", False) is True, (
+        "_sniff_dead must be set to True when sniff_beacons raises"
+    )
+    tool.deinit(ctx)
+
+
+# Issue #8: on_key still processes OK/TAB when error is set
+def test_on_key_ignores_ok_and_tab_when_error_is_set(tool, ctx):
+    """When _error is set, OK and TAB must be no-ops; only BACK should work."""
+    tool.init(ctx)
+    tool._error = "Monitor mode unavailable: test"
+    initial_mode = tool._mode
+
+    # TAB must not toggle mode
+    tool.on_key(ctx, "TAB")
+    assert tool._mode == initial_mode, "TAB must be ignored when _error is set"
+
+    # OK must not set _calibrating
+    tool._calibrating = False
+    tool.on_key(ctx, "OK")
+    assert tool._calibrating is False, "OK must be ignored when _error is set"
+
+    # BACK must still work
+    result = tool.on_key(ctx, "BACK")
+    assert result == "BACK", "BACK must still exit when _error is set"
+    tool.deinit(ctx)

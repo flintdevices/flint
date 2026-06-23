@@ -466,13 +466,12 @@ def test_resolve_state_thinking_uses_rt_status(ctx):
     assert state == "thinking"
 
 
-def test_resolve_state_thinking_wins_over_working_within_3s(ctx):
-    """BUG: thinking is eclipsed by working when rt.status==thinking but last_tool_time < 3s."""
+def test_resolve_state_working_wins_within_3s(ctx):
+    """working must take priority over thinking within the 3-second post-tool window."""
     from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
     tool = _tool()
     tool.init(ctx)
-    # Tool was seen just now (within the 3s "recently_active" window) but Claude is still thinking
-    tool._last_tool_seen = "bash"
+    # Tool fired 0.5 s ago — pet should animate as "working", not "thinking"
     tool._last_tool_time = time.monotonic() - 0.5
     CODEGOTCHI_RUNTIME._last_tool = "bash"
     CODEGOTCHI_RUNTIME._running = True
@@ -482,4 +481,4 @@ def test_resolve_state_thinking_wins_over_working_within_3s(ctx):
     CODEGOTCHI_RUNTIME._running = False
     CODEGOTCHI_RUNTIME._status = "idle"
     tool.deinit(ctx)
-    assert state == "thinking", f"got '{state}' — thinking eclipsed by working within 3s window"
+    assert state == "working", f"got '{state}' — expected working within 3s window"

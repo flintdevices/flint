@@ -5,7 +5,7 @@ _message: str | None = None
 
 def post(source: str, message: str) -> None:
     global _message
-    _message = message
+    _message = f"{source}: {message}"
 
 
 def latest() -> str | None:

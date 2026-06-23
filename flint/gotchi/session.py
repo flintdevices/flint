@@ -15,8 +15,10 @@ _CLAUDE_TOOLS = frozenset({
 })
 
 _OPENCODE_TOOLS = frozenset({
-    "shell", "read_file", "write_file", "edit_file", "list_directory",
-    "search_files", "grep",
+    "bash", "read", "write", "edit", "glob", "grep",
+    "task", "question", "skill", "webfetch", "websearch",
+    "todowrite", "todoread", "apply_patch", "patch", "multiedit",
+    "list", "lsp", "codesearch",
 })
 
 
