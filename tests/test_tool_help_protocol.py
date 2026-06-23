@@ -3,10 +3,25 @@ from unittest.mock import MagicMock
 
 
 def test_help_text_not_in_protocol_required_attrs():
-    # help_text and help_painter are optional — not in __protocol_attrs__
-    # so existing tools without them still satisfy FlintTool
-    assert "help_text" not in FlintTool.__protocol_attrs__
-    assert "help_painter" not in FlintTool.__protocol_attrs__
+    # help_text and help_painter are optional — not required by the protocol
+    # so existing tools without them still satisfy FlintTool via isinstance()
+    class _MinimalTool:
+        id = "test"
+        name = "Test"
+        category = "Test"
+        icon = None
+        def init(self, ctx): pass
+        def deinit(self, ctx): pass
+        def render(self, draw, img, theme=None): pass
+        def on_key(self, ctx, key): return None
+
+    tool = _MinimalTool()
+    assert isinstance(tool, FlintTool)
+    # Having help_text or help_painter should not break conformance
+    tool.help_text = "# help"
+    assert isinstance(tool, FlintTool)
+    tool.help_painter = lambda draw, img, rect: None
+    assert isinstance(tool, FlintTool)
 
 
 def test_help_text_attribute_accessible():
