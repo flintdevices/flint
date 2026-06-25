@@ -7,6 +7,7 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, INFO
+from flint.ui.monitor_unavailable import render_no_monitor
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from flint.ui.key_hints import render_key_hints
@@ -32,6 +33,7 @@ BACK    Exit
     dependencies = [Dependency(name="aireplay-ng", required=True)]
 
     def __init__(self) -> None:
+        self._no_monitor: bool = False
         self._running = False
         self._packets = 0
         self._error: str | None = None
@@ -40,6 +42,10 @@ BACK    Exit
         self._warning = WarningScreen()
 
     def init(self, ctx: Any) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            self._no_monitor = True
+            return
+        self._no_monitor = False
         self._ctx = ctx
         self._warning = WarningScreen()
         self._nav_init("CONFIG")
@@ -52,6 +58,9 @@ BACK    Exit
         self._running = False
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        if self._no_monitor:
+            render_no_monitor(c, img, theme or Theme())
+            return
         _t = theme or Theme()
         c.rectangle([0, 0, img.width, img.height], fill=_t.bg)
         if not self._warning.acknowledged:
@@ -63,6 +72,8 @@ BACK    Exit
             self._render_status(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
+        if self._no_monitor:
+            return "BACK" if key == "BACK" else None
         if not self._warning.acknowledged:
             result = self._warning.on_key(key)
             if result == "BACK":
