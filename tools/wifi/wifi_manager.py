@@ -228,7 +228,6 @@ BACK    Back to Status
             monitor_source = self._monitor_source
             monitor_iface = self._monitor_iface
             nexmon_active = self._nexmon_active
-            nexmon_installed = self._nexmon_installed
 
         if monitor_iface:
             c.text((x + 4, y), monitor_iface, fill=t.fg, font=font_xs)
