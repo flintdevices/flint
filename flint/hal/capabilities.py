@@ -13,3 +13,5 @@ class DeviceCapabilities:
     display_height: int
     has_dpad: bool = False
     soft_key_count: int = 4
+    has_monitor_mode: bool = False
+    has_csi: bool = False
