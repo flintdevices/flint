@@ -88,6 +88,11 @@ class RealWifiHAL:
     # ------------------------------------------------------------------
 
     def monitor_mode(self, interface: str) -> str:
+        # If nexmon is installed and this is not a USB dongle, use nexmon swap
+        if self.nexmon_installed() and not self._is_usb_dongle_iface(interface):
+            self.nexmon_swap(True)
+            return interface
+
         if self._airmon_available():
             code, out = self._exec(["airmon-ng", "start", interface])
             if code != 0:
@@ -123,6 +128,122 @@ class RealWifiHAL:
                 raise FlintHWUnavailableError(
                     f"flint-iface-managed failed: {out.strip()}"
                 )
+
+    # ------------------------------------------------------------------
+    # Monitor interface selection
+    # ------------------------------------------------------------------
+
+    _USB_DONGLE_DRIVERS = frozenset({"mt76x2u", "ath9k_htc", "rt2800usb", "rtl8xxxu"})
+
+    def monitor_iface(self) -> "str | None":
+        """Return best monitor-capable interface: USB dongle first, nexmon fallback."""
+        code, out = self._exec(["iw", "dev"])
+        if code == 0:
+            iface_phy: list[tuple[str, str]] = []
+            current_phy = ""
+            for line in out.splitlines():
+                m = re.match(r'^phy#(\d+)', line)
+                if m:
+                    current_phy = f"phy{m.group(1)}"
+                m = re.match(r'\s+Interface\s+(\S+)', line)
+                if m and current_phy:
+                    iface_phy.append((m.group(1), current_phy))
+
+            for iface, phy in iface_phy:
+                info_code, info_out = self._exec(["iw", "phy", phy, "info"])
+                if info_code != 0 or "* monitor" not in info_out:
+                    continue
+                dl_code, dl_out = self._exec(
+                    ["readlink", f"/sys/class/ieee80211/{phy}/device/driver"]
+                )
+                if dl_code == 0:
+                    driver = dl_out.strip().split("/")[-1].lower()
+                    if driver in self._USB_DONGLE_DRIVERS:
+                        return iface
+
+        return self._nexmon_iface_or_none()
+
+    def _nexmon_iface_or_none(self) -> "str | None":
+        if self.nexmon_installed():
+            try:
+                return self._detect_interface()
+            except Exception:
+                return None
+        return None
+
+    def _is_usb_dongle_iface(self, interface: str) -> bool:
+        dl_code, dl_out = self._exec(
+            ["readlink", f"/sys/class/net/{interface}/device/driver"]
+        )
+        if dl_code != 0:
+            return False
+        driver = dl_out.strip().split("/")[-1].lower()
+        return driver in self._USB_DONGLE_DRIVERS
+
+    # ------------------------------------------------------------------
+    # Nexmon firmware management
+    # ------------------------------------------------------------------
+
+    def nexmon_installed(self) -> bool:
+        import os as _os
+        return (
+            _os.path.isfile("/usr/local/sbin/nexutil")
+            or _os.path.isfile("/lib/firmware/brcm/brcmfmac43430-sdio.bin.bak")
+        )
+
+    def nexmon_active(self) -> bool:
+        code, out = self._exec(["nexutil", "-m"])
+        if code != 0:
+            return False
+        for part in re.split(r'\D+', out):
+            if part and part.isdigit() and int(part) >= 13:
+                return True
+        return False
+
+    def nexmon_swap(self, enable: bool) -> None:
+        if not self.nexmon_installed():
+            raise FlintHWUnavailableError("nexmon is not installed")
+        helper = "/usr/lib/flint/helpers/flint-nexmon-swap"
+        code, out = self._exec([helper, "1" if enable else "0"])
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-nexmon-swap failed: {out.strip()}")
+
+    # ------------------------------------------------------------------
+    # nexmon CSI capture
+    # ------------------------------------------------------------------
+
+    def csi_available(self) -> bool:
+        code, _ = self._exec(["which", "makecsiparams"])
+        return code == 0 and self.nexmon_installed()
+
+    def csi_capture(
+        self,
+        interface: str,
+        on_sample: "Callable[[dict], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        import socket as _socket
+
+        code, _ = self._exec(["makecsiparams", "-c", "1", "-C", "1", "-N", "1"])
+        if code != 0:
+            raise FlintHWUnavailableError(
+                "makecsiparams failed — is nexmon_csi installed?"
+            )
+
+        sock = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
+        try:
+            sock.bind(("0.0.0.0", 5500))
+            sock.settimeout(0.5)
+            while not stop_flag():
+                try:
+                    data, _ = sock.recvfrom(4096)
+                    sample = _parse_csi_packet(data)
+                    if sample is not None:
+                        on_sample(sample)
+                except _socket.timeout:
+                    continue
+        finally:
+            sock.close()
 
     def ap_up(self, interface: str, gateway_cidr: str) -> None:
         code, out = self._exec(
@@ -519,3 +640,55 @@ def _parse_iw_scan(output: str) -> list[dict]:
 
 def _finalise(ap: dict) -> dict:
     return ap
+
+
+def _parse_csi_packet(data: bytes) -> "dict | None":
+    """Parse a nexmon_csi UDP packet.
+
+    Nexmon_csi packet layout (little-endian):
+      Bytes 0-3:   magic (0x11111111)
+      Bytes 4-5:   RSSI (int16)
+      Byte  6:     frame control
+      Bytes 7-12:  source MAC
+      Bytes 12-13: sequence number
+      Bytes 14-15: core and spatial stream mask
+      Bytes 16-17: channel (MHz)
+      Bytes 18-19: data length in bytes
+      Bytes 20+:   complex CSI samples (int16 I, int16 Q pairs)
+    """
+    import math as _math
+    import struct as _struct
+    import time as _time
+
+    if len(data) < 20:
+        return None
+    magic = _struct.unpack_from("<I", data, 0)[0]
+    if magic != 0x11111111:
+        return None
+
+    rssi = _struct.unpack_from("<h", data, 4)[0]
+    src_mac = ":".join(f"{b:02x}" for b in data[6:12])
+    data_len = _struct.unpack_from("<H", data, 18)[0]
+
+    payload = data[20:20 + data_len]
+    if len(payload) < 4:
+        return None
+
+    num_subcarriers = len(payload) // 4
+    amplitudes: list[float] = []
+    phases: list[float] = []
+
+    for i in range(num_subcarriers):
+        offset = i * 4
+        i_val, q_val = _struct.unpack_from("<hh", payload, offset)
+        amplitudes.append(20.0 * _math.log10(max(1, _math.hypot(i_val, q_val))))
+        phases.append(_math.atan2(q_val, i_val))
+
+    return {
+        "timestamp": _time.monotonic(),
+        "bssid": src_mac,
+        "rssi": int(rssi),
+        "amplitudes": amplitudes,
+        "phases": phases,
+        "num_subcarriers": num_subcarriers,
+    }
