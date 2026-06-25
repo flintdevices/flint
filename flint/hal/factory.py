@@ -24,5 +24,7 @@ def get_hal() -> FlintHAL:
         return MockHAL()
     from flint.hal.boards import select_board
     profile = select_board(FLINT_TARGET)
-    from flint.hal.assembly import build_real_subhals
-    return CompositeHAL(**build_real_subhals(profile), caps=profile.capabilities)
+    from flint.hal.assembly import build_real_subhals, build_real_caps
+    subhals = build_real_subhals(profile)
+    caps = build_real_caps(subhals["wifi"], profile)
+    return CompositeHAL(**subhals, caps=caps)

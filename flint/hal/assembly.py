@@ -7,7 +7,7 @@ build_real_subhals()  → Real* where available; explicit mock stubs where hardw
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from flint.hal.capabilities import DeviceCapabilities
@@ -130,4 +130,32 @@ def mock_caps(target: str) -> "DeviceCapabilities":
         has_keyboard=False,
         display_width=DISPLAY_WIDTH,
         display_height=DISPLAY_HEIGHT,
+        has_monitor_mode=True,
+        has_csi=True,
+    )
+
+
+def build_real_caps(wifi_hal, profile: "Any") -> "DeviceCapabilities":
+    """Compute DeviceCapabilities for real hardware by probing the WiFi HAL."""
+    from flint.hal.capabilities import DeviceCapabilities
+    base = profile.capabilities
+
+    try:
+        has_monitor = wifi_hal.monitor_iface() is not None
+    except Exception:
+        has_monitor = False
+
+    try:
+        has_csi = wifi_hal.csi_available()
+    except Exception:
+        has_csi = False
+
+    return DeviceCapabilities(
+        has_keyboard=base.has_keyboard,
+        display_width=base.display_width,
+        display_height=base.display_height,
+        has_dpad=base.has_dpad,
+        soft_key_count=base.soft_key_count,
+        has_monitor_mode=has_monitor,
+        has_csi=has_csi,
     )

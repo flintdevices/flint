@@ -34,6 +34,18 @@ def test_mock_csi_available_true(hal):
     assert hal.wifi_csi_available() is True
 
 
+def test_mock_hal_capabilities_has_monitor_mode():
+    hal = get_hal()
+    caps = hal.capabilities()
+    assert caps.has_monitor_mode is True
+
+
+def test_mock_hal_capabilities_has_csi():
+    hal = get_hal()
+    caps = hal.capabilities()
+    assert caps.has_csi is True
+
+
 def test_mock_csi_capture_emits_samples(hal):
     samples = []
     stop = threading.Event()
