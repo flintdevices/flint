@@ -22,8 +22,9 @@ _MONITOR_GUIDE_LINES = [
     "associating to a network.",
     "",
     "NEXMON (built-in chip)",
-    "Patches CYW43438 firmware to unlock",
-    "monitor mode on RPi 3B / CardputerZero.",
+    "DKMS driver + patched firmware.",
+    "BCM43430A1: RPi 3B / CardputerZero.",
+    "BCM43455c0: RPi 3B+ (kernel 6.18).",
     "While active, wlan0 cannot connect.",
     "",
     "USB DONGLE (no firmware changes)",
@@ -432,6 +433,7 @@ BACK    Back to Status
             self._nav_init("monitor")
             with self._monitor_lock:
                 self._monitor_scroll = 0
+            threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
 
     def _on_key_networks(self, ctx, key: str) -> None:
         if key == "LEFT":
@@ -458,6 +460,7 @@ BACK    Back to Status
     def _on_key_monitor(self, ctx, key: str) -> None:
         if key == "BACK":
             self._nav_init("status")
+            threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
             return
         with self._monitor_lock:
             nexmon_installed = self._nexmon_installed
@@ -484,17 +487,25 @@ BACK    Back to Status
     def _do_nexmon_toggle(self, ctx, enable: bool) -> None:
         try:
             ctx.hal.wifi_nexmon_swap(enable)
+        except Exception as e:
+            with self._monitor_lock:
+                self._monitor_error = str(e)
+                self._monitor_toggling = False
+            return
+        try:
             nexmon_active = ctx.hal.wifi_nexmon_active()
             iface = ctx.hal.wifi_monitor_iface()
             with self._monitor_lock:
                 self._nexmon_active = nexmon_active
                 self._monitor_iface = iface or ""
-                self._monitor_source = (
-                    "NEXMON" if nexmon_active else ("UNAVAILABLE" if not iface else "USB Dongle")
-                )
-        except Exception as e:
-            with self._monitor_lock:
-                self._monitor_error = str(e)
+                if nexmon_active:
+                    self._monitor_source = "NEXMON"
+                elif iface:
+                    self._monitor_source = "USB Dongle"
+                else:
+                    self._monitor_source = "UNAVAILABLE"
+        except Exception:
+            pass
         finally:
             with self._monitor_lock:
                 self._monitor_toggling = False

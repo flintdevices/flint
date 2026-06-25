@@ -124,9 +124,20 @@ class RealWifiHAL:
     # ------------------------------------------------------------------
 
     def monitor_mode(self, interface: str) -> str:
-        # If nexmon is installed and this is not a USB dongle, use nexmon swap
         if self.nexmon_installed() and not self._is_usb_dongle_iface(interface):
-            self.nexmon_swap(True)
+            # DKMS nexmon: firmware is always active; switch mode via iw + nexutil.
+            # No firmware swap or reboot required.
+            self._exec(["ip", "link", "set", interface, "down"])
+            code, out = self._exec(
+                ["iw", "dev", interface, "set", "type", "monitor"]
+            )
+            if code != 0:
+                self._exec(["ip", "link", "set", interface, "up"])
+                raise FlintHWUnavailableError(
+                    f"iw set type monitor failed: {out.strip()}"
+                )
+            self._exec(["ip", "link", "set", interface, "up"])
+            self._exec(["nexutil", "-I", interface, "-m1"])
             return interface
 
         if self._airmon_available():
@@ -135,8 +146,6 @@ class RealWifiHAL:
                 raise FlintHWUnavailableError(
                     f"airmon-ng start failed (Operation not permitted?): {out.strip()}"
                 )
-            # airmon-ng renames the interface (e.g. wlan0 → wlan0mon); parse output
-            import re
             m = re.search(r'\bon\s+(?:\[\w+\])?(\w+mon\b)', out, re.IGNORECASE)
             return m.group(1) if m else interface + "mon"
         else:
@@ -150,6 +159,13 @@ class RealWifiHAL:
             return interface
 
     def disable_monitor_mode(self, interface: str) -> None:
+        if self.nexmon_installed() and not self._is_usb_dongle_iface(interface):
+            self._exec(["ip", "link", "set", interface, "down"])
+            self._exec(["iw", "dev", interface, "set", "type", "managed"])
+            self._exec(["ip", "link", "set", interface, "up"])
+            self._exec(["nexutil", "-I", interface, "-m0"])
+            return
+
         if self._airmon_available():
             code, out = self._exec(["airmon-ng", "stop", interface])
             if code != 0:
@@ -222,33 +238,51 @@ class RealWifiHAL:
 
     def nexmon_installed(self) -> bool:
         import os as _os
-        return (
-            _os.path.isfile("/usr/local/sbin/nexutil")
-            or _os.path.isfile("/lib/firmware/brcm/brcmfmac43430-sdio.bin.bak")
-        )
+        # nexutil lives in /usr/local/bin (DKMS install) or /usr/local/sbin (legacy)
+        if (
+            _os.path.isfile("/usr/local/bin/nexutil")
+            or _os.path.isfile("/usr/local/sbin/nexutil")
+        ):
+            return True
+        # Legacy: binary firmware-swap installs left a .bak file
+        return _os.path.isfile("/lib/firmware/brcm/brcmfmac43430-sdio.bin.bak")
 
     def nexmon_active(self) -> bool:
-        code, out = self._exec(["nexutil", "-m"])
-        if code != 0:
+        # Ask the kernel what mode the interface is in — more reliable than
+        # nexutil -m, which returns 1 even in managed mode on USE_VENDOR_CMD builds.
+        try:
+            iface = self._detect_interface()
+        except Exception:
             return False
-        for part in re.split(r'\D+', out):
-            if part and part.isdigit() and int(part) >= 13:
-                return True
-        return False
+        code, out = self._exec(["iw", "dev", iface, "info"])
+        return code == 0 and "type monitor" in out
 
     def nexmon_swap(self, enable: bool) -> None:
+        """Toggle nexmon monitor mode on the onboard WiFi chip.
+
+        With DKMS-based nexmon the firmware is always active; toggling means
+        switching the interface between monitor and managed mode via iw.
+        """
         if not self.nexmon_installed():
             raise FlintHWUnavailableError("nexmon is not installed")
-        helper = "/usr/lib/flint/helpers/flint-nexmon-swap"
-        code, out = self._exec([helper, "1" if enable else "0"])
-        if code != 0:
-            raise FlintHWUnavailableError(f"flint-nexmon-swap failed: {out.strip()}")
+        try:
+            iface = self._detect_interface()
+        except Exception as e:
+            raise FlintHWUnavailableError(f"could not detect WiFi interface: {e}") from e
+        if enable:
+            self.monitor_mode(iface)
+        else:
+            self.disable_monitor_mode(iface)
 
     # ------------------------------------------------------------------
     # nexmon CSI capture
     # ------------------------------------------------------------------
 
     def csi_available(self) -> bool:
+        # Full CSI subcarrier extraction requires makecsiparams (nexmon_csi project).
+        # DKMS-based installs ship D10 firmware which omits the extraction hook;
+        # makecsiparams is not installed. RSSI-per-frame capture via tcpdump/scapy
+        # works without it — see hal.wifi_sniff_beacons for that path.
         code, _ = self._exec(["which", "makecsiparams"])
         return code == 0 and self.nexmon_installed()
 
