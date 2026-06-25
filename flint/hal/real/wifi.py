@@ -667,7 +667,7 @@ def _parse_csi_packet(data: bytes) -> "dict | None":
         return None
 
     rssi = _struct.unpack_from("<h", data, 4)[0]
-    src_mac = ":".join(f"{b:02x}" for b in data[6:12])
+    src_mac = ":".join(f"{b:02x}" for b in data[7:13])
     data_len = _struct.unpack_from("<H", data, 18)[0]
 
     payload = data[20:20 + data_len]
