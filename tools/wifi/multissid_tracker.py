@@ -14,6 +14,7 @@ from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.keys import KEY1, KEY2
 from flint.ui.theme import Theme
+from flint.ui.monitor_unavailable import render_no_monitor
 from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
 from tools.wifi._chanhop import channel_hop_loop
 
@@ -44,6 +45,7 @@ BACK    Exit
 """
 
     def __init__(self) -> None:
+        self._no_monitor: bool = False
         self._lock = threading.Lock()
         self._probes: dict[str, set[str]] = {}    # mac → set of SSIDs
         self._signal: dict[str, int] = {}          # mac → last rssi
@@ -63,6 +65,10 @@ BACK    Exit
     # ------------------------------------------------------------------
 
     def init(self, ctx: Any) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            self._no_monitor = True
+            return
+        self._no_monitor = False
         self._ctx = ctx
         self._running = False
         self._error = None
@@ -81,6 +87,9 @@ BACK    Exit
             self._mon_iface = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        if self._no_monitor:
+            render_no_monitor(c, img, theme or Theme())
+            return
         _t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
@@ -97,6 +106,8 @@ BACK    Exit
                       fill=SUCCESS, font=font)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
+        if self._no_monitor:
+            return "BACK" if key == "BACK" else None
         if key == "OK" and self.current_view == "devices" and self._list_screen._items:
             self._list_screen.on_key(key)
             return None

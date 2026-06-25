@@ -37,6 +37,7 @@ from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header
 from pixie.keys import KEY1
 from flint.ui.theme import Theme
+from flint.ui.monitor_unavailable import render_no_monitor
 
 _ASSETS = Path(__file__).parent / "assets"
 _HOSTAPD_TPL = (_ASSETS / "hostapd_evil_twin.conf.tpl").read_text()
@@ -116,6 +117,7 @@ BACK    Exit
     ]
 
     def __init__(self) -> None:
+        self._no_monitor: bool = False
         self._view_tab = "ATTACK"    # ATTACK | CREDS, used only when in ATTACK stack level
         self._ap_list: list[dict] = []
         self._scroll = 0
@@ -139,6 +141,10 @@ BACK    Exit
     # ------------------------------------------------------------------
 
     def init(self, ctx: Any) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            self._no_monitor = True
+            return
+        self._no_monitor = False
         self._ctx = ctx
         self._nav_init("CONFIG")
         self._view_tab = "ATTACK"
@@ -175,6 +181,9 @@ BACK    Exit
         self._stop_attack()
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        if self._no_monitor:
+            render_no_monitor(c, img, theme or Theme())
+            return
         _t = theme or Theme()
         c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
         if self.current_view == "CONFIG":
@@ -188,6 +197,8 @@ BACK    Exit
             self._render_creds(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
+        if self._no_monitor:
+            return "BACK" if key == "BACK" else None
         if self.current_view == "CONFIG":
             if self._param_screen:
                 result = self._param_screen.on_key(key)

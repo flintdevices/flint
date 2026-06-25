@@ -12,6 +12,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, ERROR, INFO
 from flint.ui.key_hints import render_key_hints
 from flint.ui.theme import Theme
+from flint.ui.monitor_unavailable import render_no_monitor
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from pixie.screens.warning_screen import WarningScreen
 
@@ -53,6 +54,7 @@ BACK    Exit
     ]
 
     def __init__(self) -> None:
+        self._no_monitor: bool = False
         self._running = False
         self._error: str | None = None
         self._param_screen: ParamScreen | None = None
@@ -64,6 +66,10 @@ BACK    Exit
         self._warning = WarningScreen()
 
     def init(self, ctx: Any) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            self._no_monitor = True
+            return
+        self._no_monitor = False
         self._ctx = ctx
         self._warning = WarningScreen()
         self._nav_init("CONFIG")
@@ -79,6 +85,9 @@ BACK    Exit
         self._stop_event.set()
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        if self._no_monitor:
+            render_no_monitor(c, img, theme or Theme())
+            return
         _t = theme or Theme()
         c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
         if not self._warning.acknowledged:
@@ -90,6 +99,8 @@ BACK    Exit
             self._render_capture(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
+        if self._no_monitor:
+            return "BACK" if key == "BACK" else None
         if not self._warning.acknowledged:
             result = self._warning.on_key(key)
             if result == "BACK":

@@ -33,6 +33,7 @@ from flint.display.theme import (
     WARNING,
 )
 from flint.ui.theme import Theme
+from flint.ui.monitor_unavailable import render_no_monitor
 from flint.ui.key_hints import HINT_H, render_key_hints
 from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef, ParamScreen
@@ -128,6 +129,7 @@ BACK    Exit
     ]
 
     def __init__(self) -> None:
+        self._no_monitor: bool = False
         self._lock = threading.Lock()
         self._probes: dict[str, int] = {}       # ssid → count
         self._monitoring = False
@@ -156,6 +158,10 @@ BACK    Exit
     # ------------------------------------------------------------------
 
     def init(self, ctx: Any) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            self._no_monitor = True
+            return
+        self._no_monitor = False
         self._ctx = ctx
         self._error = None
         self._nav_init("CONFIG")
@@ -181,6 +187,9 @@ BACK    Exit
         self._stop_ap()
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        if self._no_monitor:
+            render_no_monitor(c, img, theme or Theme())
+            return
         _t = theme or Theme()
         c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
         if self.current_view == "CONFIG":
@@ -191,6 +200,8 @@ BACK    Exit
             self._render_attack(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
+        if self._no_monitor:
+            return "BACK" if key == "BACK" else None
         if self.current_view == "CONFIG":
             return self._on_key_config(ctx, key)
         elif self.current_view == "PROBES":

@@ -11,6 +11,7 @@ from flint.display.theme import WARNING, ERROR
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
+from flint.ui.monitor_unavailable import render_no_monitor
 from pixie.widgets import ScrollableTable
 
 _ASSETS = Path(__file__).parent / "assets"
@@ -55,6 +56,7 @@ BACK    Exit
 """
 
     def __init__(self) -> None:
+        self._no_monitor: bool = False
         self._running = False
         self._error: str | None = None
         self._threats: list[dict] = []
@@ -65,6 +67,10 @@ BACK    Exit
         self._ctx: Any = None
 
     def init(self, ctx: Any) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            self._no_monitor = True
+            return
+        self._no_monitor = False
         self._ctx = ctx
         self._running = True
         self._error = None
@@ -154,6 +160,8 @@ BACK    Exit
         )
 
     def on_key(self, ctx: Any, key: str) -> str | None:
+        if self._no_monitor:
+            return "BACK" if key == "BACK" else None
         if key == "OK":
             if not self._running:
                 self._running = True
@@ -177,6 +185,9 @@ BACK    Exit
         return None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        if self._no_monitor:
+            render_no_monitor(c, img, theme or Theme())
+            return
         _t = theme or Theme()
         w, h = img.width, img.height
         font_sm = _default_font(_t.font_size_sm)

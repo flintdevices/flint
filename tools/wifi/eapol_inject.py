@@ -9,6 +9,7 @@ from flint.display.theme import ERROR, INFO
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
+from flint.ui.monitor_unavailable import render_no_monitor
 from pixie.keys import KEY1
 from pixie.widgets import ScrollableTable
 
@@ -33,6 +34,7 @@ BACK    Exit
 """
 
     def __init__(self) -> None:
+        self._no_monitor: bool = False
         self._mode: str = "passive"
         self._running: bool = False
         self._error: str | None = None
@@ -47,6 +49,10 @@ BACK    Exit
         self._iface: str = "wlan0mon"
 
     def init(self, ctx: Any) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            self._no_monitor = True
+            return
+        self._no_monitor = False
         self._ctx = ctx
         self._error = None
         self._stop_flag = False
@@ -64,6 +70,9 @@ BACK    Exit
         self._running = False
 
     def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
+        if self._no_monitor:
+            render_no_monitor(c, img, theme or Theme())
+            return
         _t = theme or Theme()
         w, h = img.width, img.height
 
@@ -145,6 +154,8 @@ BACK    Exit
         render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
+        if self._no_monitor:
+            return "BACK" if key == "BACK" else None
         if key == "OK":
             if self._running:
                 self._stop_flag = True

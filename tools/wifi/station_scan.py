@@ -13,6 +13,7 @@ from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import draw_tool_header
 from pixie.keys import KEY1
 from flint.ui.theme import Theme
+from flint.ui.monitor_unavailable import render_no_monitor
 from pixie.widgets import ScrollableTable
 
 if TYPE_CHECKING:
@@ -141,6 +142,7 @@ BACK    Exit
 """
 
     def __init__(self) -> None:
+        self._no_monitor: bool = False
         self._clients: list[dict] = []
         self._aps: dict[str, dict] = {}
         self._status = "Idle"
@@ -158,6 +160,10 @@ BACK    Exit
         self._table: ScrollableTable | None = None
 
     def init(self, ctx: "FlintContext") -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            self._no_monitor = True
+            return
+        self._no_monitor = False
         self._ctx = ctx
         self._running = True
         self._error = None
@@ -239,6 +245,9 @@ BACK    Exit
         return sorted(clients, key=lambda c: len(c["probes"]), reverse=True)
 
     def render(self, c: "ScaledDraw", img, theme=None) -> None:
+        if self._no_monitor:
+            render_no_monitor(c, img, theme or Theme())
+            return
         _t = theme or Theme()
         w, h = img.width, img.height
         font_sm = _default_font(_t.font_size_sm)
@@ -357,6 +366,8 @@ BACK    Exit
         render_key_hints(c, img, [("OK", "Back"), ("UP/DN", "Scroll"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
+        if self._no_monitor:
+            return "BACK" if key == "BACK" else None
         clients = self._sorted_clients()
 
         if key == "OK":

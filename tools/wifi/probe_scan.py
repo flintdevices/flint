@@ -14,6 +14,7 @@ from flint.ui.key_hints import render_key_hints
 from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
+from flint.ui.monitor_unavailable import render_no_monitor
 from pixie.widgets import ScrollableTable
 from tools.wifi._chanhop import channel_hop_loop
 
@@ -42,6 +43,7 @@ BACK    Exit
 """
 
     def __init__(self) -> None:
+        self._no_monitor: bool = False
         self._lock = threading.Lock()
         self._probes: dict[str, set[str]] = {}   # mac → set of SSIDs
         self._signal: dict[str, int] = {}         # mac → last rssi
@@ -63,6 +65,10 @@ BACK    Exit
     # ------------------------------------------------------------------
 
     def init(self, ctx: Any) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            self._no_monitor = True
+            return
+        self._no_monitor = False
         self._ctx = ctx
         self._running = False
         self._error = None
@@ -81,6 +87,9 @@ BACK    Exit
             self._mon_iface = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
+        if self._no_monitor:
+            render_no_monitor(c, img, theme or Theme())
+            return
         _t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
@@ -96,6 +105,8 @@ BACK    Exit
             c.text((_PAD_X, _HEADER_H + _PAD_Y), self._export_msg, fill=SUCCESS, font=font)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
+        if self._no_monitor:
+            return "BACK" if key == "BACK" else None
         if key in ("OK", KEY1, "TAB"):
             self._toggle_capture()
         elif key in (KEY2, "F2"):
