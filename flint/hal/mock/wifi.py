@@ -51,10 +51,20 @@ class MockWifiHAL:
 
     def status(self) -> dict:
         ip = "192.168.1.42" if self._connected_ssid else None
+        channel: int | None = None
+        rssi: int | None = None
+        if self._connected_ssid:
+            for ap in _MOCK_APS:
+                if ap["ssid"] == self._connected_ssid:
+                    channel = ap["channel"]
+                    rssi = ap["rssi"]
+                    break
         return {
             "enabled": self._enabled,
             "connected_ssid": self._connected_ssid,
             "ip": ip,
+            "channel": channel,
+            "rssi": rssi,
         }
 
     def monitor_mode(self, interface: str) -> str:

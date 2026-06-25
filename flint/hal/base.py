@@ -25,7 +25,9 @@ class FlintHAL(ABC):
 
     @abstractmethod
     def wifi_status(self) -> dict:
-        """Returns {"enabled": bool, "connected_ssid": str | None, "ip": str | None}"""
+        """Returns {"enabled": bool, "connected_ssid": str | None, "ip": str | None,
+        "channel": int | None, "rssi": int | None}.
+        channel and rssi are None when not connected or unavailable."""
         ...
 
     @abstractmethod

@@ -66,6 +66,26 @@ def test_init_fetches_status():
     assert "enabled" in tool._status
 
 
+def test_wifi_status_has_channel_rssi_keys():
+    from flint.hal.mock.wifi import MockWifiHAL
+    h = MockWifiHAL()
+    s = h.status()
+    assert "channel" in s
+    assert "rssi" in s
+    assert s["channel"] is None   # not connected
+    assert s["rssi"] is None
+
+
+def test_wifi_status_returns_channel_rssi_when_connected():
+    from flint.hal.mock.wifi import MockWifiHAL
+    h = MockWifiHAL()
+    h.connect("FlintLab", "pw")
+    s = h.status()
+    assert s["channel"] == 6       # FlintLab is on ch6 in _MOCK_APS
+    assert s["rssi"] is not None
+    assert s["rssi"] < 0           # dBm is negative
+
+
 def test_render_status_view():
     tool, ctx = _make_tool()
     draw, img = _make_draw()
