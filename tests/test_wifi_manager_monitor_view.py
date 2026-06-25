@@ -1,7 +1,6 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import threading
 import time
 import pytest
 from PIL import Image
