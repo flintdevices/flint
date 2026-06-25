@@ -62,6 +62,7 @@ BACK    Exit
     def deinit(self, ctx: Any) -> None:
         self._stop_event.set()
         self._running = False
+        self._ctx = None
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self._no_monitor:

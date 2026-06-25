@@ -85,6 +85,7 @@ BACK    Exit
     def deinit(self, ctx: Any) -> None:
         self._stop_event.set()
         self._running = False
+        self._ctx = None
 
     def _worker(self) -> None:
         try:

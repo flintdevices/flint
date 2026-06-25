@@ -179,6 +179,7 @@ BACK    Exit
 
     def deinit(self, ctx: Any) -> None:
         self._stop_attack()
+        self._ctx = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         if self._no_monitor:
@@ -215,7 +216,7 @@ BACK    Exit
                 return self._nav_pop()
             self._on_key_scan(ctx, key)
         elif self._view_tab == "ATTACK":
-            self._on_key_attack(ctx, key)
+            return self._on_key_attack(ctx, key)
         else:
             self._on_key_creds(ctx, key)
         return None
@@ -242,7 +243,7 @@ BACK    Exit
                 self._stop_event.clear()
                 threading.Thread(target=self._attack_worker, daemon=True).start()
 
-    def _on_key_attack(self, ctx: Any, key: str) -> None:
+    def _on_key_attack(self, ctx: Any, key: str) -> str | None:
         if key == "OK":
             self._stop_attack()
         elif key == "RIGHT":
@@ -250,7 +251,8 @@ BACK    Exit
             self._creds_scroll = 0
         elif key == "BACK":
             self._stop_attack()
-            self._nav_pop()
+            return self._nav_pop()
+        return None
 
     def _on_key_creds(self, ctx: Any, key: str) -> None:
         if key == "LEFT":

@@ -83,6 +83,7 @@ BACK    Exit
     def deinit(self, ctx: Any) -> None:
         self._running = False
         self._stop_event.set()
+        self._ctx = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         if self._no_monitor:
@@ -111,8 +112,7 @@ BACK    Exit
         if self.current_view == "CONFIG":
             return self._on_key_config(ctx, key)
         else:
-            self._on_key_capture(ctx, key)
-        return None
+            return self._on_key_capture(ctx, key)
 
     # ------------------------------------------------------------------
     # argv construction (testable without running threads)
@@ -196,11 +196,12 @@ BACK    Exit
             self._start_capture(ctx)
         return None
 
-    def _on_key_capture(self, ctx: Any, key: str) -> None:
+    def _on_key_capture(self, ctx: Any, key: str) -> str | None:
         if key in ("OK", "BACK"):
             self._running = False
             self._stop_event.set()
-            self._nav_pop()
+            return self._nav_pop()
+        return None
 
     # ------------------------------------------------------------------
     # Worker

@@ -185,6 +185,7 @@ BACK    Exit
     def deinit(self, ctx: Any) -> None:
         self._monitoring = False
         self._stop_ap()
+        self._ctx = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         if self._no_monitor:

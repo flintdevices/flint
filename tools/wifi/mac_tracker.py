@@ -100,6 +100,7 @@ BACK    Exit
             except Exception:
                 pass
             self._mon_iface = None
+        self._ctx = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         if self._no_monitor:
