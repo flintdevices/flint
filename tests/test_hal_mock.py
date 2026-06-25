@@ -50,10 +50,23 @@ def test_storage_isolation(hal):
     assert hal.storage_get(None, "tool_b", "key") == "b_value"
 
 
-def test_sys_exec_mock(hal):
-    code, out = hal.sys_exec(["echo", "hello"])
-    assert code == 0
-    assert "hello" in out
+def test_sys_exec_mock_unknown_binary_returns_error_without_running_it():
+    # MockSysHAL must never fall through to subprocess for unlisted binaries.
+    # If it did, "echo hello" would return 0 and "hello" in output.
+    from flint.hal.mock.sys_ import MockSysHAL
+    mock_sys = MockSysHAL()
+    code, out = mock_sys.exec(["echo", "hello"])
+    assert code != 0, "unknown binary must not succeed via real subprocess"
+    assert "hello" not in out
+
+
+def test_sys_spawn_mock_unknown_binary_returns_error_without_running_it():
+    from flint.hal.mock.sys_ import MockSysHAL
+    mock_sys = MockSysHAL()
+    lines: list[str] = []
+    code = mock_sys.spawn(["echo", "hello"], lines.append, lambda: False)
+    assert code != 0, "unknown binary must not succeed via real subprocess"
+    assert not any("hello" in line for line in lines), "must not produce real binary output"
 
 
 def test_sys_memory(hal):

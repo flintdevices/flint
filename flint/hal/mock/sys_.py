@@ -1,4 +1,3 @@
-import subprocess
 import random
 import time
 from pathlib import Path
@@ -95,13 +94,7 @@ class MockSysHAL:
         if binary in _MOCK_SLEEP_BINARIES:
             time.sleep(10)
             return (0, "")
-        try:
-            result = subprocess.run(
-                argv, capture_output=True, text=True, timeout=10
-            )
-            return (result.returncode, result.stdout + result.stderr)
-        except Exception as e:
-            return (-1, str(e))
+        return (-1, f"mock: binary not in fixture table: {binary}")
 
     def spawn(
         self,
@@ -119,18 +112,8 @@ class MockSysHAL:
                     return -1
                 on_line(line)
             return 0
-        # Fall through to real execution for binaries not in the fixture table
-        # (e.g. echo, ping on a dev host where the binary is safe to run).
-        try:
-            result = subprocess.run(argv, capture_output=True, text=True, timeout=10)
-            output = result.stdout + result.stderr
-            for line in output.splitlines(keepends=True):
-                if stop_flag():
-                    return -1
-                on_line(line)
-            return result.returncode
-        except Exception:
-            return -1
+        on_line(f"mock: binary not in fixture table: {binary}\n")
+        return -1
 
     def memory_mb(self) -> int:
         return random.randint(200, 400)

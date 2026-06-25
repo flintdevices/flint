@@ -14,36 +14,23 @@ from pixie.widgets.scrollable_table import ScrollableTable
 from pixie.text_entry import open_text_entry
 from pixie.widgets.string_editor import StringEditor
 
+_MONITOR_GUIDE_URL = "https://github.com/flintdevices/flint-community#hardware-prerequisites"
+
 _MONITOR_GUIDE_LINES = [
-    "WHAT IS NEXMON",
-    "nexmon patches the CYW43438 firmware",
-    "to unlock monitor mode and limited",
-    "packet injection on the native chip.",
+    "MONITOR MODE",
+    "Capture raw 802.11 frames without",
+    "associating to a network.",
     "",
-    "LIMITATION",
-    "While nexmon is active, wlan0 cannot",
-    "connect to networks or act as an AP.",
-    "A USB dongle has no such limitation.",
-    "",
-    "INSTALL (RPi 3B / CardputerZero)",
-    "sudo apt update",
-    "sudo apt install raspberrypi-kernel-headers",
-    "git clone https://github.com/seemoo-lab/nexmon",
-    "cd nexmon && source setup_env.sh",
-    "cd patches/bcm43430a1/7_45_41_26/nexmon",
-    "make && make backup-firmware",
-    "make install-firmware && reboot",
-    "",
-    "NEXMON CSI (optional)",
-    "cd utils/makecsiparams",
-    "make && sudo make install",
-    "Enables CSI capture for motion",
-    "detection (future feature).",
+    "NEXMON (built-in chip)",
+    "Patches CYW43438 firmware to unlock",
+    "monitor mode on RPi 3B / CardputerZero.",
+    "While active, wlan0 cannot connect.",
     "",
     "USB DONGLE (no firmware changes)",
-    "Supported: MT7612U, AR9271",
-    "Plug in - detected automatically.",
-    "Drivers: mt76x2u, ath9k_htc",
+    "Supported: MT7612U, AR9271.",
+    "Plug in — detected automatically.",
+    "",
+    "Full install guide: scan QR code",
 ]
 
 # AP table columns and widths (px) for _render_networks
@@ -102,6 +89,7 @@ BACK    Back to Status
         self._monitor_toggling: bool = False
         self._monitor_scroll: int = 0
         self._monitor_error: str | None = None
+        self._monitor_qr: Any = None  # cached QR PIL Image
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -149,9 +137,16 @@ BACK    Back to Status
         self._editor = None
         self._pending_push = None
         self._modal = None
+        self._pending_ap = None
         self._ctx = None
+        self._status = {"enabled": False, "connected_ssid": None, "ip": None}
+        self._aps = []
+        self._ap_table = None
+        self._cursor = 0
+        self._error = None
         with self._monitor_lock:
             self._monitor_toggling = False
+        self._monitor_qr = None
 
     def _sync_icon(self, ctx) -> None:
         if ctx is None:
@@ -322,8 +317,8 @@ BACK    Back to Status
         badge_x = x + 56
         c.text((badge_x, y), f"[ {badge} ]", fill=badge_color, font=font_xs)
 
-        toggle_color = t.muted if nexmon_installed else t.muted  # dimmed always via muted
-        c.text((badge_x + 80, y), "[OK] toggle", fill=toggle_color, font=font_xs)
+        if nexmon_installed:
+            c.text((badge_x + 80, y), "[OK] toggle", fill=t.muted, font=font_xs)
         y += 11
 
         if monitor_error:
@@ -332,29 +327,47 @@ BACK    Back to Status
             status_str = "installed · " + ("active" if nexmon_active else "inactive")
             c.text((x + 4, y), status_str, fill=t.muted, font=font_xs)
         else:
-            c.text((x + 4, y), "not installed — read guide below", fill=t.muted, font=font_xs)
+            c.text((x + 4, y), "not installed — scan QR for guide", fill=t.muted, font=font_xs)
         y += 12
 
-        # ── Guide ─────────────────────────────────────────────────────────────
+        # ── Guide + QR ────────────────────────────────────────────────────────
         c.line([(x, y), (img.width - x, y)], fill=t.muted, width=1)
         y += 4
 
+        qr_size = 60
+        text_area_w = img.width - x * 2 - qr_size - 6
         visible_lines = _MONITOR_GUIDE_LINES[monitor_scroll:monitor_scroll + 6]
         for line in visible_lines:
-            is_heading = (
-                line
-                and line[0].isupper()
-                and len(line) > 4
-                and not line.startswith(("sudo", "cd", "make", "git", " "))
-            )
-            c.text((x, y), line, fill=t.accent if is_heading else t.muted, font=font_xs)
+            is_heading = line and line[0].isupper() and len(line) > 4
+            c.text((x, y), line[:text_area_w // 6], fill=t.accent if is_heading else t.muted, font=font_xs)
             y += 11
+
+        # QR code — generated once, cached
+        qr_img = self._get_monitor_qr()
+        if qr_img is not None:
+            qr_x = img.width - x - qr_size
+            qr_y_base = t.status_bar_h + t.padding_y + 28
+            img.paste(qr_img, (qr_x, qr_y_base))
 
         hints = []
         if nexmon_installed:
             hints.append(("OK", "Toggle"))
         hints += [("▲▼", "Scroll"), ("BACK", "Back")]
         render_key_hints(c, img, hints, text_color=t.muted)
+
+    def _get_monitor_qr(self):
+        if self._monitor_qr is not None:
+            return self._monitor_qr
+        try:
+            import qrcode  # type: ignore[import]
+            qr = qrcode.QRCode(box_size=2, border=1)
+            qr.add_data(_MONITOR_GUIDE_URL)
+            qr.make(fit=True)
+            raw = qr.make_image(fill_color="white", back_color="black").convert("RGB")
+            self._monitor_qr = raw.resize((60, 60), 0)  # 0 = NEAREST resampling
+        except Exception:
+            self._monitor_qr = False  # mark as unavailable so we don't retry
+        return self._monitor_qr if self._monitor_qr is not False else None
 
     # ------------------------------------------------------------------
     # Input
@@ -388,6 +401,9 @@ BACK    Back to Status
         if key == "BACK":
             if self.current_view == "monitor":
                 self._on_key_monitor(ctx, key)
+                return None
+            if self.current_view == "networks":
+                self._nav_init("status")
                 return None
             return "BACK"
 
@@ -548,6 +564,7 @@ BACK    Back to Status
             connected_ssid = self._status.get("connected_ssid")
             if connected_ssid:
                 aps = sorted(aps, key=lambda a: (a.get("ssid") != connected_ssid))
+            self._cursor = 0
             self._aps = aps
             self._ap_table = self._build_ap_table(aps, connected_ssid)
         except Exception as e:
