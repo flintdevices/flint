@@ -92,6 +92,49 @@ def test_render_status_view():
     tool.render(draw, img)
 
 
+def test_status_view_renders_when_connected_with_channel():
+    tool, ctx = _make_tool()
+    tool._status = {
+        "enabled": True,
+        "connected_ssid": "MyNet",
+        "ip": "10.0.0.1",
+        "channel": 36,
+        "rssi": -52,
+    }
+    tool._monitor_source = "USB Dongle"
+    tool._monitor_iface = "wlan1mon"
+    draw, img = _make_draw()
+    tool.render(draw, img)
+
+
+def test_status_view_renders_radio_off():
+    tool, ctx = _make_tool()
+    tool._status = {
+        "enabled": False,
+        "connected_ssid": None,
+        "ip": None,
+        "channel": None,
+        "rssi": None,
+    }
+    draw, img = _make_draw()
+    tool.render(draw, img)
+
+
+def test_status_view_renders_no_monitor():
+    tool, ctx = _make_tool()
+    tool._status = {
+        "enabled": True,
+        "connected_ssid": None,
+        "ip": None,
+        "channel": None,
+        "rssi": None,
+    }
+    tool._monitor_source = "UNAVAILABLE"
+    tool._monitor_iface = ""
+    draw, img = _make_draw()
+    tool.render(draw, img)
+
+
 def test_deinit_is_idempotent():
     tool, ctx = _make_tool()
     ctx2 = _Ctx()

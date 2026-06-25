@@ -195,27 +195,78 @@ BACK    Back to Status
         if self._modal and self._modal.active:
             self._modal.render(c, img)
 
+    @staticmethod
+    def _channel_band(channel: int | None) -> str:
+        if channel is None:
+            return ""
+        return "5GHz" if channel >= 36 else "2.4GHz"
+
     def _render_status(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
 
-        radio_label = "ON " if self._status.get("enabled") else "OFF"
-        radio_color = SUCCESS if self._status.get("enabled") else ERROR
-        c.text((x, y), "RADIO", fill=t.muted, font=font_xs)
-        c.text((x + 60, y), f"[ {radio_label} ]", fill=radio_color, font=font_xs)
-        y += 20
-
-        ssid = self._status.get("connected_ssid")
-        if ssid:
-            c.text((x, y), "CONNECTED TO", fill=t.muted, font=font_xs)
-            y += 14
-            c.text((x, y), ssid, fill=SUCCESS, font=font_sm)
-            y += 18
+        # ── MANAGED ──────────────────────────────────────────────────────────
+        c.text((x, y), "MANAGED", fill=t.accent, font=font_xs)
+        y += 12
+        if not self._status.get("enabled"):
+            c.text((x + 4, y), "RADIO OFF", fill=ERROR, font=font_xs)
+        elif self._status.get("connected_ssid"):
+            ssid = self._status["connected_ssid"]
             ip = self._status.get("ip") or ""
-            c.text((x, y), ip, fill=t.muted, font=font_xs)
+            c.text((x + 4, y), f"● {ssid}", fill=SUCCESS, font=font_xs)
+            c.text((x + 4 + len(f"● {ssid}") * 6 + 6, y), ip, fill=t.muted, font=font_xs)
         else:
-            c.text((x, y), "NOT CONNECTED", fill=t.muted, font=font_sm)
+            c.text((x + 4, y), "NOT CONNECTED", fill=t.muted, font=font_xs)
+        y += 12
 
-        render_key_hints(c, img, [("OK", "Toggle"), ("▶", "Networks"), ("TAB", "Monitor"), ("BACK", "Back")], text_color=t.muted)
+        c.line([(x, y), (img.width - x, y)], fill=t.muted, width=1)
+        y += 4
+
+        # ── MONITOR ──────────────────────────────────────────────────────────
+        c.text((x, y), "MONITOR", fill=t.accent, font=font_xs)
+        y += 12
+        with self._monitor_lock:
+            monitor_source = self._monitor_source
+            monitor_iface = self._monitor_iface
+            nexmon_active = self._nexmon_active
+            nexmon_installed = self._nexmon_installed
+
+        if monitor_iface:
+            c.text((x + 4, y), monitor_iface, fill=t.fg, font=font_xs)
+            c.text((x + 4 + len(monitor_iface) * 6 + 6, y), monitor_source, fill=t.muted, font=font_xs)
+            y += 11
+            nx_label = "nexmon: active" if nexmon_active else "nexmon: inactive"
+            nx_color = SUCCESS if nexmon_active else t.muted
+            c.text((x + 4, y), nx_label, fill=nx_color, font=font_xs)
+        else:
+            c.text((x + 4, y), "UNAVAILABLE", fill=ERROR, font=font_xs)
+        y += 12
+
+        c.line([(x, y), (img.width - x, y)], fill=t.muted, width=1)
+        y += 4
+
+        # ── RADIO ─────────────────────────────────────────────────────────────
+        c.text((x, y), "RADIO", fill=t.accent, font=font_xs)
+        y += 12
+        if self._status.get("enabled"):
+            ch = self._status.get("channel")
+            rssi = self._status.get("rssi")
+            band = self._channel_band(ch)
+            parts = ["ON"]
+            if ch is not None:
+                parts.append(f"ch{ch}")
+            if band:
+                parts.append(band)
+            if rssi is not None:
+                parts.append(f"{rssi}dBm")
+            c.text((x + 4, y), " · ".join(parts), fill=SUCCESS, font=font_xs)
+        else:
+            c.text((x + 4, y), "OFF", fill=ERROR, font=font_xs)
+
+        render_key_hints(
+            c, img,
+            [("OK", "Radio"), ("▶", "Networks"), ("TAB", "Monitor"), ("BACK", "Back")],
+            text_color=t.muted,
+        )
 
     def _render_networks(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
