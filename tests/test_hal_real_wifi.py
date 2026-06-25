@@ -377,3 +377,83 @@ def test_disable_monitor_mode_raises_on_permission_error():
     hal = RealWifiHAL(exec_fn=exec_fn)
     with pytest.raises(FlintHWUnavailableError, match="[Pp]ermission|[Pp]rivileg|[Oo]peration"):
         hal.disable_monitor_mode("wlan0")
+
+
+# ---------------------------------------------------------------------------
+# status() — channel + rssi from iw dev link
+# ---------------------------------------------------------------------------
+
+
+def test_status_parses_channel_and_rssi_5ghz():
+    from flint.hal.real.wifi import RealWifiHAL
+
+    iw_dev_out = "\tInterface wlan0\n"
+    iw_link_out = (
+        "Connected to aa:bb:cc:dd:ee:ff (on wlan0)\n"
+        "\tSSID: MyNet\n"
+        "\tfreq: 5180\n"
+        "\tsignal: -48 dBm\n"
+    )
+    nmcli_radio_out = "enabled\n"
+    nmcli_conn_out = "MyNet:192.168.1.10/24\n"
+
+    calls = iter([
+        (0, nmcli_radio_out),    # nmcli radio
+        (0, nmcli_conn_out),     # nmcli connection show
+        (0, iw_dev_out),         # iw dev (for _detect_interface in link call)
+        (0, iw_link_out),        # iw dev wlan0 link
+    ])
+
+    hal = RealWifiHAL(exec_fn=lambda _: next(calls))
+    s = hal.status()
+
+    assert s["channel"] == 36    # (5180 - 5000) // 5
+    assert s["rssi"] == -48
+
+
+def test_status_parses_channel_and_rssi_24ghz():
+    from flint.hal.real.wifi import RealWifiHAL
+
+    iw_dev_out = "\tInterface wlan0\n"
+    iw_link_out = (
+        "Connected to aa:bb:cc:dd:ee:ff (on wlan0)\n"
+        "\tSSID: MyNet\n"
+        "\tfreq: 2437\n"
+        "\tsignal: -55 dBm\n"
+    )
+    nmcli_radio_out = "enabled\n"
+    nmcli_conn_out = "MyNet:192.168.1.10/24\n"
+
+    calls = iter([
+        (0, nmcli_radio_out),
+        (0, nmcli_conn_out),
+        (0, iw_dev_out),
+        (0, iw_link_out),
+    ])
+
+    hal = RealWifiHAL(exec_fn=lambda _: next(calls))
+    s = hal.status()
+
+    assert s["channel"] == 6     # (2437 - 2407) // 5
+    assert s["rssi"] == -55
+
+
+def test_status_returns_none_channel_rssi_when_disconnected():
+    from flint.hal.real.wifi import RealWifiHAL
+
+    iw_dev_out = "\tInterface wlan0\n"
+    nmcli_radio_out = "enabled\n"
+    nmcli_conn_out = "\n"
+
+    calls = iter([
+        (0, nmcli_radio_out),
+        (0, nmcli_conn_out),
+        (0, iw_dev_out),
+        (0, "Not connected.\n"),
+    ])
+
+    hal = RealWifiHAL(exec_fn=lambda _: next(calls))
+    s = hal.status()
+
+    assert s["channel"] is None
+    assert s["rssi"] is None

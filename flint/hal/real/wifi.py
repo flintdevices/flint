@@ -8,6 +8,27 @@ from flint.core.errors import FlintHWUnavailableError
 ExecFn = Callable[[list[str]], tuple[int, str]]
 
 
+def _parse_iw_link(output: str) -> tuple[int | None, int | None]:
+    """Parse `iw dev <iface> link` output → (channel, rssi) or (None, None)."""
+    if "Not connected" in output:
+        return None, None
+    freq: int | None = None
+    rssi: int | None = None
+    for line in output.splitlines():
+        m = re.search(r"freq:\s*(\d+)", line)
+        if m:
+            f = int(m.group(1))
+            if f >= 5000:
+                freq_ch = (f - 5000) // 5
+            else:
+                freq_ch = (f - 2407) // 5
+            freq = freq_ch
+        m2 = re.search(r"signal:\s*(-?\d+)", line)
+        if m2:
+            rssi = int(m2.group(1))
+    return freq, rssi
+
+
 class RealWifiHAL:
     def __init__(self, exec_fn: ExecFn) -> None:
         self._exec = exec_fn
@@ -81,7 +102,22 @@ class RealWifiHAL:
             if len(parts) >= 2 and parts[1]:
                 ip = parts[1].split("/")[0]
 
-        return {"enabled": enabled, "connected_ssid": connected_ssid, "ip": ip}
+        channel: int | None = None
+        rssi: int | None = None
+        try:
+            iface = self._detect_interface()
+            _, link_out = self._exec(["iw", "dev", iface, "link"])
+            channel, rssi = _parse_iw_link(link_out)
+        except Exception:
+            pass
+
+        return {
+            "enabled": enabled,
+            "connected_ssid": connected_ssid,
+            "ip": ip,
+            "channel": channel,
+            "rssi": rssi,
+        }
 
     # ------------------------------------------------------------------
     # monitor mode
