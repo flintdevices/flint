@@ -301,45 +301,42 @@ BACK    Back to Status
         x = t.padding_x
 
         with self._monitor_lock:
-            monitor_source = self._monitor_source
-            monitor_iface = self._monitor_iface
             nexmon_installed = self._nexmon_installed
             nexmon_active = self._nexmon_active
             monitor_toggling = self._monitor_toggling
             monitor_error = self._monitor_error
             monitor_scroll = self._monitor_scroll
 
-        # Source line
-        src_color = SUCCESS if monitor_source not in ("UNAVAILABLE", "") else ERROR
-        c.text((x, y), "SOURCE", fill=t.muted, font=font_xs)
-        c.text((x + 56, y), monitor_source or "UNAVAILABLE", fill=src_color, font=font_xs)
-        y += 14
-
-        if monitor_iface:
-            c.text((x, y), "IFACE", fill=t.muted, font=font_xs)
-            c.text((x + 56, y), monitor_iface, fill=t.fg, font=font_xs)
-            y += 14
-
-        # Nexmon section
+        # ── NEXMON header block ───────────────────────────────────────────────
         c.text((x, y), "NEXMON", fill=t.accent, font=font_xs)
-        y += 12
-        if nexmon_installed:
-            status_str = "installed · " + ("active" if nexmon_active else "inactive")
-            nx_color = SUCCESS if nexmon_active else t.muted
-            c.text((x + 4, y), status_str, fill=nx_color, font=font_xs)
-        else:
-            c.text((x + 4, y), "not installed", fill=t.muted, font=font_xs)
-        y += 12
 
         if monitor_toggling:
-            c.text((x + 4, y), "TOGGLING...", fill=WARNING, font=font_xs)
-        y += 14
+            badge = "TOGGLING..."
+            badge_color = WARNING
+        elif nexmon_active:
+            badge = "active"
+            badge_color = SUCCESS
+        else:
+            badge = "inactive"
+            badge_color = t.muted
+
+        badge_x = x + 56
+        c.text((badge_x, y), f"[ {badge} ]", fill=badge_color, font=font_xs)
+
+        toggle_color = t.muted if nexmon_installed else t.muted  # dimmed always via muted
+        c.text((badge_x + 80, y), "[OK] toggle", fill=toggle_color, font=font_xs)
+        y += 11
 
         if monitor_error:
-            c.text((x, y), monitor_error[:48], fill=ERROR, font=font_xs)
-            y += 12
+            c.text((x + 4, y), monitor_error[:48], fill=ERROR, font=font_xs)
+        elif nexmon_installed:
+            status_str = "installed · " + ("active" if nexmon_active else "inactive")
+            c.text((x + 4, y), status_str, fill=t.muted, font=font_xs)
+        else:
+            c.text((x + 4, y), "not installed — read guide below", fill=t.muted, font=font_xs)
+        y += 12
 
-        # Guide scroll
+        # ── Guide ─────────────────────────────────────────────────────────────
         c.line([(x, y), (img.width - x, y)], fill=t.muted, width=1)
         y += 4
 

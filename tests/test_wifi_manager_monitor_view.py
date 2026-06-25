@@ -52,6 +52,47 @@ def test_back_from_monitor_returns_to_status(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_monitor_view_renders_nexmon_header_without_error(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)
+    tool._nexmon_installed = True
+    tool._nexmon_active = True
+    tool._monitor_error = None
+    tool._monitor_toggling = False
+    tool.on_key(ctx, "TAB")
+
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, Theme())
+    tool.deinit(ctx)
+
+
+def test_monitor_view_renders_nexmon_not_installed(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)
+    tool._nexmon_installed = False
+    tool._nexmon_active = False
+    tool.on_key(ctx, "TAB")
+
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, Theme())
+    tool.deinit(ctx)
+
+
+def test_monitor_view_renders_toggle_error(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)
+    tool._nexmon_installed = True
+    tool._monitor_error = "toggle failed: permission denied"
+    tool.on_key(ctx, "TAB")
+
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, Theme())
+    tool.deinit(ctx)
+
+
 def test_ok_from_monitor_calls_nexmon_swap(tool, ctx, monkeypatch):
     swapped = []
 
