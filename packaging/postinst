@@ -1,4 +1,5 @@
 #!/bin/bash
+
 set -e
 INSTALL_DIR=/opt/flint
 VENV=$INSTALL_DIR/.venv
@@ -145,6 +146,7 @@ mkdir -p /usr/lib/flint/helpers
 install -o root -g root -m 4755 \
   "$INSTALL_DIR/helpers/flint-iface-monitor" \
   "$INSTALL_DIR/helpers/flint-iface-managed" \
+  "$INSTALL_DIR/helpers/flint-nexmon-swap" \
   /usr/lib/flint/helpers/
 install -o root -g root -m 4755 \
   "$INSTALL_DIR/helpers/flint-ap-up" \
