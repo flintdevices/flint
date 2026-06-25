@@ -46,6 +46,12 @@ class CompositeHAL(FlintHAL):
     def wifi_sniff_eapol(self, interface, on_frame, stop_flag):            return self._wifi.sniff_eapol(interface, on_frame, stop_flag)
     def wifi_inject_eapol_msg1(self, interface, bssid, client_mac, channel): return self._wifi.inject_eapol_msg1(interface, bssid, client_mac, channel)
     def wifi_sniff_pwnagotchi(self, interface, on_peer, stop_flag):        return self._wifi.sniff_pwnagotchi(interface, on_peer, stop_flag)
+    def wifi_monitor_iface(self):                                            return self._wifi.monitor_iface()
+    def wifi_nexmon_installed(self):                                         return self._wifi.nexmon_installed()
+    def wifi_nexmon_active(self):                                            return self._wifi.nexmon_active()
+    def wifi_nexmon_swap(self, enable):                                      return self._wifi.nexmon_swap(enable)
+    def wifi_csi_available(self):                                            return self._wifi.csi_available()
+    def wifi_csi_capture(self, interface, on_sample, stop_flag):             return self._wifi.csi_capture(interface, on_sample, stop_flag)
 
     # Bluetooth
     def bt_scan(self):                                                     return self._bt.scan()
