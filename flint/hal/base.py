@@ -170,6 +170,58 @@ class FlintHAL(ABC):
         """
         ...
 
+    @abstractmethod
+    def wifi_monitor_iface(self) -> "str | None":
+        """Return the best monitor-capable interface name, or None.
+
+        Priority: USB dongle (mt76x2u / ath9k_htc driver) > nexmon native chip.
+        Returns None if neither a compatible dongle nor nexmon is available.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_nexmon_installed(self) -> bool:
+        """Return True if nexmon is installed on the system."""
+        ...
+
+    @abstractmethod
+    def wifi_nexmon_active(self) -> bool:
+        """Return True if nexmon firmware is currently in monitor mode."""
+        ...
+
+    @abstractmethod
+    def wifi_nexmon_swap(self, enable: bool) -> None:
+        """Toggle nexmon firmware monitor mode.
+
+        enable=True  → nexmon monitor mode (wlan0 enters monitor, managed mode lost)
+        enable=False → nexmon managed mode restored
+        Raises FlintHWUnavailableError if nexmon is not installed.
+        Blocking, ~1-2 seconds.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_csi_available(self) -> bool:
+        """Return True if nexmon_csi capture is available (nexmon + makecsiparams)."""
+        ...
+
+    @abstractmethod
+    def wifi_csi_capture(
+        self,
+        interface: str,
+        on_sample: "Callable[[dict], None]",
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        """Capture nexmon CSI samples. Blocking — call from a worker thread.
+
+        on_sample receives:
+          {"timestamp": float, "bssid": str, "rssi": int,
+           "amplitudes": list[float], "phases": list[float], "num_subcarriers": int}
+        Returns when stop_flag() is True.
+        Raises FlintHWUnavailableError if nexmon_csi is not installed.
+        """
+        ...
+
     # Bluetooth
     @abstractmethod
     def bt_scan(self) -> list[dict]: ...
