@@ -11,5 +11,5 @@ Depends: python3 (>= 3.11), python3-pip, python3-venv,
 Recommends: aircrack-ng, arp-scan, avahi-daemon, curl,
  dnsmasq, dnsutils, ettercap-text-only, fping, hcxdumptool,
  hcxtools, hostapd, iputils-ping, iw, masscan, mdk4,
- mtr-tiny, nbtscan, netcat-openbsd, nmap, socat, traceroute,
+ mtr-tiny, nbtscan, netcat-openbsd, nmap, socat, tcpdump, traceroute,
   wget, whois, libcap2-bin

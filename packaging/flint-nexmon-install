@@ -1,0 +1,35 @@
+#!/bin/bash
+# Installs nexmon DKMS driver + patched firmware on Raspberry Pi.
+# Runs as root (invoked via sudo from flint). No user-supplied args accepted.
+set -eo pipefail
+
+WORK="/tmp/flint-nexmon-tmp"
+REPO="https://github.com/flintdevices/nexmon-install.git"
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "error: must run as root" >&2
+    exit 1
+fi
+
+echo "==> Checking prerequisites..."
+for bin in git dpkg dkms apt-get; do
+    if ! command -v "$bin" >/dev/null 2>&1; then
+        echo "error: '$bin' not found — install it and retry" >&2
+        exit 1
+    fi
+done
+
+echo "==> Removing previous work directory..."
+rm -rf "$WORK"
+
+echo "==> Cloning flintdevices/nexmon-install..."
+git clone --depth=1 "$REPO" "$WORK"
+
+echo "==> Running install.sh..."
+cd "$WORK"
+bash install.sh
+
+echo "==> Cleaning up..."
+rm -rf "$WORK"
+
+echo "==> Done. Reboot to load the new firmware."

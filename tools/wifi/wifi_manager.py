@@ -4,6 +4,7 @@ import threading
 from typing import Any
 
 from flint.core.nav_mixin import NavigationMixin
+from tools.wifi.nexmon_install_screen import NexmonInstallScreen
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
@@ -61,7 +62,7 @@ OK      Connect / Disconnect
 TAB     Rescan
 
 # Controls — Monitor Setup
-OK      Toggle nexmon (if installed)
+OK      Toggle nexmon (if installed) / Install nexmon (if not installed)
 ▲▼      Scroll guide
 BACK    Back to Status
 """
@@ -328,7 +329,7 @@ BACK    Back to Status
             status_str = "installed · " + ("active" if nexmon_active else "inactive")
             c.text((x + 4, y), status_str, fill=t.muted, font=font_xs)
         else:
-            c.text((x + 4, y), "not installed — scan QR for guide", fill=t.muted, font=font_xs)
+            c.text((x + 4, y), "not installed — OK to install", fill=t.muted, font=font_xs)
         y += 12
 
         # ── Guide + QR ────────────────────────────────────────────────────────
@@ -353,6 +354,8 @@ BACK    Back to Status
         hints = []
         if nexmon_installed:
             hints.append(("OK", "Toggle"))
+        else:
+            hints.append(("OK", "Install"))
         hints += [("▲▼", "Scroll"), ("BACK", "Back")]
         render_key_hints(c, img, hints, text_color=t.muted)
 
@@ -413,7 +416,7 @@ BACK    Back to Status
         elif self.current_view == "networks":
             self._on_key_networks(ctx, key)
         elif self.current_view == "monitor":
-            self._on_key_monitor(ctx, key)
+            return self._on_key_monitor(ctx, key)
         return None
 
     def _on_key_status(self, ctx, key: str) -> None:
@@ -457,7 +460,7 @@ BACK    Back to Status
         elif key == "OK":
             self._handle_ok_networks(ctx)
 
-    def _on_key_monitor(self, ctx, key: str) -> None:
+    def _on_key_monitor(self, ctx, key: str) -> tuple | None:
         if key == "BACK":
             self._nav_init("status")
             threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
@@ -475,14 +478,17 @@ BACK    Back to Status
                     max(0, len(_MONITOR_GUIDE_LINES) - 6),
                     self._monitor_scroll + 1,
                 )
-        elif key == "OK" and nexmon_installed and not toggling:
-            with self._monitor_lock:
-                self._monitor_toggling = True
-                self._monitor_error = None
-            enable = not nexmon_active
-            threading.Thread(
-                target=self._do_nexmon_toggle, args=(ctx, enable), daemon=True
-            ).start()
+        elif key == "OK" and not toggling:
+            if nexmon_installed:
+                with self._monitor_lock:
+                    self._monitor_toggling = True
+                    self._monitor_error = None
+                enable = not nexmon_active
+                threading.Thread(
+                    target=self._do_nexmon_toggle, args=(ctx, enable), daemon=True
+                ).start()
+            else:
+                return ("PUSH", NexmonInstallScreen(ctx))
 
     def _do_nexmon_toggle(self, ctx, enable: bool) -> None:
         try:

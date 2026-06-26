@@ -206,6 +206,8 @@ deb: build-helpers
 	   $(HELPERS_OUT)/flint-nat-down \
 	   $(HELPERS_OUT)/flint-nexmon-swap \
 	   dist/deb/flint_$(DEB_VERSION)_all/opt/flint/helpers/
+	cp packaging/flint-nexmon-install \
+	   dist/deb/flint_$(DEB_VERSION)_all/opt/flint/helpers/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/share/images
@@ -243,6 +245,8 @@ deb-arm64: build-helpers-arm64
 	   $(HELPERS_ARM64_OUT)/flint-nat-down \
 	   $(HELPERS_ARM64_OUT)/flint-nexmon-swap \
 	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers/
+	cp packaging/flint-nexmon-install \
+	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images
@@ -279,6 +283,8 @@ deb-armhf: build-helpers-armhf
 	   $(HELPERS_ARMHF_OUT)/flint-nat-up \
 	   $(HELPERS_ARMHF_OUT)/flint-nat-down \
 	   $(HELPERS_ARMHF_OUT)/flint-nexmon-swap \
+	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers/
+	cp packaging/flint-nexmon-install \
 	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/
