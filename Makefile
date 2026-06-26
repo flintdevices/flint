@@ -97,26 +97,28 @@ run-dev:
 	  cc -Wall -Wextra -O2 -o /tmp/flint-nat-up flint-nat-up.c && \
 	  cc -Wall -Wextra -O2 -o /tmp/flint-nat-down flint-nat-down.c && \
 	  cc -Wall -Wextra -O2 -o /tmp/flint-nexmon-swap flint-nexmon-swap.c"
-	$(_SSH) $(HOST) "$(_SUDO) install -o root -g root -m 4755 \
+	$(_SSH) $(HOST) "$(_SUDO) mkdir -p /usr/lib/flint/helpers && \
+	  $(_SUDO) install -o root -g root -m 4755 \
 	  /tmp/flint-iface-monitor /tmp/flint-iface-managed \
 	  /tmp/flint-ap-up /tmp/flint-ap-down \
 	  /tmp/flint-nat-up /tmp/flint-nat-down \
-	  /tmp/flint-nexmon-swap \
-	  /usr/lib/flint/helpers/ 2>/dev/null || \
-	  ($(_SUDO) mkdir -p /usr/lib/flint/helpers && $(_SUDO) install -o root -g root -m 4755 \
-	  /tmp/flint-iface-monitor /tmp/flint-iface-managed \
-	  /tmp/flint-ap-up /tmp/flint-ap-down \
-	  /tmp/flint-nat-up /tmp/flint-nat-down \
-	  /tmp/flint-nexmon-swap /usr/lib/flint/helpers/)"
+	  /tmp/flint-nexmon-swap /usr/lib/flint/helpers/ && \
+	  $(_SUDO) install -o root -g root -m 0755 \
+	  /tmp/flint-dev/packaging/flint-nexmon-install /usr/lib/flint/helpers/flint-nexmon-install"
 	$(_SSH) $(HOST) "if command -v setcap >/dev/null || [ -x /sbin/setcap ]; then \
 	  $(_SUDO) /sbin/setcap cap_net_raw=eip \$$(which python3) || echo '[WARN] setcap python3 failed'; \
-	  for b in /usr/sbin/airmon-ng /usr/sbin/arp-scan /usr/sbin/iw /usr/bin/nmap; do \
+	  for b in /usr/sbin/airmon-ng /usr/sbin/arp-scan /usr/sbin/iw /usr/bin/nmap /usr/local/bin/nexutil; do \
 	    [ -f \"\$$b\" ] && $(_SUDO) /sbin/setcap cap_net_raw,cap_net_admin=eip \"\$$b\" || true; \
 	  done; \
 	else \
 	  echo '[WARN] setcap not available — raw socket tools will need sudo'; \
 	fi"
+	$(_SSH) $(HOST) "TARGET_USER=\$$(getent passwd 1000 | cut -d: -f1); TARGET_USER=\$${TARGET_USER:-pi}; \
+	  echo \"\$$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-install\" | \
+	  $(_SUDO) tee /etc/sudoers.d/flint-nexmon > /dev/null && \
+	  $(_SUDO) chmod 0440 /etc/sudoers.d/flint-nexmon"
 	$(_SSH) -t $(HOST) "cd /tmp/flint-dev && \
+	  PATH=/usr/sbin:/usr/local/sbin:/sbin:\$$PATH \
 	  FLINT_TARGET=$(DEV_TARGET) \
 	  FLINT_HEADLESS=$(DEV_HEADLESS) \
 	  FLINT_WEB=$(DEV_WEB) \
