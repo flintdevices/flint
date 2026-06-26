@@ -16,21 +16,26 @@ def build_context(screen_cast=None, remote_input=None) -> FlintContext:
     return FlintContext(hal=hal, screen_cast=screen_cast, remote_input=remote_input)
 
 
-def _build_display():
+def _build_display(caps=None):
     import os
     if HEADLESS:
         from flint.display.null_display import NullDisplay
         return NullDisplay()
+    if caps is not None:
+        from flint.hal.capabilities import PixelFormat
+        if caps.pixel_format == PixelFormat.MONO1BIT:
+            from flint.display.eink_display import EinkDisplay
+            return EinkDisplay(caps)
     if FLINT_TARGET == TARGET_FLIPPERONE:
         raise NotImplementedError("Flipper One target is not yet implemented")
     if FLINT_TARGET == TARGET_EMULATOR:
         from flint.display.pygame_display import PygameDisplay
-        return PygameDisplay()
+        return PygameDisplay(caps)
     if os.environ.get("WAYLAND_DISPLAY"):
         from flint.display.wayland_sdl_display import WaylandSDLDisplay
-        return WaylandSDLDisplay()
+        return WaylandSDLDisplay(caps)
     from flint.display.framebuffer import FramebufferDisplay
-    return FramebufferDisplay()
+    return FramebufferDisplay(caps)
 
 
 def _build_inputs(remote_input):
@@ -48,7 +53,7 @@ def _build_inputs(remote_input):
 
 
 
-def _run_bootstrap(display, inputs, registry) -> bool:
+def _run_bootstrap(display, inputs, registry, caps=None) -> bool:
     from PIL import Image
     from flint.display.config import ScaledDraw
     from flint.ui.screens.bootstrap_screen import BootstrapScreen, BOOTSTRAP_DURATION
@@ -57,8 +62,10 @@ def _run_bootstrap(display, inputs, registry) -> bool:
     screen = BootstrapScreen(missing_required=missing_req, missing_optional=missing_opt)
 
     scale = EMULATOR_SCALE if FLINT_TARGET == TARGET_EMULATOR else 1
-    render_w = DISPLAY_WIDTH * scale
-    render_h = DISPLAY_HEIGHT * scale
+    logical_w = caps.display_width  if caps else DISPLAY_WIDTH
+    logical_h = caps.display_height if caps else DISPLAY_HEIGHT
+    render_w = logical_w * scale
+    render_h = logical_h * scale
 
     TARGET_FPS = 30
     frame_time = 1.0 / TARGET_FPS
@@ -145,11 +152,12 @@ def main():
     registry = Registry()
     registry.discover("tools")
 
-    display = _build_display()
+    caps    = ctx.hal.capabilities()
+    display = _build_display(caps)
     inputs  = _build_inputs(remote_input)
 
     try:
-        if not _run_bootstrap(display, inputs, registry):
+        if not _run_bootstrap(display, inputs, registry, caps=caps):
             return
 
         shell    = Shell(ctx, registry)
