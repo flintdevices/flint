@@ -51,6 +51,101 @@ def test_framebuffer_uses_caps_dimensions_when_ioctl_unavailable():
         assert fb._fb_size == 250 * 122 * 2
 
 
+def test_form_screen_scroll_uses_canvas_height():
+    """After render with small canvas, on_key DOWN must use stored canvas height not 170."""
+    from pixie.screens.form_screen_base import FormScreenBase, FormRow
+
+    class TinyForm(FormScreenBase):
+        def __init__(self):
+            rows = [FormRow(key=f"r{i}", label=f"Row {i}", type="readonly", default="") for i in range(20)]
+            super().__init__(title="Test", rows=rows, button_label=None)
+
+    form_small  = TinyForm()
+    form_normal = TinyForm()
+
+    img_small  = MagicMock(spec=["width", "height"])
+    img_small.width  = 250
+    img_small.height = 50   # very small — only ~2 rows visible
+
+    img_normal = MagicMock(spec=["width", "height"])
+    img_normal.width  = 320
+    img_normal.height = 170
+
+    draw = MagicMock()
+    with patch("pixie.screens.form_screen_base.draw_tool_header"), \
+         patch("pixie.screens.form_screen_base.render_key_hints"), \
+         patch("pixie.screens.form_screen_base.draw_scrollbar"), \
+         patch("pixie.screens.form_screen_base.load_font", return_value=MagicMock()):
+        form_small.render(draw, img_small)
+        form_normal.render(draw, img_normal)
+
+    # Navigate to bottom — small canvas has fewer visible rows, so more scrolling needed
+    for _ in range(25):
+        form_small.on_key("DOWN")
+    small_offset = form_small._scroll_offset
+
+    for _ in range(25):
+        form_normal.on_key("DOWN")
+    normal_offset = form_normal._scroll_offset
+
+    assert small_offset > normal_offset, (
+        f"Smaller canvas must scroll more (more rows hidden): small={small_offset} normal={normal_offset}"
+    )
+
+
+def test_bootstrap_screen_visible_rows_uses_canvas_height():
+    """_visible_rows must use h, not 170."""
+    from pixie.screens.bootstrap_screen import BootstrapScreen
+
+    screen = BootstrapScreen(missing_required=[], missing_optional=[])
+    rows_small  = screen._visible_rows(100)
+    rows_normal = screen._visible_rows(170)
+
+    assert rows_small < rows_normal, (
+        f"Smaller canvas should have fewer visible rows: {rows_small} vs {rows_normal}"
+    )
+
+
+def test_bootstrap_on_key_down_uses_canvas_height():
+    """on_key DOWN max_scroll must use stored canvas height, not hardcoded 170."""
+    from pixie.screens.bootstrap_screen import BootstrapScreen
+
+    deps = [MagicMock() for _ in range(20)]
+    screen = BootstrapScreen(missing_required=deps, missing_optional=[])
+    screen._state = screen._state.__class__["ERROR"]  # force to ERROR state
+
+    img_small = MagicMock(spec=["width", "height", "size"])
+    img_small.width  = 250
+    img_small.height = 100
+    img_small.size   = (250, 100)
+
+    draw = MagicMock()
+    with patch("pixie.screens.bootstrap_screen.load_font", return_value=MagicMock()), \
+         patch("pixie.screens.bootstrap_screen.render_key_hints"):
+        screen.render(draw, img_small)
+
+    for _ in range(25):
+        screen.on_key("DOWN")
+    small_scroll = screen._scroll
+
+    screen2 = BootstrapScreen(missing_required=deps, missing_optional=[])
+    screen2._state = screen2._state.__class__["ERROR"]
+    img_normal = MagicMock(spec=["width", "height", "size"])
+    img_normal.width  = 320
+    img_normal.height = 170
+    img_normal.size   = (320, 170)
+    with patch("pixie.screens.bootstrap_screen.load_font", return_value=MagicMock()), \
+         patch("pixie.screens.bootstrap_screen.render_key_hints"):
+        screen2.render(draw, img_normal)
+    for _ in range(25):
+        screen2.on_key("DOWN")
+    normal_scroll = screen2._scroll
+
+    assert small_scroll >= normal_scroll, (
+        f"Smaller canvas should allow more scrolling: small={small_scroll} normal={normal_scroll}"
+    )
+
+
 def test_bootstrap_allocates_render_buffer_from_caps():
     """_run_bootstrap must create the PIL image using caps.display_width/height."""
     from flint.hal.factory import get_hal

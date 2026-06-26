@@ -59,6 +59,7 @@ class FormScreenBase:
         self._index: int = 0
         self._scroll_offset: int = 0
         self._editor: StringEditor | None = None
+        self._canvas_h: int = 170  # updated on each render() call
 
     @property
     def values(self) -> dict[str, Any]:
@@ -104,7 +105,7 @@ class FormScreenBase:
     def _follow_selection(self, visible: int = 0) -> None:
         if visible == 0:
             btn_reserve = (_ROW_H + _PAD_Y * 2) if self._button_label is not None else 0
-            content_h = 170 - HEADER_H - HINT_H - _PAD_Y * 2 - btn_reserve
+            content_h = self._canvas_h - HEADER_H - HINT_H - _PAD_Y * 2 - btn_reserve
             visible = max(1, content_h // _ROW_H)
         row_idx = min(self._index, max(0, len(self._rows) - 1))
         if row_idx < self._scroll_offset:
@@ -204,6 +205,7 @@ class FormScreenBase:
         from pixie.theme_provider import MockThemeProvider
         t = theme if theme is not None else MockThemeProvider()
         w, h = img.width, img.height
+        self._canvas_h = h
 
         draw.rectangle([(0, 0), (w, h)], fill=t.bg)
         draw_tool_header(draw, img, self._title, title_color=t.fg, bg_color=t.status_bg)

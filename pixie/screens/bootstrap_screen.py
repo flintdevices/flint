@@ -50,6 +50,7 @@ class BootstrapScreen:
         self._scroll = 0
         self.done = False
         self.aborted = False
+        self._canvas_h: int = 170  # updated on each render() call
 
     def tick(self, dt: float) -> None:
         if self._state is not _State.SPLASH:
@@ -81,11 +82,12 @@ class BootstrapScreen:
             self._scroll = max(0, self._scroll - 1)
         elif key == "DOWN":
             deps = self._current_deps()
-            max_scroll = max(0, len(deps) - self._visible_rows(170))
+            max_scroll = max(0, len(deps) - self._visible_rows(self._canvas_h))
             self._scroll = min(max_scroll, self._scroll + 1)
 
     def render(self, draw: "RenderTarget", img: Image.Image, theme: Any = None) -> None:
         w, h = img.width, img.height
+        self._canvas_h = h
         draw.rectangle([(0, 0), (w, h)], fill=VOID)
 
         if self._state is _State.SPLASH:
