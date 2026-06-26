@@ -87,3 +87,21 @@ def test_capabilities_flipperone_no_keyboard(monkeypatch):
     hal = factory.MockHAL()
     caps = hal.capabilities()
     assert caps.has_keyboard is False
+
+
+def test_capabilities_has_pixel_format(hal):
+    from flint.hal.capabilities import PixelFormat
+    caps = hal.capabilities()
+    assert caps.pixel_format == PixelFormat.RGB565
+
+
+def test_capabilities_has_display_refresh_interval(hal):
+    caps = hal.capabilities()
+    assert caps.display_refresh_interval_ms == 0
+
+
+def test_pixel_format_enum_values():
+    from flint.hal.capabilities import PixelFormat
+    assert PixelFormat.RGB565.value == "rgb565"
+    assert PixelFormat.MONO1BIT.value == "mono1bit"
+    assert PixelFormat.GREY4BIT.value == "grey4bit"
