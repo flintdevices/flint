@@ -17,6 +17,8 @@ from pixie.widgets.string_editor import StringEditor
 
 _MONITOR_GUIDE_URL = "https://github.com/flintdevices/flint-community#hardware-prerequisites"
 
+
+
 _MONITOR_GUIDE_LINES = [
     "MONITOR MODE",
     "Capture raw 802.11 frames without",
@@ -51,14 +53,14 @@ Connect to, disconnect from, and manage Wi-Fi networks.
 
 # Controls — Status
 OK      Toggle radio on/off
-▶       Go to Networks
+►       Go to Networks
 TAB     Go to Monitor Setup
 BACK    Exit
 
 # Controls — Networks
 ▲▼      Navigate APs
 OK      Connect / Disconnect
-◀       Back to Status
+◄       Back to Status
 TAB     Rescan
 
 # Controls — Monitor Setup
@@ -74,14 +76,15 @@ BACK    Back to Status
         self._aps: list[dict] = []
         self._ap_table: ScrollableTable | None = None
         self._scanning: bool = False
+        self._scan_lock = threading.Lock()
         self._connecting: bool = False
         self._error: str | None = None
         self._cursor: int = 0
         self._editor: StringEditor | None = None
-        self._pending_push: tuple | None = None
         self._modal: Modal | None = None
         self._pending_ap: dict | None = None
         self._ctx: Any = None
+        self._icon_lock = threading.Lock()
         # Monitor state — guarded by _monitor_lock
         self._monitor_lock = threading.Lock()
         self._monitor_source: str = ""
@@ -120,7 +123,11 @@ BACK    Back to Status
             nexmon_active = ctx.hal.wifi_nexmon_active()
             if iface:
                 monitor_iface = iface
-                monitor_source = "NEXMON" if nexmon_installed else "USB Dongle"
+                # monitor_iface() already prefers USB dongles over nexmon.
+                # The source is NEXMON only when nexmon is actively in monitor
+                # mode (nexmon_active=True means the onboard chip was switched).
+                # If a USB dongle provided the iface, nexmon_active is False.
+                monitor_source = "NEXMON" if nexmon_active else "USB Dongle"
             else:
                 monitor_iface = ""
                 monitor_source = "UNAVAILABLE"
@@ -137,7 +144,6 @@ BACK    Back to Status
         self._scanning = False
         self._connecting = False
         self._editor = None
-        self._pending_push = None
         self._modal = None
         self._pending_ap = None
         self._ctx = None
@@ -153,15 +159,13 @@ BACK    Back to Status
     def _sync_icon(self, ctx) -> None:
         if ctx is None:
             return
-        icons = ctx.status_icons
         connected = bool(self._status.get("connected_ssid"))
-        if connected and self._STATUS_ICON not in icons:
-            icons.append(self._STATUS_ICON)
-        elif not connected:
-            try:
+        with self._icon_lock:
+            icons = ctx.status_icons
+            if connected and self._STATUS_ICON not in icons:
+                icons.append(self._STATUS_ICON)
+            elif not connected and self._STATUS_ICON in icons:
                 icons.remove(self._STATUS_ICON)
-            except ValueError:
-                pass
 
     # ------------------------------------------------------------------
     # Render
@@ -260,7 +264,7 @@ BACK    Back to Status
 
         render_key_hints(
             c, img,
-            [("OK", "Radio"), ("▶", "Networks"), ("TAB", "Monitor"), ("BACK", "Back")],
+            [("OK", "Radio"), ("►", "Networks"), ("TAB", "Monitor"), ("BACK", "Back")],
             text_color=t.muted,
         )
 
@@ -269,6 +273,21 @@ BACK    Back to Status
 
         if not self._status.get("enabled"):
             c.text((x, y), "RADIO IS OFF", fill=WARNING, font=font_sm)
+            render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
+            return
+
+        with self._monitor_lock:
+            nexmon_active = self._nexmon_active
+
+        if nexmon_active:
+            c.text((x, y), "MONITOR MODE ACTIVE", fill=WARNING, font=font_sm)
+            y += 16
+            c.text((x, y), "Disable monitor to connect", fill=t.muted, font=font_xs)
+            render_key_hints(c, img, [("◀", "Status"), ("TAB", "Monitor")], text_color=t.muted)
+            return
+
+        if self._connecting:
+            c.text((x, y), "CONNECTING...", fill=WARNING, font=font_sm)
             render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
             return
 
@@ -319,8 +338,6 @@ BACK    Back to Status
         badge_x = x + 56
         c.text((badge_x, y), f"[ {badge} ]", fill=badge_color, font=font_xs)
 
-        if nexmon_installed:
-            c.text((badge_x + 80, y), "[OK] toggle", fill=t.muted, font=font_xs)
         y += 11
 
         if monitor_error:
@@ -381,11 +398,6 @@ BACK    Back to Status
         return self._editor is not None
 
     def on_key(self, ctx, key: str) -> str | tuple | None:
-        if self._pending_push is not None:
-            push = self._pending_push
-            self._pending_push = None
-            return push
-
         if self._modal and self._modal.active:
             self._modal.on_key(key)
             return None
@@ -402,24 +414,17 @@ BACK    Back to Status
                 self._pending_ap = None
             return None
 
-        if key == "BACK":
-            if self.current_view == "monitor":
-                self._on_key_monitor(ctx, key)
-                return None
-            if self.current_view == "networks":
-                self._nav_init("status")
-                return None
-            return "BACK"
-
         if self.current_view == "status":
-            self._on_key_status(ctx, key)
+            return self._on_key_status(ctx, key)
         elif self.current_view == "networks":
-            self._on_key_networks(ctx, key)
+            return self._on_key_networks(ctx, key)
         elif self.current_view == "monitor":
             return self._on_key_monitor(ctx, key)
         return None
 
-    def _on_key_status(self, ctx, key: str) -> None:
+    def _on_key_status(self, ctx, key: str) -> str | None:
+        if key == "BACK":
+            return self._nav_pop()
         if key == "OK":
             self._error = None
             if self._status.get("enabled"):
@@ -427,28 +432,45 @@ BACK    Back to Status
             else:
                 threading.Thread(target=self._do_enable, args=(ctx,), daemon=True).start()
         elif key == "RIGHT":
-            self._nav_init("networks")
-            if self._status.get("enabled") and not self._scanning:
-                self._error = None
-                self._scanning = True
-                threading.Thread(target=self._do_scan, args=(ctx,), daemon=True).start()
+            self._nav_push("networks")
+            if self._status.get("enabled"):
+                with self._scan_lock:
+                    if not self._scanning:
+                        self._scanning = True
+                        should_scan = True
+                    else:
+                        should_scan = False
+                if should_scan:
+                    self._error = None
+                    threading.Thread(target=self._do_scan, args=(ctx,), daemon=True).start()
         elif key == "TAB":
-            self._nav_init("monitor")
+            self._nav_push("monitor")
             with self._monitor_lock:
                 self._monitor_scroll = 0
             threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
+        return None
 
-    def _on_key_networks(self, ctx, key: str) -> None:
-        if key == "LEFT":
-            self._nav_init("status")
-            return
+    def _on_key_networks(self, ctx, key: str) -> str | tuple | None:
+        if key in ("BACK", "LEFT"):
+            return self._nav_pop()
+        with self._monitor_lock:
+            nexmon_active = self._nexmon_active
+        if nexmon_active:
+            # wlan0 is in monitor mode — cannot scan or connect
+            if key == "TAB":
+                self._nav_pop()
+                self._nav_push("monitor")
+            return None
         if key == "TAB":
+            with self._scan_lock:
+                if self._scanning or not self._status.get("enabled"):
+                    return None
+                self._scanning = True
             self._error = None
-            self._scanning = True
             threading.Thread(target=self._do_scan, args=(ctx,), daemon=True).start()
-            return
+            return None
         if not self._aps or not self._status.get("enabled"):
-            return
+            return None
         if key == "UP":
             self._cursor = max(0, self._cursor - 1)
             if self._ap_table is not None:
@@ -458,13 +480,13 @@ BACK    Back to Status
             if self._ap_table is not None:
                 self._ap_table.scroll_offset = self._cursor
         elif key == "OK":
-            self._handle_ok_networks(ctx)
+            return self._handle_ok_networks(ctx)
+        return None
 
-    def _on_key_monitor(self, ctx, key: str) -> tuple | None:
+    def _on_key_monitor(self, ctx, key: str) -> str | tuple | None:
         if key == "BACK":
-            self._nav_init("status")
             threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
-            return None
+            return self._nav_pop()
         with self._monitor_lock:
             nexmon_installed = self._nexmon_installed
             nexmon_active = self._nexmon_active
@@ -505,21 +527,25 @@ BACK    Back to Status
             with self._monitor_lock:
                 self._nexmon_active = nexmon_active
                 self._monitor_iface = iface or ""
-                if nexmon_active:
-                    self._monitor_source = "NEXMON"
-                elif iface:
-                    self._monitor_source = "USB Dongle"
-                else:
-                    self._monitor_source = "UNAVAILABLE"
+                # source: NEXMON only when nexmon is actively in monitor mode
+                monitor_source = "NEXMON" if nexmon_active else ("USB Dongle" if iface else "UNAVAILABLE")
+                self._monitor_source = monitor_source
         except Exception:
             pass
         finally:
             with self._monitor_lock:
                 self._monitor_toggling = False
+        # Refresh managed status — toggling nexmon changes wlan0's mode and
+        # may drop or restore the managed connection.
+        try:
+            self._status = ctx.hal.wifi_status()
+            self._sync_icon(ctx)
+        except Exception:
+            pass
 
-    def _handle_ok_networks(self, ctx) -> None:
+    def _handle_ok_networks(self, ctx) -> tuple | None:
         if not self._aps:
-            return
+            return None
         ap = self._aps[self._cursor]
         connected_ssid = self._status.get("connected_ssid")
         if ap.get("ssid") == connected_ssid:
@@ -528,8 +554,10 @@ BACK    Back to Status
                 ap["ssid"],
                 on_result=lambda yes: self._on_disconnect_modal(ctx, yes),
             )
+            return None
         elif ap.get("security", "OPEN") == "OPEN":
             self._start_connect(ctx, ap, "")
+            return None
         else:
             self._pending_ap = dict(ap)
             _ap_copy = dict(ap)
@@ -537,11 +565,12 @@ BACK    Back to Status
             def _on_pw(pw: str) -> None:
                 self._start_connect(ctx, _ap_copy, pw)
 
-            self._pending_push = open_text_entry(
+            push = open_text_entry(
                 "Password", "", _on_pw, ctx.capabilities.has_keyboard, context="WiFi Manager",
             )
-            if self._pending_push is None:
+            if push is None:
                 self._editor = StringEditor(initial="")
+            return push
 
     def _on_disconnect_modal(self, ctx, yes: bool) -> None:
         if yes:
@@ -582,9 +611,10 @@ BACK    Back to Status
             connected_ssid = self._status.get("connected_ssid")
             if connected_ssid:
                 aps = sorted(aps, key=lambda a: (a.get("ssid") != connected_ssid))
-            self._cursor = 0
+            ap_table = self._build_ap_table(aps, connected_ssid)
             self._aps = aps
-            self._ap_table = self._build_ap_table(aps, connected_ssid)
+            self._ap_table = ap_table
+            self._cursor = 0
         except Exception as e:
             self._error = str(e)
         finally:
