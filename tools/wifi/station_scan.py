@@ -149,7 +149,6 @@ BACK    Exit
         self._error: str | None = None
         self._running = False
         self._selected = 0
-        self._scroll = 0
         self._sort_mode = "packets"
         self._detail_scroll = 0
         self._lock = threading.Lock()
@@ -171,7 +170,6 @@ BACK    Exit
         self._clients = []
         self._aps = {}
         self._selected = 0
-        self._scroll = 0
         self._nav_init("list")
         self._table = ScrollableTable(
             columns=["MAC", "AP/ESSID", "PWR", "PKTS"],
@@ -236,6 +234,17 @@ BACK    Exit
             except Exception:
                 pass
             self._mon_iface = None
+
+    def _clamp_table_scroll(self, rect_h: int) -> None:
+        if self._table is None:
+            return
+        _row_h = 14
+        max_rows = max(1, (rect_h - _row_h) // _row_h)
+        offset = self._table.scroll_offset
+        if self._selected < offset:
+            self._table.scroll_offset = self._selected
+        elif self._selected >= offset + max_rows:
+            self._table.scroll_offset = self._selected - max_rows + 1
 
     def _sorted_clients(self) -> list[dict]:
         with self._lock:
@@ -308,7 +317,8 @@ BACK    Exit
                 ]
                 for c in clients
             ]
-            self._table.scroll_offset = self._scroll
+            self._table.selected_index = self._selected
+            self._clamp_table_scroll(content_h)
             self._table.render(
                 c, img,
                 rect=(0, content_top, w, content_h),
@@ -389,10 +399,6 @@ BACK    Exit
                 self._detail_scroll = max(0, self._detail_scroll - 1)
             else:
                 self._selected = max(0, self._selected - 1)
-                if self._selected < self._scroll:
-                    self._scroll = self._selected
-                if self._table:
-                    self._table.on_key("UP")
 
         elif key == "DOWN":
             if self.current_view == "detail":
@@ -404,6 +410,4 @@ BACK    Exit
             else:
                 max_sel = max(0, len(clients) - 1)
                 self._selected = min(self._selected + 1, max_sel)
-                if self._table:
-                    self._table.on_key("DOWN")
         return None
