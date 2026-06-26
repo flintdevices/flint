@@ -380,7 +380,11 @@ BACK    Exit
                 return
             rows = [[a["time"], a["pps"], a["ports"], a["syn_ratio"]] for a in self._alerts]
         self._alert_table.rows = rows
-        rect = (_PAD_X, top, img.width - _PAD_X * 2, bottom - top)
+        rect_h = bottom - top
+        max_rows = max(1, (rect_h - _ROW_H) // _ROW_H)
+        max_offset = max(0, len(rows) - max_rows)
+        self._scroll = min(self._scroll, max_offset)
+        rect = (_PAD_X, top, img.width - _PAD_X * 2, rect_h)
         self._alert_table.scroll_offset = self._scroll
         self._alert_table.render(c, img, rect)
 

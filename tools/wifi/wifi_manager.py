@@ -473,15 +473,31 @@ BACK    Back to Status
             return None
         if key == "UP":
             self._cursor = max(0, self._cursor - 1)
-            if self._ap_table is not None:
-                self._ap_table.scroll_offset = self._cursor
+            self._clamp_ap_scroll()
         elif key == "DOWN":
             self._cursor = min(len(self._aps) - 1, self._cursor + 1)
-            if self._ap_table is not None:
-                self._ap_table.scroll_offset = self._cursor
+            self._clamp_ap_scroll()
         elif key == "OK":
             return self._handle_ok_networks(ctx)
         return None
+
+    def _clamp_ap_scroll(self) -> None:
+        if self._ap_table is None:
+            return
+        t = self._ap_table
+        # Mirror the visible-row calculation used by ScrollableTable.render():
+        # rect height = img.height - y - HINT_H - 4, header row = 14 px, row height = 14 px.
+        # Use a conservative estimate; scroll only when cursor leaves the window.
+        _row_h = 14
+        # rect height mirrors _render_networks: img.height(170) - y(22) - HINT_H(13) - 4
+        rect_h = 131
+        max_rows = max(1, (rect_h - _row_h) // _row_h)
+        offset = t.scroll_offset
+        if self._cursor < offset:
+            t.scroll_offset = self._cursor
+        elif self._cursor >= offset + max_rows:
+            t.scroll_offset = self._cursor - max_rows + 1
+        t.selected_index = self._cursor
 
     def _on_key_monitor(self, ctx, key: str) -> str | tuple | None:
         if key == "BACK":

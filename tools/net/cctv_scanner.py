@@ -921,7 +921,8 @@ BACK    Exit / go back
         status: str,
     ) -> None:
         if frame is not None:
-            img.paste(frame, (0, 0))
+            rgba = frame.convert("RGBA")
+            img.paste(rgba, (0, 0), rgba)
         else:
             w, h = img.width, img.height
             font_sm = _default_font(_t.font_size_sm)
