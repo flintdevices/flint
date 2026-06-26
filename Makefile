@@ -120,9 +120,7 @@ run-dev:
 	  echo '[WARN] setcap not available — raw socket tools will need sudo'; \
 	fi"
 	$(_SSH) $(HOST) "TARGET_USER=\$$(getent passwd 1000 | cut -d: -f1); TARGET_USER=\$${TARGET_USER:-pi}; \
-	  echo \"\$$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-install\" | \
-	  $(_SUDO) tee /etc/sudoers.d/flint-nexmon > /dev/null && \
-	  $(_SUDO) chmod 0440 /etc/sudoers.d/flint-nexmon"
+	  $(_SUDO) bash -c \"echo \\\"\$$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-install\\\" > /etc/sudoers.d/flint-nexmon && chmod 0440 /etc/sudoers.d/flint-nexmon\""
 	$(_SSH) -t $(HOST) "cd /tmp/flint-dev && \
 	  PATH=/usr/sbin:/usr/local/sbin:/sbin:\$$PATH \
 	  FLINT_TARGET=$(DEV_TARGET) \

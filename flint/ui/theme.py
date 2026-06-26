@@ -14,6 +14,10 @@ class Theme:
     muted: tuple[int, int, int]      = TEXT_MUTED
     status_bg: tuple[int, int, int]  = STONE_900
 
+    # True on 1-bit e-ink panels: chrome (title bar, key-hint buttons) switches
+    # to high-contrast black/white so divisions survive the mono conversion.
+    eink: bool = False
+
     # Typography (px sizes for PIL ImageFont)
     font_size_xs: int   = TEXT_SIZE["xs"]
     font_size_sm: int   = TEXT_SIZE["sm"]

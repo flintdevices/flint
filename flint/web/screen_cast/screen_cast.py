@@ -30,6 +30,9 @@ class ScreenCast:
     def _has_clients(self) -> bool:
         return any(self._clients.values())
 
+    def has_clients(self) -> bool:
+        return self._has_clients()
+
     def broadcast_sync(self, img: Image.Image) -> None:
         if not self._has_clients() or self._loop is None:
             return

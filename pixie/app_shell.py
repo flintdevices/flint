@@ -120,26 +120,28 @@ class AppShell:
                 return "QUIT"
         return None
 
-    def render(self) -> Image.Image:
+    def render(
+        self,
+        scale: int | None = None,
+        draw_factory: "Callable[[Image.Image], RenderTarget] | None" = None,
+    ) -> Image.Image:
+        effective_scale = scale if scale is not None else self._render_scale
+        effective_factory = draw_factory if draw_factory is not None else self._draw_factory
         theme = self._theme
         logical_w = self._caps.display_width
         logical_h = self._caps.display_height
         physical = Image.new(
             "RGB",
-            (logical_w * self._render_scale, logical_h * self._render_scale),
+            (logical_w * effective_scale, logical_h * effective_scale),
         )
 
-        # Draw factory receives the physical canvas; ScaledDraw will map
-        # logical coordinates onto it.
-        draw = self._draw_factory(physical)
+        draw = effective_factory(physical)
 
-        # Background fill — logical coordinates, scaled by draw to physical.
         draw.rectangle([0, 0, logical_w, logical_h], fill=theme.bg)
 
-        # Screens receive a logical proxy so img.width/height return 320/170.
-        img: Image.Image | LogicalImage = (
-            LogicalImage(physical, self._render_scale)
-            if self._render_scale > 1
+        img: "Image.Image | LogicalImage" = (
+            LogicalImage(physical, effective_scale)
+            if effective_scale > 1
             else physical
         )
 

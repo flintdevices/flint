@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import BG_ELEVATED, ERROR
+from flint.display.theme import BG_ELEVATED, EINK_PAPER, ERROR
 from flint.ui.theme import Theme
 from flint.gotchi.pet import render_pet
 from flint.gotchi.runtime import CODEGOTCHI_RUNTIME
@@ -121,14 +121,15 @@ BACK        Exit
         font_sm = _default_font(_t.font_size_sm)
         font_base = _default_font(_t.font_size_md)
 
+        _eink = getattr(_t, "eink", False)
         c.rectangle([0, 0, w, h], fill=_t.bg)
-        draw_tool_header(c, img, self.name, title_color=_t.fg, bg_color=_t.status_bg)
+        draw_tool_header(c, img, self.name, title_color=_t.fg, bg_color=_t.status_bg, eink=_eink)
         _label = _SCREEN_LABELS[self._screen]
         try:
             _lw = int(c.textlength(_label, font=font_sm))
         except Exception:
             _lw = len(_label) * 6
-        c.text((w - _lw - 4, 3), _label, font=font_sm, fill=_t.muted)
+        c.text((w - _lw - 4, 3), _label, font=font_sm, fill=EINK_PAPER if _eink else _t.muted)
 
         rt = CODEGOTCHI_RUNTIME
         rt.tick_approval_timeout()
@@ -172,7 +173,7 @@ BACK        Exit
             hints.insert(0, ("OK", "Stop"))
         else:
             hints.insert(0, ("OK", "Start"))
-        render_key_hints(c, img, hints, text_color=_t.muted)
+        render_key_hints(c, img, hints, text_color=_t.muted, eink=_eink)
 
     def _render_status(self, c, stats, rt, cy, font_sm, font_base, _t) -> None:
         err = rt.error

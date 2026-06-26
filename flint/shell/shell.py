@@ -140,6 +140,8 @@ class Shell:
         from tools.system.home import HomeTool
         prefs = PrefsStore.load()
         theme = prefs.resolve_theme()
+        from flint.hal.capabilities import PixelFormat
+        theme.eink = (ctx.capabilities.pixel_format == PixelFormat.MONO1BIT)
         stack = NavStack()
         ctx.nav = stack
         if prefs.menu_mode == "list":
@@ -162,6 +164,9 @@ class Shell:
 
     def render(self) -> "Image.Image":
         return self._app_shell.render()
+
+    def render_web(self, web_scale: int) -> "Image.Image":
+        return self._app_shell.render_web(web_scale)
 
     def exit(self) -> None:
         self._running = False

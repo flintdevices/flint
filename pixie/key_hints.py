@@ -9,6 +9,7 @@ from pixie.font import load_font
 from pixie.primitives import draw_shadow
 from pixie.tokens import (
     BG_ELEVATED,
+    EINK_INK,
     STONE_700,
     TEXT_MUTED,
     TEXT_PRIMARY,
@@ -48,6 +49,7 @@ def render_key_hints(
     has_keyboard: bool = False,
     sep_color: tuple[int, int, int] = STONE_700,
     text_color: tuple[int, int, int] = TEXT_MUTED,
+    eink: bool = False,
 ) -> None:
     extra: list[tuple[str, str]] = getattr(_local, "extra", [])
     if extra:
@@ -85,13 +87,22 @@ def render_key_hints(
     available = w - 2 * _BTN_MARGIN_SIDE - (n - 1) * _BTN_GAP
     btn_w = available // n
 
+    # On e-ink the dark fills/grays vanish into the white paper, so draw
+    # high-contrast bordered boxes (EINK_INK → black on panel) and skip the
+    # gray fill and shadow (both become 1-bit noise).
+    border_color = EINK_INK if eink else STONE_700
+    key_color = EINK_INK if eink else TEXT_MUTED
+    label_color = EINK_INK if eink else TEXT_PRIMARY
+
     x = _BTN_MARGIN_SIDE
     for i, (key_name, label) in enumerate(hints[:n]):
         bx0, bx1 = x, x + btn_w - 1
 
-        draw.rectangle([(bx0, y0), (bx1, y1)], fill=BG_ELEVATED)
-        draw.rectangle([(bx0, y0), (bx1, y1)], outline=STONE_700, width=1)
-        draw_shadow(draw, (bx0, y0, bx1, y1), level=1)
+        if not eink:
+            draw.rectangle([(bx0, y0), (bx1, y1)], fill=BG_ELEVATED)
+        draw.rectangle([(bx0, y0), (bx1, y1)], outline=border_color, width=1)
+        if not eink:
+            draw_shadow(draw, (bx0, y0, bx1, y1), level=1)
 
         try:
             kw = int(_measure.textlength(key_name, font=font))
@@ -99,11 +110,11 @@ def render_key_hints(
             kw = len(key_name) * 5
 
         text_y = y0 + (btn_h - TEXT_SIZE["xs"]) // 2
-        draw.text((bx0 + _BTN_PAD_X, text_y), key_name, fill=TEXT_MUTED, font=font)
+        draw.text((bx0 + _BTN_PAD_X, text_y), key_name, fill=key_color, font=font)
 
         divider_x = bx0 + _BTN_PAD_X + kw + _DIVIDER_PAD
-        draw.line([(divider_x, y0 + 1), (divider_x, y1 - 1)], fill=STONE_700, width=1)
+        draw.line([(divider_x, y0 + 1), (divider_x, y1 - 1)], fill=border_color, width=1)
 
-        draw.text((divider_x + _DIVIDER_PAD, text_y), label, fill=TEXT_PRIMARY, font=font)
+        draw.text((divider_x + _DIVIDER_PAD, text_y), label, fill=label_color, font=font)
 
         x += btn_w + _BTN_GAP

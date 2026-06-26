@@ -103,7 +103,7 @@ def _run_bootstrap(display, inputs, registry, caps=None) -> bool:
     return not screen.aborted
 
 
-def _run_loop(shell, display, inputs, screen_cast) -> bool:
+def _run_loop(shell, display, inputs, screen_cast, caps=None) -> bool:
     shutdown = threading.Event()
 
     def _sigint(sig, frame):
@@ -134,7 +134,12 @@ def _run_loop(shell, display, inputs, screen_cast) -> bool:
 
         img = shell.render()
         display.show(img)
-        screen_cast.broadcast_sync(img)
+        web_scale = caps.web_scale if caps is not None else 1
+        if web_scale > 1 and screen_cast.has_clients():
+            web_img = shell.render_web(web_scale)
+            screen_cast.broadcast_sync(web_img)
+        else:
+            screen_cast.broadcast_sync(img)
 
         elapsed = time.monotonic() - t0
         sleep   = frame_time - elapsed
@@ -177,7 +182,7 @@ def main():
         ServiceRegistry.bind_status_icons(ctx.status_icons)
         ServiceRegistry.autostart_all(ctx)
 
-        _run_loop(shell, display, inputs, screen_cast)
+        _run_loop(shell, display, inputs, screen_cast, caps=caps)
 
     except KeyboardInterrupt:
         pass

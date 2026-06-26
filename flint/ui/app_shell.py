@@ -107,3 +107,6 @@ class AppShell(_PixieAppShell):
             draw_factory=_scaled_draw_factory(scale),
             render_scale=scale,
         )
+
+    def render_web(self, web_scale: int) -> "Image.Image":
+        return self.render(scale=web_scale, draw_factory=_scaled_draw_factory(web_scale))

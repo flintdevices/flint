@@ -13,6 +13,8 @@ from pixie.tokens import (
     BG_ELEVATED,
     BG_SECONDARY,
     CYAN_500,
+    EINK_INK,
+    EINK_PAPER,
     ERROR,
     INFO,
     STONE_500,
@@ -313,27 +315,39 @@ def draw_tool_header(
     sep_color: tuple[int, int, int] = STONE_700,
     breadcrumb: list[str] | None = None,
     status_text: str | None = None,
+    eink: bool = False,
 ) -> int:
     """Draw header strip with gradient fade. Returns HEADER_H."""
     from pixie.font import load_display_font
     w = img.width
 
+    # On e-ink, render a solid black bar with white title (EINK_INK/EINK_PAPER
+    # are inverted by the panel backend) and skip the gradient fade, which would
+    # dither into noise on the 1-bit panel.
+    if eink:
+        bg_color = EINK_INK
+        title_color = EINK_PAPER
+        top_color = EINK_INK
+    else:
+        top_color = STONE_600
+
     # illuminated top edge and solid fill — via ScaledDraw so scale is correct
-    draw.line([(0, 0), (w, 0)], fill=STONE_600, width=1)
+    draw.line([(0, 0), (w, 0)], fill=top_color, width=1)
 
     fade_start = HEADER_H - 6
-    draw.rectangle([(0, 1), (w, fade_start)], fill=bg_color)
+    draw.rectangle([(0, 1), (w, fade_start if not eink else HEADER_H)], fill=bg_color)
 
-    # gradient fade: single RGBA overlay (LogicalImage.paste scales it automatically)
-    fade_steps = 6
-    r, g, b = bg_color
-    overlay = Image.new("RGBA", (w, HEADER_H), (0, 0, 0, 0))
-    ol = ImageDraw.Draw(overlay)
-    for step in range(fade_steps):
-        alpha = int(200 * (1 - (step + 1) / (fade_steps + 1)))
-        y = fade_start + step
-        ol.line([(0, y), (w - 1, y)], fill=(r, g, b, alpha), width=1)
-    img.paste(overlay, (0, 0), overlay)
+    if not eink:
+        # gradient fade: single RGBA overlay (LogicalImage.paste scales it automatically)
+        fade_steps = 6
+        r, g, b = bg_color
+        overlay = Image.new("RGBA", (w, HEADER_H), (0, 0, 0, 0))
+        ol = ImageDraw.Draw(overlay)
+        for step in range(fade_steps):
+            alpha = int(200 * (1 - (step + 1) / (fade_steps + 1)))
+            y = fade_start + step
+            ol.line([(0, y), (w - 1, y)], fill=(r, g, b, alpha), width=1)
+        img.paste(overlay, (0, 0), overlay)
 
     # title / breadcrumb text (rendered after fill so it's on top)
     if breadcrumb:
@@ -349,7 +363,7 @@ def draw_tool_header(
             aw = int(draw.textlength(status_text, font=ann_font))
         except Exception:
             aw = len(status_text) * 5
-        draw.text((w - aw - 4, 3), status_text, font=ann_font, fill=TEXT_ACCENT)
+        draw.text((w - aw - 4, 3), status_text, font=ann_font, fill=EINK_PAPER if eink else TEXT_ACCENT)
 
     return HEADER_H
 

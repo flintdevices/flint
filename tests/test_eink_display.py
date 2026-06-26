@@ -53,14 +53,19 @@ def test_rgb_to_1bit_black_image(mock_spi):
 
 
 def test_rgb_to_1bit_buffer_layout(mock_spi):
-    """Single black pixel at (col=0, row=0) — all others white."""
+    """Single black pixel at (col=0, row=0) — all others white.
+
+    The packer flips left-right, so logical column 0 lands on the last gate
+    (250-1=249), i.e. byte 249*16.
+    """
     from flint.display.eink_display import rgb_to_1bit
     img = Image.new("RGB", (250, 122), (255, 255, 255))
     img.putpixel((0, 0), (0, 0, 0))
     buf = rgb_to_1bit(img)
-    # col=0 → SSD1680 Y=0 → buf[0*16 + 0] has bit 7 cleared
-    assert buf[0] & 0x80 == 0x00, "pixel (col=0,row=0) must clear bit 7 of buf[0]"
-    assert all(b == 0xFF for b in buf[1:]), "no other bytes should be affected"
+    idx = 249 * 16
+    assert buf[idx] & 0x80 == 0x00, "pixel (col=0,row=0) must clear bit 7 of buf[249*16]"
+    assert all(b == 0xFF for i, b in enumerate(buf) if i != idx), \
+        "no other bytes should be affected"
 
 
 def test_eink_display_throttles_excess_frames(mock_spi):
@@ -94,6 +99,29 @@ def test_eink_display_allows_frame_after_interval(mock_spi):
         display.show(img)
 
         assert mock_refresh.call_count == 1
+
+
+def test_eink_display_skips_unchanged_frames(mock_spi):
+    """Identical content must not re-trigger a full refresh — avoids periodic flash."""
+    from flint.display.eink_display import EinkDisplay
+    caps = _make_caps()
+
+    with patch("flint.display.eink_display.EinkDisplay._hw_init"), \
+         patch("flint.display.eink_display.EinkDisplay._full_refresh") as mock_refresh:
+        display = EinkDisplay(caps)
+        img = Image.new("RGB", (250, 122), (255, 255, 255))
+
+        display._last_refresh_at = time.monotonic() - 3.0
+        display.show(img)                                   # first frame → refresh
+        display._last_refresh_at = time.monotonic() - 3.0   # interval elapsed again
+        display.show(img)                                   # identical → must skip
+
+        assert mock_refresh.call_count == 1, "Unchanged frame must not refresh"
+
+        changed = Image.new("RGB", (250, 122), (0, 0, 0))
+        display._last_refresh_at = time.monotonic() - 3.0
+        display.show(changed)                               # different → refresh
+        assert mock_refresh.call_count == 2, "Changed frame must refresh"
 
 
 def test_eink_refresh_interval_ms_property(mock_spi):

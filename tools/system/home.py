@@ -9,6 +9,7 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.key_hints import render_key_hints
 from flint.ui.mascot import load_mascot
+from flint.display.theme import EINK_INK, EINK_PAPER
 from flint.ui.primitives import HEADER_H
 from flint.ui.theme import Theme
 from pixie.widgets.canvas import Canvas
@@ -157,13 +158,14 @@ BACK    Exit
         from flint import notifications
         x0, y0, w, h = rect
 
+        _eink = getattr(t, "eink", False)
         c.rectangle([x0, y0, x0 + w, y0 + h], fill=t.bg)
 
         # Status bar — just the "flint" label
         font_xs = _default_font(t.font_size_xs)
         bar_h = HEADER_H
-        c.rectangle([x0, y0, x0 + w, y0 + bar_h], fill=t.status_bg)
-        c.text((x0 + 4, y0 + 3), "flint", fill=t.accent, font=font_xs)
+        c.rectangle([x0, y0, x0 + w, y0 + bar_h], fill=EINK_INK if _eink else t.status_bg)
+        c.text((x0 + 4, y0 + 3), "flint", fill=EINK_PAPER if _eink else t.accent, font=font_xs)
 
         body_top = y0 + bar_h + 2
 
@@ -204,4 +206,4 @@ BACK    Exit
         c.text((bx0 + 6, by0 + 5), msg, fill=t.fg, font=font_xs)
 
         # Key hints
-        render_key_hints(c, img, hints=[("OK", "Menu"), ("BACK 1s", "Exit")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("OK", "Menu"), ("BACK 1s", "Exit")], text_color=t.muted, eink=_eink)

@@ -12,7 +12,7 @@ Full refresh ~2 s, partial refresh ~0.3 s.
 """
 from __future__ import annotations
 import time
-from PIL import Image
+from PIL import Image, ImageOps
 from flint.display.base import Display
 
 # SSD1680 commands
@@ -44,8 +44,14 @@ def rgb_to_1bit(img: Image.Image) -> bytes:
       - Buffer size = 250 × 16 = 4000 bytes
       - pixel at (col=c, row=r) → buf[c * 16 + r // 8], bit (0x80 >> (r % 8))
       - White = 1, Black = 0
+
+    The long axis (image columns → SSD1680 gates) runs opposite to the panel's
+    physical gate-scan direction, so the image is flipped left-right before
+    packing to render text in the correct (non-mirrored) orientation.
     """
-    mono = img.convert("1")
+    # Threshold (no dithering): a dithered dark UI background scatters white
+    # dots across the panel. A hard 50% threshold yields clean solid regions.
+    mono = img.convert("1", dither=Image.Dither.NONE).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     w, h = mono.size            # w=250 (cols), h=122 (rows)
     row_bytes = (h + 7) // 8   # 16 bytes for the 122-pixel X axis
     buf = bytearray([0xFF] * (w * row_bytes))   # default white
@@ -68,6 +74,7 @@ class EinkDisplay(Display):
         self._h   = caps.display_height  # 122
         self.refresh_interval_ms = caps.display_refresh_interval_ms  # 2000
         self._last_refresh_at: float = 0.0
+        self._last_buf: bytes | None = None
 
         import spidev
         import RPi.GPIO as GPIO
@@ -94,8 +101,14 @@ class EinkDisplay(Display):
 
         if img.width != self._w or img.height != self._h:
             img = img.resize((self._w, self._h), Image.NEAREST)
+        # UIs are authored light-on-dark for TFT; e-ink reads best dark-on-light,
+        # so the final (resting) panel state has a white background.
+        img = ImageOps.invert(img.convert("RGB"))
         buf = rgb_to_1bit(img)
+        if buf == self._last_buf:
+            return   # content unchanged — skip refresh, avoids periodic flash
         self._full_refresh(buf)
+        self._last_buf = buf
         self._last_refresh_at = time.monotonic()
 
     def close(self) -> None:
