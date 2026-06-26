@@ -22,6 +22,35 @@ def test_build_display_accepts_caps_kwarg():
     assert "caps" in sig.parameters, "_build_display must accept a 'caps' parameter"
 
 
+def test_framebuffer_uses_caps_dimensions_when_ioctl_unavailable():
+    """FramebufferDisplay must use caps dims when kernel ioctl is unavailable."""
+    import fcntl
+    from flint.hal.capabilities import DeviceCapabilities, PixelFormat
+
+    caps = DeviceCapabilities(
+        has_keyboard=True,
+        display_width=250,
+        display_height=122,
+        pixel_format=PixelFormat.RGB565,
+        display_refresh_interval_ms=0,
+    )
+
+    def failing_ioctl(fd, request, buf=None):
+        raise OSError("no device")
+
+    with patch("os.path.exists", return_value=True), \
+         patch("os.open", return_value=3), \
+         patch("mmap.mmap") as mock_mmap, \
+         patch("fcntl.ioctl", side_effect=failing_ioctl), \
+         patch("flint.display.framebuffer.FramebufferDisplay._claim_console"):
+        mock_mmap.return_value = MagicMock()
+        from flint.display.framebuffer import FramebufferDisplay
+        fb = FramebufferDisplay(caps)
+        assert fb._width == 250
+        assert fb._height == 122
+        assert fb._fb_size == 250 * 122 * 2
+
+
 def test_bootstrap_allocates_render_buffer_from_caps():
     """_run_bootstrap must create the PIL image using caps.display_width/height."""
     from flint.hal.factory import get_hal
