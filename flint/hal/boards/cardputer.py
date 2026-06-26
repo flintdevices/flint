@@ -1,13 +1,14 @@
 """BoardProfile for M5Stack CardputerZero / Cardputer-Adv."""
 from flint.hal.boards.profile import BoardProfile, GpsPins, IrPins, RfPins, NfcPins, LoraPins
-from flint.hal.capabilities import DeviceCapabilities
-from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
+from flint.hal.capabilities import DeviceCapabilities, PixelFormat
 
 CARDPUTER_PROFILE = BoardProfile(
     capabilities=DeviceCapabilities(
         has_keyboard=True,
-        display_width=DISPLAY_WIDTH,
-        display_height=DISPLAY_HEIGHT,
+        display_width=320,
+        display_height=170,
+        pixel_format=PixelFormat.RGB565,
+        display_refresh_interval_ms=0,
     ),
     ir_pins=IrPins(tx_gpio=12, rx_gpio=13),  # dtoverlay=pwm-ir-tx,gpio_pin=12 / dtoverlay=gpio-ir,gpio_pin=13
     gps_pins=GpsPins(

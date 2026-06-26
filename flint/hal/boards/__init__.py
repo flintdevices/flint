@@ -9,15 +9,17 @@ def _get_registry() -> dict[str, "BoardProfile"]:
     if _REGISTRY is None:
         from flint.hal.boards.cardputer import CARDPUTER_PROFILE
         from flint.hal.boards.rpi3b import RPI3B_PROFILE
-        from flint.config import TARGET_CARDPUTER, TARGET_EMULATOR, TARGET_FLIPPERONE, TARGET_RPI3B, DISPLAY_WIDTH, DISPLAY_HEIGHT
-        from flint.hal.capabilities import DeviceCapabilities
+        from flint.config import TARGET_CARDPUTER, TARGET_EMULATOR, TARGET_FLIPPERONE, TARGET_RPI3B
+        from flint.hal.capabilities import DeviceCapabilities, PixelFormat
 
         # Emulator and FlipperOne use Cardputer pinmap (emulator never hits real HW)
         emulator_profile = BoardProfile(
             capabilities=DeviceCapabilities(
                 has_keyboard=True,
-                display_width=DISPLAY_WIDTH,
-                display_height=DISPLAY_HEIGHT,
+                display_width=320,
+                display_height=170,
+                pixel_format=PixelFormat.RGB565,
+                display_refresh_interval_ms=0,
             ),
             ir_pins=None,
             gps_pins=CARDPUTER_PROFILE.gps_pins,
@@ -28,8 +30,10 @@ def _get_registry() -> dict[str, "BoardProfile"]:
         flipper_profile = BoardProfile(
             capabilities=DeviceCapabilities(
                 has_keyboard=False,
-                display_width=DISPLAY_WIDTH,
-                display_height=DISPLAY_HEIGHT,
+                display_width=320,
+                display_height=170,
+                pixel_format=PixelFormat.RGB565,
+                display_refresh_interval_ms=0,
             ),
             ir_pins=None,
             gps_pins=None,
