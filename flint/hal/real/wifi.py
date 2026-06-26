@@ -86,7 +86,12 @@ class RealWifiHAL:
     def disable(self) -> None:
         code, out = self._exec(["nmcli", "radio", "wifi", "off"])
         if code != 0:
-            raise FlintHWUnavailableError(f"nmcli radio wifi off failed: {out.strip()}")
+            msg = out.strip()
+            # NetworkManager cannot toggle the radio when wlan0 is in monitor mode
+            # (it is unmanaged). This is not an error worth surfacing to the user.
+            if "failed to set" in msg.lower() or "not managed" in msg.lower():
+                return
+            raise FlintHWUnavailableError(f"nmcli radio wifi off failed: {msg}")
 
     def status(self) -> dict:
         code, out = self._exec(["nmcli", "-t", "-f", "WIFI", "radio"])
@@ -94,11 +99,11 @@ class RealWifiHAL:
 
         connected_ssid: str | None = None
         ip: str | None = None
-        _, conn_out = self._exec(["nmcli", "-t", "-f", "NAME", "connection", "show", "--active"])
+        _, conn_out = self._exec(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active"])
         for line in conn_out.splitlines():
-            name = line.strip()
-            if name and not name.startswith("lo") and name != "lo":
-                connected_ssid = name
+            parts = line.split(":")
+            if len(parts) >= 2 and "wireless" in parts[1]:
+                connected_ssid = parts[0]
                 break
         if connected_ssid:
             try:

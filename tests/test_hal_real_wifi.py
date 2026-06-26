@@ -395,12 +395,12 @@ def test_status_parses_channel_and_rssi_5ghz():
         "\tsignal: -48 dBm\n"
     )
     nmcli_radio_out = "enabled\n"
-    nmcli_conn_out = "MyNet\n"
+    nmcli_conn_out = "MyNet:802-11-wireless\n"
     ip_addr_out = "2: wlan0    inet 192.168.1.10/24 brd 192.168.1.255 scope global wlan0\n"
 
     calls = iter([
         (0, nmcli_radio_out),    # nmcli radio
-        (0, nmcli_conn_out),     # nmcli connection show (NAME only)
+        (0, nmcli_conn_out),     # nmcli connection show (NAME,TYPE)
         (0, iw_dev_out),         # _detect_interface for ip addr show
         (0, ip_addr_out),        # ip -4 -o addr show wlan0
         (0, iw_dev_out),         # _detect_interface for iw link
@@ -425,12 +425,12 @@ def test_status_parses_channel_and_rssi_24ghz():
         "\tsignal: -55 dBm\n"
     )
     nmcli_radio_out = "enabled\n"
-    nmcli_conn_out = "MyNet\n"
+    nmcli_conn_out = "MyNet:802-11-wireless\n"
     ip_addr_out = "2: wlan0    inet 192.168.1.10/24 brd 192.168.1.255 scope global wlan0\n"
 
     calls = iter([
         (0, nmcli_radio_out),
-        (0, nmcli_conn_out),     # nmcli connection show (NAME only)
+        (0, nmcli_conn_out),     # nmcli connection show (NAME,TYPE)
         (0, iw_dev_out),         # _detect_interface for ip addr show
         (0, ip_addr_out),        # ip -4 -o addr show wlan0
         (0, iw_dev_out),         # _detect_interface for iw link
