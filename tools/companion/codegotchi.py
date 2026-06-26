@@ -49,6 +49,7 @@ BACK        Exit
     def __init__(self) -> None:
         self._screen: int = 0
         self._frame: int = 0
+        self._eink_mode: bool = False
         self._install_url: str = ""
         self._qr_img = None  # PIL Image | None, cached after first render of screen 2
         self._prev_tier: int = -1  # -1 = uninitialized; seeded on first render after stats load
@@ -65,6 +66,7 @@ BACK        Exit
 
     def init(self, ctx: "FlintContext") -> None:
         CODEGOTCHI_RUNTIME.start(ctx)
+        self._eink_mode = ctx.hal.capabilities().display_refresh_interval_ms > 0
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._install_url = ""
@@ -78,6 +80,7 @@ BACK        Exit
         self._sessions_table.scroll_offset = 0
         self._sessions_menu = None
         self._sessions_selected_id = ""
+        self._eink_mode = False
 
     def _resolve_state(self, rt) -> str:
         now = time.monotonic()
@@ -136,7 +139,8 @@ BACK        Exit
         _state = self._resolve_state(rt)
         if self._screen != 1:
             render_pet(c, _PET_X, body_y, tier, self._frame, _state)  # type: ignore[arg-type]
-        self._frame = (self._frame + 1) % 64
+        if not self._eink_mode:
+            self._frame = (self._frame + 1) % 64
 
         if rt.approval_pending:
             self._ensure_approval_modal(rt)

@@ -1,17 +1,31 @@
 import fcntl
 import os
+import struct
 import mmap
 import numpy as np
 from PIL import Image
 from flint.display.base import Display
 from flint.display.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 
-FB_SIZE = DISPLAY_WIDTH * DISPLAY_HEIGHT * 2  # RGB565 = 2 bytes/pixel
-
 # Linux VT ioctl: put the active console into graphics mode so fbcon stops writing to fb
 _KDSETMODE = 0x4B3A
 _KD_TEXT = 0x00
 _KD_GRAPHICS = 0x01
+# Linux framebuffer ioctl — reads fb_var_screeninfo (first 8 bytes: xres, yres as uint32)
+_FBIOGET_VSCREENINFO = 0x4600
+
+
+def _read_fb_geometry(fd: int) -> tuple[int, int] | None:
+    """Read (xres, yres) from kernel via FBIOGET_VSCREENINFO. Returns None on failure."""
+    try:
+        buf = bytearray(160)  # sizeof(fb_var_screeninfo)
+        fcntl.ioctl(fd, _FBIOGET_VSCREENINFO, buf)
+        xres, yres = struct.unpack_from("<II", buf, 0)
+        if xres > 0 and yres > 0:
+            return xres, yres
+    except Exception:
+        pass
+    return None
 
 
 def _vtconsole_unbound() -> bool:
@@ -53,15 +67,28 @@ def _rgb888_to_rgb565(img: Image.Image) -> bytes:
 
 
 class FramebufferDisplay(Display):
-    def __init__(self):
+    def __init__(self, caps=None):
         fb_path = _auto_detect_fb()
         if not os.path.exists(fb_path):
             raise RuntimeError(
                 f"{fb_path} not found. Use FLINT_TARGET=emulator for development."
             )
         self._fd = os.open(fb_path, os.O_RDWR)
+
+        # Prefer kernel-reported geometry; fall back to caps, then global constants.
+        geometry = _read_fb_geometry(self._fd)
+        if geometry:
+            self._width, self._height = geometry
+        elif caps is not None:
+            self._width  = caps.display_width
+            self._height = caps.display_height
+        else:
+            self._width  = DISPLAY_WIDTH
+            self._height = DISPLAY_HEIGHT
+
+        self._fb_size = self._width * self._height * 2  # RGB565 = 2 bytes/pixel
         self._mmap = mmap.mmap(
-            self._fd, FB_SIZE, mmap.MAP_SHARED, mmap.PROT_WRITE | mmap.PROT_READ
+            self._fd, self._fb_size, mmap.MAP_SHARED, mmap.PROT_WRITE | mmap.PROT_READ
         )
         self._tty_fd = None
         self._claim_console()
@@ -97,6 +124,8 @@ class FramebufferDisplay(Display):
             os.close(fd)
 
     def show(self, img: Image.Image) -> None:
+        if img.width != self._width or img.height != self._height:
+            img = img.resize((self._width, self._height), Image.NEAREST)
         data = _rgb888_to_rgb565(img)
         self._mmap.seek(0)
         self._mmap.write(data)

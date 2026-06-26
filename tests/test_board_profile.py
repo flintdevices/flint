@@ -170,3 +170,44 @@ def test_cardputer_lora_pins_has_no_gps():
     profile = select_board("cardputer")
     assert not hasattr(profile.lora_pins, "gps_port")
     assert not hasattr(profile.lora_pins, "gps_baud")
+
+
+def test_cardputer_display_geometry():
+    from flint.hal.capabilities import PixelFormat
+    profile = select_board("cardputer")
+    assert profile.capabilities.display_width == 320
+    assert profile.capabilities.display_height == 170
+    assert profile.capabilities.pixel_format == PixelFormat.RGB565
+    assert profile.capabilities.display_refresh_interval_ms == 0
+
+
+def test_rpi3b_display_geometry():
+    from flint.hal.capabilities import PixelFormat
+    profile = select_board("rpi3b")
+    assert profile.capabilities.display_width == 320
+    assert profile.capabilities.display_height == 240
+    assert profile.capabilities.pixel_format == PixelFormat.RGB565
+    assert profile.capabilities.display_refresh_interval_ms == 0
+
+
+def test_emulator_display_geometry():
+    from flint.hal.capabilities import PixelFormat
+    profile = select_board("emulator")
+    assert profile.capabilities.display_width == 320
+    assert profile.capabilities.display_height == 170
+    assert profile.capabilities.pixel_format == PixelFormat.RGB565
+
+
+def test_profiles_do_not_share_capabilities():
+    cp  = select_board("cardputer").capabilities
+    rpi = select_board("rpi3b").capabilities
+    assert cp is not rpi
+
+
+def test_rpi3b_eink_display_geometry():
+    from flint.hal.capabilities import PixelFormat
+    profile = select_board("rpi3b-eink")
+    assert profile.capabilities.display_width  == 250
+    assert profile.capabilities.display_height == 122
+    assert profile.capabilities.pixel_format   == PixelFormat.MONO1BIT
+    assert profile.capabilities.display_refresh_interval_ms == 2000

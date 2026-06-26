@@ -107,11 +107,31 @@ install -d -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 /var/lib/flint
 
 # /dev/fb0 is root:video, /dev/input/event* are root:input — grant access so the
 # framebuffer display and evdev keyboard work for an unprivileged launch.
-for grp in video input tty; do
+# gpio group is required for RPi.GPIO on e-ink targets (Waveshare HAT via SPI).
+for grp in video input tty gpio; do
   if getent group "$grp" >/dev/null; then
     usermod -aG "$grp" "$TARGET_USER" || true
   fi
 done
+
+# Enable SPI if this is a Raspberry Pi and SPI is not already active.
+# Required for e-ink targets (rpi3b-eink, Waveshare 2.13" V4 on SPI0).
+# Boot config location differs between RPi OS versions:
+#   Bookworm+: /boot/firmware/config.txt
+#   Bullseye and older: /boot/config.txt
+_BOOT_CFG=""
+for _candidate in /boot/firmware/config.txt /boot/config.txt; do
+  if [ -f "$_candidate" ]; then
+    _BOOT_CFG="$_candidate"
+    break
+  fi
+done
+if [ -n "$_BOOT_CFG" ]; then
+  if ! grep -q "^dtparam=spi=on" "$_BOOT_CFG"; then
+    echo "dtparam=spi=on" >> "$_BOOT_CFG"
+    printf '%s Enabled SPI in %s (e-ink support)\n' "$(date -u +%T)" "$_BOOT_CFG" >> "$INSTALL_LOG"
+  fi
+fi
 
 # Dedicate the SPI panel to flint (stop the flint/console flicker).
 # The Linux text console (fbcon) renders to the same framebuffer flint draws to,

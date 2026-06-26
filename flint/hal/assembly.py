@@ -125,11 +125,24 @@ def build_real_subhals(profile) -> dict:
 
 def mock_caps(target: str) -> "DeviceCapabilities":
     from flint.hal.capabilities import DeviceCapabilities
-    from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
+    try:
+        from flint.hal.boards import select_board
+        base = select_board(target).capabilities
+    except ValueError:
+        from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
+        return DeviceCapabilities(
+            has_keyboard=False,
+            display_width=DISPLAY_WIDTH,
+            display_height=DISPLAY_HEIGHT,
+            has_monitor_mode=True,
+            has_csi=True,
+        )
     return DeviceCapabilities(
-        has_keyboard=False,
-        display_width=DISPLAY_WIDTH,
-        display_height=DISPLAY_HEIGHT,
+        has_keyboard=base.has_keyboard,
+        display_width=base.display_width,
+        display_height=base.display_height,
+        pixel_format=base.pixel_format,
+        display_refresh_interval_ms=base.display_refresh_interval_ms,
         has_monitor_mode=True,
         has_csi=True,
     )
@@ -154,6 +167,8 @@ def build_real_caps(wifi_hal, profile: "Any") -> "DeviceCapabilities":
         has_keyboard=base.has_keyboard,
         display_width=base.display_width,
         display_height=base.display_height,
+        pixel_format=base.pixel_format,
+        display_refresh_interval_ms=base.display_refresh_interval_ms,
         has_dpad=base.has_dpad,
         soft_key_count=base.soft_key_count,
         has_monitor_mode=has_monitor,
