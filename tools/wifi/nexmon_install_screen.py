@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 from pixie.screens.output_screen import OutputScreen
 
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import ERROR, SUCCESS, WARNING
+from flint.display.theme import ERROR, WARNING
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.theme import Theme
 
@@ -70,7 +70,7 @@ class NexmonInstallScreen:
                 return "BACK"
         return None
 
-    def render(self, draw: ScaledDraw, img: "Image.Image", theme: Any = None) -> None:
+    def render(self, draw: ScaledDraw, img: Any, theme: Any = None) -> None:
         t = theme or Theme()
         if self._phase == "WARN":
             self._render_warn(draw, img, t)
@@ -81,7 +81,7 @@ class NexmonInstallScreen:
     # Internal
     # ------------------------------------------------------------------
 
-    def _render_warn(self, c: ScaledDraw, img: "Image.Image", t: Theme) -> None:
+    def _render_warn(self, c: ScaledDraw, img: Any, t: Theme) -> None:
         font_xs = _default_font(t.font_size_xs if hasattr(t, "font_size_xs") else t.font_size_sm - 2)
         font_sm = _default_font(t.font_size_sm)
         x = t.padding_x

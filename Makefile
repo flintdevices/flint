@@ -88,7 +88,7 @@ run-dev:
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make run-dev HOST=pi@<ip> [SSH_PASS=xxx] [DEV_TARGET=rpi3b] [DEV_HEADLESS=1] [DEV_WEB=1]"; exit 1; }
 	$(_RSYNC) -az --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
 	  . $(HOST):/tmp/flint-dev/
-	$(_SSH) $(HOST) "cd /tmp/flint-dev && pip3 install -q --break-system-packages -e . 2>&1 | tail -3"
+	$(_SSH) $(HOST) "cd /tmp/flint-dev && pip3 install --break-system-packages -e . 2>&1; pip3 show websockets >/dev/null 2>&1 || pip3 install --break-system-packages websockets"
 	$(_SSH) $(HOST) "cd /tmp/flint-dev/packaging/helpers && \
 	  cc -Wall -Wextra -O2 -o /tmp/flint-iface-monitor flint-iface-monitor.c && \
 	  cc -Wall -Wextra -O2 -o /tmp/flint-iface-managed flint-iface-managed.c && \

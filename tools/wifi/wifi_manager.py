@@ -464,7 +464,7 @@ BACK    Back to Status
         if key == "BACK":
             self._nav_init("status")
             threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
-            return
+            return None
         with self._monitor_lock:
             nexmon_installed = self._nexmon_installed
             nexmon_active = self._nexmon_active
@@ -489,6 +489,7 @@ BACK    Back to Status
                 ).start()
             else:
                 return ("PUSH", NexmonInstallScreen(ctx))
+        return None
 
     def _do_nexmon_toggle(self, ctx, enable: bool) -> None:
         try:
