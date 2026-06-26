@@ -10,6 +10,7 @@ TARGET_CARDPUTER  = "cardputer"
 TARGET_EMULATOR   = "emulator"
 TARGET_FLIPPERONE = "flipperone"
 TARGET_RPI3B      = "rpi3b"
+TARGET_RPI3B_EINK = "rpi3b-eink"
 
 FLINT_TARGET  = os.environ.get("FLINT_TARGET", TARGET_EMULATOR)
 USE_MOCK_HAL  = os.environ.get("FLINT_MOCK_HAL", "0") == "1"

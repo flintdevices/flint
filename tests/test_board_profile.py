@@ -202,3 +202,12 @@ def test_profiles_do_not_share_capabilities():
     cp  = select_board("cardputer").capabilities
     rpi = select_board("rpi3b").capabilities
     assert cp is not rpi
+
+
+def test_rpi3b_eink_display_geometry():
+    from flint.hal.capabilities import PixelFormat
+    profile = select_board("rpi3b-eink")
+    assert profile.capabilities.display_width  == 250
+    assert profile.capabilities.display_height == 122
+    assert profile.capabilities.pixel_format   == PixelFormat.MONO1BIT
+    assert profile.capabilities.display_refresh_interval_ms == 2000
