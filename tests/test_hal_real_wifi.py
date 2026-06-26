@@ -395,12 +395,15 @@ def test_status_parses_channel_and_rssi_5ghz():
         "\tsignal: -48 dBm\n"
     )
     nmcli_radio_out = "enabled\n"
-    nmcli_conn_out = "MyNet:192.168.1.10/24\n"
+    nmcli_conn_out = "MyNet\n"
+    ip_addr_out = "2: wlan0    inet 192.168.1.10/24 brd 192.168.1.255 scope global wlan0\n"
 
     calls = iter([
         (0, nmcli_radio_out),    # nmcli radio
-        (0, nmcli_conn_out),     # nmcli connection show
-        (0, iw_dev_out),         # iw dev (for _detect_interface in link call)
+        (0, nmcli_conn_out),     # nmcli connection show (NAME only)
+        (0, iw_dev_out),         # _detect_interface for ip addr show
+        (0, ip_addr_out),        # ip -4 -o addr show wlan0
+        (0, iw_dev_out),         # _detect_interface for iw link
         (0, iw_link_out),        # iw dev wlan0 link
     ])
 
@@ -422,13 +425,16 @@ def test_status_parses_channel_and_rssi_24ghz():
         "\tsignal: -55 dBm\n"
     )
     nmcli_radio_out = "enabled\n"
-    nmcli_conn_out = "MyNet:192.168.1.10/24\n"
+    nmcli_conn_out = "MyNet\n"
+    ip_addr_out = "2: wlan0    inet 192.168.1.10/24 brd 192.168.1.255 scope global wlan0\n"
 
     calls = iter([
         (0, nmcli_radio_out),
-        (0, nmcli_conn_out),
-        (0, iw_dev_out),
-        (0, iw_link_out),
+        (0, nmcli_conn_out),     # nmcli connection show (NAME only)
+        (0, iw_dev_out),         # _detect_interface for ip addr show
+        (0, ip_addr_out),        # ip -4 -o addr show wlan0
+        (0, iw_dev_out),         # _detect_interface for iw link
+        (0, iw_link_out),        # iw dev wlan0 link
     ])
 
     hal = RealWifiHAL(exec_fn=lambda _: next(calls))
@@ -446,10 +452,10 @@ def test_status_returns_none_channel_rssi_when_disconnected():
     nmcli_conn_out = "\n"
 
     calls = iter([
-        (0, nmcli_radio_out),
-        (0, nmcli_conn_out),
-        (0, iw_dev_out),
-        (0, "Not connected.\n"),
+        (0, nmcli_radio_out),    # nmcli radio
+        (0, nmcli_conn_out),     # nmcli connection show (no active conn)
+        (0, iw_dev_out),         # _detect_interface for iw link
+        (0, "Not connected.\n"), # iw dev wlan0 link
     ])
 
     hal = RealWifiHAL(exec_fn=lambda _: next(calls))

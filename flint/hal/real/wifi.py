@@ -94,13 +94,22 @@ class RealWifiHAL:
 
         connected_ssid: str | None = None
         ip: str | None = None
-        _, conn_out = self._exec(["nmcli", "-t", "-f", "NAME,IP4.ADDRESS", "connection", "show", "--active"])
+        _, conn_out = self._exec(["nmcli", "-t", "-f", "NAME", "connection", "show", "--active"])
         for line in conn_out.splitlines():
-            parts = line.split(":")
-            if len(parts) >= 2 and parts[0] and not parts[0].startswith("lo"):
-                connected_ssid = parts[0]
-            if len(parts) >= 2 and parts[1]:
-                ip = parts[1].split("/")[0]
+            name = line.strip()
+            if name and not name.startswith("lo") and name != "lo":
+                connected_ssid = name
+                break
+        if connected_ssid:
+            try:
+                iface = self._detect_interface()
+                _, ip_out = self._exec(["ip", "-4", "-o", "addr", "show", iface])
+                for token in ip_out.split():
+                    if "." in token and "/" in token:
+                        ip = token.split("/")[0]
+                        break
+            except Exception:
+                pass
 
         channel: int | None = None
         rssi: int | None = None
