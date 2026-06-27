@@ -57,8 +57,11 @@ def test_wayland_sdl_display_sets_sdl_videodriver_before_pygame_init():
     pg.init.side_effect = _record_env
 
     # Remove cached module so the patched sys.modules takes effect.
+    # Remove SDL_VIDEODRIVER so setdefault() in __init__ actually writes it.
     sys.modules.pop("flint.display.wayland_sdl_display", None)
-    with patch.dict("sys.modules", {"pygame": pg}):
+    with patch.dict("sys.modules", {"pygame": pg}), \
+         patch.dict("os.environ", {}, clear=False) as env:
+        env.pop("SDL_VIDEODRIVER", None)
         from flint.display.wayland_sdl_display import WaylandSDLDisplay
         WaylandSDLDisplay()
 
