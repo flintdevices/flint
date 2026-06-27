@@ -24,6 +24,28 @@ sudo apt install python3.11 python3-pip python3-venv libsdl2-dev
 sudo apt install python3-pip python3-venv python3-evdev aircrack-ng python3-scapy
 ```
 
+### RPi 3B+ with Waveshare 2.13" V4 e-ink display
+
+Additional packages:
+
+```bash
+pip3 install --break-system-packages spidev RPi.GPIO
+```
+
+Enable SPI (required — not active on a fresh OS image):
+
+```bash
+sudo raspi-config nonint do_spi 0
+# Reboot for the change to take effect
+sudo reboot
+```
+
+Verify after reboot:
+
+```bash
+ls /dev/spidev0.0   # must exist
+```
+
 ### Keyboard input permissions
 
 The default OS image does not add the user to the `input` group, which prevents `evdev` from reading the keyboard at runtime. Add the user and re-login:

@@ -14,7 +14,7 @@ _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
-.PHONY: setup run run-real run-eink run-dev-eink run-cgroup test test-pixie lint clean deploy run-dev build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
+.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy run-dev build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
@@ -64,9 +64,6 @@ screenshots:
 
 run-real:
 	FLINT_TARGET=cardputer $(PYTHON) -m flint
-
-run-eink:
-	FLINT_TARGET=rpi3b-eink $(PYTHON) -m flint
 
 run-dev-eink:
 	$(MAKE) run-dev DEV_TARGET=rpi3b-eink DEV_HEADLESS=0 DEV_WEB=1
