@@ -6,6 +6,45 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.41] - 2026-06-27
+
+### Display
+
+- **New:** E-ink display support for Waveshare 2.13" V4 module on Raspberry Pi 3B+ with automatic frame rate optimization to match e-ink refresh capabilities
+- **New:** Hardware-agnostic display configuration through device capability profiles supporting multiple resolutions, pixel formats (RGB565, MONO1BIT, GREY4BIT), and custom refresh intervals
+
+### HAL
+
+- **New:** Monitor mode and CSI (Channel State Information) capture via nexmon DKMS on supported boards with USB dongle fallback (MT7612U / AR9271)
+- **Improved:** Wi-Fi status reporting now includes channel and RSSI information; better compatibility with older nmcli versions on Raspberry Pi OS
+- **Fixed:** nexmon DKMS installation detection and monitor mode toggle on Raspberry Pi 3B+ with kernel 6.18+; monitor-mode radio state detection via iw link parsing
+
+### Input
+
+- **New:** Physical keyboard input support via USB and web server for devices without built-in keyboards (M5Stack Cardputer alternative input)
+
+### Tools
+
+- **New:** Monitor mode availability checks for 14 tools that require monitor-mode Wi-Fi capture (wiki sniffer, beacon monitor, deauth, etc.)
+- **New:** Incompatibility screen utility for tools that depend on monitor mode when it's not available on the current hardware
+
+### Wi-Fi Manager
+
+- **New:** Integrated nexmon installation directly from the Monitor Setup view when monitor mode is not yet installed
+- **Improved:** Monitor Setup view refactored with real-time nexmon installation status, live firmware swap feedback, and clearer device/kernel support table
+- **Improved:** AP table navigation with scroll clamping and real-time monitor mode state detection across view transitions
+- **Fixed:** AP table rendering consistency and wired connection filtering in managed mode status
+
+### Packaging
+
+- **New:** nexmon installation and firmware swap helpers bundled in the .deb package with sudoers NOPASSWD configuration for safe in-app installation
+
+### Development
+
+- **Fixed:** Development environment setup (`make run-dev`) now has feature parity with .deb installation for Wi-Fi tools and setcap capabilities
+
+---
+
 ## [0.0.39] - 2026-06-23
 
 ### Gotchi
