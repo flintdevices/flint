@@ -139,9 +139,12 @@ class Shell:
     def _build(self, ctx: "FlintContext", registry: "Registry") -> AppShell:
         from tools.system.home import HomeTool
         prefs = PrefsStore.load()
-        theme = prefs.resolve_theme()
         from flint.hal.capabilities import PixelFormat
-        theme.eink = (ctx.capabilities.pixel_format == PixelFormat.MONO1BIT)
+        is_eink = (ctx.capabilities.pixel_format == PixelFormat.MONO1BIT)
+        if is_eink and prefs.theme not in ("light",):
+            prefs.theme = "light"
+        theme = prefs.resolve_theme()
+        theme.eink = is_eink
         stack = NavStack()
         ctx.nav = stack
         if prefs.menu_mode == "list":

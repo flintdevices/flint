@@ -52,6 +52,10 @@ class BootstrapScreen:
         self.aborted = False
         self._canvas_h: int = 170  # updated on each render() call
 
+    @property
+    def splash_done(self) -> bool:
+        return self._elapsed >= BOOTSTRAP_DURATION
+
     def tick(self, dt: float) -> None:
         if self._state is not _State.SPLASH:
             return

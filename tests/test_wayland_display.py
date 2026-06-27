@@ -6,30 +6,30 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 
 # ---------------------------------------------------------------------------
-# _build_display() routing
+# build_display() routing
 # ---------------------------------------------------------------------------
 
 def test_build_display_uses_wayland_sdl_when_wayland_display_set(monkeypatch):
-    """_build_display() returns WaylandSDLDisplay when WAYLAND_DISPLAY is in env."""
+    """build_display() returns WaylandSDLDisplay when WAYLAND_DISPLAY is in env."""
     monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
-    with patch("flint.main.FLINT_TARGET", "cardputer"), \
-         patch("flint.main.HEADLESS", False), \
+    with patch("flint.display.factory.FLINT_TARGET", "cardputer"), \
+         patch("flint.display.factory.HEADLESS", False), \
          patch("flint.display.wayland_sdl_display.WaylandSDLDisplay.__init__", return_value=None):
-        from flint.main import _build_display
+        from flint.display.factory import build_display
         from flint.display.wayland_sdl_display import WaylandSDLDisplay
-        result = _build_display()
+        result = build_display()
         assert isinstance(result, WaylandSDLDisplay)
 
 
 def test_build_display_uses_framebuffer_without_wayland_display(monkeypatch):
-    """_build_display() falls back to FramebufferDisplay when WAYLAND_DISPLAY is absent."""
+    """build_display() falls back to FramebufferDisplay when WAYLAND_DISPLAY is absent."""
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-    with patch("flint.main.FLINT_TARGET", "cardputer"), \
-         patch("flint.main.HEADLESS", False), \
+    with patch("flint.display.factory.FLINT_TARGET", "cardputer"), \
+         patch("flint.display.factory.HEADLESS", False), \
          patch("flint.display.framebuffer.FramebufferDisplay.__init__", return_value=None):
-        from flint.main import _build_display
+        from flint.display.factory import build_display
         from flint.display.framebuffer import FramebufferDisplay
-        result = _build_display()
+        result = build_display()
         assert isinstance(result, FramebufferDisplay)
 
 

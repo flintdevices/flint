@@ -15,16 +15,15 @@ def test_run_bootstrap_accepts_caps_kwarg():
 
 
 def test_build_display_accepts_caps_kwarg():
-    """`_build_display` must accept a `caps` keyword argument."""
+    """`build_display` must accept a `caps` keyword argument."""
     import inspect
-    from flint.main import _build_display
-    sig = inspect.signature(_build_display)
-    assert "caps" in sig.parameters, "_build_display must accept a 'caps' parameter"
+    from flint.display.factory import build_display
+    sig = inspect.signature(build_display)
+    assert "caps" in sig.parameters, "build_display must accept a 'caps' parameter"
 
 
 def test_framebuffer_uses_caps_dimensions_when_ioctl_unavailable():
     """FramebufferDisplay must use caps dims when kernel ioctl is unavailable."""
-    import fcntl
     from flint.hal.capabilities import DeviceCapabilities, PixelFormat
 
     caps = DeviceCapabilities(
@@ -148,7 +147,6 @@ def test_bootstrap_on_key_down_uses_canvas_height():
 
 def test_bootstrap_allocates_render_buffer_from_caps():
     """_run_bootstrap must create the PIL image using caps.display_width/height."""
-    from flint.hal.factory import get_hal
     from flint.hal.capabilities import DeviceCapabilities, PixelFormat
 
     custom_caps = DeviceCapabilities(
@@ -170,7 +168,7 @@ def test_bootstrap_allocates_render_buffer_from_caps():
 
     class ImmediateDoneScreen:
         aborted = False
-        _elapsed = 999
+        splash_done = True  # skip auto-advance logic in _run_bootstrap
 
         def __init__(self):
             self.done = False

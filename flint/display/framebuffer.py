@@ -125,7 +125,7 @@ class FramebufferDisplay(Display):
 
     def show(self, img: Image.Image) -> None:
         if img.width != self._width or img.height != self._height:
-            img = img.resize((self._width, self._height), Image.NEAREST)
+            img = img.resize((self._width, self._height), Image.Resampling.NEAREST)
         data = _rgb888_to_rgb565(img)
         self._mmap.seek(0)
         self._mmap.write(data)

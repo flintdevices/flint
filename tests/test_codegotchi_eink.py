@@ -2,8 +2,7 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from PIL import Image
 
 

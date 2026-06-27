@@ -37,13 +37,11 @@ FLIPPER_ACCENT = (255, 200, 50)
 FLIPPER_MUTED  = (120,  75, 10)
 FLIPPER_STATUS = (10,   7,  4)
 
-# E-ink chrome constants. The 1-bit panel backend inverts the final image
-# (dark UI → light paper), so a value drawn here ends up the OPPOSITE polarity
-# on the panel. Named by the RESULT on the panel, not the value drawn:
-#   EINK_INK   → appears BLACK on the panel (used for bars, borders, dark text)
-#   EINK_PAPER → appears WHITE on the panel (used for text sitting on EINK_INK)
-EINK_INK   = (255, 255, 255)
-EINK_PAPER = (0,   0,   0)
+# E-ink chrome constants. Named by their visual result on the panel:
+#   EINK_INK   → black on panel (bars, borders, text on a dark element)
+#   EINK_PAPER → white on panel (text sitting on an EINK_INK background)
+EINK_INK   = (0,   0,   0)
+EINK_PAPER = (255, 255, 255)
 
 SUCCESS = (0,   255, 157)
 WARNING = (255, 184,   0)

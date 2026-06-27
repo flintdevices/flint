@@ -12,7 +12,7 @@ Full refresh ~2 s, partial refresh ~0.3 s.
 """
 from __future__ import annotations
 import time
-from PIL import Image, ImageOps
+from PIL import Image
 from flint.display.base import Display
 
 # SSD1680 commands
@@ -56,6 +56,7 @@ def rgb_to_1bit(img: Image.Image) -> bytes:
     row_bytes = (h + 7) // 8   # 16 bytes for the 122-pixel X axis
     buf = bytearray([0xFF] * (w * row_bytes))   # default white
     pixels = mono.load()
+    assert pixels is not None
     for c in range(w):          # image column → SSD1680 Y position
         for r in range(h):      # image row → SSD1680 X bit position
             if not pixels[c, r]:    # black pixel → clear bit
@@ -92,6 +93,7 @@ class EinkDisplay(Display):
         self._spi.mode = 0b00
 
         self._hw_init()
+        self._full_refresh(bytes([0xFF] * (self._w * ((self._h + 7) // 8))))
 
     def show(self, img: Image.Image) -> None:
         now = time.monotonic()
@@ -100,10 +102,7 @@ class EinkDisplay(Display):
             return   # drop frame — too soon
 
         if img.width != self._w or img.height != self._h:
-            img = img.resize((self._w, self._h), Image.NEAREST)
-        # UIs are authored light-on-dark for TFT; e-ink reads best dark-on-light,
-        # so the final (resting) panel state has a white background.
-        img = ImageOps.invert(img.convert("RGB"))
+            img = img.resize((self._w, self._h), Image.Resampling.NEAREST)
         buf = rgb_to_1bit(img)
         if buf == self._last_buf:
             return   # content unchanged — skip refresh, avoids periodic flash
@@ -112,6 +111,8 @@ class EinkDisplay(Display):
         self._last_refresh_at = time.monotonic()
 
     def close(self) -> None:
+        white_buf = bytes([0xFF] * (self._w * ((self._h + 7) // 8)))
+        self._full_refresh(white_buf)
         self._deep_sleep()
         self._spi.close()
         self._gpio.cleanup()

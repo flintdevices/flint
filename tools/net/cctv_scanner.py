@@ -13,7 +13,7 @@ import ssl
 import threading
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from flint.config import DISPLAY_HEIGHT, DISPLAY_WIDTH
 from flint.display.image_utils import jpeg_to_rgb
@@ -113,7 +113,7 @@ BACK    Exit / go back
         self._streaming = False
         self._stream_stop = False
         self._stream_status = "Connecting..."
-        self._frame: object | None = None
+        self._frame: Any = None  # PIL Image when set; Any avoids PIL import (draw-guard)
         self._lock = threading.Lock()
         self._ctx: "FlintContext | None" = None
 
@@ -917,7 +917,7 @@ BACK    Exit / go back
         c: ScaledDraw,
         img,
         _t: Theme,
-        frame: object | None,
+        frame: Any,
         status: str,
     ) -> None:
         if frame is not None:

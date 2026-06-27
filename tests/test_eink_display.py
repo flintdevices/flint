@@ -76,13 +76,14 @@ def test_eink_display_throttles_excess_frames(mock_spi):
     with patch("flint.display.eink_display.EinkDisplay._hw_init"), \
          patch("flint.display.eink_display.EinkDisplay._full_refresh") as mock_refresh:
         display = EinkDisplay(caps)
+        init_calls = mock_refresh.call_count  # 1 for the startup clear
         display._last_refresh_at = time.monotonic()  # pretend just refreshed
 
         img = Image.new("RGB", (250, 122), (255, 255, 255))
         display.show(img)
         display.show(img)
 
-        assert mock_refresh.call_count == 0, "Frames must be dropped within throttle window"
+        assert mock_refresh.call_count == init_calls, "Frames must be dropped within throttle window"
 
 
 def test_eink_display_allows_frame_after_interval(mock_spi):
@@ -93,12 +94,13 @@ def test_eink_display_allows_frame_after_interval(mock_spi):
     with patch("flint.display.eink_display.EinkDisplay._hw_init"), \
          patch("flint.display.eink_display.EinkDisplay._full_refresh") as mock_refresh:
         display = EinkDisplay(caps)
+        init_calls = mock_refresh.call_count  # 1 for the startup clear
         display._last_refresh_at = time.monotonic() - 3.0  # 3s ago > 2000ms interval
 
         img = Image.new("RGB", (250, 122), (255, 255, 255))
         display.show(img)
 
-        assert mock_refresh.call_count == 1
+        assert mock_refresh.call_count == init_calls + 1
 
 
 def test_eink_display_skips_unchanged_frames(mock_spi):
@@ -109,19 +111,20 @@ def test_eink_display_skips_unchanged_frames(mock_spi):
     with patch("flint.display.eink_display.EinkDisplay._hw_init"), \
          patch("flint.display.eink_display.EinkDisplay._full_refresh") as mock_refresh:
         display = EinkDisplay(caps)
+        init_calls = mock_refresh.call_count  # 1 for the startup clear
         img = Image.new("RGB", (250, 122), (255, 255, 255))
 
         display._last_refresh_at = time.monotonic() - 3.0
-        display.show(img)                                   # first frame → refresh
+        display.show(img)                                    # first frame → refresh
         display._last_refresh_at = time.monotonic() - 3.0   # interval elapsed again
-        display.show(img)                                   # identical → must skip
+        display.show(img)                                    # identical → must skip
 
-        assert mock_refresh.call_count == 1, "Unchanged frame must not refresh"
+        assert mock_refresh.call_count == init_calls + 1, "Unchanged frame must not refresh"
 
         changed = Image.new("RGB", (250, 122), (0, 0, 0))
         display._last_refresh_at = time.monotonic() - 3.0
         display.show(changed)                               # different → refresh
-        assert mock_refresh.call_count == 2, "Changed frame must refresh"
+        assert mock_refresh.call_count == init_calls + 2, "Changed frame must refresh"
 
 
 def test_eink_refresh_interval_ms_property(mock_spi):

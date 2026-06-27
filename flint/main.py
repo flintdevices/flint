@@ -2,7 +2,7 @@ import signal
 import threading
 import time
 
-from flint.config import FLINT_TARGET, TARGET_CARDPUTER, TARGET_EMULATOR, TARGET_FLIPPERONE, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT, EMULATOR_SCALE
+from flint.config import FLINT_TARGET, TARGET_CARDPUTER, TARGET_EMULATOR, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT, EMULATOR_SCALE, TARGET_FPS
 from flint.core.context import FlintContext
 from flint.core.dependency import collect_deps
 from flint.core.registry import Registry
@@ -14,28 +14,6 @@ from flint.web.screen_cast import ScreenCast
 def build_context(screen_cast=None, remote_input=None) -> FlintContext:
     hal = get_hal()
     return FlintContext(hal=hal, screen_cast=screen_cast, remote_input=remote_input)
-
-
-def _build_display(caps=None):
-    import os
-    if HEADLESS:
-        from flint.display.null_display import NullDisplay
-        return NullDisplay()
-    if caps is not None:
-        from flint.hal.capabilities import PixelFormat
-        if caps.pixel_format == PixelFormat.MONO1BIT:
-            from flint.display.eink_display import EinkDisplay
-            return EinkDisplay(caps)
-    if FLINT_TARGET == TARGET_FLIPPERONE:
-        raise NotImplementedError("Flipper One target is not yet implemented")
-    if FLINT_TARGET == TARGET_EMULATOR:
-        from flint.display.pygame_display import PygameDisplay
-        return PygameDisplay(caps)
-    if os.environ.get("WAYLAND_DISPLAY"):
-        from flint.display.wayland_sdl_display import WaylandSDLDisplay
-        return WaylandSDLDisplay(caps)
-    from flint.display.framebuffer import FramebufferDisplay
-    return FramebufferDisplay(caps)
 
 
 def _build_inputs(remote_input):
@@ -56,7 +34,7 @@ def _build_inputs(remote_input):
 def _run_bootstrap(display, inputs, registry, caps=None) -> bool:
     from PIL import Image
     from flint.display.config import ScaledDraw
-    from flint.ui.screens.bootstrap_screen import BootstrapScreen, BOOTSTRAP_DURATION
+    from flint.ui.screens.bootstrap_screen import BootstrapScreen
 
     missing_req, missing_opt = collect_deps(registry)
     screen = BootstrapScreen(missing_required=missing_req, missing_optional=missing_opt)
@@ -67,7 +45,6 @@ def _run_bootstrap(display, inputs, registry, caps=None) -> bool:
     render_w = logical_w * scale
     render_h = logical_h * scale
 
-    TARGET_FPS = 30
     frame_time = 1.0 / TARGET_FPS
     _warn_elapsed = 0.0
     _WARN_TIMEOUT = 5.0
@@ -80,7 +57,7 @@ def _run_bootstrap(display, inputs, registry, caps=None) -> bool:
                 screen.on_key(key)
         # Auto-advance past the splash (headless) or dep-warning screens so
         # services can start without waiting for a human to press OK.
-        if screen._elapsed >= BOOTSTRAP_DURATION:
+        if screen.splash_done:
             if HEADLESS:
                 screen.on_key("OK")
             else:
@@ -104,6 +81,7 @@ def _run_bootstrap(display, inputs, registry, caps=None) -> bool:
 
 
 def _run_loop(shell, display, inputs, screen_cast, caps=None) -> bool:
+    from flint.display.pygame_display import PygameDisplay
     shutdown = threading.Event()
 
     def _sigint(sig, frame):
@@ -113,7 +91,6 @@ def _run_loop(shell, display, inputs, screen_cast, caps=None) -> bool:
     signal.signal(signal.SIGINT, _sigint)
     signal.signal(signal.SIGTERM, _sigint)
 
-    TARGET_FPS = 30
     frame_time = 1.0 / TARGET_FPS
 
     while not shutdown.is_set() and shell._running:
@@ -124,13 +101,9 @@ def _run_loop(shell, display, inputs, screen_cast, caps=None) -> bool:
             if key:
                 shell.on_key(key)
 
-        if FLINT_TARGET == TARGET_EMULATOR and not HEADLESS:
-            try:
-                import pygame
-                for event in pygame.event.get(pygame.QUIT):
-                    shutdown.set()
-            except Exception:
-                pass
+        if isinstance(display, PygameDisplay) and not HEADLESS:
+            if not display.pump_events():
+                shutdown.set()
 
         img = shell.render()
         display.show(img)
@@ -157,8 +130,9 @@ def main():
     registry = Registry()
     registry.discover("tools")
 
+    from flint.display.factory import build_display
     caps    = ctx.hal.capabilities()
-    display = _build_display(caps)
+    display = build_display(caps)
     inputs  = _build_inputs(remote_input)
 
     try:

@@ -84,6 +84,17 @@ class VirtualKeyboardScreen:
         if key == "BACK":
             return "BACK"
 
+        # Physical keyboard (USB or web server): direct character input
+        if len(key) == 1 and key.isprintable():
+            self._text += key
+            return None
+        if key == "BACKSPACE":
+            self._text = self._text[:-1]
+            return None
+        if key in ("RETURN", "ENTER"):
+            self._on_submit(self._text)
+            return "BACK"
+
         if key == "DOWN":
             self._row = min(self._row + 1, len(_ROWS) - 1)
             self._col = min(self._col, len(_ROWS[self._row]) - 1)

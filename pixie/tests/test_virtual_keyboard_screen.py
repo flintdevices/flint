@@ -1,5 +1,5 @@
 from PIL import Image, ImageDraw
-from pixie.screens.virtual_keyboard_screen import VirtualKeyboardScreen
+from pixie.screens.virtual_keyboard_screen import VirtualKeyboardScreen, _ROWS
 from pixie.text_entry import open_text_entry
 from pixie.theme_provider import MockThemeProvider
 from pixie.widgets.text_input import TextInput
@@ -57,3 +57,60 @@ def test_open_text_entry_passes_context_to_screen():
     kind, screen = result
     assert kind == "PUSH"
     assert screen._context == "WiFi Manager"
+
+
+# Physical keyboard / USB / web server input
+def test_physical_char_appended_directly():
+    screen = VirtualKeyboardScreen(title="SSID")
+    for ch in "hello":
+        ret = screen.on_key(ch)
+        assert ret is None
+    assert screen.text == "hello"
+
+
+def test_backspace_removes_last_char():
+    screen = VirtualKeyboardScreen(title="SSID", initial="abc")
+    ret = screen.on_key("BACKSPACE")
+    assert ret is None
+    assert screen.text == "ab"
+
+
+def test_backspace_on_empty_text_does_not_raise():
+    screen = VirtualKeyboardScreen(title="SSID")
+    ret = screen.on_key("BACKSPACE")
+    assert ret is None
+    assert screen.text == ""
+
+
+def test_return_submits_and_pops():
+    submitted = []
+    screen = VirtualKeyboardScreen(title="SSID", initial="net", on_submit=submitted.append)
+    ret = screen.on_key("RETURN")
+    assert ret == "BACK"
+    assert submitted == ["net"]
+
+
+def test_enter_submits_and_pops():
+    submitted = []
+    screen = VirtualKeyboardScreen(title="SSID", initial="net", on_submit=submitted.append)
+    ret = screen.on_key("ENTER")
+    assert ret == "BACK"
+    assert submitted == ["net"]
+
+
+def test_physical_input_coexists_with_dpad_navigation():
+    """Typing physical chars and then navigating d-pad to OK both work."""
+    submitted = []
+    screen = VirtualKeyboardScreen(title="SSID", on_submit=submitted.append)
+    screen.on_key("w")
+    screen.on_key("i")
+    screen.on_key("f")
+    screen.on_key("i")
+    # navigate to the bottom-row OK key
+    for _ in range(len(_ROWS) - 1):
+        screen.on_key("DOWN")
+    # move to OK key (last on the row)
+    screen.on_key("RIGHT")
+    screen.on_key("RIGHT")
+    screen.on_key("OK")
+    assert submitted == ["wifi"]

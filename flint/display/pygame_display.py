@@ -29,6 +29,14 @@ class PygameDisplay(Display):
         self._screen.blit(surface, (0, 0))
         self._pygame.display.flip()
 
+    def pump_events(self) -> bool:
+        """Process pygame events; returns False when the window close button is pressed."""
+        if self._closed:
+            return False
+        for event in self._pygame.event.get(self._pygame.QUIT):
+            return False
+        return True
+
     def close(self) -> None:
         if not self._closed:
             self._closed = True
