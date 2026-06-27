@@ -93,6 +93,14 @@ jobs:
           rclone copy dist/flint_${{ env.VERSION }}_arm64.deb r2:${{ secrets.R2_BUCKET }}/
           rclone copy dist/flint_${{ env.VERSION }}_armhf.deb r2:${{ secrets.R2_BUCKET }}/
 
+      - name: Publish 'latest' aliases to R2
+        # Overwrites the floating latest debs so downstreams (e.g. the RPi 3B+
+        # image builder) can always fetch flint_latest_<arch>.deb.
+        run: |
+          rclone copyto dist/flint_${{ env.VERSION }}_all.deb   r2:${{ secrets.R2_BUCKET }}/flint_latest_all.deb
+          rclone copyto dist/flint_${{ env.VERSION }}_arm64.deb r2:${{ secrets.R2_BUCKET }}/flint_latest_arm64.deb
+          rclone copyto dist/flint_${{ env.VERSION }}_armhf.deb r2:${{ secrets.R2_BUCKET }}/flint_latest_armhf.deb
+
       - name: Dispatch version update to landing page
         run: |
           curl -sf -X POST \
