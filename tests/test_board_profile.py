@@ -185,7 +185,7 @@ def test_rpi3b_display_geometry():
     from flint.hal.capabilities import PixelFormat
     profile = select_board("rpi3b")
     assert profile.capabilities.display_width == 320
-    assert profile.capabilities.display_height == 240
+    assert profile.capabilities.display_height == 170
     assert profile.capabilities.pixel_format == PixelFormat.RGB565
     assert profile.capabilities.display_refresh_interval_ms == 0
 

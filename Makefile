@@ -9,6 +9,7 @@ MYPY := $(VENV)/bin/mypy
 DEV_TARGET   ?= rpi3b
 DEV_HEADLESS ?= 1
 DEV_WEB      ?= 1
+DEV_KEYBOARD_DEVICE ?= /dev/input/cardputerzero-kbd
 SSH_PASS     ?=
 _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
@@ -88,7 +89,7 @@ deploy:
 	ssh $(HOST) "cd /usr/share/flint && pip3 install -e . && systemctl restart flint || true"
 
 run-dev:
-	@test -n "$(HOST)" || { echo "[ERROR] Usage: make run-dev HOST=pi@<ip> [SSH_PASS=xxx] [DEV_TARGET=rpi3b] [DEV_HEADLESS=1] [DEV_WEB=1]"; exit 1; }
+	@test -n "$(HOST)" || { echo "[ERROR] Usage: make run-dev HOST=pi@<ip> [SSH_PASS=xxx] [DEV_TARGET=rpi3b] [DEV_HEADLESS=1] [DEV_WEB=1] [DEV_KEYBOARD_DEVICE=/dev/input/cardputerzero-kbd]"; exit 1; }
 	$(_RSYNC) -az --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
 	  . $(HOST):/tmp/flint-dev/
 	$(_SSH) $(HOST) "cd /tmp/flint-dev && pip3 install --break-system-packages -e . 2>&1; pip3 show websockets >/dev/null 2>&1 || pip3 install --break-system-packages websockets"
@@ -118,11 +119,14 @@ run-dev:
 	fi"
 	$(_SSH) $(HOST) "TARGET_USER=\$$(getent passwd 1000 | cut -d: -f1); TARGET_USER=\$${TARGET_USER:-pi}; \
 	  $(_SUDO) bash -c \"echo \\\"\$$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-install\\\" > /etc/sudoers.d/flint-nexmon && chmod 0440 /etc/sudoers.d/flint-nexmon\""
-	$(_SSH) -t $(HOST) "cd /tmp/flint-dev && \
+	$(_SSH) -t $(HOST) "systemctl --user stop APPLaunch.service 2>/dev/null || true; \
+	  trap 'systemctl --user start APPLaunch.service 2>/dev/null || true' EXIT; \
+	  cd /tmp/flint-dev && \
 	  PATH=/usr/sbin:/usr/local/sbin:/sbin:\$$PATH \
 	  FLINT_TARGET=$(DEV_TARGET) \
 	  FLINT_HEADLESS=$(DEV_HEADLESS) \
 	  FLINT_WEB=$(DEV_WEB) \
+	  FLINT_KEYBOARD_DEVICE=$(DEV_KEYBOARD_DEVICE) \
 	  python3 -m flint"
 
 clean:

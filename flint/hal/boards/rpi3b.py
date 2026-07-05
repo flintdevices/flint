@@ -10,7 +10,7 @@ RPI3B_PROFILE = BoardProfile(
     capabilities=DeviceCapabilities(
         has_keyboard=True,
         display_width=320,
-        display_height=240,
+        display_height=170,
         pixel_format=PixelFormat.RGB565,
         display_refresh_interval_ms=0,
     ),
