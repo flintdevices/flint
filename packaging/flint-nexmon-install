@@ -12,7 +12,10 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 echo "==> Checking prerequisites..."
-for bin in git dpkg dkms apt-get; do
+# Note: dkms, kernel headers and patch are installed by install.sh itself via
+# apt-get, so they are intentionally NOT required here — only the tools needed
+# to fetch and run install.sh must already be present.
+for bin in git dpkg apt-get; do
     if ! command -v "$bin" >/dev/null 2>&1; then
         echo "error: '$bin' not found — install it and retry" >&2
         exit 1

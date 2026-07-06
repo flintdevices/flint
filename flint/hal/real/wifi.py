@@ -252,10 +252,12 @@ class RealWifiHAL:
 
     def nexmon_installed(self) -> bool:
         import os as _os
-        # nexutil lives in /usr/local/bin (DKMS install) or /usr/local/sbin (legacy)
+        # nexutil lives in /usr/local/bin (flint's canonical DKMS install path),
+        # /usr/local/sbin (legacy), or /usr/bin (older nexmon-install builds).
         if (
             _os.path.isfile("/usr/local/bin/nexutil")
             or _os.path.isfile("/usr/local/sbin/nexutil")
+            or _os.path.isfile("/usr/bin/nexutil")
         ):
             return True
         # Legacy: binary firmware-swap installs left a .bak file
