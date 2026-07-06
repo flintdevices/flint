@@ -175,17 +175,20 @@ install -o root -g root -m 4755 \
   "$INSTALL_DIR/helpers/flint-nat-down" \
   /usr/lib/flint/helpers/
 
-# Install nexmon install script (not setuid — invoked via sudoers NOPASSWD)
+# Install nexmon install + restore scripts (not setuid — invoked via sudoers NOPASSWD)
 install -o root -g root -m 0755 \
   "$INSTALL_DIR/helpers/flint-nexmon-install" \
-  /usr/lib/flint/helpers/flint-nexmon-install
+  "$INSTALL_DIR/helpers/flint-nexmon-restore" \
+  /usr/lib/flint/helpers/
 
-# Allow flint user to run the nexmon installer as root without a password.
-# The script path is fixed; no user-controlled arguments are accepted.
+# Allow flint user to run the nexmon installer and restore-to-stock as root
+# without a password. Both script paths are fixed; no user-controlled arguments
+# are accepted.
 SUDOERS_FILE="/etc/sudoers.d/flint-nexmon"
 cat > "$SUDOERS_FILE" << EOF
-# Managed by flint — allow nexmon DKMS installer to run as root
+# Managed by flint — allow nexmon DKMS install/restore to run as root
 $TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-install
+$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-restore
 EOF
 chmod 0440 "$SUDOERS_FILE"
 

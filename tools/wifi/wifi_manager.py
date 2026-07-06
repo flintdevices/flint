@@ -4,7 +4,7 @@ import threading
 from typing import Any
 
 from flint.core.nav_mixin import NavigationMixin
-from tools.wifi.nexmon_install_screen import NexmonInstallScreen
+from tools.wifi.nexmon_install_screen import NexmonInstallScreen, NexmonRestoreScreen
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
@@ -65,6 +65,7 @@ TAB     Rescan
 
 # Controls — Monitor Setup
 OK      Toggle nexmon (if installed) / Install nexmon (if not installed)
+TAB     Restore stock firmware (if nexmon installed)
 ▲▼      Scroll guide
 BACK    Back to Status
 """
@@ -371,6 +372,7 @@ BACK    Back to Status
         hints = []
         if nexmon_installed:
             hints.append(("OK", "Toggle"))
+            hints.append(("TAB", "Restore"))
         else:
             hints.append(("OK", "Install"))
         hints += [("▲▼", "Scroll"), ("BACK", "Back")]
@@ -527,6 +529,9 @@ BACK    Back to Status
                 ).start()
             else:
                 return ("PUSH", NexmonInstallScreen(ctx))
+        elif key == "TAB" and nexmon_installed and not toggling:
+            # Revert the onboard chip from nexmon back to stock firmware.
+            return ("PUSH", NexmonRestoreScreen(ctx))
         return None
 
     def _do_nexmon_toggle(self, ctx, enable: bool) -> None:

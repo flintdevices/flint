@@ -345,3 +345,72 @@ def test_rapid_tab_in_networks_does_not_double_scan(tool, ctx, monkeypatch):
         f"wifi_scan called {len(scan_calls)} times from rapid TAB — expected at most 1"
     )
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Nexmon restore (revert to stock) — screen + monitor-view wiring
+# ---------------------------------------------------------------------------
+
+def test_nexmon_install_screen_spawns_install_helper():
+    from tools.wifi.nexmon_install_screen import NexmonInstallScreen
+    calls: dict = {}
+
+    class FakeHal:
+        def sys_spawn(self, argv, on_line, stop):
+            calls["argv"] = argv
+            on_line("installing")
+            return 0
+
+    class FakeCtx:
+        hal = FakeHal()
+
+    scr = NexmonInstallScreen(FakeCtx())
+    scr.on_key("OK")  # WARN -> RUNNING
+    time.sleep(0.1)
+    assert calls["argv"] == ["sudo", "/usr/lib/flint/helpers/flint-nexmon-install"]
+
+
+def test_nexmon_restore_screen_spawns_restore_helper():
+    from tools.wifi.nexmon_install_screen import NexmonRestoreScreen
+    calls: dict = {}
+
+    class FakeHal:
+        def sys_spawn(self, argv, on_line, stop):
+            calls["argv"] = argv
+            on_line("reverting")
+            return 0
+
+    class FakeCtx:
+        hal = FakeHal()
+
+    scr = NexmonRestoreScreen(FakeCtx())
+    scr.on_key("OK")  # WARN -> RUNNING
+    time.sleep(0.1)
+    assert calls["argv"] == ["sudo", "/usr/lib/flint/helpers/flint-nexmon-restore"]
+
+
+def test_tab_in_monitor_pushes_restore_when_nexmon_installed(tool, ctx):
+    from tools.wifi.nexmon_install_screen import NexmonRestoreScreen
+    tool.init(ctx)
+    time.sleep(0.05)
+    tool.on_key(ctx, "TAB")            # status -> monitor
+    assert tool.current_view == "monitor"
+    time.sleep(0.05)                   # let _fetch_monitor_state settle (mock: installed)
+    tool._nexmon_installed = True
+    tool._monitor_toggling = False
+    result = tool.on_key(ctx, "TAB")   # monitor: TAB -> restore
+    assert isinstance(result, tuple) and result[0] == "PUSH"
+    assert isinstance(result[1], NexmonRestoreScreen)
+    tool.deinit(ctx)
+
+
+def test_tab_in_monitor_noop_when_nexmon_not_installed(tool, ctx, monkeypatch):
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_installed", lambda: False)
+    tool.init(ctx)
+    time.sleep(0.05)
+    tool.on_key(ctx, "TAB")            # status -> monitor
+    time.sleep(0.05)
+    tool._nexmon_installed = False
+    result = tool.on_key(ctx, "TAB")   # not installed -> no restore
+    assert result is None
+    tool.deinit(ctx)
