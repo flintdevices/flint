@@ -6,6 +6,19 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.44] - 2026-07-05
+
+### Board & Devices
+- **Fixed:** Display height correctly configured for Raspberry Pi 3B
+
+### Nexmon
+- **New:** Firmware activation and restore functionality for managing nexmon state
+
+### Wi-Fi
+- **Fixed:** Wi-Fi scanning and monitor mode now work reliably by requiring the iw package and improving nexmon installation detection
+
+---
+
 ## [0.0.41] - 2026-06-27
 
 ### Display
