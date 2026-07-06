@@ -139,8 +139,16 @@ class RealWifiHAL:
 
     def monitor_mode(self, interface: str) -> str:
         if self.nexmon_installed() and not self._is_usb_dongle_iface(interface):
-            # DKMS nexmon: firmware is always active; switch mode via iw + nexutil.
-            # No firmware swap or reboot required.
+            # nexutil's monitor-mode vendor IOVAR is only understood by the
+            # nexmon-patched firmware. Sending it while stock Cypress firmware
+            # is loaded hangs the SDIO bus (brcmf_sdio_bus_rxctl timeouts)
+            # until the hardware watchdog reboots the device — confirmed on
+            # real hardware. Refuse instead of hanging.
+            if not self.nexmon_firmware_active():
+                raise FlintHWUnavailableError(
+                    "Nexmon CSI firmware not active — activate it first "
+                    "(this reboots the device), then retry monitor mode."
+                )
             self._exec(["ip", "link", "set", interface, "down"])
             code, out = self._exec(
                 ["iw", "dev", interface, "set", "type", "monitor"]
@@ -262,6 +270,37 @@ class RealWifiHAL:
             return True
         # Legacy: binary firmware-swap installs left a .bak file
         return _os.path.isfile("/lib/firmware/brcm/brcmfmac43430-sdio.bin.bak")
+
+    _NEXMON_FW_ALT = "cyfmac43455-sdio.bin"
+    _NEXMON_FW_PATH = "/lib/firmware/nexmon/brcmfmac43455-sdio.bin"
+
+    def nexmon_firmware_active(self) -> bool:
+        """Return True if the nexmon CSI firmware alternative is selected.
+
+        install.sh leaves the chip on stock firmware after install (the
+        firmware swap requires a reboot to take effect, so it's opt-in).
+        """
+        code, out = self._exec(["update-alternatives", "--query", self._NEXMON_FW_ALT])
+        if code != 0:
+            return False
+        for line in out.splitlines():
+            if line.startswith("Value:"):
+                return line.split(":", 1)[1].strip() == self._NEXMON_FW_PATH
+        return False
+
+    def nexmon_activate_firmware(self) -> None:
+        """Select the nexmon CSI firmware alternative for the onboard chip.
+
+        The caller must reboot afterward — firmware is only read at driver
+        probe time, and a live reload has been observed to hang this
+        hardware's SDIO bus (mirrors nexmon-install's load-csi-stack.sh,
+        which also reboots rather than reloading the driver live).
+        """
+        if not self.nexmon_installed():
+            raise FlintHWUnavailableError("nexmon is not installed")
+        code, out = self._exec(["sudo", "/usr/lib/flint/helpers/flint-nexmon-activate"])
+        if code != 0:
+            raise FlintHWUnavailableError(f"nexmon firmware activation failed: {out.strip()}")
 
     def nexmon_active(self) -> bool:
         # Ask the kernel what mode the interface is in — more reliable than

@@ -4,7 +4,11 @@ import threading
 from typing import Any
 
 from flint.core.nav_mixin import NavigationMixin
-from tools.wifi.nexmon_install_screen import NexmonInstallScreen, NexmonRestoreScreen
+from tools.wifi.nexmon_install_screen import (
+    NexmonActivateScreen,
+    NexmonInstallScreen,
+    NexmonRestoreScreen,
+)
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
@@ -64,7 +68,7 @@ OK      Connect / Disconnect
 TAB     Rescan
 
 # Controls — Monitor Setup
-OK      Toggle nexmon (if installed) / Install nexmon (if not installed)
+OK      Toggle nexmon / Activate firmware (first use) / Install (if missing)
 TAB     Restore stock firmware (if nexmon installed)
 ▲▼      Scroll guide
 BACK    Back to Status
@@ -92,6 +96,7 @@ BACK    Back to Status
         self._monitor_iface: str = ""
         self._nexmon_installed: bool = False
         self._nexmon_active: bool = False
+        self._nexmon_fw_active: bool = False
         self._monitor_toggling: bool = False
         self._monitor_scroll: int = 0
         self._monitor_error: str | None = None
@@ -122,6 +127,7 @@ BACK    Back to Status
             iface = ctx.hal.wifi_monitor_iface()
             nexmon_installed = ctx.hal.wifi_nexmon_installed()
             nexmon_active = ctx.hal.wifi_nexmon_active()
+            nexmon_fw_active = ctx.hal.wifi_nexmon_firmware_active() if nexmon_installed else False
             if iface:
                 monitor_iface = iface
                 # monitor_iface() already prefers USB dongles over nexmon.
@@ -135,6 +141,7 @@ BACK    Back to Status
             with self._monitor_lock:
                 self._nexmon_installed = nexmon_installed
                 self._nexmon_active = nexmon_active
+                self._nexmon_fw_active = nexmon_fw_active
                 self._monitor_iface = monitor_iface
                 self._monitor_source = monitor_source
         except Exception as e:
@@ -319,6 +326,7 @@ BACK    Back to Status
         with self._monitor_lock:
             nexmon_installed = self._nexmon_installed
             nexmon_active = self._nexmon_active
+            nexmon_fw_active = self._nexmon_fw_active
             monitor_toggling = self._monitor_toggling
             monitor_error = self._monitor_error
             monitor_scroll = self._monitor_scroll
@@ -343,6 +351,8 @@ BACK    Back to Status
 
         if monitor_error:
             c.text((x + 4, y), monitor_error[:48], fill=ERROR, font=font_xs)
+        elif nexmon_installed and not nexmon_fw_active:
+            c.text((x + 4, y), "fw inactive — OK to activate + reboot", fill=WARNING, font=font_xs)
         elif nexmon_installed:
             status_str = "installed · " + ("active" if nexmon_active else "inactive")
             c.text((x + 4, y), status_str, fill=t.muted, font=font_xs)
@@ -370,7 +380,10 @@ BACK    Back to Status
             img.paste(qr_img, (qr_x, qr_y_base))
 
         hints = []
-        if nexmon_installed:
+        if nexmon_installed and not nexmon_fw_active:
+            hints.append(("OK", "Activate"))
+            hints.append(("TAB", "Restore"))
+        elif nexmon_installed:
             hints.append(("OK", "Toggle"))
             hints.append(("TAB", "Restore"))
         else:
@@ -508,6 +521,7 @@ BACK    Back to Status
         with self._monitor_lock:
             nexmon_installed = self._nexmon_installed
             nexmon_active = self._nexmon_active
+            nexmon_fw_active = self._nexmon_fw_active
             toggling = self._monitor_toggling
         if key == "UP":
             with self._monitor_lock:
@@ -519,7 +533,14 @@ BACK    Back to Status
                     self._monitor_scroll + 1,
                 )
         elif key == "OK" and not toggling:
-            if nexmon_installed:
+            if not nexmon_installed:
+                return ("PUSH", NexmonInstallScreen(ctx))
+            elif not nexmon_fw_active:
+                # Enabling monitor mode against stock firmware hangs the SDIO
+                # bus on this hardware — firmware must be switched + the
+                # device rebooted first.
+                return ("PUSH", NexmonActivateScreen(ctx))
+            else:
                 with self._monitor_lock:
                     self._monitor_toggling = True
                     self._monitor_error = None
@@ -527,8 +548,6 @@ BACK    Back to Status
                 threading.Thread(
                     target=self._do_nexmon_toggle, args=(ctx, enable), daemon=True
                 ).start()
-            else:
-                return ("PUSH", NexmonInstallScreen(ctx))
         elif key == "TAB" and nexmon_installed and not toggling:
             # Revert the onboard chip from nexmon back to stock firmware.
             return ("PUSH", NexmonRestoreScreen(ctx))

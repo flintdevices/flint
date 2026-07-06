@@ -136,6 +136,36 @@ class NexmonInstallScreen(_NexmonActionScreen):
     ]
 
 
+class NexmonActivateScreen(_NexmonActionScreen):
+    """Select the nexmon CSI firmware alternative on the onboard chip.
+
+    Firmware is only read at driver probe time, so this alone does not enable
+    monitor mode — the device must be rebooted afterward. Enabling monitor
+    mode against stock firmware hangs the SDIO bus (confirmed on hardware),
+    so this step is mandatory before the first toggle.
+    """
+
+    module_name = "Nexmon Activate"
+    _argv = ["sudo", "/usr/lib/flint/helpers/flint-nexmon-activate"]
+    _warn_title = "ACTIVATE NEXMON FW"
+    _ok_hint = "Activate"
+    _warn_lines = [
+        "This selects nexmon CSI firmware",
+        "on the onboard WiFi chip. Monitor",
+        "mode will NOT work until you",
+        "manually reboot afterward.",
+        "",
+        "RISKS:",
+        "  wlan0 keeps using stock firmware",
+        "  until reboot — this step alone",
+        "  is safe and reversible.",
+        "",
+        "Recommended: keep eth0 connected.",
+        "",
+        "OK to start    BACK to cancel",
+    ]
+
+
 class NexmonRestoreScreen(_NexmonActionScreen):
     """Revert the onboard chip from nexmon back to stock Cypress firmware."""
 

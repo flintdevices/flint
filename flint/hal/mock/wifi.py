@@ -193,6 +193,12 @@ class MockWifiHAL:
     def nexmon_swap(self, enable: bool) -> None:
         pass
 
+    def nexmon_firmware_active(self) -> bool:
+        return True
+
+    def nexmon_activate_firmware(self) -> None:
+        pass
+
     def csi_available(self) -> bool:
         return True
 

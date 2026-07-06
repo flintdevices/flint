@@ -50,6 +50,8 @@ class CompositeHAL(FlintHAL):
     def wifi_nexmon_installed(self):                                         return self._wifi.nexmon_installed()
     def wifi_nexmon_active(self):                                            return self._wifi.nexmon_active()
     def wifi_nexmon_swap(self, enable):                                      return self._wifi.nexmon_swap(enable)
+    def wifi_nexmon_firmware_active(self):                                   return self._wifi.nexmon_firmware_active()
+    def wifi_nexmon_activate_firmware(self):                                 return self._wifi.nexmon_activate_firmware()
     def wifi_csi_available(self):                                            return self._wifi.csi_available()
     def wifi_csi_capture(self, interface, on_sample, stop_flag):             return self._wifi.csi_capture(interface, on_sample, stop_flag)
 

@@ -109,6 +109,7 @@ run-dev:
 	  /tmp/flint-nexmon-swap /usr/lib/flint/helpers/ && \
 	  $(_SUDO) install -o root -g root -m 0755 \
 	  /tmp/flint-dev/packaging/flint-nexmon-install /tmp/flint-dev/packaging/flint-nexmon-restore \
+	  /tmp/flint-dev/packaging/flint-nexmon-activate \
 	  /usr/lib/flint/helpers/"
 	$(_SSH) $(HOST) "if command -v setcap >/dev/null || [ -x /sbin/setcap ]; then \
 	  $(_SUDO) /sbin/setcap cap_net_raw=eip \$$(which python3) || echo '[WARN] setcap python3 failed'; \
@@ -119,7 +120,7 @@ run-dev:
 	  echo '[WARN] setcap not available — raw socket tools will need sudo'; \
 	fi"
 	$(_SSH) $(HOST) "TARGET_USER=\$$(getent passwd 1000 | cut -d: -f1); TARGET_USER=\$${TARGET_USER:-pi}; \
-	  $(_SUDO) bash -c \"printf '%s\\n%s\\n' \\\"\$$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-install\\\" \\\"\$$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-restore\\\" > /etc/sudoers.d/flint-nexmon && chmod 0440 /etc/sudoers.d/flint-nexmon\""
+	  $(_SUDO) bash -c \"printf '%s\\n%s\\n%s\\n' \\\"\$$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-install\\\" \\\"\$$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-restore\\\" \\\"\$$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-activate\\\" > /etc/sudoers.d/flint-nexmon && chmod 0440 /etc/sudoers.d/flint-nexmon\""
 	$(_SSH) -t $(HOST) "systemctl --user stop APPLaunch.service 2>/dev/null || true; \
 	  trap 'systemctl --user start APPLaunch.service 2>/dev/null || true' EXIT; \
 	  cd /tmp/flint-dev && \
@@ -214,7 +215,7 @@ deb: build-helpers
 	   $(HELPERS_OUT)/flint-nat-down \
 	   $(HELPERS_OUT)/flint-nexmon-swap \
 	   dist/deb/flint_$(DEB_VERSION)_all/opt/flint/helpers/
-	cp packaging/flint-nexmon-install packaging/flint-nexmon-restore \
+	cp packaging/flint-nexmon-install packaging/flint-nexmon-restore packaging/flint-nexmon-activate \
 	   dist/deb/flint_$(DEB_VERSION)_all/opt/flint/helpers/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/
@@ -253,7 +254,7 @@ deb-arm64: build-helpers-arm64
 	   $(HELPERS_ARM64_OUT)/flint-nat-down \
 	   $(HELPERS_ARM64_OUT)/flint-nexmon-swap \
 	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers/
-	cp packaging/flint-nexmon-install packaging/flint-nexmon-restore \
+	cp packaging/flint-nexmon-install packaging/flint-nexmon-restore packaging/flint-nexmon-activate \
 	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/
@@ -292,7 +293,7 @@ deb-armhf: build-helpers-armhf
 	   $(HELPERS_ARMHF_OUT)/flint-nat-down \
 	   $(HELPERS_ARMHF_OUT)/flint-nexmon-swap \
 	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers/
-	cp packaging/flint-nexmon-install packaging/flint-nexmon-restore \
+	cp packaging/flint-nexmon-install packaging/flint-nexmon-restore packaging/flint-nexmon-activate \
 	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/

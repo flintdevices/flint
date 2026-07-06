@@ -197,8 +197,33 @@ class FlintHAL(ABC):
 
         enable=True  → nexmon monitor mode (wlan0 enters monitor, managed mode lost)
         enable=False → nexmon managed mode restored
-        Raises FlintHWUnavailableError if nexmon is not installed.
+        Raises FlintHWUnavailableError if nexmon is not installed, or if
+        enable=True and the nexmon firmware alternative isn't active yet
+        (call wifi_nexmon_activate_firmware() first — see its docstring for why
+        enabling monitor mode against stock firmware is unsafe).
         Blocking, ~1-2 seconds.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_nexmon_firmware_active(self) -> bool:
+        """Return True if the onboard chip's nexmon CSI firmware alternative is active.
+
+        Distinct from wifi_nexmon_active(): this checks which firmware *image*
+        is selected (update-alternatives), not whether the interface is
+        currently in monitor mode.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_nexmon_activate_firmware(self) -> None:
+        """Select the nexmon CSI firmware alternative for the onboard chip.
+
+        Firmware is only read by the chip at driver probe time, and a live
+        module reload has been observed to hang the SDIO bus on this
+        hardware, so the caller must reboot the device before monitor mode
+        will work — this call only stages the firmware, it does not reboot.
+        Raises FlintHWUnavailableError if nexmon is not installed.
         """
         ...
 

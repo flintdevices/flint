@@ -1,0 +1,27 @@
+#!/bin/bash
+# Selects the nexmon CSI firmware alternative for the onboard WiFi chip.
+# Runs as root (invoked via sudo NOPASSWD from flint). No user-supplied args.
+#
+# Does NOT reboot. Firmware is only read by the chip at driver probe time,
+# and a live driver/module reload has been observed to hang this hardware's
+# SDIO bus, so the caller must reboot before monitor mode will work — same
+# reasoning as nexmon-install's load-csi-stack.sh.
+set -eo pipefail
+
+FW_ALT="cyfmac43455-sdio.bin"
+NEXMON_FW="/lib/firmware/nexmon/brcmfmac43455-sdio.bin"
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "error: must run as root" >&2
+    exit 1
+fi
+
+if [ ! -e "$NEXMON_FW" ]; then
+    echo "error: nexmon firmware not found at $NEXMON_FW — is nexmon installed?" >&2
+    exit 1
+fi
+
+echo "==> Activating nexmon CSI firmware..."
+update-alternatives --quiet --set "$FW_ALT" "$NEXMON_FW"
+echo "    firmware now -> $(readlink -f "/lib/firmware/cypress/$FW_ALT")"
+echo "==> Done. Reboot to load nexmon firmware, then toggle monitor mode."
