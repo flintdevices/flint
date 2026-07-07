@@ -149,16 +149,20 @@ class RealWifiHAL:
                     "Nexmon CSI firmware not active — activate it first "
                     "(this reboots the device), then retry monitor mode."
                 )
-            self._exec(["ip", "link", "set", interface, "down"])
+            # `ip link set ... down/up` requires CAP_NET_ADMIN, which the
+            # unprivileged flint user does not have (netdev group membership
+            # alone doesn't grant it for raw rtnetlink calls). Route through
+            # the setuid helper — same one the airmon-ng-unavailable fallback
+            # below already uses — instead of calling ip/iw directly, or the
+            # down step silently fails and the type change never gets a
+            # clean down->set-type->up cycle.
             code, out = self._exec(
-                ["iw", "dev", interface, "set", "type", "monitor"]
+                ["/usr/lib/flint/helpers/flint-iface-monitor", interface]
             )
             if code != 0:
-                self._exec(["ip", "link", "set", interface, "up"])
                 raise FlintHWUnavailableError(
-                    f"iw set type monitor failed: {out.strip()}"
+                    f"flint-iface-monitor failed: {out.strip()}"
                 )
-            self._exec(["ip", "link", "set", interface, "up"])
             self._exec(["nexutil", "-I", interface, "-m1"])
             return interface
 
@@ -182,9 +186,9 @@ class RealWifiHAL:
 
     def disable_monitor_mode(self, interface: str) -> None:
         if self.nexmon_installed() and not self._is_usb_dongle_iface(interface):
-            self._exec(["ip", "link", "set", interface, "down"])
-            self._exec(["iw", "dev", interface, "set", "type", "managed"])
-            self._exec(["ip", "link", "set", interface, "up"])
+            # Same CAP_NET_ADMIN gap as monitor_mode() above — use the
+            # setuid helper instead of raw ip/iw.
+            self._exec(["/usr/lib/flint/helpers/flint-iface-managed", interface])
             self._exec(["nexutil", "-I", interface, "-m0"])
             return
 

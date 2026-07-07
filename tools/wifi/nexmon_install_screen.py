@@ -32,6 +32,11 @@ class _NexmonActionScreen:
     _warn_title = ""
     _warn_lines: list[str] = []
     _ok_hint = "Run"
+    # Shown as the last output line on success — prefixed "warn" so
+    # OutputScreen renders it in WARNING color instead of blending into the
+    # rest of the script's stdout, since it's easy to miss the pre-run
+    # warning screen and forget the reboot step once output starts scrolling.
+    _done_message = ""
 
     def __init__(self, ctx: "FlintContext") -> None:
         self._ctx = ctx
@@ -103,6 +108,8 @@ class _NexmonActionScreen:
 
             try:
                 rc = self._ctx.hal.sys_spawn(self._argv, on_line, lambda: self._killed)
+                if rc == 0 and self._done_message:
+                    self._output.push_line(f"warn: {self._done_message}")
                 self._output.finish(rc)
             except Exception as exc:
                 self._output.push_line(f"error: {exc}")
@@ -149,6 +156,10 @@ class NexmonActivateScreen(_NexmonActionScreen):
     _argv = ["sudo", "/usr/lib/flint/helpers/flint-nexmon-activate"]
     _warn_title = "ACTIVATE NEXMON FW"
     _ok_hint = "Activate"
+    _done_message = (
+        "REBOOT REQUIRED: WiFi stays disabled until you reboot. "
+        "After rebooting, use Restore to get normal WiFi back."
+    )
     _warn_lines = [
         "This selects nexmon CSI firmware",
         "on the onboard WiFi chip. Monitor",
@@ -173,6 +184,7 @@ class NexmonRestoreScreen(_NexmonActionScreen):
     _argv = ["sudo", "/usr/lib/flint/helpers/flint-nexmon-restore"]
     _warn_title = "RESTORE STOCK"
     _ok_hint = "Restore"
+    _done_message = "REBOOT REQUIRED: reboot now to load stock firmware and get WiFi back."
     _warn_lines = [
         "This reverts the built-in WiFi chip",
         "to stock Cypress firmware and",

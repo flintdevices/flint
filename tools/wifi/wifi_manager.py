@@ -353,9 +353,15 @@ BACK    Back to Status
             c.text((x + 4, y), monitor_error[:48], fill=ERROR, font=font_xs)
         elif nexmon_installed and not nexmon_fw_active:
             c.text((x + 4, y), "fw inactive — OK to activate + reboot", fill=WARNING, font=font_xs)
+        elif nexmon_installed and not nexmon_active:
+            # fw_active means the nexmon alternative is selected on disk —
+            # this stays True whether or not the reboot to actually load it
+            # has happened yet. Either way, wlan0 can't do normal WiFi while
+            # it's selected, so surface that persistently instead of the
+            # ambiguous "installed · inactive" (easy to read as "safe idle").
+            c.text((x + 4, y), "fw active — WiFi disabled (TAB=Restore)", fill=WARNING, font=font_xs)
         elif nexmon_installed:
-            status_str = "installed · " + ("active" if nexmon_active else "inactive")
-            c.text((x + 4, y), status_str, fill=t.muted, font=font_xs)
+            c.text((x + 4, y), "installed · monitor active", fill=t.muted, font=font_xs)
         else:
             c.text((x + 4, y), "not installed — OK to install", fill=t.muted, font=font_xs)
         y += 12
