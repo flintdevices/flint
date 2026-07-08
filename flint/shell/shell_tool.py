@@ -75,6 +75,21 @@ class ShellTool:
         binary = data["binary"]
         args_order = data.get("args_order", [])
 
+        params = self.cli_param_defs(ctx)
+
+        has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
+        self._param_screen = ParamScreen(self.name, params, args_order=args_order, binary=binary, has_keyboard=has_keyboard)
+        self._output_screens = []
+        self._screen_idx = 0
+        self._active = "PARAMS"
+
+    def cli_param_defs(self, ctx: "FlintContext") -> list[ParamDef]:
+        """Return this tool's ParamDefs computed from YAML, with iface choices resolved.
+
+        Side-effect free — safe to call on this (registry-singleton) tool instance
+        from the CLI dispatcher without disturbing its on-device UI state.
+        """
+        data = self._load_yaml()
         params = [
             ParamDef(
                 key=k,
@@ -98,11 +113,7 @@ class ShellTool:
                 if ifaces and p.default == "":
                     p.default = ifaces[0]
 
-        has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
-        self._param_screen = ParamScreen(self.name, params, args_order=args_order, binary=binary, has_keyboard=has_keyboard)
-        self._output_screens = []
-        self._screen_idx = 0
-        self._active = "PARAMS"
+        return params
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._killed = True

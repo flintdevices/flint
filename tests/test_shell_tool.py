@@ -299,3 +299,20 @@ def test_build_output_screens_receives_output_lines(ctx):
     assert isinstance(screen, _FakeScreen)
     assert len(screen.lines) > 0
     tool.deinit(ctx2)
+
+
+# ---------------------------------------------------------------------------
+# cli_param_defs (flint-cli schema reuse)
+# ---------------------------------------------------------------------------
+
+def test_cli_param_defs_matches_init_params(tool, ctx):
+    tool.init(ctx)
+    defs = tool.cli_param_defs(ctx)
+    assert [p.key for p in defs] == [p.key for p in tool._param_screen._params]
+    tool.deinit(ctx)
+
+
+def test_cli_param_defs_does_not_require_init(ctx):
+    fresh = EchoTool()
+    defs = fresh.cli_param_defs(ctx)
+    assert any(p.key == "message" for p in defs)
