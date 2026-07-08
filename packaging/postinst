@@ -194,6 +194,22 @@ $TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-activate
 EOF
 chmod 0440 "$SUDOERS_FILE"
 
+# Allow flint user to stop/restart the network stack around Evil Portal's AP
+# mode as root without a password. systemctl requires interactive polkit auth
+# for unprivileged callers otherwise, so this silently no-ops without it —
+# leaving NetworkManager racing hostapd for control of the AP interface.
+NETWORK_SUDOERS_FILE="/etc/sudoers.d/flint-network"
+cat > "$NETWORK_SUDOERS_FILE" << EOF
+# Managed by flint — allow stopping/restarting the network stack for Evil Portal AP mode
+$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl stop NetworkManager
+$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart NetworkManager
+$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl stop networking
+$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart networking
+$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl stop dhcpcd
+$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart dhcpcd
+EOF
+chmod 0440 "$NETWORK_SUDOERS_FILE"
+
 # Apply capability bits to binaries used by flint tools
 if command -v setcap >/dev/null 2>&1; then
   PY="$INSTALL_DIR/.venv/bin/python3"

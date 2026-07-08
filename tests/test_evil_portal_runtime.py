@@ -130,7 +130,7 @@ def test_stop_restores_network_via_systemctl(rt, ctx):
     exec_calls: list = []
     ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
     rt.stop(ctx)
-    restarts = [c for c in exec_calls if c and c[0] == "systemctl" and "restart" in c]
+    restarts = [c for c in exec_calls if "systemctl" in c and "restart" in c]
     known = {"NetworkManager", "networking", "dhcpcd"}
     assert {c[-1] for c in restarts} & known, f"must restart network service; got: {exec_calls}"
 
@@ -210,6 +210,40 @@ def test_setup_network_bind_interfaces_in_dnsmasq_conf(rt, ctx):
     except Exception:
         pass
     assert "bind-interfaces" in written.get("/tmp/flint_portal/dnsmasq.conf", "")
+
+
+def test_setup_network_stops_network_manager_before_ap_up(rt, ctx):
+    """Regression: NetworkManager must be stopped (via sudo, authorized by the
+    flint-network sudoers entry) before hostapd claims the interface, or it
+    races hostapd for control of the nl80211 socket and hostapd intermittently
+    fails with "nl80211: deinit ifname=<iface>"."""
+    rt._ssid = "TestNet"
+    rt._iface = "wlan0"
+    rt._allow_internet = False
+    events: list = []
+    rt._write_config = lambda path, content: None
+    ctx.hal.wifi_ap_up = lambda iface, cidr: events.append(("ap_up", iface))
+    ctx.hal.sys_exec = lambda argv: events.append(("sys_exec", list(argv))) or (0, "")
+    try:
+        rt._setup_network(ctx)
+    except Exception:
+        pass
+
+    stop_events = [
+        e for e in events
+        if e[0] == "sys_exec" and "systemctl" in e[1] and "stop" in e[1]
+    ]
+    known = {"NetworkManager", "networking", "dhcpcd"}
+    assert {e[1][-1] for e in stop_events} & known, (
+        f"must stop a network service before claiming the interface; got: {events}"
+    )
+    assert stop_events[0][1][0] == "sudo", "systemctl stop requires sudo (flint-network sudoers)"
+
+    ap_up_events = [e for e in events if e[0] == "ap_up"]
+    assert ap_up_events, "wifi_ap_up must be called"
+    assert events.index(stop_events[0]) < events.index(ap_up_events[0]), (
+        "NetworkManager must be stopped before ap_up claims the interface"
+    )
 
 
 def test_setup_network_calls_wifi_nat_up_regardless_of_internet(rt, ctx):

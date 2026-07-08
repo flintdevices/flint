@@ -688,7 +688,7 @@ def test_stop_portal_restores_network_via_systemctl(tool, ctx):
     exec_calls: list = []
     ctx.hal.sys_exec = lambda argv: exec_calls.append(list(argv)) or (0, "")
     EVIL_PORTAL_RUNTIME.stop(ctx)
-    systemctl_restart = [c for c in exec_calls if c and c[0] == "systemctl" and "restart" in c]
+    systemctl_restart = [c for c in exec_calls if "systemctl" in c and "restart" in c]
     known_services = {"NetworkManager", "networking", "dhcpcd"}
     restarted = {c[-1] for c in systemctl_restart if c}
     assert restarted & known_services

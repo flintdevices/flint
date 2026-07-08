@@ -137,7 +137,7 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
         hal.wifi_nat_down()
         hal.wifi_ap_down(self._iface)
         for service in ("NetworkManager", "networking", "dhcpcd"):
-            code, _ = hal.sys_exec(["systemctl", "restart", service])
+            code, _ = hal.sys_exec(["sudo", "systemctl", "restart", service])
             if code == 0:
                 break
         self._remove_icon()
@@ -217,8 +217,12 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
         # hostapd intermittently fail with "nl80211: deinit ifname=<iface>"
         # depending on timing. stop() already restarts these services on
         # teardown; mirror that here before claiming the interface.
+        # `sudo` here is authorized by the flint-network sudoers entry
+        # (postinst) for these exact systemctl invocations — plain
+        # unprivileged systemctl requires interactive polkit auth and
+        # silently fails (nonzero exit) without it.
         for service in ("NetworkManager", "networking", "dhcpcd"):
-            code, _ = hal.sys_exec(["systemctl", "stop", service])
+            code, _ = hal.sys_exec(["sudo", "systemctl", "stop", service])
             if code == 0:
                 break
 

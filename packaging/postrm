@@ -15,6 +15,7 @@ if command -v systemctl >/dev/null 2>&1; then
 fi
 rm -rf /usr/lib/flint/helpers
 rm -f /etc/sudoers.d/flint-nexmon
+rm -f /etc/sudoers.d/flint-network
 
 if [ "${1:-}" = "purge" ]; then
   rm -rf /var/lib/flint
