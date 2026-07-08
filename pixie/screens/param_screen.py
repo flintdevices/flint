@@ -5,6 +5,64 @@ from pixie.screens.form_screen_base import FormRow, FormScreenBase
 ParamDef = FormRow
 
 
+def build_argv(
+    params: list[FormRow],
+    values: dict,
+    args_order: list[str] | None = None,
+    binary: str = "",
+) -> list[str]:
+    args_order = args_order or []
+    flag_to_param: dict[str, FormRow] = {}
+    for p in params:
+        for f in getattr(p, "flags", []):
+            flag_to_param[f] = p
+
+    argv: list[str] = []
+    if binary:
+        argv.append(binary)
+
+    if not flag_to_param:
+        for token in args_order:
+            if token in values:
+                argv.append(str(values[token]))
+            else:
+                argv.append(token)
+        return argv
+
+    emitted_keys: set[str] = set()
+    for token in args_order:
+        if token in emitted_keys:
+            continue
+        if token in flag_to_param:
+            p = flag_to_param[token]
+            val = values.get(p.key)
+            if p.type == "bool":
+                if val:
+                    argv.append(token)
+            else:
+                if val not in (None, "", 0):
+                    argv.append(token)
+                    argv.append(str(val))
+            emitted_keys.add(p.key)
+        elif token in values:
+            val = values[token]
+            if val not in (None, "", 0):
+                argv.append(str(val))
+            emitted_keys.add(token)
+        else:
+            argv.append(token)
+
+    for p in params:
+        if p.key not in emitted_keys:
+            val = values.get(p.key)
+            if p.type == "bool":
+                pass
+            elif val not in (None, "", 0):
+                argv.append(str(val))
+
+    return argv
+
+
 class ParamScreen(FormScreenBase):
     """Form screen for ShellTool parameter entry."""
 
@@ -35,52 +93,4 @@ class ParamScreen(FormScreenBase):
         return self._title
 
     def build_argv(self) -> list[str]:
-        flag_to_param: dict[str, FormRow] = {}
-        for p in self._rows:
-            for f in getattr(p, "flags", []):
-                flag_to_param[f] = p
-
-        argv: list[str] = []
-        if self._binary:
-            argv.append(self._binary)
-
-        if not flag_to_param:
-            for token in self._args_order:
-                if token in self._values:
-                    argv.append(str(self._values[token]))
-                else:
-                    argv.append(token)
-            return argv
-
-        emitted_keys: set[str] = set()
-        for token in self._args_order:
-            if token in emitted_keys:
-                continue
-            if token in flag_to_param:
-                p = flag_to_param[token]
-                val = self._values.get(p.key)
-                if p.type == "bool":
-                    if val:
-                        argv.append(token)
-                else:
-                    if val not in (None, "", 0):
-                        argv.append(token)
-                        argv.append(str(val))
-                emitted_keys.add(p.key)
-            elif token in self._values:
-                val = self._values[token]
-                if val not in (None, "", 0):
-                    argv.append(str(val))
-                emitted_keys.add(token)
-            else:
-                argv.append(token)
-
-        for p in self._rows:
-            if p.key not in emitted_keys:
-                val = self._values.get(p.key)
-                if p.type == "bool":
-                    pass
-                elif val not in (None, "", 0):
-                    argv.append(str(val))
-
-        return argv
+        return build_argv(self._rows, self._values, self._args_order, self._binary)
