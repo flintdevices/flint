@@ -27,9 +27,22 @@ class FlintCliClient:
                     raise FlintCliError(f"failed to fetch schema: HTTP {r.status}")
                 return await r.json()
 
+    async def _auth_port(self, session: aiohttp.ClientSession) -> int:
+        """The /api/auth/* POST endpoints are served by a separate aiohttp app on
+        its own ephemeral port — the main port is a raw websockets server that
+        can't read POST bodies (see flint/web/server.py's process_request /
+        static/login.html for the same discovery dance)."""
+        url = f"http://{self._host}:{self._port}/api/auth/port"
+        async with session.get(url) as r:
+            if r.status != 200:
+                raise FlintCliError(f"failed to discover auth port: HTTP {r.status}")
+            data = await r.json()
+            return int(data["port"])
+
     async def login(self, username: str, password: str) -> str:
-        url = f"http://{self._host}:{self._port}/api/auth/login"
         async with aiohttp.ClientSession() as session:
+            auth_port = await self._auth_port(session)
+            url = f"http://{self._host}:{auth_port}/api/auth/login"
             async with session.post(url, json={"username": username, "password": password}) as r:
                 if r.status != 200:
                     raise FlintCliError(f"login failed: HTTP {r.status}")
