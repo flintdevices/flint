@@ -121,6 +121,7 @@ dpkg-deb --contents dist/flint_0.0.0-test_all.deb
 - [docs/design-system.md](docs/design-system.md) — visual identity, color tokens, layout rules
 - [docs/prerequisites.md](docs/prerequisites.md) — setup per platform
 - [docs/tool-development.md](docs/tool-development.md) — step-by-step tool guide
+- [docs/flint-cli.md](docs/flint-cli.md) — flint-cli usage, architecture, adding CLI support to a tool
 - [docs/releasing.md](docs/releasing.md) — full release process
 - [docs/contributing.md](docs/contributing.md) — PR process, code style
 
