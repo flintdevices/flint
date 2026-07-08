@@ -6,6 +6,22 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.45] - 2026-07-08
+
+### CLI
+- **New:** Console client (`flint-cli`) for running tools, fetching schemas, and authenticating to a running flint server
+- **Fixed:** CLI authentication now properly discovers the auth API port, and handles event loop blocking, boolean flag defaults, and exit code reporting correctly
+
+### Web
+- **Improved:** Browser screencast now renders at the client-requested resolution for sharper text and better visual clarity
+- **Fixed:** CLI API routes gracefully handle configurations without hardware access
+
+### Wi-Fi
+- **Fixed:** Evil Portal (AP mode) now reliably starts and stops without leaving orphaned processes or network hangs — includes improved permission handling for unprivileged execution, process exit confirmation, and NetworkManager coordination
+- **Fixed:** Nexmon monitor mode now works reliably when running as an unprivileged user
+
+---
+
 ## [0.0.44] - 2026-07-05
 
 ### Board & Devices
