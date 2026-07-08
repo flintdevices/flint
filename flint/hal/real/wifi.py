@@ -138,7 +138,7 @@ class RealWifiHAL:
     # ------------------------------------------------------------------
 
     def monitor_mode(self, interface: str) -> str:
-        if self.nexmon_installed() and not self._is_usb_dongle_iface(interface):
+        if self.nexmon_installed() and not self.is_usb_dongle_iface(interface):
             # nexutil's monitor-mode vendor IOVAR is only understood by the
             # nexmon-patched firmware. Sending it while stock Cypress firmware
             # is loaded hangs the SDIO bus (brcmf_sdio_bus_rxctl timeouts)
@@ -185,7 +185,7 @@ class RealWifiHAL:
             return interface
 
     def disable_monitor_mode(self, interface: str) -> None:
-        if self.nexmon_installed() and not self._is_usb_dongle_iface(interface):
+        if self.nexmon_installed() and not self.is_usb_dongle_iface(interface):
             # Same CAP_NET_ADMIN gap as monitor_mode() above — use the
             # setuid helper instead of raw ip/iw.
             self._exec(["/usr/lib/flint/helpers/flint-iface-managed", interface])
@@ -249,7 +249,7 @@ class RealWifiHAL:
                 return None
         return None
 
-    def _is_usb_dongle_iface(self, interface: str) -> bool:
+    def is_usb_dongle_iface(self, interface: str) -> bool:
         dl_code, dl_out = self._exec(
             ["readlink", f"/sys/class/net/{interface}/device/driver"]
         )

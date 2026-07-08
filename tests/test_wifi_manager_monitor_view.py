@@ -232,6 +232,7 @@ def test_monitor_source_usb_dongle_when_iface_is_dongle(tool, ctx, monkeypatch):
     # monitor_iface returns wlan1 (USB dongle) when a dongle is plugged in
     # regardless of nexmon being installed
     monkeypatch.setattr(ctx.hal, "wifi_monitor_iface", lambda: "wlan1")
+    monkeypatch.setattr(ctx.hal, "wifi_is_usb_dongle_iface", lambda iface: iface == "wlan1")
 
     tool.init(ctx)
     time.sleep(0.3)  # wait for _fetch_monitor_state
@@ -243,9 +244,35 @@ def test_monitor_source_usb_dongle_when_iface_is_dongle(tool, ctx, monkeypatch):
     # When the iface is wlan1 (a USB dongle), source must NOT be "NEXMON"
     # The USB dongle iface and nexmon iface are different devices
     assert iface == "wlan1"
-    # Source must indicate the real origin, not blindly "NEXMON" because nexmon is installed
-    assert source != "NEXMON", (
-        f"monitor_source is '{source}' but wlan1 is a USB dongle iface, not nexmon's wlan0"
+    assert source == "USB Dongle"
+    tool.deinit(ctx)
+
+
+def test_monitor_source_nexmon_when_iface_is_onboard_chip_not_yet_active(tool, ctx, monkeypatch):
+    """monitor_source must say NEXMON for the onboard chip even before it's toggled
+    into monitor type — not "USB Dongle" just because nexmon_active is False.
+
+    Regression: on a device with no USB dongle at all, monitor_iface() falls back to
+    nexmon's own interface (e.g. wlan0), but nexmon_active stays False until the
+    interface is actually switched to monitor type. The old logic inferred "USB Dongle"
+    whenever nexmon_active was False, mislabeling the onboard chip.
+    """
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_installed", lambda: True)
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_active", lambda: False)
+    monkeypatch.setattr(ctx.hal, "wifi_monitor_iface", lambda: "wlan0")
+    # No USB dongle driver behind this interface — it's the onboard nexmon chip.
+    monkeypatch.setattr(ctx.hal, "wifi_is_usb_dongle_iface", lambda iface: False)
+
+    tool.init(ctx)
+    time.sleep(0.3)
+
+    with tool._monitor_lock:
+        source = tool._monitor_source
+        iface = tool._monitor_iface
+
+    assert iface == "wlan0"
+    assert source == "NEXMON", (
+        f"monitor_source is '{source}' but wlan0 has no USB dongle driver — should be NEXMON"
     )
     tool.deinit(ctx)
 

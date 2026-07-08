@@ -212,6 +212,16 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
         )
         self._write_config("/tmp/flint_portal/dnsmasq.conf", dnsmasq_conf)
 
+        # NetworkManager keeps managing the interface unless told to stop —
+        # it races hostapd for control of the nl80211 socket, which makes
+        # hostapd intermittently fail with "nl80211: deinit ifname=<iface>"
+        # depending on timing. stop() already restarts these services on
+        # teardown; mirror that here before claiming the interface.
+        for service in ("NetworkManager", "networking", "dhcpcd"):
+            code, _ = hal.sys_exec(["systemctl", "stop", service])
+            if code == 0:
+                break
+
         ctx.hal.wifi_ap_up(self._iface, "192.168.4.1/24")
 
         code, out = hal.sys_exec([

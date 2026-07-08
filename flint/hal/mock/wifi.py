@@ -184,6 +184,9 @@ class MockWifiHAL:
     def monitor_iface(self) -> "str | None":
         return "wlan0mon"
 
+    def is_usb_dongle_iface(self, interface: str) -> bool:
+        return interface == "wlan0mon"
+
     def nexmon_installed(self) -> bool:
         return True
 

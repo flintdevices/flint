@@ -130,11 +130,14 @@ BACK    Back to Status
             nexmon_fw_active = ctx.hal.wifi_nexmon_firmware_active() if nexmon_installed else False
             if iface:
                 monitor_iface = iface
-                # monitor_iface() already prefers USB dongles over nexmon.
-                # The source is NEXMON only when nexmon is actively in monitor
-                # mode (nexmon_active=True means the onboard chip was switched).
-                # If a USB dongle provided the iface, nexmon_active is False.
-                monitor_source = "NEXMON" if nexmon_active else "USB Dongle"
+                # monitor_iface() prefers USB dongles over nexmon, but a
+                # nexmon-provided iface is not "active" (in monitor type)
+                # until toggled — check the actual driver instead of
+                # inferring source from nexmon_active, which mislabels an
+                # idle nexmon iface as "USB Dongle" when no dongle exists.
+                monitor_source = (
+                    "USB Dongle" if ctx.hal.wifi_is_usb_dongle_iface(iface) else "NEXMON"
+                )
             else:
                 monitor_iface = ""
                 monitor_source = "UNAVAILABLE"
@@ -573,8 +576,12 @@ BACK    Back to Status
             with self._monitor_lock:
                 self._nexmon_active = nexmon_active
                 self._monitor_iface = iface or ""
-                # source: NEXMON only when nexmon is actively in monitor mode
-                monitor_source = "NEXMON" if nexmon_active else ("USB Dongle" if iface else "UNAVAILABLE")
+                if not iface:
+                    monitor_source = "UNAVAILABLE"
+                elif ctx.hal.wifi_is_usb_dongle_iface(iface):
+                    monitor_source = "USB Dongle"
+                else:
+                    monitor_source = "NEXMON"
                 self._monitor_source = monitor_source
         except Exception:
             pass

@@ -182,6 +182,16 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
+    def wifi_is_usb_dongle_iface(self, interface: str) -> bool:
+        """Return True if interface is backed by a supported USB dongle driver.
+
+        Used to label monitor-capable interfaces correctly: an interface can
+        be monitor-capable via nexmon (onboard chip, not yet toggled into
+        monitor type) without being a USB dongle at all.
+        """
+        ...
+
+    @abstractmethod
     def wifi_nexmon_installed(self) -> bool:
         """Return True if nexmon is installed on the system."""
         ...
