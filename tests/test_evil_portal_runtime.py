@@ -103,6 +103,53 @@ def test_stop_idempotent(rt, ctx):
     rt.stop(ctx)  # must not raise
 
 
+def test_kill_by_pidfile_waits_for_process_exit(rt, ctx, tmp_path, monkeypatch):
+    """Regression: killing by pidfile must wait for the process to actually
+    exit before returning, or a quick stop+restart races the old process's
+    shutdown and the new one hits "Address already in use" — confirmed on
+    hardware with dnsmasq."""
+    monkeypatch.setattr(
+        "flint.wifi.evil_portal_runtime.time.sleep", lambda s: None
+    )
+    pidfile = tmp_path / "test.pid"
+    pidfile.write_text("12345")
+    poll_results = iter([(0, ""), (0, ""), (1, "")])  # alive, alive, gone
+    calls: list = []
+
+    def fake_exec(argv):
+        calls.append(list(argv))
+        if argv[:2] == ["kill", "-0"]:
+            return next(poll_results)
+        return (0, "")
+
+    ctx.hal.sys_exec = fake_exec
+    rt._kill_by_pidfile(str(pidfile), ctx)
+
+    poll_calls = [c for c in calls if c[:2] == ["kill", "-0"]]
+    assert len(poll_calls) == 3, f"must poll until the process actually exits; got: {calls}"
+    assert not pidfile.exists()
+
+
+def test_kill_by_pidfile_escalates_to_sigkill_if_process_never_exits(rt, ctx, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "flint.wifi.evil_portal_runtime.time.sleep", lambda s: None
+    )
+    pidfile = tmp_path / "test.pid"
+    pidfile.write_text("12345")
+    calls: list = []
+
+    def fake_exec(argv):
+        calls.append(list(argv))
+        if argv[:2] == ["kill", "-0"]:
+            return (0, "")  # always alive
+        return (0, "")
+
+    ctx.hal.sys_exec = fake_exec
+    rt._kill_by_pidfile(str(pidfile), ctx)
+
+    assert ["kill", "-9", "12345"] in calls, f"must escalate to SIGKILL; got: {calls}"
+
+
 def test_stop_clears_running(rt, ctx):
     rt._running = True
     ctx.hal.sys_exec = lambda argv: (0, "")

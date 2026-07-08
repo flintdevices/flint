@@ -4,6 +4,7 @@ from __future__ import annotations
 import http.server
 import json
 import threading
+import time
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
@@ -156,6 +157,19 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
             pid = Path(pidfile).read_text().strip()
             if pid.isdigit():
                 ctx.hal.sys_exec(["kill", pid])
+                # Wait for the process to actually release its sockets
+                # before returning — sending SIGTERM doesn't mean it has
+                # exited yet. A quick stop+restart (e.g. pressing OK to
+                # retry right after a failure) otherwise races the old
+                # dnsmasq/hostapd's shutdown and hits "Address already in
+                # use" — confirmed on hardware.
+                for _ in range(20):  # up to ~2s
+                    code, _ = ctx.hal.sys_exec(["kill", "-0", pid])
+                    if code != 0:
+                        break
+                    time.sleep(0.1)
+                else:
+                    ctx.hal.sys_exec(["kill", "-9", pid])
             Path(pidfile).unlink(missing_ok=True)
         except (FileNotFoundError, OSError):
             pass
