@@ -63,7 +63,10 @@ def _build_tool_parser(tool_id: str, params: list[dict]) -> argparse.ArgumentPar
     for p in params:
         flag = f"--{p['key']}"
         if p["type"] == "bool":
-            parser.add_argument(flag, action="store_true")
+            # default=None (not p["default"]) so an omitted flag is dropped by
+            # _cmd_run_tool's `if v is not None` filter, letting the server-side
+            # schema default apply instead of always forcing False.
+            parser.add_argument(flag, action=argparse.BooleanOptionalAction, default=None)
         elif p["type"] == "int":
             parser.add_argument(flag, type=int, default=p.get("default"))
         elif p.get("choices"):

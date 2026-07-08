@@ -157,11 +157,13 @@ class CliDispatcher:
                 raise ToolBusyError(tool_id)
 
             def _run() -> None:
+                code = 0
                 try:
                     cli_run(self._ctx, args, emit, should_stop)
                 except Exception as e:
                     emit({"type": "line", "text": f"error: {e}"})
-                emit({"type": "exit", "code": 0})
+                    code = 1
+                emit({"type": "exit", "code": code})
 
             t = threading.Thread(target=_run, daemon=True)
             self._track2_runs[tool_id] = t
@@ -210,6 +212,7 @@ class CliSession:
                 pass
 
     async def _watch_for_stop(self, tool_id: str) -> None:
+        loop = asyncio.get_running_loop()
         try:
             async for msg in self._ws:
                 if isinstance(msg, str):
@@ -219,9 +222,12 @@ class CliSession:
                         continue
                     if payload.get("type") == "stop":
                         self._stopped.set()
-                        self._dispatcher.stop_run(tool_id)
+                        await loop.run_in_executor(None, self._dispatcher.stop_run, tool_id)
         except Exception:
             pass
         finally:
             self._stopped.set()
-            self._dispatcher.stop_run(tool_id)
+            # stop_run() may block on Thread.join() (ShellTool._kill_proc) while
+            # the underlying process exits — run off-thread so it never stalls
+            # the shared server event loop (screen cast, other WS sessions).
+            await loop.run_in_executor(None, self._dispatcher.stop_run, tool_id)

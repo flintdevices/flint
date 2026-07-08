@@ -1,6 +1,7 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import asyncio
 import json
 import threading
 import time
@@ -81,6 +82,38 @@ def test_track2_tool_with_cli_params_is_capable(registry, ctx):
     assert "fake_track2" in ids
 
 
+def test_track2_tool_exception_reports_nonzero_exit(registry, ctx):
+    @flint_tool
+    class FakeTrack2Failing:
+        id = "fake_track2_failing"
+        name = "Fake"
+        category = "Test"
+        icon = None
+        cli_params = []
+
+        def init(self, ctx): pass
+        def deinit(self, ctx): pass
+        def render(self, draw, img, theme=None): pass
+
+        def cli_run(self, ctx, args, emit, should_stop):
+            raise RuntimeError("boom")
+
+    registry._tools["fake_track2_failing"] = FakeTrack2Failing()
+    dispatcher = CliDispatcher(registry, ctx)
+
+    events = []
+    done = threading.Event()
+
+    def emit(ev):
+        events.append(ev)
+        if ev["type"] == "exit":
+            done.set()
+
+    dispatcher.start_run("fake_track2_failing", {}, emit, lambda: False)
+    assert done.wait(timeout=2.0)
+    assert events[-1] == {"type": "exit", "code": 1}
+
+
 # ---------------------------------------------------------------------------
 # Track 1 execution (ShellTool)
 # ---------------------------------------------------------------------------
@@ -159,3 +192,49 @@ async def test_cli_session_not_capable_sends_error_and_returns(dispatcher):
     await session.run("does_not_exist", {})
     sent = [json.loads(c.args[0]) for c in ws.send.await_args_list]
     assert sent == [{"type": "error", "error": "not_cli_capable"}]
+
+
+@pytest.mark.asyncio
+async def test_watch_for_stop_offloads_blocking_stop_run_to_executor():
+    """dispatcher.stop_run() can block on Thread.join() (ShellTool._kill_proc)
+    while the underlying process exits. _watch_for_stop must run it off-thread
+    so a slow stop never stalls the shared server event loop (screen cast,
+    other WS sessions)."""
+
+    class BlockingDispatcher:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def stop_run(self, tool_id: str) -> None:
+            self.calls += 1
+            time.sleep(0.3)
+
+    class FakeWS:
+        def __aiter__(self):
+            return self._gen()
+
+        async def _gen(self):
+            yield json.dumps({"type": "stop"})
+
+    dispatcher = BlockingDispatcher()
+    session = CliSession(dispatcher, FakeWS())
+
+    ticks = {"n": 0}
+
+    async def heartbeat():
+        while True:
+            ticks["n"] += 1
+            await asyncio.sleep(0.02)
+
+    hb_task = asyncio.create_task(heartbeat())
+    await session._watch_for_stop("dig")
+    hb_task.cancel()
+    try:
+        await hb_task
+    except asyncio.CancelledError:
+        pass
+
+    assert dispatcher.calls >= 1
+    # A blocking in-loop call would starve the heartbeat for the whole 0.3s
+    # window; run_in_executor lets it keep ticking roughly every 0.02s.
+    assert ticks["n"] >= 8
