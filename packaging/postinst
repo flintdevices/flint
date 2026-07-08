@@ -227,16 +227,17 @@ if command -v setcap >/dev/null 2>&1; then
         || { echo "WARN: setcap $bin failed" >> "$INSTALL_LOG"; true; }
     fi
   done
-  # hostapd needs cap_net_raw in addition to cap_net_admin — confirmed on
-  # hardware: without it, nl80211 interface init fails ("nl80211 driver
-  # initialization failed") even with cap_net_admin already granted, and
-  # even with NetworkManager/wpa_supplicant both stopped.
+  # Both need cap_net_raw in addition to cap_net_admin — confirmed on hardware:
+  # hostapd fails nl80211 interface init ("nl80211 driver initialization
+  # failed") without it even with cap_net_admin already granted, and dnsmasq
+  # refuses to start ("missing required capability NET_RAW", used for DHCP
+  # lease ping checks) without it.
   if [ -f /usr/sbin/hostapd ]; then
     setcap cap_net_raw,cap_net_admin,cap_net_bind_service=eip /usr/sbin/hostapd \
       || { echo "WARN: setcap /usr/sbin/hostapd failed" >> "$INSTALL_LOG"; true; }
   fi
   if [ -f /usr/sbin/dnsmasq ]; then
-    setcap cap_net_bind_service,cap_net_admin=eip /usr/sbin/dnsmasq \
+    setcap cap_net_raw,cap_net_bind_service,cap_net_admin=eip /usr/sbin/dnsmasq \
       || { echo "WARN: setcap /usr/sbin/dnsmasq failed" >> "$INSTALL_LOG"; true; }
   fi
 fi
@@ -263,7 +264,7 @@ ExecStart=/bin/sh -c '\
     [ -f "$b" ] && { setcap cap_net_raw,cap_net_admin=eip "$b" || echo "WARN: setcap $b failed" >&2; }; \
   done; \
   [ -f /usr/sbin/hostapd ] && { setcap cap_net_raw,cap_net_admin,cap_net_bind_service=eip /usr/sbin/hostapd || echo "WARN: setcap /usr/sbin/hostapd failed" >&2; }; \
-  [ -f /usr/sbin/dnsmasq ] && { setcap cap_net_bind_service,cap_net_admin=eip /usr/sbin/dnsmasq || echo "WARN: setcap /usr/sbin/dnsmasq failed" >&2; }'
+  [ -f /usr/sbin/dnsmasq ] && { setcap cap_net_raw,cap_net_bind_service,cap_net_admin=eip /usr/sbin/dnsmasq || echo "WARN: setcap /usr/sbin/dnsmasq failed" >&2; }'
 
 [Install]
 WantedBy=multi-user.target
