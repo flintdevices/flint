@@ -227,12 +227,18 @@ if command -v setcap >/dev/null 2>&1; then
         || { echo "WARN: setcap $bin failed" >> "$INSTALL_LOG"; true; }
     fi
   done
-  for bin in /usr/sbin/hostapd /usr/sbin/dnsmasq; do
-    if [ -f "$bin" ]; then
-      setcap cap_net_bind_service,cap_net_admin=eip "$bin" \
-        || { echo "WARN: setcap $bin failed" >> "$INSTALL_LOG"; true; }
-    fi
-  done
+  # hostapd needs cap_net_raw in addition to cap_net_admin — confirmed on
+  # hardware: without it, nl80211 interface init fails ("nl80211 driver
+  # initialization failed") even with cap_net_admin already granted, and
+  # even with NetworkManager/wpa_supplicant both stopped.
+  if [ -f /usr/sbin/hostapd ]; then
+    setcap cap_net_raw,cap_net_admin,cap_net_bind_service=eip /usr/sbin/hostapd \
+      || { echo "WARN: setcap /usr/sbin/hostapd failed" >> "$INSTALL_LOG"; true; }
+  fi
+  if [ -f /usr/sbin/dnsmasq ]; then
+    setcap cap_net_bind_service,cap_net_admin=eip /usr/sbin/dnsmasq \
+      || { echo "WARN: setcap /usr/sbin/dnsmasq failed" >> "$INSTALL_LOG"; true; }
+  fi
 fi
 
 # Create flint-caps.service — reapplies capability bits on every boot,
@@ -256,9 +262,8 @@ ExecStart=/bin/sh -c '\
   for b in /usr/sbin/airmon-ng /usr/sbin/arp-scan /usr/sbin/iw /usr/bin/nmap /usr/local/bin/nexutil; do \
     [ -f "$b" ] && { setcap cap_net_raw,cap_net_admin=eip "$b" || echo "WARN: setcap $b failed" >&2; }; \
   done; \
-  for b in /usr/sbin/hostapd /usr/sbin/dnsmasq; do \
-    [ -f "$b" ] && { setcap cap_net_bind_service,cap_net_admin=eip "$b" || echo "WARN: setcap $b failed" >&2; }; \
-  done'
+  [ -f /usr/sbin/hostapd ] && { setcap cap_net_raw,cap_net_admin,cap_net_bind_service=eip /usr/sbin/hostapd || echo "WARN: setcap /usr/sbin/hostapd failed" >&2; }; \
+  [ -f /usr/sbin/dnsmasq ] && { setcap cap_net_bind_service,cap_net_admin=eip /usr/sbin/dnsmasq || echo "WARN: setcap /usr/sbin/dnsmasq failed" >&2; }'
 
 [Install]
 WantedBy=multi-user.target
