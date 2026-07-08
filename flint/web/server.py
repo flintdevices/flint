@@ -17,6 +17,7 @@ import aiohttp.web as _aio_web  # noqa: E402
 
 from flint.core.registry import Registry  # noqa: E402
 from flint.input.remote_input import RemoteInput  # noqa: E402
+from flint.web.cli_api import CliDispatcher, CliSession  # noqa: E402
 from flint.web.file_api import make_file_app  # noqa: E402
 from flint.web.screen_cast import ScreenCast  # noqa: E402
 from flint.web.terminal import ShellSession  # noqa: E402
@@ -175,6 +176,14 @@ class FlintWebServer:
         self.port: int    = port
         self._file_runner: "_aio_web.AppRunner | None" = None
         self._file_api_port: int = 0
+        self._cli_dispatcher: "CliDispatcher | None" = None
+
+    def _get_cli_dispatcher(self) -> "CliDispatcher":
+        if self._cli_dispatcher is None:
+            from flint.core.context import FlintContext
+            ctx = FlintContext(hal=self._hal, registry=self._registry)
+            self._cli_dispatcher = CliDispatcher(self._registry, ctx)
+        return self._cli_dispatcher
 
     async def start(self) -> None:
         def _is_ws_upgrade(request) -> bool:
@@ -278,6 +287,10 @@ class FlintWebServer:
             return _ok("application/json", json.dumps(self._status_json()).encode())
         if base_path == "/api/sysinfo":
             return _ok("application/json", json.dumps(self._sysinfo_json()).encode())
+        if base_path == "/api/cli/tools":
+            if self._hal is None:
+                return _ok("application/json", b"[]")
+            return _ok("application/json", json.dumps(self._get_cli_dispatcher().list_schemas()).encode())
         if base_path.startswith("/ws/"):
             # Return None to proceed with WS upgrade; for non-upgrade GETs the
             # websockets library will reject the handshake — but we need to
@@ -326,12 +339,30 @@ class FlintWebServer:
                 self._screen_cast.unregister(ws)
         elif path.startswith("/ws/shell"):
             await self._ws_shell_handler(ws)
+        elif path.startswith("/ws/cli/"):
+            tool_id = urllib.parse.urlparse(path).path.split("/ws/cli/", 1)[1]
+            await self._ws_cli_handler(ws, tool_id)
         elif path.startswith("/ws/events"):
             try:
                 async for _ in ws:
                     pass
             except Exception:
                 pass
+
+    async def _ws_cli_handler(self, ws, tool_id: str) -> None:
+        import json as _json
+        args: dict = {}
+        try:
+            first = await asyncio.wait_for(ws.__aiter__().__anext__(), timeout=5.0)
+            if isinstance(first, str):
+                try:
+                    args = _json.loads(first).get("args", {})
+                except (ValueError, TypeError):
+                    args = {}
+        except (asyncio.TimeoutError, StopAsyncIteration):
+            pass
+        session = CliSession(self._get_cli_dispatcher(), ws)
+        await session.run(tool_id, args)
 
     async def _ws_shell_handler(self, ws) -> None:
         import json as _json
