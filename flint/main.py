@@ -80,7 +80,7 @@ def _run_bootstrap(display, inputs, registry, caps=None) -> bool:
     return not screen.aborted
 
 
-def _run_loop(shell, display, inputs, screen_cast, caps=None) -> bool:
+def _run_loop(shell, display, inputs, screen_cast) -> bool:
     from flint.display.pygame_display import PygameDisplay
     shutdown = threading.Event()
 
@@ -107,10 +107,15 @@ def _run_loop(shell, display, inputs, screen_cast, caps=None) -> bool:
 
         img = shell.render()
         display.show(img)
-        web_scale = caps.web_scale if caps is not None else 1
-        if web_scale > 1 and screen_cast.has_clients():
-            web_img = shell.render_web(web_scale)
-            screen_cast.broadcast_sync(web_img)
+        # Web-cast resolution is driven by what connected browsers actually
+        # need (their real CSS size × devicePixelRatio), not by the physical
+        # display's own configuration — this lets ScaledDraw render crisp
+        # text at the target size instead of the browser NEAREST-upscaling
+        # a low-res frame.
+        render_scale = screen_cast.max_scale()
+        if render_scale > 1:
+            web_img = shell.render_web(render_scale)
+            screen_cast.broadcast_sync(web_img, render_scale)
         else:
             screen_cast.broadcast_sync(img)
 
@@ -156,7 +161,7 @@ def main():
         ServiceRegistry.bind_status_icons(ctx.status_icons)
         ServiceRegistry.autostart_all(ctx)
 
-        _run_loop(shell, display, inputs, screen_cast, caps=caps)
+        _run_loop(shell, display, inputs, screen_cast)
 
     except KeyboardInterrupt:
         pass

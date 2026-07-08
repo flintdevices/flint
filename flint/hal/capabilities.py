@@ -24,4 +24,3 @@ class DeviceCapabilities:
     soft_key_count: int = 4
     has_monitor_mode: bool = False
     has_csi: bool = False
-    web_scale: int = 1  # upscale factor applied before broadcasting to web clients; use >1 for low-res displays

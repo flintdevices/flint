@@ -145,7 +145,6 @@ def mock_caps(target: str) -> "DeviceCapabilities":
         display_refresh_interval_ms=base.display_refresh_interval_ms,
         has_monitor_mode=True,
         has_csi=True,
-        web_scale=base.web_scale,
     )
 
 
@@ -174,5 +173,4 @@ def build_real_caps(wifi_hal, profile: "Any") -> "DeviceCapabilities":
         soft_key_count=base.soft_key_count,
         has_monitor_mode=has_monitor,
         has_csi=has_csi,
-        web_scale=base.web_scale,
     )

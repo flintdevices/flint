@@ -13,7 +13,6 @@ RPI3B_EINK_PROFILE = BoardProfile(
         display_height=122,
         pixel_format=PixelFormat.MONO1BIT,
         display_refresh_interval_ms=2000,
-        web_scale=4,
     ),
     ir_pins=None,
     gps_pins=None,

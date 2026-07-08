@@ -33,7 +33,17 @@ class ScreenCast:
     def has_clients(self) -> bool:
         return self._has_clients()
 
-    def broadcast_sync(self, img: Image.Image) -> None:
+    def max_scale(self) -> int:
+        """Highest scale requested by any currently-registered client.
+
+        Callers use this to render the frame natively at the resolution web
+        clients actually need (via ScaledDraw), instead of deriving it from
+        the physical display's own configuration.
+        """
+        scales = [s for s, clients in self._clients.items() if clients]
+        return max(scales, default=1)
+
+    def broadcast_sync(self, img: Image.Image, render_scale: int = 1) -> None:
         if not self._has_clients() or self._loop is None:
             return
         now = time.monotonic()
@@ -47,11 +57,11 @@ class ScreenCast:
         self._last_frame_hash = frame_hash
         self._broadcast_pending = True
         self._last_frame_time = now
-        asyncio.run_coroutine_threadsafe(self._broadcast_and_clear(img), self._loop)
+        asyncio.run_coroutine_threadsafe(self._broadcast_and_clear(img, render_scale), self._loop)
 
-    async def _broadcast_and_clear(self, img: Image.Image) -> None:
+    async def _broadcast_and_clear(self, img: Image.Image, render_scale: int) -> None:
         try:
-            await self.broadcast(img)
+            await self.broadcast(img, render_scale)
         finally:
             self._broadcast_pending = False
 
@@ -60,20 +70,28 @@ class ScreenCast:
         img.save(buf, format="JPEG", quality=_JPEG_QUALITY, optimize=True)
         return buf.getvalue()
 
-    async def broadcast(self, img: Image.Image) -> None:
+    async def broadcast(self, img: Image.Image, render_scale: int = 1) -> None:
         if not self._has_clients():
             return
 
         dead: set = set()
         w, h = img.size
+        base_w, base_h = w // render_scale, h // render_scale
 
         for scale, clients in self._clients.items():
             if not clients:
                 continue
-            if scale == 1:
+            if scale == render_scale:
                 data = self._encode(img)
             else:
-                scaled = img.resize((w * scale, h * scale), Image.Resampling.NEAREST)
+                target = (base_w * scale, base_h * scale)
+                # Native render already gives crisp text at render_scale; a
+                # client asking for less just needs a clean downsample. Only
+                # a client asking for more than what was rendered falls back
+                # to a blocky NEAREST stretch (rare — render_scale tracks the
+                # max requested scale, so this only hits mid-broadcast churn).
+                resample = Image.Resampling.LANCZOS if scale < render_scale else Image.Resampling.NEAREST
+                scaled = img.resize(target, resample)
                 data = self._encode(scaled)
             for ws in set(clients):
                 try:

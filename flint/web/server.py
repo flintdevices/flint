@@ -295,12 +295,18 @@ class FlintWebServer:
             self._server.close()
             await self._server.wait_closed()
 
+    # Client-requested scale now drives a genuine ScaledDraw re-render (not just
+    # a cheap NEAREST resize), so the cap must bound real render cost on
+    # constrained hardware. The canvas is CSS-capped at 640px (2x logical), so
+    # scale = round(2 * devicePixelRatio); 8 covers DPR up to 4 with headroom.
+    _MAX_CLIENT_SCALE = 8
+
     @staticmethod
     def _parse_scale(path: str) -> int:
         qs = urllib.parse.urlparse(path).query
         try:
             s = int(urllib.parse.parse_qs(qs).get("scale", ["1"])[0])
-            return max(1, min(s, 16))
+            return max(1, min(s, FlintWebServer._MAX_CLIENT_SCALE))
         except (ValueError, IndexError):
             return 1
 
