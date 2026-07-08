@@ -590,6 +590,27 @@ def test_dnsmasq_config_includes_bind_interfaces(tool, ctx):
     )
 
 
+def test_dnsmasq_config_uses_writable_lease_file(tool, ctx):
+    """Regression: default lease file /var/lib/misc/dnsmasq.leases lives in a
+    root-owned directory the unprivileged flint user can't write to —
+    confirmed on hardware ("cannot open ... dnsmasq.leases"). Must point to
+    the portal's own writable tmp dir instead."""
+    EVIL_PORTAL_RUNTIME._ssid = "TestNet"
+    EVIL_PORTAL_RUNTIME._iface = "wlan0"
+    EVIL_PORTAL_RUNTIME._allow_internet = False
+    written: dict = {}
+    EVIL_PORTAL_RUNTIME._write_config = lambda path, content: written.update({path: content})
+    ctx.hal.sys_exec = lambda argv: (0, "")
+    try:
+        EVIL_PORTAL_RUNTIME._setup_network(ctx)
+    except Exception:
+        pass
+    dnsmasq_conf = written.get("/tmp/flint_portal/dnsmasq.conf", "")
+    assert "dhcp-leasefile=/tmp/flint_portal/" in dnsmasq_conf, (
+        f"dnsmasq config must set a writable dhcp-leasefile path; got: {dnsmasq_conf!r}"
+    )
+
+
 def test_dnsmasq_config_excludes_invalid_server_wildcard(tool, ctx):
     """dnsmasq config must not include 'server=/*/' — it is not a valid wildcard."""
     EVIL_PORTAL_RUNTIME._ssid = "TestNet"

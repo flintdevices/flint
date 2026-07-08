@@ -153,6 +153,32 @@ def test_stop_calls_wifi_nat_down_regardless_of_allow_internet(rt, ctx):
     assert "nat_down" in calls, "wifi_nat_down must be called even without internet"
 
 
+def test_start_portal_tears_down_network_on_setup_failure(rt, ctx):
+    """Regression: if _setup_network fails partway through (e.g. hostapd
+    starts fine but dnsmasq fails), the failure path must still kill any
+    started daemons, release the AP interface, and hand the network stack
+    back — not just call wifi_nat_down() and leave hostapd/NetworkManager
+    in a broken state. Confirmed on hardware: dnsmasq failing after hostapd
+    succeeded left an orphaned hostapd process and NetworkManager stopped,
+    with no working WiFi until manually recovered."""
+    rt._iface = "wlan0"
+    rt._ssid = "TestNet"
+    rt._allow_internet = False
+    calls: list = []
+    rt._setup_network = lambda ctx: (_ for _ in ()).throw(RuntimeError("dnsmasq failed"))
+    ctx.hal.wifi_ap_down = lambda iface: calls.append(("ap_down", iface))
+    ctx.hal.wifi_nat_down = lambda: calls.append(("nat_down",))
+    ctx.hal.sys_exec = lambda argv: calls.append(("sys_exec", list(argv))) or (0, "")
+
+    rt._start_portal(ctx)
+
+    assert rt.error == "dnsmasq failed"
+    assert ("ap_down", "wlan0") in calls, "must release the AP interface on setup failure"
+    assert ("nat_down",) in calls, "must reset NAT/ip_forward on setup failure"
+    restarts = [c for c in calls if c[0] == "sys_exec" and "systemctl" in c[1] and "restart" in c[1]]
+    assert restarts, "must restart the network stack on setup failure, or WiFi stays broken"
+
+
 def test_setup_network_raises_on_hostapd_failure(rt, ctx):
     rt._ssid = "TestNet"
     rt._iface = "wlan0"

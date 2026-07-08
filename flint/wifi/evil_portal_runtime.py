@@ -131,6 +131,16 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
         if ctx is None:
             self._remove_icon()
             return
+        self._teardown_network(ctx)
+        self._remove_icon()
+
+    def _teardown_network(self, ctx: Any) -> None:
+        """Kill hostapd/dnsmasq, release the AP interface, and hand the
+        network stack back to NetworkManager. Used both by stop() and by
+        _start_portal()'s failure path — a partial setup failure (e.g.
+        hostapd succeeds but dnsmasq fails) must not leave hostapd running
+        and NetworkManager stopped with no cleanup, which otherwise leaves
+        the device with no working WiFi until manually recovered."""
         hal = ctx.hal
         self._kill_by_pidfile("/tmp/flint_portal/hostapd.pid", ctx)
         self._kill_by_pidfile("/tmp/flint_portal/dnsmasq.pid", ctx)
@@ -140,7 +150,6 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
             code, _ = hal.sys_exec(["sudo", "systemctl", "restart", service])
             if code == 0:
                 break
-        self._remove_icon()
 
     def _kill_by_pidfile(self, pidfile: str, ctx: Any) -> None:
         try:
@@ -179,11 +188,11 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
             self._run_http_server(ctx)
         except Exception as exc:
             self._error = str(exc)
+            if ctx is not None:
+                self._teardown_network(ctx)
         finally:
             self._running = False
             self._remove_icon()
-            if ctx is not None:
-                ctx.hal.wifi_nat_down()
 
     def _checked_exec(self, argv: list[str], ctx: Any) -> str:
         code, out = ctx.hal.sys_exec(argv)
@@ -209,6 +218,11 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
             "dhcp-option=3,192.168.4.1\ndhcp-option=6,192.168.4.1\n"
             "address=/#/192.168.4.1\n"
             "no-resolv\nno-poll\n"
+            # Default lease file (/var/lib/misc/dnsmasq.leases) lives in a
+            # root-owned directory the unprivileged flint user can't write
+            # to — confirmed on hardware: "cannot open ... dnsmasq.leases".
+            # Use the portal's own writable tmp dir instead.
+            "dhcp-leasefile=/tmp/flint_portal/dnsmasq.leases\n"
         )
         self._write_config("/tmp/flint_portal/dnsmasq.conf", dnsmasq_conf)
 
