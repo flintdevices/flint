@@ -179,6 +179,7 @@ class FlintWebServer:
         self._cli_dispatcher: "CliDispatcher | None" = None
 
     def _get_cli_dispatcher(self) -> "CliDispatcher":
+        assert self._hal is not None, "CliDispatcher requires a HAL"
         if self._cli_dispatcher is None:
             from flint.core.context import FlintContext
             ctx = FlintContext(hal=self._hal, registry=self._registry)
@@ -351,6 +352,9 @@ class FlintWebServer:
 
     async def _ws_cli_handler(self, ws, tool_id: str) -> None:
         import json as _json
+        if self._hal is None:
+            await ws.send(_json.dumps({"type": "error", "error": "not_cli_capable"}))
+            return
         args: dict = {}
         try:
             first = await asyncio.wait_for(ws.__aiter__().__anext__(), timeout=5.0)
