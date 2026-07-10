@@ -1,6 +1,6 @@
 [project]
 name = "flint"
-version = "0.0.45"
+version = "0.0.46"
 requires-python = ">=3.11"
 dependencies = [
     "pillow",
