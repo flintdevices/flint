@@ -10,7 +10,6 @@ Pinmap (Cardputer-Adv → Cap ST25R3916):
 from __future__ import annotations
 
 import time
-from typing import Any
 
 from flint.hal.ports import NfcPort
 
@@ -31,39 +30,32 @@ _ST25_CHIP_ID = 0xC0
 
 
 class RealNfcHAL(NfcPort):
-    def __init__(self, pins) -> None:
-        self._pins    = pins
-        self._spi: Any = None
-        self._gpio_ready = False
+    def __init__(self, pins, transport=None) -> None:
+        self._pins = pins
+        self._io = transport
+        self._ready = False
 
     def _ensure_hw(self) -> None:
-        if self._spi is not None:
+        if self._ready:
             return
-        import spidev
-        import RPi.GPIO as GPIO
-
-        GPIO.setmode(GPIO.BCM)
-        GPIO.setup(self._pins.irq_pin, GPIO.IN)
-        self._gpio_ready = True
-
-        spi = spidev.SpiDev()
-        spi.open(self._pins.spi_bus, self._pins.spi_dev)
-        spi.max_speed_hz = 4_000_000
-        spi.mode = 1
-        self._spi = spi
-
+        if self._io is None:
+            from flint.hal.real.spi_gpio import RpiSpiGpio
+            self._io = RpiSpiGpio(spi_mode=1, max_speed_hz=4_000_000)
+        self._io.setup_input(self._pins.irq_pin)
+        self._io.open(self._pins.spi_bus, self._pins.spi_dev)
         self._st25_send_command(_CMD_SET_DEFAULT)
         time.sleep(0.005)
+        self._ready = True
 
     def _st25_write_reg(self, addr: int, value: int) -> None:
-        self._spi.xfer2([addr & 0x3F, value])
+        self._io.xfer([addr & 0x3F, value])
 
     def _st25_read_reg(self, addr: int) -> int:
-        result = self._spi.xfer2([0x40 | addr, 0x00])
+        result = self._io.xfer([0x40 | addr, 0x00])
         return result[1]
 
     def _st25_send_command(self, cmd: int) -> None:
-        self._spi.xfer2([0x80 | cmd])
+        self._io.xfer([0x80 | cmd])
 
     def _field_on(self) -> None:
         self._st25_write_reg(_REG_OP_CTRL_A, 0x08)  # TX on, RF field enabled
@@ -73,16 +65,15 @@ class RealNfcHAL(NfcPort):
         self._st25_write_reg(_REG_OP_CTRL_A, 0x00)
 
     def _wait_irq(self, timeout_s: float = 0.1) -> bool:
-        import RPi.GPIO as GPIO
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            if GPIO.input(self._pins.irq_pin):
+            if self._io.read(self._pins.irq_pin):
                 return True
             time.sleep(0.001)
         return False
 
     def _read_fifo(self, length: int) -> list[int]:
-        return self._spi.xfer2([0xBF] + [0x00] * length)[1:]
+        return self._io.xfer([0xBF] + [0x00] * length)[1:]
 
     def _scan_iso14443a(self) -> list[dict]:
         self._st25_write_reg(_REG_MODE_DEF, 0x00)  # ISO14443A mode

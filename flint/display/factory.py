@@ -25,7 +25,8 @@ def build_display(caps: "DeviceCapabilities | None" = None) -> Display:
         from flint.hal.capabilities import PixelFormat
         if caps.pixel_format == PixelFormat.MONO1BIT:
             from flint.display.eink_display import EinkDisplay
-            return EinkDisplay(caps)
+            from flint.hal.real.spi_gpio import RpiSpiGpio
+            return EinkDisplay(caps, transport=RpiSpiGpio(spi_mode=0b00, max_speed_hz=4_000_000))
 
     if FLINT_TARGET == TARGET_FLIPPERONE:
         raise NotImplementedError("Flipper One target is not yet implemented")

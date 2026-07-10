@@ -70,27 +70,22 @@ class EinkDisplay(Display):
     Transparently drops frames that arrive faster than refresh_interval_ms.
     """
 
-    def __init__(self, caps) -> None:
+    def __init__(self, caps, transport=None) -> None:
         self._w   = caps.display_width   # 250
         self._h   = caps.display_height  # 122
         self.refresh_interval_ms = caps.display_refresh_interval_ms  # 2000
         self._last_refresh_at: float = 0.0
         self._last_buf: bytes | None = None
 
-        import spidev
-        import RPi.GPIO as GPIO
+        if transport is None:
+            from flint.hal.real.spi_gpio import RpiSpiGpio
+            transport = RpiSpiGpio(spi_mode=0b00, max_speed_hz=4_000_000)
+        self._io = transport
 
-        self._gpio = GPIO
-        GPIO.setmode(GPIO.BCM)
-        GPIO.setwarnings(False)
-        GPIO.setup(_PIN_RST,  GPIO.OUT)
-        GPIO.setup(_PIN_DC,   GPIO.OUT)
-        GPIO.setup(_PIN_BUSY, GPIO.IN)
-
-        self._spi = spidev.SpiDev()
-        self._spi.open(0, 0)              # bus=0, device=0 (CE0)
-        self._spi.max_speed_hz = 4_000_000
-        self._spi.mode = 0b00
+        self._io.setup_output(_PIN_RST)
+        self._io.setup_output(_PIN_DC)
+        self._io.setup_input(_PIN_BUSY)
+        self._io.open(0, 0)
 
         self._hw_init()
         self._full_refresh(bytes([0xFF] * (self._w * ((self._h + 7) // 8))))
@@ -114,36 +109,36 @@ class EinkDisplay(Display):
         white_buf = bytes([0xFF] * (self._w * ((self._h + 7) // 8)))
         self._full_refresh(white_buf)
         self._deep_sleep()
-        self._spi.close()
-        self._gpio.cleanup()
+        self._io.close()
+        self._io.cleanup()
 
     def _send_cmd(self, cmd: int) -> None:
-        self._gpio.output(_PIN_DC, self._gpio.LOW)
-        self._spi.xfer2([cmd])
+        self._io.write(_PIN_DC, False)
+        self._io.xfer([cmd])
 
     def _send_data(self, data) -> None:
-        self._gpio.output(_PIN_DC, self._gpio.HIGH)
+        self._io.write(_PIN_DC, True)
         if isinstance(data, int):
-            self._spi.xfer2([data])
+            self._io.xfer([data])
         else:
-            chunk = 4096
             data = bytes(data)
+            chunk = 4096
             for i in range(0, len(data), chunk):
-                self._spi.xfer2(list(data[i:i + chunk]))
+                self._io.xfer(list(data[i:i + chunk]))
 
     def _wait_busy(self, timeout: float = 10.0) -> None:
         deadline = time.monotonic() + timeout
-        while self._gpio.input(_PIN_BUSY) == self._gpio.HIGH:
+        while self._io.read(_PIN_BUSY):
             if time.monotonic() > deadline:
                 raise TimeoutError("EinkDisplay: BUSY pin did not clear")
             time.sleep(0.01)
 
     def _hw_reset(self) -> None:
-        self._gpio.output(_PIN_RST, self._gpio.HIGH)
+        self._io.write(_PIN_RST, True)
         time.sleep(0.1)
-        self._gpio.output(_PIN_RST, self._gpio.LOW)
+        self._io.write(_PIN_RST, False)
         time.sleep(0.002)
-        self._gpio.output(_PIN_RST, self._gpio.HIGH)
+        self._io.write(_PIN_RST, True)
         time.sleep(0.1)
 
     def _hw_init(self) -> None:

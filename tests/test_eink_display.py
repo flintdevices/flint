@@ -3,19 +3,10 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from PIL import Image
 
-
-@pytest.fixture
-def mock_spi():
-    with patch.dict("sys.modules", {
-        "spidev": MagicMock(),
-        "RPi": MagicMock(),
-        "RPi.GPIO": MagicMock(),
-    }):
-        yield
+from flint.hal.mock.spi_gpio import MockSpiGpio
 
 
 def _make_caps(w=250, h=122):
@@ -29,7 +20,7 @@ def _make_caps(w=250, h=122):
     )
 
 
-def test_rgb_to_1bit_white_image(mock_spi):
+def test_rgb_to_1bit_white_image():
     from flint.display.eink_display import rgb_to_1bit
     img = Image.new("RGB", (250, 122), (255, 255, 255))
     buf = rgb_to_1bit(img)
@@ -38,7 +29,7 @@ def test_rgb_to_1bit_white_image(mock_spi):
     assert all(b == 0xFF for b in buf)   # white = 1 in e-ink convention
 
 
-def test_rgb_to_1bit_black_image(mock_spi):
+def test_rgb_to_1bit_black_image():
     from flint.display.eink_display import rgb_to_1bit
     img = Image.new("RGB", (250, 122), (0, 0, 0))
     buf = rgb_to_1bit(img)
@@ -52,7 +43,7 @@ def test_rgb_to_1bit_black_image(mock_spi):
         assert buf[base + 15] & 0xC0 == 0x00, f"col {col}: rows 120-121 must be black in byte 15"
 
 
-def test_rgb_to_1bit_buffer_layout(mock_spi):
+def test_rgb_to_1bit_buffer_layout():
     """Single black pixel at (col=0, row=0) — all others white.
 
     The packer flips left-right, so logical column 0 lands on the last gate
@@ -68,14 +59,14 @@ def test_rgb_to_1bit_buffer_layout(mock_spi):
         "no other bytes should be affected"
 
 
-def test_eink_display_throttles_excess_frames(mock_spi):
+def test_eink_display_throttles_excess_frames():
     """show() called faster than refresh_interval_ms must drop excess frames."""
     from flint.display.eink_display import EinkDisplay
     caps = _make_caps()
 
     with patch("flint.display.eink_display.EinkDisplay._hw_init"), \
          patch("flint.display.eink_display.EinkDisplay._full_refresh") as mock_refresh:
-        display = EinkDisplay(caps)
+        display = EinkDisplay(caps, transport=MockSpiGpio())
         init_calls = mock_refresh.call_count  # 1 for the startup clear
         display._last_refresh_at = time.monotonic()  # pretend just refreshed
 
@@ -86,14 +77,14 @@ def test_eink_display_throttles_excess_frames(mock_spi):
         assert mock_refresh.call_count == init_calls, "Frames must be dropped within throttle window"
 
 
-def test_eink_display_allows_frame_after_interval(mock_spi):
+def test_eink_display_allows_frame_after_interval():
     """show() must call _full_refresh after refresh_interval_ms has elapsed."""
     from flint.display.eink_display import EinkDisplay
     caps = _make_caps()
 
     with patch("flint.display.eink_display.EinkDisplay._hw_init"), \
          patch("flint.display.eink_display.EinkDisplay._full_refresh") as mock_refresh:
-        display = EinkDisplay(caps)
+        display = EinkDisplay(caps, transport=MockSpiGpio())
         init_calls = mock_refresh.call_count  # 1 for the startup clear
         display._last_refresh_at = time.monotonic() - 3.0  # 3s ago > 2000ms interval
 
@@ -103,14 +94,14 @@ def test_eink_display_allows_frame_after_interval(mock_spi):
         assert mock_refresh.call_count == init_calls + 1
 
 
-def test_eink_display_skips_unchanged_frames(mock_spi):
+def test_eink_display_skips_unchanged_frames():
     """Identical content must not re-trigger a full refresh — avoids periodic flash."""
     from flint.display.eink_display import EinkDisplay
     caps = _make_caps()
 
     with patch("flint.display.eink_display.EinkDisplay._hw_init"), \
          patch("flint.display.eink_display.EinkDisplay._full_refresh") as mock_refresh:
-        display = EinkDisplay(caps)
+        display = EinkDisplay(caps, transport=MockSpiGpio())
         init_calls = mock_refresh.call_count  # 1 for the startup clear
         img = Image.new("RGB", (250, 122), (255, 255, 255))
 
@@ -127,9 +118,9 @@ def test_eink_display_skips_unchanged_frames(mock_spi):
         assert mock_refresh.call_count == init_calls + 2, "Changed frame must refresh"
 
 
-def test_eink_refresh_interval_ms_property(mock_spi):
+def test_eink_refresh_interval_ms_property():
     from flint.display.eink_display import EinkDisplay
     caps = _make_caps()
     with patch("flint.display.eink_display.EinkDisplay._hw_init"):
-        display = EinkDisplay(caps)
+        display = EinkDisplay(caps, transport=MockSpiGpio())
         assert display.refresh_interval_ms == 2000
