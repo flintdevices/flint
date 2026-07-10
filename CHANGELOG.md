@@ -6,6 +6,16 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.46] - 2026-07-10
+
+### CLI
+- **New:** CLI access to all offensive tools (Wi-Fi attacks, Bluetooth, RF, LoRa, NFC, IR, DNS spoofing, and more) with the exact same start/stop behavior as on-device
+- **Improved:** Shell tools (nmap, dig, ping) are now hidden by default in flint-cli — use `--shell` to include them
+- **Fixed:** Packaging bug that broke the flint-cli wrapper on every dpkg upgrade
+- **Improved:** New `make sync-live` command for quick-iteration testing on already-installed devices without rebuilding the .deb package
+
+---
+
 ## [0.0.45] - 2026-07-08
 
 ### CLI
