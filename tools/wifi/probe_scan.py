@@ -1,9 +1,10 @@
 from __future__ import annotations
 import json
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.nav_mixin import NavigationMixin
@@ -12,6 +13,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
 from flint.ui.key_hints import render_key_hints
 from pixie.keys import KEY1, KEY2
+from pixie.screens.param_screen import ParamDef
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import render_no_monitor
@@ -41,6 +43,8 @@ OK      Start / stop
 ▲▼      Scroll list
 BACK    Exit
 """
+
+    cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
         self._no_monitor: bool = False
@@ -85,6 +89,55 @@ BACK    Exit
             except Exception:
                 pass
             self._mon_iface = None
+        self._ctx = None
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "probe scan is already running"})
+            return
+        if not ctx.capabilities.has_monitor_mode:
+            emit({"type": "line", "text": "monitor mode not available"})
+            return
+
+        self._ctx = ctx
+        self._error = None
+        if not self._iface:
+            ifaces = ctx.hal.sys_net_interfaces() or []
+            self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
+
+        self._toggle_capture()
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+            return
+        emit({"type": "line", "text": f"probe scan starting: iface={self._iface}"})
+
+        reported = 0
+        while self._running and not should_stop():
+            with self._lock:
+                count = len(self._probes)
+            if count != reported:
+                emit({"type": "line", "text": f"probes seen: {count}"})
+                reported = count
+            time.sleep(0.5)
+
+        if self._running:
+            self._toggle_capture()
+
+        error = self._error
+        if error:
+            emit({"type": "line", "text": f"error: {error}"})
+        with self._lock:
+            data = {
+                mac: {"ssids": sorted(ssids), "rssi": self._signal.get(mac)}
+                for mac, ssids in self._probes.items()
+            }
+        emit({"type": "result", "data": {"probes": data}})
         self._ctx = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:

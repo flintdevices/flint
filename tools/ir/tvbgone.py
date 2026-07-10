@@ -3,7 +3,7 @@ import re
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -17,6 +17,7 @@ from flint.ui.focus import FocusRing
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import SelectField
 from tools.ir._parser import parse_ir_file
 
@@ -103,6 +104,11 @@ OK / TAB   Start / stop blasting codes
 BACK       Exit
 """
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="region", label="Region", type="enum", default="ALL", choices=list(_REGIONS)),
+        ParamDef(key="brand", label="Brand", type="enum", default="", choices=[""] + _brand_list),
+    ]
+
     def __init__(self) -> None:
         self._region_sel = SelectField("Region", list(_REGIONS), _REGIONS[0])
         self._brand_sel = SelectField("Brand", _brand_list, _brand_list[0] if _brand_list else "")
@@ -114,6 +120,68 @@ BACK       Exit
         self._error: str | None = None
         self._cancelled: bool = False
         self._ctx: Any = None
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._state in ("running", "paused"):
+            emit({"type": "line", "text": "tvbgone is already running"})
+            return
+
+        brand = str(args.get("brand") or "")
+        region = str(args.get("region") or "ALL")
+        if brand:
+            codes = _codes_for_brand(brand)
+            desc = f"brand={brand}"
+        else:
+            codes = _codes_for_region(region)
+            desc = f"region={region}"
+
+        if not codes:
+            emit({"type": "line", "text": f"no codes for {desc}"})
+            emit({"type": "result", "data": {"sent": 0, "total": 0, "state": "error"}})
+            return
+
+        self._ctx = ctx
+        self._total = len(codes)
+        self._index = 0
+        self._cur_name = ""
+        self._cancelled = False
+        self._error = None
+        self._state = "running"
+        emit({"type": "line", "text": f"blasting {self._total} codes ({desc})"})
+
+        thread = threading.Thread(target=self._worker, args=(codes,), daemon=True)
+        thread.start()
+
+        reported = 0
+        while thread.is_alive():
+            if should_stop():
+                self._cancelled = True
+            if self._cur_name and self._index + 1 > reported:
+                reported = self._index + 1
+                emit({"type": "line", "text": f"sent {reported}/{self._total}: {self._cur_name}"})
+            thread.join(timeout=0.02)
+
+        if self._state == "done":
+            reported = self._total
+            final_state = "done"
+        elif self._state == "error":
+            final_state = "error"
+        else:
+            final_state = "cancelled"
+        self._state = "idle"
+
+        emit({"type": "result", "data": {
+            "sent": reported,
+            "total": self._total,
+            "state": final_state,
+            "error": self._error,
+        }})
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx

@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
+import unittest.mock
 import pytest
 from PIL import Image
 
@@ -93,4 +94,53 @@ def test_render_does_not_use_hardcoded_rgb(tool, ctx):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_start_scan") as mock_start:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_start.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_scan_and_stops_on_should_stop(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.beacon_monitor.time.sleep", lambda s: None)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert tool._iface
+    assert not tool._running
+    assert any(e["type"] == "result" for e in events)
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_beacons(tool, ctx, monkeypatch):
+    real_sleep = time.sleep
+    monkeypatch.setattr("tools.wifi.beacon_monitor.time.sleep", lambda s: real_sleep(0.01))
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 5
+
+    events = []
+    tool.cli_run(ctx, {}, events.append, should_stop)
+
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("beacon:" in line for line in lines)
+
+    results = [e["data"] for e in events if e["type"] == "result"]
+    assert results
+    assert results[0]["beacons"]
     tool.deinit(ctx)

@@ -143,3 +143,83 @@ def test_assets_valid_json():
 
     brands = json.loads((assets / "cctv_brand_sigs.json").read_text())
     assert isinstance(brands, dict) and len(brands) > 0
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"mode"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool.init(ctx)
+    tool._scanning = True
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+    tool.deinit(ctx)
+
+
+def test_cli_run_starts_scan_with_mode(tool, ctx, monkeypatch):
+    import threading as th
+
+    started: list = []
+
+    class FakeThread:
+        def __init__(self, target=None, daemon=None, **kw):
+            started.append(target)
+
+        def start(self) -> None:
+            pass
+
+    monkeypatch.setattr(th, "Thread", FakeThread)
+
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"mode": "Single"}, events.append, lambda: True)
+
+    assert tool._worker in started
+    assert tool._mode_idx == tool._MODES.index("Single")
+    assert tool._stop is True
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("scan starting" in line for line in lines)
+    assert any(e["type"] == "result" for e in events)
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_found_cameras(tool, ctx, monkeypatch):
+    import threading as th
+
+    class FakeThread:
+        def __init__(self, target=None, daemon=None, **kw):
+            self._target = target
+
+        def start(self) -> None:
+            if self._target == tool._worker:
+                with tool._lock:
+                    tool._cameras = [{
+                        "ip": "10.0.0.5", "brand": "Hikvision", "open_ports": [80],
+                        "login_url": "", "creds": None, "streams": [], "mjpeg_urls": [],
+                    }]
+
+    monkeypatch.setattr(th, "Thread", FakeThread)
+    monkeypatch.setattr("tools.net.cctv_scanner.time.sleep", lambda s: None)
+
+    tool.init(ctx)
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 1  # let the loop run exactly once
+
+    events = []
+    tool.cli_run(ctx, {}, events.append, should_stop)
+
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("10.0.0.5" in line for line in lines)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["cameras"][0]["ip"] == "10.0.0.5"
+    tool.deinit(ctx)

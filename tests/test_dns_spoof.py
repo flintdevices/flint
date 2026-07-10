@@ -150,3 +150,69 @@ def test_render_status_view_running_state(tool, ctx):
     draw = ScaledDraw(img)
     tool.render(draw, img, theme=Theme())
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"iface", "site"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    import unittest.mock
+    tool._running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_start_attack") as mock_start:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_start.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+class _SyncThread:
+    """Runs target() synchronously in .start(), for deterministic cli_run tests."""
+
+    def __init__(self, target=None, args=(), daemon=None):
+        self._target = target
+        self._args = args
+
+    def start(self) -> None:
+        if self._target is not None:
+            self._target(*self._args)
+
+
+def test_cli_run_starts_attack_with_args(tool, ctx):
+    import unittest.mock
+
+    def fake_start():
+        tool._running = False
+
+    events = []
+    with unittest.mock.patch.object(tool, "_start_attack", side_effect=fake_start), \
+         unittest.mock.patch.object(tool, "_stop_attack") as mock_stop, \
+         unittest.mock.patch("tools.net.dns_spoof.threading.Thread", _SyncThread):
+        tool.cli_run(ctx, {"iface": "eth1", "site": "instagram"}, events.append, lambda: True)
+    assert tool._iface == "eth1"
+    assert tool._site == "instagram"
+    mock_stop.assert_called_once()
+    assert any(e["type"] == "result" for e in events)
+
+
+def test_cli_run_reports_error_in_result(tool, ctx):
+    import unittest.mock
+
+    def fake_start():
+        tool._error = "no such interface"
+        tool._running = False
+
+    events = []
+    with unittest.mock.patch.object(tool, "_start_attack", side_effect=fake_start), \
+         unittest.mock.patch.object(tool, "_stop_attack"), \
+         unittest.mock.patch("tools.net.dns_spoof.threading.Thread", _SyncThread):
+        tool.cli_run(ctx, {}, events.append, lambda: True)
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("no such interface" in line for line in lines)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["error"] == "no such interface"

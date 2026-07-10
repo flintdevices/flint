@@ -21,7 +21,7 @@ import socket
 import socketserver
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from flint.core.tool import flint_tool
 from flint.display.theme import SUCCESS, ERROR, WARNING
@@ -302,6 +302,43 @@ BACK    Exit
         self._serve_param_screen: ParamScreen | None = None
         self._listen_port_input: TextInput | None = None
         self._listen_focus = FocusRing(1)
+
+    cli_params: list[ParamDef] = list(_PARAMS)
+
+    def cli_run(
+        self,
+        ctx: "FlintContext",
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._worker is not None and self._worker.is_alive():
+            emit({"type": "line", "text": "payload_gen is already running"})
+            return
+
+        if self._param_screen is None:
+            self.init(ctx)
+        assert self._param_screen is not None
+
+        for key in ("payload", "lhost", "lport", "format", "outfile"):
+            if key in args:
+                self._param_screen.values[key] = args[key]
+
+        self._error = None
+        self._result_msg = ""
+        self._worker = threading.Thread(target=self._generate, daemon=True)
+        self._worker.start()
+        self._worker.join(timeout=10)
+
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        else:
+            emit({"type": "line", "text": f"payload written: {self._result_msg}"})
+        emit({"type": "result", "data": {
+            "outfile": self._serve_file,
+            "message": self._result_msg,
+            "error": self._error,
+        }})
 
     def init(self, ctx: "FlintContext") -> None:
         has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable
 
 
 from flint.core.nav_mixin import NavigationMixin
@@ -12,6 +12,7 @@ from flint.display.theme import ERROR, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import draw_tool_header
 from pixie.keys import KEY1
+from pixie.screens.param_screen import ParamDef
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import render_no_monitor
 from pixie.widgets import ScrollableTable
@@ -141,6 +142,8 @@ OK      Start / stop
 BACK    Exit
 """
 
+    cli_params: list[ParamDef] = []
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._clients: list[dict] = []
@@ -234,6 +237,48 @@ BACK    Exit
             except Exception:
                 pass
             self._mon_iface = None
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "station scan is already running"})
+            return
+        if not ctx.capabilities.has_monitor_mode:
+            emit({"type": "line", "text": "monitor mode not available"})
+            return
+
+        self._ctx = ctx
+        self._running = True
+        self._error = None
+        self._clients = []
+        self._aps = {}
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
+        threading.Thread(target=self._worker, args=(self._iface,), daemon=True).start()
+        emit({"type": "line", "text": f"station scan starting: iface={self._iface}"})
+
+        reported = 0
+        while self._running and not should_stop():
+            with self._lock:
+                count = len(self._clients)
+            if count != reported:
+                emit({"type": "line", "text": f"clients seen: {count}"})
+                reported = count
+            time.sleep(0.5)
+
+        self.deinit(ctx)
+
+        error = self._error
+        if error:
+            emit({"type": "line", "text": f"error: {error}"})
+        with self._lock:
+            clients = list(self._clients)
+        emit({"type": "result", "data": {"clients": clients}})
 
     def _clamp_table_scroll(self, rect_h: int) -> None:
         if self._table is None:

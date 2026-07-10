@@ -291,7 +291,10 @@ class FlintWebServer:
         if base_path == "/api/cli/tools":
             if self._hal is None:
                 return _ok("application/json", b"[]")
-            return _ok("application/json", json.dumps(self._get_cli_dispatcher().list_schemas()).encode())
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(path).query)
+            include_shell = qs.get("shell", ["0"])[0] in ("1", "true")
+            schemas = self._get_cli_dispatcher().list_schemas(include_shell=include_shell)
+            return _ok("application/json", json.dumps(schemas).encode())
         if base_path.startswith("/ws/"):
             # Return None to proceed with WS upgrade; for non-upgrade GETs the
             # websockets library will reject the handshake — but we need to

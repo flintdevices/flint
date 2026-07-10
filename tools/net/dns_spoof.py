@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import http.server
 import threading
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.dependency import Dependency
@@ -96,6 +97,39 @@ BACK    Exit
         self._site_idx = 0
         self._lock = threading.Lock()
         self._sites = _SITES
+
+    cli_params: list[ParamDef] = [
+        ParamDef(key="iface", label="Iface", type="string", default="wlan0"),
+        ParamDef(key="site", label="Site", type="enum",
+                 default=_SITES[0] if _SITES else "", choices=_SITES),
+    ]
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "dns spoof is already running"})
+            return
+
+        self._ctx = ctx
+        self._iface = str(args.get("iface", self._iface))
+        self._site = str(args.get("site", self._site))
+        self._error = None
+        self._running = True
+        emit({"type": "line", "text": f"dns spoof starting: iface={self._iface} site={self._site}"})
+        threading.Thread(target=self._start_attack, daemon=True).start()
+
+        while self._running and not should_stop():
+            time.sleep(0.5)
+
+        self._stop_attack()
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {"iface": self._iface, "site": self._site, "error": self._error}})
 
     # ------------------------------------------------------------------
     # Tool contract

@@ -31,10 +31,22 @@ async def server(registry, remote_input):
 
 
 @pytest.mark.asyncio
-async def test_get_cli_tools_lists_shell_tools(server):
+async def test_get_cli_tools_excludes_shell_tools_by_default(server):
     import aiohttp
     async with aiohttp.ClientSession() as session:
         url = f"http://127.0.0.1:{server.port}/api/cli/tools"
+        async with session.get(url) as r:
+            assert r.status == 200
+            data = await r.json()
+            ids = {t["id"] for t in data}
+            assert "dig" not in ids
+
+
+@pytest.mark.asyncio
+async def test_get_cli_tools_lists_shell_tools_when_requested(server):
+    import aiohttp
+    async with aiohttp.ClientSession() as session:
+        url = f"http://127.0.0.1:{server.port}/api/cli/tools?shell=1"
         async with session.get(url) as r:
             assert r.status == 200
             data = await r.json()

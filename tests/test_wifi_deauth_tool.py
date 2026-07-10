@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
+import unittest.mock
 import pytest
 from PIL import Image
 from flint.display.config import ScaledDraw
@@ -19,6 +20,24 @@ def ctx():
 def tool():
     from tools.wifi.wifi_deauth import WifiDeauth
     return WifiDeauth()
+
+
+class _ImmediateThread:
+    """Runs the target synchronously so worker side effects are observable."""
+
+    def __init__(self, target=None, args=(), daemon=None):
+        self._target = target
+        self._args = args
+
+    def start(self) -> None:
+        if self._target is not None:
+            self._target(*self._args)
+
+    def is_alive(self) -> bool:
+        return False
+
+    def join(self, timeout=None) -> None:
+        pass
 
 
 # ---------------------------------------------------------------------------
@@ -266,3 +285,61 @@ def test_render_does_not_raise_after_deinit(tool, ctx):
     tool.init(ctx)
     tool.deinit(ctx)
     _render(tool)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"bssid", "client", "count", "iface"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_attack_worker") as mock_worker:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_worker.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_attack_with_args(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.wifi_deauth.threading.Thread", _ImmediateThread)
+    events = []
+    with unittest.mock.patch.object(tool, "_attack_worker"):
+        tool.cli_run(
+            ctx,
+            {"bssid": "AA:BB:CC:DD:EE:FF", "client": "11:22:33:44:55:66", "count": 5, "iface": "wlan1mon"},
+            events.append,
+            lambda: True,
+        )
+    assert tool._param_screen.values["bssid"] == "AA:BB:CC:DD:EE:FF"
+    assert tool._param_screen.values["client"] == "11:22:33:44:55:66"
+    assert tool._param_screen.values["count"] == 5
+    assert tool._param_screen.values["iface"] == "wlan1mon"
+    assert any(e["type"] == "result" for e in events)
+
+
+def test_cli_run_reports_packet_progress(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.wifi_deauth.threading.Thread", _ImmediateThread)
+    monkeypatch.setattr("tools.wifi.wifi_deauth.time.sleep", lambda s: None)
+
+    def fake_attack() -> None:
+        tool._packets = 3
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 1
+
+    events = []
+    with unittest.mock.patch.object(tool, "_attack_worker", side_effect=fake_attack):
+        tool.cli_run(ctx, {}, events.append, should_stop)
+
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("packets: 3" in line for line in lines)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["packets"] == 3

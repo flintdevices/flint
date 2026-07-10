@@ -4,7 +4,7 @@ import os
 import random
 import threading
 import time
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.dependency import Dependency
@@ -13,6 +13,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import HEADER_H, draw_badge, draw_tool_header
+from pixie.screens.param_screen import ParamDef
 from pixie.screens.warning_screen import WarningScreen
 from flint.ui.theme import Theme
 from pixie.keys import KEY1
@@ -148,6 +149,12 @@ TAB     Switch target type
 BACK    Exit
 """
     dependencies = [Dependency(name="bluez", required=True)]
+
+    cli_params: list[ParamDef] = [
+        ParamDef(key="mode", label="Mode", type="enum", default=MODES[0], choices=list(MODES)),
+        ParamDef(key="speed", label="Speed", type="enum",
+                  default=SPEED_LABELS[2], choices=list(SPEED_LABELS)),
+    ]
 
     def __init__(self) -> None:
         self._mode_idx = 0
@@ -321,3 +328,40 @@ BACK    Exit
 
         name = random.choice(SWIFTPAIR_NAMES)
         return _build_swiftpair(name), name, True
+
+    # --- CLI support (Track 2) ------------------------------------------------
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "ble spam is already running"})
+            return
+
+        self._ctx = ctx
+        mode = str(args.get("mode", MODES[0]))
+        speed = str(args.get("speed", SPEED_LABELS[2]))
+        self._mode_idx = MODES.index(mode) if mode in MODES else 0
+        self._speed_idx = SPEED_LABELS.index(speed) if speed in SPEED_LABELS else 2
+
+        self._start_spam()
+        emit({"type": "line",
+              "text": f"ble spam started: mode={MODES[self._mode_idx]} "
+                      f"speed={SPEED_LABELS[self._speed_idx]}"})
+
+        while self._running and not should_stop():
+            time.sleep(0.5)
+
+        self._running = False
+        if self._thread is not None:
+            self._thread.join(timeout=0.3)
+            self._thread = None
+
+        with self._lock:
+            packets = self._packets
+            last_device = self._last_device
+        emit({"type": "result", "data": {"packets": packets, "last_device": last_device}})

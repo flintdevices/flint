@@ -3,6 +3,7 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 import threading
 import time
+import unittest.mock
 import pytest
 from PIL import Image
 from flint.display.config import ScaledDraw
@@ -259,4 +260,112 @@ def test_capture_credential_stores_timestamp(tool, ctx):
     tool.init(ctx)
     tool._capture_credential("1.2.3.4", {"email": "x@y.com"})
     assert "timestamp" in tool._credentials[0]
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+class _ImmediateThread:
+    """Runs the target synchronously in the caller's thread — avoids races
+    between the test assertions and a real daemon thread's scheduling."""
+
+    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+        self._target = target
+        self._args = args
+        self._kwargs = kwargs or {}
+
+    def start(self) -> None:
+        self._target(*self._args, **self._kwargs)
+
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"iface", "template", "ssid"}
+
+
+def test_cli_run_rejects_when_monitoring_already_running(tool, ctx):
+    tool._monitoring = True
+    events = []
+    with unittest.mock.patch.object(tool, "_toggle_monitoring") as mock_toggle:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_toggle.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_rejects_when_ap_already_running(tool, ctx):
+    tool._ap_running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_toggle_monitoring") as mock_toggle:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_toggle.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_monitors_probes_when_no_ssid_given(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.karma.time.sleep", lambda s: None)
+    events = []
+    tool.cli_run(ctx, {"iface": "wlan0"}, events.append, lambda: True)
+    assert tool._iface == "wlan0"
+    assert not tool._monitoring
+    results = [e["data"] for e in events if e["type"] == "result"]
+    assert results
+    assert "probes" in results[0]
+    tool.deinit(ctx)
+
+
+def test_cli_run_launches_ap_with_target_ssid(tool, ctx, monkeypatch):
+    captured: dict = {}
+
+    def fake_start_ap(ssid: str) -> None:
+        captured["ssid"] = ssid
+        tool._ap_running = True
+
+    monkeypatch.setattr(tool, "_start_ap", fake_start_ap)
+    monkeypatch.setattr("tools.wifi.karma.threading.Thread", _ImmediateThread)
+    stop_mock = unittest.mock.Mock()
+    monkeypatch.setattr(tool, "_stop_ap", stop_mock)
+
+    events = []
+    tool.cli_run(
+        ctx,
+        {"iface": "wlan1", "template": tool._template, "ssid": "TestNet"},
+        events.append,
+        lambda: True,
+    )
+
+    assert captured["ssid"] == "TestNet"
+    assert tool._iface == "wlan1"
+    stop_mock.assert_called_once()
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("launching AP" in line for line in lines)
+    results = [e["data"] for e in events if e["type"] == "result"]
+    assert results
+    assert results[0]["ssid"] == "TestNet"
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_captured_credentials(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.karma.time.sleep", lambda s: None)
+    monkeypatch.setattr("tools.wifi.karma.threading.Thread", _ImmediateThread)
+
+    def fake_start_ap(ssid: str) -> None:
+        tool._ap_running = True
+        tool._credentials.append({"ip": "10.0.0.5", "fields": {"password": "hunter2"}})
+
+    monkeypatch.setattr(tool, "_start_ap", fake_start_ap)
+    monkeypatch.setattr(tool, "_stop_ap", lambda: setattr(tool, "_ap_running", False))
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 1
+
+    events = []
+    tool.cli_run(ctx, {"ssid": "TestNet"}, events.append, should_stop)
+
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("10.0.0.5" in line and "hunter2" in line for line in lines)
     tool.deinit(ctx)

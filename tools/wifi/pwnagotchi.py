@@ -1,6 +1,7 @@
 from __future__ import annotations
 import threading
-from typing import Any
+import time
+from typing import Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -10,6 +11,7 @@ from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import render_no_monitor
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
 _HEADER_H = 18
@@ -34,6 +36,10 @@ OK      Start / stop
 BACK    Exit
 """
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="iface", label="Iface", type="string", default="wlan0"),
+    ]
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._running = False
@@ -43,6 +49,37 @@ BACK    Exit
         self._stop_event = threading.Event()
         self._table: ScrollableTable | None = None
         self._ctx: Any = None
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            emit({"type": "line", "text": "monitor mode not available on this device"})
+            return
+        if self._running:
+            emit({"type": "line", "text": "pwnagotchi detector is already running"})
+            return
+
+        self._ctx = ctx
+        self._error = None
+        self._peers = {}
+        self._stop_event = threading.Event()
+        self._iface = str(args.get("iface", "wlan0"))
+        self._start_scan()
+        emit({"type": "line", "text": f"pwnagotchi detector starting: iface={self._iface}"})
+
+        while self._running and not should_stop():
+            time.sleep(0.5)
+
+        self._stop_event.set()
+        self._running = False
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {"peers": list(self._peers.values())}})
 
     def init(self, ctx: Any) -> None:
         if not ctx.capabilities.has_monitor_mode:

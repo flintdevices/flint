@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
+import unittest.mock
 import pytest
 from PIL import Image
 
@@ -176,3 +177,73 @@ def test_config_templates_have_placeholders():
     assert "{ssid}" in hostapd
     assert "{channel}" in hostapd
     assert "{iface}" in dnsmasq
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"ssid", "bssid", "channel", "deauth_iface", "ap_iface"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_attack_worker") as mock_worker:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_worker.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_attack_with_args(tool, ctx):
+    with unittest.mock.patch.object(tool, "_attack_worker"):
+        tool.cli_run(
+            ctx,
+            {"ssid": "TargetNet", "bssid": "aa:bb:cc:dd:ee:ff", "channel": 11,
+             "deauth_iface": "wlan0", "ap_iface": "wlan1"},
+            lambda e: None,
+            lambda: True,
+        )
+    assert tool._target == {"ssid": "TargetNet", "bssid": "aa:bb:cc:dd:ee:ff", "channel": 11}
+    assert tool._deauth_iface == "wlan0"
+    assert tool._ap_iface == "wlan1"
+
+
+class _SyncThread:
+    """Runs the target synchronously on .start() — deterministic thread stand-in."""
+
+    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+        self._target = target
+        self._args = args
+        self._kwargs = kwargs or {}
+
+    def start(self) -> None:
+        if self._target is not None:
+            self._target(*self._args, **self._kwargs)
+
+
+def test_cli_run_reports_captured_credentials(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.evil_twin.time.sleep", lambda s: None)
+    monkeypatch.setattr("tools.wifi.evil_twin.threading.Thread", _SyncThread)
+
+    def fake_worker():
+        tool._credentials = [
+            {"timestamp": "t", "ip": "10.0.66.5", "fields": {"password": "letmein"}},
+        ]
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 1  # let the loop run exactly once
+
+    events = []
+    with unittest.mock.patch.object(tool, "_attack_worker", side_effect=fake_worker):
+        tool.cli_run(ctx, {}, events.append, should_stop)
+
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("10.0.66.5" in line and "letmein" in line for line in lines)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["credentials"][0]["ip"] == "10.0.66.5"

@@ -15,10 +15,11 @@ from __future__ import annotations
 import http.server
 import json
 import threading
+import time
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.dependency import Dependency
@@ -128,6 +129,15 @@ BACK    Exit
         Dependency(name="dnsmasq", required=True),
     ]
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="iface", label="Iface", type="string", default="wlan0"),
+        ParamDef(key="template", label="Portal", type="enum",
+                 default=_TEMPLATE_KEYS[0] if _TEMPLATE_KEYS else "default",
+                 choices=_TEMPLATE_KEYS or ["default"]),
+        ParamDef(key="ssid", label="Target SSID", type="string", default="",
+                 description="Launch the AP directly for this SSID; leave empty to only monitor probes"),
+    ]
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._lock = threading.Lock()
@@ -147,11 +157,64 @@ BACK    Exit
         self._selected_idx = 0
         self._attack_tab = 0       # 0=status, 1=creds table
         self._creds_scroll = 0
-
         self._table = ScrollableTable(
             columns=["SSID", "Probes"],
             col_widths=[220, 88],
         )
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._monitoring or self._ap_running:
+            emit({"type": "line", "text": "karma is already running"})
+            return
+
+        self._ctx = ctx
+        self._iface = str(args.get("iface", self._iface))
+        self._template = str(args.get("template", self._template))
+        self._probes.clear()
+        self._credentials = []
+        self._error = None
+
+        target_ssid = str(args.get("ssid", "")).strip()
+
+        if target_ssid:
+            self._active_ssid = target_ssid
+            emit({"type": "line", "text": f"launching AP: ssid={target_ssid} iface={self._iface}"})
+            threading.Thread(target=self._start_ap, args=(target_ssid,), daemon=True).start()
+
+            reported = 0
+            while self._ap_running and not should_stop():
+                with self._lock:
+                    creds = list(self._credentials)
+                for entry in creds[reported:]:
+                    emit({"type": "line",
+                          "text": f"credential captured from {entry['ip']}: {entry['fields']}"})
+                reported = len(creds)
+                time.sleep(0.5)
+
+            self._stop_ap()
+            if self._error:
+                emit({"type": "line", "text": f"error: {self._error}"})
+            emit({"type": "result", "data": {"ssid": target_ssid, "credentials": self._credentials}})
+            return
+
+        emit({"type": "line", "text": f"monitoring probes on iface={self._iface}"})
+        self._toggle_monitoring()
+
+        while self._monitoring and not should_stop():
+            time.sleep(0.5)
+
+        if self._monitoring:
+            self._toggle_monitoring()
+
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {"probes": self._sorted_ssids()}})
 
     # ------------------------------------------------------------------
     # Tool contract

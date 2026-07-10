@@ -116,3 +116,31 @@ def test_render_error_state_does_not_raise(tool, ctx):
     draw = ScaledDraw(img)
     tool.render(draw, img)
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool.init(ctx)
+    tool._scanning = True
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+    tool._scanning = False
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_signal_in_result(tool, ctx):
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["signal"] is not None
+    assert result["data"]["signal"]["freq_hz"] == 433920000
+    tool.deinit(ctx)

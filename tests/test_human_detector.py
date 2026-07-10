@@ -623,6 +623,62 @@ def test_sniff_dead_flag_set_on_sniff_error(tool, ctx):
     tool.deinit(ctx)
 
 
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+    tool.deinit(ctx)
+
+
+def test_cli_run_starts_detector(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.human_detector.time.sleep", lambda s: None)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("starting on" in line for line in lines)
+    assert any(e["type"] == "result" for e in events)
+
+
+def test_cli_run_reports_snapshot(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.human_detector.time.sleep", lambda s: None)
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 3
+
+    events = []
+    tool.cli_run(ctx, {}, events.append, should_stop)
+    result = next(e for e in events if e["type"] == "result")
+    assert "motion_now" in result["data"]
+    assert "presence" in result["data"]
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_no_monitor(tool, ctx, monkeypatch):
+    from flint.hal.capabilities import DeviceCapabilities
+    no_monitor_caps = DeviceCapabilities(
+        has_keyboard=True, display_width=320, display_height=170, has_monitor_mode=False,
+    )
+    monkeypatch.setattr(ctx.hal, "capabilities", lambda: no_monitor_caps)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert any(e["type"] == "result" for e in events)
+    result = next(e for e in events if e["type"] == "result")
+    assert "error" in result["data"]
+
+
 # Issue #8: on_key still processes OK/TAB when error is set
 def test_on_key_ignores_ok_and_tab_when_error_is_set(tool, ctx):
     """When _error is set, OK and TAB must be no-ops; only BACK should work."""

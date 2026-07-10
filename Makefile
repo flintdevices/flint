@@ -15,7 +15,7 @@ _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
-.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy run-dev build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
+.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
@@ -130,6 +130,28 @@ run-dev:
 	  FLINT_WEB=$(DEV_WEB) \
 	  FLINT_KEYBOARD_DEVICE=$(DEV_KEYBOARD_DEVICE) \
 	  python3 -m flint"
+
+# Quick-iteration sync for a device that already has the .deb installed
+# (/opt/flint + its venv). Unlike `run-dev` (full temp checkout + fresh
+# pip install), this refreshes the existing install in place — faster for
+# testing a source change without a full deb rebuild/reinstall cycle.
+# Always stops APPLaunch.service first: running flint manually alongside
+# APPLaunch fights over the same framebuffer/Wayland surface and flickers.
+sync-live:
+	@test -n "$(HOST)" || { echo "[ERROR] Usage: make sync-live HOST=flint@<ip> [SSH_PASS=xxx]"; exit 1; }
+	$(_SSH) $(HOST) "systemctl --user stop APPLaunch.service 2>/dev/null || true"
+	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync && mkdir -p /tmp/flint_sync/tools /tmp/flint_sync/flint /tmp/flint_sync/pixie"
+	$(_RSYNC) -az --exclude='__pycache__' -e ssh tools/ $(HOST):/tmp/flint_sync/tools/
+	$(_RSYNC) -az --exclude='__pycache__' -e ssh flint/ $(HOST):/tmp/flint_sync/flint/
+	$(_RSYNC) -az --exclude='__pycache__' -e ssh pixie/ $(HOST):/tmp/flint_sync/pixie/
+	$(_SSH) $(HOST) "$(_SUDO) bash -c '\
+	  rsync -a --delete /tmp/flint_sync/tools/ /opt/flint/tools/ && \
+	  rsync -a --delete /tmp/flint_sync/flint/ /opt/flint/flint/ && \
+	  rsync -a --delete /tmp/flint_sync/pixie/ /opt/flint/pixie/ && \
+	  /opt/flint/.venv/bin/pip install --quiet --no-deps /opt/flint'"
+	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync"
+	@echo "Synced to $(HOST):/opt/flint. APPLaunch is stopped — start flint manually to test, then:"
+	@echo "  ssh $(HOST) 'systemctl --user start APPLaunch.service'"
 
 clean:
 	rm -rf $(VENV) __pycache__ .pytest_cache .mypy_cache

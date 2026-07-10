@@ -13,7 +13,7 @@ import ssl
 import threading
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 
 from flint.config import DISPLAY_HEIGHT, DISPLAY_WIDTH
 from flint.display.image_utils import jpeg_to_rgb
@@ -26,6 +26,7 @@ from flint.display.theme import (
 from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import HEADER_H
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import StatCard, StatsGrid
 
 if TYPE_CHECKING:
@@ -99,6 +100,10 @@ BACK    Exit / go back
 
     _MODES = _MODES
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="mode", label="Mode", type="enum", default=_MODES[0], choices=_MODES),
+    ]
+
     def __init__(self) -> None:
         self._scanning = False
         self._stop = False
@@ -116,6 +121,48 @@ BACK    Exit / go back
         self._frame: Any = None  # PIL Image when set; Any avoids PIL import (draw-guard)
         self._lock = threading.Lock()
         self._ctx: "FlintContext | None" = None
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._get("scanning"):
+            emit({"type": "line", "text": "cctv scanner is already running"})
+            return
+
+        mode = str(args.get("mode", _MODES[0]))
+        mode_idx = _MODES.index(mode) if mode in _MODES else 0
+
+        with self._lock:
+            if self._scanning:
+                emit({"type": "line", "text": "cctv scanner is already running"})
+                return
+            self._mode_idx = mode_idx
+            self._scanning = True
+            self._stop = False
+        threading.Thread(target=self._worker, daemon=True).start()
+        emit({"type": "line", "text": f"scan starting: mode={_MODES[mode_idx]}"})
+
+        reported = 0
+        while self._get("scanning") and not should_stop():
+            with self._lock:
+                cameras = list(self._cameras)
+            for cam in cameras[reported:]:
+                emit({"type": "line",
+                      "text": f"camera found: {cam['ip']} brand={cam['brand']}"})
+            reported = len(cameras)
+            time.sleep(0.5)
+
+        if self._get("scanning"):
+            self._set(stop=True)
+
+        with self._lock:
+            cameras = list(self._cameras)
+            stats = dict(self._stats)
+        emit({"type": "result", "data": {"cameras": cameras, "stats": stats}})
 
     def init(self, ctx: "FlintContext") -> None:
         self._ctx = ctx

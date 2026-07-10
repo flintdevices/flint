@@ -198,3 +198,72 @@ def test_ok_does_not_rerun_while_script_is_running(tool, ctx):
     # _running stays True (not reset and re-triggered as a new run)
     assert tool._running is True
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"path", "script"}
+
+
+def test_cli_run_executes_inline_script(tool, ctx):
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"script": "print('hello');"}, events.append, lambda: False)
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("hello" in line for line in lines)
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_output_and_script_in_result(tool, ctx):
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"script": "print('hello');"}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["script"] == "<inline>"
+    assert any("hello" in line for line in result["data"]["output"])
+    assert result["data"]["error"] is None
+    assert result["data"]["running"] is False
+    tool.deinit(ctx)
+
+
+def test_cli_run_executes_script_from_path(tool, ctx, tmp_path):
+    script_file = tmp_path / "hi.js"
+    script_file.write_text("print('from file');")
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"path": str(script_file)}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["script"] == "hi.js"
+    assert any("from file" in line for line in result["data"]["output"])
+    tool.deinit(ctx)
+
+
+def test_cli_run_missing_path_reports_error(tool, ctx, tmp_path):
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"path": str(tmp_path / "does_not_exist.js")}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["error"]
+    tool.deinit(ctx)
+
+
+def test_cli_run_without_script_or_path_reports_error(tool, ctx):
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["error"] == "missing script"
+    tool.deinit(ctx)
+
+
+def test_cli_run_syntax_error_reported_in_result(tool, ctx):
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"script": "this is not valid javascript !!!{{{"}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["error"] is not None
+    tool.deinit(ctx)

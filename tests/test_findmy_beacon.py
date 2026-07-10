@@ -5,6 +5,7 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 import pytest
 from PIL import Image
+from unittest.mock import MagicMock
 
 from flint.ble.findmy_runtime import FINDMY_RUNTIME
 from flint.core.context import FlintContext
@@ -214,3 +215,45 @@ def test_build_beacon_tile(tool, ctx):
     assert isinstance(payload, bytes)
     assert len(payload) == 21
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"tag_type", "interval_idx", "tx_idx"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    FINDMY_RUNTIME.mark_active()
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+    FINDMY_RUNTIME.mark_stopped()
+
+
+def test_cli_run_starts_beacon_with_args_then_stops(tool, ctx):
+    ctx.hal.bt_findmy_advertise = MagicMock()
+    ctx.hal.bt_findmy_stop = MagicMock()
+    events = []
+    tool.cli_run(ctx, {"tag_type": "Samsung"}, events.append, lambda: True)
+    ctx.hal.bt_findmy_advertise.assert_called_once()
+    ctx.hal.bt_findmy_stop.assert_called_once()
+    assert not FINDMY_RUNTIME.active
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["tag_type"] == "Samsung"
+    assert result["data"]["active"] is False
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_error_when_keygen_fails(tool, ctx, monkeypatch):
+    monkeypatch.setattr(
+        "tools.ble.findmy_beacon._generate_keypair",
+        lambda: (_ for _ in ()).throw(ImportError("no cryptography")),
+    )
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert any("error" in e["text"].lower() for e in events if e["type"] == "line")
+    assert not FINDMY_RUNTIME.active

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import threading
-from typing import Any
+import time
+from typing import Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -11,6 +12,7 @@ from flint.ui.key_hints import HINT_H
 from flint.ui.primitives import HEADER_H, draw_badge
 from flint.ui.theme import Theme
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
+from pixie.screens.param_screen import ParamDef
 from flint.ble.findmy_runtime import FINDMY_RUNTIME
 
 _TAG_APPLE   = "AirTag"
@@ -90,6 +92,15 @@ OK / TAB   Toggle beacon on / off
 ▲▼         Navigate rows
 BACK       Exit
 """
+
+    cli_params: list[ParamDef] = [
+        ParamDef(key="tag_type", label="Tag Type", type="enum",
+                  default=_TAG_APPLE, choices=list(_TAG_TYPES)),
+        ParamDef(key="interval_idx", label="Interval", type="enum",
+                  default="2s", choices=["1s", "2s", "5s", "10s"]),
+        ParamDef(key="tx_idx", label="TX Power", type="enum",
+                  default="+0 dBm", choices=list(_TX_LABELS)),
+    ]
 
     def __init__(self) -> None:
         rows = [
@@ -321,3 +332,47 @@ BACK       Exit
             payload = _build_tile_payload(pub_x)
         mac = _mac_from_key(pub_x)
         return mac, payload
+
+    # --- CLI support (Track 2) ------------------------------------------------
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if FINDMY_RUNTIME.active:
+            emit({"type": "line", "text": "findmy beacon is already running"})
+            return
+
+        self._ctx = ctx
+        self.set_value("tag_type", str(args.get("tag_type", _TAG_APPLE)))
+        self.set_value("interval_idx", str(args.get("interval_idx", "2s")))
+        self.set_value("tx_idx", str(args.get("tx_idx", "+0 dBm")))
+
+        if self._pub_key_x is None:
+            self._generate_key()
+        if self._pub_key_x is None:
+            emit({"type": "line", "text": f"error: {self._error}"})
+            return
+
+        self._toggle_beacon()
+        if not FINDMY_RUNTIME.active:
+            emit({"type": "line", "text": f"error: {self._error}"})
+            return
+
+        emit({"type": "line",
+              "text": f"beacon started: tag={self.values['tag_type']} mac={self.values.get('mac')}"})
+
+        while FINDMY_RUNTIME.active and not should_stop():
+            time.sleep(0.5)
+
+        if FINDMY_RUNTIME.active:
+            self._toggle_beacon()
+
+        emit({"type": "result", "data": {
+            "mac": self.values.get("mac"),
+            "tag_type": self.values.get("tag_type"),
+            "active": FINDMY_RUNTIME.active,
+        }})

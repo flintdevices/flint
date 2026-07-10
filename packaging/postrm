@@ -1,21 +1,31 @@
 #!/bin/bash
 set -e
-rm -rf /opt/flint/.venv
-rm -f /usr/local/bin/flint
-rm -f /usr/share/APPLaunch/applications/flint.desktop
-rm -f /usr/share/APPLaunch/share/images/flint.png
 
-# Tear down the console-detach service and rebind fbcon (restore text console).
-if command -v systemctl >/dev/null 2>&1; then
-  systemctl disable --now flint-console.service || true   # ExecStop rebinds fbcon
-  rm -f /etc/systemd/system/flint-console.service
-  systemctl disable --now flint-caps.service 2>/dev/null || true
-  rm -f /etc/systemd/system/flint-caps.service
-  systemctl daemon-reload || true
-fi
-rm -rf /usr/lib/flint/helpers
-rm -f /etc/sudoers.d/flint-nexmon
-rm -f /etc/sudoers.d/flint-network
+# dpkg invokes the OLD package's postrm with "upgrade" during an in-place
+# upgrade, after the NEW package's files are already unpacked. Cleanup here
+# must only run on actual removal — otherwise every upgrade deletes files
+# (e.g. /usr/local/bin/flint) that the new package just installed and that
+# postinst has no logic to recreate.
+case "${1:-}" in
+remove | purge)
+  rm -rf /opt/flint/.venv
+  rm -f /usr/local/bin/flint
+  rm -f /usr/share/APPLaunch/applications/flint.desktop
+  rm -f /usr/share/APPLaunch/share/images/flint.png
+
+  # Tear down the console-detach service and rebind fbcon (restore text console).
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now flint-console.service || true # ExecStop rebinds fbcon
+    rm -f /etc/systemd/system/flint-console.service
+    systemctl disable --now flint-caps.service 2>/dev/null || true
+    rm -f /etc/systemd/system/flint-caps.service
+    systemctl daemon-reload || true
+  fi
+  rm -rf /usr/lib/flint/helpers
+  rm -f /etc/sudoers.d/flint-nexmon
+  rm -f /etc/sudoers.d/flint-network
+  ;;
+esac
 
 if [ "${1:-}" = "purge" ]; then
   rm -rf /var/lib/flint

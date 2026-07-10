@@ -4,6 +4,7 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 import time
 import pytest
 from PIL import Image
+from unittest.mock import MagicMock
 from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
@@ -116,3 +117,49 @@ def test_history_grows_after_receive(tool, ctx):
     time.sleep(0.1)
     tool.deinit(ctx)
     assert len(tool._history) >= initial
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"mode"}
+
+
+def test_cli_run_rejects_when_already_receiving(tool, ctx):
+    tool.init(ctx)
+    tool._receiving = True
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+    tool._receiving = False
+    tool.deinit(ctx)
+
+
+def test_cli_run_send_mode_calls_lora_send(tool, ctx):
+    tool.init(ctx)
+    ctx.hal.lora_send = MagicMock()
+    events = []
+    tool.cli_run(ctx, {"mode": "send"}, events.append, lambda: False)
+    ctx.hal.lora_send.assert_called_once()
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["sent"] is True
+    tool.deinit(ctx)
+
+
+def test_cli_run_receive_mode_reports_history(tool, ctx):
+    tool.init(ctx)
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 1  # let the loop run exactly once (~0.5s real sleep)
+
+    events = []
+    tool.cli_run(ctx, {"mode": "receive"}, events.append, should_stop)
+    assert not tool._receiving
+    result = next(e for e in events if e["type"] == "result")
+    assert isinstance(result["data"]["history"], list)
+    tool.deinit(ctx)

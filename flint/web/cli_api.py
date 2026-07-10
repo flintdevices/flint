@@ -61,9 +61,11 @@ class CliDispatcher:
             return None
         return list(getattr(tool, "cli_params", []))
 
-    def list_schemas(self) -> list[dict]:
+    def list_schemas(self, include_shell: bool = False) -> list[dict]:
         out = []
         for tool in self._registry.all():
+            if isinstance(tool, ShellTool) and not include_shell:
+                continue
             params = self._params_for(tool)
             if params is None:
                 continue

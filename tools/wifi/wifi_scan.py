@@ -1,10 +1,14 @@
 from __future__ import annotations
 import threading
+import time
+from typing import Any, Callable
+
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, WARNING, ERROR
 from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints
+from pixie.screens.param_screen import ParamDef
 
 
 @flint_tool
@@ -22,10 +26,41 @@ OK      Scan
 BACK    Exit
 """
 
+    cli_params: list[ParamDef] = []
+
     def __init__(self):
         self._aps: list[dict] = []
         self._scanning = False
         self._error: str | None = None
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: "Callable[[dict], None]",
+        should_stop: "Callable[[], bool]",
+    ) -> None:
+        if self._scanning:
+            emit({"type": "line", "text": "wifi scan already running"})
+            return
+
+        self._ctx = ctx
+        self._aps = []
+        self._error = None
+        self._scanning = True
+        t = threading.Thread(target=self._scan_worker, daemon=True)
+        t.start()
+        emit({"type": "line", "text": "scanning..."})
+
+        while self._scanning and not should_stop():
+            time.sleep(0.5)
+
+        self._scanning = False
+        t.join(timeout=2.0)
+
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {"aps": self._aps, "error": self._error}})
 
     def init(self, ctx) -> None:
         self._ctx = ctx

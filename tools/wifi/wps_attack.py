@@ -1,7 +1,8 @@
 from __future__ import annotations
 import re
 import threading
-from typing import Any
+import time
+from typing import Any, Callable
 
 
 from flint.core.dependency import Dependency
@@ -40,6 +41,17 @@ BACK    Exit
 """
     dependencies = [Dependency(name="reaver", required=True)]
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="iface", label="Interface", type="string", default="wlan0mon",
+                 description="Monitor-mode interface"),
+        ParamDef(key="bssid", label="Target BSSID", type="string", default="", required=True,
+                 description="Target AP BSSID"),
+        ParamDef(key="channel", label="Channel", type="int", default=1, min=1, max=165,
+                 description="AP channel"),
+        ParamDef(key="mode", label="Mode", type="enum", default="pixie", choices=["pixie", "brute"],
+                 description="pixie=Pixie Dust, brute=online brute-force"),
+    ]
+
     def __init__(self) -> None:
         self._running = False
         self._param_screen: ParamScreen | None = None
@@ -50,6 +62,57 @@ BACK    Exit
         self._log_lines: list[str] = []
         self._lock = threading.Lock()
         self._warning = WarningScreen()
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "wps attack is already running"})
+            return
+
+        bssid = str(args.get("bssid", "")).strip()
+        if not bssid:
+            emit({"type": "line", "text": "error: bssid is required"})
+            return
+
+        self._ctx = ctx
+        self._enter_config(ctx)
+        assert self._param_screen is not None
+        self._param_screen.values["iface"] = str(args.get("iface", "wlan0mon"))
+        self._param_screen.values["bssid"] = bssid
+        self._param_screen.values["channel"] = int(args.get("channel", 1))
+        self._param_screen.values["mode"] = str(args.get("mode", "pixie"))
+
+        self._found_pin = ""
+        self._found_psk = ""
+        self._error = None
+        self._log_lines = []
+        self._running = True
+        emit({"type": "line", "text": f"wps attack starting: bssid={bssid} "
+                                       f"mode={self._param_screen.values['mode']}"})
+        threading.Thread(target=self._attack_worker, daemon=True).start()
+
+        reported = 0
+        while self._running and not should_stop():
+            with self._lock:
+                lines = list(self._log_lines)
+            for line in lines[reported:]:
+                emit({"type": "line", "text": line})
+            reported = len(lines)
+            time.sleep(0.5)
+
+        self._running = False
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {
+            "pin": self._found_pin,
+            "psk": self._found_psk,
+            "log": list(self._log_lines),
+        }})
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx

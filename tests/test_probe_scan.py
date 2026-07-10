@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
+import unittest.mock
 import pytest
 from PIL import Image
 from flint.display.config import ScaledDraw
@@ -114,3 +115,39 @@ def test_export_creates_file(tool, ctx, tmp_path, monkeypatch):
     time.sleep(0.3)
     fname = tool._export_loot()
     assert (tmp_path / fname).exists()
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_toggle_capture") as mock_toggle:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_toggle.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_and_stops_capture(tool, ctx):
+    def fake_toggle() -> None:
+        if tool._running:
+            tool._running = False
+        else:
+            tool._running = True
+            tool._probes = {"AA:BB:CC:DD:EE:01": {"HomeNetwork"}}
+            tool._signal = {"AA:BB:CC:DD:EE:01": -52}
+
+    events = []
+    with unittest.mock.patch.object(tool, "_toggle_capture", side_effect=fake_toggle) as mock_toggle:
+        tool.cli_run(ctx, {}, events.append, lambda: True)
+
+    assert mock_toggle.call_count == 2
+    assert tool._iface == "wlan0"
+    result = next(e for e in events if e["type"] == "result")
+    assert "AA:BB:CC:DD:EE:01" in result["data"]["probes"]

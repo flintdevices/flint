@@ -1,5 +1,7 @@
 from __future__ import annotations
 import threading
+import time
+from typing import Any, Callable
 
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
@@ -9,6 +11,7 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import StatsGrid, StatCard
 
 _HEADER_H = HEADER_H
@@ -33,6 +36,8 @@ OK      Scan / Replay captured signal
 TAB     Re-scan
 BACK    Exit
 """
+
+    cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
         self._scanning: bool = False
@@ -181,3 +186,40 @@ BACK    Exit
             self._ctx.hal.rf_transmit(signal, freq_mhz)
         except Exception as exc:
             self._error = str(exc)[:50]
+
+    # ------------------------------------------------------------------ #
+    # CLI support (Track 2)                                                #
+    # ------------------------------------------------------------------ #
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._scanning:
+            emit({"type": "line", "text": "rf scan is already running"})
+            return
+
+        self._ctx = ctx
+        self._signal = None
+        self._error = None
+        self._stop.clear()
+        self._scanning = True
+        emit({"type": "line", "text": f"scanning at {self._freq_mhz:.2f} MHz"})
+
+        thread = threading.Thread(target=self._worker, daemon=True)
+        thread.start()
+
+        while self._scanning and not should_stop():
+            time.sleep(0.5)
+
+        if self._scanning:
+            self._stop.set()
+        thread.join(timeout=1.0)
+        self._scanning = False
+
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {"signal": self._signal, "error": self._error}})

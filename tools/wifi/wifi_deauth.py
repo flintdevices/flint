@@ -1,6 +1,7 @@
 from __future__ import annotations
 import threading
-from typing import Any
+import time
+from typing import Any, Callable
 
 from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
@@ -32,6 +33,13 @@ BACK    Exit
 """
     dependencies = [Dependency(name="aireplay-ng", required=True)]
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="bssid", label="AP MAC", type="string", default=""),
+        ParamDef(key="client", label="Client", type="string", default=""),
+        ParamDef(key="count", label="Count", type="int", default=0, min=0, max=9999),
+        ParamDef(key="iface", label="Iface", type="string", default="wlan0mon"),
+    ]
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._running = False
@@ -57,6 +65,49 @@ BACK    Exit
     def deinit(self, ctx: Any) -> None:
         self._running = False
         self._ctx = None
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "deauth attack is already running"})
+            return
+        if not ctx.capabilities.has_monitor_mode:
+            emit({"type": "line", "text": "monitor mode not available"})
+            return
+
+        self._ctx = ctx
+        self._enter_config(ctx)
+        assert self._param_screen is not None
+        for key in ("bssid", "client", "count", "iface"):
+            if key in args:
+                self._param_screen.set_value(key, args[key])
+
+        self._running = True
+        self._packets = 0
+        self._error = None
+        threading.Thread(target=self._attack_worker, daemon=True).start()
+
+        v = self._param_screen.values
+        bssid = str(v.get("bssid", "")).strip() or "FF:FF:FF:FF:FF:FF"
+        emit({"type": "line", "text": f"deauth starting: bssid={bssid} iface={v.get('iface')}"})
+
+        reported = 0
+        while self._running and not should_stop():
+            if self._packets != reported:
+                emit({"type": "line", "text": f"packets: {self._packets}"})
+                reported = self._packets
+            time.sleep(0.5)
+
+        self._running = False
+        error = self._error
+        if error:
+            emit({"type": "line", "text": f"error: {error}"})
+        emit({"type": "result", "data": {"packets": self._packets}})
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         if self._no_monitor:

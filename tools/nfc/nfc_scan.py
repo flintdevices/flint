@@ -1,5 +1,7 @@
 from __future__ import annotations
 import threading
+import time
+from typing import Any, Callable
 
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
@@ -9,6 +11,7 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
 _HEADER_H = HEADER_H
@@ -33,6 +36,8 @@ Reads NFC tags (ISO 14443-A/B, FeliCa, MIFARE).
 OK / TAB   Start scan
 BACK       Exit
 """
+
+    cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
         self._state: str = _IDLE
@@ -125,3 +130,41 @@ BACK       Exit
         finally:
             if self._state == _SCANNING:
                 self._state = _IDLE
+
+    # ------------------------------------------------------------------ #
+    # CLI support (Track 2)                                                #
+    # ------------------------------------------------------------------ #
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._state == _SCANNING:
+            emit({"type": "line", "text": "nfc scan is already running"})
+            return
+
+        self._ctx = ctx
+        self._tags = []
+        self._error = None
+        self._stop.clear()
+        self._state = _SCANNING
+        emit({"type": "line", "text": "scanning for NFC tags"})
+
+        thread = threading.Thread(target=self._worker, daemon=True)
+        thread.start()
+
+        while self._state == _SCANNING and not should_stop():
+            time.sleep(0.5)
+
+        if self._state == _SCANNING:
+            self._stop.set()
+        thread.join(timeout=1.0)
+        if self._state == _SCANNING:
+            self._state = _IDLE
+
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {"tags": self._tags, "error": self._error}})

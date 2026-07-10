@@ -1,6 +1,7 @@
 from __future__ import annotations
 import threading
-from typing import Any
+import time
+from typing import Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -10,6 +11,7 @@ from flint.ui.key_hints import render_key_hints
 from flint.ui.monitor_unavailable import render_no_monitor
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
 _HEADER_H = 18
@@ -36,6 +38,8 @@ OK      Start / stop
 BACK    Exit
 """
 
+    cli_params: list[ParamDef] = []
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._running = False
@@ -43,8 +47,45 @@ BACK    Exit
         self._beacons: list[dict] = []
         self._scroll_offset = 0
         self._ctx: Any = None
+        self._iface: str = ""
         self._stop_event = threading.Event()
         self._table: ScrollableTable | None = None
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "beacon monitor is already running"})
+            return
+
+        self._ctx = ctx
+        if not self._iface:
+            ifaces = ctx.hal.sys_net_interfaces() or []
+            self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
+        self._error = None
+        self._stop_event = threading.Event()
+        self._start_scan()
+        emit({"type": "line", "text": f"beacon monitor started on {self._iface}"})
+
+        reported = 0
+        while self._running and not should_stop():
+            beacons = self._beacons
+            for ap in beacons[reported:]:
+                emit({"type": "line",
+                      "text": f"beacon: {ap.get('ssid') or '<hidden>'} "
+                              f"{ap.get('bssid')} ch{ap.get('channel')} {ap.get('rssi')}dBm"})
+            reported = len(beacons)
+            time.sleep(0.5)
+
+        self._stop_event.set()
+        self._running = False
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {"beacons": list(self._beacons)}})
 
     def init(self, ctx: Any) -> None:
         if not ctx.capabilities.has_monitor_mode:

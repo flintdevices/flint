@@ -239,3 +239,84 @@ def test_render_error(tool):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"region", "brand"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool.init(ctx)
+    tool._state = "running"
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+    tool.deinit(ctx)
+
+
+def test_cli_run_no_codes_for_unknown_brand(tool, ctx):
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"brand": "NoSuchBrand"}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["total"] == 0
+    assert result["data"]["sent"] == 0
+    tool.deinit(ctx)
+
+
+def test_cli_run_sends_codes_for_single_code_brand(tool, ctx):
+    from tools.ir.tvbgone import _brand_index
+    brand = next(b for b, codes in _brand_index.items() if len(codes) == 1)
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"brand": brand}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"] == {"sent": 1, "total": 1, "state": "done", "error": None}
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_progress_lines(tool, ctx):
+    from tools.ir.tvbgone import _brand_index
+    brand = next(b for b, codes in _brand_index.items() if len(codes) == 1)
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"brand": brand}, events.append, lambda: False)
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("sent 1/1" in line for line in lines)
+    tool.deinit(ctx)
+
+
+def test_cli_run_defaults_to_region_all(tool, ctx):
+    from tools.ir.tvbgone import _REGION_COUNTS
+    tool.init(ctx)
+    events = []
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return True  # stop as soon as possible
+
+    tool.cli_run(ctx, {}, events.append, should_stop)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["total"] == _REGION_COUNTS["ALL"]
+    tool.deinit(ctx)
+
+
+def test_cli_run_can_be_stopped_early(tool, ctx):
+    tool.init(ctx)
+    events = []
+
+    def should_stop() -> bool:
+        return True  # stop immediately, before all codes are sent
+
+    tool.cli_run(ctx, {"region": "NA"}, events.append, should_stop)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["state"] == "cancelled"
+    assert result["data"]["sent"] < result["data"]["total"]
+    assert tool._state == "idle"
+    tool.deinit(ctx)

@@ -38,14 +38,20 @@ def dispatcher(registry, ctx):
     return CliDispatcher(registry, ctx)
 
 
-def test_shell_tool_is_cli_capable(dispatcher):
+def test_shell_tool_excluded_by_default(dispatcher):
     schemas = dispatcher.list_schemas()
+    ids = {s["id"] for s in schemas}
+    assert "dig" not in ids  # ShellTool subclass, Track 1, hidden unless include_shell=True
+
+
+def test_shell_tool_is_cli_capable(dispatcher):
+    schemas = dispatcher.list_schemas(include_shell=True)
     ids = {s["id"] for s in schemas}
     assert "dig" in ids  # ShellTool subclass, Track 1, automatic
 
 
 def test_shell_tool_schema_has_params(dispatcher):
-    schemas = dispatcher.list_schemas()
+    schemas = dispatcher.list_schemas(include_shell=True)
     dig = next(s for s in schemas if s["id"] == "dig")
     assert isinstance(dig["params"], list)
     assert len(dig["params"]) > 0

@@ -19,8 +19,10 @@ class FlintCliClient:
     def _headers(self) -> dict:
         return {"Authorization": f"Bearer {self._token}"} if self._token else {}
 
-    async def fetch_schema(self) -> list[dict]:
+    async def fetch_schema(self, include_shell: bool = False) -> list[dict]:
         url = f"http://{self._host}:{self._port}/api/cli/tools"
+        if include_shell:
+            url += "?shell=1"
         async with aiohttp.ClientSession() as session:
             async with session.get(url, headers=self._headers()) as r:
                 if r.status != 200:

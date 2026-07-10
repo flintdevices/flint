@@ -1,6 +1,7 @@
 from __future__ import annotations
 import threading
-from typing import Any
+import time
+from typing import Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -11,6 +12,7 @@ from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import render_no_monitor
 from pixie.keys import KEY1
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
 _PAD_X    = 4
@@ -33,6 +35,11 @@ OK      Start / stop
 BACK    Exit
 """
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="iface", label="Iface", type="string", default="wlan0mon"),
+        ParamDef(key="mode", label="Mode", type="enum", default="passive", choices=list(_MODES)),
+    ]
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._mode: str = "passive"
@@ -47,6 +54,49 @@ BACK    Exit
         self._lock = threading.Lock()
         self._ctx: Any = None
         self._iface: str = "wlan0mon"
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            emit({"type": "line", "text": "monitor mode not available on this device"})
+            return
+        if self._running:
+            emit({"type": "line", "text": "eapol inject is already running"})
+            return
+
+        self._ctx = ctx
+        self._error = None
+        self._stop_flag = False
+        self._total_frames = 0
+        self._complete_hs = 0
+        self._aps = {}
+        self._iface = str(args.get("iface", "wlan0mon"))
+        mode = str(args.get("mode", "passive"))
+        self._mode = mode if mode in _MODES else "passive"
+        self._running = True
+        threading.Thread(target=self._sniff_worker, daemon=True).start()
+        emit({"type": "line", "text": f"eapol inject starting: iface={self._iface} "
+                                       f"mode={self._mode}"})
+
+        while self._running and not should_stop():
+            time.sleep(0.5)
+
+        self._stop_flag = True
+        self._running = False
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        with self._lock:
+            aps_snapshot = dict(self._aps)
+        emit({"type": "result", "data": {
+            "total_frames": self._total_frames,
+            "complete_handshakes": self._complete_hs,
+            "aps": aps_snapshot,
+        }})
 
     def init(self, ctx: Any) -> None:
         if not ctx.capabilities.has_monitor_mode:

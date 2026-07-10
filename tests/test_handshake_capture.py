@@ -146,3 +146,60 @@ def test_build_airodump_argv(tool, ctx):
     assert "airodump-ng" in argv
     assert "wlan0mon" in argv
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"bssid", "channel", "deauth", "iface", "write_prefix"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_capture_with_args(tool, ctx, monkeypatch):
+    real_sleep = time.sleep
+    monkeypatch.setattr("tools.wifi.handshake_capture.time.sleep", lambda s: real_sleep(0.01))
+    events = []
+    tool.cli_run(
+        ctx,
+        {"bssid": "AA:BB:CC:DD:EE:FF", "iface": "wlan0mon", "channel": 6,
+         "deauth": False, "write_prefix": "/tmp/hs_cli_test"},
+        events.append,
+        lambda: True,  # stop immediately, skip the poll loop
+    )
+    assert tool._param_screen is not None
+    assert tool._param_screen.values["bssid"] == "AA:BB:CC:DD:EE:FF"
+    assert tool._param_screen.values["iface"] == "wlan0mon"
+    assert any(e["type"] == "result" for e in events)
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_captured_handshake(tool, ctx, monkeypatch):
+    real_sleep = time.sleep
+    monkeypatch.setattr("tools.wifi.handshake_capture.time.sleep", lambda s: real_sleep(0.01))
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 5
+
+    events = []
+    tool.cli_run(
+        ctx,
+        {"iface": "wlan0mon", "deauth": False, "write_prefix": "/tmp/hs_cli_test2"},
+        events.append,
+        should_stop,
+    )
+    result = next(e for e in events if e["type"] == "result")
+    assert "eapol_count" in result["data"]
+    assert "cap_file" in result["data"]
+    tool.deinit(ctx)

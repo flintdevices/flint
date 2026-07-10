@@ -88,3 +88,30 @@ def test_nfc_scan_key_back_stops(tool, ctx):
     tool.on_key(ctx, "BACK")
     assert tool._state == "idle"
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool.init(ctx)
+    tool._state = "scanning"
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+    tool._state = "idle"
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_tags_in_result(tool, ctx):
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert len(result["data"]["tags"]) == 2
+    tool.deinit(ctx)

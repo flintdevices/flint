@@ -6,7 +6,7 @@ import struct
 import threading
 import time
 from collections import Counter, deque
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -21,6 +21,7 @@ from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.keys import KEY2
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, StatCard, StatsGrid
 
 if TYPE_CHECKING:
@@ -104,6 +105,41 @@ F2      Clear baseline and alerts
 ▲▼      Scroll alerts
 BACK    Exit
 """
+
+    cli_params: list[ParamDef] = []
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._monitoring:
+            emit({"type": "line", "text": "anomaly detector is already running"})
+            return
+
+        self.on_key(ctx, "OK")
+        if not self._monitoring:
+            emit({"type": "line", "text": "failed to start monitoring (workers busy)"})
+            return
+        emit({"type": "line", "text": f"monitoring started on {self._iface}"})
+
+        while self._monitoring and not should_stop():
+            with self._lock:
+                stats = dict(self._stats)
+            emit({"type": "line",
+                  "text": f"packets={stats['packets']} anomalies={stats['anomalies']} "
+                          f"score={stats['last_score']:.3f}"})
+            time.sleep(0.5)
+
+        if self._monitoring:
+            self.on_key(ctx, "OK")
+
+        with self._lock:
+            stats = dict(self._stats)
+            alerts = list(self._alerts)
+        emit({"type": "result", "data": {"stats": stats, "alerts": alerts}})
 
     def __init__(self) -> None:
         self._monitoring = False

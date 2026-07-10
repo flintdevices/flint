@@ -1,8 +1,9 @@
 from __future__ import annotations
 import json
 import threading
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -12,6 +13,7 @@ from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import render_no_monitor
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
 _ASSETS = Path(__file__).parent / "assets"
@@ -55,6 +57,8 @@ OK      Start / stop scan
 BACK    Exit
 """
 
+    cli_params: list[ParamDef] = []
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._running = False
@@ -65,6 +69,51 @@ BACK    Exit
         self._stop_event = threading.Event()
         self._table: ScrollableTable | None = None
         self._ctx: Any = None
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "evil twin detect already running"})
+            return
+        if not ctx.capabilities.has_monitor_mode:
+            emit({"type": "line", "text": "monitor mode not available on this device"})
+            emit({"type": "result", "data": {"error": "monitor mode not available"}})
+            return
+
+        self._ctx = ctx
+        self._error = None
+        self._threats = []
+        self._seen_ssids = {}
+        self._table = None
+        self._stop_event = threading.Event()
+        ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0])
+        self._running = True
+        t = threading.Thread(target=self._worker, daemon=True)
+        t.start()
+        emit({"type": "line", "text": f"evil twin detect starting on {self._iface}"})
+
+        reported = 0
+        while self._running and not should_stop():
+            if len(self._threats) > reported:
+                for threat in self._threats[reported:]:
+                    emit({"type": "line",
+                          "text": f"{threat['type']} ssid={threat['ssid']} bssid={threat['bssid']}"})
+                reported = len(self._threats)
+            time.sleep(0.5)
+
+        self._stop_event.set()
+        self._running = False
+        t.join(timeout=2.0)
+
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {"threats": self._threats}})
 
     def init(self, ctx: Any) -> None:
         if not ctx.capabilities.has_monitor_mode:

@@ -4,6 +4,7 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 import time
 import pytest
 from PIL import Image
+from unittest.mock import MagicMock
 from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
@@ -105,3 +106,39 @@ def test_render_with_targets_shows_table(tool, ctx):
     draw = ScaledDraw(img)
     tool.render(draw, img, theme=Theme())
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"payload", "target_index"}
+
+
+def test_cli_run_rejects_when_already_scanning(tool, ctx):
+    from tools.rf.nrf24_mousejack import _STATE_SCANNING
+    tool._state = _STATE_SCANNING
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already scanning" in e["text"] for e in events if e["type"] == "line")
+    tool._state = "idle"
+
+
+def test_cli_run_scans_and_reports_targets(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.rf.nrf24_mousejack.time.sleep", lambda s: None)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert len(result["data"]["targets"]) == 2
+
+
+def test_cli_run_injects_payload_to_target(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.rf.nrf24_mousejack.time.sleep", lambda s: None)
+    ctx.hal.nrf24_inject = MagicMock()
+    events = []
+    tool.cli_run(ctx, {"payload": "hello", "target_index": 0}, events.append, lambda: False)
+    ctx.hal.nrf24_inject.assert_called_once()
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["injected"] is True

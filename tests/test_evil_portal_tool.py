@@ -789,3 +789,69 @@ def test_dnsmasq_exec_failure_raises_runtime_error(tool, ctx):
     with pytest.raises(RuntimeError) as exc_info:
         EVIL_PORTAL_RUNTIME._setup_network(ctx)
     assert "dnsmasq" in str(exc_info.value).lower()
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"ssid", "template", "iface", "allow_internet"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    EVIL_PORTAL_RUNTIME._running = True
+    events = []
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_start.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_portal_with_args(tool, ctx):
+    captured: dict = {}
+
+    def fake_start(**kw):
+        captured.update(kw)
+        EVIL_PORTAL_RUNTIME._running = True
+        EVIL_PORTAL_RUNTIME._ssid = kw["ssid"]
+        EVIL_PORTAL_RUNTIME._iface = kw["iface"]
+
+    events = []
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start", side_effect=fake_start), \
+         unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "stop") as mock_stop:
+        tool.cli_run(
+            ctx,
+            {"ssid": "TestNet", "iface": "wlan1"},
+            events.append,
+            lambda: True,  # stop immediately, skip the poll loop
+        )
+    assert captured["ssid"] == "TestNet"
+    assert captured["iface"] == "wlan1"
+    mock_stop.assert_called_once_with(ctx)
+    assert any(e["type"] == "result" for e in events)
+
+
+def test_cli_run_reports_captured_credentials(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.evil_portal.time.sleep", lambda s: None)
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 1  # let the loop run exactly once
+
+    def fake_start(**kw):
+        EVIL_PORTAL_RUNTIME._running = True
+        EVIL_PORTAL_RUNTIME._credentials = [
+            {"timestamp": "t", "ip": "192.168.4.2", "fields": {"password": "hunter2"}},
+        ]
+
+    events = []
+    with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start", side_effect=fake_start), \
+         unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "stop"):
+        tool.cli_run(ctx, {}, events.append, should_stop)
+
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("192.168.4.2" in line and "hunter2" in line for line in lines)

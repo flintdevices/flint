@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
+import unittest.mock
 import pytest
 from PIL import Image
 
@@ -229,4 +230,58 @@ def test_on_device_select_pushes_detail_view(tool, ctx):
     tool._rebuild_list()
     tool.on_key(ctx, "OK")
     assert tool.current_view == "detail"
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_toggle_capture") as mock_toggle:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_toggle.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_capture_and_stops_on_should_stop(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.multissid_tracker.time.sleep", lambda s: None)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert tool._iface
+    assert not tool._running
+    assert any(e["type"] == "result" for e in events)
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_confirmed_devices(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.multissid_tracker.time.sleep", lambda s: None)
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        if call_count["n"] > 1:
+            return True
+        mac = "AA:BB:CC:DD:EE:FF"
+        for i in range(3):
+            tool._on_probe(mac, f"SSID_{i}", -60)
+        return False
+
+    events = []
+    tool.cli_run(ctx, {}, events.append, should_stop)
+
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("confirmed multi-ssid client" in line for line in lines)
+
+    results = [e["data"] for e in events if e["type"] == "result"]
+    assert results
+    devices = results[0]["devices"]
+    assert any(d["confirmed"] for d in devices)
     tool.deinit(ctx)

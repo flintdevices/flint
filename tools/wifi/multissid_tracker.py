@@ -1,9 +1,10 @@
 from __future__ import annotations
 import json
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.nav_mixin import NavigationMixin
@@ -16,6 +17,7 @@ from pixie.keys import KEY1, KEY2
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import render_no_monitor
 from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
+from pixie.screens.param_screen import ParamDef
 from tools.wifi._chanhop import channel_hop_loop
 
 _LOOT_DIR = str(Path.home() / "flint" / "loot" / "MultiSSIDTracker")
@@ -44,6 +46,8 @@ OK      Start / stop
 BACK    Exit
 """
 
+    cli_params: list[ParamDef] = []
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._lock = threading.Lock()
@@ -59,6 +63,55 @@ BACK    Exit
         self._detail_scroll = 0
         self._export_msg: str | None = None
         self._list_screen: ListMenuScreen = ListMenuScreen(items=[], on_select=self._on_device_select)
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "multissid tracker is already running"})
+            return
+
+        self._ctx = ctx
+        if not self._iface:
+            ifaces = ctx.hal.sys_net_interfaces() or []
+            self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
+
+        self._toggle_capture()
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+            return
+        emit({"type": "line", "text": f"multissid tracker started on {self._iface}"})
+
+        reported_confirmed: set[str] = set()
+        while self._running and not should_stop():
+            with self._lock:
+                confirmed_now = set(self._confirmed)
+            for mac in confirmed_now - reported_confirmed:
+                emit({"type": "line", "text": f"confirmed multi-ssid client: {mac}"})
+            reported_confirmed = confirmed_now
+            time.sleep(0.5)
+
+        if self._running:
+            self._toggle_capture()
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+
+        with self._lock:
+            devices = [
+                {
+                    "mac": mac,
+                    "ssids": sorted(ssids),
+                    "ssid_count": len(ssids),
+                    "rssi": self._signal.get(mac),
+                    "confirmed": mac in self._confirmed,
+                }
+                for mac, ssids in self._probes.items()
+            ]
+        emit({"type": "result", "data": {"devices": devices}})
 
     # ------------------------------------------------------------------
     # Tool contract

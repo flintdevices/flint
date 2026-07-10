@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
+import unittest.mock
 import pytest
 from pathlib import Path
 from PIL import Image
@@ -234,3 +235,48 @@ def test_on_key_back_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "BACK")
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"mode", "channel", "iface"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_attack_worker") as mock_worker:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_worker.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_with_args(tool, ctx):
+    with unittest.mock.patch.object(tool, "_attack_worker"):
+        tool.cli_run(
+            ctx,
+            {"mode": "rickroll", "channel": 11, "iface": "wlan1mon"},
+            lambda e: None,
+            lambda: True,
+        )
+    v = tool._param_screen.values
+    assert v["mode"] == "rickroll"
+    assert v["channel"] == 11
+    assert v["iface"] == "wlan1mon"
+
+
+def test_cli_run_reports_beacon_count(tool, ctx):
+    def fake_worker():
+        tool._beacons = 42
+        tool._running = False
+
+    events = []
+    with unittest.mock.patch.object(tool, "_attack_worker", side_effect=fake_worker):
+        tool.cli_run(ctx, {}, events.append, lambda: (time.sleep(0.05) or True))
+
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["beacons"] == 42

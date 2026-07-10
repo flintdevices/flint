@@ -130,3 +130,43 @@ def test_no_false_positive_for_normal_beacon(tool, ctx):
     tool._process_beacon(beacon)
 
     assert len(tool._threats) == 0
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_detection(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.evil_twin_detect.time.sleep", lambda s: None)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert tool._iface
+    assert any(e["type"] == "result" for e in events)
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_captured_threats(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.evil_twin_detect.time.sleep", lambda s: None)
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 3
+
+    events = []
+    tool.cli_run(ctx, {}, events.append, should_stop)
+    result = next(e for e in events if e["type"] == "result")
+    assert isinstance(result["data"]["threats"], list)
+    tool.deinit(ctx)

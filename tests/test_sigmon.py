@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
+import unittest.mock
 import pytest
 from PIL import Image
 from flint.display.config import ScaledDraw
@@ -19,6 +20,24 @@ def ctx():
 def tool():
     from tools.wifi.sigmon import SigMon
     return SigMon()
+
+
+class _ImmediateThread:
+    """Runs the target synchronously so worker side effects are observable."""
+
+    def __init__(self, target=None, args=(), daemon=None):
+        self._target = target
+        self._args = args
+
+    def start(self) -> None:
+        if self._target is not None:
+            self._target(*self._args)
+
+    def is_alive(self) -> bool:
+        return False
+
+    def join(self, timeout=None) -> None:
+        pass
 
 
 def test_tool_registered():
@@ -78,3 +97,59 @@ def test_on_key_back_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "BACK")
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_worker") as mock_worker:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_worker.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_polling(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.sigmon.threading.Thread", _ImmediateThread)
+
+    def fake_worker() -> None:
+        tool._ssid = "FlintLab"
+        tool._bssid = "AA:BB:CC:DD:EE:01"
+        tool._samples.append(-50.0)
+
+    events = []
+    with unittest.mock.patch.object(tool, "_worker", side_effect=fake_worker):
+        tool.cli_run(ctx, {}, events.append, lambda: True)
+
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["ssid"] == "FlintLab"
+    assert result["data"]["samples"] == [-50.0]
+
+
+def test_cli_run_reports_new_samples(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.sigmon.threading.Thread", _ImmediateThread)
+    monkeypatch.setattr("tools.wifi.sigmon.time.sleep", lambda s: None)
+
+    def fake_worker() -> None:
+        tool._ssid = "FlintLab"
+        tool._samples.append(-50.0)
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 1
+
+    events = []
+    with unittest.mock.patch.object(tool, "_worker", side_effect=fake_worker):
+        tool.cli_run(ctx, {}, events.append, should_stop)
+
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("-50" in line for line in lines)

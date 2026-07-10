@@ -2,6 +2,8 @@ from __future__ import annotations
 import asyncio
 import socket
 import threading
+import time
+from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, WARNING, ERROR
@@ -11,6 +13,7 @@ from flint.web.runtime import RUNTIME
 from flint.ui.key_hints import render_key_hints
 from flint.ui.focus import FocusRing
 from pixie.keys import KEY1
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets.text_input import TextInput
 from pixie.widgets.select_field import SelectField
 from pixie.widgets.button import Button
@@ -37,6 +40,43 @@ Starts the flint web interface for browser-based control.
 OK      Start / stop server
 BACK    Exit
 """
+
+    cli_params: list[ParamDef] = []
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if RUNTIME.running:
+            emit({"type": "line", "text": "web server is already running"})
+            return
+
+        self._start_server()
+        emit({"type": "line", "text": "web server starting..."})
+
+        while not RUNTIME.running and not self._error_msg and not should_stop():
+            time.sleep(0.1)
+
+        if self._error_msg:
+            emit({"type": "line", "text": f"error: {self._error_msg}"})
+            emit({"type": "result", "data": {"running": False}})
+            return
+
+        if RUNTIME.running:
+            emit({"type": "line", "text": f"running at http://{RUNTIME.ip}:{RUNTIME.port}"})
+
+        while RUNTIME.running and not should_stop():
+            time.sleep(0.5)
+
+        if RUNTIME.running:
+            RUNTIME.request_stop()
+
+        emit({"type": "result", "data": {
+            "running": RUNTIME.running, "ip": RUNTIME.ip, "port": RUNTIME.port,
+        }})
 
     def __init__(self):
         self._port = 8080  # bind target; RUNTIME.port reflects the live server

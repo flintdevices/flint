@@ -44,11 +44,19 @@ async def _cmd_login(args: argparse.Namespace) -> int:
     return 0
 
 
-async def _cmd_tools(args: argparse.Namespace) -> int:
+def _build_tools_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="flint-cli tools", add_help=False)
+    parser.add_argument("--shell", action="store_true",
+                         help="also list shell-binary-wrapped tools (nmap, ping, ...)")
+    return parser
+
+
+async def _cmd_tools(args: argparse.Namespace, command_args: list[str]) -> int:
+    tools_args = _build_tools_parser().parse_args(command_args)
     host, port = _host_port(args)
     client = FlintCliClient(host, port, token=_read_token())
     try:
-        schemas = await client.fetch_schema()
+        schemas = await client.fetch_schema(include_shell=tools_args.shell)
     except FlintCliError as e:
         print(str(e), file=sys.stderr)
         return 1
@@ -80,7 +88,7 @@ async def _cmd_run_tool(tool_id: str, command_args: list[str], args: argparse.Na
     host, port = _host_port(args)
     client = FlintCliClient(host, port, token=_read_token())
     try:
-        schemas = await client.fetch_schema()
+        schemas = await client.fetch_schema(include_shell=True)
     except FlintCliError as e:
         print(str(e), file=sys.stderr)
         return 1
@@ -133,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
         args.username, args.password = username, password
         return asyncio.run(_cmd_login(args))
     if args.command == "tools":
-        return asyncio.run(_cmd_tools(args))
+        return asyncio.run(_cmd_tools(args, args.command_args))
     if args.command:
         return asyncio.run(_cmd_run_tool(args.command, args.command_args, args))
 

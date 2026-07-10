@@ -1,5 +1,7 @@
 from __future__ import annotations
 import threading
+import time
+from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import (
@@ -7,6 +9,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.theme import Theme
+from pixie.screens.param_screen import ParamDef
 from pixie.text_entry import open_text_entry
 from pixie.widgets import ScrollableTable, StringEditor
 
@@ -37,6 +40,11 @@ OK      Inject keystrokes
 TAB     Re-scan for devices
 BACK    Exit
 """
+
+    cli_params: list[ParamDef] = [
+        ParamDef(key="payload", label="Payload", type="string", default=""),
+        ParamDef(key="target_index", label="Target Index", type="int", default=0, min=0),
+    ]
 
     def __init__(self) -> None:
         self._state     = _STATE_IDLE
@@ -224,3 +232,63 @@ BACK    Exit
             self._ctx.hal.nrf24_inject(target=target, text=text)
         except Exception as e:
             self._error = str(e)
+
+    # ------------------------------------------------------------------ #
+    # CLI support (Track 2)                                                #
+    # ------------------------------------------------------------------ #
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._state == _STATE_SCANNING:
+            emit({"type": "line", "text": "nrf24 mousejack is already scanning"})
+            return
+
+        self._ctx = ctx
+        self._targets = []
+        self._error = None
+        self._scan_stop = threading.Event()
+        self._state = _STATE_SCANNING
+        emit({"type": "line", "text": "scanning 2.4GHz for targets"})
+
+        thread = threading.Thread(target=self._scan_worker, daemon=True)
+        thread.start()
+
+        reported = 0
+        while self._state == _STATE_SCANNING and not should_stop():
+            for t in self._targets[reported:]:
+                emit({"type": "line",
+                      "text": f"target found: {t.get('device_type', '??')} "
+                              f"{t.get('address', '??')} ch{t.get('channel', '?')}"})
+            reported = len(self._targets)
+            time.sleep(0.5)
+
+        if self._state == _STATE_SCANNING:
+            self._scan_stop.set()
+        thread.join(timeout=1.0)
+        if self._state == _STATE_SCANNING:
+            self._state = _STATE_TARGETS
+            self._rebuild_table()
+
+        for t in self._targets[reported:]:
+            emit({"type": "line",
+                  "text": f"target found: {t.get('device_type', '??')} "
+                          f"{t.get('address', '??')} ch{t.get('channel', '?')}"})
+
+        payload = str(args.get("payload", ""))
+        target_index = int(args.get("target_index", 0))
+        injected = False
+
+        if payload and 0 <= target_index < len(self._targets):
+            target = self._targets[target_index]
+            self._error = None
+            self._inject_worker(target, payload)
+            injected = self._error is None
+            if self._error:
+                emit({"type": "line", "text": f"error: {self._error}"})
+
+        emit({"type": "result", "data": {"targets": self._targets, "injected": injected}})

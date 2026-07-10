@@ -3,6 +3,8 @@ import time
 
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import unittest.mock
+
 import pytest
 from PIL import Image
 
@@ -119,3 +121,48 @@ def test_render_after_mock_frames_captured(tool, ctx):
     tool.render(draw, img, theme=Theme())
     tool.deinit(ctx)
     assert tool._total_frames >= 0  # did not crash
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"iface", "mode"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_sniff_worker") as mock_worker:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_worker.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_with_args(tool, ctx):
+    with unittest.mock.patch.object(tool, "_sniff_worker"):
+        tool.cli_run(ctx, {"iface": "wlan4mon", "mode": "active"}, lambda e: None, lambda: True)
+    assert tool._iface == "wlan4mon"
+    assert tool._mode == "active"
+
+
+def test_cli_run_reports_frame_counts(tool, ctx):
+    def fake_worker():
+        tool._total_frames = 4
+        tool._complete_hs = 1
+        tool._aps["aa:bb:cc:dd:ee:ff"] = {
+            "msg1": True, "msg2": True, "msg3": True, "msg4": True,
+            "client": "11:22:33:44:55:66", "ch": 6,
+        }
+        tool._running = False
+
+    events = []
+    with unittest.mock.patch.object(tool, "_sniff_worker", side_effect=fake_worker):
+        tool.cli_run(ctx, {}, events.append, lambda: (time.sleep(0.05) or True))
+
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["total_frames"] == 4
+    assert result["data"]["complete_handshakes"] == 1
+    assert "aa:bb:cc:dd:ee:ff" in result["data"]["aps"]

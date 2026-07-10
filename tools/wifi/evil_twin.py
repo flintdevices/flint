@@ -16,10 +16,11 @@ from __future__ import annotations
 import http.server
 import json
 import threading
+import time
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.dependency import Dependency
@@ -116,6 +117,14 @@ BACK    Exit
         Dependency(name="aireplay-ng", required=True),
     ]
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="ssid", label="SSID", type="string", default=""),
+        ParamDef(key="bssid", label="BSSID", type="string", default=""),
+        ParamDef(key="channel", label="Channel", type="int", default=6),
+        ParamDef(key="deauth_iface", label="Deauth Iface", type="string", default="wlan0"),
+        ParamDef(key="ap_iface", label="AP Iface", type="string", default="wlan1"),
+    ]
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._view_tab = "ATTACK"    # ATTACK | CREDS, used only when in ATTACK stack level
@@ -135,6 +144,51 @@ BACK    Exit
         self._lock = threading.Lock()
         # worker stop event for deauth thread
         self._stop_event = threading.Event()
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            emit({"type": "line", "text": "monitor mode not available on this device"})
+            return
+        if self._running:
+            emit({"type": "line", "text": "evil twin is already running"})
+            return
+
+        self._ctx = ctx
+        self._deauth_iface = str(args.get("deauth_iface", "wlan0"))
+        self._ap_iface = str(args.get("ap_iface", "wlan1"))
+        self._target = {
+            "ssid": str(args.get("ssid", "")),
+            "bssid": str(args.get("bssid", "")),
+            "channel": args.get("channel", 6),
+        }
+        self._credentials = []
+        self._error = None
+        self._stop_event.clear()
+        self._running = True
+        threading.Thread(target=self._attack_worker, daemon=True).start()
+        emit({"type": "line", "text": f"evil twin starting: ssid={self._target['ssid']} "
+                                       f"deauth_iface={self._deauth_iface} ap_iface={self._ap_iface}"})
+
+        reported = 0
+        while self._running and not should_stop():
+            with self._lock:
+                creds = list(self._credentials)
+            for entry in creds[reported:]:
+                emit({"type": "line",
+                      "text": f"credential captured from {entry['ip']}: {entry['fields']}"})
+            reported = len(creds)
+            time.sleep(0.5)
+
+        self._stop_attack()
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {"credentials": self._credentials}})
 
     # ------------------------------------------------------------------
     # Tool contract

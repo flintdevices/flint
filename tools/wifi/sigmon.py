@@ -2,6 +2,7 @@ from __future__ import annotations
 import threading
 import time
 from collections import deque
+from typing import Any, Callable
 
 
 from flint.core.context import FlintContext
@@ -11,6 +12,7 @@ from flint.display.theme import WARNING, ERROR, SUCCESS
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import LineChart
 
 _HEADER_H = 18
@@ -34,6 +36,8 @@ OK      Start / stop
 ▲▼      Scroll
 BACK    Exit
 """
+
+    cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
         self._samples: deque[float] = deque(maxlen=_MAX_SAMPLES)
@@ -86,6 +90,46 @@ BACK    Exit
 
     def deinit(self, ctx: FlintContext) -> None:
         self._running = False
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "signal monitor is already running"})
+            return
+
+        self._ctx = ctx
+        self._samples.clear()
+        self._error = None
+        self._running = True
+        self._thread = threading.Thread(target=self._worker, daemon=True)
+        self._thread.start()
+        emit({"type": "line", "text": "signal monitor starting"})
+
+        reported = 0
+        while self._running and not should_stop():
+            samples = list(self._samples)
+            if len(samples) > reported:
+                emit({"type": "line", "text": f"rssi: {samples[-1]} dBm (ssid={self._ssid or '?'})"})
+                reported = len(samples)
+            time.sleep(0.5)
+
+        self._running = False
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=2.0)
+
+        error = self._error
+        if error:
+            emit({"type": "line", "text": f"error: {error}"})
+        emit({"type": "result", "data": {
+            "ssid": self._ssid,
+            "bssid": self._bssid,
+            "samples": list(self._samples),
+        }})
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         _t = theme or Theme()

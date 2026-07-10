@@ -3,8 +3,9 @@ import random
 import string
 import tempfile
 import threading
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.dependency import Dependency
@@ -37,6 +38,13 @@ BACK    Exit
 """
     dependencies = [Dependency(name="mdk4", required=True)]
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="mode", label="Mode", type="enum", default="funny",
+                 choices=["funny", "rickroll", "random"]),
+        ParamDef(key="channel", label="Channel", type="int", default=6, min=1, max=13),
+        ParamDef(key="iface", label="Iface", type="string", default="wlan0mon"),
+    ]
+
     def __init__(self) -> None:
         self._running = False
         self._beacons = 0
@@ -46,6 +54,38 @@ BACK    Exit
         self._worker_thread: threading.Thread | None = None
         self._tmp_ssid_file: str | None = None
         self._warning = WarningScreen()
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "beacon spam is already running"})
+            return
+
+        self._ctx = ctx
+        self._param_screen = ParamScreen(title="Beacon Spam", params=self.cli_params)
+        for p in self.cli_params:
+            self._param_screen.values[p.key] = args.get(p.key, p.default)
+        v = self._param_screen.values
+
+        self._running = True
+        self._beacons = 0
+        self._error = None
+        threading.Thread(target=self._attack_worker, daemon=True).start()
+        emit({"type": "line", "text": f"beacon spam starting: mode={v['mode']} "
+                                       f"iface={v['iface']} channel={v['channel']}"})
+
+        while self._running and not should_stop():
+            time.sleep(0.5)
+
+        self._running = False
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {"beacons": self._beacons}})
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx

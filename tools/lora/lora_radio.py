@@ -1,5 +1,7 @@
 from __future__ import annotations
 import threading
+import time
+from typing import Any, Callable
 
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
@@ -8,6 +10,7 @@ from flint.display.theme import (
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
 _HEADER_H  = HEADER_H
@@ -37,6 +40,11 @@ OK      Transmit a test packet
 TAB     Start receiving
 BACK    Exit
 """
+
+    cli_params: list[ParamDef] = [
+        ParamDef(key="mode", label="Mode", type="enum", default="receive",
+                  choices=["receive", "send"]),
+    ]
 
     def __init__(self) -> None:
         self._receiving: bool = False
@@ -209,3 +217,63 @@ BACK    Exit
             self._tx_sent = True
         except Exception as exc:
             self._error = str(exc)[:48]
+
+    # ------------------------------------------------------------------ #
+    # CLI support (Track 2)                                                #
+    # ------------------------------------------------------------------ #
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._receiving:
+            emit({"type": "line", "text": "lora radio is already running"})
+            return
+
+        self._ctx = ctx
+        mode = str(args.get("mode", "receive"))
+
+        if mode == "send":
+            self._error = None
+            self._tx_sent = False
+            self._tx_worker()
+            if self._error:
+                emit({"type": "line", "text": f"error: {self._error}"})
+            emit({"type": "result", "data": {"sent": self._tx_sent}})
+            return
+
+        self._error = None
+        self._tx_sent = False
+        self._stop.clear()
+        self._receiving = True
+        emit({"type": "line", "text": f"listening at {self._freq_mhz:.1f}MHz SF{self._sf}"})
+
+        thread = threading.Thread(target=self._rx_worker, daemon=True)
+        thread.start()
+
+        reported = 0
+        while self._receiving and not should_stop():
+            with self._lock:
+                history = list(self._history)
+            for pkt in history[reported:]:
+                emit({"type": "line",
+                      "text": f"rx: {pkt['payload'].hex()} rssi={pkt['rssi']} snr={pkt['snr']}"})
+            reported = len(history)
+            time.sleep(0.5)
+
+        self._stop.set()
+        thread.join(timeout=1.0)
+        self._receiving = False
+
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+
+        with self._lock:
+            history = list(self._history)
+        emit({"type": "result", "data": {"history": [
+            {"payload": p["payload"].hex(), "rssi": p["rssi"], "snr": p["snr"]}
+            for p in history
+        ]}})

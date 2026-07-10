@@ -5,13 +5,14 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import render_no_monitor
 from pixie.keys import KEY2, KEY3
+from pixie.screens.param_screen import ParamDef
 from pixie.primitives import HEADER_H as _HEADER_H, draw_tool_header, draw_badge
 from pixie.key_hints import render_key_hints, HINT_H
 from pixie.tokens import WARNING, ERROR
@@ -156,6 +157,44 @@ OK: Calibrate (reset baseline)
 F2/F3: Raise/lower detection threshold
 BACK: Exit
 """
+
+    cli_params: list[ParamDef] = []
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._worker is not None and self._worker.is_alive():
+            emit({"type": "line", "text": "human detector already running"})
+            return
+
+        self.init(ctx)
+        if self._no_monitor:
+            emit({"type": "line", "text": "monitor mode not available on this device"})
+            emit({"type": "result", "data": {"error": "monitor mode not available"}})
+            return
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+            emit({"type": "result", "data": {"error": self._error}})
+            return
+
+        emit({"type": "line", "text": f"human detector starting on {self._iface}"})
+
+        while not should_stop() and not self._sniff_dead:
+            time.sleep(0.5)
+            snap = self._engine.snapshot()
+            emit({"type": "line",
+                  "text": f"motion={snap['motion_now']:.2f} presence={snap['presence']} "
+                          f"ap_count={snap['ap_count']}"})
+
+        snap = self._engine.snapshot()
+        self.deinit(ctx)
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": snap})
 
     def __init__(self) -> None:
         self._no_monitor: bool = False

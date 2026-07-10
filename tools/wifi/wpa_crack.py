@@ -2,7 +2,7 @@ from __future__ import annotations
 import re
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -11,6 +11,7 @@ from flint.display.theme import SUCCESS, WARNING, ERROR, INFO
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.theme import Theme
 from pixie.keys import KEY1
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets.scrollable_table import ScrollableTable
 
 _HEADER_H = 18
@@ -61,6 +62,12 @@ Offline WPA/WPA2 dictionary attack against a captured handshake.
 OK      Start crack
 BACK    Exit
 """
+
+    cli_params: list[ParamDef] = [
+        ParamDef(key="target", label="Target", type="string", default=""),
+        ParamDef(key="wordlist", label="Wordlist", type="string", default=""),
+        ParamDef(key="bssid", label="BSSID", type="string", default=""),
+    ]
 
     def __init__(self) -> None:
         self._phase = "files"  # files | analyzing | network_select | wordlist | cracking | results
@@ -114,6 +121,60 @@ BACK    Exit
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        import time
+
+        if self._running:
+            emit({"type": "line", "text": "wpa crack is already running"})
+            return
+
+        self.init(ctx)
+        target = str(args.get("target") or (self._targets[0]["path"] if self._targets else ""))
+        wordlist = str(args.get("wordlist") or (str(self._wordlists[0]) if self._wordlists else ""))
+        bssid = str(args.get("bssid") or "").strip() or None
+
+        if not target or not wordlist:
+            emit({"type": "line", "text": "no handshake target or wordlist available"})
+            return
+
+        self._target_path = target
+        self._wordlist_path = wordlist
+        self._bssid = bssid
+        self._start_crack()
+        emit({"type": "line", "text": f"cracking starting: target={target} wordlist={wordlist}"})
+
+        reported_status = ""
+        while self._running and not should_stop():
+            with self._lock:
+                status = self._status
+            if status != reported_status:
+                emit({"type": "line", "text": status})
+                reported_status = status
+            time.sleep(0.5)
+
+        if self._running:
+            self._running = False
+
+        with self._lock:
+            found = self._found_key
+            error = self._error
+            tested = self._keys_tested
+            elapsed = self._elapsed
+
+        if error:
+            emit({"type": "line", "text": f"error: {error}"})
+        emit({"type": "result", "data": {
+            "found_key": found,
+            "keys_tested": tested,
+            "elapsed": elapsed,
+        }})
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         _t = theme or Theme()

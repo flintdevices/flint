@@ -218,3 +218,78 @@ def test_stats_and_features_reset_on_restart(tool, ctx):
     assert tool._stats["packets"] == 0, "packets must reset on restart"
     assert len(tool._features.packets) == 0, "feature deque must be cleared on restart"
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool.init(ctx)
+    tool._monitoring = True
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+    tool.deinit(ctx)
+
+
+def test_cli_run_starts_workers(tool, ctx, monkeypatch):
+    import threading as th
+
+    started: list = []
+
+    class FakeThread:
+        def __init__(self, target=None, args=(), daemon=None, name=None, **kw):
+            started.append(target)
+
+        def start(self) -> None:
+            pass
+
+    monkeypatch.setattr(th, "Thread", FakeThread)
+
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+
+    assert tool._sniff_worker in started
+    assert tool._detect_worker in started
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("monitoring started" in line for line in lines)
+    assert any(e["type"] == "result" for e in events)
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_progress_and_final_stats(tool, ctx, monkeypatch):
+    import threading as th
+
+    class FakeThread:
+        def __init__(self, target=None, args=(), daemon=None, name=None, **kw):
+            self._target = target
+
+        def start(self) -> None:
+            if self._target == tool._sniff_worker:
+                with tool._lock:
+                    tool._stats["packets"] = 7
+
+    monkeypatch.setattr(th, "Thread", FakeThread)
+    monkeypatch.setattr("tools.net.anomaly_detector.time.sleep", lambda s: None)
+
+    tool.init(ctx)
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 1  # let the loop run exactly once
+
+    events = []
+    tool.cli_run(ctx, {}, events.append, should_stop)
+
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("packets=7" in line for line in lines)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["stats"]["packets"] == 7
+    tool.deinit(ctx)

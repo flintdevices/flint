@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
+import unittest.mock
 import pytest
 from PIL import Image
 
@@ -187,3 +188,86 @@ def test_render_each_phase_does_not_raise(tool, ctx, phase):
     draw = ScaledDraw(img)
     tool.render(draw, img)
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"target", "wordlist", "bssid"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    with unittest.mock.patch.object(tool, "_start_crack") as mock_start:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_start.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_requires_target_and_wordlist(tool, ctx, monkeypatch):
+    monkeypatch.setattr(tool, "_scan_targets", lambda: [])
+    monkeypatch.setattr(tool, "_find_wordlists", lambda: [])
+    events = []
+    with unittest.mock.patch.object(tool, "_start_crack") as mock_start:
+        tool.cli_run(ctx, {}, events.append, lambda: True)
+    mock_start.assert_not_called()
+    assert any("no handshake target or wordlist" in e["text"] for e in events if e["type"] == "line")
+    assert not any(e["type"] == "result" for e in events)
+
+
+def test_cli_run_starts_crack_with_provided_args(tool, ctx, monkeypatch):
+    monkeypatch.setattr(tool, "_scan_targets", lambda: [])
+    monkeypatch.setattr(tool, "_find_wordlists", lambda: [])
+
+    def fake_start_crack() -> None:
+        tool._running = True
+        tool._status = "Cracking..."
+
+    events = []
+    with unittest.mock.patch.object(tool, "_start_crack", side_effect=fake_start_crack):
+        tool.cli_run(
+            ctx,
+            {"target": "/tmp/hs.cap", "wordlist": "/tmp/wl.txt", "bssid": "AA:BB:CC:DD:EE:FF"},
+            events.append,
+            lambda: True,
+        )
+
+    assert tool._target_path == "/tmp/hs.cap"
+    assert tool._wordlist_path == "/tmp/wl.txt"
+    assert tool._bssid == "AA:BB:CC:DD:EE:FF"
+    assert any(e["type"] == "result" for e in events)
+
+
+def test_cli_run_reports_cracked_key(tool, ctx, monkeypatch):
+    monkeypatch.setattr(tool, "_scan_targets", lambda: [])
+    monkeypatch.setattr(tool, "_find_wordlists", lambda: [])
+    monkeypatch.setattr("time.sleep", lambda s: None)
+
+    def fake_start_crack() -> None:
+        tool._running = True
+        tool._status = "Cracking..."
+        tool._found_key = "hunter2"
+        tool._keys_tested = 500
+
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 1
+
+    events = []
+    with unittest.mock.patch.object(tool, "_start_crack", side_effect=fake_start_crack):
+        tool.cli_run(
+            ctx,
+            {"target": "/tmp/hs.cap", "wordlist": "/tmp/wl.txt"},
+            events.append,
+            should_stop,
+        )
+
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["found_key"] == "hunter2"
+    assert result["data"]["keys_tested"] == 500

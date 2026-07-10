@@ -2,6 +2,7 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import time
+import unittest.mock
 import pytest
 from PIL import Image
 from flint.display.config import ScaledDraw
@@ -175,4 +176,64 @@ def test_parse_psk_from_output(tool, ctx):
     tool._found_psk = ""
     tool._parse_reaver_line("[+] WPA PSK: 'mysecret'")
     assert tool._found_psk == "mysecret"
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"iface", "bssid", "channel", "mode"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool._running = True
+    events = []
+    with unittest.mock.patch("tools.wifi.wps_attack.threading.Thread") as mock_thread:
+        tool.cli_run(ctx, {"bssid": "AA:BB:CC:DD:EE:FF"}, events.append, lambda: False)
+    mock_thread.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+    tool.deinit(ctx)
+
+
+def test_cli_run_requires_bssid(tool, ctx):
+    events = []
+    with unittest.mock.patch("tools.wifi.wps_attack.threading.Thread") as mock_thread:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+    mock_thread.assert_not_called()
+    assert not tool._running
+    assert any("bssid" in e["text"] for e in events if e["type"] == "line")
+    tool.deinit(ctx)
+
+
+def test_cli_run_starts_attack_with_args(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.wps_attack.time.sleep", lambda s: None)
+    events = []
+    tool.cli_run(
+        ctx,
+        {"iface": "wlan1", "bssid": "AA:BB:CC:DD:EE:FF", "channel": 6, "mode": "brute"},
+        events.append,
+        lambda: False,
+    )
+    assert tool._param_screen is not None
+    assert tool._param_screen.values["bssid"] == "AA:BB:CC:DD:EE:FF"
+    assert tool._param_screen.values["iface"] == "wlan1"
+    assert tool._param_screen.values["mode"] == "brute"
+    assert not tool._running
+    results = [e["data"] for e in events if e["type"] == "result"]
+    assert results
+    assert "pin" in results[0]
+    assert "psk" in results[0]
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_log_lines(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.wps_attack.time.sleep", lambda s: None)
+    events = []
+    tool.cli_run(ctx, {"bssid": "AA:BB:CC:DD:EE:FF"}, events.append, lambda: False)
+    results = [e["data"] for e in events if e["type"] == "result"]
+    assert results
+    assert any("mock: binary not in fixture table" in line for line in results[0]["log"])
     tool.deinit(ctx)

@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -14,6 +15,7 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.screens.file_browser_screen import FileBrowserScreen
+from pixie.screens.param_screen import ParamDef
 from flint.ui.theme import Theme
 
 if TYPE_CHECKING:
@@ -56,6 +58,11 @@ OK      Run selected script
 BACK    Exit
 """
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="path", label="Script path", type="string", default=""),
+        ParamDef(key="script", label="Inline script", type="string", default=""),
+    ]
+
     def __init__(self) -> None:
         self._ctx: FlintContext | None = None
         self._running: bool = False
@@ -67,6 +74,67 @@ BACK    Exit
         self._lock = threading.Lock()
         self._browser: FileBrowserScreen | None = None
         self._browser_requested: bool = False
+
+    def cli_run(
+        self,
+        ctx: FlintContext,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        path_str = str(args.get("path") or "").strip()
+        script = str(args.get("script") or "")
+
+        if path_str:
+            path = Path(path_str).expanduser()
+            try:
+                source = path.read_text(encoding="utf-8")
+            except OSError as exc:
+                emit({"type": "line", "text": f"error reading {path}: {exc}"})
+                emit({"type": "result", "data": {"error": str(exc)}})
+                return
+            script_name = path.name
+        elif script:
+            source = script
+            script_name = "<inline>"
+        else:
+            emit({"type": "line", "text": "no script or path provided"})
+            emit({"type": "result", "data": {"error": "missing script"}})
+            return
+
+        self._current_script = script_name
+        self._last_source = source
+        self._run_script_source(source)
+
+        reported = 0
+        stopped = False
+        while self._running:
+            with self._lock:
+                lines = list(self._output_lines)
+            for line in lines[reported:]:
+                emit({"type": "line", "text": line})
+            reported = len(lines)
+            if should_stop():
+                stopped = True
+                break
+            time.sleep(0.02)
+
+        if stopped:
+            emit({"type": "line",
+                  "text": "stop requested — script continues in background "
+                          "(quickjs eval cannot be interrupted mid-run)"})
+
+        with self._lock:
+            lines = list(self._output_lines)
+        for line in lines[reported:]:
+            emit({"type": "line", "text": line})
+
+        emit({"type": "result", "data": {
+            "script": script_name,
+            "output": lines,
+            "error": self._error,
+            "running": self._running,
+        }})
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx

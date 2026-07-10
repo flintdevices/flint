@@ -1,7 +1,8 @@
 from __future__ import annotations
 import threading
+import time
 from collections import deque
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -11,6 +12,7 @@ from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import render_no_monitor
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import LineChart
 
 _HEADER_H  = 18
@@ -38,6 +40,12 @@ OK      Start / stop
 BACK    Exit
 """
 
+    cli_params: list[ParamDef] = [
+        ParamDef(key="iface", label="Iface", type="string", default="wlan0"),
+        ParamDef(key="mode", label="Mode", type="enum", default=_MODE_RATE,
+                 choices=[_MODE_RATE, _MODE_SWEEP]),
+    ]
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._running = False
@@ -50,6 +58,45 @@ BACK    Exit
         self._stop_event = threading.Event()
         self._ctx: Any = None
         self._chart = LineChart(samples=[], label="pkt/s", color=(0, 210, 211))
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if not ctx.capabilities.has_monitor_mode:
+            emit({"type": "line", "text": "monitor mode not available on this device"})
+            return
+        if self._running:
+            emit({"type": "line", "text": "packet monitor is already running"})
+            return
+
+        self._ctx = ctx
+        self._error = None
+        self._rate_samples.clear()
+        self._channel_counts = {}
+        self._current_channel = 0
+        self._mode = str(args.get("mode", _MODE_RATE))
+        self._iface = str(args.get("iface", "wlan0"))
+        self._stop_event = threading.Event()
+        self._start_worker()
+        emit({"type": "line", "text": f"packet monitor starting: iface={self._iface} "
+                                       f"mode={self._mode}"})
+
+        while self._running and not should_stop():
+            time.sleep(0.5)
+
+        self._stop_event.set()
+        self._running = False
+        if self._error:
+            emit({"type": "line", "text": f"error: {self._error}"})
+        emit({"type": "result", "data": {
+            "mode": self._mode,
+            "rate_samples": list(self._rate_samples),
+            "channel_counts": dict(self._channel_counts),
+        }})
 
     def init(self, ctx: Any) -> None:
         if not ctx.capabilities.has_monitor_mode:

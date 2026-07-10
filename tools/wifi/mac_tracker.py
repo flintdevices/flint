@@ -1,7 +1,8 @@
 from __future__ import annotations
 import threading
+import time
 from datetime import datetime
-from typing import Any
+from typing import Any, Callable
 
 
 from flint.core.tool import flint_tool
@@ -10,6 +11,7 @@ from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import render_no_monitor
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
 _HEADER_H = 18
@@ -32,6 +34,8 @@ OK      Start / stop
 BACK    Exit
 """
 
+    cli_params: list[ParamDef] = []
+
     def __init__(self) -> None:
         self._no_monitor: bool = False
         self._lock = threading.Lock()
@@ -46,6 +50,51 @@ BACK    Exit
             columns=["MAC", "Last Seen", "RSSI", "Frames"],
             col_widths=[96, 80, 40, 40],
         )
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "mac tracker already running"})
+            return
+        if not ctx.capabilities.has_monitor_mode:
+            emit({"type": "line", "text": "monitor mode not available on this device"})
+            emit({"type": "result", "data": {"error": "monitor mode not available"}})
+            return
+
+        self._ctx = ctx
+        self._error = None
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
+        self._running = True
+        t = threading.Thread(target=self._worker, args=(self._iface,), daemon=True)
+        t.start()
+        emit({"type": "line", "text": f"mac tracker starting on {self._iface}"})
+
+        while self._running and not should_stop():
+            time.sleep(0.5)
+
+        self._running = False
+        t.join(timeout=2.0)
+
+        with self._lock:
+            error = self._error
+            seen = {
+                mac: {
+                    "first_seen": entry["first_seen"].isoformat(),
+                    "last_seen": entry["last_seen"].isoformat(),
+                    "rssi": entry["rssi"],
+                    "frames": entry["frames"],
+                }
+                for mac, entry in self._seen.items()
+            }
+        if error:
+            emit({"type": "line", "text": f"error: {error}"})
+        emit({"type": "result", "data": {"seen": seen, "error": error}})
 
     def init(self, ctx: Any) -> None:
         if not ctx.capabilities.has_monitor_mode:

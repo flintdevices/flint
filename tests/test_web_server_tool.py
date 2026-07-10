@@ -4,6 +4,8 @@ import os
 
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import unittest.mock  # noqa: E402
+
 import pytest  # noqa: E402
 from PIL import Image  # noqa: E402
 
@@ -252,3 +254,61 @@ def _render_input_focused(field: TextInput) -> list:
     from flint.display.config import ScaledDraw
     field.render(ScaledDraw(img), img, rect=(0, 0, 304, 18), focused=True, has_keyboard=True)
     return list(img.get_flattened_data())
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared():
+    tool, _ = _make_tool()
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_already_running():
+    tool, ctx = _make_tool()
+    RUNTIME.mark_running(_FakeLoop(), "10.0.0.1", 8080)
+
+    events = []
+    with unittest.mock.patch.object(tool, "_start_server") as mock_start:
+        tool.cli_run(ctx, {}, events.append, lambda: False)
+
+    mock_start.assert_not_called()
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+
+
+def test_cli_run_starts_server_and_reports_running():
+    tool, ctx = _make_tool()
+    loop = _FakeLoop()
+
+    def fake_start() -> None:
+        RUNTIME.mark_running(loop, "10.0.0.5", 8080)
+
+    events = []
+    with unittest.mock.patch.object(tool, "_start_server", side_effect=fake_start) as mock_start:
+        tool.cli_run(ctx, {}, events.append, lambda: True)
+
+    mock_start.assert_called_once()
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("running at http://10.0.0.5:8080" in line for line in lines)
+    assert loop.stop_requested is True
+
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["ip"] == "10.0.0.5"
+    assert result["data"]["port"] == 8080
+
+
+def test_cli_run_reports_error():
+    tool, ctx = _make_tool()
+
+    def fake_start() -> None:
+        tool._error_msg = "bind failed"
+
+    events = []
+    with unittest.mock.patch.object(tool, "_start_server", side_effect=fake_start):
+        tool.cli_run(ctx, {}, events.append, lambda: True)
+
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert any("bind failed" in line for line in lines)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["running"] is False

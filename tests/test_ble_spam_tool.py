@@ -138,3 +138,52 @@ def test_warning_shown_on_first_render(tool, ctx):
     tool.on_key(ctx, "OK")
     assert tool._warning.acknowledged
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2: cli_params / cli_run)
+# ---------------------------------------------------------------------------
+
+def test_cli_params_declared(tool):
+    keys = {p.key for p in tool.cli_params}
+    assert keys == {"mode", "speed"}
+
+
+def test_cli_run_rejects_when_already_running(tool, ctx):
+    tool.init(ctx)
+    tool._running = True
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    assert any("already running" in e["text"] for e in events if e["type"] == "line")
+    tool._running = False
+    tool.deinit(ctx)
+
+
+def test_cli_run_starts_with_args_and_calls_hal(tool, ctx):
+    tool.init(ctx)
+    ctx.hal.bt_ble_adv_once = MagicMock()
+    events = []
+    tool.cli_run(ctx, {"mode": "Samsung", "speed": "Max"}, events.append, lambda: True)
+    assert not tool._running
+    started_line = next(e["text"] for e in events if e["type"] == "line")
+    assert "Samsung" in started_line
+    assert "Max" in started_line
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_packets_in_result(tool, ctx):
+    tool.init(ctx)
+    ctx.hal.bt_ble_adv_once = MagicMock()
+    call_count = {"n": 0}
+
+    def should_stop() -> bool:
+        call_count["n"] += 1
+        return call_count["n"] > 1  # let the loop run exactly once (~0.5s real sleep)
+
+    tool._speed_idx = 4  # Max — no per-packet delay in the worker
+    events = []
+    tool.cli_run(ctx, {"mode": "Samsung", "speed": "Max"}, events.append, should_stop)
+    assert ctx.hal.bt_ble_adv_once.called
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["packets"] > 0
+    tool.deinit(ctx)
