@@ -1,15 +1,21 @@
 # ADR-0001
 
-Title: Hardware Abstraction Layer (HAL) as the sole hardware interface
-Status: Accepted
+Title: Hardware access through three coordinated ports: FlintHAL, Display, Input
+Status: Accepted (Amended)
 Category: Architecture
-Tags: [hal, hardware, abstraction, testing, security]
-Keywords: hal, hardware, mock, abstraction, subprocess, tool-contract
-Summary: All hardware access in flint goes exclusively through FlintHAL. Tools never
-call hardware APIs directly. Every HAL function has a real implementation and a
-mock, enforced at PR time.
+Tags: [hal, display, input, hardware, abstraction, testing, security]
+Keywords: hal, display, input, hardware, mock, abstraction, subprocess, tool-contract
+Summary: Hardware access flows through three coordinated hardware ports —
+FlintHAL (flint/hal/ for radios/system/storage), Display (flint/display/base.py
+for the panel), and Input (flint/input/base.py for keys) — each with a real
+adapter and a fallback/mock, all mock-first.
 Related:
 Date: 2026-06-11
+Amended: 2026-07-10 — Recognised Display and Input as first-class hardware
+ports alongside FlintHAL. Original ADR erroneously claimed HAL was the sole
+hardware interface; in practice Display (panel) and Input (keyboard) have
+always been parallel ports with their own ABCs, factories, real adapters, and
+mocks.
 
 ---
 
@@ -21,23 +27,30 @@ SubGHz, NFC, LoRa, nRF24, HID, storage, and system resources. Without a
 disciplined boundary, hardware calls scatter across the codebase, making CI
 impossible and creating shell-injection attack surface.
 
-## Decision
+## Decision (Amended)
 
-All hardware access is mediated through `FlintHAL` (`flint/hal/base.py`), an
-abstract base class that declares every hardware operation as an abstract method.
-Tools reach the HAL only via `FlintContext` (injected at runtime by the shell).
-Direct imports of platform libraries (`scapy`, `evdev`, `RPi.GPIO`, etc.) are
-forbidden in tool code.
+Hardware access flows through three coordinated hardware ports, each with its
+own ABC, factory, real adapter, and mock:
 
-The HAL is composed from domain sub-HALs (wifi, bt, ir, rf, nfc, lora, nrf24,
-hid, storage, sys) assembled by `CompositeHAL`. `factory.get_hal()` returns a
-`CompositeHAL` built from either real or mock sub-HALs, selected by
+| Port | ABC | Responsibility |
+|------|-----|----------------|
+| `FlintHAL` | `flint/hal/base.py` | Radios (Wi-Fi, BT, IR, RF, NFC, LoRa, nRF24), HID, storage, system/sysfs |
+| `Display` | `flint/display/base.py` | Panel — push a PIL Image to the physical display |
+| `Input` | `flint/input/base.py` | Keyboard/button — non-blocking key read |
+
+Tools reach all three ports via `FlintContext` (injected at runtime by the
+shell). Direct imports of platform libraries (`scapy`, `evdev`, `RPi.GPIO`,
+etc.) are forbidden in tool code — tools must never touch a driver directly.
+
+`FlintHAL` is composed from domain sub-HALs (wifi, bt, ir, rf, nfc, lora,
+nrf24, hid, storage, sys) assembled by `CompositeHAL`. `factory.get_hal()`
+returns a `CompositeHAL` built from either real or mock sub-HALs, selected by
 `FLINT_MOCK_HAL` and `FLINT_TARGET`.
 
-**Mock mandate:** every function added to `base.py` requires a corresponding
-implementation in `flint/hal/mock/` that returns realistic fixture data (not
-`None` or empty stubs). CI runs exclusively with mocks. PRs that add HAL
-functions without a matching mock are rejected.
+**Mock-first mandate applies to all three ports:** every function added to a
+`base.py` requires a corresponding mock implementation that returns realistic
+fixture data (not `None` or empty stubs). CI runs exclusively with mocks. PRs
+that add hardware-port functions without a matching mock are rejected.
 
 **No shell interpolation:** `sys_exec` and `sys_spawn` accept only `argv[]`
 lists. `shell=True` and f-string command construction are prohibited project-wide.
@@ -48,9 +61,13 @@ lists. `shell=True` and f-string command construction are prohibited project-wid
 - Adding a hardware domain requires four coordinated changes: `base.py`,
   `real/<module>.py`, `mock/<module>.py`, `assembly.py`. This is intentional
   friction — incomplete additions are caught at PR review, not at runtime.
-- Tool authors cannot bypass the HAL; the linter and code review enforce this.
+- Tool authors cannot bypass the three hardware ports; the linter and code
+  review enforce this.
 - The mock layer must track the real layer. Divergence (realistic mock vs. stub)
   is the main maintenance risk and requires discipline in PR reviews.
+- The original ADR overstated the HAL's role — `Display` and `Input` are
+  independent hardware ports, not sub-HALs. They follow the same
+  abstraction/factory/mock pattern but are not part of `CompositeHAL`.
 
 ## Alternatives Considered
 

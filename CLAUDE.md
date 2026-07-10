@@ -131,7 +131,7 @@ All documentation must be written in English. This applies to all files under `d
 
 ## Non-negotiable principles
 
-- Tools access hardware exclusively via the HAL (`flint_ctx` / `flint/hal/`). Never directly.
+- Tools access hardware exclusively via a HAL port — `FlintHAL` (`flint/hal/`), `Display` (`flint/display/`), or `Input` (`flint/input/`) — never a driver directly.
 - `init()` must return in less than 16 ms. Long operations run in a thread and post results back to the main loop.
 - `deinit()` is idempotent. Called even if `init()` failed partially.
 - Every HAL function has a real implementation and a mock. Mocks are first-class citizens. PRs that add HAL functions without a corresponding mock are rejected.

@@ -1,6 +1,6 @@
 # HAL Layer: Hardware Abstraction Guidelines
 
-The HAL is the only permitted interface for hardware access. Tools must never call hardware APIs directly — always go through `flint_ctx` or the modules in `flint/hal/`.
+The HAL is one of three coordinated hardware ports (FlintHAL for radios/system/storage, Display for the panel, Input for keys). Tools must never call hardware drivers directly — always go through the appropriate HAL port via `flint_ctx`. All three ports follow the mock-first mandate.
 
 ## Mock-First Mandate
 
