@@ -3,7 +3,10 @@ import os
 import threading
 
 
-class MockStorageHAL:
+from flint.hal.ports import StoragePort
+
+
+class MockStorageHAL(StoragePort):
     def __init__(self):
         db_path = os.environ.get("FLINT_STORAGE_PATH", ":memory:")
         self._conn = sqlite3.connect(db_path, check_same_thread=False)

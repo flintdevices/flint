@@ -13,6 +13,8 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from flint.hal.ports import RfPort
+
 
 # CC1101 register addresses
 _PKTCTRL0 = 0x08
@@ -37,7 +39,7 @@ _XOSC_MHZ = 26.0  # CC1101 crystal frequency
 _RSSI_THRESHOLD = -80  # dBm
 
 
-class RealRfHAL:
+class RealRfHAL(RfPort):
     def __init__(self, exec_fn, pins) -> None:
         self._exec    = exec_fn
         self._pins    = pins

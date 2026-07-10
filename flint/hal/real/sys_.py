@@ -5,12 +5,13 @@ import threading
 import time
 from typing import Callable
 
+from flint.hal.ports import SysPort
 
 _prev_cpu: tuple[int, int] | None = None
 _prev_net: dict[str, tuple[int, int, float]] = {}
 
 
-class RealSysHAL:
+class RealSysHAL(SysPort):
     def exec(self, argv: list[str]) -> tuple[int, str]:
         if not argv:
             return (-1, "")

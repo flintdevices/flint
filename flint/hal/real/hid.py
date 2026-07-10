@@ -1,5 +1,7 @@
 import time
 
+from flint.hal.ports import HidPort
+
 _HID_DEVICE = "/dev/hidg0"
 
 # Ducky Script → HID usage-ID mapping (US layout subset)
@@ -26,7 +28,7 @@ _USAGE: dict[str, bytes] = {
 _KEY_RELEASE = bytes(8)  # 8 zero bytes = all keys released
 
 
-class RealHidHAL:
+class RealHidHAL(HidPort):
     def inject(self, script: str, layout: str = "us") -> None:
         if not script:
             return

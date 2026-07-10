@@ -4,7 +4,10 @@ import threading
 from pathlib import Path
 
 
-class RealStorageHAL:
+from flint.hal.ports import StoragePort
+
+
+class RealStorageHAL(StoragePort):
     def __init__(self, db_path: str | None = None):
         if db_path is None:
             env = os.environ.get("FLINT_STORAGE_PATH")

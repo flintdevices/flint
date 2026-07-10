@@ -21,6 +21,8 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from flint.hal.ports import LoraPort
+
 # SX1262 opcodes
 _OP_SET_STANDBY     = 0x80
 _OP_SET_PACKET_TYPE = 0x8A
@@ -51,7 +53,7 @@ _PI4IOE_OUTPUT_REG  = 0x05
 _XTAL_FREQ          = 32_000_000  # SX1262 crystal: 32 MHz
 
 
-class RealLoraHAL:
+class RealLoraHAL(LoraPort):
     def __init__(self, pins, gps_pins=None) -> None:
         self._pins        = pins
         self._gps_pins    = gps_pins   # GpsPins | None

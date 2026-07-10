@@ -11,10 +11,28 @@ from flint.hal.base import FlintHAL
 
 if TYPE_CHECKING:
     from flint.hal.capabilities import DeviceCapabilities
+    from flint.hal.ports import (
+        WifiPort, BtPort, IrPort, StoragePort, SysPort,
+        HidPort, RfPort, NfcPort, LoraPort, Nrf24Port,
+    )
 
 
 class CompositeHAL(FlintHAL):
-    def __init__(self, *, wifi, bt, ir, storage, sys, hid, rf, nfc, lora, nrf24, caps: "DeviceCapabilities") -> None:
+    def __init__(
+        self,
+        *,
+        wifi: "WifiPort",
+        bt: "BtPort",
+        ir: "IrPort",
+        storage: "StoragePort",
+        sys: "SysPort",
+        hid: "HidPort",
+        rf: "RfPort",
+        nfc: "NfcPort",
+        lora: "LoraPort",
+        nrf24: "Nrf24Port",
+        caps: "DeviceCapabilities",
+    ) -> None:
         self._wifi    = wifi
         self._bt      = bt
         self._ir      = ir

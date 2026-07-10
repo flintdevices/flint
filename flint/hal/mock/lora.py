@@ -1,5 +1,7 @@
 import time
 
+from flint.hal.ports import LoraPort
+
 _MOCK_PACKETS: list[dict] = [
     {"payload": b"FLINT-BEACON\x01\x00\x01", "rssi": -87, "snr": 7.5, "freq_error_hz": 120},
     {"payload": b"HELLO LORA WORLD", "rssi": -102, "snr": 4.25, "freq_error_hz": -340},
@@ -16,7 +18,7 @@ _MOCK_GPS_FIX: dict = {
 }
 
 
-class MockLoraHAL:
+class MockLoraHAL(LoraPort):
     def __init__(self) -> None:
         self._packet_index: int = 0
         self._freq_mhz: float = 915.0

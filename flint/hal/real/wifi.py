@@ -4,6 +4,7 @@ import re
 from typing import Callable
 
 from flint.core.errors import FlintHWUnavailableError
+from flint.hal.ports import WifiPort
 
 ExecFn = Callable[[list[str]], tuple[int, str]]
 
@@ -29,7 +30,7 @@ def _parse_iw_link(output: str) -> tuple[int | None, int | None]:
     return freq, rssi
 
 
-class RealWifiHAL:
+class RealWifiHAL(WifiPort):
     def __init__(self, exec_fn: ExecFn) -> None:
         self._exec = exec_fn
 

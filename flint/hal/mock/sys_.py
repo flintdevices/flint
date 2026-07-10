@@ -3,6 +3,8 @@ import time
 from pathlib import Path
 from typing import Callable
 
+from flint.hal.ports import SysPort
+
 _MOCK_SLEEP_BINARIES = {
     "aireplay-ng",
     "mdk4",
@@ -86,7 +88,7 @@ _MOCK_SPAWN_FIXTURES: dict[str, list[str]] = {
 }
 
 
-class MockSysHAL:
+class MockSysHAL(SysPort):
     def exec(self, argv: list[str]) -> tuple[int, str]:
         if not argv:
             return (-1, "")

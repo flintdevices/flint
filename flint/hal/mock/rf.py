@@ -1,5 +1,7 @@
 import time
 
+from flint.hal.ports import RfPort
+
 _MOCK_SIGNAL: dict = {
     "freq_hz": 433920000,
     "protocol": "RcSwitch",
@@ -23,7 +25,7 @@ _MOCK_RAW_SIGNAL: dict = {
 }
 
 
-class MockRfHAL:
+class MockRfHAL(RfPort):
     def __init__(self) -> None:
         self._receive_call: int = 0
 

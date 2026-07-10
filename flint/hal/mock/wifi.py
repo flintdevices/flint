@@ -2,6 +2,8 @@ import random
 import time
 from typing import Any, Callable
 
+from flint.hal.ports import WifiPort
+
 _MOCK_PWNAGOTCHI_PEERS: list[dict[str, Any]] = [
     {"name": "alpha",   "face": "(^-^)",  "pwnd_tot": 42,  "pwnd_run": 3,  "uptime": 3600, "version": "1.8.4", "rssi": -55, "bssid": "de:ad:be:ef:de:01"},
     {"name": "beta",    "face": "(>_<)",  "pwnd_tot": 137, "pwnd_run": 11, "uptime": 7200, "version": "1.8.5", "rssi": -68, "bssid": "de:ad:be:ef:de:02"},
@@ -21,7 +23,7 @@ _MOCK_APS: list[dict[str, Any]] = [
 ]
 
 
-class MockWifiHAL:
+class MockWifiHAL(WifiPort):
     def __init__(self) -> None:
         self._enabled: bool = True
         self._connected_ssid: str | None = None

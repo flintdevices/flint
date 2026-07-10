@@ -1,4 +1,7 @@
-class MockIrHAL:
+from flint.hal.ports import IrPort
+
+
+class MockIrHAL(IrPort):
     def send(self, pattern: bytes, freq_hz: int = 38000) -> None:
         pass
 

@@ -2,6 +2,7 @@ import random
 import time
 from typing import Any
 
+from flint.hal.ports import BtPort
 
 _MOCK_DEVICES: list[dict[str, Any]] = [
     {"name": "AirPods Pro",        "addr": "11:22:33:44:55:01", "rssi": -52, "type": "BLE"},
@@ -12,7 +13,7 @@ _MOCK_DEVICES: list[dict[str, Any]] = [
 ]
 
 
-class MockBtHAL:
+class MockBtHAL(BtPort):
     def scan(self) -> list[dict]:
         time.sleep(0.05)
         return [

@@ -7,11 +7,12 @@ import time
 from typing import Callable
 
 from flint.core.errors import FlintHWUnavailableError
+from flint.hal.ports import BtPort
 
 ExecFn = Callable[[list[str]], tuple[int, str]]
 
 
-class RealBtHAL:
+class RealBtHAL(BtPort):
     def __init__(self, exec_fn: ExecFn | None = None, hci_dev: str = "hci0") -> None:
         self._exec = exec_fn
         self._hci_dev = hci_dev

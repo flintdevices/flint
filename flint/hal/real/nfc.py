@@ -12,6 +12,8 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from flint.hal.ports import NfcPort
+
 # ST25R3916 register addresses
 _REG_IC_IDENTITY  = 0x00  # expected 0xC0 for ST25R3916
 _REG_OP_CTRL_A    = 0x02  # operation control A (RF field on)
@@ -28,7 +30,7 @@ _CMD_ISO15693_INV = 0xC7  # ISO15693 Inventory
 _ST25_CHIP_ID = 0xC0
 
 
-class RealNfcHAL:
+class RealNfcHAL(NfcPort):
     def __init__(self, pins) -> None:
         self._pins    = pins
         self._spi: Any = None
