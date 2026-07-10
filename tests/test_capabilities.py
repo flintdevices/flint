@@ -83,7 +83,9 @@ def test_capabilities_flipperone_no_keyboard(monkeypatch):
     import flint.hal.factory as factory
     monkeypatch.setattr(cfg, "FLINT_TARGET", cfg.TARGET_FLIPPERONE)
     monkeypatch.setattr(factory, "FLINT_TARGET", cfg.TARGET_FLIPPERONE)
-    hal = factory.MockHAL()
+    from flint.hal.assembly import build_mock_subhals, mock_caps
+    from flint.hal.composite import CompositeHAL
+    hal = CompositeHAL(**build_mock_subhals(), caps=mock_caps(cfg.TARGET_FLIPPERONE))
     caps = hal.capabilities()
     assert caps.has_keyboard is False
 
