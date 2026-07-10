@@ -5,6 +5,7 @@ from typing import Callable
 
 from flint.core.errors import FlintHWUnavailableError
 from flint.hal.ports import WifiPort
+from flint.hal.real._privileged import helper
 
 ExecFn = Callable[[list[str]], tuple[int, str]]
 
@@ -158,7 +159,7 @@ class RealWifiHAL(WifiPort):
             # down step silently fails and the type change never gets a
             # clean down->set-type->up cycle.
             code, out = self._exec(
-                ["/usr/lib/flint/helpers/flint-iface-monitor", interface]
+                [helper("flint-iface-monitor"), interface]
             )
             if code != 0:
                 raise FlintHWUnavailableError(
@@ -177,7 +178,7 @@ class RealWifiHAL(WifiPort):
             return m.group(1) if m else interface + "mon"
         else:
             code, out = self._exec(
-                ["/usr/lib/flint/helpers/flint-iface-monitor", interface]
+                [helper("flint-iface-monitor"), interface]
             )
             if code != 0:
                 raise FlintHWUnavailableError(
@@ -189,7 +190,7 @@ class RealWifiHAL(WifiPort):
         if self.nexmon_installed() and not self.is_usb_dongle_iface(interface):
             # Same CAP_NET_ADMIN gap as monitor_mode() above — use the
             # setuid helper instead of raw ip/iw.
-            self._exec(["/usr/lib/flint/helpers/flint-iface-managed", interface])
+            self._exec([helper("flint-iface-managed"), interface])
             self._exec(["nexutil", "-I", interface, "-m0"])
             return
 
@@ -201,7 +202,7 @@ class RealWifiHAL(WifiPort):
                 )
         else:
             code, out = self._exec(
-                ["/usr/lib/flint/helpers/flint-iface-managed", interface]
+                [helper("flint-iface-managed"), interface]
             )
             if code != 0:
                 raise FlintHWUnavailableError(
@@ -303,7 +304,7 @@ class RealWifiHAL(WifiPort):
         """
         if not self.nexmon_installed():
             raise FlintHWUnavailableError("nexmon is not installed")
-        code, out = self._exec(["sudo", "/usr/lib/flint/helpers/flint-nexmon-activate"])
+        code, out = self._exec(["sudo", helper("flint-nexmon-activate")])
         if code != 0:
             raise FlintHWUnavailableError(f"nexmon firmware activation failed: {out.strip()}")
 
@@ -377,27 +378,27 @@ class RealWifiHAL(WifiPort):
 
     def ap_up(self, interface: str, gateway_cidr: str) -> None:
         code, out = self._exec(
-            ["/usr/lib/flint/helpers/flint-ap-up", interface, gateway_cidr]
+            [helper("flint-ap-up"), interface, gateway_cidr]
         )
         if code != 0:
             raise FlintHWUnavailableError(f"flint-ap-up failed: {out.strip()}")
 
     def ap_down(self, interface: str) -> None:
         code, out = self._exec(
-            ["/usr/lib/flint/helpers/flint-ap-down", interface]
+            [helper("flint-ap-down"), interface]
         )
         if code != 0:
             raise FlintHWUnavailableError(f"flint-ap-down failed: {out.strip()}")
 
     def nat_up(self, interface: str) -> None:
         code, out = self._exec(
-            ["/usr/lib/flint/helpers/flint-nat-up", interface]
+            [helper("flint-nat-up"), interface]
         )
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nat-up failed: {out.strip()}")
 
     def nat_down(self) -> None:
-        self._exec(["/usr/lib/flint/helpers/flint-nat-down"])
+        self._exec([helper("flint-nat-down")])
 
     def sniff_probes(
         self,

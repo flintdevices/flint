@@ -161,6 +161,9 @@ fi
 
 # ── privilege separation ──────────────────────────────────────────────────────
 
+# NOTE: /usr/lib/flint/helpers must match HELPER_DIR in
+# flint/hal/real/_privileged.py — the HAL invokes these by absolute path.
+
 # Install setuid wrappers
 mkdir -p /usr/lib/flint/helpers
 install -o root -g root -m 4755 \
