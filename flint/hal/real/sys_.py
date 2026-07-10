@@ -7,11 +7,11 @@ from typing import Callable
 
 from flint.hal.ports import SysPort
 
-_prev_cpu: tuple[int, int] | None = None
-_prev_net: dict[str, tuple[int, int, float]] = {}
-
-
 class RealSysHAL(SysPort):
+    def __init__(self) -> None:
+        self._prev_cpu: tuple[int, int] | None = None
+        self._prev_net: dict[str, tuple[int, int, float]] = {}
+        self._lock = threading.Lock()
     def exec(self, argv: list[str]) -> tuple[int, str]:
         if not argv:
             return (-1, "")
@@ -87,7 +87,6 @@ class RealSysHAL(SysPort):
         return info.get("MemTotal", 0) // 1024
 
     def cpu_percent(self) -> float:
-        global _prev_cpu
         try:
             with open("/proc/stat") as fh:
                 parts = fh.readline().split()
@@ -96,11 +95,12 @@ class RealSysHAL(SysPort):
             total = sum(values)
         except (OSError, ValueError, IndexError):
             return 0.0
-        if _prev_cpu is None:
-            _prev_cpu = (idle, total)
-            return 0.0
-        prev_idle, prev_total = _prev_cpu
-        _prev_cpu = (idle, total)
+        with self._lock:
+            if self._prev_cpu is None:
+                self._prev_cpu = (idle, total)
+                return 0.0
+            prev_idle, prev_total = self._prev_cpu
+            self._prev_cpu = (idle, total)
         d_total = total - prev_total
         if d_total == 0:
             return 0.0
@@ -153,7 +153,6 @@ class RealSysHAL(SysPort):
             return 0.0
 
     def net_rates(self) -> dict[str, tuple[int, int]]:
-        global _prev_net
         current: dict[str, tuple[int, int, float]] = {}
         try:
             with open("/proc/net/dev") as fh:
@@ -171,14 +170,16 @@ class RealSysHAL(SysPort):
             pass
 
         rates: dict[str, tuple[int, int]] = {}
+        with self._lock:
+            prev_net = self._prev_net
+            self._prev_net = current
         for iface, (rx, tx, ts) in current.items():
-            if iface in _prev_net:
-                prx, ptx, pts = _prev_net[iface]
+            if iface in prev_net:
+                prx, ptx, pts = prev_net[iface]
                 dt = max(0.1, ts - pts)
                 rates[iface] = (int((rx - prx) / dt), int((tx - ptx) / dt))
             else:
                 rates[iface] = (0, 0)
-        _prev_net = current
         return rates
 
     def battery_percent(self) -> int:

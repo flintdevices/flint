@@ -169,3 +169,25 @@ def test_real_sys_backlight_silences_oserror():
     sys_hal = RealSysHAL()
     with patch("builtins.open", side_effect=OSError("no device")):
         sys_hal.backlight(50)  # must not raise
+
+
+def test_cpu_percent_state_is_per_instance():
+    """Two RealSysHAL instances must not share delta state."""
+    from flint.hal.real.sys_ import RealSysHAL
+    from unittest.mock import mock_open, patch
+
+    data = iter([
+        "cpu  1000 2000 3000 4000 5000 6000 7000\n",
+        "cpu  1100 2100 3100 4100 5100 6100 7100\n",
+    ])
+
+    def _mock_open(*args, **kwargs):
+        return mock_open(read_data=next(data))()
+
+    a = RealSysHAL()
+    b = RealSysHAL()
+    with patch("builtins.open", side_effect=_mock_open):
+        assert a.cpu_percent() == 0.0   # primes a's snapshot
+        # b must NOT see a's snapshot — its first call returns cold-start 0.0
+        assert b.cpu_percent() == 0.0
+    assert not hasattr(RealSysHAL, "_prev_cpu")  # no class/global leakage
