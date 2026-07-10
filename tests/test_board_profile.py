@@ -85,25 +85,28 @@ def test_cardputer_lora_pins_are_cardputer_values():
     assert pins.i2c_bus is None  # PI4IOE bus TBD — Cap overlay DTS not yet confirmed
 
 
-def test_rpi3b_rf_pins_is_placeholder():
-    """RPi3B pinmap must be declared as pending — no invented values."""
+def test_rpi3b_pins_are_placeholders():
+    """RPi3B pinmap is declared pending — no invented values."""
     profile = select_board("rpi3b")
-    assert profile.rf_pins is None or isinstance(profile.rf_pins, RfPins)
-    # Building a real HAL for RPi3B must raise NotImplementedError
-    with pytest.raises(NotImplementedError):
-        profile.real_rf_hal()
+    assert profile.rf_pins is None
+    assert profile.nfc_pins is None
+    assert profile.lora_pins is None
 
 
-def test_rpi3b_nfc_pins_is_placeholder():
+def test_assembly_falls_back_to_mock_when_pins_missing(caplog):
+    """A board with no RF/NFC/LoRa pinmap yields mock sub-HALs, with a warning."""
+    import logging
+    from flint.hal.assembly import build_real_subhals
+    from flint.hal.mock.rf import MockRfHAL
+    from flint.hal.mock.nfc import MockNfcHAL
+    from flint.hal.mock.lora import MockLoraHAL
     profile = select_board("rpi3b")
-    with pytest.raises(NotImplementedError):
-        profile.real_nfc_hal()
-
-
-def test_rpi3b_lora_pins_is_placeholder():
-    profile = select_board("rpi3b")
-    with pytest.raises(NotImplementedError):
-        profile.real_lora_hal()
+    with caplog.at_level(logging.WARNING):
+        subhals = build_real_subhals(profile)
+    assert isinstance(subhals["rf"], MockRfHAL)
+    assert isinstance(subhals["nfc"], MockNfcHAL)
+    assert isinstance(subhals["lora"], MockLoraHAL)
+    assert "pinmap not configured" in caplog.text
 
 
 def test_profile_capabilities_is_frozen():

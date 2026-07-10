@@ -58,8 +58,9 @@ class BoardProfile:
     """Static description of a hardware board: capabilities and pinmaps.
 
     *_pins fields are None for boards where the pinmap is not yet known or
-    where the hardware is not present. Attempting real_*_hal() on those
-    boards raises NotImplementedError with an explicit message.
+    where the hardware is not present. Sub-HAL construction is handled by
+    assembly.build_real_subhals(), which falls back to mock HALs with a
+    warning when pinmaps are missing.
     """
     from flint.hal.capabilities import DeviceCapabilities  # local to avoid circular
 
@@ -70,30 +71,4 @@ class BoardProfile:
     nfc_pins:  "NfcPins  | None"
     lora_pins: "LoraPins | None"
 
-    def real_rf_hal(self):
-        if self.rf_pins is None:
-            raise NotImplementedError(
-                "RF pinmap TBD for this board — provide SPI bus/dev and GPIO numbers "
-                "for CC1101 CS, SW0, G0 before enabling real RF hardware."
-            )
-        from flint.hal.real.rf import RealRfHAL
-        from flint.hal.real.sys_ import RealSysHAL
-        return RealRfHAL(exec_fn=RealSysHAL().exec, pins=self.rf_pins)
 
-    def real_nfc_hal(self):
-        if self.nfc_pins is None:
-            raise NotImplementedError(
-                "NFC pinmap TBD for this board — provide SPI bus/dev and GPIO numbers "
-                "for ST25R3916 CS and IRQ before enabling real NFC hardware."
-            )
-        from flint.hal.real.nfc import RealNfcHAL
-        return RealNfcHAL(pins=self.nfc_pins)
-
-    def real_lora_hal(self, gps_pins: "GpsPins | None" = None):
-        if self.lora_pins is None:
-            raise NotImplementedError(
-                "LoRa pinmap TBD for this board — provide SPI bus/dev, GPIO numbers "
-                "for SX1262 NSS/RST/IRQ/BUSY before enabling real LoRa hardware."
-            )
-        from flint.hal.real.lora import RealLoraHAL
-        return RealLoraHAL(pins=self.lora_pins, gps_pins=gps_pins)
