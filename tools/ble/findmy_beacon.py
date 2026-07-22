@@ -73,8 +73,6 @@ def _generate_keypair() -> tuple[bytes, bytes]:
 
 _TAG_TYPES  = [_TAG_APPLE, _TAG_SAMSUNG, _TAG_TILE]
 _INTERVALS  = [1, 2, 5, 10]
-_TX_POWERS  = [0, -4, -8, -12]
-_TX_LABELS  = ["+0 dBm", "-4 dBm", "-8 dBm", "-12 dBm"]
 
 
 @flint_tool
@@ -98,15 +96,12 @@ BACK       Exit
                   default=_TAG_APPLE, choices=list(_TAG_TYPES)),
         ParamDef(key="interval_idx", label="Interval", type="enum",
                   default="2s", choices=["1s", "2s", "5s", "10s"]),
-        ParamDef(key="tx_idx", label="TX Power", type="enum",
-                  default="+0 dBm", choices=list(_TX_LABELS)),
     ]
 
     def __init__(self) -> None:
         rows = [
             FormRow("tag_type",     "TAG TYPE", "enum",     _TAG_APPLE,  choices=list(_TAG_TYPES)),
             FormRow("interval_idx", "INTERVAL", "enum",     "2s",        choices=["1s", "2s", "5s", "10s"]),
-            FormRow("tx_idx",       "TX POWER", "enum",     "+0 dBm",    choices=list(_TX_LABELS)),
             FormRow("mac",          "MAC",       "readonly", "GENERATING..."),
         ]
         super().__init__("FINDMY BEACON", rows, button_label=None)
@@ -155,32 +150,25 @@ BACK       Exit
         labels = ["1s", "2s", "5s", "10s"]
         self.set_value("interval_idx", labels[v % len(labels)])
 
-    @property
-    def _tx_idx(self) -> int:
-        label = self.values.get("tx_idx", "+0 dBm")
-        try:
-            return _TX_LABELS.index(label)
-        except ValueError:
-            return 0
-
-    @_tx_idx.setter
-    def _tx_idx(self, v: int) -> None:
-        self.set_value("tx_idx", _TX_LABELS[v % len(_TX_LABELS)])
-
     # --- tool contract -------------------------------------------------------
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
         tag_idx      = int(ctx.hal.storage_get(None, "findmy_beacon", "tag_type")      or "0")
         interval_idx = int(ctx.hal.storage_get(None, "findmy_beacon", "interval_idx")  or "1")
-        tx_idx       = int(ctx.hal.storage_get(None, "findmy_beacon", "tx_power_idx")  or "0")
         self._tag_type_idx  = tag_idx
         self._interval_idx  = interval_idx
-        self._tx_idx        = tx_idx
 
         was_active = ctx.hal.storage_get(None, "findmy_beacon", "beacon_active") == "1"
 
-        if was_active and not FINDMY_RUNTIME.active:
+        if FINDMY_RUNTIME.active:
+            # A beacon is already on the air (autostart or a previous screen
+            # instance) — show the MAC that's actually broadcasting instead of
+            # fabricating a new, unbroadcast one. The freshly generated key here
+            # becomes the *next* identity, applied only once the beacon stops.
+            self.set_value("mac", FINDMY_RUNTIME.mac or "ACTIVE")
+            threading.Thread(target=self._generate_next_key, daemon=True).start()
+        elif was_active:
             threading.Thread(target=self._generate_key_and_resume, args=(ctx,), daemon=True).start()
         else:
             threading.Thread(target=self._generate_key, daemon=True).start()
@@ -202,14 +190,11 @@ BACK       Exit
         # LEFT/RIGHT on enum rows — persist after change
         prev_tag      = self._tag_type_idx
         prev_interval = self._interval_idx
-        prev_tx       = self._tx_idx
         result = super().on_key(key)
         if self._tag_type_idx != prev_tag:
             ctx.hal.storage_set(None, "findmy_beacon", "tag_type", str(self._tag_type_idx))
         if self._interval_idx != prev_interval:
             ctx.hal.storage_set(None, "findmy_beacon", "interval_idx", str(self._interval_idx))
-        if self._tx_idx != prev_tx:
-            ctx.hal.storage_set(None, "findmy_beacon", "tx_power_idx", str(self._tx_idx))
         return result
 
     def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
@@ -255,6 +240,23 @@ BACK       Exit
             self._error = f"keygen: {e}"
             self.set_value("mac", "ERROR")
 
+    def _generate_next_key(self) -> None:
+        """Prepare the next identity in the background without touching the MAC row.
+
+        Used on reattach to an already-broadcasting beacon: the MAC row must
+        keep showing the live MAC (FINDMY_RUNTIME.mac) until the beacon is
+        actually stopped, at which point this key becomes the next one used.
+        """
+        try:
+            _, pub_x = _generate_keypair()
+            with self._lock:
+                self._pub_key_x = pub_x
+            self._error = None
+        except ImportError:
+            self._error = "Missing dep: pip install cryptography"
+        except Exception as e:
+            self._error = f"keygen: {e}"
+
     def _generate_key_and_resume(self, ctx: Any) -> None:
         try:
             _, pub_x = _generate_keypair()
@@ -263,8 +265,7 @@ BACK       Exit
                 self.set_value("mac", _mac_from_key(pub_x))
             mac, payload = self._build_beacon_for_tag(self._tag_type_idx)
             interval_ms = _INTERVALS[self._interval_idx] * 1000
-            ctx.hal.bt_findmy_advertise(payload, mac, interval_ms)
-            FINDMY_RUNTIME.mark_active()
+            FINDMY_RUNTIME.start(ctx.hal, payload, mac, interval_ms)
             if hasattr(ctx, "status_icons") and isinstance(ctx.status_icons, list):
                 if self.icon not in ctx.status_icons:
                     ctx.status_icons.append(self.icon)
@@ -278,8 +279,7 @@ BACK       Exit
     def _regen_key(self) -> None:
         if FINDMY_RUNTIME.active and self._ctx is not None:
             try:
-                self._ctx.hal.bt_findmy_stop()
-                FINDMY_RUNTIME.mark_stopped()
+                FINDMY_RUNTIME.stop(self._ctx.hal)
             except Exception as e:
                 self._error = str(e)
                 return
@@ -292,12 +292,15 @@ BACK       Exit
             return
         if FINDMY_RUNTIME.active:
             try:
-                self._ctx.hal.bt_findmy_stop()
-                FINDMY_RUNTIME.mark_stopped()
+                FINDMY_RUNTIME.stop(self._ctx.hal)
                 self._ctx.hal.storage_set(None, "findmy_beacon", "beacon_active", "0")
+                with self._lock:
+                    if self._pub_key_x is not None:
+                        self.set_value("mac", _mac_from_key(self._pub_key_x))
                 if hasattr(self._ctx, "status_icons") and isinstance(self._ctx.status_icons, list):
                     if self.icon in self._ctx.status_icons:
                         self._ctx.status_icons.remove(self.icon)
+                self._error = None
             except Exception as e:
                 self._error = str(e)
         else:
@@ -308,8 +311,7 @@ BACK       Exit
             try:
                 mac, payload = self._build_beacon_for_tag(self._tag_type_idx)
                 interval_ms = _INTERVALS[self._interval_idx] * 1000
-                self._ctx.hal.bt_findmy_advertise(payload, mac, interval_ms)
-                FINDMY_RUNTIME.mark_active()
+                FINDMY_RUNTIME.start(self._ctx.hal, payload, mac, interval_ms)
                 self._ctx.hal.storage_set(None, "findmy_beacon", "beacon_active", "1")
                 if hasattr(self._ctx, "status_icons") and isinstance(self._ctx.status_icons, list):
                     if self.icon not in self._ctx.status_icons:
@@ -349,7 +351,6 @@ BACK       Exit
         self._ctx = ctx
         self.set_value("tag_type", str(args.get("tag_type", _TAG_APPLE)))
         self.set_value("interval_idx", str(args.get("interval_idx", "2s")))
-        self.set_value("tx_idx", str(args.get("tx_idx", "+0 dBm")))
 
         if self._pub_key_x is None:
             self._generate_key()

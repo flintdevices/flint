@@ -16,7 +16,6 @@ from flint.ui.primitives import HEADER_H, draw_badge, draw_tool_header
 from pixie.screens.param_screen import ParamDef
 from pixie.screens.warning_screen import WarningScreen
 from flint.ui.theme import Theme
-from pixie.keys import KEY1
 
 MODES = ["Apple", "Samsung", "Google", "Windows", "ALL"]
 SPEEDS = [150, 80, 30, 10, 0]
@@ -99,7 +98,7 @@ def _build_fastpair(model_bytes: bytes) -> bytes:
 
 def _build_samsung(model: int) -> bytes:
     return bytes([
-        0x0F, 0xFF,
+        0x0E, 0xFF,
         0x75, 0x00,
         0x01, 0x00, 0x02, 0x00,
         0x01, 0x01, 0xFF, 0x00,
@@ -145,7 +144,8 @@ Floods nearby devices with Bluetooth Low Energy advertisement packets.
 
 # Controls
 OK      Start / stop spam
-TAB     Switch target type
+◄ ►     Switch target type
+▲▼      Change speed
 BACK    Exit
 """
     dependencies = [Dependency(name="bluez", required=True)]
@@ -194,20 +194,24 @@ BACK    Exit
                 self._start_spam()
             return None
 
-        if key in (KEY1, "RIGHT"):
-            self._mode_idx = (self._mode_idx + 1) % len(MODES)
+        if key == "RIGHT":
+            with self._lock:
+                self._mode_idx = (self._mode_idx + 1) % len(MODES)
             return None
 
         if key == "LEFT":
-            self._mode_idx = (self._mode_idx - 1) % len(MODES)
+            with self._lock:
+                self._mode_idx = (self._mode_idx - 1) % len(MODES)
             return None
 
         if key == "UP":
-            self._speed_idx = max(0, self._speed_idx - 1)
+            with self._lock:
+                self._speed_idx = max(0, self._speed_idx - 1)
             return None
 
         if key == "DOWN":
-            self._speed_idx = min(len(SPEEDS) - 1, self._speed_idx + 1)
+            with self._lock:
+                self._speed_idx = min(len(SPEEDS) - 1, self._speed_idx + 1)
             return None
 
         return None
@@ -278,6 +282,7 @@ BACK    Exit
 
         render_key_hints(c, img, [
             ("OK", "Stop"),
+            ("◄ ►", "Mode"),
             ("▲▼", "Speed"),
             ("BACK", "Exit"),
         ], text_color=_t.muted)
@@ -292,13 +297,16 @@ BACK    Exit
     def _worker(self) -> None:
         while self._running:
             try:
-                adv, label, connectable = self._pick_payload()
+                with self._lock:
+                    mode_idx = self._mode_idx
+                    speed_idx = self._speed_idx
+                adv, label, connectable = self._pick_payload(mode_idx)
                 if self._ctx is not None:
                     self._ctx.hal.bt_ble_adv_once(adv, connectable)
                 with self._lock:
                     self._packets += 1
                     self._last_device = label
-                    delay = SPEEDS[self._speed_idx] / 1000.0
+                delay = SPEEDS[speed_idx] / 1000.0
                 if delay > 0:
                     time.sleep(delay)
             except Exception:
@@ -307,8 +315,8 @@ BACK    Exit
                 if self._running:
                     time.sleep(0.5)
 
-    def _pick_payload(self) -> tuple[bytes, str, bool]:
-        mode = MODES[self._mode_idx]
+    def _pick_payload(self, mode_idx: int) -> tuple[bytes, str, bool]:
+        mode = MODES[mode_idx]
         if mode == "Apple" or mode == "ALL":
             sub_mode = random.randint(0, 1)
             if sub_mode == 0 and (mode == "Apple" or (mode == "ALL" and random.random() < 0.7)):

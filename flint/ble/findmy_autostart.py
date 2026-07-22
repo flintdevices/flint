@@ -41,8 +41,7 @@ def _resume(hal: "FlintHAL", tag_type_idx: int, interval_idx: int) -> None:
         _INTERVALS = [1, 2, 5, 10]
         interval_ms = _INTERVALS[interval_idx % len(_INTERVALS)] * 1000
 
-        hal.bt_findmy_advertise(payload, mac, interval_ms)
-        FINDMY_RUNTIME.mark_active()
+        FINDMY_RUNTIME.start(hal, payload, mac, interval_ms)
     except Exception:
         pass
 

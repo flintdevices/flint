@@ -5,6 +5,8 @@ global status-bar icon.
 """
 from __future__ import annotations
 
+import threading
+
 from flint.core.background_service import BackgroundServiceRuntime
 from flint.core.service_registry import flint_background_service
 
@@ -16,10 +18,31 @@ class FindMyRuntime(BackgroundServiceRuntime):
     def __init__(self) -> None:
         super().__init__()
         self._active = False
+        self._mac: str | None = None
+        self._lock = threading.Lock()
 
     @property
     def active(self) -> bool:
         return self._active
+
+    @property
+    def mac(self) -> str | None:
+        """MAC currently being advertised, or None if idle / unknown."""
+        return self._mac
+
+    def start(self, hal, payload: bytes, mac: str, interval_ms: int) -> None:
+        """Advertise *payload* under *mac*, serialized against concurrent start/stop calls."""
+        with self._lock:
+            hal.bt_findmy_advertise(payload, mac, interval_ms)
+            self._mac = mac
+            self.mark_active()
+
+    def stop(self, hal) -> None:
+        """Stop advertising, serialized against concurrent start/stop calls."""
+        with self._lock:
+            hal.bt_findmy_stop()
+            self._mac = None
+            self.mark_stopped()
 
     def mark_active(self) -> None:
         self._active = True

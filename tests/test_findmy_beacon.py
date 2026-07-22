@@ -28,9 +28,11 @@ def tool():
 @pytest.fixture(autouse=True)
 def _reset_runtime():
     FINDMY_RUNTIME._active = False
+    FINDMY_RUNTIME._mac = None
     FINDMY_RUNTIME._status_icons = None
     yield
     FINDMY_RUNTIME._active = False
+    FINDMY_RUNTIME._mac = None
     FINDMY_RUNTIME._status_icons = None
 
 
@@ -120,23 +122,12 @@ def test_config_persisted_on_interval_change(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_config_persisted_on_tx_power_change(tool, ctx):
-    tool.init(ctx)
-    tool._cursor = 2
-    tool.on_key(ctx, "RIGHT")
-    saved = ctx.hal.storage_get(None, "findmy_beacon", "tx_power_idx")
-    assert saved == str(tool._tx_idx)
-    tool.deinit(ctx)
-
-
 def test_config_loaded_on_reinit(tool, ctx):
     ctx.hal.storage_set(None, "findmy_beacon", "tag_type", "2")
     ctx.hal.storage_set(None, "findmy_beacon", "interval_idx", "3")
-    ctx.hal.storage_set(None, "findmy_beacon", "tx_power_idx", "1")
     tool.init(ctx)
     assert tool._tag_type_idx == 2
     assert tool._interval_idx == 3
-    assert tool._tx_idx == 1
     tool.deinit(ctx)
 
 
@@ -155,6 +146,38 @@ def test_beacon_resumes_on_init_if_was_active(tool, ctx):
     tool.init(ctx)
     time.sleep(0.15)
     assert FINDMY_RUNTIME.active
+    tool.deinit(ctx)
+
+
+def test_reattach_shows_live_mac_not_a_fabricated_one(tool, ctx):
+    """Regression: reopening the tool while a beacon is already active (e.g.
+    started by autostart or a previous screen instance) must display the MAC
+    that's actually on the air, not a freshly generated, never-advertised one.
+    """
+    ctx.hal.bt_findmy_advertise = MagicMock()
+    live_mac = "C0:FF:EE:00:11:22"
+    FINDMY_RUNTIME._mac = live_mac
+    FINDMY_RUNTIME.mark_active()
+
+    tool.init(ctx)
+    assert tool.values["mac"] == live_mac
+    ctx.hal.bt_findmy_advertise.assert_not_called()
+
+    time.sleep(0.15)
+    assert tool.values["mac"] == live_mac  # still true after background keygen
+    tool.deinit(ctx)
+    FINDMY_RUNTIME.mark_stopped()
+
+
+def test_error_cleared_after_successful_stop(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.15)
+    tool.on_key(ctx, "TAB")  # start
+    assert FINDMY_RUNTIME.active
+    tool._error = "stale error from a previous failure"
+    tool.on_key(ctx, "TAB")  # stop
+    assert not FINDMY_RUNTIME.active
+    assert tool._error is None
     tool.deinit(ctx)
 
 
@@ -223,7 +246,7 @@ def test_build_beacon_tile(tool, ctx):
 
 def test_cli_params_declared(tool):
     keys = {p.key for p in tool.cli_params}
-    assert keys == {"tag_type", "interval_idx", "tx_idx"}
+    assert keys == {"tag_type", "interval_idx"}
 
 
 def test_cli_run_rejects_when_already_running(tool, ctx):

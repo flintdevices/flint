@@ -11,7 +11,7 @@ from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.display.config import ScaledDraw
 from flint.hal.factory import get_hal
-from tools.ble.ble_spam import BleSpamTool, MODES
+from tools.ble.ble_spam import BleSpamTool, MODES, _build_samsung, SAMSUNG_MODELS
 
 
 @pytest.fixture
@@ -81,12 +81,23 @@ def test_back_stops_running(tool, ctx):
     assert not tool._running
 
 
-def test_key1_cycles_mode(tool, ctx):
+def test_right_cycles_mode(tool, ctx):
+    tool.init(ctx)
+    tool._warning.acknowledged = True
+    m0 = tool._mode_idx
+    tool.on_key(ctx, "RIGHT")
+    assert tool._mode_idx == (m0 + 1) % len(MODES)
+    tool.deinit(ctx)
+
+
+def test_key1_does_not_change_mode(tool, ctx):
+    # KEY1/F1 is reserved for help and is intercepted by ToolScreen before
+    # reaching the tool; at the tool level it must be a no-op.
     tool.init(ctx)
     tool._warning.acknowledged = True
     m0 = tool._mode_idx
     tool.on_key(ctx, "KEY1")
-    assert tool._mode_idx == (m0 + 1) % len(MODES)
+    assert tool._mode_idx == m0
     tool.deinit(ctx)
 
 
@@ -123,13 +134,19 @@ def test_hal_adv_once_called_during_spam(tool, ctx):
 def test_pick_payload_returns_valid_tuple(tool, ctx):
     tool.init(ctx)
     for mode_idx in range(len(MODES)):
-        tool._mode_idx = mode_idx
-        adv, label, connectable = tool._pick_payload()
+        adv, label, connectable = tool._pick_payload(mode_idx)
         assert isinstance(adv, bytes)
         assert isinstance(label, str)
         assert isinstance(connectable, bool)
         assert len(adv) <= 31
     tool.deinit(ctx)
+
+
+def test_samsung_payload_ad_length_byte_is_correct():
+    for model in SAMSUNG_MODELS:
+        payload = _build_samsung(model)
+        # BLE AD structure: payload[0] declares the number of bytes that follow it.
+        assert payload[0] == len(payload) - 1
 
 
 def test_warning_shown_on_first_render(tool, ctx):
