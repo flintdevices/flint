@@ -23,39 +23,31 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install git-lfs and dpkg
-        run: sudo apt-get install -y git-lfs dpkg
+      - name: Install dpkg
+        run: sudo apt-get install -y dpkg
 
       - name: Download arm64 .deb from GitHub Release
         run: |
           gh release download ${{ steps.version.outputs.tag }} \
             --repo ${{ github.repository }} \
             --pattern "flint_${{ steps.version.outputs.value }}_arm64.deb" \
-            --dir dist/
+            --dir build/
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push publish branch
-        env:
-          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
-          TAG_NAME: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.value }}
-          DEB_FILE: dist/flint_${{ steps.version.outputs.value }}_arm64.deb
-          GITHUB_WORKSPACE: ${{ github.workspace }}
-        run: python3 scripts/publish-registry.py push
+      - name: Clone czdev (CardputerZero-AppBuilder)
+        run: git clone --depth=1 https://github.com/CardputerZero/CardputerZero-AppBuilder.git /tmp/czdev-src
 
-      - name: Close stale PRs
+      - name: Authenticate czdev
         env:
-          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
-          GH_PR_TOKEN: ${{ secrets.REGISTRY_PR_PAT }}
-          TAG_NAME: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.value }}
-        run: python3 scripts/publish-registry.py close-stale
+          REGISTRY_PAT: ${{ secrets.REGISTRY_PAT }}
+        run: |
+          mkdir -p ~/.czdev
+          umask 077
+          jq -n --arg token "$REGISTRY_PAT" '{github_token: $token}' > ~/.czdev/credentials
+          chmod 600 ~/.czdev/credentials
 
-      - name: Open PR
+      - name: Publish via czdev
         env:
-          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
-          GH_PR_TOKEN: ${{ secrets.REGISTRY_PR_PAT }}
-          TAG_NAME: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.value }}
-        run: python3 scripts/publish-registry.py open-pr
+          PYTHONPATH: /tmp/czdev-src/scripts
+        run: python3 -m czdev publish --deb build/flint_${{ steps.version.outputs.value }}_arm64.deb
