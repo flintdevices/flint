@@ -1,0 +1,6 @@
+# Managed by flint — allow nexmon DKMS install/restore/activate to run as root
+# without a password, for members of the flint group. Script paths are fixed;
+# no user-controlled arguments are accepted.
+%flint ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-install
+%flint ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-restore
+%flint ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-activate

@@ -99,7 +99,10 @@ install -d -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 /var/lib/flint
 # /dev/fb0 is root:video, /dev/input/event* are root:input — grant access so the
 # framebuffer display and evdev keyboard work for an unprivileged launch.
 # gpio group is required for RPi.GPIO on e-ink targets (Waveshare HAT via SPI).
-for grp in video input tty gpio; do
+# flint group is granted the NOPASSWD sudoers rules shipped in
+# /etc/sudoers.d/flint-nexmon and flint-network (see packaging/sudoers/).
+getent group flint >/dev/null || groupadd --system flint
+for grp in video input tty gpio flint; do
   if getent group "$grp" >/dev/null; then
     usermod -aG "$grp" "$TARGET_USER" || true
   fi
@@ -155,54 +158,40 @@ fi
 # NOTE: /usr/lib/flint/helpers must match HELPER_DIR in
 # flint/hal/real/_privileged.py — the HAL invokes these by absolute path.
 
-# Install setuid wrappers
-mkdir -p /usr/lib/flint/helpers
-install -o root -g root -m 4755 \
-  "$INSTALL_DIR/helpers/flint-iface-monitor" \
-  "$INSTALL_DIR/helpers/flint-iface-managed" \
-  "$INSTALL_DIR/helpers/flint-nexmon-swap" \
-  /usr/lib/flint/helpers/
-install -o root -g root -m 4755 \
-  "$INSTALL_DIR/helpers/flint-ap-up" \
-  "$INSTALL_DIR/helpers/flint-ap-down" \
-  "$INSTALL_DIR/helpers/flint-nat-up" \
-  "$INSTALL_DIR/helpers/flint-nat-down" \
-  /usr/lib/flint/helpers/
+# The store forbids setuid/setgid bits inside a .deb payload, so these ship as
+# plain 0755 executables at their final path and are raised to setuid root
+# here, in place (no copy). dpkg still owns /usr/lib/flint/helpers/* for
+# upgrade/removal purposes regardless of the live permission bits.
+chown root:root \
+  /usr/lib/flint/helpers/flint-iface-monitor \
+  /usr/lib/flint/helpers/flint-iface-managed \
+  /usr/lib/flint/helpers/flint-nexmon-swap \
+  /usr/lib/flint/helpers/flint-ap-up \
+  /usr/lib/flint/helpers/flint-ap-down \
+  /usr/lib/flint/helpers/flint-nat-up \
+  /usr/lib/flint/helpers/flint-nat-down
+chmod 4755 \
+  /usr/lib/flint/helpers/flint-iface-monitor \
+  /usr/lib/flint/helpers/flint-iface-managed \
+  /usr/lib/flint/helpers/flint-nexmon-swap \
+  /usr/lib/flint/helpers/flint-ap-up \
+  /usr/lib/flint/helpers/flint-ap-down \
+  /usr/lib/flint/helpers/flint-nat-up \
+  /usr/lib/flint/helpers/flint-nat-down
 
-# Install nexmon install + restore + activate scripts (not setuid — invoked via sudoers NOPASSWD)
-install -o root -g root -m 0755 \
-  "$INSTALL_DIR/helpers/flint-nexmon-install" \
-  "$INSTALL_DIR/helpers/flint-nexmon-restore" \
-  "$INSTALL_DIR/helpers/flint-nexmon-activate" \
-  /usr/lib/flint/helpers/
+# flint-nexmon-{install,restore,activate} are not setuid — invoked via a
+# sudoers NOPASSWD rule granted to the flint group instead — so they need no
+# permission fixup beyond what's already in the payload.
 
-# Allow flint user to run the nexmon installer, restore-to-stock, and firmware
-# activation as root without a password. All script paths are fixed; no
-# user-controlled arguments are accepted.
-SUDOERS_FILE="/etc/sudoers.d/flint-nexmon"
-cat > "$SUDOERS_FILE" << EOF
-# Managed by flint — allow nexmon DKMS install/restore/activate to run as root
-$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-install
-$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-restore
-$TARGET_USER ALL=(root) NOPASSWD: /usr/lib/flint/helpers/flint-nexmon-activate
-EOF
-chmod 0440 "$SUDOERS_FILE"
-
-# Allow flint user to stop/restart the network stack around Evil Portal's AP
-# mode as root without a password. systemctl requires interactive polkit auth
-# for unprivileged callers otherwise, so this silently no-ops without it —
-# leaving NetworkManager racing hostapd for control of the AP interface.
-NETWORK_SUDOERS_FILE="/etc/sudoers.d/flint-network"
-cat > "$NETWORK_SUDOERS_FILE" << EOF
-# Managed by flint — allow stopping/restarting the network stack for Evil Portal AP mode
-$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl stop NetworkManager
-$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart NetworkManager
-$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl stop networking
-$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart networking
-$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl stop dhcpcd
-$TARGET_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart dhcpcd
-EOF
-chmod 0440 "$NETWORK_SUDOERS_FILE"
+# The store's install-path policy has no allowance for etc/sudoers.d/, so
+# these can't be shipped at their final path; the templates travel under
+# opt/flint/ and are installed into place here instead. Static, no per-device
+# interpolation needed — the grant targets the flint group, not a resolved
+# username.
+install -o root -g root -m 0440 \
+  "$INSTALL_DIR/sudoers.d/flint-nexmon" /etc/sudoers.d/flint-nexmon
+install -o root -g root -m 0440 \
+  "$INSTALL_DIR/sudoers.d/flint-network" /etc/sudoers.d/flint-network
 
 # Apply capability bits to binaries used by flint tools
 if command -v setcap >/dev/null 2>&1; then

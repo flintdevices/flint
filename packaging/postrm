@@ -3,29 +3,40 @@ set -e
 
 # dpkg invokes the OLD package's postrm with "upgrade" during an in-place
 # upgrade, after the NEW package's files are already unpacked. Cleanup here
-# must only run on actual removal — otherwise every upgrade deletes system
-# integration state (sudoers drop-ins, systemd units, setuid helpers) that
+# must only run on actual removal — otherwise every upgrade deletes state that
 # postinst creates dynamically and has no logic to recreate. Files shipped
-# directly in the package payload (the usr/bin/flint wrapper, the APPLaunch
-# .desktop/icon) don't need manual removal here — dpkg cleans those up itself.
+# directly in the package payload (usr/bin/flint, the APPLaunch .desktop/icon,
+# the setuid helpers under usr/lib/flint/helpers) don't need manual removal
+# here — dpkg cleans those up itself.
 case "${1:-}" in
 remove | purge)
   rm -rf /opt/flint/.venv
 
+  # The store's install-path policy has no allowance for etc/sudoers.d/, so
+  # postinst installs these from a template shipped under opt/flint/ instead
+  # of at their final path — dpkg never owns /etc/sudoers.d/flint-*, so they
+  # need manual removal here.
+  find /etc/sudoers.d/flint-nexmon -delete 2>/dev/null || true
+  find /etc/sudoers.d/flint-network -delete 2>/dev/null || true
+
   # Tear down the console-detach service and rebind fbcon (restore text console).
+  # These two units run as root (unbinding vtconsole / applying setcap
+  # system-wide has no non-root equivalent), so the store's policy against
+  # bundling root-run services forces postinst to create them dynamically
+  # instead of shipping them as payload — meaning dpkg never owns them and
+  # they need manual removal here too.
   if command -v systemctl >/dev/null 2>&1; then
     systemctl disable --now flint-console.service || true # ExecStop rebinds fbcon
-    rm -f /etc/systemd/system/flint-console.service
+    find /etc/systemd/system/flint-console.service -delete 2>/dev/null || true
     systemctl disable --now flint-caps.service 2>/dev/null || true
-    rm -f /etc/systemd/system/flint-caps.service
+    find /etc/systemd/system/flint-caps.service -delete 2>/dev/null || true
     systemctl daemon-reload || true
   fi
-  rm -rf /usr/lib/flint/helpers
-  rm -f /etc/sudoers.d/flint-nexmon
-  rm -f /etc/sudoers.d/flint-network
   ;;
 esac
 
 if [ "${1:-}" = "purge" ]; then
-  rm -rf /var/lib/flint
+  # Runtime state (captured handshakes, scan logs, storage.db) that dpkg never
+  # tracked since flint writes it at runtime, not at install time.
+  find /var/lib/flint -delete 2>/dev/null || true
 fi

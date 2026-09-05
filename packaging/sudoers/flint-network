@@ -1,0 +1,11 @@
+# Managed by flint — allow stopping/restarting the network stack as root
+# without a password, for members of the flint group. Needed around Evil
+# Portal's AP mode: systemctl requires interactive polkit auth for
+# unprivileged callers otherwise, so this silently no-ops without it, leaving
+# NetworkManager racing hostapd for control of the AP interface.
+%flint ALL=(root) NOPASSWD: /usr/bin/systemctl stop NetworkManager
+%flint ALL=(root) NOPASSWD: /usr/bin/systemctl restart NetworkManager
+%flint ALL=(root) NOPASSWD: /usr/bin/systemctl stop networking
+%flint ALL=(root) NOPASSWD: /usr/bin/systemctl restart networking
+%flint ALL=(root) NOPASSWD: /usr/bin/systemctl stop dhcpcd
+%flint ALL=(root) NOPASSWD: /usr/bin/systemctl restart dhcpcd
