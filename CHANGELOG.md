@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.51] - 2026-09-05
+
+### Packaging
+- **Fixed:** Flint now complies with CardputerZero AppStore requirements for correct install paths and package validation
+
+---
+
 ## [0.0.47] - 2026-09-05
 
 ### HAL
