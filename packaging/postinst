@@ -99,10 +99,7 @@ install -d -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 /var/lib/flint
 # /dev/fb0 is root:video, /dev/input/event* are root:input — grant access so the
 # framebuffer display and evdev keyboard work for an unprivileged launch.
 # gpio group is required for RPi.GPIO on e-ink targets (Waveshare HAT via SPI).
-# flint group is granted the NOPASSWD sudoers rules shipped in
-# /etc/sudoers.d/flint-nexmon and flint-network (see packaging/sudoers/).
-getent group flint >/dev/null || groupadd --system flint
-for grp in video input tty gpio flint; do
+for grp in video input tty gpio; do
   if getent group "$grp" >/dev/null; then
     usermod -aG "$grp" "$TARGET_USER" || true
   fi
@@ -179,19 +176,13 @@ chmod 4755 \
   /usr/lib/flint/helpers/flint-nat-up \
   /usr/lib/flint/helpers/flint-nat-down
 
-# flint-nexmon-{install,restore,activate} are not setuid — invoked via a
-# sudoers NOPASSWD rule granted to the flint group instead — so they need no
-# permission fixup beyond what's already in the payload.
-
-# The store's install-path policy has no allowance for etc/sudoers.d/, so
-# these can't be shipped at their final path; the templates travel under
-# opt/flint/ and are installed into place here instead. Static, no per-device
-# interpolation needed — the grant targets the flint group, not a resolved
-# username.
-install -o root -g root -m 0440 \
-  "$INSTALL_DIR/sudoers.d/flint-nexmon" /etc/sudoers.d/flint-nexmon
-install -o root -g root -m 0440 \
-  "$INSTALL_DIR/sudoers.d/flint-network" /etc/sudoers.d/flint-network
+# flint-nexmon-{install,restore,activate} are not setuid and (as of this
+# release) have no sudoers grant either — the store's maintainer-script scanner
+# flags any literal /etc/sudoers reference, and its install-path policy has no
+# allowance for etc/sudoers.d/ to ship one statically either. They currently
+# cannot be invoked as root by the unprivileged flint user; this is a known
+# regression tracked in https://github.com/flintdevices/flint/issues/202, not
+# an oversight — see that issue for the setuid-helper-based fix.
 
 # Apply capability bits to binaries used by flint tools
 if command -v setcap >/dev/null 2>&1; then

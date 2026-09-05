@@ -229,7 +229,6 @@ deb: build-helpers
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/usr/bin
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/usr/lib/flint/helpers
-	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/sudoers.d
 	cp $(HELPERS_OUT)/flint-iface-monitor \
 	   $(HELPERS_OUT)/flint-iface-managed \
 	   $(HELPERS_OUT)/flint-ap-up \
@@ -241,8 +240,6 @@ deb: build-helpers
 	cp packaging/flint-nexmon-install packaging/flint-nexmon-restore packaging/flint-nexmon-activate \
 	   dist/deb/flint_$(DEB_VERSION)_all/usr/lib/flint/helpers/
 	chmod 755 dist/deb/flint_$(DEB_VERSION)_all/usr/lib/flint/helpers/*
-	cp packaging/sudoers/flint-nexmon packaging/sudoers/flint-network \
-	   dist/deb/flint_$(DEB_VERSION)_all/opt/flint/sudoers.d/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb/flint_$(DEB_VERSION)_all/opt/flint/
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/share/images
@@ -278,7 +275,6 @@ deb-arm64: build-helpers-arm64
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/bin
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/helpers
-	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/sudoers.d
 	cp $(HELPERS_ARM64_OUT)/flint-iface-monitor \
 	   $(HELPERS_ARM64_OUT)/flint-iface-managed \
 	   $(HELPERS_ARM64_OUT)/flint-ap-up \
@@ -290,8 +286,6 @@ deb-arm64: build-helpers-arm64
 	cp packaging/flint-nexmon-install packaging/flint-nexmon-restore packaging/flint-nexmon-activate \
 	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/helpers/
 	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/helpers/*
-	cp packaging/sudoers/flint-nexmon packaging/sudoers/flint-network \
-	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/sudoers.d/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images
@@ -327,7 +321,6 @@ deb-armhf: build-helpers-armhf
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/bin
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/lib/flint/helpers
-	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/sudoers.d
 	cp $(HELPERS_ARMHF_OUT)/flint-iface-monitor \
 	   $(HELPERS_ARMHF_OUT)/flint-iface-managed \
 	   $(HELPERS_ARMHF_OUT)/flint-ap-up \
@@ -339,8 +332,6 @@ deb-armhf: build-helpers-armhf
 	cp packaging/flint-nexmon-install packaging/flint-nexmon-restore packaging/flint-nexmon-activate \
 	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/lib/flint/helpers/
 	chmod 755 dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/lib/flint/helpers/*
-	cp packaging/sudoers/flint-nexmon packaging/sudoers/flint-network \
-	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/sudoers.d/
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/share/images

@@ -12,13 +12,6 @@ case "${1:-}" in
 remove | purge)
   rm -rf /opt/flint/.venv
 
-  # The store's install-path policy has no allowance for etc/sudoers.d/, so
-  # postinst installs these from a template shipped under opt/flint/ instead
-  # of at their final path — dpkg never owns /etc/sudoers.d/flint-*, so they
-  # need manual removal here.
-  find /etc/sudoers.d/flint-nexmon -delete 2>/dev/null || true
-  find /etc/sudoers.d/flint-network -delete 2>/dev/null || true
-
   # Tear down the console-detach service and rebind fbcon (restore text console).
   # These two units run as root (unbinding vtconsole / applying setcap
   # system-wide has no non-root equivalent), so the store's policy against
