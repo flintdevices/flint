@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "mypy", "pytest-asyncio", "aiohttp", "pytest-aiohttp", "import-linter"]
+dev = ["pytest", "ruff<0.16", "mypy", "pytest-asyncio", "aiohttp", "pytest-aiohttp", "import-linter"]
 
 [project.scripts]
 flint = "flint.main:main"
