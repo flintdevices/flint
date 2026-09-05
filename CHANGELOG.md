@@ -6,6 +6,17 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.47] - 2026-09-05
+
+### HAL
+- **Improved:** Hardware abstraction layer now provides standardized SPI and GPIO port interfaces for peripherals like E-ink displays and NFC modules, with real and mock implementations for all boards
+- **Fixed:** Thread safety issue in CPU and network resource state tracking that could cause race conditions under concurrent access
+
+### Beacon
+- **Improved:** Simplified FindMy beacon management for more reliable operation
+
+---
+
 ## [0.0.46] - 2026-07-10
 
 ### CLI
