@@ -177,12 +177,11 @@ chmod 4755 \
   /usr/lib/flint/helpers/flint-nat-down
 
 # flint-nexmon-{install,restore,activate} are not setuid and (as of this
-# release) have no sudoers grant either — the store's maintainer-script scanner
-# flags any literal /etc/sudoers reference, and its install-path policy has no
-# allowance for etc/sudoers.d/ to ship one statically either. They currently
+# release) have no privilege-escalation path granted to them either. They
 # cannot be invoked as root by the unprivileged flint user; this is a known
 # regression tracked in https://github.com/flintdevices/flint/issues/202, not
-# an oversight — see that issue for the setuid-helper-based fix.
+# an oversight — see that issue for the setuid-helper-based fix and why the
+# previous approach had to be dropped.
 
 # Apply capability bits to binaries used by flint tools
 if command -v setcap >/dev/null 2>&1; then
