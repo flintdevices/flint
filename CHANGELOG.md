@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.52] - 2026-09-05
+
+### Packaging
+- **Breaking:** AppStore compliance required removing sudoers privileges; nexmon installation/activation and Evil Portal's network management features are temporarily unavailable on real hardware pending a setuid-helper replacement
+
+---
+
 ## [0.0.51] - 2026-09-05
 
 ### Packaging
