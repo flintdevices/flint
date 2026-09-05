@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.53] - 2026-09-05
+
+### Packaging
+- **Fixed:** Debian package now passes the AppStore maintainer-script scanner
+
+---
+
 ## [0.0.52] - 2026-09-05
 
 ### Packaging
