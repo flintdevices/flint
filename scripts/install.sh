@@ -14,7 +14,6 @@ INSTALL_NET_TOOLS=1
 INSTALL_DEV=0
 FLINT_VERSION=""
 DRY_RUN=0
-APPLAUNCH_DIR="/usr/share/APPLaunch/applications"
 
 for arg in "$@"; do
   case "$arg" in
@@ -153,16 +152,8 @@ fi
 # ── set FLINT_TARGET in wrapper ───────────────────────────────────────────────
 
 if [ "$FLINT_TARGET" != "cardputer" ]; then
-  info "Setting FLINT_TARGET=${FLINT_TARGET} in /usr/local/bin/flint..."
-  sed -i "s/FLINT_TARGET:-cardputer/FLINT_TARGET:-${FLINT_TARGET}/" /usr/local/bin/flint
-fi
-
-# ── APPLaunch registration ────────────────────────────────────────────────────
-
-if [ -d "/usr/share/APPLaunch" ]; then
-  info "Registering with APPLaunch..."
-  mkdir -p "$APPLAUNCH_DIR"
-  cp /opt/flint/flint.desktop "$APPLAUNCH_DIR/flint.desktop"
+  info "Setting FLINT_TARGET=${FLINT_TARGET} in /usr/bin/flint..."
+  sed -i "s/FLINT_TARGET:-cardputer/FLINT_TARGET:-${FLINT_TARGET}/" /usr/bin/flint
 fi
 
 # ── done ──────────────────────────────────────────────────────────────────────

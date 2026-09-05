@@ -3,7 +3,6 @@
 set -e
 INSTALL_DIR=/opt/flint
 VENV=$INSTALL_DIR/.venv
-APPLAUNCH_DIR=/usr/share/APPLaunch/applications
 INSTALL_LOG=/var/log/flint-install.log
 BAR_WIDTH=20
 
@@ -87,14 +86,6 @@ if $IS_TTY; then
   printf '  Done. Log: %s\n' "$INSTALL_LOG"
 fi
 printf '%s Done.\n' "$(date -u +%T)" >> "$INSTALL_LOG"
-
-
-if [ -d /usr/share/APPLaunch ]; then
-  mkdir -p "$APPLAUNCH_DIR"
-  cp "$INSTALL_DIR/flint.desktop" "$APPLAUNCH_DIR/flint.desktop"
-  mkdir -p /usr/share/APPLaunch/share/images
-  cp "$INSTALL_DIR/share/images/flint.png" /usr/share/APPLaunch/share/images/flint.png
-fi
 
 # APPLaunch starts flint as the device's primary login user (not root), so flint
 # must be able to write its storage and reach the framebuffer/input devices

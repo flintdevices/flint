@@ -227,7 +227,7 @@ deb: build-helpers
 	rm -rf dist/deb
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/DEBIAN
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint
-	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/usr/local/bin
+	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/usr/bin
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint/helpers
 	cp $(HELPERS_OUT)/flint-iface-monitor \
 	   $(HELPERS_OUT)/flint-iface-managed \
@@ -248,6 +248,12 @@ deb: build-helpers
 	cp packaging/codegotchi/hooks/codegotchi_hook.sh \
 	    dist/deb/flint_$(DEB_VERSION)_all/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
 	chmod 755 dist/deb/flint_$(DEB_VERSION)_all/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
+	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/usr/share/APPLaunch/applications
+	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/usr/share/APPLaunch/share/images
+	cp flint.desktop \
+	    dist/deb/flint_$(DEB_VERSION)_all/usr/share/APPLaunch/applications/flint.desktop
+	cp share/images/flint.png \
+	    dist/deb/flint_$(DEB_VERSION)_all/usr/share/APPLaunch/share/images/flint.png
 	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control.in \
 	    > dist/deb/flint_$(DEB_VERSION)_all/DEBIAN/control
 	cp packaging/postinst packaging/postrm \
@@ -255,8 +261,8 @@ deb: build-helpers
 	chmod 755 dist/deb/flint_$(DEB_VERSION)_all/DEBIAN/postinst \
 	          dist/deb/flint_$(DEB_VERSION)_all/DEBIAN/postrm
 	cp packaging/flint.wrapper \
-	    dist/deb/flint_$(DEB_VERSION)_all/usr/local/bin/flint
-	chmod 755 dist/deb/flint_$(DEB_VERSION)_all/usr/local/bin/flint
+	    dist/deb/flint_$(DEB_VERSION)_all/usr/bin/flint
+	chmod 755 dist/deb/flint_$(DEB_VERSION)_all/usr/bin/flint
 	mkdir -p dist
 	dpkg-deb --build dist/deb/flint_$(DEB_VERSION)_all \
 	    dist/flint_$(DEB_VERSION)_all.deb
@@ -266,7 +272,7 @@ deb-arm64: build-helpers-arm64
 	rm -rf dist/deb-arm64
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint
-	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/local/bin
+	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/bin
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/helpers
 	cp $(HELPERS_ARM64_OUT)/flint-iface-monitor \
 	   $(HELPERS_ARM64_OUT)/flint-iface-managed \
@@ -287,6 +293,12 @@ deb-arm64: build-helpers-arm64
 	cp packaging/codegotchi/hooks/codegotchi_hook.sh \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
 	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
+	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/share/APPLaunch/applications
+	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/share/APPLaunch/share/images
+	cp flint.desktop \
+	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/share/APPLaunch/applications/flint.desktop
+	cp share/images/flint.png \
+	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/share/APPLaunch/share/images/flint.png
 	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control-arm64.in \
 	    > dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN/control
 	cp packaging/postinst packaging/postrm \
@@ -294,8 +306,8 @@ deb-arm64: build-helpers-arm64
 	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN/postinst \
 	          dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN/postrm
 	cp packaging/flint.wrapper \
-	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/local/bin/flint
-	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/local/bin/flint
+	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/bin/flint
+	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/bin/flint
 	mkdir -p dist
 	dpkg-deb --build dist/deb-arm64/flint_$(DEB_VERSION)_arm64 \
 	    dist/flint_$(DEB_VERSION)_arm64.deb
@@ -305,7 +317,7 @@ deb-armhf: build-helpers-armhf
 	rm -rf dist/deb-armhf
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/DEBIAN
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint
-	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/local/bin
+	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/bin
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint/helpers
 	cp $(HELPERS_ARMHF_OUT)/flint-iface-monitor \
 	   $(HELPERS_ARMHF_OUT)/flint-iface-managed \
@@ -326,6 +338,12 @@ deb-armhf: build-helpers-armhf
 	cp packaging/codegotchi/hooks/codegotchi_hook.sh \
 	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
 	chmod 755 dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/share/flint/codegotchi/hooks/codegotchi_hook.sh
+	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/share/APPLaunch/applications
+	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/share/APPLaunch/share/images
+	cp flint.desktop \
+	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/share/APPLaunch/applications/flint.desktop
+	cp share/images/flint.png \
+	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/share/APPLaunch/share/images/flint.png
 	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control-armhf.in \
 	    > dist/deb-armhf/flint_$(DEB_VERSION)_armhf/DEBIAN/control
 	cp packaging/postinst packaging/postrm \
@@ -333,8 +351,8 @@ deb-armhf: build-helpers-armhf
 	chmod 755 dist/deb-armhf/flint_$(DEB_VERSION)_armhf/DEBIAN/postinst \
 	          dist/deb-armhf/flint_$(DEB_VERSION)_armhf/DEBIAN/postrm
 	cp packaging/flint.wrapper \
-	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/local/bin/flint
-	chmod 755 dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/local/bin/flint
+	    dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/bin/flint
+	chmod 755 dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/bin/flint
 	mkdir -p dist
 	dpkg-deb --build dist/deb-armhf/flint_$(DEB_VERSION)_armhf \
 	    dist/flint_$(DEB_VERSION)_armhf.deb

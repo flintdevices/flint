@@ -73,7 +73,7 @@ Monitor progress at: `https://github.com/flintdevices/flint/actions`
 |---|---|
 | `/opt/flint/` | Source tree (`flint/`, `tools/`, `pyproject.toml`, `flint.desktop`) |
 | `/opt/flint/.venv/` | Python venv created by `postinst` at install time |
-| `/usr/local/bin/flint` | Shell wrapper that sets `FLINT_TARGET` and invokes the venv |
+| `/usr/bin/flint` | Shell wrapper that sets `FLINT_TARGET` and invokes the venv |
 
 The `postinst` maintainer script runs `pip install /opt/flint` inside the venv after `dpkg -i` completes.
 
