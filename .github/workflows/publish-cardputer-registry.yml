@@ -47,6 +47,14 @@ jobs:
           jq -n --arg token "$REGISTRY_PAT" '{github_token: $token}' > ~/.czdev/credentials
           chmod 600 ~/.czdev/credentials
 
+      - name: Configure git for czdev
+        env:
+          REGISTRY_PAT: ${{ secrets.REGISTRY_PAT }}
+        run: |
+          git config --global url."https://x-access-token:${REGISTRY_PAT}@github.com/".insteadOf "git@github.com:"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
       - name: Publish via czdev
         env:
           PYTHONPATH: /tmp/czdev-src/scripts
