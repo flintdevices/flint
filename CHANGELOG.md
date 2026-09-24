@@ -6,6 +6,14 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.54] - 2026-09-24
+
+### Packaging
+- **Fixed:** Device package installation now completes reliably and quickly instead of timing out or crashing
+- **Known regression:** The JavaScript runner tool is temporarily unavailable on-device (its engine had no prebuilt ARM64 package and compiling it on-device broke installation); tracked for a fix in issue #203
+
+---
+
 ## [0.0.53] - 2026-09-05
 
 ### Packaging
