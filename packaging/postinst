@@ -51,29 +51,24 @@ _die() {
   exit 1
 }
 
-PKGS=(websockets bleak scapy pyyaml quickjs aiohttp cryptography "qrcode[pil]")
-TOTAL=$(( ${#PKGS[@]} + 1 ))  # +1 for flint itself
+TOTAL=1  # flint itself; every runtime dependency now comes from apt
 
-# Inherit system-installed packages (pillow, pygame, numpy, RPi.GPIO, etc.)
-# to avoid compiling heavy native extensions from source via pip.
+# Every Python runtime dependency is installed by apt as a system package and
+# declared in the .deb's Depends (pillow, pygame, numpy, RPi.GPIO, websockets,
+# bleak, scapy, aiohttp, cryptography, qrcode, pyyaml, evdev, spidev). The venv
+# inherits them via --system-site-packages, so postinst does NOT pip-install
+# any of them. This is deliberate: the store runs the whole postinst inside a
+# 600s `dpkg --install` timeout, and building a native wheel on-device (quickjs
+# had no aarch64 wheel and was compiled from source) blew past it and failed
+# every install. See https://github.com/flintdevices/flint/issues/203 — quickjs
+# (the JS runner tool) is intentionally NOT installed here; js_runner degrades
+# gracefully when it is absent.
 python3 -m venv --system-site-packages "$VENV"
 
-# Install pip-only deps one by one for progress feedback.
-# Heavy native deps (pillow, pygame, numpy, RPi.GPIO) come from system packages above.
-STEP=0
-for pkg in "${PKGS[@]}"; do
-  STEP=$(( STEP + 1 ))
-  _progress_begin "$STEP" "$TOTAL" "$pkg"
-  "$VENV/bin/pip" install --quiet "$pkg" \
-    >> "$INSTALL_LOG" 2>&1 || _die "Failed to install $pkg"
-  _progress_ok
-done
-
-# Install flint itself last. --no-deps because all runtime deps were installed
-# above or are already available via --system-site-packages (pillow, pygame,
-# numpy, RPi.GPIO, etc.), avoiding pip trying to download packages that are
-# only available as system apt packages.
-STEP=$(( STEP + 1 ))
+# Install flint itself. --no-deps because every runtime dep is already present
+# via --system-site-packages, so pip never reaches out to the network or
+# compiles anything — this step is fast and offline.
+STEP=1
 _progress_begin "$STEP" "$TOTAL" "flint"
 "$VENV/bin/pip" install --quiet --no-deps "$INSTALL_DIR" \
   >> "$INSTALL_LOG" 2>&1 || _die "Failed to install flint"
