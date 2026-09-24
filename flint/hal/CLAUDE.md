@@ -29,6 +29,10 @@ The HAL is one of three coordinated hardware ports (FlintHAL for radios/system/s
 4. Wire through `flint/hal/factory.py` if a new module
 5. Run `make test` — HAL contract is validated automatically
 
+## AppStore permission declarations
+
+The CardputerZero AppStore validates `app-builder.json`'s `store.permissions` block against actual device usage — see the official [app development guidelines](https://cardputer.cc/#/documents/cp0-dev). When a new HAL function starts using the camera, microphone, IMU, network, or other declared-permission hardware, update `store.permissions` in `app-builder.json` to match; mismatched declarations are rejected on submission.
+
 ## Runtime privilege requirements
 
 ### Monitor mode (Wi-Fi)

@@ -2,6 +2,7 @@
   "name": "Flint",
   "package": "flint",
   "version": "0.0.0",
+  "description": "Offensive security firmware for the CardputerZero: Wi-Fi, BLE, IR, RF and more, for authorized security testing and educational research.",
   "store": {
     "summary": "Offensive security toolkit for the CardputerZero: Wi-Fi, BLE, IR, RF & more.",
     "categories": ["Security", "Radio & Comms"],

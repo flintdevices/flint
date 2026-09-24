@@ -80,10 +80,22 @@ FN_LAYER: dict[int, str] = {
     106: "RIGHT",   # KEY_RIGHT — C
 
     # Page navigation
-    104: "PAGEUP",    # KEY_PAGEUP   — K
-    109: "PAGEDOWN",  # KEY_PAGEDOWN — L
-    102: "HOME",      # KEY_HOME     — N
-    110: "INSERT",    # KEY_INSERT   — M
+    # Physical-key comments corrected 2026-09-24 against the official
+    # CardputerZero key specification (https://cardputer.cc/#/documents/cp0-keys):
+    # fn+K=Home, fn+L=PageUp, fn+M=PageDown, fn+B=Insert, fn+N=End. Only the
+    # comments changed here — the keycode/value pairs were already correct
+    # per Linux's own keycode numbering. NEEDS ON-DEVICE VERIFICATION: this
+    # supersedes an earlier reverse-engineering of the same table that
+    # attributed these codes to different physical keys; nobody has
+    # cross-checked which source matches the shipped firmware.
+    104: "PAGEUP",    # KEY_PAGEUP   — L
+    109: "PAGEDOWN",  # KEY_PAGEDOWN — M
+    102: "HOME",      # KEY_HOME     — K (also a direct row-3 keycode per
+                       # tests/test_input_keycodes.py — _EVDEV_KEY_MAP is
+                       # checked first in _resolve(), so this entry is
+                       # currently unreachable)
+    110: "INSERT",    # KEY_INSERT   — B (same shadowing as HOME above)
+    107: "END",       # KEY_END      — N (was missing from this table)
 
     # Up arrow (Fn + F key in keymap2)
     103: "UP",   # KEY_UP — F

@@ -68,10 +68,19 @@ class MyTool:
     def init(self, ctx): pass          # < 16ms, no blocking I/O
     def deinit(self, ctx): pass        # idempotent
     def render(self, draw, img): pass  # draw to PIL image
-    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/KEY1-5/BACK
+    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/TAB/KEY1-5/BACK
 ```
 
 See [tools/CLAUDE.md](tools/CLAUDE.md) for the full tool development guide.
+
+## Physical keyboard reference
+
+Source of truth: [CardputerZero key specification](https://cardputer.cc/#/documents/cp0-keys) (official hardware docs).
+
+- **BACK** = physical **ESC** key. Short press → `BACK`. Long press is the device's "return to HOME" gesture — flint already surfaces this as `LONG_BACK` (see `tools/system/home.py`, `pixie/screens/list_menu_screen.py`).
+- **TAB** = physical **TAB** key. Short press → `TAB`. Long press is reserved by the OS for AI voice input (not yet implemented upstream); flint does not currently treat a held `TAB` as a distinct event.
+- **KEY1–KEY5** are not yet confirmed against physical evdev scancodes (see the TODO in `flint/input/evdev_input.py`). The manufacturer's own UI guidance recommends the five number keys below the display (**4 5 6 7 8**) as the primary action row, with icon centers at x = `180, 236, 292, 348, 404`, y = `153`. Treat this as the working assumption, not a confirmed mapping — per the "do not fill hardware gaps with assumptions" rule below.
+- **fn** combinations expose `F1`–`F12` (fn+1‑9 = F1‑F9, fn+0 = F10, fn+O = F11, fn+P = F12) plus media/brightness/navigation shortcuts (fn+Z/X/C/F = arrow keys, recommended to also work *without* fn outside text-input mode). [ADR-0012](adr/architecture/0012-action-key-priority-order.md) deliberately exposes only `F1`–`F4` in the footer — the rest of the fn row is unused by flint today.
 
 ## Threading model
 
@@ -124,6 +133,8 @@ dpkg-deb --contents dist/flint_0.0.0-test_all.deb
 - [docs/flint-cli.md](docs/flint-cli.md) — flint-cli usage, architecture, adding CLI support to a tool
 - [docs/releasing.md](docs/releasing.md) — full release process
 - [docs/contributing.md](docs/contributing.md) — PR process, code style
+- [CardputerZero key specification](https://cardputer.cc/#/documents/cp0-keys) — official physical key behavior, modifier keys, fn combinations
+- [CardputerZero app development guidelines](https://cardputer.cc/#/documents/cp0-dev) — official AppStore metadata, permissions, fonts, storage conventions (see `app-builder.json`)
 
 ## Documentation language
 

@@ -102,6 +102,14 @@ def test_fn_layer_navigation_keys():
     assert FN_LAYER[106] == "RIGHT"
 
 
+def test_fn_layer_page_navigation_keys():
+    # Per the official CardputerZero key spec (cardputer.cc/#/documents/cp0-keys):
+    # fn+L=PageUp, fn+M=PageDown, fn+N=End
+    assert FN_LAYER[104] == "PAGEUP"
+    assert FN_LAYER[109] == "PAGEDOWN"
+    assert FN_LAYER[107] == "END"
+
+
 def test_evdev_to_char_returns_none_for_unknown_code():
     assert evdev_to_char(999) is None
 

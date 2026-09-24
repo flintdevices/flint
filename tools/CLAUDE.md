@@ -75,6 +75,8 @@ Assign actions to keys in strict priority order — no skipping:
 
 `OK` must always be the entry point to the primary action. A tool may not use `TAB` for an action while `OK` is idle.
 
+Physically: `OK` = Enter, `BACK` = the **ESC** key (long-press already surfaces as `LONG_BACK`, handled by the shell as "return to home"), `TAB` = the **TAB** key. `KEY1`–`KEY4` are not yet confirmed against physical scancodes — see the root [CLAUDE.md](../CLAUDE.md#physical-keyboard-reference) and the official [CardputerZero key specification](https://cardputer.cc/#/documents/cp0-keys).
+
 ## Help text (mandatory, ADR-0014)
 
 Every tool must define `help_text` as a class attribute immediately after `icon`:
