@@ -55,6 +55,24 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+      - name: Sync packages fork with upstream
+        # czdev branches the publish PR from the fork's own main. If that main is
+        # behind CardputerZero/packages (it always drifts as other apps merge),
+        # the PR conflicts on meta.json/assets — a stale-fork conflict, and the
+        # dropped meta.json also loses czdev's updated_at bump. Fast-forward the
+        # fork's main to upstream before publishing so czdev always branches from
+        # current upstream: the PR stays a clean addition and updated_at is fresh.
+        env:
+          GH_TOKEN: ${{ secrets.REGISTRY_PAT }}
+        run: |
+          OWNER=$(gh api user --jq .login)
+          echo "Syncing ${OWNER}/packages:main from CardputerZero/packages..."
+          if gh api --method POST "repos/${OWNER}/packages/merge-upstream" -f branch=main; then
+            echo "fork main synced with upstream"
+          else
+            echo "fork not present yet (first publish) or already current — czdev will handle it"
+          fi
+
       - name: Publish via czdev
         env:
           PYTHONPATH: /tmp/czdev-src/scripts
