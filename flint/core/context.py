@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Optional
 if TYPE_CHECKING:
     from flint.hal.base import FlintHAL
     from flint.hal.capabilities import DeviceCapabilities
+    from flint.hal.boards.profile import BoardProfile
     from flint.input.remote_input import RemoteInput
     from flint.web.screen_cast import ScreenCast
     from flint.ui.theme import Theme as ThemeType
@@ -23,6 +24,7 @@ class FlintContext:
     theme: "ThemeType" = field(default_factory=lambda: _default_theme())
     status_icons: list = field(default_factory=list)
     nav: Optional["NavStack"] = None
+    profile: Optional["BoardProfile"] = None
 
     @property
     def capabilities(self) -> "DeviceCapabilities":

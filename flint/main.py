@@ -13,7 +13,14 @@ from flint.web.screen_cast import ScreenCast
 
 def build_context(screen_cast=None, remote_input=None) -> FlintContext:
     hal = get_hal()
-    return FlintContext(hal=hal, screen_cast=screen_cast, remote_input=remote_input)
+    from flint.hal.boards import select_board
+    try:
+        profile = select_board(FLINT_TARGET)
+    except ValueError:
+        profile = None
+    return FlintContext(
+        hal=hal, screen_cast=screen_cast, remote_input=remote_input, profile=profile
+    )
 
 
 def _build_inputs(remote_input):
