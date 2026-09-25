@@ -74,6 +74,74 @@ def test_nfc_scan_render_results(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_nfc_scan_render_results_with_ndef(tool, ctx):
+    """Issue #65: tags with NDEF content (from the native Type2 read) must
+    render without crashing."""
+    tool.init(ctx)
+    tool._state = "results"
+    tool._tags = [
+        {
+            "uid": "04:81:B9:52", "type": "NFC-A", "atqa": "00:44", "sak": 0,
+            "ndef": {"supported": True, "readable": True, "capacity": 48, "message": b"https://flint.dev"},
+        },
+    ]
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# NDEF summary decoding (issue #65)
+# ---------------------------------------------------------------------------
+
+def test_ndef_summary_no_ndef_key():
+    from tools.nfc.nfc_scan import _ndef_summary
+    assert _ndef_summary({"type": "NFC-A"}) == "-"
+
+
+def test_ndef_summary_unsupported():
+    from tools.nfc.nfc_scan import _ndef_summary
+    assert _ndef_summary({"ndef": None}) == "-"
+
+
+def test_ndef_summary_empty_message():
+    from tools.nfc.nfc_scan import _ndef_summary
+    tag = {"ndef": {"supported": True, "readable": True, "capacity": 48, "message": None}}
+    assert _ndef_summary(tag) == "empty"
+
+
+def test_ndef_summary_locked():
+    from tools.nfc.nfc_scan import _ndef_summary
+    tag = {"ndef": {"supported": True, "readable": False, "capacity": 48, "message": None}}
+    assert _ndef_summary(tag) == "locked"
+
+
+def test_ndef_summary_decodes_https_uri():
+    from tools.nfc.nfc_scan import _ndef_summary
+    # TNF=well-known, SR, type_len=1, payload_len=10, type='U', payload=[0x04, "flint.dev"]
+    payload = bytes([0x04]) + b"flint.dev"
+    message = bytes([0xD1, 0x01, len(payload), ord("U")]) + payload
+    tag = {"ndef": {"supported": True, "readable": True, "capacity": 48, "message": message}}
+    assert _ndef_summary(tag) == "https://flint.dev"
+
+
+def test_ndef_summary_decodes_text_record():
+    from tools.nfc.nfc_scan import _ndef_summary
+    payload = bytes([0x02]) + b"en" + b"Hi"
+    message = bytes([0xD1, 0x01, len(payload), ord("T")]) + payload
+    tag = {"ndef": {"supported": True, "readable": True, "capacity": 48, "message": message}}
+    assert _ndef_summary(tag) == "Hi"
+
+
+def test_ndef_summary_falls_back_to_byte_count_for_unknown_type():
+    from tools.nfc.nfc_scan import _ndef_summary
+    payload = bytes(range(5))
+    message = bytes([0xD1, 0x03, len(payload)]) + b"abc" + payload
+    tag = {"ndef": {"supported": True, "readable": True, "capacity": 48, "message": message}}
+    assert _ndef_summary(tag) == f"{len(message)}B"
+
+
 def test_nfc_scan_key_tab_starts_scan(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "TAB")
@@ -113,5 +181,5 @@ def test_cli_run_reports_tags_in_result(tool, ctx):
     events = []
     tool.cli_run(ctx, {}, events.append, lambda: False)
     result = next(e for e in events if e["type"] == "result")
-    assert len(result["data"]["tags"]) == 2
+    assert len(result["data"]["tags"]) == 3
     tool.deinit(ctx)

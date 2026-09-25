@@ -165,9 +165,21 @@ class FakeSt25r3916:
             self._fifo_read = list(uid) + [bcc]
             self._set_irq(_IRQ_RX_END)
             return
-        if op == 0xC4:  # TRANSMIT_WITH_CRC (select or halt)
+        if op == 0xC4:  # TRANSMIT_WITH_CRC (select, halt, or Type2 READ)
             if self._last_tx[:2] == [0x50, 0x00]:
                 self._set_irq(_IRQ_TX_END)
+                return
+            if self._last_tx[:1] == [0x30] and len(self._last_tx) >= 2:  # Type2 READ(page)
+                page = self._last_tx[1]
+                pages = (self.tag or {}).get("pages")
+                if not pages:
+                    self._set_irq(_IRQ_NO_RESPONSE)
+                    return
+                data: list[int] = []
+                for p in range(page, page + 4):
+                    data.extend(pages.get(p, [0, 0, 0, 0]))
+                self._fifo_read = data
+                self._set_irq(_IRQ_RX_END)
                 return
             if self.tag is None:
                 self._set_irq(_IRQ_NO_RESPONSE)
@@ -191,6 +203,36 @@ def _make_hal(tag=None, identity: int = 0x2A, pins=_ZERO_NFC_PINS):
 
 
 _TEST_TAG = {"uid": [0x04, 0x81, 0xB9, 0x52], "atqa": [0x00, 0x44], "sak": 0x00}
+
+# NDEF Text record "Hi" (lang="en"): flags/TNF=0xD1 (MB|ME|SR|well-known),
+# type_len=1, payload_len=5, type='T', payload=[status=0x02, 'e','n','H','i']
+_NDEF_TEXT_RECORD = [0xD1, 0x01, 0x05, 0x54, 0x02, ord("e"), ord("n"), ord("H"), ord("i")]
+_NDEF_TLV = [0x03, len(_NDEF_TEXT_RECORD)] + _NDEF_TEXT_RECORD + [0xFE]
+
+_NDEF_TAG = {
+    "uid": [0x04, 0x81, 0xB9, 0x52],
+    "atqa": [0x00, 0x44],
+    "sak": 0x00,
+    "pages": {
+        0: [0x04, 0x81, 0xB9, 0x52],
+        1: [0xD6, 0x2A, 0x81, 0x00],
+        2: [0x00, 0x00, 0x00, 0x00],
+        3: [0xE1, 0x10, 0x06, 0x00],  # CC: magic=E1, v1.0, capacity=6*8=48, RW full
+        **{4 + i // 4: _NDEF_TLV[i:i + 4] + [0] * (4 - len(_NDEF_TLV[i:i + 4])) for i in range(0, len(_NDEF_TLV), 4)},
+    },
+}
+
+_BLANK_TAG = {
+    "uid": [0x04, 0x11, 0x22, 0x33],
+    "atqa": [0x00, 0x44],
+    "sak": 0x00,
+    "pages": {
+        0: [0x04, 0x11, 0x22, 0x33],
+        1: [0x44, 0x55, 0x66, 0x00],
+        2: [0x00, 0x00, 0x00, 0x00],
+        3: [0x00, 0x00, 0x00, 0x00],  # no CC magic -- not NDEF-formatted
+    },
+}
 
 
 def test_ensure_hw_enables_shared_power_before_opening_spi():
@@ -256,6 +298,42 @@ def test_scan_reads_tag_uid_and_sak():
     assert tag["uid"] == "04:81:B9:52"
     assert tag["sak"] == 0x00
     assert tag["atqa"] == "00:44"
+
+
+def test_scan_reads_ndef_text_record_from_type2_tag():
+    """Issue #65 (NFC Tag Read), rescoped to the native onboard HAL: reading
+    NDEF content from a Type 2 (Ultralight/NTAG-compatible, SAK=0x00) tag,
+    ported from the vendor's readType2Ndef/readType2Block."""
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_NDEF_TAG)
+    result = hal.scan(timeout_s=0.5)
+    assert len(result) == 1
+    tag = result[0]
+    assert tag["sak"] == 0x00
+    ndef = tag.get("ndef")
+    assert ndef is not None
+    assert ndef["supported"] is True
+    assert ndef["readable"] is True
+    assert ndef["capacity"] == 48
+    assert ndef["message"] == bytes(_NDEF_TEXT_RECORD)
+
+
+def test_scan_reports_ndef_unsupported_for_blank_tag():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_BLANK_TAG)
+    result = hal.scan(timeout_s=0.5)
+    assert len(result) == 1
+    tag = result[0]
+    assert tag.get("ndef") is None
+
+
+def test_scan_does_not_attempt_ndef_for_non_type2_sak():
+    non_type2_tag = dict(_NDEF_TAG)
+    non_type2_tag["sak"] = 0x08  # MIFARE Classic 1K -- not Type2/Ultralight
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=non_type2_tag)
+    result = hal.scan(timeout_s=0.5)
+    assert len(result) == 1
+    assert result[0].get("ndef") is None
+    read_calls = [c for c in fake_spi.calls if c and c[0] == 0x80 and c[1:2] == [0x30]]
+    assert not read_calls, "must not send a Type2 READ command for a non-Type2 SAK"
 
 
 def test_scan_stops_field_after_finding_a_tag():

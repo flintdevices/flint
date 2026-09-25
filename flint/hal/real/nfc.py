@@ -123,6 +123,14 @@ _IRQ_RX_ERRORS       = _IRQ_CRC_ERROR | _IRQ_PARITY_ERROR | _IRQ_HARD_ERROR
 _IDENTITY_TYPE_MASK = 0xF8
 _ST25R3916_IDENTITY_TYPE = 0x28
 
+# NFC Forum Type 2 Tag (Ultralight/NTAG-compatible) READ + NDEF TLV parsing
+_CMD_TYPE2_READ = 0x30
+_NDEF_CC_MAGIC = 0xE1
+_NDEF_TLV_NULL = 0x00
+_NDEF_TLV_TERMINATOR = 0xFE
+_NDEF_TLV_MESSAGE = 0x03
+_MAX_NDEF_SIZE = 2040
+
 _POWER_SETTLE_S = 0.1   # confirmed on device: ~100ms between power-configured and SPI-open log lines
 _SPI_SETTLE_S   = 0.05  # vendor St25r3916Driver::initialize() sleeps 50ms before probing identity
 _PROBE_ATTEMPTS = 5
@@ -520,11 +528,11 @@ class RealNfcHAL(NfcPort):
 
         return None
 
-    def _select_level(self, level: int, anticollision: list[int]) -> "int | None":
-        """Sends SELECT for the given cascade level. Returns SAK, or None on failure."""
-        frame = [_select_command(level), 0x70] + list(anticollision)
+    def _transceive_with_crc(self, frame: list[int], expected_len: int, timeout_s: float = 0.008) -> "list[int] | None":
+        """Sends `frame` (CRC appended by the chip) and reads back exactly
+        `expected_len` bytes, or None on timeout/error/short response."""
         self._prepare_transceive()
-        self._set_no_response_timeout(0.008)
+        self._set_no_response_timeout(timeout_s)
         self._write_reg(_REG_ISO14443A_SETTINGS, 0x00)
         self._modify_reg(_REG_AUX_DEFINITION, 0, _AUX_NO_CRC_RECEIVE)
         self._clear_interrupts()
@@ -533,18 +541,94 @@ class RealNfcHAL(NfcPort):
         self._set_transmit_length(len(frame))
         self._direct_command(_CMD_TRANSMIT_WITH_CRC)
 
-        flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_NO_RESPONSE | _IRQ_RX_ERRORS, 0.01)
+        flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_NO_RESPONSE | _IRQ_RX_ERRORS, timeout_s + 0.002)
         if (flags & (_IRQ_NO_RESPONSE | _IRQ_RX_ERRORS)) or not (flags & _IRQ_RX_END):
             return None
 
         for _ in range(3):
-            if self._fifo_size() >= 3:
+            if self._fifo_size() >= expected_len:
                 break
             time.sleep(0.001)
-        response = self._read_fifo_bytes(3)
-        if len(response) != 3:
+        response = self._read_fifo_bytes(expected_len)
+        return response if len(response) == expected_len else None
+
+    def _select_level(self, level: int, anticollision: list[int]) -> "int | None":
+        """Sends SELECT for the given cascade level. Returns SAK, or None on failure."""
+        frame = [_select_command(level), 0x70] + list(anticollision)
+        response = self._transceive_with_crc(frame, 3, timeout_s=0.008)
+        return response[0] if response is not None else None
+
+    def _read_type2_block(self, page: int) -> "list[int] | None":
+        """Type 2 READ command: returns 16 bytes (4 pages) starting at `page`."""
+        return self._transceive_with_crc([_CMD_TYPE2_READ, page], 16, timeout_s=0.012)
+
+    def _read_type2_ndef(self) -> "dict | None":
+        """Reads and parses the NDEF TLV structure of a Type 2 tag, per the
+        NFC Forum Type 2 Tag spec. Ported from vendor readType2Ndef().
+
+        Returns None if the tag has no valid Capability Container (i.e. is
+        not NDEF-formatted at all); otherwise a dict with "supported"
+        (always True once returned), "readable", "capacity", and "message"
+        (raw NDEF message bytes, or None if absent/unreachable).
+        """
+        block0 = self._read_type2_block(0)
+        if block0 is None:
             return None
-        return response[0]
+        cc = block0[12:16]
+        capacity = cc[2] * 8
+        if cc[0] != _NDEF_CC_MAGIC or (cc[1] >> 4) < 1 or capacity == 0 or capacity > _MAX_NDEF_SIZE:
+            return None
+
+        readable = (cc[3] >> 4) == 0
+        result: dict = {"supported": True, "readable": readable, "capacity": capacity, "message": None}
+        if not readable:
+            return result
+
+        memory: list[int] = []
+
+        def ensure_bytes(required: int) -> bool:
+            if required > capacity:
+                return False
+            while len(memory) < required:
+                page_index = 4 + len(memory) // 4
+                if page_index > 0xFF:
+                    return False
+                block = self._read_type2_block(page_index)
+                if block is None:
+                    return False
+                append = min(len(block), capacity - len(memory))
+                memory.extend(block[:append])
+            return True
+
+        if not ensure_bytes(min(16, capacity)):
+            return result
+
+        offset = 0
+        while offset < capacity:
+            if not ensure_bytes(offset + 1):
+                return result
+            tlv_type = memory[offset]
+            offset += 1
+            if tlv_type == _NDEF_TLV_NULL:
+                continue
+            if tlv_type == _NDEF_TLV_TERMINATOR:
+                return result
+            if not ensure_bytes(offset + 1):
+                return result
+            length = memory[offset]
+            offset += 1
+            if length == 0xFF:
+                if not ensure_bytes(offset + 2):
+                    return result
+                length = (memory[offset] << 8) | memory[offset + 1]
+                offset += 2
+            if length > capacity - offset or not ensure_bytes(offset + length):
+                return result
+            if tlv_type == _NDEF_TLV_MESSAGE:
+                result["message"] = bytes(memory[offset:offset + length])
+                return result
+            offset += length
+        return result
 
     def _halt_selected_tag(self) -> bool:
         halt = [0x50, 0x00]
@@ -598,11 +682,19 @@ class RealNfcHAL(NfcPort):
             if not more_levels:
                 break
 
+        # SAK bit 0x00 (exactly) = Type 2 / Ultralight-compatible; NDEF read
+        # is only meaningful for that family. Done while still selected,
+        # before HALT, matching vendor pollNfcA()'s ordering.
+        ndef = self._read_type2_ndef() if sak == 0x00 else None
+
         self._halt_selected_tag()
 
         uid = ":".join(f"{b:02X}" for b in uid_bytes)
         atqa_str = ":".join(f"{b:02X}" for b in atqa)
-        return {"uid": uid, "type": "NFC-A", "atqa": atqa_str, "sak": sak}
+        tag = {"uid": uid, "type": "NFC-A", "atqa": atqa_str, "sak": sak}
+        if ndef is not None:
+            tag["ndef"] = ndef
+        return tag
 
     # -- NfcPort ---------------------------------------------------------- #
 

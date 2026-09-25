@@ -22,6 +22,49 @@ _IDLE     = "idle"
 _SCANNING = "scanning"
 _RESULTS  = "results"
 
+_NDEF_SUMMARY_MAX_LEN = 40
+_NDEF_URI_PREFIXES = {
+    0x00: "", 0x01: "http://www.", 0x02: "https://www.",
+    0x03: "http://", 0x04: "https://", 0x05: "tel:", 0x06: "mailto:",
+}
+
+
+def _decode_ndef_record(message: bytes) -> "str | None":
+    """Decodes the first short NDEF record's payload into a display string,
+    for the common well-known URI ('U') and Text ('T') record types.
+    Returns None for anything else (caller falls back to a byte count)."""
+    if len(message) < 3 or not (message[0] & 0x10):  # SR (short record) bit
+        return None
+    tnf = message[0] & 0x07
+    type_len = message[1]
+    payload_len = message[2]
+    header = 3
+    if len(message) < header + type_len + payload_len:
+        return None
+    record_type = message[header:header + type_len]
+    payload = message[header + type_len:header + type_len + payload_len]
+
+    if tnf == 0x01 and record_type == b"U" and payload:
+        text = _NDEF_URI_PREFIXES.get(payload[0], "") + payload[1:].decode("ascii", errors="replace")
+        return text[:_NDEF_SUMMARY_MAX_LEN]
+    if tnf == 0x01 and record_type == b"T" and payload:
+        lang_len = payload[0] & 0x3F
+        text = payload[1 + lang_len:].decode("utf-8", errors="replace")
+        return text[:_NDEF_SUMMARY_MAX_LEN]
+    return None
+
+
+def _ndef_summary(tag: dict) -> str:
+    """Short table-cell summary of a tag's NDEF content (issue #65)."""
+    ndef = tag.get("ndef")
+    if not ndef:
+        return "-"
+    message = ndef.get("message")
+    if not message:
+        return "empty" if ndef.get("readable") else "locked"
+    decoded = _decode_ndef_record(message)
+    return decoded if decoded is not None else f"{len(message)}B"
+
 
 @flint_tool
 class NfcScanTool:
@@ -30,7 +73,8 @@ class NfcScanTool:
     category = "NFC"
     icon     = None
     help_text = """\
-Reads NFC tags (ISO 14443-A/B, FeliCa, MIFARE).
+Reads NFC-A tags (ISO 14443-A): UID, SAK, and NDEF content for
+Type 2 / Ultralight / NTAG-compatible tags.
 
 # Controls
 OK / TAB   Start scan
@@ -76,12 +120,12 @@ BACK       Exit
 
         if self._state == _RESULTS and self._tags:
             rows = [
-                [t["type"], t["uid"], str(t["sak"]) if t["sak"] is not None else "-"]
+                [t["type"], t["uid"], str(t["sak"]) if t["sak"] is not None else "-", _ndef_summary(t)]
                 for t in self._tags
             ]
             table = ScrollableTable(
-                columns=["TYPE", "UID", "SAK"],
-                col_widths=[50, 185, 35],
+                columns=["TYPE", "UID", "SAK", "NDEF"],
+                col_widths=[40, 150, 30, 90],
                 rows=rows,
             )
             rect = (0, content_top, w, content_bottom)
