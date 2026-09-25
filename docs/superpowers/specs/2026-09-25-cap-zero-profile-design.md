@@ -8,6 +8,14 @@
 
 ---
 
+## Scope update (2026-09-25) — DELIVERED as wiring-only
+
+Per flint's non-negotiable "do not add abstractions without a current consumer", SP2 was narrowed to the single part with a consumer today: **wiring `ctx.profile` into `FlintContext`** (goal 1 / §3.1). Delivered in commit `117b0bf` with `tests/test_context_profile.py`.
+
+The other original goals — correcting the Zero pin **values** (§3.2), adding the **cap descriptor fields** (§3.3), and the **settings-form typing fix** (§3.4) — have no consumer until the real HALs are re-based, so they **moved to SP3** and are described there. The sections below are retained as the rationale/record; treat §3.2–§3.4 as SP3 scope.
+
+---
+
 ## 1. Background & problem
 
 Three defects in the board-profile / context layer block cap plug-and-play, all independent of the radio drivers:

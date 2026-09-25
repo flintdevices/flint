@@ -3,8 +3,10 @@
 - **Date:** 2026-09-25
 - **Status:** Draft for review
 - **Audience:** flint engineers (reviewers + implementers)
-- **Depends on:** SP1 (`2026-09-25-cap-bus-hal-design.md`) — the Cap-Bus adapters; SP2 (`2026-09-25-cap-zero-profile-design.md`) — the profile descriptor fields.
+- **Depends on:** SP1 (`2026-09-25-cap-bus-hal-design.md`) — the Cap-Bus adapters; SP2 (`2026-09-25-cap-zero-profile-design.md`) — `ctx.profile` wiring (delivered).
 - **This is the sub-project that makes the caps actually work.**
+
+> **Scope note (2026-09-25):** SP2 delivered only the `ctx.profile` wiring. The profile pieces that have no consumer until this sub-project were moved here (see Goal 0 below): the correct **Zero pin values**, the new **cap descriptor fields** on `RfPins`/`NfcPins`/`LoraPins` (`spi_dev`/`spi_mode`/`spi_speed_hz`, `power_strategy`, `overlay`, `ext5v`, PI4IOE `i2c_bus`/`i2c_addr`), and the **settings-form typing fix** (`HwSettingsBase._build_rows` must keep the External editable set to numeric pins and render descriptor/strategy fields read-only). Values and field definitions per SP2 §3.2–§3.4 and SP1 Appendix A.
 
 ---
 
@@ -19,6 +21,7 @@ Result: the radio HALs cannot function on the Zero cap. SP3 re-bases their **tra
 ## 2. Goals / non-goals
 
 ### Goals
+0. **Land the profile data moved from SP2** (prerequisite for the re-base): correct the Zero pin values in `CARDPUTER_PROFILE`, add the cap descriptor fields to the pin dataclasses (default/`None` for other boards so existing construction stays valid), and fix the settings-form typing. Each with tests; emulator-only.
 1. Route `RealRfHAL` (CC1101), `RealNfcHAL` (ST25R3916), `RealLoraHAL` (SX1262) through SP1:
    - `CapSpiResolver` (descriptor from the SP2 profile) for the spidev path (+ overlay when required and privileged).
    - `CapPowerStrategy` (selected by the SP2 profile) for bring-up/teardown (GPIO26+EXT5V / PI4IOE / EXT5V-only).
