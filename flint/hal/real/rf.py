@@ -51,6 +51,7 @@ _REG_IOCFG0 = 0x02
 _GDOX_RX_FIFO_FULL_OR_PKT_END = 0x01
 _REG_FIFOTHR = 0x03
 _FIFO_THR_TX_1_RX_64 = 0x0F
+_CMD_SFRX = 0x3A
 
 _KNOWN_VERSIONS = {0x04, 0x14, 0x20, 0x3F, 0x94, 0xBF, 0xFC}
 _XOSC_MHZ = 26.0
@@ -193,18 +194,31 @@ class RealRfHAL(RfPort):
         self._strobe(_CMD_SIDLE)
         return None
 
-    def receive(self, freq_mhz: float, timeout_s: float = 10.0) -> "dict | None":
-        self._ensure_hw()
-        self._set_band(freq_mhz)
-        self._configure(freq_mhz, modulation="OOK")
+    def _arm_receive(self) -> None:
         self._write_reg(_REG_IOCFG0, _GDOX_RX_FIFO_FULL_OR_PKT_END)  # GDO0 must signal RX activity, not float
         self._write_reg(_REG_FIFOTHR, _FIFO_THR_TX_1_RX_64)  # 64-byte RX threshold, reduces noise triggers
         self._strobe(_CMD_SRX)
 
+    def _rearm_receive(self) -> None:
+        # SFRX is only valid from IDLE; matches vendor CC1101Radio::flushRx().
+        self._strobe(_CMD_SIDLE)
+        self._strobe(_CMD_SFRX)
+        self._strobe(_CMD_SFRX)
+        self._strobe(_CMD_SRX)
+
+    def receive(self, freq_mhz: float, timeout_s: float = 10.0) -> "dict | None":
+        self._ensure_hw()
+        self._set_band(freq_mhz)
+        self._configure(freq_mhz, modulation="OOK")
+        self._arm_receive()
+
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
             if self._gpio.get_value(self._pins.g0_pin):
-                break
+                if self._rssi_dbm() > _RSSI_THRESHOLD:
+                    break
+                # FIFO-full trigger from ambient noise, not a real signal — keep listening.
+                self._rearm_receive()
             time.sleep(0.005)
         else:
             self._strobe(_CMD_SIDLE)

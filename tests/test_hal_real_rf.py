@@ -24,10 +24,12 @@ _ZERO_RF_PINS = RfPins(
 
 
 class FakeSpi:
-    """Records opens/config and answers xfer2() from a scripted VERSION."""
+    """Records opens/config and answers xfer2() from a scripted VERSION/RSSI."""
 
-    def __init__(self, version: int = 0x14) -> None:
+    def __init__(self, version: int = 0x14, rssi_raw: int = 184, fifo_bytes: int = 64) -> None:
         self.version = version
+        self.rssi_raw = rssi_raw  # default 184 -> -110dBm, matches the real ambient noise floor
+        self.fifo_bytes = fifo_bytes
         self.opened_with: tuple[int, int] | None = None
         self.mode: int = -1
         self.max_speed_hz: int = -1
@@ -47,13 +49,17 @@ class FakeSpi:
             return [0x0F, self.version]
         if addr == 0x30:  # PARTNUM
             return [0x0F, 0x00]
+        if addr == 0x34:  # RSSI
+            return [0x0F, self.rssi_raw]
+        if addr == 0x3B:  # RXBYTES
+            return [0x0F, self.fifo_bytes]
         return [0x0F, 0x00]
 
 
-def _make_hal(version: int = 0x14, pins=_ZERO_RF_PINS):
+def _make_hal(version: int = 0x14, pins=_ZERO_RF_PINS, rssi_raw: int = 184):
     gpio = MockLinuxGpio()
     ext5v = MockExt5vPower()
-    fake_spi = FakeSpi(version=version)
+    fake_spi = FakeSpi(version=version, rssi_raw=rssi_raw)
     hal = RealRfHAL(
         pins=pins, gpio=gpio, ext5v=ext5v, spi_factory=lambda: fake_spi,
         device_exists=lambda path: True,
@@ -135,6 +141,28 @@ def test_receive_configures_iocfg0_before_waiting_on_gdo0():
     hal.receive(433.92, timeout_s=0.05)
     # register write: [reg & 0x3F, value] -- IOCFG0=0x02, GDOX_RX_FIFO_FULL_OR_PKT_END=0x01
     assert [0x02, 0x01] in fake_spi.calls
+
+
+def test_receive_ignores_low_rssi_trigger_and_returns_none_after_timeout():
+    """On-device (SP3 Passo 2) confirmed the false-positive receive() trigger
+    correlates with RSSI at the noise floor (-110dBm, well below the -80dBm
+    "real signal" threshold scan_freq() already uses) at the moment GDO0
+    asserts, with fifo_bytes matching FIFOTHR exactly -- a real FIFO-full
+    event, just from noise, not an actual transmission. receive() must gate
+    on RSSI the same way scan_freq() does, rather than accepting any GDO0
+    trigger unconditionally."""
+    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14, rssi_raw=184)  # -110dBm, noise floor
+    gpio.set_input(15, True)  # GDO0 continuously "triggered" by noise, like on real hardware
+    result = hal.receive(433.92, timeout_s=0.05)
+    assert result is None
+
+
+def test_receive_accepts_high_rssi_trigger():
+    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14, rssi_raw=68)  # -40dBm, a real signal
+    gpio.set_input(15, True)
+    result = hal.receive(433.92, timeout_s=0.5)
+    assert result is not None
+    assert result["freq_hz"] == int(433.92 * 1e6)
 
 
 def test_receive_configures_fifo_threshold():

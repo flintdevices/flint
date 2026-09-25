@@ -10,10 +10,10 @@ CardputerZero hardware (SP3 Passo 1/2, 2026-09-25): identity=0x2A read, and
 a physical NFC-A tag scanned end to end. See
 docs/superpowers/specs/2026-09-25-cap-hal-rebase-design.md.
 
-ISO14443B and ISO15693 scanning below `_scan_iso14443b`/`_scan_iso15693`
-predate this port, were not part of the vendor reference, and remain
-unvalidated placeholders — best-effort fallback only when no NFC-A tag is
-found.
+Only NFC-A (ISO14443A) is implemented — the only protocol validated against
+a real tag. ISO14443B/ISO15693 support was removed (an unvalidated,
+never-working placeholder that predated this port) rather than kept as dead
+fallback code.
 """
 from __future__ import annotations
 
@@ -604,74 +604,36 @@ class RealNfcHAL(NfcPort):
         atqa_str = ":".join(f"{b:02X}" for b in atqa)
         return {"uid": uid, "type": "NFC-A", "atqa": atqa_str, "sak": sak}
 
-    # -- legacy/unvalidated placeholders (ISO14443B, ISO15693) ---------- #
-
-    _REG_MODE_DEF_LEGACY = 0x05
-    _CMD_REQB = 0xC5
-    _CMD_ISO15693_INV = 0xC7
-
-    def _field_on(self) -> None:
-        self._write_reg(_REG_OP_CONTROL, 0x08)
-        time.sleep(0.005)
-
-    def _field_off(self) -> None:
-        self._write_reg(_REG_OP_CONTROL, 0x00)
-
-    def _wait_irq(self, timeout_s: float = 0.1) -> bool:
-        deadline = time.monotonic() + timeout_s
-        while time.monotonic() < deadline:
-            if self._irq_asserted():
-                return True
-            time.sleep(0.001)
-        return False
-
-    def _scan_iso14443b(self) -> list[dict]:
-        self._write_reg(self._REG_MODE_DEF_LEGACY, 0x01)
-        self._direct_command(self._CMD_REQB)
-        if not self._wait_irq(0.05):
-            return []
-        uid_bytes = self._read_fifo_bytes(4)
-        if len(uid_bytes) < 4:
-            return []
-        uid = ":".join(f"{b:02X}" for b in uid_bytes)
-        return [{"uid": uid, "type": "NFC-B", "atqa": None, "sak": None}]
-
-    def _scan_iso15693(self) -> list[dict]:
-        self._write_reg(self._REG_MODE_DEF_LEGACY, 0x02)
-        self._direct_command(self._CMD_ISO15693_INV)
-        if not self._wait_irq(0.1):
-            return []
-        uid_bytes = self._read_fifo_bytes(8)
-        if len(uid_bytes) < 8:
-            return []
-        uid = ":".join(f"{b:02X}" for b in reversed(uid_bytes))
-        return [{"uid": uid, "type": "NFC-V", "atqa": None, "sak": None}]
-
     # -- NfcPort ---------------------------------------------------------- #
 
     def capabilities(self) -> dict:
         try:
             self._ensure_hw()
-            return {"has_nfc": True, "protocols": ["NFC-A", "NFC-B", "NFC-F", "NFC-V"]}
+            return {"has_nfc": True, "protocols": ["NFC-A"]}
         except Exception:
             return {"has_nfc": False, "protocols": []}
+
+    def _stop_nfc_a(self) -> None:
+        """Vendor stopNfcA(): STOP_ALL + clear TX/RX in OP_CONTROL.
+
+        GPIO26/EXT5V stay powered continuously across scans (shared bus,
+        retained by design — see Cc1101NfcPower), and the chip is never
+        power-cycled between scan() calls, so the field must be explicitly
+        disabled here or it stays radiating indefinitely after a found tag.
+        """
+        self._direct_command(_CMD_STOP_ALL)
+        self._modify_reg(_REG_OP_CONTROL, 0, _OP_TRANSMITTER | _OP_RECEIVER)
 
     def scan(self, timeout_s: float = 3.0) -> list[dict]:
         self._ensure_hw()
 
-        deadline = time.monotonic() + timeout_s
-        while time.monotonic() < deadline:
-            tag = self._poll_nfc_a()
-            if tag is not None:
-                return [tag]
-            time.sleep(0.05)
-
-        # Best-effort legacy fallback (unvalidated placeholders).
-        self._field_on()
         try:
-            tags: list[dict] = []
-            tags.extend(self._scan_iso14443b())
-            tags.extend(self._scan_iso15693())
-            return tags
+            deadline = time.monotonic() + timeout_s
+            while time.monotonic() < deadline:
+                tag = self._poll_nfc_a()
+                if tag is not None:
+                    return [tag]
+                time.sleep(0.05)
+            return []
         finally:
-            self._field_off()
+            self._stop_nfc_a()

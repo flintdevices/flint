@@ -258,6 +258,29 @@ def test_scan_reads_tag_uid_and_sak():
     assert tag["atqa"] == "00:44"
 
 
+def test_scan_stops_field_after_finding_a_tag():
+    """scan() previously returned immediately on a found tag without ever
+    disabling the RF field — since GPIO26/EXT5V stay powered continuously
+    (shared with the LCD bus, retained by design) and the chip is never
+    power-cycled between scans, the NFC-A field could be left radiating
+    indefinitely after any successful scan. Vendor stopNfcA() always issues
+    STOP_ALL + clears OP_CONTROL's transmitter/receiver bits; scan() must do
+    the same regardless of whether a tag was found."""
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_TEST_TAG)
+    hal.scan(timeout_s=0.5)
+    stop_all_calls = [c for c in fake_spi.calls if c == [0xC2]]
+    assert stop_all_calls, "expected a STOP_ALL direct command after the scan"
+    assert (fake_spi.regs.get(0x02, 0) & 0x08) == 0, "OP_CONTROL transmitter bit must be cleared"
+    assert (fake_spi.regs.get(0x02, 0) & 0x40) == 0, "OP_CONTROL receiver bit must be cleared"
+
+
+def test_scan_stops_field_when_no_tag_found():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=None)
+    hal.scan(timeout_s=0.05)
+    assert (fake_spi.regs.get(0x02, 0) & 0x08) == 0
+    assert (fake_spi.regs.get(0x02, 0) & 0x40) == 0
+
+
 def test_scan_halts_tag_after_select():
     hal, gpio, ext5v, fake_spi = _make_hal(tag=_TEST_TAG)
     hal.scan(timeout_s=0.5)
