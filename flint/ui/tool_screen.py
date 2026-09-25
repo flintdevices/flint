@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import logging
 import textwrap
 from typing import Any, TYPE_CHECKING
@@ -106,9 +107,19 @@ class ToolScreen:
 
     def is_text_editing(self) -> bool:
         fn = getattr(self._tool, "is_text_editing", None)
-        if callable(fn):
-            return bool(fn(self._ctx))
-        return False
+        if not callable(fn):
+            return False
+        # A flint tool implements is_text_editing(self, ctx), but a tool that
+        # reuses a pixie Screen base (e.g. HwSettingsBase -> FormScreenBase)
+        # inherits the ctx-less Screen signature is_text_editing(self). Call
+        # with ctx only when the bound method actually accepts an argument, so
+        # both contracts work through this adapter. (Signature is on the bound
+        # method, so `self` is already excluded from the parameter count.)
+        try:
+            takes_ctx = len(inspect.signature(fn).parameters) >= 1
+        except (TypeError, ValueError):
+            takes_ctx = True
+        return bool(fn(self._ctx) if takes_ctx else fn())
 
     def on_key(self, key: str) -> str | None:
         # Route all keys to the help panel while it is active
