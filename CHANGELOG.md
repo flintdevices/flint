@@ -6,6 +6,22 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.55] - 2026-09-25
+
+### NFC
+- **New:** NFC tag scanning now works with support for reading NDEF content from Type 2 tags
+
+### RF
+- **Fixed:** RF receiver no longer generates false triggers from ambient noise
+
+### Interface
+- **Fixed:** Crash when opening hardware settings on CardputerZero
+
+### WiFi
+- **Improved:** Monitor mode detection now consistent across WiFi tools
+
+---
+
 ## [0.0.54] - 2026-09-24
 
 ### Packaging
