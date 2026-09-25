@@ -66,12 +66,31 @@ ignore_missing_imports = true
 
 [tool.importlinter]
 root_packages = ["pixie", "flint", "tools"]
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "pixie must not import flint"
 type = "forbidden"
 source_modules = ["pixie"]
 forbidden_modules = ["flint"]
+
+[[tool.importlinter.contracts]]
+name = "hardware drivers stay below the HAL ports"
+type = "forbidden"
+source_modules = [
+    "tools",
+    "pixie",
+    "flint.shell",
+    "flint.ui",
+    "flint.web",
+    "flint.core",
+    "flint.display",
+    "flint.input",
+]
+forbidden_modules = ["spidev", "RPi", "gpiod", "smbus2", "serial"]
+# Only the flint.hal.real.* adapters may import a driver directly; other
+# layers may use those adapters (indirect) but never import a driver themselves.
+allow_indirect_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
