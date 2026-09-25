@@ -115,3 +115,36 @@ def test_transmit_does_not_raise_with_fake_spi():
     hal, gpio, ext5v, fake_spi = _make_hal(version=0x14)
     signal = {"data": "350 -1050 350 -1050"}
     hal.transmit(signal, 433.92)  # must not raise
+
+
+def test_receive_returns_none_when_gdo0_never_asserts():
+    """On-device mechanical smoke test (SP3 Passo 2, 2026-09-25) found that
+    receive() returned a bogus ~193-byte "signal" with no transmitter
+    nearby — GDO0 was never configured (IOCFG0 register), so its floating/
+    default state read as a false-positive "activity" trigger. The vendor
+    driver's startReceive() always sets IOCFG0=GDOX_RX_FIFO_FULL_OR_PKT_END
+    before waiting on GDO0; receive() must do the same and correctly report
+    no signal when GDO0 is (properly) low the whole timeout window."""
+    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14)
+    result = hal.receive(433.92, timeout_s=0.05)
+    assert result is None
+
+
+def test_receive_configures_iocfg0_before_waiting_on_gdo0():
+    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14)
+    hal.receive(433.92, timeout_s=0.05)
+    # register write: [reg & 0x3F, value] -- IOCFG0=0x02, GDOX_RX_FIFO_FULL_OR_PKT_END=0x01
+    assert [0x02, 0x01] in fake_spi.calls
+
+
+def test_receive_configures_fifo_threshold():
+    """Vendor CC1101Radio::startReceive() sets FIFOTHR to a 64-byte RX
+    threshold (FIFO_THR_TX_1_RX_64=0x0F) before waiting on GDO0, reducing
+    false triggers from RF noise at the default (much lower) threshold —
+    the on-device mechanical smoke test (SP3 Passo 2) showed receive()
+    still returning bogus data from ambient noise alone even after the
+    IOCFG0 fix, so this reduces (though without a real transmitter cannot
+    fully prove it eliminates) that noise sensitivity."""
+    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14)
+    hal.receive(433.92, timeout_s=0.05)
+    assert [0x03, 0x0F] in fake_spi.calls  # FIFOTHR=0x03, FIFO_THR_TX_1_RX_64=0x0F

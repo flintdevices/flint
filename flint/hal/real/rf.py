@@ -47,6 +47,11 @@ _REG_RSSI    = 0x34
 _REG_RXBYTES = 0x3B
 _RXFIFO      = 0x3F
 
+_REG_IOCFG0 = 0x02
+_GDOX_RX_FIFO_FULL_OR_PKT_END = 0x01
+_REG_FIFOTHR = 0x03
+_FIFO_THR_TX_1_RX_64 = 0x0F
+
 _KNOWN_VERSIONS = {0x04, 0x14, 0x20, 0x3F, 0x94, 0xBF, 0xFC}
 _XOSC_MHZ = 26.0
 _RSSI_THRESHOLD = -80  # dBm
@@ -192,6 +197,8 @@ class RealRfHAL(RfPort):
         self._ensure_hw()
         self._set_band(freq_mhz)
         self._configure(freq_mhz, modulation="OOK")
+        self._write_reg(_REG_IOCFG0, _GDOX_RX_FIFO_FULL_OR_PKT_END)  # GDO0 must signal RX activity, not float
+        self._write_reg(_REG_FIFOTHR, _FIFO_THR_TX_1_RX_64)  # 64-byte RX threshold, reduces noise triggers
         self._strobe(_CMD_SRX)
 
         deadline = time.monotonic() + timeout_s
