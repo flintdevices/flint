@@ -10,7 +10,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.theme import Theme
-from flint.ui.monitor_unavailable import render_no_monitor
+from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
@@ -37,7 +37,7 @@ BACK    Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
-        self._no_monitor: bool = False
+        self._gate = MonitorGate()
         self._lock = threading.Lock()
         self._seen: dict[str, dict] = {}
         self._target_mac: str = ""
@@ -61,7 +61,7 @@ BACK    Exit
         if self._running:
             emit({"type": "line", "text": "mac tracker already running"})
             return
-        if not ctx.capabilities.has_monitor_mode:
+        if ctx.hal.wifi_monitor_iface() is None:
             emit({"type": "line", "text": "monitor mode not available on this device"})
             emit({"type": "result", "data": {"error": "monitor mode not available"}})
             return
@@ -97,10 +97,7 @@ BACK    Exit
         emit({"type": "result", "data": {"seen": seen, "error": error}})
 
     def init(self, ctx: Any) -> None:
-        if not ctx.capabilities.has_monitor_mode:
-            self._no_monitor = True
-            return
-        self._no_monitor = False
+        self._gate.check(ctx)
         self._ctx = ctx
         self._error = None
         ifaces = ctx.hal.sys_net_interfaces() or []
@@ -152,8 +149,8 @@ BACK    Exit
         self._ctx = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        if self._no_monitor:
-            render_no_monitor(c, img, theme or Theme())
+        if self._gate.blocked:
+            self._gate.render(c, img, theme or Theme())
             return
         _t = theme or Theme()
         w, h = img.width, img.height
@@ -211,8 +208,8 @@ BACK    Exit
         render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._no_monitor:
-            return "BACK" if key == "BACK" else None
+        if self._gate.blocked:
+            return self._gate.on_key(ctx, key)
         if key == "OK":
             if not self._running:
                 self._error = None

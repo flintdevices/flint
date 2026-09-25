@@ -52,7 +52,6 @@ not the flint process itself.
 | `/usr/lib/flint/helpers/flint-ap-down` | setuid root | `ip addr flush` requires CAP_NET_ADMIN |
 | `/usr/lib/flint/helpers/flint-nat-up` | setuid root | `iptables`, `sysctl` require CAP_NET_ADMIN + root |
 | `/usr/lib/flint/helpers/flint-nat-down` | setuid root | `iptables`, `sysctl` require CAP_NET_ADMIN + root |
-| `/usr/lib/flint/helpers/flint-nexmon-swap` | setuid root | Toggle nexmon firmware monitor/managed mode on CYW43438 native interface. Takes argument `0` (disable) or `1` (enable). Hardcoded to `wlan0`. |
 | `hostapd` | `cap_net_raw,cap_net_admin,cap_net_bind_service=eip` | AP daemon needs raw socket bind and netlink; cap_net_admin alone fails nl80211 interface init on brcmfmac (confirmed on hardware) — cap_net_raw is also required |
 | `dnsmasq` | `cap_net_raw,cap_net_bind_service,cap_net_admin=eip` | DHCP/DNS daemon needs privileged port bind; cap_net_raw is required for DHCP lease ping checks / raw socket use (confirmed on hardware: "missing required capability NET_RAW" without it) |
 

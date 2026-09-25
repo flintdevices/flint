@@ -42,42 +42,6 @@ def test_context_capabilities_property(hal):
     assert caps.has_keyboard is True
 
 
-def test_capabilities_has_monitor_mode_default_false():
-    from flint.hal.capabilities import DeviceCapabilities
-    from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
-    caps = DeviceCapabilities(
-        has_keyboard=False,
-        display_width=DISPLAY_WIDTH,
-        display_height=DISPLAY_HEIGHT,
-    )
-    assert caps.has_monitor_mode is False
-
-
-def test_capabilities_has_csi_default_false():
-    from flint.hal.capabilities import DeviceCapabilities
-    from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
-    caps = DeviceCapabilities(
-        has_keyboard=False,
-        display_width=DISPLAY_WIDTH,
-        display_height=DISPLAY_HEIGHT,
-    )
-    assert caps.has_csi is False
-
-
-def test_capabilities_monitor_mode_can_be_set():
-    from flint.hal.capabilities import DeviceCapabilities
-    from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
-    caps = DeviceCapabilities(
-        has_keyboard=False,
-        display_width=DISPLAY_WIDTH,
-        display_height=DISPLAY_HEIGHT,
-        has_monitor_mode=True,
-        has_csi=True,
-    )
-    assert caps.has_monitor_mode is True
-    assert caps.has_csi is True
-
-
 def test_capabilities_flipperone_no_keyboard(monkeypatch):
     import flint.config as cfg
     import flint.hal.factory as factory

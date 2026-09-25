@@ -14,7 +14,7 @@ from flint.ui.primitives import draw_tool_header
 from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef
 from flint.ui.theme import Theme
-from flint.ui.monitor_unavailable import render_no_monitor
+from flint.ui.monitor_unavailable import MonitorGate
 from pixie.widgets import ScrollableTable
 
 if TYPE_CHECKING:
@@ -145,7 +145,7 @@ BACK    Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
-        self._no_monitor: bool = False
+        self._gate = MonitorGate()
         self._clients: list[dict] = []
         self._aps: dict[str, dict] = {}
         self._status = "Idle"
@@ -162,10 +162,7 @@ BACK    Exit
         self._table: ScrollableTable | None = None
 
     def init(self, ctx: "FlintContext") -> None:
-        if not ctx.capabilities.has_monitor_mode:
-            self._no_monitor = True
-            return
-        self._no_monitor = False
+        self._gate.check(ctx)
         self._ctx = ctx
         self._running = True
         self._error = None
@@ -248,7 +245,7 @@ BACK    Exit
         if self._running:
             emit({"type": "line", "text": "station scan is already running"})
             return
-        if not ctx.capabilities.has_monitor_mode:
+        if ctx.hal.wifi_monitor_iface() is None:
             emit({"type": "line", "text": "monitor mode not available"})
             return
 
@@ -299,8 +296,8 @@ BACK    Exit
         return sorted(clients, key=lambda c: len(c["probes"]), reverse=True)
 
     def render(self, c: "ScaledDraw", img, theme=None) -> None:
-        if self._no_monitor:
-            render_no_monitor(c, img, theme or Theme())
+        if self._gate.blocked:
+            self._gate.render(c, img, theme or Theme())
             return
         _t = theme or Theme()
         w, h = img.width, img.height
@@ -421,8 +418,8 @@ BACK    Exit
         render_key_hints(c, img, [("OK", "Back"), ("UP/DN", "Scroll"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
-        if self._no_monitor:
-            return "BACK" if key == "BACK" else None
+        if self._gate.blocked:
+            return self._gate.on_key(ctx, key)
         clients = self._sorted_clients()
 
         if key == "OK":

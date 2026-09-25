@@ -8,7 +8,7 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO
 from flint.ui.key_hints import render_key_hints
-from flint.ui.monitor_unavailable import render_no_monitor
+from flint.ui.monitor_unavailable import MonitorGate
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
@@ -41,7 +41,7 @@ BACK    Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
-        self._no_monitor: bool = False
+        self._gate = MonitorGate()
         self._running = False
         self._error: str | None = None
         self._beacons: list[dict] = []
@@ -88,10 +88,7 @@ BACK    Exit
         emit({"type": "result", "data": {"beacons": list(self._beacons)}})
 
     def init(self, ctx: Any) -> None:
-        if not ctx.capabilities.has_monitor_mode:
-            self._no_monitor = True
-            return
-        self._no_monitor = False
+        self._gate.check(ctx)
         self._ctx = ctx
         self._running = False
         self._error = None
@@ -109,8 +106,8 @@ BACK    Exit
         self._ctx = None
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._no_monitor:
-            return "BACK" if key == "BACK" else None
+        if self._gate.blocked:
+            return self._gate.on_key(ctx, key)
         if key == "OK":
             if self._running:
                 self._stop_event.set()
@@ -129,8 +126,8 @@ BACK    Exit
         return None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        if self._no_monitor:
-            render_no_monitor(c, img, theme or Theme())
+        if self._gate.blocked:
+            self._gate.render(c, img, theme or Theme())
             return
         _t = theme or Theme()
         w, h = img.width, img.height

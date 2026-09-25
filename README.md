@@ -14,41 +14,10 @@ Pure Python stack with a pygame emulator for development and a framebuffer/evdev
 ### Monitor mode prerequisite
 
 Many WiFi tools (deauth, handshake capture, probe scan, etc.) require monitor
-mode. The onboard chip does not support it natively — install one of the
-following before using those tools:
-
-**Option A — nexmon (no extra hardware)**
-
-Installs a patched firmware + DKMS kernel driver. Toggleable from within Flint
-at **WiFi › Settings › Monitor Setup**. While active, `wlan0` cannot connect
-to networks.
-
-> **Risk:** replaces the firmware binary. If install fails, `wlan0` stops
-> working until restored. Have a wired connection (eth0) ready before running.
-
-| Device | Chip | Kernel | Status |
-|--------|------|--------|--------|
-| CardputerZero / RPi 3B / Pi Zero W | BCM43430A1 | ≤ 6.6 | ✅ supported |
-| RPi 3B+ / RPi 4 | BCM43455c0 | 6.18 | ✅ supported (via flintdevices fork) |
-| CardputerZero / RPi 3B | BCM43430A1 | 6.18 | 🔜 coming soon |
-
-```bash
-# Prerequisites: eth0 active, ~200 MB free
-sudo apt install -y git iw tcpdump
-git clone https://github.com/flintdevices/nexmon-install.git
-cd nexmon-install && sudo bash install.sh && sudo reboot
-```
-
-Verify after reboot:
-```bash
-sudo ip link set wlan0 down && sudo iw dev wlan0 set type monitor && sudo ip link set wlan0 up
-sudo tcpdump -i wlan0 -c 5 -e   # expect frames with synthetic MACs + [|llc]
-```
-
-**Option B — USB WiFi dongle (recommended)**
-
-No firmware changes. Native WiFi stays functional in parallel. Plug in and
-Flint detects it automatically. Supported adapters: MT7612U, AR9271.
+mode. The onboard chip does not support it natively — connect a USB WiFi
+dongle before using those tools. No firmware changes: native WiFi stays
+functional in parallel on the onboard chip. Flint detects the dongle
+automatically. Supported adapters: MT7612U, AR9271.
 
 ---
 

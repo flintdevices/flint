@@ -140,34 +140,6 @@ class RealWifiHAL(WifiPort):
     # ------------------------------------------------------------------
 
     def monitor_mode(self, interface: str) -> str:
-        if self.nexmon_installed() and not self.is_usb_dongle_iface(interface):
-            # nexutil's monitor-mode vendor IOVAR is only understood by the
-            # nexmon-patched firmware. Sending it while stock Cypress firmware
-            # is loaded hangs the SDIO bus (brcmf_sdio_bus_rxctl timeouts)
-            # until the hardware watchdog reboots the device — confirmed on
-            # real hardware. Refuse instead of hanging.
-            if not self.nexmon_firmware_active():
-                raise FlintHWUnavailableError(
-                    "Nexmon CSI firmware not active — activate it first "
-                    "(this reboots the device), then retry monitor mode."
-                )
-            # `ip link set ... down/up` requires CAP_NET_ADMIN, which the
-            # unprivileged flint user does not have (netdev group membership
-            # alone doesn't grant it for raw rtnetlink calls). Route through
-            # the setuid helper — same one the airmon-ng-unavailable fallback
-            # below already uses — instead of calling ip/iw directly, or the
-            # down step silently fails and the type change never gets a
-            # clean down->set-type->up cycle.
-            code, out = self._exec(
-                [helper("flint-iface-monitor"), interface]
-            )
-            if code != 0:
-                raise FlintHWUnavailableError(
-                    f"flint-iface-monitor failed: {out.strip()}"
-                )
-            self._exec(["nexutil", "-I", interface, "-m1"])
-            return interface
-
         if self._airmon_available():
             code, out = self._exec(["airmon-ng", "start", interface])
             if code != 0:
@@ -187,13 +159,6 @@ class RealWifiHAL(WifiPort):
             return interface
 
     def disable_monitor_mode(self, interface: str) -> None:
-        if self.nexmon_installed() and not self.is_usb_dongle_iface(interface):
-            # Same CAP_NET_ADMIN gap as monitor_mode() above — use the
-            # setuid helper instead of raw ip/iw.
-            self._exec([helper("flint-iface-managed"), interface])
-            self._exec(["nexutil", "-I", interface, "-m0"])
-            return
-
         if self._airmon_available():
             code, out = self._exec(["airmon-ng", "stop", interface])
             if code != 0:
@@ -216,7 +181,7 @@ class RealWifiHAL(WifiPort):
     _USB_DONGLE_DRIVERS = frozenset({"mt76x2u", "ath9k_htc", "rt2800usb", "rtl8xxxu"})
 
     def monitor_iface(self) -> "str | None":
-        """Return best monitor-capable interface: USB dongle first, nexmon fallback."""
+        """Return the best monitor-capable USB dongle interface, or None."""
         code, out = self._exec(["iw", "dev"])
         if code == 0:
             iface_phy: list[tuple[str, str]] = []
@@ -241,14 +206,6 @@ class RealWifiHAL(WifiPort):
                     if driver in self._USB_DONGLE_DRIVERS:
                         return iface
 
-        return self._nexmon_iface_or_none()
-
-    def _nexmon_iface_or_none(self) -> "str | None":
-        if self.nexmon_installed():
-            try:
-                return self._detect_interface()
-            except Exception:
-                return None
         return None
 
     def is_usb_dongle_iface(self, interface: str) -> bool:
@@ -259,122 +216,6 @@ class RealWifiHAL(WifiPort):
             return False
         driver = dl_out.strip().split("/")[-1].lower()
         return driver in self._USB_DONGLE_DRIVERS
-
-    # ------------------------------------------------------------------
-    # Nexmon firmware management
-    # ------------------------------------------------------------------
-
-    def nexmon_installed(self) -> bool:
-        import os as _os
-        # nexutil lives in /usr/local/bin (flint's canonical DKMS install path),
-        # /usr/local/sbin (legacy), or /usr/bin (older nexmon-install builds).
-        if (
-            _os.path.isfile("/usr/local/bin/nexutil")
-            or _os.path.isfile("/usr/local/sbin/nexutil")
-            or _os.path.isfile("/usr/bin/nexutil")
-        ):
-            return True
-        # Legacy: binary firmware-swap installs left a .bak file
-        return _os.path.isfile("/lib/firmware/brcm/brcmfmac43430-sdio.bin.bak")
-
-    _NEXMON_FW_ALT = "cyfmac43455-sdio.bin"
-    _NEXMON_FW_PATH = "/lib/firmware/nexmon/brcmfmac43455-sdio.bin"
-
-    def nexmon_firmware_active(self) -> bool:
-        """Return True if the nexmon CSI firmware alternative is selected.
-
-        install.sh leaves the chip on stock firmware after install (the
-        firmware swap requires a reboot to take effect, so it's opt-in).
-        """
-        code, out = self._exec(["update-alternatives", "--query", self._NEXMON_FW_ALT])
-        if code != 0:
-            return False
-        for line in out.splitlines():
-            if line.startswith("Value:"):
-                return line.split(":", 1)[1].strip() == self._NEXMON_FW_PATH
-        return False
-
-    def nexmon_activate_firmware(self) -> None:
-        """Select the nexmon CSI firmware alternative for the onboard chip.
-
-        The caller must reboot afterward — firmware is only read at driver
-        probe time, and a live reload has been observed to hang this
-        hardware's SDIO bus (mirrors nexmon-install's load-csi-stack.sh,
-        which also reboots rather than reloading the driver live).
-        """
-        if not self.nexmon_installed():
-            raise FlintHWUnavailableError("nexmon is not installed")
-        code, out = self._exec(["sudo", helper("flint-nexmon-activate")])
-        if code != 0:
-            raise FlintHWUnavailableError(f"nexmon firmware activation failed: {out.strip()}")
-
-    def nexmon_active(self) -> bool:
-        # Ask the kernel what mode the interface is in — more reliable than
-        # nexutil -m, which returns 1 even in managed mode on USE_VENDOR_CMD builds.
-        try:
-            iface = self._detect_interface()
-        except Exception:
-            return False
-        code, out = self._exec(["iw", "dev", iface, "info"])
-        return code == 0 and "type monitor" in out
-
-    def nexmon_swap(self, enable: bool) -> None:
-        """Toggle nexmon monitor mode on the onboard WiFi chip.
-
-        With DKMS-based nexmon the firmware is always active; toggling means
-        switching the interface between monitor and managed mode via iw.
-        """
-        if not self.nexmon_installed():
-            raise FlintHWUnavailableError("nexmon is not installed")
-        try:
-            iface = self._detect_interface()
-        except Exception as e:
-            raise FlintHWUnavailableError(f"could not detect WiFi interface: {e}") from e
-        if enable:
-            self.monitor_mode(iface)
-        else:
-            self.disable_monitor_mode(iface)
-
-    # ------------------------------------------------------------------
-    # nexmon CSI capture
-    # ------------------------------------------------------------------
-
-    def csi_available(self) -> bool:
-        # Full CSI subcarrier extraction requires makecsiparams (nexmon_csi project).
-        # DKMS-based installs ship D10 firmware which omits the extraction hook;
-        # makecsiparams is not installed. RSSI-per-frame capture via tcpdump/scapy
-        # works without it — see hal.wifi_sniff_beacons for that path.
-        code, _ = self._exec(["which", "makecsiparams"])
-        return code == 0 and self.nexmon_installed()
-
-    def csi_capture(
-        self,
-        interface: str,
-        on_sample: "Callable[[dict], None]",
-        stop_flag: "Callable[[], bool]",
-    ) -> None:
-        import socket as _socket
-
-        code, _ = self._exec(["makecsiparams", "-c", "1", "-C", "1", "-N", "1"])
-        if code != 0:
-            raise FlintHWUnavailableError(
-                "makecsiparams failed — is nexmon_csi installed?"
-            )
-
-        sock = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
-        try:
-            sock.bind(("0.0.0.0", 5500))
-            sock.settimeout(0.5)
-            while not stop_flag():
-                try:
-                    data, _ = sock.recvfrom(4096)
-                    sample = _parse_csi_packet(data)
-                    if sample is not None:
-                        on_sample(sample)
-                except _socket.timeout:
-                    continue
-        finally:
-            sock.close()
 
     def ap_up(self, interface: str, gateway_cidr: str) -> None:
         code, out = self._exec(
@@ -771,55 +612,3 @@ def _parse_iw_scan(output: str) -> list[dict]:
 
 def _finalise(ap: dict) -> dict:
     return ap
-
-
-def _parse_csi_packet(data: bytes) -> "dict | None":
-    """Parse a nexmon_csi UDP packet.
-
-    Nexmon_csi packet layout (little-endian):
-      Bytes 0-3:   magic (0x11111111)
-      Bytes 4-5:   RSSI (int16)
-      Byte  6:     frame control
-      Bytes 7-12:  source MAC
-      Bytes 12-13: sequence number
-      Bytes 14-15: core and spatial stream mask
-      Bytes 16-17: channel (MHz)
-      Bytes 18-19: data length in bytes
-      Bytes 20+:   complex CSI samples (int16 I, int16 Q pairs)
-    """
-    import math as _math
-    import struct as _struct
-    import time as _time
-
-    if len(data) < 20:
-        return None
-    magic = _struct.unpack_from("<I", data, 0)[0]
-    if magic != 0x11111111:
-        return None
-
-    rssi = _struct.unpack_from("<h", data, 4)[0]
-    src_mac = ":".join(f"{b:02x}" for b in data[7:13])
-    data_len = _struct.unpack_from("<H", data, 18)[0]
-
-    payload = data[20:20 + data_len]
-    if len(payload) < 4:
-        return None
-
-    num_subcarriers = len(payload) // 4
-    amplitudes: list[float] = []
-    phases: list[float] = []
-
-    for i in range(num_subcarriers):
-        offset = i * 4
-        i_val, q_val = _struct.unpack_from("<hh", payload, offset)
-        amplitudes.append(20.0 * _math.log10(max(1, _math.hypot(i_val, q_val))))
-        phases.append(_math.atan2(q_val, i_val))
-
-    return {
-        "timestamp": _time.monotonic(),
-        "bssid": src_mac,
-        "rssi": int(rssi),
-        "amplitudes": amplitudes,
-        "phases": phases,
-        "num_subcarriers": num_subcarriers,
-    }

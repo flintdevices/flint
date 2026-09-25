@@ -667,11 +667,7 @@ def test_cli_run_reports_snapshot(tool, ctx, monkeypatch):
 
 
 def test_cli_run_reports_no_monitor(tool, ctx, monkeypatch):
-    from flint.hal.capabilities import DeviceCapabilities
-    no_monitor_caps = DeviceCapabilities(
-        has_keyboard=True, display_width=320, display_height=170, has_monitor_mode=False,
-    )
-    monkeypatch.setattr(ctx.hal, "capabilities", lambda: no_monitor_caps)
+    monkeypatch.setattr(ctx.hal, "wifi_monitor_iface", lambda: None)
     events = []
     tool.cli_run(ctx, {}, events.append, lambda: True)
     assert any(e["type"] == "result" for e in events)

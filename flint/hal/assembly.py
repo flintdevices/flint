@@ -135,8 +135,6 @@ def mock_caps(target: str) -> "DeviceCapabilities":
             has_keyboard=False,
             display_width=DISPLAY_WIDTH,
             display_height=DISPLAY_HEIGHT,
-            has_monitor_mode=True,
-            has_csi=True,
         )
     return DeviceCapabilities(
         has_keyboard=base.has_keyboard,
@@ -144,25 +142,13 @@ def mock_caps(target: str) -> "DeviceCapabilities":
         display_height=base.display_height,
         pixel_format=base.pixel_format,
         display_refresh_interval_ms=base.display_refresh_interval_ms,
-        has_monitor_mode=True,
-        has_csi=True,
     )
 
 
-def build_real_caps(wifi_hal, profile: "Any") -> "DeviceCapabilities":
-    """Compute DeviceCapabilities for real hardware by probing the WiFi HAL."""
+def build_real_caps(profile: "Any") -> "DeviceCapabilities":
+    """Compute DeviceCapabilities for real hardware."""
     from flint.hal.capabilities import DeviceCapabilities
     base = profile.capabilities
-
-    try:
-        has_monitor = wifi_hal.monitor_iface() is not None
-    except Exception:
-        has_monitor = False
-
-    try:
-        has_csi = wifi_hal.csi_available()
-    except Exception:
-        has_csi = False
 
     return DeviceCapabilities(
         has_keyboard=base.has_keyboard,
@@ -172,6 +158,4 @@ def build_real_caps(wifi_hal, profile: "Any") -> "DeviceCapabilities":
         display_refresh_interval_ms=base.display_refresh_interval_ms,
         has_dpad=base.has_dpad,
         soft_key_count=base.soft_key_count,
-        has_monitor_mode=has_monitor,
-        has_csi=has_csi,
     )

@@ -11,7 +11,7 @@ from flint.display.theme import INFO, WARNING, ERROR
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header
 from flint.ui.theme import Theme
-from flint.ui.monitor_unavailable import render_no_monitor
+from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import LineChart
 
@@ -47,7 +47,7 @@ BACK    Exit
     ]
 
     def __init__(self) -> None:
-        self._no_monitor: bool = False
+        self._gate = MonitorGate()
         self._running = False
         self._error: str | None = None
         self._iface: str = ""
@@ -66,7 +66,7 @@ BACK    Exit
         emit: Callable[[dict], None],
         should_stop: Callable[[], bool],
     ) -> None:
-        if not ctx.capabilities.has_monitor_mode:
+        if ctx.hal.wifi_monitor_iface() is None:
             emit({"type": "line", "text": "monitor mode not available on this device"})
             return
         if self._running:
@@ -99,10 +99,7 @@ BACK    Exit
         }})
 
     def init(self, ctx: Any) -> None:
-        if not ctx.capabilities.has_monitor_mode:
-            self._no_monitor = True
-            return
-        self._no_monitor = False
+        self._gate.check(ctx)
         self._ctx = ctx
         self._error = None
         self._rate_samples.clear()
@@ -119,8 +116,8 @@ BACK    Exit
         self._ctx = None
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._no_monitor:
-            return "BACK" if key == "BACK" else None
+        if self._gate.blocked:
+            return self._gate.on_key(ctx, key)
         if key == "OK":
             if self._running:
                 self._stop_event.set()
@@ -140,8 +137,8 @@ BACK    Exit
         return None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        if self._no_monitor:
-            render_no_monitor(c, img, theme or Theme())
+        if self._gate.blocked:
+            self._gate.render(c, img, theme or Theme())
             return
         _t = theme or Theme()
         w, h = img.width, img.height

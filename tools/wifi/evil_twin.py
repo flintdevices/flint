@@ -38,7 +38,7 @@ from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header
 from pixie.keys import KEY1
 from flint.ui.theme import Theme
-from flint.ui.monitor_unavailable import render_no_monitor
+from flint.ui.monitor_unavailable import MonitorGate
 
 _ASSETS = Path(__file__).parent / "assets"
 _HOSTAPD_TPL = (_ASSETS / "hostapd_evil_twin.conf.tpl").read_text()
@@ -126,7 +126,7 @@ BACK    Exit
     ]
 
     def __init__(self) -> None:
-        self._no_monitor: bool = False
+        self._gate = MonitorGate()
         self._view_tab = "ATTACK"    # ATTACK | CREDS, used only when in ATTACK stack level
         self._ap_list: list[dict] = []
         self._scroll = 0
@@ -152,7 +152,7 @@ BACK    Exit
         emit: Callable[[dict], None],
         should_stop: Callable[[], bool],
     ) -> None:
-        if not ctx.capabilities.has_monitor_mode:
+        if ctx.hal.wifi_monitor_iface() is None:
             emit({"type": "line", "text": "monitor mode not available on this device"})
             return
         if self._running:
@@ -195,10 +195,7 @@ BACK    Exit
     # ------------------------------------------------------------------
 
     def init(self, ctx: Any) -> None:
-        if not ctx.capabilities.has_monitor_mode:
-            self._no_monitor = True
-            return
-        self._no_monitor = False
+        self._gate.check(ctx)
         self._ctx = ctx
         self._nav_init("CONFIG")
         self._view_tab = "ATTACK"
@@ -236,8 +233,8 @@ BACK    Exit
         self._ctx = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
-        if self._no_monitor:
-            render_no_monitor(c, img, theme or Theme())
+        if self._gate.blocked:
+            self._gate.render(c, img, theme or Theme())
             return
         _t = theme or Theme()
         c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
@@ -252,8 +249,8 @@ BACK    Exit
             self._render_creds(c, img, _t)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._no_monitor:
-            return "BACK" if key == "BACK" else None
+        if self._gate.blocked:
+            return self._gate.on_key(ctx, key)
         if self.current_view == "CONFIG":
             if self._param_screen:
                 result = self._param_screen.on_key(key)

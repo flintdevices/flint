@@ -10,7 +10,7 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.ui.theme import Theme
-from flint.ui.monitor_unavailable import render_no_monitor
+from flint.ui.monitor_unavailable import MonitorGate
 from pixie.keys import KEY2, KEY3
 from pixie.screens.param_screen import ParamDef
 from pixie.primitives import HEADER_H as _HEADER_H, draw_tool_header, draw_badge
@@ -172,7 +172,7 @@ BACK: Exit
             return
 
         self.init(ctx)
-        if self._no_monitor:
+        if ctx.hal.wifi_monitor_iface() is None:
             emit({"type": "line", "text": "monitor mode not available on this device"})
             emit({"type": "result", "data": {"error": "monitor mode not available"}})
             return
@@ -197,7 +197,7 @@ BACK: Exit
         emit({"type": "result", "data": snap})
 
     def __init__(self) -> None:
-        self._no_monitor: bool = False
+        self._gate = MonitorGate()
         self._engine = HumanDetectorEngine()
         self._stop = threading.Event()
         self._iface: str | None = None
@@ -216,10 +216,7 @@ BACK: Exit
         self._last_blip_bearing: float | None = None
 
     def init(self, ctx: Any) -> None:
-        if not ctx.capabilities.has_monitor_mode:
-            self._no_monitor = True
-            return
-        self._no_monitor = False
+        self._gate.check(ctx)
         # Signal any workers from a previous init to stop, then wait for them.
         self._stop.set()
         if self._worker is not None:
@@ -271,8 +268,8 @@ BACK: Exit
         self._ctx = None
 
     def on_key(self, ctx: Any, key: str) -> str | None:
-        if self._no_monitor:
-            return "BACK" if key == "BACK" else None
+        if self._gate.blocked:
+            return self._gate.on_key(ctx, key)
         # When an error is active, only BACK is meaningful.
         if self._error:
             if key == "BACK":
@@ -349,8 +346,8 @@ BACK: Exit
             self._expire_blips()
 
     def render(self, c: Any, img: Any, theme: Any = None) -> None:
-        if self._no_monitor:
-            render_no_monitor(c, img, theme or Theme())
+        if self._gate.blocked:
+            self._gate.render(c, img, theme or Theme())
             return
         _t = theme or Theme()
         w, h = img.width, img.height

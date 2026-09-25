@@ -1,7 +1,7 @@
 # ADR-0015: Monitor Mode via nexmon + USB Dongle
 
 **Date:** 2026-06-25
-**Status:** Accepted
+**Status:** Superseded by [ADR-0018](0018-remove-nexmon-usb-dongle-only.md) — nexmon removed entirely, dongle-first policy kept
 
 ## Context
 

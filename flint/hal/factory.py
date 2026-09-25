@@ -12,5 +12,5 @@ def get_hal() -> FlintHAL:
     profile = select_board(FLINT_TARGET)
     from flint.hal.assembly import build_real_subhals, build_real_caps
     subhals = build_real_subhals(profile)
-    caps = build_real_caps(subhals["wifi"], profile)
+    caps = build_real_caps(profile)
     return CompositeHAL(**subhals, caps=caps)

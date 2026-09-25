@@ -463,25 +463,3 @@ def test_status_returns_none_channel_rssi_when_disconnected():
 
     assert s["channel"] is None
     assert s["rssi"] is None
-
-
-# ---------------------------------------------------------------------------
-# nexmon_installed — detection across install paths
-# ---------------------------------------------------------------------------
-
-@pytest.mark.parametrize("present", [
-    "/usr/local/bin/nexutil",   # flint canonical DKMS path
-    "/usr/local/sbin/nexutil",  # legacy
-    "/usr/bin/nexutil",         # older nexmon-install builds
-])
-def test_nexmon_installed_detects_nexutil_paths(monkeypatch, present):
-    # nexmon_installed() does `import os` locally, so patch os.path.isfile itself.
-    monkeypatch.setattr("os.path.isfile", lambda p: p == present)
-    hal = RealWifiHAL(exec_fn=lambda _: (0, ""))
-    assert hal.nexmon_installed() is True
-
-
-def test_nexmon_installed_false_when_no_nexutil(monkeypatch):
-    monkeypatch.setattr("os.path.isfile", lambda p: False)
-    hal = RealWifiHAL(exec_fn=lambda _: (0, ""))
-    assert hal.nexmon_installed() is False

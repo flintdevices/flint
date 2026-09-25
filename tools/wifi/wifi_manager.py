@@ -4,11 +4,6 @@ import threading
 from typing import Any
 
 from flint.core.nav_mixin import NavigationMixin
-from tools.wifi.nexmon_install_screen import (
-    NexmonActivateScreen,
-    NexmonInstallScreen,
-    NexmonRestoreScreen,
-)
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
@@ -28,15 +23,11 @@ _MONITOR_GUIDE_LINES = [
     "Capture raw 802.11 frames without",
     "associating to a network.",
     "",
-    "NEXMON (built-in chip)",
-    "DKMS driver + patched firmware.",
-    "BCM43430A1: RPi 3B / CardputerZero.",
-    "BCM43455c0: RPi 3B+ (kernel 6.18).",
-    "While active, wlan0 cannot connect.",
-    "",
     "USB DONGLE (no firmware changes)",
     "Supported: MT7612U, AR9271.",
     "Plug in — detected automatically.",
+    "Managed WiFi keeps working in",
+    "parallel on the onboard chip.",
     "",
     "Full install guide: scan QR code",
 ]
@@ -68,8 +59,6 @@ OK      Connect / Disconnect
 TAB     Rescan
 
 # Controls — Monitor Setup
-OK      Toggle nexmon / Activate firmware (first use) / Install (if missing)
-TAB     Restore stock firmware (if nexmon installed)
 ▲▼      Scroll guide
 BACK    Back to Status
 """
@@ -94,10 +83,6 @@ BACK    Back to Status
         self._monitor_lock = threading.Lock()
         self._monitor_source: str = ""
         self._monitor_iface: str = ""
-        self._nexmon_installed: bool = False
-        self._nexmon_active: bool = False
-        self._nexmon_fw_active: bool = False
-        self._monitor_toggling: bool = False
         self._monitor_scroll: int = 0
         self._monitor_error: str | None = None
         self._monitor_qr: Any = None  # cached QR PIL Image
@@ -125,26 +110,9 @@ BACK    Back to Status
     def _fetch_monitor_state(self, ctx) -> None:
         try:
             iface = ctx.hal.wifi_monitor_iface()
-            nexmon_installed = ctx.hal.wifi_nexmon_installed()
-            nexmon_active = ctx.hal.wifi_nexmon_active()
-            nexmon_fw_active = ctx.hal.wifi_nexmon_firmware_active() if nexmon_installed else False
-            if iface:
-                monitor_iface = iface
-                # monitor_iface() prefers USB dongles over nexmon, but a
-                # nexmon-provided iface is not "active" (in monitor type)
-                # until toggled — check the actual driver instead of
-                # inferring source from nexmon_active, which mislabels an
-                # idle nexmon iface as "USB Dongle" when no dongle exists.
-                monitor_source = (
-                    "USB Dongle" if ctx.hal.wifi_is_usb_dongle_iface(iface) else "NEXMON"
-                )
-            else:
-                monitor_iface = ""
-                monitor_source = "UNAVAILABLE"
+            monitor_iface = iface or ""
+            monitor_source = "USB Dongle" if iface else "UNAVAILABLE"
             with self._monitor_lock:
-                self._nexmon_installed = nexmon_installed
-                self._nexmon_active = nexmon_active
-                self._nexmon_fw_active = nexmon_fw_active
                 self._monitor_iface = monitor_iface
                 self._monitor_source = monitor_source
         except Exception as e:
@@ -239,15 +207,10 @@ BACK    Back to Status
         with self._monitor_lock:
             monitor_source = self._monitor_source
             monitor_iface = self._monitor_iface
-            nexmon_active = self._nexmon_active
 
         if monitor_iface:
             c.text((x + 4, y), monitor_iface, fill=t.fg, font=font_xs)
             c.text((x + 4 + len(monitor_iface) * 6 + 6, y), monitor_source, fill=t.muted, font=font_xs)
-            y += 11
-            nx_label = "nexmon: active" if nexmon_active else "nexmon: inactive"
-            nx_color = SUCCESS if nexmon_active else t.muted
-            c.text((x + 4, y), nx_label, fill=nx_color, font=font_xs)
         else:
             c.text((x + 4, y), "UNAVAILABLE", fill=ERROR, font=font_xs)
         y += 12
@@ -287,16 +250,6 @@ BACK    Back to Status
             render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
             return
 
-        with self._monitor_lock:
-            nexmon_active = self._nexmon_active
-
-        if nexmon_active:
-            c.text((x, y), "MONITOR MODE ACTIVE", fill=WARNING, font=font_sm)
-            y += 16
-            c.text((x, y), "Disable monitor to connect", fill=t.muted, font=font_xs)
-            render_key_hints(c, img, [("◀", "Status"), ("TAB", "Monitor")], text_color=t.muted)
-            return
-
         if self._connecting:
             c.text((x, y), "CONNECTING...", fill=WARNING, font=font_sm)
             render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
@@ -327,46 +280,30 @@ BACK    Back to Status
         x = t.padding_x
 
         with self._monitor_lock:
-            nexmon_installed = self._nexmon_installed
-            nexmon_active = self._nexmon_active
-            nexmon_fw_active = self._nexmon_fw_active
-            monitor_toggling = self._monitor_toggling
+            monitor_iface = self._monitor_iface
+            monitor_source = self._monitor_source
             monitor_error = self._monitor_error
             monitor_scroll = self._monitor_scroll
 
-        # ── NEXMON header block ───────────────────────────────────────────────
-        c.text((x, y), "NEXMON", fill=t.accent, font=font_xs)
+        # ── Dongle status block ─────────────────────────────────────────────
+        c.text((x, y), "USB DONGLE", fill=t.accent, font=font_xs)
 
-        if monitor_toggling:
-            badge = "TOGGLING..."
-            badge_color = WARNING
-        elif nexmon_active:
-            badge = "active"
-            badge_color = SUCCESS
+        if monitor_iface:
+            badge, badge_color = "connected", SUCCESS
         else:
-            badge = "inactive"
-            badge_color = t.muted
+            badge, badge_color = "not connected", t.muted
 
-        badge_x = x + 56
+        badge_x = x + 72
         c.text((badge_x, y), f"[ {badge} ]", fill=badge_color, font=font_xs)
 
         y += 11
 
         if monitor_error:
             c.text((x + 4, y), monitor_error[:48], fill=ERROR, font=font_xs)
-        elif nexmon_installed and not nexmon_fw_active:
-            c.text((x + 4, y), "fw inactive — OK to activate + reboot", fill=WARNING, font=font_xs)
-        elif nexmon_installed and not nexmon_active:
-            # fw_active means the nexmon alternative is selected on disk —
-            # this stays True whether or not the reboot to actually load it
-            # has happened yet. Either way, wlan0 can't do normal WiFi while
-            # it's selected, so surface that persistently instead of the
-            # ambiguous "installed · inactive" (easy to read as "safe idle").
-            c.text((x + 4, y), "fw active — WiFi disabled (TAB=Restore)", fill=WARNING, font=font_xs)
-        elif nexmon_installed:
-            c.text((x + 4, y), "installed · monitor active", fill=t.muted, font=font_xs)
+        elif monitor_iface:
+            c.text((x + 4, y), f"{monitor_iface} · {monitor_source}", fill=t.muted, font=font_xs)
         else:
-            c.text((x + 4, y), "not installed — OK to install", fill=t.muted, font=font_xs)
+            c.text((x + 4, y), "plug in a dongle — detected automatically", fill=t.muted, font=font_xs)
         y += 12
 
         # ── Guide + QR ────────────────────────────────────────────────────────
@@ -388,17 +325,7 @@ BACK    Back to Status
             qr_y_base = t.status_bar_h + t.padding_y + 28
             img.paste(qr_img, (qr_x, qr_y_base))
 
-        hints = []
-        if nexmon_installed and not nexmon_fw_active:
-            hints.append(("OK", "Activate"))
-            hints.append(("TAB", "Restore"))
-        elif nexmon_installed:
-            hints.append(("OK", "Toggle"))
-            hints.append(("TAB", "Restore"))
-        else:
-            hints.append(("OK", "Install"))
-        hints += [("▲▼", "Scroll"), ("BACK", "Back")]
-        render_key_hints(c, img, hints, text_color=t.muted)
+        render_key_hints(c, img, [("▲▼", "Scroll"), ("BACK", "Back")], text_color=t.muted)
 
     def _get_monitor_qr(self):
         if self._monitor_qr is not None:
@@ -477,14 +404,6 @@ BACK    Back to Status
     def _on_key_networks(self, ctx, key: str) -> str | tuple | None:
         if key in ("BACK", "LEFT"):
             return self._nav_pop()
-        with self._monitor_lock:
-            nexmon_active = self._nexmon_active
-        if nexmon_active:
-            # wlan0 is in monitor mode — cannot scan or connect
-            if key == "TAB":
-                self._nav_pop()
-                self._nav_push("monitor")
-            return None
         if key == "TAB":
             with self._scan_lock:
                 if self._scanning or not self._status.get("enabled"):
@@ -527,11 +446,6 @@ BACK    Back to Status
         if key == "BACK":
             threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
             return self._nav_pop()
-        with self._monitor_lock:
-            nexmon_installed = self._nexmon_installed
-            nexmon_active = self._nexmon_active
-            nexmon_fw_active = self._nexmon_fw_active
-            toggling = self._monitor_toggling
         if key == "UP":
             with self._monitor_lock:
                 self._monitor_scroll = max(0, self._monitor_scroll - 1)
@@ -541,60 +455,7 @@ BACK    Back to Status
                     max(0, len(_MONITOR_GUIDE_LINES) - 6),
                     self._monitor_scroll + 1,
                 )
-        elif key == "OK" and not toggling:
-            if not nexmon_installed:
-                return ("PUSH", NexmonInstallScreen(ctx))
-            elif not nexmon_fw_active:
-                # Enabling monitor mode against stock firmware hangs the SDIO
-                # bus on this hardware — firmware must be switched + the
-                # device rebooted first.
-                return ("PUSH", NexmonActivateScreen(ctx))
-            else:
-                with self._monitor_lock:
-                    self._monitor_toggling = True
-                    self._monitor_error = None
-                enable = not nexmon_active
-                threading.Thread(
-                    target=self._do_nexmon_toggle, args=(ctx, enable), daemon=True
-                ).start()
-        elif key == "TAB" and nexmon_installed and not toggling:
-            # Revert the onboard chip from nexmon back to stock firmware.
-            return ("PUSH", NexmonRestoreScreen(ctx))
         return None
-
-    def _do_nexmon_toggle(self, ctx, enable: bool) -> None:
-        try:
-            ctx.hal.wifi_nexmon_swap(enable)
-        except Exception as e:
-            with self._monitor_lock:
-                self._monitor_error = str(e)
-                self._monitor_toggling = False
-            return
-        try:
-            nexmon_active = ctx.hal.wifi_nexmon_active()
-            iface = ctx.hal.wifi_monitor_iface()
-            with self._monitor_lock:
-                self._nexmon_active = nexmon_active
-                self._monitor_iface = iface or ""
-                if not iface:
-                    monitor_source = "UNAVAILABLE"
-                elif ctx.hal.wifi_is_usb_dongle_iface(iface):
-                    monitor_source = "USB Dongle"
-                else:
-                    monitor_source = "NEXMON"
-                self._monitor_source = monitor_source
-        except Exception:
-            pass
-        finally:
-            with self._monitor_lock:
-                self._monitor_toggling = False
-        # Refresh managed status — toggling nexmon changes wlan0's mode and
-        # may drop or restore the managed connection.
-        try:
-            self._status = ctx.hal.wifi_status()
-            self._sync_icon(ctx)
-        except Exception:
-            pass
 
     def _handle_ok_networks(self, ctx) -> tuple | None:
         if not self._aps:

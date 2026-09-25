@@ -176,87 +176,14 @@ class FlintHAL(ABC):
     def wifi_monitor_iface(self) -> "str | None":
         """Return the best monitor-capable interface name, or None.
 
-        Priority: USB dongle (mt76x2u / ath9k_htc driver) > nexmon native chip.
-        Returns None if neither a compatible dongle nor nexmon is available.
+        Only USB dongles (mt76x2u / ath9k_htc / rt2800usb / rtl8xxxu drivers)
+        support monitor mode. Returns None if no compatible dongle is present.
         """
         ...
 
     @abstractmethod
     def wifi_is_usb_dongle_iface(self, interface: str) -> bool:
-        """Return True if interface is backed by a supported USB dongle driver.
-
-        Used to label monitor-capable interfaces correctly: an interface can
-        be monitor-capable via nexmon (onboard chip, not yet toggled into
-        monitor type) without being a USB dongle at all.
-        """
-        ...
-
-    @abstractmethod
-    def wifi_nexmon_installed(self) -> bool:
-        """Return True if nexmon is installed on the system."""
-        ...
-
-    @abstractmethod
-    def wifi_nexmon_active(self) -> bool:
-        """Return True if nexmon firmware is currently in monitor mode."""
-        ...
-
-    @abstractmethod
-    def wifi_nexmon_swap(self, enable: bool) -> None:
-        """Toggle nexmon firmware monitor mode.
-
-        enable=True  → nexmon monitor mode (wlan0 enters monitor, managed mode lost)
-        enable=False → nexmon managed mode restored
-        Raises FlintHWUnavailableError if nexmon is not installed, or if
-        enable=True and the nexmon firmware alternative isn't active yet
-        (call wifi_nexmon_activate_firmware() first — see its docstring for why
-        enabling monitor mode against stock firmware is unsafe).
-        Blocking, ~1-2 seconds.
-        """
-        ...
-
-    @abstractmethod
-    def wifi_nexmon_firmware_active(self) -> bool:
-        """Return True if the onboard chip's nexmon CSI firmware alternative is active.
-
-        Distinct from wifi_nexmon_active(): this checks which firmware *image*
-        is selected (update-alternatives), not whether the interface is
-        currently in monitor mode.
-        """
-        ...
-
-    @abstractmethod
-    def wifi_nexmon_activate_firmware(self) -> None:
-        """Select the nexmon CSI firmware alternative for the onboard chip.
-
-        Firmware is only read by the chip at driver probe time, and a live
-        module reload has been observed to hang the SDIO bus on this
-        hardware, so the caller must reboot the device before monitor mode
-        will work — this call only stages the firmware, it does not reboot.
-        Raises FlintHWUnavailableError if nexmon is not installed.
-        """
-        ...
-
-    @abstractmethod
-    def wifi_csi_available(self) -> bool:
-        """Return True if nexmon_csi capture is available (nexmon + makecsiparams)."""
-        ...
-
-    @abstractmethod
-    def wifi_csi_capture(
-        self,
-        interface: str,
-        on_sample: "Callable[[dict], None]",
-        stop_flag: "Callable[[], bool]",
-    ) -> None:
-        """Capture nexmon CSI samples. Blocking — call from a worker thread.
-
-        on_sample receives:
-          {"timestamp": float, "bssid": str, "rssi": int,
-           "amplitudes": list[float], "phases": list[float], "num_subcarriers": int}
-        Returns when stop_flag() is True.
-        Raises FlintHWUnavailableError if nexmon_csi is not installed.
-        """
+        """Return True if interface is backed by a supported USB dongle driver."""
         ...
 
     # Bluetooth

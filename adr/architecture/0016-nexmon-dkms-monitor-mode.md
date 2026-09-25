@@ -1,7 +1,7 @@
 # ADR-0016: Nexmon DKMS — Monitor Mode Activation Model Change
 
 **Date:** 2026-06-25
-**Status:** Accepted
+**Status:** Superseded by [ADR-0018](0018-remove-nexmon-usb-dongle-only.md) — nexmon removed entirely; never validated on real CardputerZero
 **Supersedes (partially):** ADR-0015 — nexmon firmware-swap sections only; dongle-first
 policy and `has_monitor_mode` capability flag remain unchanged.
 
