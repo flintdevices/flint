@@ -1,10 +1,12 @@
-"""RealNfcHAL bring-up tests — no hardware, injects SP1 mocks + a fake spidev.
+"""RealNfcHAL bring-up + NFC-A scan tests — no hardware.
 
-Exercises the ST25R3916 bring-up sequence confirmed on real CardputerZero
-hardware (SP3 Passo 1, 2026-09-25): power enable (shared GPIO26+EXT5V with
-CC1101) -> settle -> open spidev0.2 -> settle -> IC-identity register read.
-The real device returned identity=0x2A (type=0x05, revision=2); that value
-is used here as the "known-good" fixture.
+Uses FakeSt25r3916, a small command-driven simulator of the chip + an
+optional virtual tag, built to drive RealNfcHAL's real SPI/register/FIFO/IRQ
+code paths (not a mock of RealNfcHAL itself). Exercises the exact bring-up
+and NFC-A (ISO14443A) discovery/anticollision/select/halt sequence ported
+from the vendor St25r3916Driver, validated on real CardputerZero hardware
+(SP3 Passo 1/2, 2026-09-25): identity=0x2A, and a live physical tag scanned
+end to end.
 """
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
@@ -25,38 +27,170 @@ _ZERO_NFC_PINS = NfcPins(
     ext5v=True,
 )
 
+_IRQ_RX_END          = 0x10000000
+_IRQ_NO_RESPONSE     = 0x00400000
+_IRQ_FIELD_GUARD_DONE = 0x00020000
+_IRQ_TX_END          = 0x08000000
 
-class FakeSpi:
-    """Records opens/config and answers xfer2() from a scripted identity."""
+_REG_FIFO_STATUS1 = 0x1E
+_REG_IC_IDENTITY  = 0x3F
+_REG_AUX_DISPLAY  = 0x31
+_REG_MAIN_INTERRUPT = 0x1A
+_REG_ERROR_WAKEUP_IRQ = 0x1C
+_REG_PASSIVE_TARGET_IRQ = 0x1D
 
-    def __init__(self, identity: int = 0x2A) -> None:
+
+class FakeSt25r3916:
+    """Command-driven fake: reacts to the exact SPI byte sequences RealNfcHAL
+    sends, optionally simulating a single-cascade-level NFC-A tag."""
+
+    def __init__(self, irq_pin: int, gpio, identity: int = 0x2A, tag: "dict | None" = None) -> None:
+        self._irq_pin = irq_pin
+        self._gpio = gpio
         self.identity = identity
-        self.opened_with: tuple[int, int] | None = None
-        self.mode: int = -1
-        self.max_speed_hz: int = -1
-        self.bits_per_word: int = -1
+        self.tag = tag  # {"uid": [4 bytes], "atqa": [2 bytes], "sak": int}
+        self.regs: dict[int, int] = {}
+        self.regs_b: dict[int, int] = {}
+        self._irq_main16 = 0
+        self._irq_error8 = 0
+        self._irq_passive8 = 0
+        self._fifo_read: list[int] = []
+        self._last_tx: list[int] = []
+        self.opened_with: "tuple[int, int] | None" = None
+        self.mode = -1
+        self.max_speed_hz = -1
+        self.bits_per_word = -1
         self.calls: list[list[int]] = []
 
     def open(self, bus: int, device: int) -> None:
         self.opened_with = (bus, device)
 
+    # -- SPI dispatch ----------------------------------------------------- #
+
     def xfer2(self, data: list[int]) -> list[int]:
         self.calls.append(list(data))
-        addr = data[0] & 0x3F
-        if len(data) == 2 and addr == 0x3F:  # IC identity register read
-            return [0x00, self.identity]
-        return [0x00, 0x00]
+        op = data[0]
+
+        if op == 0x80:  # LOAD_FIFO
+            self._last_tx = data[1:]
+            return [0] * len(data)
+        if op == 0x9F:  # READ_FIFO
+            n = len(data) - 1
+            out = (self._fifo_read + [0] * n)[:n]
+            self._fifo_read = self._fifo_read[n:]
+            return [0] + out
+        if op == 0xFB:  # SPACE_B_ACCESS
+            inner = data[1]
+            if inner & 0x40:
+                addr = inner & 0x3F
+                return [0, 0, self.regs_b.get(addr, 0)]
+            addr = inner & 0x3F
+            self.regs_b[addr] = data[2]
+            return [0, 0, 0]
+        if 0x40 <= op <= 0x7F:  # register read
+            addr = op & 0x3F
+            return [0] + [self._read_reg_byte(addr + i) for i in range(len(data) - 1)]
+        if 0x00 <= op <= 0x3F:  # register write (auto-increment)
+            for i, v in enumerate(data[1:]):
+                self.regs[op + i] = v
+            return [0] * len(data)
+
+        self._handle_command(op)
+        return [0] * len(data)
+
+    def _read_reg_byte(self, addr: int) -> int:
+        if addr == _REG_MAIN_INTERRUPT:
+            return (self._irq_main16 >> 8) & 0xFF
+        if addr == _REG_MAIN_INTERRUPT + 1:
+            v = self._irq_main16 & 0xFF
+            self._irq_main16 = 0
+            self._maybe_clear_gpio()
+            return v
+        if addr == _REG_ERROR_WAKEUP_IRQ:
+            v = self._irq_error8
+            self._irq_error8 = 0
+            self._maybe_clear_gpio()
+            return v
+        if addr == _REG_PASSIVE_TARGET_IRQ:
+            v = self._irq_passive8
+            self._irq_passive8 = 0
+            self._maybe_clear_gpio()
+            return v
+        if addr == _REG_FIFO_STATUS1:
+            return min(len(self._fifo_read), 0xFF)
+        if addr == _REG_FIFO_STATUS1 + 1:
+            return 0
+        if addr == _REG_AUX_DISPLAY:
+            return 0x30  # osc_ok + tx_on always set, matches confirmed device log
+        if addr == _REG_IC_IDENTITY:
+            return self.identity
+        return self.regs.get(addr, 0)
+
+    def _maybe_clear_gpio(self) -> None:
+        if self._irq_main16 == 0 and self._irq_error8 == 0 and self._irq_passive8 == 0:
+            self._gpio.set_input(self._irq_pin, False)
+
+    def _set_irq(self, flag: int) -> None:
+        self._irq_main16 |= (flag >> 16) & 0xFFFF
+        self._irq_error8 |= (flag >> 8) & 0xFF
+        self._irq_passive8 |= flag & 0xFF
+        self._gpio.set_input(self._irq_pin, True)
+
+    def _handle_command(self, op: int) -> None:
+        if op == 0xC8:  # INITIAL_FIELD_ON
+            # Real hardware sets OP_CONTROL.tx_en autonomously as part of its
+            # collision-avoidance field-on sequence — host software never
+            # writes this bit directly (RealNfcHAL only verifies it stuck).
+            self.regs[0x02] = self.regs.get(0x02, 0) | 0x08  # _OP_TRANSMITTER
+            self._set_irq(_IRQ_FIELD_GUARD_DONE)
+            return
+        if op == 0xDB:  # CLEAR_FIFO
+            self._fifo_read = []
+            return
+        if op == 0xC7:  # TRANSMIT_WUPA
+            if self.tag is None:
+                self._set_irq(_IRQ_NO_RESPONSE)
+                return
+            self._fifo_read = list(self.tag["atqa"])
+            self._set_irq(_IRQ_RX_END)
+            return
+        if op == 0xC5:  # TRANSMIT_WITHOUT_CRC (anticollision)
+            if self.tag is None:
+                self._set_irq(_IRQ_NO_RESPONSE)
+                return
+            uid = self.tag["uid"]
+            bcc = 0
+            for b in uid:
+                bcc ^= b
+            self._fifo_read = list(uid) + [bcc]
+            self._set_irq(_IRQ_RX_END)
+            return
+        if op == 0xC4:  # TRANSMIT_WITH_CRC (select or halt)
+            if self._last_tx[:2] == [0x50, 0x00]:
+                self._set_irq(_IRQ_TX_END)
+                return
+            if self.tag is None:
+                self._set_irq(_IRQ_NO_RESPONSE)
+                return
+            self._fifo_read = [self.tag["sak"], 0x00, 0x00]
+            self._set_irq(_IRQ_RX_END)
+            return
+        # STOP_ALL / SET_DEFAULT / TEST_ACCESS / RESET_RX_GAIN /
+        # MEASURE_POWER_SUPPLY / ADJUST_REGULATORS: no reaction needed.
 
 
-def _make_hal(identity: int = 0x2A, pins=_ZERO_NFC_PINS):
+def _make_hal(tag=None, identity: int = 0x2A, pins=_ZERO_NFC_PINS):
     gpio = MockLinuxGpio()
     ext5v = MockExt5vPower()
-    fake_spi = FakeSpi(identity=identity)
+    fake_spi = FakeSt25r3916(irq_pin=pins.irq_pin, gpio=gpio, identity=identity, tag=tag)
     hal = RealNfcHAL(
         pins=pins, gpio=gpio, ext5v=ext5v, spi_factory=lambda: fake_spi,
         device_exists=lambda path: True,
     )
     return hal, gpio, ext5v, fake_spi
+
+
+_TEST_TAG = {"uid": [0x04, 0x81, 0xB9, 0x52], "atqa": [0x00, 0x44], "sak": 0x00}
 
 
 def test_ensure_hw_enables_shared_power_before_opening_spi():
@@ -103,7 +237,30 @@ def test_capabilities_false_when_probe_fails():
     assert caps["has_nfc"] is False
 
 
-def test_scan_does_not_raise_with_fake_spi():
-    hal, gpio, ext5v, fake_spi = _make_hal(identity=0x2A)
+def test_scan_finds_no_tags_when_absent():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=None)
     result = hal.scan(timeout_s=0.05)
-    assert isinstance(result, list)
+    assert result == []
+
+
+def test_scan_reads_tag_uid_and_sak():
+    """Full WUPA -> anticollision -> select -> halt pass against a simulated
+    single-cascade-level NFC-A tag (SP3 Passo 2 acceptance: NFC Scan reads a
+    real UID — this is the mock-first counterpart; validated live on device
+    against a physical tag)."""
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_TEST_TAG)
+    result = hal.scan(timeout_s=0.5)
+    assert len(result) == 1
+    tag = result[0]
+    assert tag["type"] == "NFC-A"
+    assert tag["uid"] == "04:81:B9:52"
+    assert tag["sak"] == 0x00
+    assert tag["atqa"] == "00:44"
+
+
+def test_scan_halts_tag_after_select():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_TEST_TAG)
+    hal.scan(timeout_s=0.5)
+    # Last transmit-with-CRC command's payload should be the HLTA frame.
+    halt_calls = [c for c in fake_spi.calls if c and c[0] == 0x80 and c[1:3] == [0x50, 0x00]]
+    assert halt_calls, "expected a LOAD_FIFO call carrying the [0x50, 0x00] HLTA frame"
