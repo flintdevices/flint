@@ -7,6 +7,17 @@
 
 ---
 
+## ⚠️ Correction (2026-09-25, from on-device validation)
+
+Running the **installed** vendor app `M5CardputerZero-Cap-CC1101-SubG-Chat` (the source in `~/git` is stale) established two facts that override parts of the comparison table, §6, and Appendix A below:
+
+- **CC1101 is on `/dev/spidev0.2` (via the `spi0-spidev2-gpio22` overlay, CS=GPIO22), NOT `spidev0.1`.** This matches the image's Zero row (CC-CS=G22). Therefore **CC1101 (RF) is NOT plug-and-play as `pi`** — like NFC it needs the overlay, loaded via a **passwordless sudoers rule** the vendor `.deb` installs (a generic `sudo -n dtoverlay` stays denied; only the exact `sudo -n -- /usr/bin/timeout --signal=KILL 5s /usr/bin/dtoverlay -d /boot/firmware/overlays spi0-spidev2-gpio22-overlay` is allowed). The earlier "RF/LoRa plug-and-play as pi" conclusion holds only for **LoRa** (spidev0.1), pending its own on-device check.
+- A naive `spidev` read of the CC1101, even with the full overlay+`pinctrl`+power bring-up, returns **all 0x00** — the chip only responds to the vendor driver's exact power-on **reset/CS sequence**. SP3's RF milestone is a **faithful port of the vendor CC1101 driver**, not a transport swap.
+
+The SP1 primitives themselves (LinuxGpio, Ext5vPower, CapSpiResolver, CapPowerStrategy, import contract) are unaffected and were delivered; only the CC1101 descriptor **values** (spidev0.2 + overlay) change, and those live in SP3.
+
+---
+
 ## 1. Background & problem
 
 The user wants plug-and-play support on CardputerZero (`FLINT_TARGET=cardputer`) for the M5Stack **Cap CC1101 + NFC** (CC1101 Sub-1GHz + ST25R3916 NFC), and — by the same abstractions — the **Cap LoRa-1262** (SX1262 + PI4IOE5V6408 antenna switch).

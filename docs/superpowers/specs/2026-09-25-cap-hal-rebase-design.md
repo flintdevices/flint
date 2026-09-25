@@ -48,7 +48,7 @@ Each real HAL's `_ensure_hw()` becomes, in order:
 All blocking bring-up runs off the main thread (the `init()` < 16 ms rule is a tool-layer concern; HAL calls already run in tool worker threads).
 
 ### 3.2 Per-chip specifics (from vendor code)
-- **CC1101 (RF):** `/dev/spidev0.1`, mode 0, 500 kHz, kernel CS; `GDO0=line 15`, `RF_SW0=line 14`. Port the CC1101 register config / strobe / RSSI / RX / TX sequences from `Cap-CC1101-SubG-Chat/src/radio/linux_cc1101_backend.cpp`. **No overlay needed** → plug-and-play as `pi`.
+- **CC1101 (RF):** **`/dev/spidev0.2` via the `spi0-spidev2-gpio22` overlay** (CS=GPIO22), mode 0, 500 kHz; `GDO0=line 15`, `RF_SW0=line 14`; power = `pinctrl 14/15 a5` + `26 op dh` + GPIO26 + EXT5V. **Corrected 2026-09-25 (see SP1 correction):** the vendor *source* says spidev0.1 but the installed *binary* uses spidev0.2, so RF needs the overlay (privileged sudoers) and is **not** plug-and-play as `pi`. A naive `spidev` read returns all-0x00 — port the vendor CC1101 driver's exact power-on **reset/CS sequence** from `Cap-CC1101-SubG-Chat` (the class behind `CC1101Radio::begin`/`chipVersion`), not just the register table, and validate VERSION on device.
 - **ST25R3916 (NFC):** `/dev/spidev0.2`, mode 1, kernel CS2=GPIO22, `IRQ≈line 23`. Requires the `spi0-spidev2-gpio22` overlay → `CapSpiResolver` returns a "needs privileged setup" error when absent and non-root (installer path, per SP1 §6). Port the ST25R3916 driver / ISO14443A/B / ISO15693 sequences from `Cap-CC1101-NFC/src/nfc/`.
 - **SX1262 (LoRa):** `/dev/spidev0.1`, mode 0; `IRQ/DIO1=23`, `RST=26`, `BUSY=22`; PI4IOE5V6408 (`/dev/i2c-1`, `0x43`) antenna switch via `LoraPower`. Port the SX1262 command sequences (already partially present in `RealLoraHAL`) and validate against `Cap-LoRa-1262`.
 
@@ -63,7 +63,9 @@ All blocking bring-up runs off the main thread (the `init()` < 16 ms rule is a t
 - `make lint && make test` green.
 
 ## 5. Milestones (ordered by risk / privilege)
-1. **CC1101 (RF)** — lowest risk: `spidev0.1` present, no overlay, plug-and-play as `pi`. Delivers Sub-1GHz scan/RX/TX on the real cap first.
+> **Revised 2026-09-25:** RF is no longer the lowest-risk milestone — the CC1101 needs the spidev0.2 overlay (privileged) and a faithful vendor-driver reset/CS port. Re-evaluate ordering: **LoRa** (spidev0.1, no overlay) may be the cheapest first slice once its cap can be validated. The key first step of any RF/NFC milestone is getting a valid VERSION/chip-id read on device by porting the vendor driver's reset sequence.
+
+1. **CC1101 (RF)** — needs `spidev0.2` overlay + faithful vendor CC1101 driver reset/CS port; validate VERSION on device.
 2. **LoRa (SX1262)** — `spidev0.1` + PI4IOE antenna switch; validate `LoraPower`/PI4IOE.
 3. **NFC (ST25R3916)** — highest friction: needs `spidev0.2` overlay + privileged setup; land the installer/packaging step alongside.
 
