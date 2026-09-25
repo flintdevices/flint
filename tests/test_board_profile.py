@@ -11,6 +11,7 @@ import pytest
 
 from flint.hal.boards import select_board
 from flint.hal.boards.profile import BoardProfile, IrPins, GpsPins, RfPins, NfcPins, LoraPins
+from flint.hal.cap_descriptor import CapOverlay
 
 
 def test_select_board_cardputer_returns_profile():
@@ -54,35 +55,75 @@ def test_emulator_caps_has_keyboard():
     assert profile.capabilities.has_keyboard is True
 
 
-def test_cardputer_rf_pins_are_cardputer_values():
-    # Cap-CC1101 via Cap-Bus connector (confirmed from module silkscreen)
+def test_cardputer_rf_pins_are_zero_values():
+    # CC1101 on the Zero cap: spidev0.1, kernel CS (no manual CS gpio),
+    # GDO0=line15, RF_SW0=line14. Confirmed on real hardware 2026-09-25
+    # (SP3 Passo 1 spike): VERSION=0x14 read via this exact descriptor.
     profile = select_board("cardputer")
     pins = profile.rf_pins
     assert isinstance(pins, RfPins)
-    assert pins.cs_pin == 5    # G5 — CC1101_CS (NSS)
-    assert pins.sw0_pin == 3   # G3 — CC1101_RF_SW0
-    assert pins.g0_pin == 4    # G4 — CC1101_GDO0
+    assert pins.spi_bus == 0
+    assert pins.spi_dev == 1        # /dev/spidev0.1
+    assert pins.cs_pin == -1        # kernel-managed CS, no manual GPIO
+    assert pins.sw0_pin == 14       # RF_SW0 = gpiochip0 line 14
+    assert pins.g0_pin == 15        # GDO0 = gpiochip0 line 15
 
 
-def test_cardputer_nfc_pins_are_cardputer_values():
-    # Cap-CC1101 NFC (ST25R3916) via Cap-Bus connector (confirmed from module silkscreen)
+def test_cardputer_rf_pins_spi_descriptor():
+    profile = select_board("cardputer")
+    pins = profile.rf_pins
+    assert pins.spi_mode == 0
+    assert pins.spi_speed_hz == 500_000
+    assert pins.power_strategy == "cc1101_nfc"
+    assert pins.overlay is None   # CC1101 needs no overlay (spidev0.1 always present)
+    assert pins.ext5v is True
+
+
+def test_cardputer_nfc_pins_are_zero_values():
+    # ST25R3916 on the Zero cap: spidev0.2 (needs the overlay), kernel CS2
+    # (GPIO22), IRQ=line23. Confirmed on real hardware 2026-09-25
+    # (SP3 Passo 1 spike): identity=0x2A read via this exact descriptor.
     profile = select_board("cardputer")
     pins = profile.nfc_pins
     assert isinstance(pins, NfcPins)
-    assert pins.cs_pin == 8    # G8 — NFC_CS (ST25R3916)
-    assert pins.irq_pin == 9   # G9 — NFC_IRQ
+    assert pins.spi_bus == 0
+    assert pins.spi_dev == 2        # /dev/spidev0.2
+    assert pins.cs_pin == -1        # kernel-managed CS2, no manual GPIO
+    assert pins.irq_pin == 23       # IRQ = gpiochip0 line 23
 
 
-def test_cardputer_lora_pins_are_cardputer_values():
-    # Cap-LoRa-1262 (SX1262) via Cap-Bus connector (confirmed from module silkscreen)
+def test_cardputer_nfc_pins_spi_descriptor():
+    profile = select_board("cardputer")
+    pins = profile.nfc_pins
+    assert pins.spi_mode == 1
+    assert pins.spi_speed_hz == 5_000_000
+    assert pins.power_strategy == "cc1101_nfc"
+    assert isinstance(pins.overlay, CapOverlay)
+    assert pins.overlay.name == "spi0-spidev2-gpio22-overlay"
+    assert pins.ext5v is True
+
+
+def test_cardputer_lora_pins_are_zero_values():
+    # SX1262 on the Zero cap: spidev0.1 (RadioLib Module(cs=NC, ...) — kernel
+    # CS, not user-controlled), RST=26, IRQ/DIO1=23, BUSY=22.
     profile = select_board("cardputer")
     pins = profile.lora_pins
     assert isinstance(pins, LoraPins)
-    assert pins.nss_pin == 5   # G5  — SX1262 NSS
-    assert pins.rst_pin == 3   # G3  — SX1262 RST
-    assert pins.irq_pin == 4   # G4  — SX1262 DIO1/IRQ
-    assert pins.busy_pin == 6  # G6  — SX1262 BUSY
-    assert pins.i2c_bus is None  # PI4IOE bus TBD — Cap overlay DTS not yet confirmed
+    assert pins.spi_bus == 0
+    assert pins.spi_dev == 1        # /dev/spidev0.1
+    assert pins.nss_pin == -1       # kernel-managed CS (RadioLib cs=NC)
+    assert pins.rst_pin == 26
+    assert pins.irq_pin == 23
+    assert pins.busy_pin == 22
+
+
+def test_cardputer_lora_pins_spi_descriptor():
+    profile = select_board("cardputer")
+    pins = profile.lora_pins
+    assert pins.spi_mode == 0
+    assert pins.power_strategy == "lora"
+    assert pins.i2c_bus == 1
+    assert pins.i2c_addr == 0x43
 
 
 def test_rpi3b_pins_are_placeholders():

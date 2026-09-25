@@ -7,14 +7,13 @@
 
 ---
 
-## ⚠️ Correction (2026-09-25, from on-device validation)
+## ⚠️ Correction, superseded 2026-09-25 (SP3 Passo 1 spike)
 
-Running the **installed** vendor app `M5CardputerZero-Cap-CC1101-SubG-Chat` (the source in `~/git` is stale) established two facts that override parts of the comparison table, §6, and Appendix A below:
+The correction below (written earlier on 2026-09-25) concluded CC1101 uses `spidev0.2`. That was **wrong** — it was inferred from a log line that only checks/loads the overlay as a shared precondition. Running the installed `M5CardputerZero-Cap-CC1101-SubG-Chat` binary with `SPDLOG_LEVEL=debug` shows the actual radio transport opens **`/dev/spidev0.1`**: `CC1101 backend: opening SPI /dev/spidev0.1 (mode=0, speed=500000 Hz, bits=8, kernel CS=yes)` — matching the vendor **source**, not contradicting it. **CC1101 (RF) is plug-and-play as `pi`** (spidev0.1 is root:spi 664, no overlay/root needed). Only **NFC** needs the `spi0-spidev2-gpio22` overlay (`/dev/spidev0.2`, mode 1 @ 5 MHz, kernel CS2=GPIO22) — and no working passwordless sudoers rule for `dtoverlay` was found on this device; loading it requires the interactive sudo password (or a packaged sudoers rule / static `config.txt` entry, still TBD).
 
-- **CC1101 is on `/dev/spidev0.2` (via the `spi0-spidev2-gpio22` overlay, CS=GPIO22), NOT `spidev0.1`.** This matches the image's Zero row (CC-CS=G22). Therefore **CC1101 (RF) is NOT plug-and-play as `pi`** — like NFC it needs the overlay, loaded via a **passwordless sudoers rule** the vendor `.deb` installs (a generic `sudo -n dtoverlay` stays denied; only the exact `sudo -n -- /usr/bin/timeout --signal=KILL 5s /usr/bin/dtoverlay -d /boot/firmware/overlays spi0-spidev2-gpio22-overlay` is allowed). The earlier "RF/LoRa plug-and-play as pi" conclusion holds only for **LoRa** (spidev0.1), pending its own on-device check.
-- A naive `spidev` read of the CC1101, even with the full overlay+`pinctrl`+power bring-up, returns **all 0x00** — the chip only responds to the vendor driver's exact power-on **reset/CS sequence**. SP3's RF milestone is a **faithful port of the vendor CC1101 driver**, not a transport swap.
+A throwaway Python spike (mirroring both vendor drivers' exact bring-up: pinctrl G14/G15/G26 + GPIO26 + EXT5V, then SRES `0x30` + 150 ms + retry-loop for CC1101; GPIO26+EXT5V + 50 ms settle + register `0x3F` retry-loop for NFC) reproduced **both** chip reads live and got **identical values to the vendor binaries**: CC1101 VERSION=`0x14`, ST25R3916 identity=`0x2A` (type=`0x05`, revision=2). The "naive read returns 0x00" blocker was real but its cause was simpler than assumed: CC1101 needs an **SRES reset strobe** (SPI byte `0x30`) sent before the first register read — not manual CS timing; CS is 100% kernel-managed spidev in both vendor drivers (no GPIO-driven CS anywhere; `cs_gpio=-1`, `reset_gpio=-1` on this cap). NFC needs no reset at all — a plain register read works once power/SPI are up.
 
-The SP1 primitives themselves (LinuxGpio, Ext5vPower, CapSpiResolver, CapPowerStrategy, import contract) are unaffected and were delivered; only the CC1101 descriptor **values** (spidev0.2 + overlay) change, and those live in SP3.
+The SP1 primitives themselves (LinuxGpio, Ext5vPower, CapSpiResolver, CapPowerStrategy, import contract) are unaffected and were delivered as designed. Full details, including the exact retry counts/timings/register opcodes for both chips: `~/.claude/projects/-home-marivaldo-git-flint/memory/project-cap-cc1101-nfc.md`.
 
 ---
 

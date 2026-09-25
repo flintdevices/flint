@@ -1,5 +1,6 @@
 """BoardProfile for M5Stack CardputerZero / Cardputer-Adv."""
 from flint.hal.boards.profile import BoardProfile, GpsPins, IrPins, RfPins, NfcPins, LoraPins
+from flint.hal.cap_descriptor import CapOverlay
 from flint.hal.capabilities import DeviceCapabilities, PixelFormat
 
 CARDPUTER_PROFILE = BoardProfile(
@@ -17,32 +18,52 @@ CARDPUTER_PROFILE = BoardProfile(
         uart_port="/dev/ttyS1",
         uart_baud=115200,
     ),
-    # Cap-Bus SPI: SCK=GPIO40, MOSI=GPIO14, MISO=GPIO39
-    # (confirmed from Cap-LoRa-1262 and Cap-CC1101 module silkscreens)
-    # The Linux spi_bus/spi_dev values require the Cap module DTS overlay to confirm.
-    # All control GPIOs (NSS/CS, RST, IRQ, BUSY/SW) are confirmed from silkscreen.
+    # Cap-Bus SPI on the Zero board rides the Pi's spi0 controller (shared
+    # with the ST7789V LCD on spi0.0) — NOT the GPIO40/G14/G39 Cap-Bus SPI
+    # pins used on Cardputer-Adv. Values below are confirmed on real
+    # CardputerZero hardware (SP3 Passo 1 spike, 2026-09-25): CC1101
+    # VERSION=0x14 and ST25R3916 identity=0x2A were read live using these
+    # exact descriptors. See docs/superpowers/specs/2026-09-25-cap-hal-rebase-design.md
+    # and the project-cap-cc1101-nfc memory for the full bring-up sequence.
     rf_pins=RfPins(
-        spi_bus=0,   # TBD — Cap-Bus SPI is GPIO40/G14/G39, not SPI0; overlay pending
-        spi_dev=0,
-        cs_pin=5,    # G5  — CC1101_CS (NSS)
-        sw0_pin=3,   # G3  — CC1101_RF_SW0 (band select, 0/1 = 315/433 MHz)
-        g0_pin=4,    # G4  — CC1101_GDO0 (interrupt / carrier sense)
+        spi_bus=0,
+        spi_dev=1,          # /dev/spidev0.1 — plug-and-play as `pi`, no overlay
+        cs_pin=-1,          # kernel-managed CS (vendor driver: cs_gpio=-1)
+        sw0_pin=14,         # gpiochip0 line 14 — CC1101_RF_SW0 (band select)
+        g0_pin=15,          # gpiochip0 line 15 — CC1101_GDO0 (rising-edge input)
+        spi_mode=0,
+        spi_speed_hz=500_000,
+        power_strategy="cc1101_nfc",   # GPIO26 POWER_EN + EXT5V
+        overlay=None,
+        ext5v=True,
     ),
     nfc_pins=NfcPins(
-        spi_bus=0,   # TBD — shares Cap-Bus SPI; overlay pending
-        spi_dev=1,
-        cs_pin=8,    # G8  — ST25R3916 CS
-        irq_pin=9,   # G9  — ST25R3916 IRQ
+        spi_bus=0,
+        spi_dev=2,          # /dev/spidev0.2 — needs the overlay below
+        cs_pin=-1,          # kernel-managed CS2 (GPIO22, via the overlay)
+        irq_pin=23,         # gpiochip0 line 23 — ST25R3916 IRQ (rising-edge)
+        spi_mode=1,
+        spi_speed_hz=5_000_000,
+        power_strategy="cc1101_nfc",   # shared GPIO26 POWER_EN + EXT5V with CC1101
+        overlay=CapOverlay(
+            name="spi0-spidev2-gpio22-overlay",
+            dtbo_path="/boot/firmware/overlays/spi0-spidev2-gpio22-overlay.dtbo",
+        ),
+        ext5v=True,
     ),
     lora_pins=LoraPins(
-        spi_bus=0,   # TBD — Cap-Bus SPI is GPIO40/G14/G39; overlay pending
-        spi_dev=0,
-        nss_pin=5,   # G5  — SX1262 NSS
-        rst_pin=3,   # G3  — SX1262 RST
-        irq_pin=4,   # G4  — SX1262 DIO1 / IRQ
-        busy_pin=6,  # G6  — SX1262 BUSY
-        # PI4IOE antenna switch: I2C addr=0x43, SDA=GPIO8, SCL=GPIO9
-        # I2C bus number TBD from Cap overlay DTS.
-        i2c_bus=None,
+        spi_bus=0,
+        spi_dev=1,          # /dev/spidev0.1 (same node as CC1101; only one cap is plugged at a time)
+        nss_pin=-1,         # kernel-managed CS (vendor: RadioLib Module(cs=NC, ...))
+        rst_pin=26,         # gpiochip0 line 26 — SX1262 RST
+        irq_pin=23,         # gpiochip0 line 23 — SX1262 DIO1 / IRQ
+        busy_pin=22,        # gpiochip0 line 22 — SX1262 BUSY
+        i2c_bus=1,          # PI4IOE5V6408 antenna switch on /dev/i2c-1
+        spi_mode=0,
+        # spi_speed_hz left at the RfPins-style default (1 MHz) — not yet
+        # confirmed on device; LoRa is unvalidated (SP3 §5, milestone 3).
+        power_strategy="lora",
+        ext5v=True,
+        i2c_addr=0x43,
     ),
 )

@@ -1,104 +1,166 @@
-"""Real RF HAL — CC1101 via SPI on M5Stack Cap-CC1101.
+"""Real RF HAL — CC1101 via SPI on the M5Stack Cap CC1101 (+NFC) bus.
 
-Pinmap (Cardputer-Adv → Cap CC1101):
-  CC1101_CS    → G5   (SPI bus 1, dev 0)
-  CC1101_RF_SW0 → G13  (band select: 0=315/433 MHz, 1=868/915 MHz)
-  CC1101_G0    → G15  (GDO0: RX/TX status)
-  SPI_SCLK     → G40
-  SPI_MOSI     → G14
-  SPI_MISO     → G39
+Routed through the SP1 Cap-Bus primitives (CapSpiResolver, CapPowerStrategy,
+LinuxGpio). The bring-up + reset/probe sequence is ported from the vendor
+CC1101Radio driver (`Cap-CC1101-SubG-Chat`, CC1101Radio::begin/resetChip/
+chipVersion) and CardputerZeroCc1101Power::enable, and was validated on real
+CardputerZero hardware (SP3 Passo 1, 2026-09-25): VERSION=0x14 read via this
+exact sequence. CS is entirely kernel-managed spidev — the vendor driver uses
+no manual GPIO CS toggling (cs_gpio=-1). See
+docs/superpowers/specs/2026-09-25-cap-hal-rebase-design.md.
 """
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Any, Callable
 
+from flint.hal.cap_descriptor import CapSpiDescriptor
 from flint.hal.ports import RfPort
+from flint.hal.real.cap_power import make_power_strategy
+from flint.hal.real.cap_spi import CapSpiResolver
+from flint.hal.real.ext5v import Ext5vPower
+from flint.hal.real.linux_gpio import LinuxGpio
 
+# CC1101 command strobes
+_CMD_SRES  = 0x30
+_CMD_SRX   = 0x34
+_CMD_STX   = 0x35
+_CMD_SIDLE = 0x36
 
-# CC1101 register addresses
-_PKTCTRL0 = 0x08
-_FREQ2    = 0x0D
-_FREQ1    = 0x0E
-_FREQ0    = 0x0F
-_MDMCFG4  = 0x10
-_MDMCFG3  = 0x11
-_MDMCFG2  = 0x12
-_RSSI     = 0x34  # status register (read with 0x40 | 0x80 | addr)
+# CC1101 SPI header bits
+_CMD_READ          = 0x80
+_CMD_ACCESS_STATUS = 0x40
 
-# CC1101 strobes
-_SRES  = 0x30
-_SRX   = 0x34
-_STX   = 0x35
-_SIDLE = 0x36
+# CC1101 config registers
+_REG_FREQ2    = 0x0D
+_REG_FREQ1    = 0x0E
+_REG_FREQ0    = 0x0F
+_REG_MDMCFG4  = 0x10
+_REG_MDMCFG3  = 0x11
+_REG_MDMCFG2  = 0x12
+_REG_PKTCTRL0 = 0x08
 
-# CC1101 FIFO
-_RXFIFO = 0x3F  # burst read: 0x80 | 0x40 | 0x3F
+# CC1101 status registers (0x30-0x3D; require CMD_ACCESS_STATUS to read)
+_REG_PARTNUM = 0x30
+_REG_VERSION = 0x31
+_REG_RSSI    = 0x34
+_REG_RXBYTES = 0x3B
+_RXFIFO      = 0x3F
 
-_XOSC_MHZ = 26.0  # CC1101 crystal frequency
+_KNOWN_VERSIONS = {0x04, 0x14, 0x20, 0x3F, 0x94, 0xBF, 0xFC}
+_XOSC_MHZ = 26.0
 _RSSI_THRESHOLD = -80  # dBm
+
+_POWER_SETTLE_S   = 0.1   # confirmed on device: vendor binary logs "waiting 100 ms"
+_RESET_SETTLE_S   = 0.15  # post-SRES settle, per vendor CC1101Radio::resetChip
+_PROBE_ATTEMPTS   = 10
+_PROBE_INTERVAL_S = 0.02
+
+
+def _status_addr(reg: int) -> int:
+    """Status-space registers (0x30-0x3D) need CMD_ACCESS_STATUS set to read."""
+    if 0x2F < reg < 0x3E:
+        return reg | _CMD_ACCESS_STATUS
+    return reg
 
 
 class RealRfHAL(RfPort):
-    def __init__(self, exec_fn, pins) -> None:
-        self._exec    = exec_fn
-        self._pins    = pins
+    def __init__(
+        self,
+        pins: Any,
+        exec_fn: "Callable[[list[str]], tuple[int, str]] | None" = None,
+        gpio: Any = None,
+        ext5v: Any = None,
+        spi_factory: "Callable[[], Any] | None" = None,
+        device_exists: "Callable[[str], bool] | None" = None,
+    ) -> None:
+        self._pins = pins
+        self._exec = exec_fn
+        self._gpio = gpio
+        self._ext5v = ext5v
+        self._spi_factory = spi_factory
+        self._device_exists = device_exists
         self._spi: Any = None
-        self._gpio_ready = False
+
+    def _default_spi(self) -> Any:
+        import spidev
+        return spidev.SpiDev()
 
     def _ensure_hw(self) -> None:
         if self._spi is not None:
             return
-        import spidev
-        import RPi.GPIO as GPIO
 
-        GPIO.setmode(GPIO.BCM)
-        GPIO.setup(self._pins.sw0_pin, GPIO.OUT, initial=GPIO.LOW)
-        GPIO.setup(self._pins.g0_pin, GPIO.IN)
-        self._gpio_ready = True
+        if self._gpio is None:
+            self._gpio = LinuxGpio()
+        if self._ext5v is None:
+            self._ext5v = Ext5vPower()
 
-        spi = spidev.SpiDev()
+        power = make_power_strategy(self._pins.power_strategy, gpio=self._gpio, ext5v=self._ext5v)
+        power.enable()
+        time.sleep(_POWER_SETTLE_S)
+
+        descriptor = CapSpiDescriptor(
+            expected_dev=f"/dev/spidev{self._pins.spi_bus}.{self._pins.spi_dev}",
+            overlay=self._pins.overlay,
+        )
+        CapSpiResolver(descriptor, exec_fn=self._exec, device_exists=self._device_exists).resolve()
+
+        spi = (self._spi_factory or self._default_spi)()
         spi.open(self._pins.spi_bus, self._pins.spi_dev)
-        spi.max_speed_hz = 6_000_000
-        spi.mode = 0
-        self._spi = spi
+        spi.mode = self._pins.spi_mode
+        spi.max_speed_hz = self._pins.spi_speed_hz
+        spi.bits_per_word = 8
 
-        self._cc1101_reset()
+        self._gpio.request_output(self._pins.sw0_pin, False)
+        self._gpio.request_input(self._pins.g0_pin, edge="rising")
+
+        self._spi = spi
+        try:
+            self._reset_and_probe()
+        except Exception:
+            self._spi = None
+            raise
+
+    def _xfer(self, data: list[int]) -> list[int]:
+        return self._spi.xfer2(data)
+
+    def _read_reg(self, reg: int) -> int:
+        return self._xfer([_status_addr(reg) | _CMD_READ, 0x00])[1]
+
+    def _write_reg(self, reg: int, value: int) -> None:
+        self._xfer([reg & 0x3F, value])
+
+    def _strobe(self, cmd: int) -> None:
+        self._xfer([cmd])
+
+    def _reset_and_probe(self) -> None:
+        self._strobe(_CMD_SRES)
+        time.sleep(_RESET_SETTLE_S)
+        version = 0
+        for _ in range(_PROBE_ATTEMPTS):
+            version = self._read_reg(_REG_VERSION)
+            if version in _KNOWN_VERSIONS:
+                return
+            time.sleep(_PROBE_INTERVAL_S)
+        raise RuntimeError(f"CC1101 probe failed: no known VERSION (last read 0x{version:02X})")
 
     def _set_band(self, freq_mhz: float) -> None:
-        import RPi.GPIO as GPIO
-        GPIO.output(self._pins.sw0_pin, GPIO.HIGH if freq_mhz >= 500 else GPIO.LOW)
+        self._gpio.set_value(self._pins.sw0_pin, freq_mhz >= 500)
 
-    def _cc1101_write_reg(self, addr: int, value: int) -> None:
-        self._spi.xfer2([addr & 0x3F, value])
-
-    def _cc1101_read_reg(self, addr: int) -> int:
-        result = self._spi.xfer2([0x80 | addr, 0x00])
-        return result[1]
-
-    def _cc1101_strobe(self, cmd: int) -> None:
-        self._spi.xfer2([cmd])
-
-    def _cc1101_reset(self) -> None:
-        self._cc1101_strobe(_SRES)
-        time.sleep(0.01)
-
-    def _cc1101_configure(self, freq_mhz: float, modulation: str = "OOK") -> None:
+    def _configure(self, freq_mhz: float, modulation: str = "OOK") -> None:
         freq_word = int(freq_mhz * 1e6 / (_XOSC_MHZ * 1e6 / 65536))
-        self._cc1101_write_reg(_FREQ2, (freq_word >> 16) & 0xFF)
-        self._cc1101_write_reg(_FREQ1, (freq_word >> 8) & 0xFF)
-        self._cc1101_write_reg(_FREQ0, freq_word & 0xFF)
+        self._write_reg(_REG_FREQ2, (freq_word >> 16) & 0xFF)
+        self._write_reg(_REG_FREQ1, (freq_word >> 8) & 0xFF)
+        self._write_reg(_REG_FREQ0, freq_word & 0xFF)
 
-        # OOK/ASK modulation, no sync word, variable packet length
         if modulation == "OOK":
-            self._cc1101_write_reg(_MDMCFG4, 0x87)  # channel BW ~100kHz
-            self._cc1101_write_reg(_MDMCFG3, 0x83)  # 4800 baud
-            self._cc1101_write_reg(_MDMCFG2, 0x30)  # OOK, no sync
-        # Infinite packet length mode for raw capture
-        self._cc1101_write_reg(_PKTCTRL0, 0x02)
+            self._write_reg(_REG_MDMCFG4, 0x87)  # channel BW ~100kHz
+            self._write_reg(_REG_MDMCFG3, 0x83)  # 4800 baud
+            self._write_reg(_REG_MDMCFG2, 0x30)  # OOK, no sync
+        self._write_reg(_REG_PKTCTRL0, 0x02)  # infinite packet length, raw capture
 
     def _rssi_dbm(self) -> float:
-        raw = self._cc1101_read_reg(0x74)  # RSSI status reg
+        raw = self._read_reg(_REG_RSSI)
         if raw >= 128:
             return (raw - 256) / 2.0 - 74
         return raw / 2.0 - 74
@@ -110,57 +172,50 @@ class RealRfHAL(RfPort):
         except Exception:
             return {"has_cc1101": False, "has_sdr": False}
 
-    def scan_freq(self, freq_mhz: float, timeout_s: float = 5.0) -> float | None:
+    def scan_freq(self, freq_mhz: float, timeout_s: float = 5.0) -> "float | None":
         self._ensure_hw()
         self._set_band(freq_mhz)
-        self._cc1101_configure(freq_mhz)
-        self._cc1101_strobe(_SRX)
+        self._configure(freq_mhz)
+        self._strobe(_CMD_SRX)
 
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
             if self._rssi_dbm() > _RSSI_THRESHOLD:
-                self._cc1101_strobe(_SIDLE)
+                self._strobe(_CMD_SIDLE)
                 return freq_mhz
             time.sleep(0.05)
 
-        self._cc1101_strobe(_SIDLE)
+        self._strobe(_CMD_SIDLE)
         return None
 
-    def receive(self, freq_mhz: float, timeout_s: float = 10.0) -> dict | None:
-        import RPi.GPIO as GPIO
-
+    def receive(self, freq_mhz: float, timeout_s: float = 10.0) -> "dict | None":
         self._ensure_hw()
         self._set_band(freq_mhz)
-        self._cc1101_configure(freq_mhz, modulation="OOK")
-        self._cc1101_strobe(_SRX)
+        self._configure(freq_mhz, modulation="OOK")
+        self._strobe(_CMD_SRX)
 
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            if GPIO.input(self._pins.g0_pin):
+            if self._gpio.get_value(self._pins.g0_pin):
                 break
             time.sleep(0.005)
         else:
-            self._cc1101_strobe(_SIDLE)
+            self._strobe(_CMD_SIDLE)
             return None
 
-        # Read available bytes from RX FIFO
-        fifo_bytes = self._spi.xfer2([0xFF, 0x00])[1]  # RXBYTES status
+        fifo_bytes = self._read_reg(_REG_RXBYTES)
         if fifo_bytes == 0:
-            self._cc1101_strobe(_SIDLE)
+            self._strobe(_CMD_SIDLE)
             return None
 
-        raw = self._spi.xfer2([0xBF] + [0x00] * fifo_bytes)[1:]
-        self._cc1101_strobe(_SIDLE)
+        raw = self._xfer([_RXFIFO | _CMD_READ | 0x40] + [0x00] * fifo_bytes)[1:]
+        self._strobe(_CMD_SIDLE)
 
-        # Decode raw bytes to OOK timing string
         te = 270
         timing_parts = []
         for byte in raw:
             for bit in range(7, -1, -1):
-                if byte & (1 << bit):
-                    timing_parts.append(str(te))
-                else:
-                    timing_parts.append(str(-te))
+                timing_parts.append(str(te) if byte & (1 << bit) else str(-te))
 
         return {
             "freq_hz": int(freq_mhz * 1e6),
@@ -174,20 +229,16 @@ class RealRfHAL(RfPort):
         }
 
     def transmit(self, signal: dict, freq_mhz: float) -> None:
-        import RPi.GPIO as GPIO
-
         self._ensure_hw()
         self._set_band(freq_mhz)
-        self._cc1101_configure(freq_mhz, modulation="OOK")
+        self._configure(freq_mhz, modulation="OOK")
 
-        # Convert timing elements back to bytes
         parts = signal.get("data", "").split()
         payload: list[int] = []
         byte_val = 0
         bit_count = 0
         for part in parts:
-            val = int(part)
-            bit = 1 if val > 0 else 0
+            bit = 1 if int(part) > 0 else 0
             byte_val = (byte_val << 1) | bit
             bit_count += 1
             if bit_count == 8:
@@ -200,14 +251,13 @@ class RealRfHAL(RfPort):
         if not payload:
             return
 
-        # Write to TX FIFO and send
-        self._spi.xfer2([0x3F] + payload[:62])  # FIFO max 64 bytes
-        self._cc1101_strobe(_STX)
+        self._xfer([_RXFIFO | 0x40] + payload[:62])  # FIFO burst write, max 64 bytes
+        self._strobe(_CMD_STX)
 
         deadline = time.monotonic() + 2.0
         while time.monotonic() < deadline:
-            if not GPIO.input(self._pins.g0_pin):
+            if not self._gpio.get_value(self._pins.g0_pin):
                 break
             time.sleep(0.005)
 
-        self._cc1101_strobe(_SIDLE)
+        self._strobe(_CMD_SIDLE)

@@ -84,6 +84,48 @@ def test_build_real_subhals_with_pins_uses_real_hals():
     assert result["lora"] is mock_lora_inst
 
 
+def test_build_real_subhals_rf_and_nfc_share_gpio_and_ext5v():
+    """RF and NFC both drive GPIO26 POWER_EN via the same Cc1101NfcPower
+    strategy. Building each real HAL with its own private LinuxGpio was
+    found (SP3 Passo 1 device validation, 2026-09-25) to raise
+    `OSError: [Errno 16] Device or resource busy` the moment both are used
+    in the same process — libgpiod line requests are exclusive per offset.
+    assembly.py must hand both RealRfHAL and RealNfcHAL the SAME gpio/ext5v
+    adapter instances so the second bring-up releases-then-reclaims the
+    line instead of contending for it."""
+    from flint.hal.boards.profile import RfPins, NfcPins
+
+    rf_pins  = RfPins(spi_bus=0, spi_dev=1, cs_pin=-1, sw0_pin=14, g0_pin=15, power_strategy="cc1101_nfc")
+    nfc_pins = NfcPins(spi_bus=0, spi_dev=2, cs_pin=-1, irq_pin=23, power_strategy="cc1101_nfc")
+    profile = _stub_profile(rf_pins=rf_pins, nfc_pins=nfc_pins)
+
+    captured: dict = {}
+
+    def _capture_rf(*args, **kwargs):
+        captured["rf_gpio"] = kwargs.get("gpio")
+        captured["rf_ext5v"] = kwargs.get("ext5v")
+        return MagicMock()
+
+    def _capture_nfc(*args, **kwargs):
+        captured["nfc_gpio"] = kwargs.get("gpio")
+        captured["nfc_ext5v"] = kwargs.get("ext5v")
+        return MagicMock()
+
+    patches = _patch_real_constructors()
+    with patches[0], patches[1], patches[2], patches[3], patches[4], \
+         patch("flint.hal.real.rf.RealRfHAL", side_effect=_capture_rf), \
+         patch("flint.hal.real.nfc.RealNfcHAL", side_effect=_capture_nfc), \
+         patch("flint.hal.real.lora.RealLoraHAL", return_value=MagicMock()):
+
+        from flint.hal.assembly import build_real_subhals
+        build_real_subhals(profile)
+
+    assert captured["rf_gpio"] is not None
+    assert captured["rf_gpio"] is captured["nfc_gpio"]
+    assert captured["rf_ext5v"] is not None
+    assert captured["rf_ext5v"] is captured["nfc_ext5v"]
+
+
 def test_build_real_subhals_rpi3b_does_not_raise():
     """Selecting real HAL for RPI3B (all pins None) must not raise — it degrades to mocks."""
     profile = _stub_profile()  # mirrors RPI3B_PROFILE: all pins None

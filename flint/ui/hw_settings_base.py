@@ -94,6 +94,8 @@ class HwSettingsBase(FormScreenBase):
         ]
         if current_source == _SOURCE_EXTERNAL:
             for f in _pins_fields(self.pins_class):
+                if not f.metadata.get("editable", True):
+                    continue  # cap-bus descriptor/strategy field, not a user pin
                 rows.append(FormRow(f.name, f.name, "int", 0, min=0))
         elif current_source == _SOURCE_ONBOARD:
             onboard = self._onboard_pins()
@@ -122,6 +124,8 @@ class HwSettingsBase(FormScreenBase):
         pins: dict = {}
         if source_label == _SOURCE_EXTERNAL:
             for f in _pins_fields(self.pins_class):
+                if not f.metadata.get("editable", True):
+                    continue
                 raw = self.values.get(f.name, "")
                 if raw not in (None, "", 0):
                     try:

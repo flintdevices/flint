@@ -89,17 +89,29 @@ def build_real_subhals(profile) -> dict:
     else:
         resolved_gps_pins = profile.gps_pins  # None or board default
 
+    # RF and NFC share one physical Cap-Bus power domain (GPIO26 POWER_EN +
+    # EXT5V) when both are on the CC1101+NFC cap. Each must get the SAME
+    # LinuxGpio/Ext5vPower instances — two independent LinuxGpio objects both
+    # requesting line 26 raises `OSError: [Errno 16] Device or resource busy`
+    # the moment both real HALs are used in one process (confirmed on device,
+    # SP3 Passo 1, 2026-09-25); a shared instance releases-then-reclaims the
+    # line instead of contending for it.
+    from flint.hal.real.ext5v import Ext5vPower
+    from flint.hal.real.linux_gpio import LinuxGpio
+    shared_gpio = LinuxGpio()
+    shared_ext5v = Ext5vPower()
+
     # RF, NFC, LoRa: route through pinmap guards so missing-pin boards get a
     # clear warning and a mock fallback rather than an opaque AttributeError
     # at first hardware access (see BoardProfile.real_*_hal() in profile.py).
     if profile.rf_pins is not None:
-        rf_hal: RfPort = RealRfHAL(exec_fn=sys_hal.exec, pins=profile.rf_pins)
+        rf_hal: RfPort = RealRfHAL(exec_fn=sys_hal.exec, pins=profile.rf_pins, gpio=shared_gpio, ext5v=shared_ext5v)
     else:
         _log.warning("RF pinmap not configured for this board — using mock RF HAL")
         rf_hal = MockRfHAL()
 
     if profile.nfc_pins is not None:
-        nfc_hal: NfcPort = RealNfcHAL(pins=profile.nfc_pins)
+        nfc_hal: NfcPort = RealNfcHAL(pins=profile.nfc_pins, exec_fn=sys_hal.exec, gpio=shared_gpio, ext5v=shared_ext5v)
     else:
         _log.warning("NFC pinmap not configured for this board — using mock NFC HAL")
         nfc_hal = MockNfcHAL()
