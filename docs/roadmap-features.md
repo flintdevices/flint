@@ -118,7 +118,7 @@
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
-| 7.1 | NFC Tag Read | 🔲 | 🟡 | `tools/nfc/nfc_read.py` | [#65](https://github.com/flintdevices/flint/issues/65) |
+| 7.1 | NFC Tag Read | ⚠️ | 🟡 | `tools/nfc/nfc_read.py` | [#65](https://github.com/flintdevices/flint/issues/65) |
 | 7.2 | NFC Tag Clone | 🔲 | 🔴 | `tools/nfc/nfc_clone.py` | [#66](https://github.com/flintdevices/flint/issues/66) |
 | 7.3 | EMV Read (bank cards) | 🔲 | 🟡 | `tools/nfc/emv_read.py` | [#67](https://github.com/flintdevices/flint/issues/67) |
 | 7.4 | RFID 125kHz Read/Clone | 🔲 | 🟡 | `tools/nfc/rfid125.py` | [#68](https://github.com/flintdevices/flint/issues/68) |
