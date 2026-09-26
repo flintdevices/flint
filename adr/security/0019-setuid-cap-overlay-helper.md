@@ -1,7 +1,7 @@
 # ADR-0019
 
 Title: setuid helper to load the Cap SPI device-tree overlay without root or sudoers
-Status: Proposed
+Status: Accepted
 Category: Security
 Tags: [security, setuid, nfc, cap-bus, device-tree, packaging, appstore]
 Keywords: flint-cap-overlay, dtoverlay, spi0-spidev2-gpio22-overlay, spidev0.2, ST25R3916, CapSpiResolver, setuid, sudoers, AppStore validator
@@ -42,7 +42,7 @@ Shipped as plain 0755 and raised to setuid root by `postinst` in place, like the
 - One more setuid binary. Attack surface is minimal (zero arguments, constants only), but it deserves the same security review ADR-0006's helpers get.
 - The overlay stays loaded until reboot, including after flint is uninstalled (same as the vendor app).
 - If the BSP fails to apply the overlay at runtime, the helper fails and the real reason is shown; the fallback remains a manual `dtoverlay=` line in `/boot/firmware/config.txt` plus a reboot. Not automated.
-- Verified on device (pi, CardputerZero): with `setuid(0)` the helper loads the overlay as an unprivileged caller, is idempotent, and rejects arguments. Not yet verified: the full cold-boot path through flint's NFC screen with the final helper, and the udev-permission wait against a genuinely unloaded overlay. Status stays Proposed until that is confirmed.
+- Verified on device (pi, CardputerZero): with `setuid(0)` the helper loads the overlay as an unprivileged caller, is idempotent, and rejects arguments. After a full reboot the NFC screen reads tags with no manual step (confirmed by the maintainer).
 - Whether the AppStore validator accepts one more setuid helper is unverified beyond the six existing precedents.
 
 ## Alternatives Considered
