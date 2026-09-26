@@ -97,3 +97,96 @@ def test_raises_when_overlay_runs_but_device_absent():
     )
     with pytest.raises(CapSpiUnavailable):
         r.resolve()
+
+
+# ---------------------------------------------------------------------------
+# Unprivileged path: the packaging-installed setuid helper loads the overlay
+# ---------------------------------------------------------------------------
+
+_HELPER_PATH = "/usr/lib/flint/helpers/flint-cap-overlay"
+_HELPER_OVERLAY = CapOverlay(
+    name="spi0-spidev2-gpio22-overlay",
+    dtbo_path="/boot/firmware/overlays/spi0-spidev2-gpio22-overlay.dtbo",
+    overlay_dir="/boot/firmware/overlays",
+    helper="flint-cap-overlay",
+)
+
+
+def test_unprivileged_uses_setuid_helper_when_installed():
+    d = _desc(overlay=_HELPER_OVERLAY)
+    calls: list = []
+    state = {"present": False}
+
+    def exec_fn(argv):
+        calls.append(argv)
+        state["present"] = True
+        return (0, "")
+
+    r = CapSpiResolver(
+        d,
+        device_exists=lambda p: state["present"] and p == "/dev/spidev0.2",
+        exec_fn=exec_fn,
+        is_root=lambda: False,
+        helper_exists=lambda p: p == _HELPER_PATH,
+        sleep=lambda _s: None,
+    )
+    assert r.resolve() == "/dev/spidev0.2"
+    assert calls == [[_HELPER_PATH]], "helper takes no arguments and is called by absolute path"
+
+
+def test_root_bypasses_helper_and_runs_dtoverlay_directly():
+    d = _desc(overlay=_HELPER_OVERLAY)
+    calls: list = []
+    state = {"present": False}
+
+    def exec_fn(argv):
+        calls.append(argv)
+        state["present"] = True
+        return (0, "")
+
+    r = CapSpiResolver(
+        d,
+        device_exists=lambda p: state["present"] and p == "/dev/spidev0.2",
+        exec_fn=exec_fn,
+        is_root=lambda: True,
+        helper_exists=lambda p: True,
+        sleep=lambda _s: None,
+    )
+    r.resolve()
+    assert calls[0][3] == "/usr/bin/dtoverlay"
+
+
+def test_unprivileged_without_helper_explains_how_to_fix():
+    d = _desc(overlay=_HELPER_OVERLAY)
+    r = CapSpiResolver(
+        d,
+        device_exists=lambda p: False,
+        exec_fn=lambda a: (0, ""),
+        is_root=lambda: False,
+        helper_exists=lambda p: False,
+    )
+    with pytest.raises(CapSpiUnavailable) as exc:
+        r.resolve()
+    msg = str(exc.value)
+    assert "flint-cap-overlay" in msg and "config.txt" in msg
+
+
+def test_helper_failure_reports_its_output():
+    d = _desc(overlay=_HELPER_OVERLAY)
+    r = CapSpiResolver(
+        d,
+        device_exists=lambda p: False,
+        exec_fn=lambda a: (1, "required BSP overlay is missing: /boot/firmware/overlays/x.dtbo"),
+        is_root=lambda: False,
+        helper_exists=lambda p: True,
+        sleep=lambda _s: None,
+        attempts=2,
+    )
+    with pytest.raises(CapSpiUnavailable) as exc:
+        r.resolve()
+    assert "required BSP overlay is missing" in str(exc.value)
+
+
+def test_cardputer_nfc_overlay_declares_the_setuid_helper():
+    from flint.hal.boards.cardputer import CARDPUTER_PROFILE
+    assert CARDPUTER_PROFILE.nfc_pins.overlay.helper == "flint-cap-overlay"

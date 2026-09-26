@@ -160,14 +160,16 @@ chown root:root \
   /usr/lib/flint/helpers/flint-ap-up \
   /usr/lib/flint/helpers/flint-ap-down \
   /usr/lib/flint/helpers/flint-nat-up \
-  /usr/lib/flint/helpers/flint-nat-down
+  /usr/lib/flint/helpers/flint-nat-down \
+  /usr/lib/flint/helpers/flint-cap-overlay
 chmod 4755 \
   /usr/lib/flint/helpers/flint-iface-monitor \
   /usr/lib/flint/helpers/flint-iface-managed \
   /usr/lib/flint/helpers/flint-ap-up \
   /usr/lib/flint/helpers/flint-ap-down \
   /usr/lib/flint/helpers/flint-nat-up \
-  /usr/lib/flint/helpers/flint-nat-down
+  /usr/lib/flint/helpers/flint-nat-down \
+  /usr/lib/flint/helpers/flint-cap-overlay
 
 # Apply capability bits to binaries used by flint tools
 if command -v setcap >/dev/null 2>&1; then

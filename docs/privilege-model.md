@@ -52,12 +52,15 @@ not the flint process itself.
 | `/usr/lib/flint/helpers/flint-ap-down` | setuid root | `ip addr flush` requires CAP_NET_ADMIN |
 | `/usr/lib/flint/helpers/flint-nat-up` | setuid root | `iptables`, `sysctl` require CAP_NET_ADMIN + root |
 | `/usr/lib/flint/helpers/flint-nat-down` | setuid root | `iptables`, `sysctl` require CAP_NET_ADMIN + root |
+| `/usr/lib/flint/helpers/flint-cap-overlay` | setuid root | `dtoverlay` (loads the Cap NFC SPI overlay so `/dev/spidev0.2` exists) requires root — see ADR-0019 |
 | `hostapd` | `cap_net_raw,cap_net_admin,cap_net_bind_service=eip` | AP daemon needs raw socket bind and netlink; cap_net_admin alone fails nl80211 interface init on brcmfmac (confirmed on hardware) — cap_net_raw is also required |
 | `dnsmasq` | `cap_net_raw,cap_net_bind_service,cap_net_admin=eip` | DHCP/DNS daemon needs privileged port bind; cap_net_raw is required for DHCP lease ping checks / raw socket use (confirmed on hardware: "missing required capability NET_RAW" without it) |
 
 ## Wrapper contract
 
-The setuid wrappers accept exactly one argument: a validated interface name.
+Most wrappers take a validated interface name (`flint-ap-up` also takes a gateway CIDR); `flint-nat-down` and
+`flint-cap-overlay` take no arguments and reject any. `flint-cap-overlay` loads one fixed device-tree
+overlay (`spi0-spidev2-gpio22-overlay`) with a compile-time argv and a fixed `PATH`.
 
 **Validation rules:** characters `[a-z0-9_-]`, length 1–15, not `"lo"`.
 

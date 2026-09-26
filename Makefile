@@ -99,12 +99,13 @@ run-dev:
 	  cc -Wall -Wextra -O2 -o /tmp/flint-ap-up flint-ap-up.c && \
 	  cc -Wall -Wextra -O2 -o /tmp/flint-ap-down flint-ap-down.c && \
 	  cc -Wall -Wextra -O2 -o /tmp/flint-nat-up flint-nat-up.c && \
-	  cc -Wall -Wextra -O2 -o /tmp/flint-nat-down flint-nat-down.c"
+	  cc -Wall -Wextra -O2 -o /tmp/flint-nat-down flint-nat-down.c && \
+	  cc -Wall -Wextra -O2 -o /tmp/flint-cap-overlay flint-cap-overlay.c"
 	$(_SSH) $(HOST) "$(_SUDO) mkdir -p /usr/lib/flint/helpers && \
 	  $(_SUDO) install -o root -g root -m 4755 \
 	  /tmp/flint-iface-monitor /tmp/flint-iface-managed \
 	  /tmp/flint-ap-up /tmp/flint-ap-down \
-	  /tmp/flint-nat-up /tmp/flint-nat-down \
+	  /tmp/flint-nat-up /tmp/flint-nat-down /tmp/flint-cap-overlay \
 	  /usr/lib/flint/helpers/"
 	$(_SSH) $(HOST) "if command -v setcap >/dev/null || [ -x /sbin/setcap ]; then \
 	  $(_SUDO) /sbin/setcap cap_net_raw=eip \$$(which python3) || echo '[WARN] setcap python3 failed'; \
@@ -180,7 +181,7 @@ HELPERS_OUT = dist/helpers
 HELPERS_ARM64_OUT = dist/helpers-arm64
 HELPERS_ARMHF_OUT = dist/helpers-armhf
 
-HELPER_NAMES := flint-iface-monitor flint-iface-managed flint-ap-up flint-ap-down flint-nat-up flint-nat-down
+HELPER_NAMES := flint-iface-monitor flint-iface-managed flint-ap-up flint-ap-down flint-nat-up flint-nat-down flint-cap-overlay
 
 build-helpers:
 	mkdir -p $(HELPERS_OUT)
@@ -202,6 +203,9 @@ build-helpers:
 	$(CC) -Wall -Wextra -O2 -static \
 	    -o $(HELPERS_OUT)/flint-nat-down \
 	    $(HELPERS_DIR)/flint-nat-down.c
+	$(CC) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_OUT)/flint-cap-overlay \
+	    $(HELPERS_DIR)/flint-cap-overlay.c
 
 build-helpers-arm64:
 	mkdir -p $(HELPERS_ARM64_OUT)
@@ -225,6 +229,7 @@ deb: build-helpers
 	   $(HELPERS_OUT)/flint-ap-down \
 	   $(HELPERS_OUT)/flint-nat-up \
 	   $(HELPERS_OUT)/flint-nat-down \
+	   $(HELPERS_OUT)/flint-cap-overlay \
 	   dist/deb/flint_$(DEB_VERSION)_all/usr/lib/flint/helpers/
 	chmod 755 dist/deb/flint_$(DEB_VERSION)_all/usr/lib/flint/helpers/*
 	cp -r flint tools pixie pyproject.toml flint.desktop \
@@ -268,6 +273,7 @@ deb-arm64: build-helpers-arm64
 	   $(HELPERS_ARM64_OUT)/flint-ap-down \
 	   $(HELPERS_ARM64_OUT)/flint-nat-up \
 	   $(HELPERS_ARM64_OUT)/flint-nat-down \
+	   $(HELPERS_ARM64_OUT)/flint-cap-overlay \
 	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/helpers/
 	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/helpers/*
 	cp -r flint tools pixie pyproject.toml flint.desktop \
@@ -311,6 +317,7 @@ deb-armhf: build-helpers-armhf
 	   $(HELPERS_ARMHF_OUT)/flint-ap-down \
 	   $(HELPERS_ARMHF_OUT)/flint-nat-up \
 	   $(HELPERS_ARMHF_OUT)/flint-nat-down \
+	   $(HELPERS_ARMHF_OUT)/flint-cap-overlay \
 	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/lib/flint/helpers/
 	chmod 755 dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/lib/flint/helpers/*
 	cp -r flint tools pixie pyproject.toml flint.desktop \

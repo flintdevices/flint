@@ -48,6 +48,7 @@ CARDPUTER_PROFILE = BoardProfile(
         overlay=CapOverlay(
             name="spi0-spidev2-gpio22-overlay",
             dtbo_path="/boot/firmware/overlays/spi0-spidev2-gpio22-overlay.dtbo",
+            helper="flint-cap-overlay",
         ),
         ext5v=True,
     ),
