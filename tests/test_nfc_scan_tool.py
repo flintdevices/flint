@@ -304,11 +304,11 @@ def test_nfc_scan_adds_only_new_tags_to_the_table(tool):
     tool.deinit(tool._ctx)
 
 
-def test_nfc_scan_ok_clears_and_a_present_tag_is_read_again(tool):
+def test_nfc_scan_tab_clears_and_a_present_tag_is_read_again(tool):
     hal = _ScriptedHAL([[_tag("04:AA")]])
     tool.init(FlintContext(hal=hal))
     assert _wait_for(lambda: len(tool._tags) == 1)
-    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "TAB")
     assert _wait_for(lambda: len(tool._tags) == 1), "the tag still on the reader must reappear after Clear"
     assert tool._state == "scanning", "Clear must not stop listening"
     tool.deinit(tool._ctx)
@@ -378,3 +378,163 @@ def test_nfc_scan_scrolls_with_up_down(tool):
     for _ in range(19):
         tool.on_key(tool._ctx, "UP")
     assert bottom != _render_pixels(tool), "UP must scroll the table away from the newest rows"
+
+
+# ---------------------------------------------------------------------------
+# Row selection and the tag detail view
+# ---------------------------------------------------------------------------
+
+def _idle_tool_with(tool, tags):
+    """A tool showing `tags` with no listener running (deterministic state)."""
+    tool.init(FlintContext(hal=_ScriptedHAL([[]])))
+    tool.deinit(tool._ctx)
+    tool._state = "scanning"
+    tool._tags = list(tags)
+    tool._seen = {t["uid"] for t in tags}
+    return tool
+
+
+def _ndef_tag(message, uid="04:81:B9:52:D6:2A:81", sak=0):
+    return {"uid": uid, "type": "NFC-A", "atqa": "00:44", "sak": sak,
+            "ndef": {"supported": True, "readable": True, "capacity": 144, "message": message}}
+
+
+_URI_MSG = b"\xd1\x01\x0cU\x02m5stack.com"
+
+
+def test_selection_follows_the_newest_tag_until_the_user_moves(tool):
+    _idle_tool_with(tool, [_tag("A"), _tag("B")])
+    assert tool._selected_index() == 1
+    tool._add_tag(_tag("C"))
+    assert tool._selected_index() == 2, "untouched selection follows the newest tag"
+
+
+def test_up_down_move_the_selection_and_it_sticks_when_tags_arrive(tool):
+    _idle_tool_with(tool, [_tag("A"), _tag("B"), _tag("C")])
+    tool.on_key(tool._ctx, "UP")
+    assert tool._selected_index() == 1
+    tool._add_tag(_tag("D"))
+    assert tool._selected_index() == 1, "a row the user selected must not jump away"
+    tool.on_key(tool._ctx, "UP")
+    tool.on_key(tool._ctx, "UP")
+    assert tool._selected_index() == 0, "selection is clamped at the first row"
+    for _ in range(10):
+        tool.on_key(tool._ctx, "DOWN")
+    assert tool._selected_index() == 3, "selection is clamped at the last row"
+    tool._add_tag(_tag("E"))
+    assert tool._selected_index() == 4, "reaching the last row resumes following the newest"
+
+
+def test_ok_opens_details_of_the_selected_tag(tool):
+    _idle_tool_with(tool, [_tag("04:AA"), _ndef_tag(_URI_MSG, uid="04:BB")])
+    tool.on_key(tool._ctx, "UP")
+    assert tool.on_key(tool._ctx, "OK") is None
+    assert tool._detail is not None
+    assert tool._detail_uid == "04:AA"
+
+
+def test_ok_with_no_tags_does_not_open_details(tool):
+    _idle_tool_with(tool, [])
+    tool.on_key(tool._ctx, "OK")
+    assert tool._detail is None
+
+
+def test_back_in_details_returns_to_the_list_instead_of_exiting(tool):
+    _idle_tool_with(tool, [_tag("04:AA")])
+    tool.on_key(tool._ctx, "OK")
+    assert tool.on_key(tool._ctx, "BACK") is None, "BACK in details must not exit the tool"
+    assert tool._detail is None
+    assert tool.on_key(tool._ctx, "BACK") == "BACK", "BACK on the list still exits"
+
+
+def test_details_screen_renders_differently_from_the_list(tool):
+    _idle_tool_with(tool, [_ndef_tag(_URI_MSG)])
+    listing = _render_pixels(tool)
+    tool.on_key(tool._ctx, "OK")
+    assert _render_pixels(tool) != listing
+
+
+def test_listening_continues_while_details_are_open(tool):
+    hal = _ScriptedHAL([[_tag("04:AA")], [_tag("04:AA")], [_tag("04:AA"), _tag("04:BB")]])
+    tool.init(FlintContext(hal=hal))
+    assert _wait_for(lambda: len(tool._tags) >= 1)
+    tool.on_key(tool._ctx, "OK")
+    assert tool._detail is not None
+    assert _wait_for(lambda: len(tool._tags) == 2), "new tags must keep arriving behind the detail view"
+    tool.on_key(tool._ctx, "BACK")
+    assert [t["uid"] for t in tool._tags] == ["04:AA", "04:BB"]
+    tool.deinit(tool._ctx)
+
+
+def test_tab_clears_the_selection_state_too(tool):
+    _idle_tool_with(tool, [_tag("A"), _tag("B")])
+    tool.on_key(tool._ctx, "UP")
+    tool.on_key(tool._ctx, "TAB")
+    tool._add_tag(_tag("C"))
+    assert tool._selected_index() == 0, "after Clear the single new row is selected and following"
+
+
+# --- detail content -------------------------------------------------------
+
+def _fields(tag):
+    from tools.nfc.nfc_scan import _detail_fields
+    return [(f.label, f.value) for f in _detail_fields(tag)]
+
+
+def test_detail_fields_show_identity_and_ndef_content():
+    fields = dict(_fields(_ndef_tag(_URI_MSG)))
+    assert fields["UID"] == "04:81:B9:52:D6:2A:81"
+    assert fields["TYPE"] == "NFC-A"
+    assert fields["ATQA"] == "00:44"
+    assert fields["SAK"] == "0x00"
+    assert fields["FAMILY"] == "Type 2 (Ultralight/NTAG)"
+    assert fields["CAPACITY"] == "144 B"
+    assert fields["URI"] == "https://www.m5stack.com"
+
+
+def test_detail_fields_include_raw_ndef_bytes_in_hex():
+    rows = _fields(_ndef_tag(_URI_MSG))
+    start = [label for label, _v in rows].index("RAW")
+    assert [v for _label, v in rows[start:]] == ["D1 01 0C 55 02 6D 35 73", "74 61 63 6B 2E 63 6F 6D"]
+
+
+def test_detail_fields_wrap_long_values_instead_of_overflowing():
+    long_uri = b"https://example.com/" + b"a" * 100
+    payload = bytes([0x00]) + long_uri
+    message = bytes([0xD1, 0x01, len(payload), ord("U")]) + payload
+    rows = _fields(_ndef_tag(message))
+    uri_rows = [v for label, v in rows if label in ("URI", "")]
+    assert len(uri_rows) > 1
+    assert all(len(v) <= 32 for v in uri_rows)
+
+
+def test_detail_fields_bound_raw_output_for_huge_messages():
+    message = bytes(range(256)) * 4
+    tag = {"uid": "04:AA", "type": "NFC-A", "atqa": "00:44", "sak": 0,
+           "ndef": {"supported": True, "readable": True, "capacity": 2040, "message": message}}
+    rows = _fields(tag)
+    assert len(rows) < 30, "a 1 KB message must not create hundreds of rows"
+    assert any("more" in v for _label, v in rows)
+
+
+def test_detail_fields_for_tags_without_ndef_or_sak():
+    rows = dict(_fields({"uid": "E0:04:01:23", "type": "NFC-V", "atqa": None, "sak": None}))
+    assert rows["SAK"] == "-" and rows["ATQA"] == "-"
+    assert "FAMILY" not in rows and "NDEF" in rows and rows["NDEF"] == "-"
+
+
+def test_detail_fields_report_locked_and_empty_ndef():
+    locked = dict(_fields({"uid": "04:AA", "type": "NFC-A", "atqa": "00:44", "sak": 0,
+                           "ndef": {"supported": True, "readable": False, "capacity": 48, "message": None}}))
+    assert locked["NDEF"] == "locked"
+    empty = dict(_fields({"uid": "04:AA", "type": "NFC-A", "atqa": "00:44", "sak": 0,
+                          "ndef": {"supported": True, "readable": True, "capacity": 48, "message": None}}))
+    assert empty["NDEF"] == "empty"
+
+
+def test_detail_fields_show_text_records_and_unknown_records_as_bytes():
+    payload = bytes([0x02]) + b"en" + b"Hello"
+    text_msg = bytes([0xD1, 0x01, len(payload), ord("T")]) + payload
+    assert dict(_fields(_ndef_tag(text_msg)))["TEXT"] == "Hello"
+    unknown = bytes([0xD1, 0x03, 3]) + b"abc" + b"\x01\x02\x03"
+    assert dict(_fields(_ndef_tag(unknown)))["NDEF"] == f"{len(unknown)} B"

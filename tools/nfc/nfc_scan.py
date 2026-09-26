@@ -14,6 +14,7 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
+from pixie.screens.detail_screen import DetailField, DetailScreen
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
@@ -31,6 +32,20 @@ _POLL_PAUSE_S   = 0.3    # after a hit, so a tag left on the reader is not re-re
 _JOIN_TIMEOUT_S = 1.0    # deinit waits this long for the RF field to be switched off
 _ROW_H          = 14     # ScrollableTable row height
 
+_DETAIL_VALUE_COLS  = 32   # DetailScreen right-aligns one line per row; longer values wrap
+_DETAIL_TEXT_ROWS   = 4    # decoded NDEF text rows before it is cut with an ellipsis
+_DETAIL_RAW_BYTES   = 64   # raw NDEF bytes shown; the rest is summarised
+_DETAIL_RAW_PER_ROW = 8
+
+# ISO 14443-3 SAK -> tag family. A hint only: clones and re-programmed cards
+# can report a SAK that does not match their real silicon.
+_SAK_FAMILY = {
+    0x00: "Type 2 (Ultralight/NTAG)",
+    0x08: "MIFARE Classic 1K",
+    0x18: "MIFARE Classic 4K",
+    0x20: "ISO-DEP (14443-4)",
+}
+
 _ERROR_MAX_LEN = 96
 _ERROR_WRAP_COLS = 34
 _ERROR_MAX_LINES = 4
@@ -42,10 +57,10 @@ _NDEF_URI_PREFIXES = {
 }
 
 
-def _decode_ndef_record(message: bytes) -> "str | None":
-    """Decodes the first short NDEF record's payload into a display string,
-    for the common well-known URI ('U') and Text ('T') record types.
-    Returns None for anything else (caller falls back to a byte count)."""
+def _decode_ndef_record_full(message: bytes) -> "tuple[str, str] | None":
+    """Decodes the first short NDEF record into (kind, text) for the common
+    well-known URI ('U') and Text ('T') types, untruncated. None for anything
+    else (callers fall back to a byte count)."""
     if len(message) < 3 or not (message[0] & 0x10):  # SR (short record) bit
         return None
     tnf = message[0] & 0x07
@@ -58,13 +73,17 @@ def _decode_ndef_record(message: bytes) -> "str | None":
     payload = message[header + type_len:header + type_len + payload_len]
 
     if tnf == 0x01 and record_type == b"U" and payload:
-        text = _NDEF_URI_PREFIXES.get(payload[0], "") + payload[1:].decode("ascii", errors="replace")
-        return text[:_NDEF_SUMMARY_MAX_LEN]
+        return "URI", _NDEF_URI_PREFIXES.get(payload[0], "") + payload[1:].decode("ascii", errors="replace")
     if tnf == 0x01 and record_type == b"T" and payload:
         lang_len = payload[0] & 0x3F
-        text = payload[1 + lang_len:].decode("utf-8", errors="replace")
-        return text[:_NDEF_SUMMARY_MAX_LEN]
+        return "TEXT", payload[1 + lang_len:].decode("utf-8", errors="replace")
     return None
+
+
+def _decode_ndef_record(message: bytes) -> "str | None":
+    """Table-cell form of _decode_ndef_record_full(): the text only, truncated."""
+    decoded = _decode_ndef_record_full(message)
+    return decoded[1][:_NDEF_SUMMARY_MAX_LEN] if decoded is not None else None
 
 
 def _ndef_summary(tag: dict) -> str:
@@ -79,6 +98,63 @@ def _ndef_summary(tag: dict) -> str:
     return decoded if decoded is not None else f"{len(message)}B"
 
 
+def _wrap_value(text: str, max_rows: int) -> list[str]:
+    """Splits `text` into rows of _DETAIL_VALUE_COLS; the last row ends in an
+    ellipsis when the text does not fit in `max_rows`."""
+    rows = [text[i:i + _DETAIL_VALUE_COLS] for i in range(0, len(text), _DETAIL_VALUE_COLS)] or [""]
+    if len(rows) > max_rows:
+        rows = rows[:max_rows]
+        rows[-1] = rows[-1][:_DETAIL_VALUE_COLS - 1] + "…"
+    return rows
+
+
+def _labelled_rows(label: str, values: list[str]) -> list[DetailField]:
+    """First row carries the label, continuation rows an empty one."""
+    return [DetailField(key=label.lower(), label=label if i == 0 else "", value=v) for i, v in enumerate(values)]
+
+
+def _detail_fields(tag: dict) -> list[DetailField]:
+    """Key/value rows for the tag detail screen (issue #65)."""
+    sak = tag.get("sak")
+    fields = [
+        DetailField(key="uid", label="UID", value=tag["uid"], accent=True),
+        DetailField(key="type", label="TYPE", value=tag["type"]),
+        DetailField(key="atqa", label="ATQA", value=tag.get("atqa") or "-"),
+        DetailField(key="sak", label="SAK", value=f"0x{sak:02X}" if sak is not None else "-"),
+    ]
+    family = _SAK_FAMILY.get(sak) if sak is not None else None
+    if family:
+        fields.append(DetailField(key="family", label="FAMILY", value=family))
+
+    ndef = tag.get("ndef")
+    if not ndef:
+        fields.append(DetailField(key="ndef", label="NDEF", value="-"))
+        return fields
+
+    fields.append(DetailField(key="capacity", label="CAPACITY", value=f"{ndef.get('capacity', 0)} B"))
+    message = ndef.get("message")
+    if not message:
+        fields.append(DetailField(key="ndef", label="NDEF", value="empty" if ndef.get("readable") else "locked"))
+        return fields
+
+    decoded = _decode_ndef_record_full(message)
+    if decoded is not None:
+        kind, text = decoded
+        fields.extend(_labelled_rows(kind, _wrap_value(text, _DETAIL_TEXT_ROWS)))
+    else:
+        fields.append(DetailField(key="ndef", label="NDEF", value=f"{len(message)} B"))
+
+    shown = message[:_DETAIL_RAW_BYTES]
+    raw_rows = [
+        " ".join(f"{b:02X}" for b in shown[i:i + _DETAIL_RAW_PER_ROW])
+        for i in range(0, len(shown), _DETAIL_RAW_PER_ROW)
+    ]
+    if len(message) > len(shown):
+        raw_rows.append(f"+{len(message) - len(shown)} more bytes")
+    fields.extend(_labelled_rows("RAW", raw_rows))
+    return fields
+
+
 @flint_tool
 class NfcScanTool:
     id       = "nfc_scan"
@@ -90,12 +166,14 @@ Reads NFC-A tags (ISO 14443-A): UID, SAK, and NDEF content for
 Type 2 / Ultralight / NTAG-compatible tags.
 
 Listens continuously: hold a tag to the reader and it is added to
-the table. A tag already listed is not added twice.
+the table. A tag already listed is not added twice. Reading goes on
+while a tag's details are open.
 
 # Controls
-OK         Clear the table
-UP / DOWN  Scroll the table
-BACK       Exit (switches the RF field off)
+OK         Open the details of the selected tag
+UP / DOWN  Select a row (the newest is selected until you move)
+TAB        Clear the table
+BACK       Exit; in the details, back to the table
 """
 
     cli_params: list[ParamDef] = []
@@ -109,10 +187,13 @@ BACK       Exit (switches the RF field off)
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._table = ScrollableTable(columns=["TYPE", "UID", "SAK", "NDEF"], col_widths=[40, 150, 30, 90])
-        self._follow = True   # keep the newest row visible until the user scrolls up
+        self._selected: int | None = None   # None = follow the newest row
+        self._detail: DetailScreen | None = None
+        self._detail_uid: str | None = None
 
     def init(self, ctx) -> None:
         self._ctx = ctx
+        self._close_detail()
         self._clear_tags()
         self._error = None
         self._start_listening()
@@ -126,6 +207,10 @@ BACK       Exit (switches the RF field off)
 
     def render(self, c, img, theme=None) -> None:
         _t = theme or Theme()
+        if self._detail is not None:
+            self._detail.render(c, img, _t)
+            return
+
         w, h = img.width, img.height
         font_base = _default_font(_t.font_size_md)
 
@@ -147,14 +232,19 @@ BACK       Exit (switches the RF field off)
                 for t in tags
             ]
             max_rows = max(1, (content_bottom - content_top - _ROW_H) // _ROW_H)
-            newest_first_visible = max(0, len(tags) - max_rows)
-            if self._follow:
-                table.scroll_offset = newest_first_visible
-            table.scroll_offset = min(table.scroll_offset, newest_first_visible)
-            table.highlight_last = True
+            selected = self._selected_index()
+            offset = table.scroll_offset
+            if selected < offset:
+                offset = selected
+            elif selected >= offset + max_rows:
+                offset = selected - max_rows + 1
+            table.scroll_offset = max(0, min(offset, max(0, len(tags) - max_rows)))
+            table.selected_index = selected
             table.render(c, img, (0, content_top, w, content_bottom - content_top))
-            hints = [("OK", "Clear"), ("BACK", "Exit")] if self._state == _SCANNING else [("OK", "Scan"), ("BACK", "Exit")]
-            render_key_hints(c, img, hints=hints, text_color=_t.muted)
+            clear_label = "Clear" if self._state == _SCANNING else "Rescan"
+            render_key_hints(
+                c, img, hints=[("OK", "Details"), ("TAB", clear_label), ("BACK", "Exit")], text_color=_t.muted,
+            )
             return
 
         if self._state == _SCANNING:
@@ -171,23 +261,24 @@ BACK       Exit (switches the RF field off)
         render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
+        if self._detail is not None:
+            if self._detail.on_key(key) == "BACK":
+                self._close_detail()   # back to the live table, not out of the tool
+            return None
+
         if key == "OK":
-            if self._state == _SCANNING:
-                self._clear_tags()
-            else:
+            if not self._open_detail() and self._state != _SCANNING:
+                self._start_listening()   # nothing to show and stopped: retry
+            return None
+
+        if key == "TAB":
+            self._clear_tags()
+            if self._state != _SCANNING:
                 self._start_listening()
             return None
 
-        if key == "UP":
-            self._follow = False
-            self._table.on_key("UP")
-            return None
-
-        if key == "DOWN":
-            self._table.on_key("DOWN")
-            with self._lock:
-                last = max(0, len(self._tags) - 1)
-            self._follow = self._table.scroll_offset >= last
+        if key in ("UP", "DOWN"):
+            self._move_selection(-1 if key == "UP" else 1)
             return None
 
         if key == "BACK":
@@ -195,6 +286,44 @@ BACK       Exit (switches the RF field off)
             self._state = _IDLE
             return "BACK"
         return None
+
+    # ------------------------------------------------------------------ #
+    # Selection and detail view                                           #
+    # ------------------------------------------------------------------ #
+
+    def _resolve_selection(self, count: int) -> int:
+        """The highlighted row for `count` tags: the user's choice, else the newest."""
+        if count == 0:
+            return 0
+        if self._selected is None:
+            return count - 1
+        return max(0, min(self._selected, count - 1))
+
+    def _selected_index(self) -> int:
+        with self._lock:
+            return self._resolve_selection(len(self._tags))
+
+    def _move_selection(self, step: int) -> None:
+        with self._lock:
+            count = len(self._tags)
+            if count == 0:
+                return
+            target = max(0, min(self._resolve_selection(count) + step, count - 1))
+            # Landing on the newest row resumes following it as new tags arrive.
+            self._selected = None if target == count - 1 else target
+
+    def _open_detail(self) -> bool:
+        with self._lock:
+            if not self._tags:
+                return False
+            tag = dict(self._tags[self._resolve_selection(len(self._tags))])
+        self._detail_uid = tag["uid"]
+        self._detail = DetailScreen("TAG DETAILS", _detail_fields(tag), module_name="nfc_scan")
+        return True
+
+    def _close_detail(self) -> None:
+        self._detail = None
+        self._detail_uid = None
 
     # ------------------------------------------------------------------ #
     # Continuous listening (on-device UI)                                 #
@@ -205,7 +334,7 @@ BACK       Exit (switches the RF field off)
             self._tags = []
             self._seen = set()
         self._table.scroll_offset = 0
-        self._follow = True
+        self._selected = None
 
     def _add_tag(self, tag: dict) -> None:
         with self._lock:
