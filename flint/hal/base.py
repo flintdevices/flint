@@ -395,7 +395,54 @@ class FlintHAL(ABC):
         uid is hex string (e.g. "04:AB:CD:EF")
         Type 2 tags may also carry "ndef" (dict) and "version" (bytes, the 8-byte
         GET_VERSION reply identifying the exact chip); both are omitted when the
-        tag does not provide them.
+        tag does not provide them. ISO-DEP tags (sak & 0x20) may carry "ats"
+        (bytes, the raw ATS reply including its TL byte) when RATS succeeded.
+        """
+        ...
+
+    @abstractmethod
+    def nfc_apdu_select(self, timeout_s: float = 5.0) -> "dict | None":
+        """Waits up to timeout_s for an ISO-DEP (14443-4A) tag, selects it and
+        performs RATS. Returns {"uid","atqa","sak","ats"} and leaves the tag
+        selected -- the RF field stays on and the tag stays active -- until
+        nfc_apdu_close() is called or another nfc_* method takes the field
+        back over. Returns None if no ISO-DEP tag answered in time.
+        """
+        ...
+
+    @abstractmethod
+    def nfc_apdu_transceive(self, apdu: bytes, timeout_s: float = 3.0) -> "bytes | None":
+        """Sends one C-APDU to the tag selected by nfc_apdu_select() and
+        returns the full R-APDU (data + SW1SW2), reassembling any ISO14443-4
+        chained response transparently. Returns None if the exchange failed
+        (timeout, error, or no tag currently selected).
+
+        Raises ValueError if apdu is too long to fit a single frame (C-APDU
+        chaining is not implemented -- short commands only).
+        """
+        ...
+
+    @abstractmethod
+    def nfc_apdu_close(self) -> None:
+        """Deselects the tag opened by nfc_apdu_select() and stops the RF
+        field. Safe to call when no session is open."""
+        ...
+
+    @abstractmethod
+    def nfc_write_ndef(self, message: bytes, timeout_s: float = 5.0) -> "dict | None":
+        """Waits up to timeout_s for a Type 2 (Ultralight/NTAG-compatible,
+        SAK 0x00) tag already formatted with an NDEF Capability Container,
+        and overwrites its NDEF TLV with `message`.
+
+        Returns {"uid": str, "written": bool, "reason": "str | None"} once a
+        tag is found: written=False with a human-readable "reason" covers
+        every expected failure (not Type 2, not NDEF-formatted, read-only,
+        or message too large for the tag's capacity) without raising.
+        Returns None only if no tag was presented within timeout_s.
+
+        Formatting a blank (non-NDEF) tag is out of scope: the tag's real
+        memory layout cannot be safely guessed from the wire, only read from
+        an existing Capability Container.
         """
         ...
 

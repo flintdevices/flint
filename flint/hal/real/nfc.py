@@ -14,6 +14,14 @@ Only NFC-A (ISO14443A) is implemented — the only protocol validated against
 a real tag. ISO14443B/ISO15693 support was removed (an unvalidated,
 never-working placeholder that predated this port) rather than kept as dead
 fallback code.
+
+The WUPA/anticollision/select/HALT sequence and the Type 2 READ/GET_VERSION
+path above are the parts proven end to end on device. The ISO14443-4 layer
+added on top of it (RATS, I/R/S-block framing, Type 2 WRITE) is logic-complete
+and unit-tested against a scripted fake chip, but has NOT been exercised
+against a physical ISO-DEP tag or a Type 2 WRITE exchange in this
+environment — no Cap CC1101+NFC + a real DESFire/EMV/writable NTAG tag was
+available. Treat it as unproven on real silicon until confirmed on device.
 """
 from __future__ import annotations
 
@@ -126,14 +134,28 @@ _IRQ_RX_ERRORS       = _IRQ_CRC_ERROR | _IRQ_PARITY_ERROR | _IRQ_HARD_ERROR
 _IDENTITY_TYPE_MASK = 0xF8
 _ST25R3916_IDENTITY_TYPE = 0x28
 
-# NFC Forum Type 2 Tag (Ultralight/NTAG-compatible) READ + NDEF TLV parsing
+# NFC Forum Type 2 Tag (Ultralight/NTAG-compatible) READ/WRITE + NDEF TLV parsing
 _CMD_TYPE2_READ = 0x30
+_CMD_TYPE2_WRITE = 0xA2
 _CMD_TYPE2_GET_VERSION = 0x60   # NTAG21x / Ultralight EV1; older tags NAK it
 _NDEF_CC_MAGIC = 0xE1
 _NDEF_TLV_NULL = 0x00
 _NDEF_TLV_TERMINATOR = 0xFE
 _NDEF_TLV_MESSAGE = 0x03
 _MAX_NDEF_SIZE = 2040
+
+# ISO14443-4 (ISO-DEP): RATS + I/R/S-block framing for APDU exchange with a
+# selected ISO-DEP tag (DESFire, EMV, MIFARE Plus SL3, NTAG 4xx, ...).
+_CMD_RATS = 0xE0
+_RATS_FSDI = 5                    # our declared max RX frame size (FSDI=5 -> FSC=64 B)
+_RATS_FSDI_CID = _RATS_FSDI << 4  # CID=0 (no logical channel)
+_ATS_FSCI_TABLE = {0: 16, 1: 24, 2: 32, 3: 40, 4: 48, 5: 64, 6: 96, 7: 128, 8: 256}
+_PCB_TYPE_MASK  = 0xC0
+_PCB_I_BLOCK    = 0x00
+_PCB_R_BLOCK    = 0x80
+_PCB_S_BLOCK    = 0xC0
+_PCB_CHAINING   = 0x10
+_MAX_APDU_LEN   = 254   # single-frame C-APDU limit; chaining a C-APDU is not implemented
 
 _POWER_SETTLE_S = 0.1   # confirmed on device: ~100ms between power-configured and SPI-open log lines
 _SPI_SETTLE_S   = 0.05  # vendor St25r3916Driver::initialize() sleeps 50ms before probing identity
@@ -179,6 +201,10 @@ class RealNfcHAL(NfcPort):
         # Mirrors vendor _discovery_enabled: True while the NFC-A field is
         # configured and radiating, False after _stop_nfc_a().
         self._discovery_enabled: bool = False
+        # ISO-DEP session opened by apdu_select(), consumed by
+        # apdu_transceive() and released by apdu_close().
+        self._apdu_active: bool = False
+        self._apdu_block_num: int = 0
 
     def _default_spi(self) -> Any:
         import spidev
@@ -525,9 +551,12 @@ class RealNfcHAL(NfcPort):
 
         return None
 
-    def _transceive_with_crc(self, frame: list[int], expected_len: int, timeout_s: float = 0.008) -> "list[int] | None":
-        """Sends `frame` (CRC appended by the chip) and reads back exactly
-        `expected_len` bytes, or None on timeout/error/short response."""
+    def _transceive_with_crc_upto(self, frame: list[int], max_len: int, timeout_s: float = 0.008) -> "list[int] | None":
+        """Sends `frame` (CRC appended by the chip) and reads back whatever
+        the tag answered, up to `max_len` bytes. Use this over
+        _transceive_with_crc() when the reply length is not fixed in advance
+        (RATS, ISO-DEP I/R/S-blocks); returns None on timeout/error/empty
+        response."""
         self._prepare_transceive()
         self._set_no_response_timeout(timeout_s)
         self._write_reg(_REG_ISO14443A_SETTINGS, 0x00)
@@ -543,11 +572,17 @@ class RealNfcHAL(NfcPort):
             return None
 
         for _ in range(3):
-            if self._fifo_size() >= expected_len:
+            if self._fifo_size() > 0:
                 break
             time.sleep(0.001)
-        response = self._read_fifo_bytes(expected_len)
-        return response if len(response) == expected_len else None
+        response = self._read_fifo_bytes(max_len)
+        return response if response else None
+
+    def _transceive_with_crc(self, frame: list[int], expected_len: int, timeout_s: float = 0.008) -> "list[int] | None":
+        """Sends `frame` (CRC appended by the chip) and reads back exactly
+        `expected_len` bytes, or None on timeout/error/short response."""
+        response = self._transceive_with_crc_upto(frame, expected_len, timeout_s)
+        return response if response is not None and len(response) == expected_len else None
 
     def _select_level(self, level: int, anticollision: list[int]) -> "int | None":
         """Sends SELECT for the given cascade level. Returns SAK, or None on failure."""
@@ -640,6 +675,62 @@ class RealNfcHAL(NfcPort):
             offset += length
         return result
 
+    def _write_type2_block(self, page: int, data: "list[int]") -> bool:
+        """Type 2 WRITE command: writes one 4-byte page. Returns True on ACK.
+
+        The tag's ACK is a 4-bit 0xA frame, not a full byte, per the NFC
+        Forum Type 2 Tag spec; this driver has never exercised a real WRITE
+        exchange (only READ was validated on device, see the module
+        docstring), so treating a 1-byte reply whose low nibble is 0xA as
+        the ACK is a best-effort interpretation of the spec, not one
+        confirmed against real silicon.
+        """
+        response = self._transceive_with_crc_upto([_CMD_TYPE2_WRITE, page] + list(data), 3, timeout_s=0.02)
+        return response is not None and len(response) > 0 and (response[0] & 0x0F) == 0x0A
+
+    def _write_type2_ndef(self, message: bytes, capacity: int) -> bool:
+        """Builds the NDEF TLV for `message` and writes it page by page
+        starting at page 4 (the first data page on every Type 2 tag).
+        Returns False if it does not fit `capacity` or a page WRITE fails."""
+        if len(message) < 0xFF:
+            header = bytes([_NDEF_TLV_MESSAGE, len(message)])
+        else:
+            header = bytes([_NDEF_TLV_MESSAGE, 0xFF]) + len(message).to_bytes(2, "big")
+        tlv = header + message + bytes([_NDEF_TLV_TERMINATOR])
+        if len(tlv) > capacity:
+            return False
+        padded = tlv + bytes(-len(tlv) % 4)  # pad to a whole number of 4-byte pages
+        for offset in range(0, len(padded), 4):
+            page = 4 + offset // 4
+            if page > 0xFF or not self._write_type2_block(page, list(padded[offset:offset + 4])):
+                return False
+        return True
+
+    def _send_rats(self) -> "dict | None":
+        """ISO14443-4 RATS (Request for Answer To Select), CID=0, our
+        FSDI=5 (we can receive up to 64 B per frame). Returns
+        {"ats": bytes, "fsc": int} (ats includes its own TL byte; fsc is the
+        tag's declared max frame size, used to size chained reads) or None
+        if the tag does not answer -- some SAK 0x20-ish tags don't actually
+        implement ISO-DEP.
+
+        Not ported from the vendor driver (it never implements ISO-DEP).
+        Not validated against a physical ISO-DEP tag in this environment --
+        logic follows ISO14443-4 Section 5.6 but, unlike the WUPA/
+        anticollision path above, should be treated as unproven on real
+        silicon until confirmed on device.
+        """
+        response = self._transceive_with_crc_upto([_CMD_RATS, _RATS_FSDI_CID], 66, timeout_s=0.03)
+        if not response or len(response) < 3:  # TL + >=0 ATS payload + 2 CRC bytes
+            return None
+        tl = response[0]
+        if tl < 1 or tl + 2 > len(response):
+            return None
+        ats = bytes(response[:tl])
+        t0 = ats[1] if tl >= 2 else 0x02
+        fsc = _ATS_FSCI_TABLE.get(t0 & 0x0F, 32)
+        return {"ats": ats, "fsc": fsc}
+
     def _halt_selected_tag(self) -> bool:
         halt = [0x50, 0x00]
         self._prepare_transceive()
@@ -654,11 +745,12 @@ class RealNfcHAL(NfcPort):
         time.sleep(0.001)
         return bool(flags & _IRQ_TX_END)
 
-    def _poll_nfc_a(self) -> "dict | None":
-        """One full WUPA + cascade-level anticollision/select pass.
+    def _select_any_tag(self) -> "dict | None":
+        """One full WUPA + cascade-level anticollision/select pass, leaving
+        the tag selected (not halted).
 
-        Returns a tag dict ({"uid","type","atqa","sak"}) or None if no tag
-        answered / the exchange failed at any step.
+        Returns {"uid","atqa","sak"} or None if no tag answered / the
+        exchange failed at any step.
         """
         atqa = self._request_wakeup()
         if atqa is None:
@@ -692,6 +784,23 @@ class RealNfcHAL(NfcPort):
             if not more_levels:
                 break
 
+        uid = ":".join(f"{b:02X}" for b in uid_bytes)
+        atqa_str = ":".join(f"{b:02X}" for b in atqa)
+        return {"uid": uid, "atqa": atqa_str, "sak": sak}
+
+    def _poll_nfc_a(self) -> "dict | None":
+        """_select_any_tag() plus the passive, read-only follow-ups a plain
+        scan offers for the tag family found (Type 2 NDEF/GET_VERSION, or an
+        opportunistic RATS for an ISO-DEP tag) before halting it.
+
+        Returns a tag dict ({"uid","type","atqa","sak"}, plus whichever of
+        "ndef"/"version"/"ats" applied) or None if no tag answered.
+        """
+        found = self._select_any_tag()
+        if found is None:
+            return None
+        sak = found["sak"]
+
         # SAK bit 0x00 (exactly) = Type 2 / Ultralight-compatible; NDEF read
         # is only meaningful for that family. Done while still selected,
         # before HALT, matching vendor pollNfcA()'s ordering.
@@ -699,16 +808,20 @@ class RealNfcHAL(NfcPort):
         # GET_VERSION goes after the NDEF read: a tag that does not support it
         # NAKs and may leave the active state, which would lose a later READ.
         version = self._read_type2_version() if sak == 0x00 else None
+        # ISO-DEP tags (DESFire, EMV, MIFARE Plus SL3, NTAG 4xx, ...) answer
+        # RATS instead; opportunistic here so a plain scan already surfaces
+        # the ATS, same read-only spirit as the Type 2 branch above.
+        ats_info = self._send_rats() if (sak & 0x20) else None
 
         self._halt_selected_tag()
 
-        uid = ":".join(f"{b:02X}" for b in uid_bytes)
-        atqa_str = ":".join(f"{b:02X}" for b in atqa)
-        tag = {"uid": uid, "type": "NFC-A", "atqa": atqa_str, "sak": sak}
+        tag = {"uid": found["uid"], "type": "NFC-A", "atqa": found["atqa"], "sak": sak}
         if ndef is not None:
             tag["ndef"] = ndef
         if version is not None:
             tag["version"] = version
+        if ats_info is not None:
+            tag["ats"] = ats_info["ats"]
         return tag
 
     # -- NfcPort ---------------------------------------------------------- #
@@ -744,6 +857,10 @@ class RealNfcHAL(NfcPort):
         self._discovery_enabled = True
 
     def scan(self, timeout_s: float = 3.0) -> list[dict]:
+        # A stale ISO-DEP session (a caller that skipped apdu_close()) must
+        # not leak into a plain scan; the fresh WUPA below re-arbitrates the
+        # field regardless, so dropping the flag is enough.
+        self._apdu_active = False
         self._ensure_hw()
 
         try:
@@ -757,3 +874,129 @@ class RealNfcHAL(NfcPort):
             return []
         finally:
             self._stop_nfc_a()
+
+    # -- ISO-DEP / APDU session -------------------------------------------- #
+
+    def apdu_select(self, timeout_s: float = 5.0) -> "dict | None":
+        self._apdu_active = False
+        self._ensure_hw()
+        try:
+            self._start_nfc_a()
+            deadline = time.monotonic() + timeout_s
+            while time.monotonic() < deadline:
+                found = self._select_any_tag()
+                if found is None:
+                    time.sleep(0.05)
+                    continue
+                if not (found["sak"] & 0x20):
+                    self._halt_selected_tag()   # not ISO-DEP: release it, keep looking
+                    time.sleep(0.05)
+                    continue
+                ats_info = self._send_rats()
+                if ats_info is None:
+                    self._halt_selected_tag()
+                    time.sleep(0.05)
+                    continue
+                self._apdu_block_num = 0
+                self._apdu_active = True
+                return {"uid": found["uid"], "type": "NFC-A", "atqa": found["atqa"],
+                        "sak": found["sak"], "ats": ats_info["ats"]}
+            return None
+        finally:
+            if not self._apdu_active:
+                self._stop_nfc_a()
+
+    def apdu_transceive(self, apdu: bytes, timeout_s: float = 3.0) -> "bytes | None":
+        if not self._apdu_active:
+            raise RuntimeError("no ISO-DEP tag selected -- call apdu_select() first")
+        if len(apdu) > _MAX_APDU_LEN:
+            raise ValueError(f"command exceeds the single-frame limit ({_MAX_APDU_LEN} bytes); "
+                              "C-APDU chaining is not implemented")
+
+        pcb = 0x02 | (self._apdu_block_num & 1)
+        response = self._transceive_with_crc_upto([pcb] + list(apdu), 256, timeout_s)
+        if response is None or len(response) < 3:
+            self._apdu_active = False
+            return None
+        self._apdu_block_num ^= 1
+        resp_pcb, body = response[0], response[1:-2]
+
+        payload = bytearray()
+        for _ in range(8):  # bounded: a misbehaving tag must not hang the caller forever
+            block_type = resp_pcb & _PCB_TYPE_MASK
+            if block_type == _PCB_S_BLOCK:
+                # S(WTX) request: ack it with the same INF (power) byte and retry.
+                response = self._transceive_with_crc_upto([0xF2] + list(body), 256, timeout_s)
+            elif block_type == _PCB_R_BLOCK:
+                # We never NAK, so an R-block here means the tag desynced.
+                self._apdu_active = False
+                return None
+            else:
+                payload.extend(body)
+                if not (resp_pcb & _PCB_CHAINING):
+                    return bytes(payload)
+                # Ack the block number this I-block fragment just arrived with,
+                # to request the next chained fragment.
+                response = self._transceive_with_crc_upto([0xA2 | (resp_pcb & 1)], 256, timeout_s)
+
+            if response is None or len(response) < 3:
+                self._apdu_active = False
+                return None
+            resp_pcb, body = response[0], response[1:-2]
+
+        self._apdu_active = False
+        raise RuntimeError("ISO-DEP exchange did not terminate after 8 chained/WTX frames")
+
+    def apdu_close(self) -> None:
+        if not self._apdu_active:
+            return
+        try:
+            self._halt_selected_tag()
+        finally:
+            self._apdu_active = False
+            self._stop_nfc_a()
+
+    # -- NDEF write --------------------------------------------------------- #
+
+    def write_ndef(self, message: bytes, timeout_s: float = 5.0) -> "dict | None":
+        self._apdu_active = False
+        self._ensure_hw()
+        try:
+            self._start_nfc_a()
+            deadline = time.monotonic() + timeout_s
+            while time.monotonic() < deadline:
+                found = self._select_any_tag()
+                if found is None:
+                    time.sleep(0.05)
+                    continue
+                return self._write_ndef_to_selected(found, bytes(message))
+            return None
+        finally:
+            self._stop_nfc_a()
+
+    def _write_ndef_to_selected(self, found: dict, message: bytes) -> dict:
+        """Runs the write flow against an already-selected tag and always
+        halts it before returning."""
+        try:
+            sak = found["sak"]
+            if sak != 0x00:
+                return {"uid": found["uid"], "written": False,
+                        "reason": f"not a Type 2/Ultralight-compatible tag (SAK 0x{sak:02X})"}
+            block0 = self._read_type2_block(0)
+            if block0 is None:
+                return {"uid": found["uid"], "written": False, "reason": "could not read the Capability Container"}
+            cc = block0[12:16]
+            if cc[0] != _NDEF_CC_MAGIC or (cc[1] >> 4) < 1:
+                return {"uid": found["uid"], "written": False, "reason": "tag is not NDEF-formatted"}
+            capacity = cc[2] * 8
+            if capacity == 0 or capacity > _MAX_NDEF_SIZE:
+                return {"uid": found["uid"], "written": False, "reason": "unsupported capacity"}
+            if (cc[3] >> 4) != 0:
+                return {"uid": found["uid"], "written": False, "reason": "tag is read-only"}
+            if not self._write_type2_ndef(message, capacity):
+                return {"uid": found["uid"], "written": False,
+                        "reason": f"message ({len(message)} B) exceeds tag capacity ({capacity} B), "
+                                  "or a WRITE was not acknowledged"}
+            return {"uid": found["uid"], "written": True, "reason": None}
+        finally:
+            self._halt_selected_tag()

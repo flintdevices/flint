@@ -185,6 +185,11 @@ def _detail_fields(tag: dict) -> list[DetailField]:
     chip = _chip_name(version) if version else None
     if chip:
         identity.append(DetailField(key="chip", label="CHIP", value=chip))
+    ats = tag.get("ats")
+    if ats:
+        ats_rows = [" ".join(f"{b:02X}" for b in ats[i:i + _DETAIL_RAW_PER_ROW])
+                    for i in range(0, len(ats), _DETAIL_RAW_PER_ROW)]
+        identity.extend(_labelled_rows("ATS", ats_rows))
 
     ndef = tag.get("ndef")
     if not ndef:
@@ -249,6 +254,7 @@ def _tag_export(tag: dict, saved_at: "str | None" = None) -> dict:
         "family": _family_for_sak(sak),
         "chip": _chip_name(version) if version else None,
         "version_hex": version.hex() if version else None,
+        "ats_hex": tag["ats"].hex() if tag.get("ats") else None,
         "ndef": exported_ndef,
     }
     return {"saved_at": saved_at, **export} if saved_at is not None else export

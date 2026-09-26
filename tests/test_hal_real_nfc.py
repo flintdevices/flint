@@ -56,6 +56,13 @@ class FakeSt25r3916:
         self._irq_passive8 = 0
         self._fifo_read: list[int] = []
         self._last_tx: list[int] = []
+        self._iso_dep_last_key: "str | None" = None
+        # ISO-DEP I/R/S-block byte patterns overlap plain ISO14443-3 command
+        # bytes (e.g. SELECT's 0x93 has the same top 2 bits as an R-block);
+        # only route to the ISO-DEP simulation once RATS has actually
+        # succeeded for this session, same as a real tag would only accept
+        # blocks after RATS.
+        self._iso_dep_active = False
         self.opened_with: "tuple[int, int] | None" = None
         self.mode = -1
         self.max_speed_hz = -1
@@ -174,8 +181,9 @@ class FakeSt25r3916:
             self._fifo_read = list(uid) + [bcc]
             self._set_irq(_IRQ_RX_END)
             return
-        if op == 0xC4:  # TRANSMIT_WITH_CRC (select, halt, or Type2 READ)
+        if op == 0xC4:  # TRANSMIT_WITH_CRC (select, halt, Type2 READ/WRITE, ISO-DEP)
             if self._last_tx[:2] == [0x50, 0x00]:
+                self._iso_dep_active = False
                 self._set_irq(_IRQ_TX_END)
                 return
             if self._last_tx[:1] == [0x60]:  # Type2 GET_VERSION (NTAG21x / Ultralight EV1 only)
@@ -198,12 +206,54 @@ class FakeSt25r3916:
                 self._fifo_read = data
                 self._set_irq(_IRQ_RX_END)
                 return
+            if self._last_tx[:1] == [0xA2] and len(self._last_tx) >= 6:  # Type2 WRITE(page, 4 bytes)
+                pages = (self.tag or {}).get("pages")
+                if pages is None:
+                    self._set_irq(_IRQ_NO_RESPONSE)
+                    return
+                pages[self._last_tx[1]] = self._last_tx[2:6]
+                self._fifo_read = [0x0A]  # 4-bit ACK, modelled here as a single byte
+                self._set_irq(_IRQ_RX_END)
+                return
+            if self._last_tx[:1] == [0xE0]:  # RATS
+                ats = (self.tag or {}).get("ats")
+                if not ats:
+                    self._set_irq(_IRQ_NO_RESPONSE)
+                    return
+                self._iso_dep_active = True
+                self._fifo_read = list(ats) + [0, 0]
+                self._set_irq(_IRQ_RX_END)
+                return
+            if self._iso_dep_active and (self.tag or {}).get("iso_dep"):
+                self._handle_iso_dep_block()
+                return
             if self.tag is None:
                 self._set_irq(_IRQ_NO_RESPONSE)
                 return
             self._fifo_read = [self.tag["sak"], 0x00, 0x00]
             self._set_irq(_IRQ_RX_END)
             return
+
+    def _handle_iso_dep_block(self) -> None:
+        """Simulates an ISO-DEP tag's side of an I/R/S-block exchange: for a
+        fresh I-block (a C-APDU), looks up the scripted reply queue for that
+        exact command; for an R/S-block (our ACK of a chained/WTX reply),
+        continues popping the same queue. `iso_dep["script"]` maps a hex
+        C-APDU to a list of raw block byte-lists (PCB + body, no CRC) to
+        emit in order across repeated calls."""
+        script = self.tag["iso_dep"]["script"]
+        block_type = self._last_tx[0] & 0xC0
+        if block_type == 0x00:  # I-block: a fresh C-APDU
+            key = bytes(self._last_tx[1:]).hex()
+            self._iso_dep_last_key = key
+        else:
+            key = self._iso_dep_last_key
+        queue = script.get(key) if key else None
+        if not queue:
+            self._set_irq(_IRQ_NO_RESPONSE)
+            return
+        self._fifo_read = list(queue.pop(0)) + [0, 0]
+        self._set_irq(_IRQ_RX_END)
         # STOP_ALL / SET_DEFAULT / TEST_ACCESS / RESET_RX_GAIN /
         # MEASURE_POWER_SUPPLY / ADJUST_REGULATORS: no reaction needed.
 
@@ -462,3 +512,152 @@ def test_scan_halts_tag_after_select():
     # Last transmit-with-CRC command's payload should be the HLTA frame.
     halt_calls = [c for c in fake_spi.calls if c and c[0] == 0x80 and c[1:3] == [0x50, 0x00]]
     assert halt_calls, "expected a LOAD_FIFO call carrying the [0x50, 0x00] HLTA frame"
+
+
+# ---------------------------------------------------------------------------
+# ISO-DEP: opportunistic RATS during a plain scan (Level 2)
+# ---------------------------------------------------------------------------
+
+_ISO_DEP_TAG = {"uid": [0x04, 0x11, 0x22, 0x33], "atqa": [0x03, 0x44], "sak": 0x20,
+                "ats": [0x06, 0x75, 0x77, 0x81, 0x02, 0x80]}
+
+
+def test_scan_captures_ats_for_an_iso_dep_tag():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_ISO_DEP_TAG)
+    (found,) = hal.scan(timeout_s=0.5)
+    assert found["sak"] == 0x20
+    assert found["ats"] == bytes([0x06, 0x75, 0x77, 0x81, 0x02, 0x80])
+
+
+def test_scan_omits_ats_when_rats_is_not_answered():
+    tag = dict(_ISO_DEP_TAG)
+    del tag["ats"]
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
+    (found,) = hal.scan(timeout_s=0.5)
+    assert "ats" not in found
+
+
+def test_scan_does_not_attempt_rats_for_a_non_iso_dep_sak():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_TEST_TAG)  # sak=0x00
+    hal.scan(timeout_s=0.5)
+    rats_calls = [c for c in fake_spi.calls if c and c[0] == 0x80 and c[1:2] == [0xE0]]
+    assert not rats_calls
+
+
+# ---------------------------------------------------------------------------
+# ISO-DEP APDU session (Level 2: apdu_select / apdu_transceive / apdu_close)
+# ---------------------------------------------------------------------------
+
+def _iso_dep_tag(script):
+    return dict(_ISO_DEP_TAG, iso_dep={"script": script})
+
+
+def test_apdu_select_returns_none_when_no_iso_dep_tag_is_present():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_TEST_TAG)  # sak=0x00, not ISO-DEP
+    assert hal.apdu_select(timeout_s=0.1) is None
+
+
+def test_apdu_select_finds_and_selects_an_iso_dep_tag():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag({}))
+    found = hal.apdu_select(timeout_s=0.5)
+    assert found["uid"] == "04:11:22:33"
+    assert found["sak"] == 0x20
+    assert found["ats"] == bytes([0x06, 0x75, 0x77, 0x81, 0x02, 0x80])
+
+
+def test_apdu_transceive_single_frame_round_trip():
+    capdu = bytes([0x00, 0xA4, 0x04, 0x00])
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag({capdu.hex(): [[0x02, 0x90, 0x00]]}))
+    hal.apdu_select(timeout_s=0.5)
+    assert hal.apdu_transceive(capdu) == bytes([0x90, 0x00])
+
+
+def test_apdu_transceive_reassembles_a_chained_response():
+    capdu = bytes([0x00, 0xB2, 0x01, 0x0C])
+    # First fragment: I-block, chaining bit set (0x12); second: final I-block (0x02).
+    script = {capdu.hex(): [[0x12, 0xAA, 0xBB], [0x02, 0xCC, 0xDD, 0x90, 0x00]]}
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag(script))
+    hal.apdu_select(timeout_s=0.5)
+    assert hal.apdu_transceive(capdu) == bytes([0xAA, 0xBB, 0xCC, 0xDD, 0x90, 0x00])
+
+
+def test_apdu_transceive_acks_a_wait_time_extension():
+    capdu = bytes([0x80, 0xA8, 0x00, 0x00])
+    # S(WTX) request (0xF2, power byte), then the real answer.
+    script = {capdu.hex(): [[0xF2, 0x01], [0x02, 0x80, 0x06, 0x19, 0x80, 0x08, 0x01, 0x01, 0x00, 0x90, 0x00]]}
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag(script))
+    hal.apdu_select(timeout_s=0.5)
+    result = hal.apdu_transceive(capdu)
+    assert result is not None and result[-2:] == bytes([0x90, 0x00])
+
+
+def test_apdu_transceive_without_a_selected_tag_raises():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag({}))
+    with pytest.raises(RuntimeError):
+        hal.apdu_transceive(bytes([0x00, 0xA4, 0x04, 0x00]))
+
+
+def test_apdu_transceive_rejects_a_too_long_command():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag({}))
+    hal.apdu_select(timeout_s=0.5)
+    with pytest.raises(ValueError):
+        hal.apdu_transceive(bytes(255))
+
+
+def test_apdu_close_stops_the_field_and_ends_the_session():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag({}))
+    hal.apdu_select(timeout_s=0.5)
+    hal.apdu_close()
+    assert (fake_spi.regs.get(0x02, 0) & 0x08) == 0, "field must be off after apdu_close()"
+    with pytest.raises(RuntimeError):
+        hal.apdu_transceive(bytes([0x00]))
+
+
+def test_apdu_close_is_a_no_op_without_a_session():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag({}))
+    hal.apdu_close()  # must not raise
+
+
+def test_scan_after_an_abandoned_apdu_session_still_works():
+    """A caller that forgets apdu_close() must not permanently wedge scan()."""
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_TEST_TAG)
+    hal.apdu_select(timeout_s=0.05)  # no ISO-DEP tag present -> times out, session never opens
+    result = hal.scan(timeout_s=0.5)
+    assert len(result) == 1
+
+
+# ---------------------------------------------------------------------------
+# Type 2 NDEF write (issue #73)
+# ---------------------------------------------------------------------------
+
+def test_write_ndef_returns_none_when_no_tag_is_presented():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=None)
+    assert hal.write_ndef(b"hello", timeout_s=0.05) is None
+
+
+def test_write_ndef_refuses_a_non_type2_tag():
+    tag = dict(_NDEF_TAG, sak=0x08)
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
+    result = hal.write_ndef(b"\xd1\x01\x02Thi", timeout_s=0.5)
+    assert result["written"] is False and "Type 2" in result["reason"]
+
+
+def test_write_ndef_refuses_an_unformatted_tag():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_BLANK_TAG)
+    result = hal.write_ndef(b"\xd1\x01\x02Thi", timeout_s=0.5)
+    assert result["written"] is False and "not NDEF-formatted" in result["reason"]
+
+
+def test_write_ndef_refuses_a_message_too_big_for_capacity():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_NDEF_TAG)  # capacity=48
+    result = hal.write_ndef(b"x" * 100, timeout_s=0.5)
+    assert result["written"] is False and "capacity" in result["reason"]
+
+
+def test_write_ndef_succeeds_and_is_visible_on_the_next_scan():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_NDEF_TAG)
+    new_message = bytes([0xD1, 0x01, 0x02, ord("T"), 0x02, ord("H"), ord("i")])
+    result = hal.write_ndef(new_message, timeout_s=0.5)
+    assert result["written"] is True and result["reason"] is None
+    (found,) = hal.scan(timeout_s=0.5)
+    assert found["ndef"]["message"] == new_message

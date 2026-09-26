@@ -895,3 +895,48 @@ def test_detail_and_export_agree_on_an_iso_dep_family():
     tag = {"uid": "04:AA", "type": "NFC-A", "atqa": "03:44", "sak": 0x60}
     assert dict(_fields(tag))["FAMILY"] == "ISO-DEP (14443-4)"
     assert _tag_export(tag)["family"] == "ISO-DEP (14443-4)"
+
+
+# ---------------------------------------------------------------------------
+# ATS display for ISO-DEP tags (Level 2: opportunistic RATS in a plain scan)
+# ---------------------------------------------------------------------------
+
+def _iso_dep_tag(ats, uid="04:11:22:33"):
+    return {"uid": uid, "type": "NFC-A", "atqa": "03:44", "sak": 0x20, "ats": ats}
+
+
+def test_detail_fields_show_ats_for_an_iso_dep_tag():
+    rows = _fields(_iso_dep_tag(bytes([0x06, 0x75, 0x77, 0x81, 0x02, 0x80])))
+    d = dict(rows)
+    assert d["FAMILY"] == "ISO-DEP (14443-4)"
+    assert d["ATS"] == "06 75 77 81 02 80"
+
+
+def test_detail_fields_have_no_ats_row_without_one():
+    assert "ATS" not in dict(_fields(_tag("04:AA")))
+
+
+def test_saved_json_carries_the_ats_hex(tool, loot):
+    import json
+    _idle_tool_with(tool, [_iso_dep_tag(bytes([0x06, 0x75, 0x77, 0x81, 0x02, 0x80]))])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    data = json.loads(_saved_files(loot)[0].read_text())
+    assert data["ats_hex"] == "067577810280"
+
+
+def test_saved_json_without_ats_has_null_ats_hex(tool, loot):
+    import json
+    _idle_tool_with(tool, [_tag("04:AA")])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    data = json.loads(_saved_files(loot)[0].read_text())
+    assert data["ats_hex"] is None
+
+
+def test_mock_hal_includes_an_iso_dep_tag_with_ats():
+    from flint.hal.mock.nfc import MockNfcHAL
+    tags = MockNfcHAL().scan()
+    iso_dep = next(t for t in tags if t["sak"] == 0x20)
+    assert iso_dep.get("ats")
+    assert dict(_fields(iso_dep))["FAMILY"] == "ISO-DEP (14443-4)"
