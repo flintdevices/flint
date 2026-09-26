@@ -17,6 +17,7 @@ fallback code.
 """
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any, Callable
 
@@ -26,6 +27,8 @@ from flint.hal.real.cap_power import make_power_strategy
 from flint.hal.real.cap_spi import CapSpiResolver
 from flint.hal.real.ext5v import Ext5vPower
 from flint.hal.real.linux_gpio import LinuxGpio
+
+_log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # ST25R3916 SPI header bits / register addressing
@@ -702,8 +705,9 @@ class RealNfcHAL(NfcPort):
         try:
             self._ensure_hw()
             return {"has_nfc": True, "protocols": ["NFC-A"]}
-        except Exception:
-            return {"has_nfc": False, "protocols": []}
+        except Exception as exc:
+            _log.warning("NFC hardware unavailable: %s", exc)
+            return {"has_nfc": False, "protocols": [], "error": str(exc) or type(exc).__name__}
 
     def _stop_nfc_a(self) -> None:
         """Vendor stopNfcA(): STOP_ALL + clear TX/RX in OP_CONTROL.

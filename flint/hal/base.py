@@ -379,7 +379,11 @@ class FlintHAL(ABC):
     # NFC
     @abstractmethod
     def nfc_capabilities(self) -> dict:
-        """Returns {"has_nfc": bool, "protocols": list[str]}."""
+        """Returns {"has_nfc": bool, "protocols": list[str]}.
+
+        When has_nfc is False the dict may also carry "error": str, the reason
+        the hardware is unavailable (e.g. a missing SPI node).
+        """
         ...
 
     @abstractmethod

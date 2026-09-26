@@ -226,3 +226,29 @@ def test_nfc_scan_failure_is_rendered(tool):
     tool._error = None
     assert with_error != _render_pixels(tool), "error must change what is drawn"
     tool.deinit(tool._ctx)
+
+
+class _NoHardwareHAL:
+    def __init__(self, caps):
+        self._caps = caps
+
+    def nfc_capabilities(self):
+        return self._caps
+
+    def nfc_scan(self, timeout_s=3.0):
+        raise AssertionError("scan must not run without hardware")
+
+
+def test_nfc_scan_reports_capability_error_reason(tool):
+    reason = "/dev/spidev0.2 needs the 'spi0-spidev2-gpio22-overlay' overlay"
+    tool.init(FlintContext(hal=_NoHardwareHAL({"has_nfc": False, "protocols": [], "error": reason})))
+    _run_scan_and_wait(tool)
+    assert tool._error == reason
+    tool.deinit(tool._ctx)
+
+
+def test_nfc_scan_falls_back_to_generic_message_without_reason(tool):
+    tool.init(FlintContext(hal=_NoHardwareHAL({"has_nfc": False, "protocols": []})))
+    _run_scan_and_wait(tool)
+    assert tool._error == "No NFC hardware detected"
+    tool.deinit(tool._ctx)

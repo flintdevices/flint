@@ -174,7 +174,7 @@ BACK       Exit
         try:
             caps = self._ctx.hal.nfc_capabilities()
             if not caps.get("has_nfc"):
-                self._error = "No NFC hardware detected"
+                self._error = str(caps.get("error") or "No NFC hardware detected")[:_ERROR_MAX_LEN]
                 _log.error("nfc_scan: %s", self._error)
                 self._state = _IDLE
                 return

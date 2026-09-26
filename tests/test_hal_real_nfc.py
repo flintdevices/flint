@@ -279,6 +279,18 @@ def test_capabilities_false_when_probe_fails():
     assert caps["has_nfc"] is False
 
 
+def test_capabilities_reports_why_hardware_is_unavailable():
+    hal, *_ = _make_hal(identity=0x00)
+    caps = hal.capabilities()
+    assert caps["has_nfc"] is False
+    assert caps["error"], "the failure reason must reach the caller, not be swallowed"
+
+
+def test_capabilities_has_no_error_when_available():
+    hal, *_ = _make_hal(identity=0x2A)
+    assert "error" not in hal.capabilities()
+
+
 def test_scan_finds_no_tags_when_absent():
     hal, gpio, ext5v, fake_spi = _make_hal(tag=None)
     result = hal.scan(timeout_s=0.05)
