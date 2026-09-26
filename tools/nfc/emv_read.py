@@ -29,11 +29,17 @@ _APDU_TIMEOUT_S = 3.0
 _MAX_TX_SHOWN = 5
 
 
-def _result_fields(result: EmvResult) -> list[DetailField]:
-    if not result.pan and not result.apps:
-        return [DetailField(key="status", label="STATUS", value="no EMV application found")]
+def _result_fields(result: EmvResult, found: "dict | None" = None) -> list[DetailField]:
+    rows: list[DetailField] = []
+    if found is not None:
+        # Always shown, PAN or not: this is what apdu_select() got regardless
+        # of how far the EMV-specific flow made it.
+        rows.append(DetailField(key="uid", label="UID", value=found["uid"], accent=not result.pan))
 
-    rows = []
+    if not result.pan and not result.apps:
+        rows.append(DetailField(key="status", label="STATUS", value="no EMV application found"))
+        return rows
+
     if result.pan:
         rows.append(DetailField(key="pan", label="PAN", value=mask_pan(result.pan), accent=True))
     if result.name:
@@ -59,6 +65,8 @@ def _result_fields(result: EmvResult) -> list[DetailField]:
         rows.append(DetailField(key=f"app-{app.aid}", label="APP", value=f"{label} ({app.aid})"))
     if not result.pan:
         rows.append(DetailField(key="status", label="STATUS", value="app selected, no PAN read"))
+        for i, diag in enumerate(result.diagnostics[-3:]):
+            rows.append(DetailField(key=f"diag{i}", label="WHY" if i == 0 else "", value=diag[:32]))
 
     tx_count = len(result.transactions)
     if tx_count:
@@ -88,6 +96,7 @@ def _result_export(result: EmvResult, saved_at: "str | None" = None) -> dict:
         "cvm": list(result.cvm),
         "apps": [{"name": a.name, "aid": a.aid, "label": a.label} for a in result.apps],
         "transactions": list(result.transactions),
+        "diagnostics": list(result.diagnostics),
     }
     return {"saved_at": saved_at, **export} if saved_at is not None else export
 
@@ -137,6 +146,7 @@ BACK    Exit; in the details, back to the retry screen
     def __init__(self) -> None:
         self._ctx: Any = None
         self._result: "EmvResult | None" = None
+        self._found: "dict | None" = None
         self._error: "str | None" = None
         self._reading = False
         self._save_msg: "tuple[str, str] | None" = None
@@ -146,6 +156,7 @@ BACK    Exit; in the details, back to the retry screen
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
         self._result = None
+        self._found = None
         self._error = None
         self._save_msg = None
         self._detail = None
@@ -164,6 +175,7 @@ BACK    Exit; in the details, back to the retry screen
             self._reading = True
         self._error = None
         self._result = None
+        self._found = None
         self._detail = None
         threading.Thread(target=self._read_worker, daemon=True).start()
 
@@ -173,6 +185,7 @@ BACK    Exit; in the details, back to the retry screen
             if found is None:
                 self._error = "no ISO-DEP tag found"
                 return
+            self._found = found
             try:
                 result = read_emv(lambda apdu: self._ctx.hal.nfc_apdu_transceive(apdu, timeout_s=_APDU_TIMEOUT_S))
             finally:
@@ -182,7 +195,7 @@ BACK    Exit; in the details, back to the retry screen
                 return
             self._result = result
             self._detail = DetailScreen(
-                "EMV CARD", _result_fields(result), module_name="emv_read",
+                "EMV CARD", _result_fields(result, found), module_name="emv_read",
                 key_hints=[("OK", "Save"), ("▲▼", "Scroll"), ("BACK", "Back")],
             )
         except Exception as exc:
@@ -202,7 +215,7 @@ BACK    Exit; in the details, back to the retry screen
             if self._save_msg is not None:
                 label, value = self._save_msg
                 extra.append(DetailField(key="save", label=label, value=value[:32]))
-            self._detail.set_fields([*_result_fields(self._result), *extra])
+            self._detail.set_fields([*_result_fields(self._result, self._found), *extra])
 
     def render(self, c, img, theme=None) -> None:
         _t = theme or Theme()
@@ -276,5 +289,8 @@ BACK    Exit; in the details, back to the retry screen
             emit({"type": "line", "text": "error: not an EMV card (PPSE not answered)"})
             emit({"type": "result", "data": {"pan": None}})
             return
-        emit({"type": "line", "text": f"PAN={mask_pan(result.pan)} name={result.name} expiry={result.expiry}"})
-        emit({"type": "result", "data": _result_export(result)})
+        emit({"type": "line", "text": f"uid={found['uid']} PAN={mask_pan(result.pan)} name={result.name} "
+                                       f"expiry={result.expiry} apps={[a.name for a in result.apps]}"})
+        if not result.pan and result.diagnostics:
+            emit({"type": "line", "text": f"why no PAN: {result.diagnostics}"})
+        emit({"type": "result", "data": {"uid": found["uid"], **_result_export(result)}})

@@ -1,5 +1,8 @@
 """Pure logic tests for tools/nfc/_emv.py -- no HAL, no I/O."""
-from tools.nfc._emv import KNOWN_AIDS, _format_expiry, _format_name, _parse_cvm_list, _parse_tlv, mask_pan, read_emv
+from tools.nfc._emv import (
+    KNOWN_AIDS, _build_gpo_command, _format_expiry, _format_name, _parse_cvm_list, _parse_dol, _parse_tlv,
+    mask_pan, read_emv,
+)
 
 
 def _sw(data: bytes, ok: bool = True) -> bytes:
@@ -187,3 +190,106 @@ def test_read_emv_reads_a_transaction_log():
     assert result is not None
     assert result.pan.replace(" ", "") == "4761739412345678"
     assert len(result.transactions) == 2
+
+
+# ---------------------------------------------------------------------------
+# PDOL-aware GPO (issue #67 follow-up, 2026-09-26): a real card that
+# declares a PDOL rejected the previous hardcoded empty-PDOL GPO command,
+# silently ending the read right after SELECT (app label only, no PAN).
+# ---------------------------------------------------------------------------
+
+def test_parse_dol_reads_one_byte_tags():
+    dol = bytes([0x9A, 0x03, 0x9C, 0x01])  # date(3) + transaction type(1)
+    assert _parse_dol(dol) == [(0x9A, 3), (0x9C, 1)]
+
+
+def test_parse_dol_reads_two_byte_tags():
+    dol = bytes([0x9F, 0x02, 0x06, 0x9F, 0x1A, 0x02])  # amount(6) + country(2)
+    assert _parse_dol(dol) == [(0x9F02, 6), (0x9F1A, 2)]
+
+
+def test_build_gpo_command_without_a_pdol_matches_the_original_empty_command():
+    assert _build_gpo_command(None) == bytes.fromhex("80A8000002830000")
+    assert _build_gpo_command(b"") == bytes.fromhex("80A8000002830000")
+
+
+def test_build_gpo_command_sizes_the_data_field_to_the_pdol():
+    pdol = bytes([0x9F, 0x02, 0x06, 0x9A, 0x03])  # amount(6) + date(3) = 9 zero bytes
+    command = _build_gpo_command(pdol)
+    assert command[:4] == bytes.fromhex("80A80000")
+    data_field_len = command[4]
+    assert data_field_len == 2 + 9  # tag(0x83) + length byte + 9 zero bytes
+    assert command[5] == 0x83 and command[6] == 9
+    assert command[7:7 + 9] == bytes(9)
+    assert command[-1] == 0x00  # Le
+
+
+def test_build_gpo_command_uses_long_length_form_past_127_bytes():
+    # A single (unrealistically large, but validly encoded) 150-byte field:
+    # 2-byte tag 0x9F19 (0x19's top bit clear ends the tag), length 0x96.
+    pdol = bytes([0x9F, 0x19, 0x96])
+    command = _build_gpo_command(pdol)
+    assert command[5:8] == bytes([0x83, 0x81, 0x96])
+
+
+def test_read_emv_sends_a_pdol_conformant_gpo_and_still_reads_the_pan():
+    """A card whose SELECT AID declares a 9-byte PDOL rejects any GPO whose
+    data field isn't exactly 9 bytes."""
+    pdol = bytes([0x9F, 0x02, 0x06, 0x9A, 0x03])
+    pan_record = bytes([0x5A, 0x08]) + bytes.fromhex("4761739412345678")
+
+    def transceive(apdu):
+        if apdu[:2] == bytes.fromhex("00a4") and b"2PAY.SYS.DDF01" in apdu:
+            aid_tlv = bytes([0x4F, 0x07]) + bytes.fromhex(KNOWN_AIDS[0][1])
+            app_tpl = bytes([0x61, len(aid_tlv)]) + aid_tlv
+            return _sw(bytes([0x6F, len(app_tpl)]) + app_tpl)
+        if apdu[:4] == bytes.fromhex("00a40400"):
+            fci = bytes([0x50, 0x04]) + b"TEST" + bytes([0x9F, 0x38, len(pdol)]) + pdol
+            return _sw(bytes([0x6F, len(fci)]) + fci)
+        if apdu[:2] == bytes.fromhex("80a8"):
+            if apdu != _build_gpo_command(pdol):
+                return _sw(b"", ok=False)  # a non-conformant GPO is rejected, like a real card
+            afl = bytes([0x18, 0x01, 0x01, 0x00])  # SFI=3, record 1-1
+            return _sw(bytes([0x80, 2 + len(afl)]) + bytes.fromhex("1980") + afl)
+        if apdu[:2] == bytes.fromhex("00b2"):
+            p1, p2 = apdu[2], apdu[3]
+            if (p2 >> 3) & 0x1F == 3 and p1 == 1:
+                return _sw(bytes([0x70, len(pan_record)]) + pan_record)
+            return _sw(b"", ok=False)
+        return _sw(b"", ok=False)
+
+    result = read_emv(transceive)
+    assert result is not None
+    assert result.pan.replace(" ", "") == "4761739412345678"
+
+
+def test_read_emv_records_a_diagnostic_when_gpo_fails_after_a_real_select():
+    def transceive(apdu):
+        if apdu[:2] == bytes.fromhex("00a4") and b"2PAY.SYS.DDF01" in apdu:
+            aid_tlv = bytes([0x4F, 0x07]) + bytes.fromhex(KNOWN_AIDS[0][1])
+            app_tpl = bytes([0x61, len(aid_tlv)]) + aid_tlv
+            return _sw(bytes([0x6F, len(app_tpl)]) + app_tpl)
+        if apdu[:4] == bytes.fromhex("00a40400"):
+            fci = bytes([0x50, 0x04]) + b"TEST"
+            return _sw(bytes([0x6F, len(fci)]) + fci)
+        if apdu[:2] == bytes.fromhex("80a8"):
+            return _sw(b"", ok=False)  # SW=6A82
+        return _sw(b"", ok=False)
+
+    result = read_emv(transceive)
+    assert result is not None
+    assert result.pan == ""
+    assert any("GPO" in d and "6A82" in d for d in result.diagnostics)
+
+
+def test_read_emv_does_not_record_a_diagnostic_for_an_absent_aid():
+    """SELECT failing for an AID that simply isn't on the card is expected
+    for 10 of the 11 KNOWN_AIDS on any given card -- not worth surfacing."""
+    def transceive(apdu):
+        if apdu[:2] == bytes.fromhex("00a4") and b"2PAY.SYS.DDF01" in apdu:
+            return _sw(bytes([0x6F, 0x00]))  # PPSE answers, lists no applications
+        return _sw(b"", ok=False)  # every SELECT AID fails: none of them are present
+
+    result = read_emv(transceive)
+    assert result is not None
+    assert result.diagnostics == []

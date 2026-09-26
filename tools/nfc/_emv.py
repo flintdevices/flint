@@ -88,6 +88,12 @@ class EmvResult:
     cvm: "list[str]" = field(default_factory=list)
     apps: "list[EmvApp]" = field(default_factory=list)
     transactions: "list[dict]" = field(default_factory=list)
+    # Which step failed and why (e.g. "GPO: SW=6985"), in the order they
+    # happened -- most cards that answer PPSE/SELECT but withhold PAN data
+    # do so for one identifiable reason (a PDOL mismatch, a locked
+    # application, ...), and surfacing the actual status word beats a bare
+    # "no PAN read" for anyone trying to tell those apart.
+    diagnostics: "list[str]" = field(default_factory=list)
 
 
 def _split_sw(response: "bytes | None") -> "tuple[bytes, bytes] | None":
@@ -96,6 +102,69 @@ def _split_sw(response: "bytes | None") -> "tuple[bytes, bytes] | None":
         return None
     data, sw = bytes(response[:-2]), bytes(response[-2:])
     return (data, sw) if sw == _SW_OK else None
+
+
+def _exchange(transceive: Transceive, apdu: bytes, label: str, result: EmvResult) -> "bytes | None":
+    """Like _split_sw(transceive(apdu)), but records a diagnostic on
+    `result` naming the step and status word when it fails, instead of
+    silently discarding why."""
+    response = transceive(apdu)
+    if response is None or len(response) < 2:
+        result.diagnostics.append(f"{label}: no response")
+        del result.diagnostics[:-5]
+        return None
+    data, sw = bytes(response[:-2]), bytes(response[-2:])
+    if sw != _SW_OK:
+        result.diagnostics.append(f"{label}: SW={sw.hex().upper()}")
+        del result.diagnostics[:-5]
+        return None
+    return data
+
+
+def _parse_dol(dol: bytes) -> "list[tuple[int, int]]":
+    """A Data Object List (PDOL/CDOL) is a sequence of (tag, length) pairs
+    naming what the terminal should supply -- entries carry no value bytes
+    of their own, unlike ordinary TLV, so this cannot reuse _parse_tlv()."""
+    entries: list[tuple[int, int]] = []
+    i = 0
+    while i < len(dol):
+        tag = dol[i]
+        i += 1
+        if (tag & 0x1F) == 0x1F:
+            while i < len(dol):
+                tag = (tag << 8) | dol[i]
+                more = bool(dol[i] & 0x80)
+                i += 1
+                if not more:
+                    break
+        if i >= len(dol):
+            break
+        length = dol[i]
+        i += 1
+        entries.append((tag, length))
+    return entries
+
+
+def _build_gpo_command(pdol: "bytes | None") -> bytes:
+    """GET PROCESSING OPTIONS, with a PDOL-conformant data field when the
+    card declared one (tag 0x9F38 in the SELECT AID response) -- some cards
+    reject GPO outright (SW != 9000) if the data field's length doesn't
+    match what they asked for, which silently ended the whole read right
+    after SELECT (issue #67 follow-up, 2026-09-26: a real card returned
+    only its app label, no PAN, no records). Filled with zero bytes: a
+    reader not performing a real transaction has no genuine amount, date
+    or unpredictable number to supply, but cards only enforce the DOL's
+    *length* offline, not its content -- the same approach read-only tools
+    like Proxmark's `hf emv` use. A card without a PDOL (this function's
+    original, still common case) gets the same empty-data GPO as before.
+    """
+    if not pdol:
+        value = b""
+    else:
+        value = bytes(sum(length for _tag, length in _parse_dol(pdol)))
+    data_field = bytes([0x83, len(value)]) + value if len(value) < 0x80 \
+        else bytes([0x83, 0x81, len(value)]) + value
+    return bytes([0x80, 0xA8, 0x00, 0x00, len(data_field)]) + data_field + b"\x00"
 
 
 def _parse_tlv(data: bytes) -> "list[tuple[int, bytes]]":
@@ -245,6 +314,11 @@ def read_emv(transceive: Transceive) -> "EmvResult | None":
 
 
 def _try_application(transceive: Transceive, result: EmvResult, aid_name: str, aid: str) -> None:
+    # SELECT failures are not recorded as diagnostics: most of KNOWN_AIDS
+    # will legitimately not be present on any given card, and that's not
+    # informative noise worth keeping (unlike a failure *after* an
+    # application actually selected, which is a real problem with that
+    # specific application).
     aid_bytes = bytes.fromhex(aid)
     select_split = _split_sw(transceive(bytes.fromhex("00A40400") + bytes([len(aid_bytes)]) + aid_bytes + b"\x00"))
     if select_split is None:
@@ -252,6 +326,7 @@ def _try_application(transceive: Transceive, result: EmvResult, aid_name: str, a
     select_data, _sw = select_split
 
     app = EmvApp(name=aid_name, aid=aid)
+    pdol: "bytes | None" = None
     for tag, val in _parse_tlv(select_data):
         if tag == 0x50:
             app.label = val.decode("ascii", errors="replace")
@@ -261,16 +336,17 @@ def _try_application(transceive: Transceive, result: EmvResult, aid_name: str, a
             result.app_version = f"{val[0]}.{val[1]}"
         elif tag == 0x9F4D and len(val) >= 2:
             app.log_sfi, app.log_max = val[0], val[1]
+        elif tag == 0x9F38:
+            pdol = val
     existing = next((a for a in result.apps if a.aid == aid), None)
     if existing is not None:
         existing.label, existing.log_sfi, existing.log_max = app.label, app.log_sfi, app.log_max
     elif app.label:
         result.apps.append(app)
 
-    gpo_split = _split_sw(transceive(bytes.fromhex("80A8000002830000")))
-    if gpo_split is None:
+    gpo_data = _exchange(transceive, _build_gpo_command(pdol), f"{aid_name} GPO", result)
+    if gpo_data is None:
         return
-    gpo_data, _sw = gpo_split
 
     # GPO answers in one of two formats: format 2 (constructed tag 0x77,
     # already flattened by _parse_tlv's recursion) carries the AFL under its
@@ -300,10 +376,9 @@ def _try_application(transceive: Transceive, result: EmvResult, aid_name: str, a
 
 def _read_record(transceive: Transceive, result: EmvResult, sfi: int, rec: int) -> None:
     p2 = (sfi << 3) | 0x04
-    split = _split_sw(transceive(bytes([0x00, 0xB2, rec, p2, 0x00])))
-    if split is None:
+    data = _exchange(transceive, bytes([0x00, 0xB2, rec, p2, 0x00]), f"READ RECORD sfi={sfi} rec={rec}", result)
+    if data is None:
         return
-    data, _sw = split
     for tag, val in _parse_tlv(data):
         if tag == 0x57:
             pan = _format_pan(val)

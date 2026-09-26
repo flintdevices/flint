@@ -309,3 +309,56 @@ def test_cli_run_reports_no_tag(tool):
     tool.cli_run(FlintContext(hal=_NoTagHAL()), {}, events.append, lambda: False)
     result = next(e for e in events if e["type"] == "result")
     assert result["data"]["pan"] is None
+
+
+# ---------------------------------------------------------------------------
+# UID always shown, diagnostics surfaced when no PAN (issue #67 follow-up,
+# 2026-09-26: a real card only showed APP + STATUS, no way to tell why)
+# ---------------------------------------------------------------------------
+
+def test_detail_shows_the_uid_even_when_a_pan_is_read(tool, ctx):
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._detail is not None)
+    values = {f.label: f.value for f in tool._detail._fields}
+    assert values["UID"] == "04:11:22:33:44:55:66"
+
+
+class _AppOnlyHAL:
+    """Selects fine, PPSE lists an app, but GPO is rejected -- the exact
+    real-hardware symptom (APP + STATUS only, no PAN, no way to tell why)."""
+
+    def nfc_apdu_select(self, timeout_s=8.0):
+        return {"uid": "04:AA:BB:CC", "type": "NFC-A", "atqa": "03:44", "sak": 0x20, "ats": b"\x02"}
+
+    def nfc_apdu_transceive(self, apdu, timeout_s=3.0):
+        apdu = bytes(apdu)
+        if apdu[:2] == bytes.fromhex("00a4") and b"2PAY.SYS.DDF01" in apdu:
+            aid_tlv = bytes([0x4F, 0x07]) + bytes.fromhex("A0000000031010")
+            app_tpl = bytes([0x61, len(aid_tlv)]) + aid_tlv
+            return bytes([0x6F, len(app_tpl)]) + app_tpl + b"\x90\x00"
+        if apdu[:4] == bytes.fromhex("00a40400"):
+            fci = bytes([0x50, 0x04]) + b"TEST"
+            return bytes([0x6F, len(fci)]) + fci + b"\x90\x00"
+        return b"\x6A\x82"  # GPO (and everything else) rejected
+
+    def nfc_apdu_close(self):
+        pass
+
+
+def test_detail_shows_uid_and_why_when_the_app_selects_but_gpo_is_rejected(tool):
+    ctx = FlintContext(hal=_AppOnlyHAL())
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._detail is not None)
+    values = {f.label: f.value for f in tool._detail._fields}
+    assert values["UID"] == "04:AA:BB:CC"
+    assert values["STATUS"] == "app selected, no PAN read"
+    assert "GPO" in values["WHY"] and "6A82" in values["WHY"]
+
+
+def test_cli_run_reports_the_uid_and_diagnostics_when_no_pan(tool):
+    events = []
+    tool.cli_run(FlintContext(hal=_AppOnlyHAL()), {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["uid"] == "04:AA:BB:CC"
+    assert result["data"]["pan"] == ""
+    assert any("GPO" in d for d in result["data"]["diagnostics"])
