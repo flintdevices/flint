@@ -25,9 +25,11 @@ Add `flint-cap-overlay`, a setuid-root C helper in `/usr/lib/flint/helpers/`, fo
 
 - Takes **no arguments** and rejects any.
 - Overlay name, overlay directory and every binary path are compile-time constants; nothing caller-controlled reaches `execve()`. The environment is replaced with a fixed `PATH`.
+- Calls `setuid(0)` before running `dtoverlay`: under setuid only the effective uid is 0, and `dtoverlay` checks the real uid ("Must be run as root"). Confirmed on device.
 - Runs the same command as the vendor app: `/usr/bin/timeout --signal=KILL 5s /usr/bin/dtoverlay -d /boot/firmware/overlays spi0-spidev2-gpio22-overlay`.
 - Idempotent: exits 0 immediately if `/dev/spidev0.2` already exists; fails clearly if the `.dtbo` is missing.
 - Treats the device node appearing (waited up to 2 s) as the success signal, not the `dtoverlay` exit code — the vendor README notes the BSP can misreport in both directions.
+- After the node appears, waits (bounded, non-fatal) for udev to relax its mode: a fresh node is `root:root 0600` for a few ms before becoming `root:spi 0660`, and returning early made the caller's `open()` fail with EACCES (observed on device).
 - No lock file. A lock in the sticky `/run/lock` would let any local user block root through `fs.protected_regular` by pre-creating it; the node-as-truth check already makes concurrent runs safe.
 
 Shipped as plain 0755 and raised to setuid root by `postinst` in place, like the other helpers (the store forbids setuid bits in the payload). No sudoers reference anywhere.
@@ -40,7 +42,7 @@ Shipped as plain 0755 and raised to setuid root by `postinst` in place, like the
 - One more setuid binary. Attack surface is minimal (zero arguments, constants only), but it deserves the same security review ADR-0006's helpers get.
 - The overlay stays loaded until reboot, including after flint is uninstalled (same as the vendor app).
 - If the BSP fails to apply the overlay at runtime, the helper fails and the real reason is shown; the fallback remains a manual `dtoverlay=` line in `/boot/firmware/config.txt` plus a reboot. Not automated.
-- Not yet verified on device: behaviour of `dtoverlay` under a setuid process (`euid` 0, `ruid` `pi`). Status stays Proposed until confirmed.
+- Verified on device (pi, CardputerZero): with `setuid(0)` the helper loads the overlay as an unprivileged caller, is idempotent, and rejects arguments. Not yet verified: the full cold-boot path through flint's NFC screen with the final helper, and the udev-permission wait against a genuinely unloaded overlay. Status stays Proposed until that is confirmed.
 - Whether the AppStore validator accepts one more setuid helper is unverified beyond the six existing precedents.
 
 ## Alternatives Considered

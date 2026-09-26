@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -29,6 +30,7 @@
 #define TIMEOUT_BIN    "/usr/bin/timeout"
 
 #define DEVICE_WAIT_MS 2000
+#define PERMS_WAIT_MS  2000
 #define POLL_MS        20
 
 static void sleep_ms(long ms) {
@@ -40,12 +42,27 @@ static int device_present(void) {
     return access(EXPECTED_DEV, F_OK) == 0;
 }
 
-static int wait_for_device(long timeout_ms) {
+/* A fresh node is root:root 0600 until udev applies its rules (root:spi 0660),
+ * a few ms later. Returning before that makes an unprivileged caller's open()
+ * fail with EACCES (seen on device), so wait for group/other access to appear.
+ * Bounded and non-fatal: if no rule ever relaxes the mode, the caller's open()
+ * reports the real permission error. */
+static void wait_for_udev_permissions(long timeout_ms) {
+    struct stat st;
     for (long waited = 0; waited < timeout_ms; waited += POLL_MS) {
-        if (device_present()) return 1;
+        if (stat(EXPECTED_DEV, &st) == 0 && (st.st_mode & 0066)) return;
         sleep_ms(POLL_MS);
     }
-    return device_present();
+}
+
+static int wait_for_device(long timeout_ms) {
+    for (long waited = 0; waited < timeout_ms; waited += POLL_MS) {
+        if (device_present()) { wait_for_udev_permissions(PERMS_WAIT_MS); return 1; }
+        sleep_ms(POLL_MS);
+    }
+    if (!device_present()) return 0;
+    wait_for_udev_permissions(PERMS_WAIT_MS);
+    return 1;
 }
 
 static int run_dtoverlay(void) {
@@ -70,7 +87,12 @@ int main(int argc, char *argv[]) {
         return 2;
     }
 
-    if (device_present()) return 0;
+    if (device_present()) { wait_for_udev_permissions(PERMS_WAIT_MS); return 0; }
+
+    /* Under setuid only the effective uid is 0. dtoverlay checks the *real*
+     * uid ("Must be run as root"), so promote it. Confirmed on device: without
+     * this the load fails when invoked by an unprivileged user. */
+    if (setuid(0) != 0) { perror("setuid"); return 1; }
 
     if (access(OVERLAY_DTBO, F_OK) != 0) {
         fprintf(stderr, "required BSP overlay is missing: %s: %s\n", OVERLAY_DTBO, strerror(errno));
