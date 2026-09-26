@@ -31,15 +31,23 @@ class DetailScreen:
         title: str,
         fields: list[DetailField],
         module_name: str = "",
+        key_hints: list[tuple[str, str]] | None = None,
     ) -> None:
         self._title = title
         self._fields = fields
         self._module_name = module_name
+        self._key_hints = key_hints
         self._scroll_offset = 0
 
     @property
     def module_name(self) -> str:
         return self._module_name
+
+    def set_fields(self, fields: list[DetailField]) -> None:
+        """Replace the rows (for views that update live), keeping the scroll
+        position when it is still valid."""
+        self._fields = fields
+        self._scroll_offset = min(self._scroll_offset, max(0, len(fields) - 1))
 
     def on_key(self, key: str) -> str | None:
         if key == "BACK":
@@ -88,4 +96,5 @@ class DetailScreen:
             draw.line([(0, y + _ROW_H - 1), (w, y + _ROW_H - 1)], fill=STONE_700, width=1)
             y += _ROW_H
 
-        render_key_hints(draw, img, [("▲▼", "Scroll"), ("BACK", "Back")], text_color=t.muted)
+        hints = self._key_hints or [("▲▼", "Scroll"), ("BACK", "Back")]
+        render_key_hints(draw, img, hints, text_color=t.muted)

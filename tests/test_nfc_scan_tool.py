@@ -391,7 +391,7 @@ def _idle_tool_with(tool, tags):
     tool.deinit(tool._ctx)
     tool._state = "scanning"
     tool._tags = list(tags)
-    tool._seen = {t["uid"] for t in tags}
+    tool._last_seen = {t["uid"]: 0.0 for t in tags}
     return tool
 
 
@@ -607,3 +607,155 @@ def test_mock_hal_ndef_message_is_valid_ndef():
     from flint.hal.mock.nfc import MockNfcHAL
     (tag,) = [t for t in MockNfcHAL().scan() if t.get("ndef")]
     assert _ndef_summary(tag) == "https://flintdevices.io"
+
+
+# ---------------------------------------------------------------------------
+# Live details: a re-read refreshes the tag, "SEEN" ticks, OK saves to loot
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def clock(monkeypatch):
+    import tools.nfc.nfc_scan as mod
+    state = {"t": 100.0}
+    monkeypatch.setattr(mod, "_monotonic", lambda: state["t"])
+    return state
+
+
+@pytest.fixture
+def loot(monkeypatch, tmp_path):
+    import tools.nfc.nfc_scan as mod
+    monkeypatch.setattr(mod, "_LOOT_DIR", tmp_path / "NFC")
+    return tmp_path / "NFC"
+
+
+def _detail_rows(tool):
+    """Render (which refreshes a live detail view) and return its rows."""
+    _render_pixels(tool)
+    return [(f.label, f.value) for f in tool._detail._fields]
+
+
+def test_rereading_a_listed_tag_replaces_its_data_without_a_new_row(tool):
+    _idle_tool_with(tool, [_tag("04:AA", sak=0)])
+    tool._add_tag(_ndef_tag(_URI_MSG, uid="04:AA"))
+    assert len(tool._tags) == 1
+    assert tool._tags[0]["ndef"]["message"] == _URI_MSG
+
+
+def test_open_details_refresh_when_the_tag_is_read_again(tool, clock):
+    _idle_tool_with(tool, [_tag("04:AA", sak=0)])
+    tool.on_key(tool._ctx, "OK")
+    assert "URI" not in dict(_detail_rows(tool))
+    tool._add_tag(_ndef_tag(_URI_MSG, uid="04:AA"))
+    assert dict(_detail_rows(tool))["URI"] == "https://www.m5stack.com"
+
+
+def test_details_show_how_long_ago_the_tag_was_last_seen(tool, clock):
+    _idle_tool_with(tool, [])
+    tool._add_tag(_tag("04:AA"))
+    tool.on_key(tool._ctx, "OK")
+    assert dict(_detail_rows(tool))["SEEN"] == "now"
+    clock["t"] += 5
+    assert dict(_detail_rows(tool))["SEEN"] == "5s ago"
+    clock["t"] += 120
+    assert dict(_detail_rows(tool))["SEEN"] == "2m ago"
+    tool._add_tag(_tag("04:AA"))
+    assert dict(_detail_rows(tool))["SEEN"] == "now"
+
+
+def test_detail_footer_offers_save(tool, monkeypatch):
+    import pixie.screens.detail_screen as mod
+    seen = []
+    monkeypatch.setattr(mod, "render_key_hints", lambda draw, img, hints, **kw: seen.append(list(hints)))
+    _idle_tool_with(tool, [_tag("04:AA")])
+    tool.on_key(tool._ctx, "OK")
+    _render_pixels(tool)
+    assert seen[-1][0] == ("OK", "Save")
+    assert ("BACK", "Back") in seen[-1]
+
+
+def _saved_files(loot):
+    return sorted(loot.glob("*.json")) if loot.exists() else []
+
+
+def test_ok_in_details_saves_the_tag_as_json(tool, loot):
+    import json
+    _idle_tool_with(tool, [_ndef_tag(_URI_MSG, uid="04:81:B9:52")])
+    tool.on_key(tool._ctx, "OK")   # open details
+    tool.on_key(tool._ctx, "OK")   # save
+    (path,) = _saved_files(loot)
+    assert path.name.startswith("nfc_0481B952_")
+    data = json.loads(path.read_text())
+    assert data["uid"] == "04:81:B9:52" and data["sak"] == 0 and data["atqa"] == "00:44"
+    assert data["family"] == "Type 2 (Ultralight/NTAG)"
+    assert data["ndef"]["message_hex"] == _URI_MSG.hex()
+    assert data["ndef"]["capacity"] == 144 and data["ndef"]["readable"] is True
+    assert data["ndef"]["records"] == [{"kind": "URI", "type": "U", "fields": [["URI", "https://www.m5stack.com"]]}]
+    assert data["ndef"]["parse_error"] is None
+    assert data["saved_at"]
+
+
+def test_saved_file_is_private(tool, loot):
+    _idle_tool_with(tool, [_ndef_tag(_URI_MSG)])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    (path,) = _saved_files(loot)
+    assert (path.stat().st_mode & 0o777) == 0o600, "tags can carry Wi-Fi keys: not world-readable"
+
+
+def test_save_confirms_on_screen_with_the_file_name(tool, loot):
+    _idle_tool_with(tool, [_tag("04:AA")])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    (path,) = _saved_files(loot)
+    rows = _detail_rows(tool)
+    i = [label for label, _v in rows].index("SAVED")
+    shown = rows[i][1] + (rows[i + 1][1] if rows[i + 1][0] == "" else "")
+    assert shown == path.name, "the file name may wrap over two rows"
+
+
+def test_saving_twice_never_overwrites(tool, loot):
+    _idle_tool_with(tool, [_tag("04:AA")])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    assert len(_saved_files(loot)) == 2
+
+
+def test_save_records_a_tag_without_ndef(tool, loot):
+    import json
+    _idle_tool_with(tool, [{"uid": "E0:04", "type": "NFC-V", "atqa": None, "sak": None}])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    data = json.loads(_saved_files(loot)[0].read_text())
+    assert data["ndef"] is None and data["family"] is None and data["sak"] is None
+
+
+def test_save_records_why_ndef_could_not_be_parsed(tool, loot):
+    import json
+    _idle_tool_with(tool, [_ndef_tag(b"https://not-ndef")])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    data = json.loads(_saved_files(loot)[0].read_text())
+    assert data["ndef"]["records"] is None
+    assert "MB" in data["ndef"]["parse_error"]
+    assert data["ndef"]["message_hex"] == b"https://not-ndef".hex()
+
+
+def test_save_failure_is_shown_not_raised(tool, monkeypatch, tmp_path):
+    import tools.nfc.nfc_scan as mod
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    monkeypatch.setattr(mod, "_LOOT_DIR", blocker / "NFC")   # mkdir under a file must fail
+    _idle_tool_with(tool, [_tag("04:AA")])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    assert dict(_detail_rows(tool))["SAVE"].startswith("ERR")
+
+
+def test_save_message_does_not_leak_into_the_next_details(tool, loot):
+    _idle_tool_with(tool, [_tag("04:AA")])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "BACK")
+    tool.on_key(tool._ctx, "OK")
+    assert "SAVED" not in dict(_detail_rows(tool))

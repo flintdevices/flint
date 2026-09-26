@@ -1,8 +1,12 @@
 from __future__ import annotations
+import json
 import logging
+import os
 import textwrap
 import threading
 import time
+from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable
 
 from flint.core.tool import flint_tool
@@ -20,6 +24,9 @@ from pixie.widgets import ScrollableTable
 from tools.nfc._ndef import NdefError, NdefRecord, parse_message
 
 _log = logging.getLogger(__name__)
+
+_monotonic = time.monotonic   # patched in tests
+_LOOT_DIR = Path.home() / "flint" / "loot" / "NFC"
 
 _HEADER_H = HEADER_H
 _PAD_X    = 4
@@ -156,6 +163,68 @@ def _detail_fields(tag: dict) -> list[DetailField]:
     return [uid, *_ndef_message_fields(message), *identity, *_labelled_rows("RAW", raw_rows)]
 
 
+def _seen_text(age_s: float) -> str:
+    if age_s < 1.5:
+        return "now"
+    if age_s < 60:
+        return f"{int(age_s)}s ago"
+    return f"{int(age_s // 60)}m ago"
+
+
+def _tag_export(tag: dict, saved_at: str) -> dict:
+    """JSON-serialisable snapshot of a tag for the loot folder."""
+    sak = tag.get("sak")
+    ndef = tag.get("ndef")
+    exported_ndef = None
+    if ndef:
+        message = ndef.get("message")
+        records = None
+        parse_error = None
+        if message:
+            try:
+                records = [
+                    {"kind": r.kind, "type": r.type, "fields": [[label, value] for label, value in r.fields]}
+                    for r in parse_message(message)
+                ]
+            except NdefError as exc:
+                parse_error = str(exc)
+        exported_ndef = {
+            "capacity": ndef.get("capacity"),
+            "readable": ndef.get("readable"),
+            "message_hex": message.hex() if message else None,
+            "records": records,
+            "parse_error": parse_error,
+        }
+    return {
+        "saved_at": saved_at,
+        "uid": tag["uid"],
+        "type": tag["type"],
+        "atqa": tag.get("atqa"),
+        "sak": sak,
+        "family": _SAK_FAMILY.get(sak) if sak is not None else None,
+        "ndef": exported_ndef,
+    }
+
+
+def _save_tag(tag: dict) -> str:
+    """Writes the tag to the loot folder and returns the file name. Files are
+    created 0600 (a tag can carry Wi-Fi keys) and never overwrite an earlier save."""
+    now = datetime.now()
+    _LOOT_DIR.mkdir(parents=True, exist_ok=True)
+    base = f"nfc_{tag['uid'].replace(':', '')}_{now.strftime('%Y%m%d_%H%M%S')}"
+    payload = json.dumps(_tag_export(tag, now.isoformat(timespec="seconds")), indent=2)
+    for n in range(1, 100):
+        name = f"{base}.json" if n == 1 else f"{base}_{n}.json"
+        try:
+            fd = os.open(_LOOT_DIR / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            continue
+        with os.fdopen(fd, "w") as fh:
+            fh.write(payload)
+        return name
+    raise FileExistsError(f"too many saves of {tag['uid']} in the same second")
+
+
 @flint_tool
 class NfcScanTool:
     id       = "nfc_scan"
@@ -171,10 +240,12 @@ the table. A tag already listed is not added twice. Reading goes on
 while a tag's details are open.
 
 # Controls
-OK         Open the details of the selected tag
+OK         Open the details of the selected tag; in the details, save it
 UP / DOWN  Select a row (the newest is selected until you move)
 TAB        Clear the table
 BACK       Exit; in the details, back to the table
+
+Saved tags go to ~/flint/loot/NFC as JSON (readable only by you).
 """
 
     cli_params: list[ParamDef] = []
@@ -182,7 +253,7 @@ BACK       Exit; in the details, back to the table
     def __init__(self) -> None:
         self._state: str = _IDLE
         self._tags: list[dict] = []
-        self._seen: set[str] = set()
+        self._last_seen: dict[str, float] = {}   # uid -> monotonic time of the latest read
         self._error: str | None = None
         self._stop = threading.Event()
         self._lock = threading.Lock()
@@ -191,6 +262,7 @@ BACK       Exit; in the details, back to the table
         self._selected: int | None = None   # None = follow the newest row
         self._detail: DetailScreen | None = None
         self._detail_uid: str | None = None
+        self._save_msg: tuple[str, str] | None = None   # (label, value) shown in the details
 
     def init(self, ctx) -> None:
         self._ctx = ctx
@@ -209,6 +281,7 @@ BACK       Exit; in the details, back to the table
     def render(self, c, img, theme=None) -> None:
         _t = theme or Theme()
         if self._detail is not None:
+            self._refresh_detail()
             self._detail.render(c, img, _t)
             return
 
@@ -263,6 +336,9 @@ BACK       Exit; in the details, back to the table
 
     def on_key(self, ctx, key: str) -> str | None:
         if self._detail is not None:
+            if key == "OK":
+                self._save_detail()
+                return None
             if self._detail.on_key(key) == "BACK":
                 self._close_detail()   # back to the live table, not out of the tool
             return None
@@ -317,14 +393,50 @@ BACK       Exit; in the details, back to the table
         with self._lock:
             if not self._tags:
                 return False
-            tag = dict(self._tags[self._resolve_selection(len(self._tags))])
-        self._detail_uid = tag["uid"]
-        self._detail = DetailScreen("TAG DETAILS", _detail_fields(tag), module_name="nfc_scan")
+            uid = self._tags[self._resolve_selection(len(self._tags))]["uid"]
+        self._detail_uid = uid
+        self._save_msg = None
+        self._detail = DetailScreen(
+            "TAG DETAILS", [], module_name="nfc_scan",
+            key_hints=[("OK", "Save"), ("▲▼", "Scroll"), ("BACK", "Back")],
+        )
+        self._refresh_detail()
         return True
+
+    def _refresh_detail(self) -> None:
+        """Rebuilds the open detail rows from the live tag data, so a re-read
+        (or the passing seconds) shows up without leaving the view."""
+        if self._detail is None:
+            return
+        with self._lock:
+            tag = next((dict(t) for t in self._tags if t["uid"] == self._detail_uid), None)
+            last = self._last_seen.get(self._detail_uid or "")
+        if tag is None:
+            return
+        rows = _detail_fields(tag)
+        extra: list[DetailField] = []
+        if last is not None:
+            extra.append(DetailField(key="seen", label="SEEN", value=_seen_text(_monotonic() - last)))
+        if self._save_msg is not None:
+            label, value = self._save_msg
+            extra.extend(_labelled_rows(label, _wrap_value(value, 2)))
+        self._detail.set_fields([rows[0], *extra, *rows[1:]])
+
+    def _save_detail(self) -> None:
+        with self._lock:
+            tag = next((dict(t) for t in self._tags if t["uid"] == self._detail_uid), None)
+        if tag is None:
+            return
+        try:
+            self._save_msg = ("SAVED", _save_tag(tag))
+        except Exception as exc:
+            _log.exception("nfc_scan: saving %s failed", tag["uid"])
+            self._save_msg = ("SAVE", f"ERR: {exc}"[:64])
 
     def _close_detail(self) -> None:
         self._detail = None
         self._detail_uid = None
+        self._save_msg = None
 
     # ------------------------------------------------------------------ #
     # Continuous listening (on-device UI)                                 #
@@ -333,16 +445,21 @@ BACK       Exit; in the details, back to the table
     def _clear_tags(self) -> None:
         with self._lock:
             self._tags = []
-            self._seen = set()
+            self._last_seen = {}
         self._table.scroll_offset = 0
         self._selected = None
 
     def _add_tag(self, tag: dict) -> None:
+        """Adds a new UID as a row; a UID already listed keeps its row but takes
+        the latest data (the tag may have been rewritten) and a fresh 'seen' time."""
+        uid = tag["uid"]
         with self._lock:
-            if tag["uid"] in self._seen:
-                return
-            self._seen.add(tag["uid"])
-            self._tags.append(tag)
+            if uid in self._last_seen:
+                index = next(i for i, t in enumerate(self._tags) if t["uid"] == uid)
+                self._tags[index] = tag
+            else:
+                self._tags.append(tag)
+            self._last_seen[uid] = _monotonic()
 
     def _start_listening(self) -> None:
         if self._thread is not None and self._thread.is_alive():

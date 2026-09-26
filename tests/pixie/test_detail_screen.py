@@ -61,3 +61,50 @@ def test_render_empty_fields_does_not_crash():
 def test_accent_field_render_does_not_crash():
     fields = [DetailField(key="s", label="Status", value="UP", accent=True)]
     _render(DetailScreen(title="T", fields=fields))
+
+
+# ---------------------------------------------------------------------------
+# set_fields(): live-updating detail views (NFC tag details keep refreshing)
+# ---------------------------------------------------------------------------
+
+def test_set_fields_replaces_the_rows():
+    screen = _make()
+    screen.set_fields([DetailField(key="a", label="A", value="1")])
+    assert [f.key for f in screen._fields] == ["a"]
+
+
+def test_set_fields_keeps_the_scroll_position_when_still_valid():
+    screen = _make()
+    screen.on_key("DOWN")
+    screen.set_fields([DetailField(key=str(i), label="L", value="v") for i in range(5)])
+    assert screen._scroll_offset == 1
+
+
+def test_set_fields_clamps_the_scroll_position_when_rows_disappear():
+    screen = _make([DetailField(key=str(i), label="L", value="v") for i in range(10)])
+    for _ in range(8):
+        screen.on_key("DOWN")
+    screen.set_fields([DetailField(key="only", label="L", value="v")])
+    assert screen._scroll_offset == 0
+
+
+# ---------------------------------------------------------------------------
+# key_hints: optional custom footer, default unchanged
+# ---------------------------------------------------------------------------
+
+def _captured_hints(monkeypatch, screen):
+    import pixie.screens.detail_screen as mod
+    seen = []
+    monkeypatch.setattr(mod, "render_key_hints", lambda draw, img, hints, **kw: seen.append(list(hints)))
+    _render(screen)
+    return seen[-1]
+
+
+def test_default_footer_is_unchanged(monkeypatch):
+    assert _captured_hints(monkeypatch, _make()) == [("▲▼", "Scroll"), ("BACK", "Back")]
+
+
+def test_custom_footer_hints_are_rendered(monkeypatch):
+    hints = [("OK", "Save"), ("▲▼", "Scroll"), ("BACK", "Back")]
+    screen = DetailScreen(title="T", fields=[], key_hints=hints)
+    assert _captured_hints(monkeypatch, screen) == hints
