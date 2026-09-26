@@ -1,0 +1,311 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import time
+
+import pytest
+from PIL import Image
+
+from flint.core.context import FlintContext
+from flint.core.registry import Registry
+from flint.display.config import ScaledDraw
+from flint.hal.factory import get_hal
+from flint.hal.mock.nfc import _emv_response
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+@pytest.fixture
+def tool():
+    from tools.nfc.emv_read import EmvReadTool
+    return EmvReadTool()
+
+
+def _wait_for(cond, timeout=2.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if cond():
+            return True
+        time.sleep(0.01)
+    return cond()
+
+
+def _render(tool):
+    img = Image.new("RGB", (320, 170))
+    tool.render(ScaledDraw(img), img)
+
+
+# ---------------------------------------------------------------------------
+# Tool contract
+# ---------------------------------------------------------------------------
+
+def test_emv_read_registered():
+    reg = Registry()
+    reg.discover("tools")
+    t = reg.get("emv_read")
+    assert t is not None
+    assert t.name
+    assert t.category == "NFC"
+
+
+def test_init_returns_under_16ms(tool, ctx):
+    start = time.perf_counter()
+    tool.init(ctx)
+    elapsed = time.perf_counter() - start
+    tool.deinit(ctx)
+    assert elapsed < 0.016, f"init took {elapsed*1000:.1f}ms, must be < 16ms"
+
+
+def test_deinit_idempotent(tool, ctx):
+    tool.init(ctx)
+    tool.deinit(ctx)
+    tool.deinit(ctx)
+
+
+def test_deinit_without_init_does_not_raise(tool, ctx):
+    tool.deinit(ctx)
+
+
+def test_render_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    _render(tool)
+    tool.deinit(ctx)
+
+
+def test_render_with_theme_does_not_raise(tool, ctx):
+    from flint.ui.theme import Theme
+    tool.init(ctx)
+    img = Image.new("RGB", (320, 170))
+    tool.render(ScaledDraw(img), img, theme=Theme())
+    tool.deinit(ctx)
+
+
+def test_on_key_ok_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    tool.deinit(ctx)
+
+
+def test_on_key_back_returns_back(tool, ctx):
+    tool.init(ctx)
+    assert tool.on_key(ctx, "BACK") == "BACK"
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Read flow against the mock ISO-DEP/EMV tag
+# ---------------------------------------------------------------------------
+
+def test_read_succeeds_against_the_mock_card(tool, ctx):
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._result is not None)
+    assert tool._result.pan.replace(" ", "") == "4761739412345678"
+    assert tool._detail is not None
+    tool.deinit(ctx)
+
+
+def test_render_after_a_successful_read_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._detail is not None)
+    _render(tool)
+    tool.deinit(ctx)
+
+
+def test_detail_fields_show_masked_pan_not_the_full_number(tool, ctx):
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._detail is not None)
+    values = {f.label: f.value for f in tool._detail._fields}
+    assert values["PAN"] == "476173 **** 5678"
+    tool.deinit(ctx)
+
+
+class _NoTagHAL:
+    def nfc_apdu_select(self, timeout_s=8.0):
+        return None
+
+    def nfc_apdu_close(self):
+        pass
+
+
+def test_no_tag_sets_an_error(tool):
+    ctx = FlintContext(hal=_NoTagHAL())
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._error is not None)
+    assert "no ISO-DEP tag" in tool._error
+    _render(tool)  # error state must render without crashing
+    tool.deinit(ctx)
+
+
+class _NonEmvHAL:
+    def nfc_apdu_select(self, timeout_s=8.0):
+        return {"uid": "04:AA", "type": "NFC-A", "atqa": "03:44", "sak": 0x20, "ats": b"\x02"}
+
+    def nfc_apdu_transceive(self, apdu, timeout_s=3.0):
+        return b"\x6A\x82"  # not found -> PPSE fails
+
+    def nfc_apdu_close(self):
+        pass
+
+
+def test_non_emv_card_sets_an_error(tool):
+    ctx = FlintContext(hal=_NonEmvHAL())
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._error is not None)
+    assert "not an EMV card" in tool._error
+    tool.deinit(ctx)
+
+
+def test_apdu_session_is_always_closed_even_on_success():
+    closed = []
+
+    class _ClosingHAL:
+        def nfc_apdu_select(self, timeout_s=8.0):
+            return {"uid": "04:AA", "type": "NFC-A", "atqa": "03:44", "sak": 0x20, "ats": b"\x02"}
+
+        def nfc_apdu_transceive(self, apdu, timeout_s=3.0):
+            return _emv_response(bytes(apdu))
+
+        def nfc_apdu_close(self):
+            closed.append(1)
+
+    from tools.nfc.emv_read import EmvReadTool
+    tool = EmvReadTool()
+    ctx = FlintContext(hal=_ClosingHAL())
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._result is not None)
+    assert closed
+    tool.deinit(ctx)
+
+
+def test_deinit_swallows_a_close_failure(tool):
+    class _HAL:
+        def nfc_apdu_select(self, timeout_s=8.0):
+            return None
+
+        def nfc_apdu_close(self):
+            raise OSError("SPI xfer failed")
+
+    ctx = FlintContext(hal=_HAL())
+    tool.init(ctx)
+    tool.deinit(ctx)  # must not raise
+
+
+def test_double_ok_does_not_start_a_second_read(tool):
+    calls = []
+
+    class _SlowHAL:
+        def nfc_apdu_select(self, timeout_s=8.0):
+            calls.append(1)
+            time.sleep(0.2)
+            return None
+
+        def nfc_apdu_close(self):
+            pass
+
+    ctx = FlintContext(hal=_SlowHAL())
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")  # a read is already running from init(); must be a no-op
+    _wait_for(lambda: not tool._reading)
+    assert len(calls) == 1
+    tool.deinit(ctx)
+
+
+def test_ok_retries_after_a_failure(tool):
+    class _CountingNoTagHAL(_NoTagHAL):
+        def __init__(self):
+            self.calls = 0
+
+        def nfc_apdu_select(self, timeout_s=8.0):
+            self.calls += 1
+            return None
+
+    hal = _CountingNoTagHAL()
+    ctx = FlintContext(hal=hal)
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._error is not None)
+    tool.on_key(ctx, "OK")
+    assert _wait_for(lambda: hal.calls >= 2)
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Detail navigation and save
+# ---------------------------------------------------------------------------
+
+def test_back_in_details_returns_to_the_status_screen(tool, ctx):
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._detail is not None)
+    assert tool.on_key(ctx, "BACK") is None
+    assert tool._detail is None
+    assert tool.on_key(ctx, "BACK") == "BACK"
+    tool.deinit(ctx)
+
+
+@pytest.fixture
+def loot(monkeypatch, tmp_path):
+    import tools.nfc.emv_read as mod
+    monkeypatch.setattr(mod, "_LOOT_DIR", tmp_path / "EMV")
+    return tmp_path / "EMV"
+
+
+def test_ok_in_details_saves_full_unmasked_data(tool, ctx, loot):
+    import json
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._detail is not None)
+    tool.on_key(ctx, "OK")
+    saved = list(loot.glob("*.json"))
+    assert len(saved) == 1
+    data = json.loads(saved[0].read_text())
+    assert data["pan"] == "4761 7394 1234 5678"  # full PAN in the file, masked only on screen
+    assert data["name"] == "TEST CARDHOLDER"
+    tool.deinit(ctx)
+
+
+def test_saved_file_is_private(tool, ctx, loot):
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._detail is not None)
+    tool.on_key(ctx, "OK")
+    (path,) = list(loot.glob("*.json"))
+    assert (path.stat().st_mode & 0o777) == 0o600
+
+
+def test_save_confirms_on_screen(tool, ctx, loot):
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._detail is not None)
+    tool.on_key(ctx, "OK")
+    values = {f.label: f.value for f in tool._detail._fields}
+    assert values["SAVED"]
+
+
+def test_save_failure_is_shown_not_raised(tool, ctx, monkeypatch, tmp_path):
+    import tools.nfc.emv_read as mod
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    monkeypatch.setattr(mod, "_LOOT_DIR", blocker / "EMV")  # mkdir under a file must fail
+    tool.init(ctx)
+    assert _wait_for(lambda: tool._detail is not None)
+    tool.on_key(ctx, "OK")
+    values = {f.label: f.value for f in tool._detail._fields}
+    assert values["SAVE"].startswith("ERR")
+
+
+# ---------------------------------------------------------------------------
+# CLI support (Track 2)
+# ---------------------------------------------------------------------------
+
+def test_cli_run_reads_the_mock_card(tool, ctx):
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["pan"] == "4761 7394 1234 5678"
+    assert result["data"]["name"] == "TEST CARDHOLDER"
+
+
+def test_cli_run_reports_no_tag(tool):
+    events = []
+    tool.cli_run(FlintContext(hal=_NoTagHAL()), {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["pan"] is None
