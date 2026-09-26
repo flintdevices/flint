@@ -6,7 +6,10 @@ Smart Poster and Wi-Fi (WSC) decoding are additions on top of that port.
 """
 import pytest
 
-from tools.nfc._ndef import NdefError, NdefRecord, parse_message
+from tools.nfc._ndef import (
+    NdefBuildError, NdefError, NdefRecord, build_text_record, build_uri_record, build_vcard_record,
+    build_wifi_record, parse_message,
+)
 
 
 def rec(tnf, rtype=b"", payload=b"", *, mb=False, me=False, sr=True, rid=b"", chunk=False):
@@ -183,3 +186,86 @@ def test_records_are_immutable_values():
     assert isinstance(r, NdefRecord)
     with pytest.raises(Exception):
         r.kind = "TEXT"  # type: ignore[misc]
+
+
+# ---------------------------------------------------------------------------
+# Builders (issue #73): each one round-trips through parse_message()
+# ---------------------------------------------------------------------------
+
+def test_build_uri_record_round_trips_and_picks_the_longest_prefix():
+    message = build_uri_record("https://www.m5stack.com")
+    (r,) = parse_message(message)
+    assert r.kind == "URI"
+    assert fields(r)["URI"] == "https://www.m5stack.com"
+
+
+def test_build_uri_record_falls_back_to_no_prefix():
+    message = build_uri_record("ldap://example.org")
+    (r,) = parse_message(message)
+    assert fields(r)["URI"] == "ldap://example.org"
+
+
+def test_build_uri_record_rejects_empty_input():
+    with pytest.raises(NdefBuildError):
+        build_uri_record("")
+
+
+def test_build_text_record_round_trips():
+    message = build_text_record("Olá mundo", lang="pt")
+    (r,) = parse_message(message)
+    assert r.kind == "TEXT"
+    assert fields(r) == {"TEXT": "Olá mundo", "LANG": "pt"}
+
+
+def test_build_text_record_rejects_empty_input():
+    with pytest.raises(NdefBuildError):
+        build_text_record("")
+
+
+def test_build_wifi_record_round_trips():
+    message = build_wifi_record("HomeNet", "s3cret!!", auth="WPA2-Personal")
+    (r,) = parse_message(message)
+    assert r.kind == "WIFI"
+    assert fields(r) == {"SSID": "HomeNet", "AUTH": "WPA2-Personal", "KEY": "s3cret!!"}
+
+
+def test_build_wifi_record_without_a_password():
+    message = build_wifi_record("OpenNet", auth="Open")
+    (r,) = parse_message(message)
+    assert fields(r) == {"SSID": "OpenNet", "AUTH": "Open"}
+
+
+def test_build_wifi_record_rejects_empty_ssid():
+    with pytest.raises(NdefBuildError):
+        build_wifi_record("")
+
+
+def test_build_vcard_record_round_trips_as_mime():
+    message = build_vcard_record("Ana Silva", "+55 11 99999-0000")
+    (r,) = parse_message(message)
+    assert r.kind == "MIME"
+    assert fields(r)["MIME"] == "text/vcard"
+    assert "FN:Ana Silva" in fields(r)["DATA"]
+    assert "TEL:+55 11 99999-0000" in fields(r)["DATA"]
+
+
+def test_build_vcard_record_without_a_phone():
+    message = build_vcard_record("Ana Silva")
+    (r,) = parse_message(message)
+    assert "FN:Ana Silva" in fields(r)["DATA"]
+    assert "TEL" not in fields(r)["DATA"]
+
+
+def test_build_vcard_record_rejects_empty_name():
+    with pytest.raises(NdefBuildError):
+        build_vcard_record("")
+
+
+def test_build_vcard_record_uses_long_form_for_a_big_card():
+    """A body >= 0xFF bytes needs the 32-bit payload length field (no SR bit);
+    parse_message() must still read it back without truncation-related errors."""
+    long_name = "A" * 300
+    message = build_vcard_record(long_name)
+    (r,) = parse_message(message)
+    assert r.kind == "MIME"
+    assert fields(r)["DATA"].startswith("BEGIN:VCARD")

@@ -166,6 +166,68 @@ def _decode_record(tnf: int, rtype: bytes, payload: bytes, depth: int) -> NdefRe
     return NdefRecord("OTHER", type_name, (("RECORD", type_name or "-"), ("SIZE", f"{len(payload)} B")))
 
 
+class NdefBuildError(ValueError):
+    """A build_*_record() input cannot be encoded (empty required field)."""
+
+
+def _wsc_attr(attr_id: int, value: bytes) -> bytes:
+    return attr_id.to_bytes(2, "big") + len(value).to_bytes(2, "big") + value
+
+
+def build_uri_record(uri: str) -> bytes:
+    """Single-record NDEF message (MB|ME|SR) with a URI record. Picks the
+    longest matching well-known prefix from URI_PREFIXES (e.g. "https://www."
+    over "https://") so the stored URI is as short as possible, mirroring
+    what parse_message()'s URI_PREFIXES table expands back on read."""
+    if not uri:
+        raise NdefBuildError("URI is empty")
+    code, rest = 0, uri
+    for candidate, prefix in sorted(enumerate(URI_PREFIXES), key=lambda kv: -len(kv[1])):
+        if prefix and uri.startswith(prefix):
+            code, rest = candidate, uri[len(prefix):]
+            break
+    payload = bytes([code]) + rest.encode("utf-8")
+    return bytes([_MB | _ME | _SR | _TNF_WELL_KNOWN, 1, len(payload), ord("U")]) + payload
+
+
+def build_text_record(text: str, lang: str = "en") -> bytes:
+    """Single-record NDEF message (MB|ME|SR) with a UTF-8 Text record."""
+    if not text:
+        raise NdefBuildError("text is empty")
+    lang_b = lang.encode("ascii")
+    payload = bytes([len(lang_b)]) + lang_b + text.encode("utf-8")
+    return bytes([_MB | _ME | _SR | _TNF_WELL_KNOWN, 1, len(payload), ord("T")]) + payload
+
+
+def build_wifi_record(ssid: str, password: str = "", auth: str = "WPA2-Personal") -> bytes:
+    """Single-record NDEF message (MB|ME|SR) with a Wi-Fi Simple Configuration
+    (application/vnd.wfa.wsc) credential — the counterpart to _decode_wifi()."""
+    if not ssid:
+        raise NdefBuildError("SSID is empty")
+    auth_code = next((code for code, name in _WSC_AUTH_NAMES.items() if name == auth), 0x0020)
+    credential = _wsc_attr(_WSC_SSID, ssid.encode("utf-8")) + _wsc_attr(_WSC_AUTH, auth_code.to_bytes(2, "big"))
+    if password:
+        credential += _wsc_attr(_WSC_KEY, password.encode("utf-8"))
+    payload = _wsc_attr(_WSC_CREDENTIAL, credential)
+    mime = _WSC_MIME.encode("ascii")
+    return bytes([_MB | _ME | _SR | _TNF_MIME, len(mime), len(payload)]) + mime + payload
+
+
+def build_vcard_record(name: str, phone: str = "") -> bytes:
+    """Single-record NDEF message with a text/vcard MIME record (vCard 3.0)."""
+    if not name:
+        raise NdefBuildError("name is empty")
+    lines = ["BEGIN:VCARD", "VERSION:3.0", f"FN:{name}"]
+    if phone:
+        lines.append(f"TEL:{phone}")
+    lines.append("END:VCARD")
+    body = ("\r\n".join(lines) + "\r\n").encode("utf-8")
+    mime = b"text/vcard"
+    if len(body) < 0xFF:
+        return bytes([_MB | _ME | _SR | _TNF_MIME, len(mime), len(body)]) + mime + body
+    return bytes([_MB | _ME | _TNF_MIME, len(mime)]) + len(body).to_bytes(4, "big") + mime + body
+
+
 def parse_message(data: bytes, *, _depth: int = 0) -> "list[NdefRecord]":
     """Parses one NDEF message. Raises NdefError (with a human-readable reason)
     for anything the vendor parser would reject."""
