@@ -8,7 +8,9 @@ _NDEF_URI_FLINT = bytes([0xD1, 0x01, len(_URI_PAYLOAD), ord("U")]) + _URI_PAYLOA
 
 _MOCK_TAGS: list[dict[str, object]] = [
     {"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8},
-    {"uid": "E0:04:01:23:45:67:89:AB", "type": "NFC-V", "atqa": None, "sak": None},
+    # ISO-DEP (14443-4) tag, e.g. a DESFire/EMV card: only reachable via RATS,
+    # never through the plain Type 2 read path above.
+    {"uid": "04:11:22:33:44:55:66", "type": "NFC-A", "atqa": "03:44", "sak": 0x20},
     {
         "uid": "04:81:B9:52:D6:2A:81",
         "type": "NFC-A",
@@ -27,7 +29,10 @@ _MOCK_TAGS: list[dict[str, object]] = [
 
 class MockNfcHAL(NfcPort):
     def capabilities(self) -> dict:
-        return {"has_nfc": True, "protocols": ["NFC-A", "NFC-B", "NFC-F", "NFC-V"]}
+        # Only NFC-A (ISO 14443-A) is implemented by RealNfcHAL today — see
+        # its module docstring. Advertising NFC-B/F/V here would be a mock
+        # that lies about hardware the real HAL cannot actually reach.
+        return {"has_nfc": True, "protocols": ["NFC-A"]}
 
     def scan(self, timeout_s: float = 3.0) -> list[dict]:
         time.sleep(0.001)

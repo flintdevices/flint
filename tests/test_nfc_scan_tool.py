@@ -855,3 +855,43 @@ def test_cli_result_keeps_plain_tags_readable(tool, ctx):
     result = next(e for e in events if e["type"] == "result")
     plain = [t for t in result["data"]["tags"] if t["uid"] == "04:AB:CD:EF"][0]
     assert plain["sak"] == 8 and plain["type"] == "NFC-A" and plain["ndef"] is None
+
+
+# ---------------------------------------------------------------------------
+# SAK -> family hint (issue #65, Level 1: one complete table)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("sak,family", [
+    (0x00, "Type 2 (Ultralight/NTAG)"),
+    (0x08, "MIFARE Classic 1K"),
+    (0x09, "MIFARE Classic Mini"),
+    (0x18, "MIFARE Classic 4K"),
+    (0x20, "ISO-DEP (14443-4)"),
+    (0x28, "MIFARE Classic 1K"),
+    (0x38, "MIFARE Classic 4K"),
+])
+def test_family_for_sak_known_values(sak, family):
+    from tools.nfc.nfc_scan import _family_for_sak
+    assert _family_for_sak(sak) == family
+
+
+def test_family_for_sak_treats_any_unlisted_sak_with_bit_0x20_as_iso_dep():
+    from tools.nfc.nfc_scan import _family_for_sak
+    assert _family_for_sak(0x60) == "ISO-DEP (14443-4)"
+
+
+def test_family_for_sak_is_none_for_unknown_sak_without_iso_dep_bit():
+    from tools.nfc.nfc_scan import _family_for_sak
+    assert _family_for_sak(0x01) is None
+
+
+def test_family_for_sak_is_none_without_a_sak():
+    from tools.nfc.nfc_scan import _family_for_sak
+    assert _family_for_sak(None) is None
+
+
+def test_detail_and_export_agree_on_an_iso_dep_family():
+    from tools.nfc.nfc_scan import _tag_export
+    tag = {"uid": "04:AA", "type": "NFC-A", "atqa": "03:44", "sak": 0x60}
+    assert dict(_fields(tag))["FAMILY"] == "ISO-DEP (14443-4)"
+    assert _tag_export(tag)["family"] == "ISO-DEP (14443-4)"

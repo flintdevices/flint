@@ -62,3 +62,18 @@ def test_mock_nfc_scan_type_is_valid():
     tags = hal.nfc_scan(timeout_s=1.0)
     for tag in tags:
         assert tag["type"] in _VALID_TYPES
+
+
+def test_mock_nfc_only_advertises_the_protocols_the_real_hal_implements():
+    """RealNfcHAL only does NFC-A (ISO 14443-A): the mock must not claim more."""
+    assert get_hal().nfc_capabilities()["protocols"] == ["NFC-A"]
+
+
+def test_mock_nfc_scan_only_returns_tags_the_real_hal_could_produce():
+    for tag in get_hal().nfc_scan(timeout_s=1.0):
+        assert tag["type"] == "NFC-A"
+        assert tag["sak"] is not None, "an NFC-A tag always answers SELECT with a SAK"
+
+
+def test_mock_nfc_scan_includes_an_iso_dep_tag():
+    assert any(t["sak"] is not None and t["sak"] & 0x20 for t in get_hal().nfc_scan(timeout_s=1.0))

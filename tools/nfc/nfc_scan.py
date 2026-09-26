@@ -51,9 +51,25 @@ _DETAIL_MAX_RECORDS = 6
 _SAK_FAMILY = {
     0x00: "Type 2 (Ultralight/NTAG)",
     0x08: "MIFARE Classic 1K",
+    0x09: "MIFARE Classic Mini",
     0x18: "MIFARE Classic 4K",
     0x20: "ISO-DEP (14443-4)",
+    0x28: "MIFARE Classic 1K",   # same silicon family as 0x08, seen on some clones
+    0x38: "MIFARE Classic 4K",   # same silicon family as 0x18, seen on some clones
 }
+
+
+def _family_for_sak(sak: "int | None") -> "str | None":
+    """Family hint for a SAK not in the exact-match table above: bit 0x20 set
+    (and not already a known family) means ISO-DEP (14443-4) is layered on
+    top — covers DESFire, MIFARE Plus SL3, NTAG 4xx, and other ISO-DEP tags
+    that do not use the plain SAK=0x20 byte."""
+    if sak is None:
+        return None
+    family = _SAK_FAMILY.get(sak)
+    if family is not None:
+        return family
+    return "ISO-DEP (14443-4)" if (sak & 0x20) else None
 
 _ERROR_MAX_LEN = 96
 _ERROR_WRAP_COLS = 34
@@ -162,7 +178,7 @@ def _detail_fields(tag: dict) -> list[DetailField]:
         DetailField(key="atqa", label="ATQA", value=tag.get("atqa") or "-"),
         DetailField(key="sak", label="SAK", value=f"0x{sak:02X}" if sak is not None else "-"),
     ]
-    family = _SAK_FAMILY.get(sak) if sak is not None else None
+    family = _family_for_sak(sak)
     if family:
         identity.append(DetailField(key="family", label="FAMILY", value=family))
     version = tag.get("version")
@@ -230,7 +246,7 @@ def _tag_export(tag: dict, saved_at: "str | None" = None) -> dict:
         "type": tag["type"],
         "atqa": tag.get("atqa"),
         "sak": sak,
-        "family": _SAK_FAMILY.get(sak) if sak is not None else None,
+        "family": _family_for_sak(sak),
         "chip": _chip_name(version) if version else None,
         "version_hex": version.hex() if version else None,
         "ndef": exported_ndef,

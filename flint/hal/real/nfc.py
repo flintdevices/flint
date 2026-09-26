@@ -148,18 +148,6 @@ def _select_command(level: int) -> int:
     return 0x91 + level * 2  # SEL_CASCADE_LEVEL_{1,2,3} = 0x93/0x95/0x97
 
 
-def _type_name_for_sak(sak: int) -> str:
-    if sak == 0x00:
-        return "NFC Forum Type 2 / Ultralight-compatible"
-    if sak in (0x08, 0x28):
-        return "MIFARE Classic 1K-compatible"
-    if sak == 0x09:
-        return "MIFARE Classic Mini-compatible"
-    if sak in (0x18, 0x38):
-        return "MIFARE Classic 4K-compatible"
-    return "NFC-A / ISO-DEP (Type 4-compatible)" if (sak & 0x20) else "NFC-A tag"
-
-
 def _no_response_timer_value(timeout_s: float, slow_step: bool) -> int:
     carrier_hz = 13_560_000
     step = 4096 if slow_step else 64
