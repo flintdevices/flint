@@ -22,7 +22,7 @@ from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.keys import KEY2
 from pixie.screens.param_screen import ParamDef
-from pixie.widgets import ScrollableTable, StatCard, StatsGrid
+from pixie.widgets import ScrollableTable, StatCard, StatsGrid, ROW_H
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 _HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 2
-_ROW_H = 14
+_ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 _WINDOW_SEC = 10
 _VIEWS = ["Live", "Alerts", "Stats"]
 _MODEL_FILE = "anomaly_model.pkl"

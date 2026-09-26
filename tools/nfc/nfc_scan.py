@@ -20,7 +20,7 @@ from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.screens.detail_screen import DetailField, DetailScreen
 from pixie.screens.param_screen import ParamDef
-from pixie.widgets import ScrollableTable
+from pixie.widgets import ScrollableTable, ROW_H
 from tools.nfc._ndef import NdefError, NdefRecord, parse_message
 
 _log = logging.getLogger(__name__)
@@ -38,7 +38,7 @@ _SCANNING = "scanning"   # listening for tags (with or without rows yet)
 _POLL_TIMEOUT_S = 0.5    # per nfc_scan() call; keeps BACK / deinit responsive
 _POLL_PAUSE_S   = 0.3    # after a hit, so a tag left on the reader is not re-read in a tight loop
 _JOIN_TIMEOUT_S = 1.0    # deinit waits this long for the RF field to be switched off
-_ROW_H          = 14     # ScrollableTable row height
+_ROW_H          = ROW_H  # tracks pixie.widgets.scrollable_table's row height (ADR-0020)
 
 _DETAIL_VALUE_COLS  = 32   # DetailScreen right-aligns one line per row; longer values wrap
 _DETAIL_TEXT_ROWS   = 4    # decoded NDEF text rows before it is cut with an ellipsis

@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from pixie.font import load_font
+from pixie.layout import text_row_height
 from pixie.tokens import (
     BG_ELEVATED, BG_SECONDARY, CYAN_500, STONE_800,
     TEXT_MUTED, TEXT_PRIMARY, TEXT_SIZE,
@@ -12,7 +13,11 @@ if TYPE_CHECKING:
     from PIL import Image
     from pixie.render_target import RenderTarget
 
-_ROW_H = 14
+# Cells are drawn in TEXT_SIZE["xs"]; height derived from font metrics (ADR-0020).
+_ROW_H = text_row_height(TEXT_SIZE["xs"])
+ROW_H = _ROW_H  # public alias — callers that lay out space around the table
+                # (e.g. reserving room for exactly one row) import this instead
+                # of re-declaring their own _ROW_H literal.
 
 
 @dataclass

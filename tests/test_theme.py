@@ -16,7 +16,8 @@ def test_default_theme_has_expected_fields():
     assert t.accent == CYAN_500
     assert t.muted == TEXT_MUTED
     assert t.status_bg == STONE_900
-    assert t.font_size_sm == 10
+    # ADR-0020: xs/sm raised to the 12px readability floor (was 9/10).
+    assert t.font_size_sm == 12
     assert t.font_size_md == 12
     assert t.font_size_lg == 16
     assert t.status_bar_h == 18

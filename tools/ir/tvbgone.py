@@ -18,13 +18,13 @@ from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
-from pixie.widgets import SelectField
+from pixie.widgets import SelectField, ROW_H
 from tools.ir._parser import parse_ir_file
 
 _HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 4
-_ROW_H = 14
+_ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 _BAR_H = 6
 _GAP_S = 0.205  # 205 ms inter-code gap
 

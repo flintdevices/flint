@@ -11,12 +11,12 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.screens.param_screen import ParamDef
-from pixie.widgets import ScrollableTable
+from pixie.widgets import ScrollableTable, ROW_H
 
 _HEADER_H  = HEADER_H
 _PAD_X     = 4
 _PAD_Y     = 4
-_ROW_H     = 14
+_ROW_H     = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 _MAX_HIST  = 50
 
 _DEFAULT_FREQ  = 915.0

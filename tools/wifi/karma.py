@@ -34,11 +34,12 @@ from flint.display.theme import (
     WARNING,
 )
 from flint.ui.theme import Theme
+from pixie.layout import text_row_height
 from flint.ui.monitor_unavailable import MonitorGate
 from flint.ui.key_hints import HINT_H, render_key_hints
 from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef, ParamScreen
-from pixie.widgets import ScrollableTable
+from pixie.widgets import ScrollableTable, ROW_H
 
 _ASSETS_DIR = Path(__file__).parent / "assets"
 
@@ -66,10 +67,14 @@ _TMP_DIR = "/tmp/flint_karma"
 _HOSTAPD_CONF = f"{_TMP_DIR}/hostapd.conf"
 _DNSMASQ_CONF = f"{_TMP_DIR}/dnsmasq.conf"
 
-_HEADER_H = 18
+# Custom flat header (title text at y=3, no gradient chrome); height derived
+# from font metrics instead of a hand-picked literal (ADR-0020). Theme(), not
+# pixie.tokens.TEXT_SIZE, is the source here — raw_color_guard bans tools/
+# from importing raw tokens directly (Theme.font_size_xs == TEXT_SIZE["xs"]).
+_HEADER_H = 3 + text_row_height(Theme().font_size_xs)
 _PAD_X = 4
 _PAD_Y = 2
-_ROW_H = 14
+_ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 _ROWS_VISIBLE = 8
 
 

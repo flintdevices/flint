@@ -22,6 +22,8 @@ from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.display.theme import BG_ELEVATED, ERROR, SUCCESS, WARNING
 from flint.ui.theme import Theme
 from flint.wifi.evil_portal_runtime import EVIL_PORTAL_RUNTIME
+from pixie.layout import text_row_height
+from pixie.widgets import ROW_H
 
 _ASSETS_DIR = Path(__file__).parent / "assets"
 
@@ -36,8 +38,12 @@ def _load_templates() -> dict[str, str]:
 _TEMPLATES: dict[str, str] = _load_templates()
 _TEMPLATE_KEYS = list(_TEMPLATES.keys())
 
-_HEADER_H = 18
-_ROW_H = 14
+# Custom flat header (title text at y=3, no gradient chrome); height derived
+# from font metrics instead of a hand-picked literal (ADR-0020). Theme(), not
+# pixie.tokens.TEXT_SIZE, is the source here — raw_color_guard bans tools/
+# from importing raw tokens directly (Theme.font_size_xs == TEXT_SIZE["xs"]).
+_HEADER_H = 3 + text_row_height(Theme().font_size_xs)
+_ROW_H = ROW_H  # tracks pixie.widgets.scrollable_table's row height
 
 
 @flint_tool

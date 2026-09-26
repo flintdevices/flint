@@ -142,6 +142,12 @@ Primary brand color.
 
 # Typography
 
+Font choice follows the CardputerZero AppStore guidelines: DejaVu Sans for
+Western scripts, JetBrains Mono for terminals/code, Noto CJK for CJK — 12px
+or larger, Regular weight or heavier, for good display quality. FLINT is a
+terminal-style tool interface, so it uses the "terminal/code" font
+throughout rather than mixing in a separate display face.
+
 ## Font Families
 
 ### Display Font
@@ -154,8 +160,15 @@ Use for:
 * identity
 
 ```css
-font-family: 'Orbitron', monospace;
+font-family: 'JetBrains Mono', monospace;
+font-weight: bold;
 ```
+
+An earlier revision of this document specified a pixel-art display face
+(Orbitron, later Born2bSportyV2 — see ADR-0010). Neither was ever wired up;
+`pixie.font.load_display_font()` has always fallen back to the bold body
+font. ADR-0020 makes that the settled choice instead of reopening it — no
+separate display font ships today.
 
 ---
 
@@ -174,22 +187,45 @@ Use for:
 font-family: 'JetBrains Mono', monospace;
 ```
 
+Loaded with `layout_engine=BASIC` (see `pixie/font.py`), not Pillow's
+default: the raqm engine, when present on the host, silently applies
+JetBrains Mono's programming ligatures (`<=` → `≤`, `!=` → `≠`, `->` → `→`,
+...). That is wrong for a monospace terminal UI twice over — it changes what
+captured/raw tool output actually displays, and it breaks fixed-width column
+alignment.
+
 ---
 
 # Typography Scale
 
-| Token       | Size |
-| ----------- | ---- |
-| `text-xs`   | 10px |
-| `text-sm`   | 12px |
-| `text-base` | 14px |
-| `text-md`   | 16px |
-| `text-lg`   | 18px |
-| `text-xl`   | 22px |
-| `text-2xl`  | 28px |
-| `text-3xl`  | 36px |
-| `text-4xl`  | 48px |
-| `text-5xl`  | 64px |
+| Token       | Size | Notes |
+| ----------- | ---- | ----- |
+| `text-xs`   | 12px | Compact controls: table cells, key hints, keyboard keys |
+| `text-sm`   | 12px | Body/menu text |
+| `text-base` | 12px | Body text |
+| `text-md`   | 14px | |
+| `text-lg`   | 16px | |
+| `text-xl`   | 20px | |
+| `text-2xl`  | 24px | |
+| `text-3xl`  | 32px | |
+| `text-4xl`  | 40px | |
+| `text-5xl`  | 56px | |
+| `text-6xl`  | 64px | |
+| `text-7xl`  | 80px | Icon glyphs (`font_size_icon`) |
+
+12px is the floor for any text a user reads (ADR-0020) — it is the minimum
+CardputerZero recommends for good display quality. `xs` and `sm` used to sit
+below it (9px/10px) despite being the primary sizes for compact body text
+(`ScrollableTable` cells, key hints, keyboard keys), not just decorative
+badges, which made most on-screen text render under the recommended
+minimum. All three of `xs`/`sm`/`base` are 12px today; they are kept as
+distinct tokens rather than collapsed into one so a future size hierarchy
+can reintroduce a gap between them without touching every call site.
+
+Row, header, and footer heights (`pixie.layout.text_row_height` /
+`header_height` / `glyph_height`) are derived from these sizes rather than
+hand-picked as independent literals, so raising a size here no longer
+requires re-tuning every screen's layout by hand.
 
 ---
 

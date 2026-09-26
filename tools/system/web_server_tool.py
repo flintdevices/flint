@@ -17,6 +17,7 @@ from pixie.screens.param_screen import ParamDef
 from pixie.widgets.text_input import TextInput
 from pixie.widgets.select_field import SelectField
 from pixie.widgets.button import Button
+from pixie.layout import text_row_height
 
 _FOCUS_USER = 0
 _FOCUS_PASS = 1
@@ -197,7 +198,7 @@ BACK    Exit
 
         fy = y0 + 16
         field_w = img.width - t.padding_x * 2
-        row_h = 18
+        row_h = text_row_height(t.font_size_sm)  # ADR-0020
 
         self._inp_user.render(
             c, img,

@@ -1,6 +1,7 @@
 from PIL import ImageDraw, Image, ImageFont
 from flint.display.theme import _load_font_px
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
+from pixie.font import BASIC_LAYOUT
 
 __all__ = ["DISPLAY_WIDTH", "DISPLAY_HEIGHT", "ScaledDraw"]
 
@@ -49,8 +50,10 @@ class ScaledDraw:
             key = (font.path, font.size)
             if key not in self._font_cache:
                 try:
+                    # BASIC layout: no raqm ligature substitution (same reason
+                    # as pixie.font) — this reload must not re-introduce it.
                     self._font_cache[key] = ImageFont.truetype(
-                        font.path, int(font.size * self._scale)
+                        font.path, int(font.size * self._scale), layout_engine=BASIC_LAYOUT
                     )
                 except Exception:
                     self._font_cache[key] = font

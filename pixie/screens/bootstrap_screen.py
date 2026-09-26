@@ -7,6 +7,7 @@ from PIL import Image
 
 from pixie.font import load_font
 from pixie.key_hints import render_key_hints, HINT_H
+from pixie.layout import text_row_height
 from pixie.tokens import (
     VOID, BG_SECONDARY, STONE_700, TEXT_PRIMARY, TEXT_MUTED, CYAN_500, ERROR, WARNING,
     TEXT_SIZE,
@@ -17,10 +18,13 @@ if TYPE_CHECKING:
 
 BOOTSTRAP_DURATION: float = 2.0
 
-_HEADER_H = 18
+# Deps-screen header is a custom bar (TEXT_SIZE["sm"] text row starting at
+# y=4, like rich_output_screen's); the deps list uses TEXT_SIZE["xs"] rows.
+# Both derived from font metrics (ADR-0020).
+_HEADER_H = 4 + text_row_height(TEXT_SIZE["sm"])
 _PAD_X = 4
 _PAD_Y = 2
-_ROW_H = 14
+_ROW_H = text_row_height(TEXT_SIZE["xs"])
 
 
 class _State(Enum):

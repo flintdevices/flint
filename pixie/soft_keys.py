@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from pixie.font import load_font
+from pixie.layout import text_row_height
 from pixie.tokens import STONE_700, TEXT_SIZE
 
 if TYPE_CHECKING:
@@ -20,7 +21,9 @@ if TYPE_CHECKING:
     from pixie.theme_provider import ThemeProvider
     from pixie.capabilities import Capabilities
 
-_BAR_H = 14
+# Slot labels are drawn in TEXT_SIZE["xs"]; height derived from font metrics
+# (ADR-0020).
+_BAR_H = text_row_height(TEXT_SIZE["xs"])
 BAR_H = _BAR_H
 
 

@@ -8,9 +8,10 @@ from PIL import ImageDraw as _PILDraw
 
 from pixie.font import load_font, load_bold_font
 from pixie.key_hints import render_key_hints
+from pixie.layout import glyph_height
 from pixie.primitives import HEADER_H, draw_tool_header
 from pixie.theme_provider import MockThemeProvider
-from pixie.tokens import TEXT_INVERSE
+from pixie.tokens import TEXT_INVERSE, TEXT_SIZE
 
 
 def _draw_glow(
@@ -42,7 +43,10 @@ _ROWS = [
 ]
 
 _KEY_W = 24
-_KEY_H = 12
+# Each key shows a single short glyph, not a stacked text line — the tight
+# glyph bounding box is used instead of full line-height metrics, or 5 rows
+# of keys stop fitting in the 170px display (ADR-0020).
+_KEY_H = glyph_height(TEXT_SIZE["xs"], pad=2)
 _KEY_GAD = 2  # gap between keys
 _KB_TOP_OFFSET = 4  # px below header
 

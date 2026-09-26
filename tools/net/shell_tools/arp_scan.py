@@ -2,18 +2,21 @@ from __future__ import annotations
 
 from flint.shell.shell_tool import ShellTool
 from pixie.screens.output_screen import OutputScreen
-from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout
+from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout, HEADER_H
 from pixie.widgets.scrollable_table import ScrollableTable
 from pixie.widgets.stat_card import StatCard
 from pixie.widgets.stats_grid import StatsGrid
 from flint.display.theme import SUCCESS, INFO, WARNING
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
+from flint.ui.key_hints import HINT_H
 from flint.ui.theme import Theme
 from tools.net.shell_tools.arp_scan_parser import ArpScanParser, ArpStats
 
-_HEADER_H = 18
-_FOOTER_H = 14
+# ADR-0020: tracks RichOutputScreen's own header/footer instead of duplicating
+# the literals — these pages are laid out against that screen's chrome.
+_HEADER_H = HEADER_H
+_FOOTER_H = HINT_H
 _CONTENT_H = DISPLAY_HEIGHT - _HEADER_H - _FOOTER_H
 
 

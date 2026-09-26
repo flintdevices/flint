@@ -11,15 +11,21 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, ERROR, INFO
 from flint.ui.key_hints import render_key_hints, HINT_H
+from pixie.widgets import ROW_H
 from pixie.keys import KEY1
 from flint.ui.theme import Theme
+from pixie.layout import text_row_height
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from pixie.screens.warning_screen import WarningScreen
 
-_HEADER_H = 18
+# Custom flat header (title text at y=3, no gradient chrome); height derived
+# from font metrics instead of a hand-picked literal (ADR-0020). Theme(), not
+# pixie.tokens.TEXT_SIZE, is the source here — raw_color_guard bans tools/
+# from importing raw tokens directly (Theme.font_size_xs == TEXT_SIZE["xs"]).
+_HEADER_H = 3 + text_row_height(Theme().font_size_xs)
 _PAD_X = 4
 _PAD_Y = 2
-_ROW_H = 13
+_ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 
 _PIN_RE = re.compile(r"WPS PIN[:\s]+['\"]?(\d{4,8})['\"]?", re.I)
 _PSK_RE = re.compile(r"WPA PSK[:\s]+['\"]?(.+?)['\"]?\s*$", re.I)

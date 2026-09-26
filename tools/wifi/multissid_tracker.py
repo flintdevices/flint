@@ -11,7 +11,8 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
-from flint.ui.key_hints import render_key_hints
+from flint.ui.key_hints import render_key_hints, HINT_H
+from pixie.widgets import ROW_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.keys import KEY1, KEY2
 from flint.ui.theme import Theme
@@ -25,10 +26,10 @@ _LOOT_DIR = str(Path.home() / "flint" / "loot" / "MultiSSIDTracker")
 _MULTISSID_THRESHOLD = 3  # Marauder: MULTISSID_THRESHOLD = 3
 
 _HEADER_H = HEADER_H
-_FOOTER_H = 14
+_FOOTER_H = HINT_H  # ADR-0020: tracks render_key_hints' footer height
 _PAD_X = 4
 _PAD_Y = 2
-_ROW_H = 14
+_ROW_H = ROW_H  # tracks pixie.widgets.scrollable_table's row height
 
 
 @flint_tool

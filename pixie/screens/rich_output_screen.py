@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from pixie.font import load_font
 from pixie.key_hints import render_key_hints
+from pixie.layout import text_row_height
 from pixie.tokens import (
     TEXT_PRIMARY, TEXT_MUTED, TEXT_ACCENT, STONE_700,
     SUCCESS, ERROR, TEXT_SIZE,
@@ -14,7 +15,13 @@ if TYPE_CHECKING:
     from PIL import Image
     from pixie.render_target import RenderTarget
 
-_HEADER_H = 18
+# This header is a lighter custom bar (no gradient chrome like
+# pixie.primitives.HEADER_H): a TEXT_SIZE["xs"] text row starting at y=4.
+# Height derived from that font's metrics (ADR-0020).
+_HEADER_H = 4 + text_row_height(TEXT_SIZE["xs"])
+HEADER_H = _HEADER_H  # public alias — callers laying out WidgetLayout pages
+                      # against this header import this instead of
+                      # re-declaring their own _HEADER_H literal.
 
 
 @dataclass

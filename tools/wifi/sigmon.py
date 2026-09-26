@@ -10,12 +10,12 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import WARNING, ERROR, SUCCESS
 from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.ui.primitives import draw_tool_header
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import LineChart
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X = 4
 _PAD_Y = 2
 _MAX_SAMPLES = 60

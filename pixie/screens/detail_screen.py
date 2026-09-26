@@ -7,10 +7,13 @@ from PIL import Image
 
 from pixie.font import load_font, load_bold_font
 from pixie.key_hints import HINT_H, render_key_hints
+from pixie.layout import text_row_height
 from pixie.primitives import HEADER_H, draw_tool_header
-from pixie.tokens import STONE_700, TEXT_ACCENT
+from pixie.tokens import STONE_700, TEXT_ACCENT, TEXT_SIZE
 
-_ROW_H = 14
+# Fields carry both font_size_xs (label) and font_size_sm (value); height
+# derived from the larger of the two font metrics (ADR-0020).
+_ROW_H = text_row_height(TEXT_SIZE["sm"])
 _PAD_X = 6
 _PAD_Y = 4
 

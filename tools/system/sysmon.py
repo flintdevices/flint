@@ -13,6 +13,7 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
+from pixie.layout import glyph_height, text_row_height
 from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
 from pixie.widgets.canvas import Canvas
 from pixie.widgets.step_histogram import StepHistogram
@@ -25,7 +26,13 @@ if TYPE_CHECKING:
 _HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 2
-_ROW_H = 13
+# The Dashboard view (_paint_dashboard) packs several short stat labels
+# ("BAT 69%", "Free 45.5G", ...) tightly stacked in three narrow columns —
+# this is bespoke compact-panel spacing, not pixie.widgets.scrollable_table's
+# row height (an earlier revision conflated the two, which overflowed the
+# panel once TEXT_SIZE["xs"] was raised to 12px — ADR-0020).
+_LINE_H = glyph_height(Theme().font_size_xs, pad=2)    # tight inter-line spacing for stacked labels
+_BOX_CLEAR = text_row_height(Theme().font_size_xs)     # generous clearance before a hard box edge (histograms)
 _REFRESH_INTERVAL = 2.0
 _HISTORY_LEN = 60
 
@@ -255,49 +262,57 @@ BACK    Exit
 
         # ── Column 1: CPU + RAM ──────────────────────────────────────────────
         pad = 3
+        gap = 4
         cpu_color = _cpu_color(cpu)
         c.text((pad, 1), f"CPU  {cpu:.0f}%", font=font_xs, fill=cpu_color)
 
-        half_h = (h - 14) // 2
+        # _BOX_CLEAR (not the tighter _LINE_H): the histogram is a filled box,
+        # not another text line — a hard edge is much less forgiving of tight
+        # spacing than text-on-text, which is what actually overlapped here
+        # once TEXT_SIZE["xs"] grew to 12px (ADR-0020).
+        hist1_top = 1 + _BOX_CLEAR
+        half_h = max(1, (h - hist1_top - gap - _BOX_CLEAR - 2) // 2)
         StepHistogram(samples=cpu_hist, fg_color=cpu_color, bg_color=_t.muted).render(
-            c, None, (pad, 12, _COL1_W - pad * 2, half_h)  # type: ignore[arg-type]
+            c, None, (pad, hist1_top, _COL1_W - pad * 2, half_h)  # type: ignore[arg-type]
         )
 
-        ram_y = 12 + half_h + 4
+        ram_y = hist1_top + half_h + gap
         ram_pct = (mem / mem_total * 100.0) if mem_total > 0 else 0.0
         ram_color = _cpu_color(ram_pct)
         ram_label = f"RAM  {mem}/{mem_total}" if mem_total > 0 else f"RAM  {mem}MB"
         c.text((pad, ram_y), ram_label, font=font_xs, fill=ram_color)
 
+        hist2_top = ram_y + _BOX_CLEAR
         StepHistogram(samples=mem_hist, fg_color=ram_color, bg_color=_t.muted).render(
-            c, None, (pad, ram_y + 11, _COL1_W - pad * 2, h - ram_y - 13)  # type: ignore[arg-type]
+            c, None, (pad, hist2_top, _COL1_W - pad * 2, max(1, h - hist2_top - 2))  # type: ignore[arg-type]
         )
 
         # ── Column 2: Storage ────────────────────────────────────────────────
         cx2 = _COL2_X
         c.text((cx2 + pad, 1), "Storage", font=font_xs, fill=_t.muted)
-        c.line([(cx2, 12), (cx2 + _COL2_W, 12)], fill=_t.muted, width=1)
+        divider_y = 1 + _LINE_H
+        c.line([(cx2, divider_y), (cx2 + _COL2_W, divider_y)], fill=_t.muted, width=1)
 
-        sec_h = (h - 14) // 2
+        sec_h = (h - (divider_y + 2)) // 2
         pie_diam = min(sec_h - 4, 26)
         pie_x = cx2 + _COL2_W - pie_diam - 4
 
         # Internal storage
-        sec1_y = 14
+        sec1_y = divider_y + 2
         c.text((cx2 + pad, sec1_y), "Internal:", font=font_xs, fill=_t.muted)
         if disk_total > 0:
             int_pct = disk_used / disk_total * 100.0
-            c.text((cx2 + pad, sec1_y + 11), f"Free {disk_free:.1f}G", font=font_xs, fill=_t.fg)
-            c.text((cx2 + pad, sec1_y + 22), f"Cap: {disk_total:.0f}G", font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec1_y + _LINE_H), f"Free {disk_free:.1f}G", font=font_xs, fill=_t.fg)
+            c.text((cx2 + pad, sec1_y + 2 * _LINE_H), f"Cap: {disk_total:.0f}G", font=font_xs, fill=_t.muted)
         else:
             int_pct = 0.0
-            c.text((cx2 + pad, sec1_y + 11), "N/A", font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec1_y + _LINE_H), "N/A", font=font_xs, fill=_t.muted)
         pie1_y = sec1_y + (sec_h - pie_diam) // 2
         PieChart(used_pct=int_pct, used_color=_t.accent, bg_color=_t.muted).render(
             c, None, (pie_x, pie1_y, pie_diam, pie_diam)  # type: ignore[arg-type]
         )
 
-        div_y = 14 + sec_h
+        div_y = sec1_y + sec_h
         c.line([(cx2, div_y), (cx2 + _COL2_W, div_y)], fill=_t.muted, width=1)
 
         # SD card
@@ -306,30 +321,37 @@ BACK    Exit
             sd_used, sd_free, sd_total = sd_disk
             sd_pct = (sd_used / sd_total * 100.0) if sd_total > 0 else 0.0
             c.text((cx2 + pad, sec2_y), "SD card:", font=font_xs, fill=_t.muted)
-            c.text((cx2 + pad, sec2_y + 11), f"Free {sd_free:.0f}G", font=font_xs, fill=_t.fg)
-            c.text((cx2 + pad, sec2_y + 22), f"Cap: {sd_total:.0f}G", font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec2_y + _LINE_H), f"Free {sd_free:.0f}G", font=font_xs, fill=_t.fg)
+            c.text((cx2 + pad, sec2_y + 2 * _LINE_H), f"Cap: {sd_total:.0f}G", font=font_xs, fill=_t.muted)
             pie2_y = sec2_y + (sec_h - pie_diam) // 2
             PieChart(used_pct=sd_pct, used_color=_t.accent, bg_color=_t.muted).render(
                 c, None, (pie_x, pie2_y, pie_diam, pie_diam)  # type: ignore[arg-type]
             )
         else:
             c.text((cx2 + pad, sec2_y), "SD card:", font=font_xs, fill=_t.muted)
-            c.text((cx2 + pad, sec2_y + 11), "Not found", font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec2_y + _LINE_H), "Not found", font=font_xs, fill=_t.muted)
 
         # ── Column 3: Battery ────────────────────────────────────────────────
         cx3 = _COL3_X
         c.text((cx3 + pad, 1), "Battery", font=font_xs, fill=_t.muted)
-        c.line([(cx3, 12), (cx3 + _COL3_W, 12)], fill=_t.muted, width=1)
+        divider_y3 = 1 + _LINE_H
+        c.line([(cx3, divider_y3), (cx3 + _COL3_W, divider_y3)], fill=_t.muted, width=1)
 
         icon_w, icon_h = 52, 22
         icon_x = cx3 + (_COL3_W - icon_w) // 2
-        icon_y = 15
+        icon_y = divider_y3 + 3
         BatteryIcon(percent=bat_pct, charging=bat_charging).render(
             c, None, (icon_x, icon_y, icon_w, icon_h)  # type: ignore[arg-type]
         )
 
+        # Tight spacing (_LINE_H), not a full text row: five compact stat
+        # labels must fit below the icon in the same budget the two-line
+        # Storage sections above use — this previously borrowed
+        # pixie.widgets.scrollable_table's row height, which is sized for
+        # generously-spaced list rows, not this panel, and overflowed the
+        # column into the footer once TEXT_SIZE["xs"] grew (ADR-0020).
         stat_y = icon_y + icon_h + 6
-        row_h = _ROW_H
+        row_h = _LINE_H
 
         if bat_pct >= 0:
             bc = _bat_color(bat_pct, bat_charging)

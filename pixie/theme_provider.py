@@ -1,6 +1,8 @@
 from __future__ import annotations
 from typing import Protocol
 
+from pixie.tokens import TEXT_SIZE
+
 
 class ThemeProvider(Protocol):
     @property
@@ -40,18 +42,21 @@ class ThemeProvider(Protocol):
 
 
 class MockThemeProvider:
-    # Literals sourced from flint/display/theme.py + flint/ui/theme.py defaults.
-    # Hard-coded here so pixie carries no flint imports.
+    # Colors sourced from flint/display/theme.py + flint/ui/theme.py defaults,
+    # hard-coded here so pixie carries no flint imports (TEXT_SIZE lives in
+    # pixie.tokens already, so font sizes are imported, not duplicated —
+    # ADR-0020). Role names are offset from TEXT_SIZE keys by one tier
+    # (font_size_md == TEXT_SIZE["base"]), matching flint/ui/theme.py's Theme.
     bg: tuple[int, int, int]        = (13, 13, 26)
     fg: tuple[int, int, int]        = (232, 234, 242)
     accent: tuple[int, int, int]    = (0, 255, 204)
     muted: tuple[int, int, int]     = (78, 80, 112)
     status_bg: tuple[int, int, int] = (15, 16, 24)
-    font_size_xs: int   = 9
-    font_size_sm: int   = 10
-    font_size_md: int   = 12
-    font_size_lg: int   = 16
-    font_size_icon: int = 80
+    font_size_xs: int   = TEXT_SIZE["xs"]
+    font_size_sm: int   = TEXT_SIZE["sm"]
+    font_size_md: int   = TEXT_SIZE["base"]
+    font_size_lg: int   = TEXT_SIZE["lg"]
+    font_size_icon: int = TEXT_SIZE["7xl"]
     font_icon_ttf: str | None = None
     status_bar_h: int     = 18
     module_label_h: int   = 18

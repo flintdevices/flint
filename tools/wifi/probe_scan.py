@@ -11,21 +11,21 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
-from flint.ui.key_hints import render_key_hints
+from flint.ui.key_hints import render_key_hints, HINT_H
 from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
-from flint.ui.primitives import draw_tool_header
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
-from pixie.widgets import ScrollableTable
+from pixie.widgets import ScrollableTable, ROW_H
 from tools.wifi._chanhop import channel_hop_loop
 
 _LOOT_DIR = str(Path.home() / "flint" / "loot" / "ProbesDump")
-_HEADER_H = 18
-_FOOTER_H = 14
+_HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
+_FOOTER_H = HINT_H    # tracks render_key_hints' footer height
 _PAD_X = 4
 _PAD_Y = 2
-_ROW_H = 14
+_ROW_H = ROW_H  # tracks pixie.widgets.scrollable_table's row height
 _ROWS_VISIBLE = 8
 
 

@@ -56,7 +56,10 @@ class SelectField:
         label_font = load_font(TEXT_SIZE["xs"])
         value_font = load_font(TEXT_SIZE["sm"])
 
-        label_w = 80
+        # Budget for ~14 monospace characters at the label font's current
+        # size, not a flat pixel literal — see pixie.screens.form_screen_base
+        # for the overlap this caused once TEXT_SIZE["xs"] grew (ADR-0020).
+        label_w = int(draw.textlength("M" * 14, font=label_font))
         field_x = x + label_w
 
         label_color = accent if focused else muted

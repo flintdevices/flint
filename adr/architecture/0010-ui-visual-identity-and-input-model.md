@@ -1,12 +1,12 @@
 # ADR-0010
 
-Title: UI visual identity refresh and input-agnostic navigation model
-Status: Proposed
+Title: ~~UI visual identity refresh and input-agnostic navigation model~~
+Status: Superseded by [ADR-0020](0020-typography-minimum-size-and-row-height-decoupling.md) on the font decision — Born2bSportyV2/haxrcorp4089 bitmap fonts were never adopted; JetBrains Mono TTF is the settled font stack instead. The non-font proposals below (status bar, breadcrumb, `DetailScreen`, `SoftKeyBar`, `VirtualKeyboardScreen`, the `ListItem` model with `is_section`/`value_color`) were implemented in the codebase without ever promoting this record to Accepted — treat those as shipped, not as open proposals of this ADR.
 Category: Architecture
 Tags: [ui, fonts, status-bar, navigation, input, flipper, cardputer, design-system, widgets, layout]
 Keywords: font, born2bsporty, haxrcorp, bold, status-bar, battery-icon, breadcrumb, soft-keys, tab-bar, input-agnostic, d-pad, keyboard, virtual-keyboard, slider, two-column, detail-view, icon-row, section-header, modal-sprite, scan-counter, inline-status
 Summary: Adopt Born2bSportyV2 (display) + haxrcorp4089 (body) + bold variant fonts; enrich the status bar; add breadcrumb, bold-selection, icon rows, inline status badges, section headers, two-column detail layout, progress slider in form rows, virtual keyboard screen, modal with sprite, and live scan counter to pixie — all input-agnostic for Cardputer and Flipper One.
-Related: ADR-0003, ADR-0009
+Related: ADR-0003, ADR-0009, ADR-0020
 Date: 2026-06-19
 
 ---

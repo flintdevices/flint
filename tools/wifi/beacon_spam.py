@@ -17,9 +17,14 @@ from flint.ui.key_hints import render_key_hints
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from pixie.screens.warning_screen import WarningScreen
 from flint.ui.theme import Theme
+from pixie.layout import text_row_height
 
 _ASSETS = Path(__file__).parent / "assets"
-_HEADER_H = 18
+# Custom flat header (title text at y=3, no gradient chrome); height derived
+# from font metrics instead of a hand-picked literal (ADR-0020). Theme(), not
+# pixie.tokens.TEXT_SIZE, is the source here — raw_color_guard bans tools/
+# from importing raw tokens directly (Theme.font_size_xs == TEXT_SIZE["xs"]).
+_HEADER_H = 3 + text_row_height(Theme().font_size_xs)
 
 
 @flint_tool

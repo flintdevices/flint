@@ -72,8 +72,16 @@ FORM_RADIUS = 3  # border-radius shared by all form elements (val-boxes, buttons
 # Font-size tokens
 # ---------------------------------------------------------------------------
 
+# ADR-0020: 12px is the floor for any text a user reads (M5Stack CardputerZero
+# app guidelines). "xs" and "sm" used to sit below it (9px/10px) despite being
+# pixie's primary sizes for compact body text — table cells (ScrollableTable),
+# key hints, keyboard keys, form/detail rows — not just decorative badges.
+# Both are raised to the floor; "base" was already compliant. The three keys
+# are kept distinct (rather than collapsed into one) for call-site
+# compatibility and so a future size hierarchy can reintroduce a gap between
+# them without touching every consumer.
 TEXT_SIZE: dict[str, int] = {
-    "xs": 9, "sm": 10, "base": 12,
+    "xs": 12, "sm": 12, "base": 12,
     "md": 14, "lg": 16, "xl": 20,
     "2xl": 24, "3xl": 32, "4xl": 40, "5xl": 56, "6xl": 64, "7xl": 80,
 }

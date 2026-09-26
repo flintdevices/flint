@@ -27,7 +27,7 @@ from flint.ui.theme import Theme
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import HEADER_H
 from pixie.screens.param_screen import ParamDef
-from pixie.widgets import StatCard, StatsGrid
+from pixie.widgets import StatCard, StatsGrid, ROW_H
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -71,7 +71,7 @@ _STREAM_BUF_LIMIT = 4_000_000
 _HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 4
-_ROW_H = 14
+_ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 
 # Camera list: max visible data rows (after column-header row)
 _CAMERA_LIST_MAX_ROWS = 7
@@ -922,7 +922,11 @@ BACK    Exit / go back
         c.rectangle([(0, 0), (w, _HEADER_H - 1)], fill=_t.status_bg)
         c.text((_PAD_X, 4), cam["ip"], font=font_sm, fill=_t.accent)
         brand_str = cam["brand"].upper()[:10]
-        brand_x   = w - _PAD_X - len(brand_str) * 6
+        try:
+            brand_w = int(c.textlength(brand_str, font=font_sm))
+        except Exception:
+            brand_w = len(brand_str) * 6
+        brand_x = w - _PAD_X - brand_w
         c.text((brand_x, 4), brand_str, font=font_sm, fill=_t.muted)
         c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=_t.muted)
 
@@ -932,7 +936,11 @@ BACK    Exit / go back
         scroll      = min(scroll, max_scroll)
         visible     = lines[scroll: scroll + max_visible]
 
-        avail_chars = (w - _DETAIL_LABEL_W - _PAD_X) // 6
+        try:
+            char_w = c.textlength("M", font=font_xs) or 6
+        except Exception:
+            char_w = 6
+        avail_chars = int((w - _DETAIL_LABEL_W - _PAD_X) // char_w)
 
         for i, (label, value) in enumerate(visible):
             ry = content_top + i * _ROW_H
@@ -974,7 +982,10 @@ BACK    Exit / go back
             w, h = img.width, img.height
             font_sm = _default_font(_t.font_size_sm)
             msg = status or "Connecting..."
-            tw = len(msg) * 6
+            try:
+                tw = int(c.textlength(msg, font=font_sm))
+            except Exception:
+                tw = len(msg) * 6
             c.text(((w - tw) // 2, h // 2 - 6), msg,
                       font=font_sm, fill=_t.muted)
 

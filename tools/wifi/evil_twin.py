@@ -35,7 +35,8 @@ from flint.display.theme import (
     INFO,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
-from flint.ui.primitives import draw_tool_header
+from flint.ui.primitives import draw_tool_header, HEADER_H
+from pixie.widgets import ROW_H
 from pixie.keys import KEY1
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
@@ -49,10 +50,10 @@ _PORTAL_PORT = 80
 _HOSTAPD_CONF = "/tmp/flint_evil_twin_hostapd.conf"
 _DNSMASQ_CONF = "/tmp/flint_evil_twin_dnsmasq.conf"
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X = 4
 _PAD_Y = 2
-_ROW_H = 14
+_ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 
 _SUCCESS_HTML = (
     "<!DOCTYPE html><html><head><meta charset=UTF-8><title>Connected</title></head>"

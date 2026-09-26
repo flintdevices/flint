@@ -10,7 +10,7 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
-from flint.ui.primitives import draw_tool_header
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef
 from flint.ui.theme import Theme
@@ -20,7 +20,7 @@ from pixie.widgets import ScrollableTable
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
-_HEADER_H = 18
+_HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X = 4
 _PAD_Y = 2
 _CONTENT_TOP = _HEADER_H + _PAD_Y

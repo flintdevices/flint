@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from PIL import ImageDraw
 
 from pixie.font import load_font
+from pixie.layout import HINT_PAD, text_row_height
 from pixie.primitives import draw_shadow
 from pixie.tokens import (
     BG_ELEVATED,
@@ -20,7 +21,9 @@ if TYPE_CHECKING:
     from PIL.Image import Image as ImageType
     from pixie.render_target import RenderTarget
 
-_HINT_H = 13
+# Hint labels are drawn in TEXT_SIZE["xs"]; height derived from font metrics,
+# tuned tighter than a regular row (ADR-0020).
+_HINT_H = text_row_height(TEXT_SIZE["xs"], pad=HINT_PAD)
 HINT_H = _HINT_H
 
 _BTN_MARGIN_TOP = 1

@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from pixie.render_target import RenderTarget
 
 from pixie.font import load_font as _load_font_fn
+from pixie.layout import header_height
 from pixie.tokens import (
     BG_ELEVATED,
     BG_SECONDARY,
@@ -32,7 +33,10 @@ from pixie.tokens import (
 )
 
 
-HEADER_H: int = 18
+# Header title is drawn in TEXT_SIZE["sm"] (see draw_tool_header below); the
+# height is derived from that font's metrics, not a hand-picked literal
+# (ADR-0020).
+HEADER_H: int = header_height(TEXT_SIZE["sm"])
 
 
 def _blend_rgba_over_rgb(base: Image.Image, overlay: Image.Image) -> Image.Image:

@@ -106,7 +106,8 @@ def _load_font_px(px: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
     candidates = ([_REGULAR_TTF] if _REGULAR_TTF else []) + _SYSTEM_FONTS
     for path in candidates:
         try:
-            return ImageFont.truetype(path, px)
+            # BASIC layout: no raqm ligature substitution — see pixie.font.BASIC_LAYOUT.
+            return ImageFont.truetype(path, px, layout_engine=_pf.BASIC_LAYOUT)
         except Exception:
             pass
     return ImageFont.load_default()
@@ -116,7 +117,7 @@ def load_icon_font(px: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
     """Return the icon font at *px* size."""
     if _ICON_TTF_PATH:
         try:
-            return ImageFont.truetype(_ICON_TTF_PATH, px)
+            return ImageFont.truetype(_ICON_TTF_PATH, px, layout_engine=_pf.BASIC_LAYOUT)
         except Exception:
             pass
     return _load_font_px(px)

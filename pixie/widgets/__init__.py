@@ -3,7 +3,7 @@ from pixie.widgets.stat_card import StatCard
 from pixie.widgets.stats_grid import StatsGrid
 from pixie.widgets.sparkline import Sparkline
 from pixie.widgets.line_chart import LineChart
-from pixie.widgets.scrollable_table import ScrollableTable
+from pixie.widgets.scrollable_table import ScrollableTable, ROW_H
 from pixie.widgets.scrollbar import draw_scrollbar
 from pixie.widgets.string_editor import StringEditor
 from pixie.widgets.button import Button
@@ -21,7 +21,7 @@ __all__ = [
     "Widget",
     "StatCard", "StatsGrid",
     "Sparkline", "LineChart",
-    "ScrollableTable",
+    "ScrollableTable", "ROW_H",
     "draw_scrollbar",
     "StringEditor",
     "Button", "TextInput", "SelectField", "ToggleSwitch",

@@ -14,6 +14,7 @@ from typing import Any
 from PIL import Image, ImageDraw, ImageFont
 
 from flint.display.theme import VOID, BG_PRIMARY, CYAN_500, TEXT_PRIMARY
+from pixie.font import BASIC_LAYOUT
 
 # ---------------------------------------------------------------------------
 # Reel constants (shared between compositor functions)
@@ -51,7 +52,8 @@ FONT_PATHS = [
 def load_font(px: int) -> Any:
     for path in FONT_PATHS:
         try:
-            return ImageFont.truetype(path, px)
+            # BASIC layout: no raqm ligature substitution — see pixie.font.BASIC_LAYOUT.
+            return ImageFont.truetype(path, px, layout_engine=BASIC_LAYOUT)
         except Exception:
             pass
     return ImageFont.load_default()

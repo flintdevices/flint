@@ -7,9 +7,10 @@ from PIL import Image
 
 from pixie.font import load_font
 from pixie.key_hints import HINT_H, render_key_hints
+from pixie.layout import text_row_height
 from pixie.primitives import HEADER_H, draw_tool_header
 from pixie.text_entry import open_text_entry
-from pixie.tokens import FORM_RADIUS, STONE_700, TEXT_MUTED
+from pixie.tokens import FORM_RADIUS, STONE_700, TEXT_MUTED, TEXT_SIZE
 from pixie.widgets.toggle_switch import ToggleSwitch
 from pixie.widgets.scrollbar import draw_scrollbar
 from pixie.widgets.string_editor import StringEditor
@@ -17,7 +18,9 @@ from pixie.widgets.string_editor import StringEditor
 if TYPE_CHECKING := False:
     pass
 
-_ROW_H = 14
+# Rows carry both font_size_xs (labels) and font_size_sm (values); height
+# derived from the larger of the two font metrics (ADR-0020).
+_ROW_H = text_row_height(TEXT_SIZE["sm"])
 _SCROLL_W = 4
 _PAD_X = 6
 _PAD_Y = 4
@@ -220,7 +223,15 @@ class FormScreenBase:
         self._follow_selection(visible_count)
 
         label_x = _PAD_X
-        label_w = 80
+        # Budget for ~14 monospace characters at the label font's current
+        # size — fits the longest real row labels ("TARGET BSSID", "DEAUTH
+        # IFACE": 12 chars) with margin. This used to be a flat 80px, tuned
+        # against the old 9px font; at 12px (ADR-0020) several real labels
+        # already need more than 80px and were overlapping the value box's
+        # left edge, while short labels ("MODE") left the box looking
+        # oversized by comparison. Deriving it from the live font makes the
+        # label column track the font size instead of drifting stale again.
+        label_w = int(draw.textlength("M" * 14, font=font_xs))
         value_right = w - _SCROLL_W - _PAD_X
         scrollbar_x = w - _SCROLL_W
 

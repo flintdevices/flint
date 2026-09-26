@@ -11,9 +11,10 @@ def test_mock_theme_provider_colors():
 
 
 def test_mock_theme_provider_font_sizes():
+    # ADR-0020: xs/sm raised to the 12px readability floor (was 9/10).
     t = MockThemeProvider()
-    assert t.font_size_xs == 9
-    assert t.font_size_sm == 10
+    assert t.font_size_xs == 12
+    assert t.font_size_sm == 12
     assert t.font_size_md == 12
     assert t.font_size_lg == 16
     assert t.font_size_icon == 80

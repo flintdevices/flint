@@ -154,8 +154,9 @@ def _render_hints(hints):
 
 
 def test_hint_h_is_unchanged():
-    """HINT_H must remain 13 to avoid layout breakage."""
-    assert HINT_H == 13
+    """HINT_H is derived from TEXT_SIZE["xs"] (ADR-0020); pin the current value
+    so an accidental scale change doesn't silently reflow every footer."""
+    assert HINT_H == 17
 
 
 def test_key_hints_renders_without_error():
@@ -209,19 +210,29 @@ def test_selected_row_has_bg_elevated_fill():
 
 
 def test_selected_row_has_shadow_right():
-    """Selected menu row must have STONE_900 shadow on right edge +1px."""
+    """Selected menu row must have STONE_900 shadow on right edge +1px.
+
+    Row height tracks theme.font_size_sm (ADR-0020: raised to 12px), so the
+    shadow's y-position shifts with the scale — the scan range is widened
+    rather than pinned to one geometry.
+    """
     img = _render_menu([ListItem("Alpha"), ListItem("Beta")])
     found_shadow = any(
         img.getpixel((254, y)) == (15, 16, 24)  # STONE_900
-        for y in range(18, 40)
+        for y in range(18, 45)
     )
     assert found_shadow, "Selected row must have STONE_900 shadow pixel on right"
 
 
 def test_nonselected_row_text_is_secondary():
-    """Non-selected rows must not have BG_ELEVATED fill."""
+    """Non-selected rows must not have BG_ELEVATED fill.
+
+    row1_y sits inside the second row's body: row_h = font_size_sm +
+    padding_y + 4 (ADR-0020: font_size_sm raised to 12px, row_h == 20), rows
+    start at top == status_bar_h + padding_y == 22.
+    """
     img = _render_menu([ListItem("Alpha"), ListItem("Beta")], selected_index=0)
-    row1_y = 38
+    row1_y = 46
     has_elevated = any(
         img.getpixel((x, row1_y)) == (26, 27, 40)
         for x in range(10, 240, 10)

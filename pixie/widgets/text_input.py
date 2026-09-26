@@ -67,7 +67,10 @@ class TextInput:
         font = load_font(TEXT_SIZE["sm"])
         label_font = load_font(TEXT_SIZE["xs"])
 
-        label_w = 80
+        # Budget for ~14 monospace characters at the label font's current
+        # size, not a flat pixel literal — see pixie.screens.form_screen_base
+        # for the overlap this caused once TEXT_SIZE["xs"] grew (ADR-0020).
+        label_w = int(draw.textlength("M" * 14, font=label_font))
         field_x = x + label_w
         field_w = w - label_w
 

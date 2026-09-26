@@ -28,12 +28,13 @@ from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import HEADER_H
 from pixie.screens.detail_screen import DetailScreen, DetailField
 from pixie.screens.param_screen import ParamDef, ParamScreen
+from pixie.widgets import ROW_H
 
 _ASSETS_DIR = Path(__file__).parent / "assets" / "sites"
 
 _PAD_X = 4
 _PAD_Y = 2
-_ROW_H = 14
+_ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 
 
 def _load_sites() -> list[str]:
