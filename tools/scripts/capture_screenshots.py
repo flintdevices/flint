@@ -117,8 +117,8 @@ _START_ANOMALY = _TO_NET + ["OK"]
 # CCTV Scanner is Network idx 1; OK to start scan
 _START_CCTV = _TO_NET + ["RIGHT"] * 1 + ["OK"] + ["OK"]
 
-# NFC: NFC Scan(0), Settings(1); TAB to start scan
-_START_NFC_SCAN = _TO_NFC + ["OK"] + ["TAB"]
+# NFC: NFC Scan(0), Settings(1); the scanner listens as soon as it opens
+_START_NFC_SCAN = _TO_NFC + ["OK"]
 
 # RF: MouseJack(0), RF Scan(1), Settings(2); TAB to start on RF Scan
 _START_LORA_RX = _TO_LORA + ["OK"] + ["TAB"]  # LoRa: LoRa Radio(0), Settings(1)

@@ -23,9 +23,13 @@ _HEADER_H = HEADER_H
 _PAD_X    = 4
 _PAD_Y    = 4
 
-_IDLE     = "idle"
-_SCANNING = "scanning"
-_RESULTS  = "results"
+_IDLE     = "idle"       # stopped: failed to start, or the listener hit an error
+_SCANNING = "scanning"   # listening for tags (with or without rows yet)
+
+_POLL_TIMEOUT_S = 0.5    # per nfc_scan() call; keeps BACK / deinit responsive
+_POLL_PAUSE_S   = 0.3    # after a hit, so a tag left on the reader is not re-read in a tight loop
+_JOIN_TIMEOUT_S = 1.0    # deinit waits this long for the RF field to be switched off
+_ROW_H          = 14     # ScrollableTable row height
 
 _ERROR_MAX_LEN = 96
 _ERROR_WRAP_COLS = 34
@@ -85,9 +89,13 @@ class NfcScanTool:
 Reads NFC-A tags (ISO 14443-A): UID, SAK, and NDEF content for
 Type 2 / Ultralight / NTAG-compatible tags.
 
+Listens continuously: hold a tag to the reader and it is added to
+the table. A tag already listed is not added twice.
+
 # Controls
-OK / TAB   Start scan
-BACK       Exit
+OK         Clear the table
+UP / DOWN  Scroll the table
+BACK       Exit (switches the RF field off)
 """
 
     cli_params: list[ParamDef] = []
@@ -95,18 +103,25 @@ BACK       Exit
     def __init__(self) -> None:
         self._state: str = _IDLE
         self._tags: list[dict] = []
+        self._seen: set[str] = set()
         self._error: str | None = None
         self._stop = threading.Event()
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self._table = ScrollableTable(columns=["TYPE", "UID", "SAK", "NDEF"], col_widths=[40, 150, 30, 90])
+        self._follow = True   # keep the newest row visible until the user scrolls up
 
     def init(self, ctx) -> None:
         self._ctx = ctx
-        self._state = _IDLE
-        self._tags = []
+        self._clear_tags()
         self._error = None
-        self._stop.clear()
+        self._start_listening()
 
     def deinit(self, ctx) -> None:
         self._stop.set()
+        thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=_JOIN_TIMEOUT_S)
         self._state = _IDLE
 
     def render(self, c, img, theme=None) -> None:
@@ -122,46 +137,57 @@ BACK       Exit
         content_bottom = h - HINT_H - _PAD_Y
         cy = content_top + 6
 
-        if self._state == _SCANNING:
-            c.text((_PAD_X, cy), "Scanning", font=font_base, fill=WARNING)
-            render_key_hints(c, img, hints=[("BACK", "Stop")], text_color=_t.muted)
-            return
+        with self._lock:
+            tags = list(self._tags)
 
-        if self._state == _RESULTS and self._tags:
-            rows = [
+        if tags:
+            table = self._table
+            table.rows = [
                 [t["type"], t["uid"], str(t["sak"]) if t["sak"] is not None else "-", _ndef_summary(t)]
-                for t in self._tags
+                for t in tags
             ]
-            table = ScrollableTable(
-                columns=["TYPE", "UID", "SAK", "NDEF"],
-                col_widths=[40, 150, 30, 90],
-                rows=rows,
-            )
-            rect = (0, content_top, w, content_bottom)
-            table.render(c, img, rect)
-            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
+            max_rows = max(1, (content_bottom - content_top - _ROW_H) // _ROW_H)
+            newest_first_visible = max(0, len(tags) - max_rows)
+            if self._follow:
+                table.scroll_offset = newest_first_visible
+            table.scroll_offset = min(table.scroll_offset, newest_first_visible)
+            table.highlight_last = True
+            table.render(c, img, (0, content_top, w, content_bottom - content_top))
+            hints = [("OK", "Clear"), ("BACK", "Exit")] if self._state == _SCANNING else [("OK", "Scan"), ("BACK", "Exit")]
+            render_key_hints(c, img, hints=hints, text_color=_t.muted)
             return
 
-        if self._state == _RESULTS and not self._tags:
-            c.text((_PAD_X, cy), "No Tags Found", font=font_base, fill=_t.muted)
-            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
+        if self._state == _SCANNING:
+            c.text((_PAD_X, cy), "Waiting for a tag", font=font_base, fill=WARNING)
+            render_key_hints(c, img, hints=[("BACK", "Exit")], text_color=_t.muted)
             return
 
-        # IDLE (a failed scan lands here too; show why instead of an empty screen)
+        # IDLE: stopped, usually because of an error — show why instead of an empty screen
         if self._error:
             lines = textwrap.wrap(self._error, _ERROR_WRAP_COLS)[:_ERROR_MAX_LINES]
             for i, line in enumerate(["Scan failed"] + lines):
                 c.text((_PAD_X, cy + i * (_t.font_size_md + 2)), line, font=font_base,
                        fill=ERROR if i == 0 else _t.muted)
-        render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
-        if key in ("OK", "TAB") and self._state != _SCANNING:
-            self._tags = []
-            self._error = None
-            self._stop.clear()
-            self._state = _SCANNING
-            threading.Thread(target=self._worker, daemon=True).start()
+        if key == "OK":
+            if self._state == _SCANNING:
+                self._clear_tags()
+            else:
+                self._start_listening()
+            return None
+
+        if key == "UP":
+            self._follow = False
+            self._table.on_key("UP")
+            return None
+
+        if key == "DOWN":
+            self._table.on_key("DOWN")
+            with self._lock:
+                last = max(0, len(self._tags) - 1)
+            self._follow = self._table.scroll_offset >= last
             return None
 
         if key == "BACK":
@@ -170,26 +196,75 @@ BACK       Exit
             return "BACK"
         return None
 
+    # ------------------------------------------------------------------ #
+    # Continuous listening (on-device UI)                                 #
+    # ------------------------------------------------------------------ #
+
+    def _clear_tags(self) -> None:
+        with self._lock:
+            self._tags = []
+            self._seen = set()
+        self._table.scroll_offset = 0
+        self._follow = True
+
+    def _add_tag(self, tag: dict) -> None:
+        with self._lock:
+            if tag["uid"] in self._seen:
+                return
+            self._seen.add(tag["uid"])
+            self._tags.append(tag)
+
+    def _start_listening(self) -> None:
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._error = None
+        self._stop.clear()
+        self._state = _SCANNING
+        self._thread = threading.Thread(target=self._listen, daemon=True)
+        self._thread.start()
+
+    def _listen(self) -> None:
+        try:
+            caps = self._ctx.hal.nfc_capabilities()
+            if not caps.get("has_nfc"):
+                self._error = str(caps.get("error") or "No NFC hardware detected")[:_ERROR_MAX_LEN]
+                _log.error("nfc_scan: %s", self._error)
+                return
+
+            while not self._stop.is_set():
+                tags = self._ctx.hal.nfc_scan(timeout_s=_POLL_TIMEOUT_S)
+                if self._stop.is_set():
+                    break
+                for tag in tags:
+                    self._add_tag(tag)
+                if tags:
+                    self._stop.wait(_POLL_PAUSE_S)
+        except Exception as exc:
+            _log.exception("nfc_scan listener failed")
+            self._error = str(exc)[:_ERROR_MAX_LEN] or type(exc).__name__
+        finally:
+            self._state = _IDLE
+
+    # ------------------------------------------------------------------ #
+    # Single scan, used by the CLI                                         #
+    # ------------------------------------------------------------------ #
+
     def _worker(self) -> None:
         try:
             caps = self._ctx.hal.nfc_capabilities()
             if not caps.get("has_nfc"):
                 self._error = str(caps.get("error") or "No NFC hardware detected")[:_ERROR_MAX_LEN]
                 _log.error("nfc_scan: %s", self._error)
-                self._state = _IDLE
                 return
 
             tags = self._ctx.hal.nfc_scan(timeout_s=3.0)
             if not self._stop.is_set():
                 self._tags = tags
-                self._state = _RESULTS
         except Exception as exc:
             _log.exception("nfc_scan worker failed")
             self._error = str(exc)[:_ERROR_MAX_LEN] or type(exc).__name__
-            self._state = _IDLE
         finally:
-            if self._state == _SCANNING:
-                self._state = _IDLE
+            self._state = _IDLE
 
     # ------------------------------------------------------------------ #
     # CLI support (Track 2)                                                #
