@@ -8,6 +8,7 @@ from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
+from tools.nfc.nfc_scan import _ndef_summary
 
 
 @pytest.fixture
@@ -532,9 +533,77 @@ def test_detail_fields_report_locked_and_empty_ndef():
     assert empty["NDEF"] == "empty"
 
 
-def test_detail_fields_show_text_records_and_unknown_records_as_bytes():
+def test_detail_fields_show_text_records_and_unknown_records_by_type_and_size():
     payload = bytes([0x02]) + b"en" + b"Hello"
     text_msg = bytes([0xD1, 0x01, len(payload), ord("T")]) + payload
     assert dict(_fields(_ndef_tag(text_msg)))["TEXT"] == "Hello"
     unknown = bytes([0xD1, 0x03, 3]) + b"abc" + b"\x01\x02\x03"
-    assert dict(_fields(_ndef_tag(unknown)))["NDEF"] == f"{len(unknown)} B"
+    rows = dict(_fields(_ndef_tag(unknown)))
+    assert rows["NDEF"] == "1 record" and rows["RECORD"] == "abc" and rows["SIZE"] == "3 B"
+
+
+# --- multi-record messages, Wi-Fi, parse errors -----------------------------
+
+def _rec(tnf, rtype, payload, *, mb=False, me=False):
+    return bytes([tnf | (0x80 if mb else 0) | (0x40 if me else 0) | 0x10, len(rtype), len(payload)]) + rtype + payload
+
+
+def _multi():
+    return (_rec(0x01, b"U", b"\x04a.com", mb=True)
+            + _rec(0x01, b"T", bytes([2]) + b"enHi")
+            + _rec(0x01, b"U", b"\x04b.com", me=True))
+
+
+def test_table_cell_shows_the_first_readable_record_and_how_many_more():
+    assert _ndef_summary(_ndef_tag(_multi())) == "https://a.com +2"
+
+
+def test_table_cell_keeps_the_suffix_when_the_text_is_truncated():
+    payload = b"\x04" + b"x" * 100
+    msg = _rec(0x01, b"U", payload, mb=True) + _rec(0x01, b"U", b"\x04b.com", me=True)
+    cell = _ndef_summary(_ndef_tag(msg))
+    assert cell.endswith(" +1") and len(cell) <= 40
+
+
+def test_table_cell_shows_wifi_ssid():
+    attrs = b"\x10\x45\x00\x07HomeNet"
+    msg = _rec(0x02, b"application/vnd.wfa.wsc", attrs, mb=True, me=True)
+    assert _ndef_summary(_ndef_tag(msg)) == "WiFi HomeNet"
+
+
+def test_table_cell_falls_back_to_the_byte_count_on_a_parse_error():
+    assert _ndef_summary(_ndef_tag(b"https://not-ndef")) == "16B"
+
+
+def test_detail_numbers_the_records_of_a_multi_record_message():
+    rows = _fields(_ndef_tag(_multi()))
+    labels = [label for label, _v in rows]
+    assert dict(rows)["NDEF"] == "3 records"
+    assert "1 URI" in labels and "2 TEXT" in labels and "3 URI" in labels
+
+
+def test_detail_caps_the_number_of_records_shown():
+    msg = b"".join(_rec(0x01, b"U", b"\x04a.com", mb=(i == 0), me=(i == 9)) for i in range(10))
+    rows = _fields(_ndef_tag(msg))
+    assert any(v == "+4 more records" for _l, v in rows)
+    assert len(rows) < 40
+
+
+def test_detail_shows_wifi_credentials():
+    cred = b"\x10\x45\x00\x07HomeNet" + b"\x10\x03\x00\x02\x00\x20" + b"\x10\x27\x00\x06secret"
+    attrs = b"\x10\x0e" + len(cred).to_bytes(2, "big") + cred
+    rows = dict(_fields(_ndef_tag(_rec(0x02, b"application/vnd.wfa.wsc", attrs, mb=True, me=True))))
+    assert rows["SSID"] == "HomeNet" and rows["AUTH"] == "WPA2-Personal" and rows["KEY"] == "secret"
+
+
+def test_detail_reports_why_an_ndef_message_could_not_be_parsed():
+    rows = _fields(_ndef_tag(b"https://not-ndef"))
+    d = dict(rows)
+    assert d["NDEF"] == "16 B"
+    assert "PARSE" in d and "MB" in d["PARSE"]
+
+
+def test_mock_hal_ndef_message_is_valid_ndef():
+    from flint.hal.mock.nfc import MockNfcHAL
+    (tag,) = [t for t in MockNfcHAL().scan() if t.get("ndef")]
+    assert _ndef_summary(tag) == "https://flintdevices.io"

@@ -17,6 +17,7 @@ from flint.ui.theme import Theme
 from pixie.screens.detail_screen import DetailField, DetailScreen
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
+from tools.nfc._ndef import NdefError, NdefRecord, parse_message
 
 _log = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ _DETAIL_VALUE_COLS  = 32   # DetailScreen right-aligns one line per row; longer 
 _DETAIL_TEXT_ROWS   = 4    # decoded NDEF text rows before it is cut with an ellipsis
 _DETAIL_RAW_BYTES   = 64   # raw NDEF bytes shown; the rest is summarised
 _DETAIL_RAW_PER_ROW = 8
+_DETAIL_MAX_RECORDS = 6
 
 # ISO 14443-3 SAK -> tag family. A hint only: clones and re-programmed cards
 # can report a SAK that does not match their real silicon.
@@ -51,39 +53,6 @@ _ERROR_WRAP_COLS = 34
 _ERROR_MAX_LINES = 4
 
 _NDEF_SUMMARY_MAX_LEN = 40
-_NDEF_URI_PREFIXES = {
-    0x00: "", 0x01: "http://www.", 0x02: "https://www.",
-    0x03: "http://", 0x04: "https://", 0x05: "tel:", 0x06: "mailto:",
-}
-
-
-def _decode_ndef_record_full(message: bytes) -> "tuple[str, str] | None":
-    """Decodes the first short NDEF record into (kind, text) for the common
-    well-known URI ('U') and Text ('T') types, untruncated. None for anything
-    else (callers fall back to a byte count)."""
-    if len(message) < 3 or not (message[0] & 0x10):  # SR (short record) bit
-        return None
-    tnf = message[0] & 0x07
-    type_len = message[1]
-    payload_len = message[2]
-    header = 3
-    if len(message) < header + type_len + payload_len:
-        return None
-    record_type = message[header:header + type_len]
-    payload = message[header + type_len:header + type_len + payload_len]
-
-    if tnf == 0x01 and record_type == b"U" and payload:
-        return "URI", _NDEF_URI_PREFIXES.get(payload[0], "") + payload[1:].decode("ascii", errors="replace")
-    if tnf == 0x01 and record_type == b"T" and payload:
-        lang_len = payload[0] & 0x3F
-        return "TEXT", payload[1 + lang_len:].decode("utf-8", errors="replace")
-    return None
-
-
-def _decode_ndef_record(message: bytes) -> "str | None":
-    """Table-cell form of _decode_ndef_record_full(): the text only, truncated."""
-    decoded = _decode_ndef_record_full(message)
-    return decoded[1][:_NDEF_SUMMARY_MAX_LEN] if decoded is not None else None
 
 
 def _ndef_summary(tag: dict) -> str:
@@ -94,8 +63,15 @@ def _ndef_summary(tag: dict) -> str:
     message = ndef.get("message")
     if not message:
         return "empty" if ndef.get("readable") else "locked"
-    decoded = _decode_ndef_record(message)
-    return decoded if decoded is not None else f"{len(message)}B"
+    try:
+        records = parse_message(message)
+    except NdefError:
+        return f"{len(message)}B"
+    first = next((r for r in records if r.summary), None)
+    if first is None:
+        return f"{len(message)}B"
+    more = f" +{len(records) - 1}" if len(records) > 1 else ""
+    return first.summary[:_NDEF_SUMMARY_MAX_LEN - len(more)] + more
 
 
 def _wrap_value(text: str, max_rows: int) -> list[str]:
@@ -113,36 +89,62 @@ def _labelled_rows(label: str, values: list[str]) -> list[DetailField]:
     return [DetailField(key=label.lower(), label=label if i == 0 else "", value=v) for i, v in enumerate(values)]
 
 
+def _record_fields(record: NdefRecord, number: "int | None") -> list[DetailField]:
+    """Rows for one record; `number` prefixes the labels when the message has several."""
+    rows: list[DetailField] = []
+    for label, value in record.fields:
+        prefix = f"{number} " if number is not None and not rows else ("  " if number is not None else "")
+        rows.extend(_labelled_rows(prefix + label, _wrap_value(value, _DETAIL_TEXT_ROWS)))
+    if not rows:
+        rows.append(DetailField(key="kind", label=f"{number} {record.kind}" if number is not None else record.kind, value=""))
+    return rows
+
+
+def _ndef_message_fields(message: bytes) -> list[DetailField]:
+    try:
+        records = parse_message(message)
+    except NdefError as exc:
+        return [
+            DetailField(key="ndef", label="NDEF", value=f"{len(message)} B"),
+            *_labelled_rows("PARSE", _wrap_value(str(exc), 2)),
+        ]
+
+    count = len(records)
+    rows = [DetailField(key="ndef", label="NDEF", value=f"{count} record{'s' if count != 1 else ''}")]
+    for i, record in enumerate(records[:_DETAIL_MAX_RECORDS], start=1):
+        rows.extend(_record_fields(record, i if count > 1 else None))
+    if count > _DETAIL_MAX_RECORDS:
+        rows.append(DetailField(key="more", label="", value=f"+{count - _DETAIL_MAX_RECORDS} more records"))
+    return rows
+
+
 def _detail_fields(tag: dict) -> list[DetailField]:
-    """Key/value rows for the tag detail screen (issue #65)."""
+    """Key/value rows for the tag detail screen (issue #65).
+
+    The screen shows ~8 rows without scrolling, so when the tag carries an
+    NDEF message its content comes right after the UID, ahead of the chip
+    identity rows.
+    """
     sak = tag.get("sak")
-    fields = [
-        DetailField(key="uid", label="UID", value=tag["uid"], accent=True),
+    uid = DetailField(key="uid", label="UID", value=tag["uid"], accent=True)
+    identity = [
         DetailField(key="type", label="TYPE", value=tag["type"]),
         DetailField(key="atqa", label="ATQA", value=tag.get("atqa") or "-"),
         DetailField(key="sak", label="SAK", value=f"0x{sak:02X}" if sak is not None else "-"),
     ]
     family = _SAK_FAMILY.get(sak) if sak is not None else None
     if family:
-        fields.append(DetailField(key="family", label="FAMILY", value=family))
+        identity.append(DetailField(key="family", label="FAMILY", value=family))
 
     ndef = tag.get("ndef")
     if not ndef:
-        fields.append(DetailField(key="ndef", label="NDEF", value="-"))
-        return fields
+        return [uid, *identity, DetailField(key="ndef", label="NDEF", value="-")]
 
-    fields.append(DetailField(key="capacity", label="CAPACITY", value=f"{ndef.get('capacity', 0)} B"))
+    identity.append(DetailField(key="capacity", label="CAPACITY", value=f"{ndef.get('capacity', 0)} B"))
     message = ndef.get("message")
     if not message:
-        fields.append(DetailField(key="ndef", label="NDEF", value="empty" if ndef.get("readable") else "locked"))
-        return fields
-
-    decoded = _decode_ndef_record_full(message)
-    if decoded is not None:
-        kind, text = decoded
-        fields.extend(_labelled_rows(kind, _wrap_value(text, _DETAIL_TEXT_ROWS)))
-    else:
-        fields.append(DetailField(key="ndef", label="NDEF", value=f"{len(message)} B"))
+        status = "empty" if ndef.get("readable") else "locked"
+        return [uid, *identity, DetailField(key="ndef", label="NDEF", value=status)]
 
     shown = message[:_DETAIL_RAW_BYTES]
     raw_rows = [
@@ -151,8 +153,7 @@ def _detail_fields(tag: dict) -> list[DetailField]:
     ]
     if len(message) > len(shown):
         raw_rows.append(f"+{len(message) - len(shown)} more bytes")
-    fields.extend(_labelled_rows("RAW", raw_rows))
-    return fields
+    return [uid, *_ndef_message_fields(message), *identity, *_labelled_rows("RAW", raw_rows)]
 
 
 @flint_tool

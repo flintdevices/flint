@@ -2,6 +2,10 @@ import time
 
 from flint.hal.ports import NfcPort
 
+# NDEF message: one short well-known URI record (MB|ME|SR, type "U", prefix 0x04 = "https://").
+_URI_PAYLOAD = b"\x04flintdevices.io"
+_NDEF_URI_FLINT = bytes([0xD1, 0x01, len(_URI_PAYLOAD), ord("U")]) + _URI_PAYLOAD
+
 _MOCK_TAGS: list[dict[str, object]] = [
     {"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8},
     {"uid": "E0:04:01:23:45:67:89:AB", "type": "NFC-V", "atqa": None, "sak": None},
@@ -14,7 +18,7 @@ _MOCK_TAGS: list[dict[str, object]] = [
             "supported": True,
             "readable": True,
             "capacity": 144,
-            "message": b"https://flintdevices.io",
+            "message": _NDEF_URI_FLINT,
         },
     },
 ]
