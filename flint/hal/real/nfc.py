@@ -128,6 +128,7 @@ _ST25R3916_IDENTITY_TYPE = 0x28
 
 # NFC Forum Type 2 Tag (Ultralight/NTAG-compatible) READ + NDEF TLV parsing
 _CMD_TYPE2_READ = 0x30
+_CMD_TYPE2_GET_VERSION = 0x60   # NTAG21x / Ultralight EV1; older tags NAK it
 _NDEF_CC_MAGIC = 0xE1
 _NDEF_TLV_NULL = 0x00
 _NDEF_TLV_TERMINATOR = 0xFE
@@ -570,6 +571,19 @@ class RealNfcHAL(NfcPort):
         """Type 2 READ command: returns 16 bytes (4 pages) starting at `page`."""
         return self._transceive_with_crc([_CMD_TYPE2_READ, page], 16, timeout_s=0.012)
 
+    def _read_type2_version(self) -> "bytes | None":
+        """Type 2 GET_VERSION (NXP NTAG21x / MIFARE Ultralight EV1): 8 bytes
+        identifying the exact chip and its memory size. None if the tag does not
+        answer (older Ultralight/NTAG203 NAK it) or the reply is not a version
+        frame (its first byte is always 0x00).
+
+        Not in the vendor driver; validated against a physical tag on device.
+        """
+        response = self._transceive_with_crc([_CMD_TYPE2_GET_VERSION], 8, timeout_s=0.012)
+        if response is None or response[0] != 0x00:
+            return None
+        return bytes(response)
+
     def _read_type2_ndef(self) -> "dict | None":
         """Reads and parses the NDEF TLV structure of a Type 2 tag, per the
         NFC Forum Type 2 Tag spec. Ported from vendor readType2Ndef().
@@ -694,6 +708,9 @@ class RealNfcHAL(NfcPort):
         # is only meaningful for that family. Done while still selected,
         # before HALT, matching vendor pollNfcA()'s ordering.
         ndef = self._read_type2_ndef() if sak == 0x00 else None
+        # GET_VERSION goes after the NDEF read: a tag that does not support it
+        # NAKs and may leave the active state, which would lose a later READ.
+        version = self._read_type2_version() if sak == 0x00 else None
 
         self._halt_selected_tag()
 
@@ -702,6 +719,8 @@ class RealNfcHAL(NfcPort):
         tag = {"uid": uid, "type": "NFC-A", "atqa": atqa_str, "sak": sak}
         if ndef is not None:
             tag["ndef"] = ndef
+        if version is not None:
+            tag["version"] = version
         return tag
 
     # -- NfcPort ---------------------------------------------------------- #

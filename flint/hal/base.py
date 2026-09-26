@@ -393,6 +393,9 @@ class FlintHAL(ABC):
         Each tag dict: {"uid": str, "type": str, "atqa": str | None, "sak": int | None}
         type is one of: "NFC-A", "NFC-B", "NFC-F", "NFC-V"
         uid is hex string (e.g. "04:AB:CD:EF")
+        Type 2 tags may also carry "ndef" (dict) and "version" (bytes, the 8-byte
+        GET_VERSION reply identifying the exact chip); both are omitted when the
+        tag does not provide them.
         """
         ...
 

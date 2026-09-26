@@ -14,6 +14,7 @@ _MOCK_TAGS: list[dict[str, object]] = [
         "type": "NFC-A",
         "atqa": "00:44",
         "sak": 0,  # Type 2 / Ultralight-compatible (NDEF-readable)
+        "version": bytes.fromhex("0004040201000F03"),  # GET_VERSION: NTAG213 (144 B, matches capacity)
         "ndef": {
             "supported": True,
             "readable": True,

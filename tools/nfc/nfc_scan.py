@@ -81,6 +81,29 @@ def _ndef_summary(tag: dict) -> str:
     return first.summary[:_NDEF_SUMMARY_MAX_LEN - len(more)] + more
 
 
+# GET_VERSION (product type, subtype, storage size) -> chip, from the NXP
+# NTAG21x / MIFARE Ultralight EV1 datasheets.
+_CHIP_NAMES = {
+    (0x04, 0x01, 0x0B): "NTAG210",
+    (0x04, 0x01, 0x0E): "NTAG212",
+    (0x04, 0x02, 0x0F): "NTAG213",
+    (0x04, 0x02, 0x11): "NTAG215",
+    (0x04, 0x02, 0x13): "NTAG216",
+    (0x03, 0x01, 0x0B): "Ultralight EV1 (MF0UL11)",
+    (0x03, 0x01, 0x0E): "Ultralight EV1 (MF0UL21)",
+}
+
+
+def _chip_name(version: bytes) -> "str | None":
+    """Name of the chip behind a Type 2 GET_VERSION reply. Unknown chips are
+    shown as their raw bytes rather than guessed."""
+    if len(version) != 8:
+        return None
+    nxp = version[1] == 0x04
+    known = _CHIP_NAMES.get((version[2], version[3], version[6])) if nxp else None
+    return known or (("NXP " if nxp else "") + version.hex(" ").upper())
+
+
 def _wrap_value(text: str, max_rows: int) -> list[str]:
     """Splits `text` into rows of _DETAIL_VALUE_COLS; the last row ends in an
     ellipsis when the text does not fit in `max_rows`."""
@@ -142,6 +165,10 @@ def _detail_fields(tag: dict) -> list[DetailField]:
     family = _SAK_FAMILY.get(sak) if sak is not None else None
     if family:
         identity.append(DetailField(key="family", label="FAMILY", value=family))
+    version = tag.get("version")
+    chip = _chip_name(version) if version else None
+    if chip:
+        identity.append(DetailField(key="chip", label="CHIP", value=chip))
 
     ndef = tag.get("ndef")
     if not ndef:
@@ -171,10 +198,13 @@ def _seen_text(age_s: float) -> str:
     return f"{int(age_s // 60)}m ago"
 
 
-def _tag_export(tag: dict, saved_at: str) -> dict:
-    """JSON-serialisable snapshot of a tag for the loot folder."""
+def _tag_export(tag: dict, saved_at: "str | None" = None) -> dict:
+    """JSON-serialisable snapshot of a tag, for the loot folder and the CLI
+    (tags carry raw bytes that json.dumps cannot encode). `saved_at` is omitted
+    from the result when None."""
     sak = tag.get("sak")
     ndef = tag.get("ndef")
+    version = tag.get("version")
     exported_ndef = None
     if ndef:
         message = ndef.get("message")
@@ -195,15 +225,17 @@ def _tag_export(tag: dict, saved_at: str) -> dict:
             "records": records,
             "parse_error": parse_error,
         }
-    return {
-        "saved_at": saved_at,
+    export = {
         "uid": tag["uid"],
         "type": tag["type"],
         "atqa": tag.get("atqa"),
         "sak": sak,
         "family": _SAK_FAMILY.get(sak) if sak is not None else None,
+        "chip": _chip_name(version) if version else None,
+        "version_hex": version.hex() if version else None,
         "ndef": exported_ndef,
     }
+    return {"saved_at": saved_at, **export} if saved_at is not None else export
 
 
 def _save_tag(tag: dict) -> str:
@@ -549,4 +581,4 @@ Saved tags go to ~/flint/loot/NFC as JSON (readable only by you).
 
         if self._error:
             emit({"type": "line", "text": f"error: {self._error}"})
-        emit({"type": "result", "data": {"tags": self._tags, "error": self._error}})
+        emit({"type": "result", "data": {"tags": [_tag_export(t) for t in self._tags], "error": self._error}})

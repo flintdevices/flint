@@ -759,3 +759,99 @@ def test_save_message_does_not_leak_into_the_next_details(tool, loot):
     tool.on_key(tool._ctx, "BACK")
     tool.on_key(tool._ctx, "OK")
     assert "SAVED" not in dict(_detail_rows(tool))
+
+
+# ---------------------------------------------------------------------------
+# Chip identification from GET_VERSION
+# ---------------------------------------------------------------------------
+
+def _chip(version_hex):
+    from tools.nfc.nfc_scan import _chip_name
+    return _chip_name(bytes.fromhex(version_hex))
+
+
+@pytest.mark.parametrize("version,name", [
+    ("0004040201000F03", "NTAG213"),
+    ("00040402010011" + "03", "NTAG215"),
+    ("00040402010013" + "03", "NTAG216"),
+    ("000404010100" + "0B03", "NTAG210"),
+    ("000404010100" + "0E03", "NTAG212"),
+    ("000403010100" + "0B03", "Ultralight EV1 (MF0UL11)"),
+    ("000403010100" + "0E03", "Ultralight EV1 (MF0UL21)"),
+])
+def test_chip_name_for_known_nxp_versions(version, name):
+    assert _chip(version) == name
+
+
+def test_chip_name_shows_the_raw_bytes_for_an_unknown_nxp_chip():
+    assert _chip("0004990101009903") == "NXP 00 04 99 01 01 00 99 03"
+
+
+def test_chip_name_does_not_claim_nxp_for_another_vendor():
+    assert _chip("0007040201000F03") == "00 07 04 02 01 00 0F 03"
+
+
+def test_chip_name_rejects_a_frame_of_the_wrong_length():
+    from tools.nfc.nfc_scan import _chip_name
+    assert _chip_name(b"\x00\x04") is None
+
+
+def test_detail_shows_the_chip_when_the_version_is_known():
+    tag = _ndef_tag(_URI_MSG)
+    tag["version"] = bytes.fromhex("0004040201000F03")
+    assert dict(_fields(tag))["CHIP"] == "NTAG213"
+
+
+def test_detail_has_no_chip_row_without_a_version():
+    assert "CHIP" not in dict(_fields(_ndef_tag(_URI_MSG)))
+
+
+def test_saved_json_carries_the_chip_and_raw_version(tool, loot):
+    import json
+    tag = _ndef_tag(_URI_MSG)
+    tag["version"] = bytes.fromhex("0004040201000F03")
+    _idle_tool_with(tool, [tag])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    data = json.loads(_saved_files(loot)[0].read_text())
+    assert data["chip"] == "NTAG213" and data["version_hex"] == "0004040201000f03"
+
+
+def test_saved_json_without_a_version_has_null_chip(tool, loot):
+    import json
+    _idle_tool_with(tool, [_ndef_tag(_URI_MSG)])
+    tool.on_key(tool._ctx, "OK")
+    tool.on_key(tool._ctx, "OK")
+    data = json.loads(_saved_files(loot)[0].read_text())
+    assert data["chip"] is None and data["version_hex"] is None
+
+
+def test_mock_hal_tag_reports_an_ntag213():
+    from flint.hal.mock.nfc import MockNfcHAL
+    (tag,) = [t for t in MockNfcHAL().scan() if t.get("ndef")]
+    assert dict(_fields(tag))["CHIP"] == "NTAG213"
+
+
+def test_cli_result_is_json_serialisable_for_tags_with_ndef_and_version(tool, ctx):
+    """Tags carry raw bytes (NDEF message, GET_VERSION reply); the CLI sends its
+    result with json.dumps, which used to raise TypeError for any NDEF tag."""
+    import json
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    decoded = json.loads(json.dumps(result))
+    ndef_tags = [t for t in decoded["data"]["tags"] if t.get("ndef")]
+    assert ndef_tags, "the mock's NDEF tag must be in the result"
+    tag = ndef_tags[0]
+    assert tag["uid"] == "04:81:B9:52:D6:2A:81"
+    assert tag["chip"] == "NTAG213"
+    assert tag["ndef"]["records"][0]["fields"] == [["URI", "https://flintdevices.io"]]
+    assert "saved_at" not in tag
+
+
+def test_cli_result_keeps_plain_tags_readable(tool, ctx):
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    plain = [t for t in result["data"]["tags"] if t["uid"] == "04:AB:CD:EF"][0]
+    assert plain["sak"] == 8 and plain["type"] == "NFC-A" and plain["ndef"] is None

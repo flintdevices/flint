@@ -178,6 +178,14 @@ class FakeSt25r3916:
             if self._last_tx[:2] == [0x50, 0x00]:
                 self._set_irq(_IRQ_TX_END)
                 return
+            if self._last_tx[:1] == [0x60]:  # Type2 GET_VERSION (NTAG21x / Ultralight EV1 only)
+                version = (self.tag or {}).get("version")
+                if not version:
+                    self._set_irq(_IRQ_NO_RESPONSE)   # older tags NAK; the chip sees no valid frame
+                    return
+                self._fifo_read = list(version)
+                self._set_irq(_IRQ_RX_END)
+                return
             if self._last_tx[:1] == [0x30] and len(self._last_tx) >= 2:  # Type2 READ(page)
                 page = self._last_tx[1]
                 pages = (self.tag or {}).get("pages")
@@ -355,6 +363,47 @@ def test_scan_does_not_attempt_ndef_for_non_type2_sak():
     assert result[0].get("ndef") is None
     read_calls = [c for c in fake_spi.calls if c and c[0] == 0x80 and c[1:2] == [0x30]]
     assert not read_calls, "must not send a Type2 READ command for a non-Type2 SAK"
+
+
+# NTAG213 GET_VERSION response (NXP datasheet): header, vendor NXP, type NTAG,
+# subtype 50 pF, major/minor 1.0, storage 0x0F (144 B), protocol ISO14443-3.
+_NTAG213_VERSION = [0x00, 0x04, 0x04, 0x02, 0x01, 0x00, 0x0F, 0x03]
+
+
+def test_scan_reads_the_chip_version_of_a_type2_tag():
+    tag = dict(_NDEF_TAG, version=_NTAG213_VERSION)
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
+    (found,) = hal.scan(timeout_s=0.5)
+    assert found["version"] == bytes(_NTAG213_VERSION)
+    assert found["ndef"]["message"] == bytes(_NDEF_TEXT_RECORD), "NDEF must still be read"
+
+
+def test_scan_omits_the_version_when_the_tag_does_not_answer_get_version():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_NDEF_TAG)
+    (found,) = hal.scan(timeout_s=0.5)
+    assert "version" not in found
+    assert found["ndef"] is not None
+
+
+def test_get_version_is_sent_after_the_ndef_read_and_before_halt():
+    """A tag without GET_VERSION support NAKs and may drop out of the active
+    state, which would lose a later NDEF read; so NDEF goes first."""
+    tag = dict(_NDEF_TAG, version=_NTAG213_VERSION)
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
+    hal.scan(timeout_s=0.5)
+    sent = [c[1:3] for c in fake_spi.calls if c and c[0] == 0x80]
+    last_read = max(i for i, c in enumerate(sent) if c[:1] == [0x30])
+    version = sent.index([0x60])
+    halt = sent.index([0x50, 0x00])
+    assert last_read < version < halt
+
+
+def test_scan_does_not_send_get_version_to_non_type2_tags():
+    tag = dict(_NDEF_TAG, sak=0x08, version=_NTAG213_VERSION)
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
+    (found,) = hal.scan(timeout_s=0.5)
+    assert "version" not in found
+    assert not [c for c in fake_spi.calls if c and c[0] == 0x80 and c[1:2] == [0x60]]
 
 
 def test_scan_stops_field_after_finding_a_tag():
