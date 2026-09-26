@@ -20,7 +20,12 @@ _PAD_Y = 2
 _ROW_H = ROW_H  # tracks pixie.widgets.scrollable_table's row height
 
 _COL_HEADERS = ["SSID", "BSSID", "CH", "RSSI"]
-_COL_WIDTHS  = [110,    110,    24,   40]
+# BSSID column width derived from the live font instead of a flat pixel
+# literal tuned against the old 9px font — at 12px (ADR-0020) a fixed-format
+# BSSID ("AA:BB:CC:DD:EE:FF", 17 chars) no longer fit in 110px and bled into
+# the CH column.
+_BSSID_W = int(_default_font(Theme().font_size_xs).getlength("AA:BB:CC:DD:EE:FF")) + 8
+_COL_WIDTHS  = [110,    _BSSID_W, 24,   40]
 
 
 @flint_tool

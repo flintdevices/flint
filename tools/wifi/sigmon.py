@@ -157,7 +157,16 @@ BACK    Exit
         ssid_label = self._ssid[:20] if self._ssid else "SCANNING..."
         bssid_label = self._bssid.upper() if self._bssid else ""
         c.text((_PAD_X, content_top + 2), ssid_label, font=font_sm, fill=_t.accent)
-        c.text((_PAD_X + 140, content_top + 2), bssid_label, font=font_xs, fill=_t.muted)
+        # A full BSSID ("AA:BB:CC:DD:EE:FF", 17 chars) at 12px (ADR-0020) no
+        # longer fit between this fixed x and the RSSI badge on the right —
+        # shift left instead of overlapping it, measuring the live font
+        # rather than assuming a flat offset always has room.
+        try:
+            bssid_w = int(c.textlength(bssid_label, font=font_xs))
+        except Exception:
+            bssid_w = len(bssid_label) * 7
+        bssid_x = min(_PAD_X + 140, (w - 56) - bssid_w - 8)
+        c.text((bssid_x, content_top + 2), bssid_label, font=font_xs, fill=_t.muted)
 
         # Current RSSI badge
         if samples:

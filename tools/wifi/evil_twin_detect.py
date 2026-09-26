@@ -24,7 +24,12 @@ _PAD_Y = 2
 _ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 
 _COL_HEADERS = ["TYPE", "SSID", "BSSID", "CH"]
-_COL_WIDTHS  = [72,     90,     104,     24]
+# BSSID column width derived from the live font instead of a flat pixel
+# literal tuned against the old 9px font — at 12px (ADR-0020) a fixed-format
+# BSSID ("AA:BB:CC:DD:EE:FF", 17 chars) no longer fit in 104px and bled into
+# the CH column.
+_BSSID_W = int(_default_font(Theme().font_size_xs).getlength("AA:BB:CC:DD:EE:FF")) + 8
+_COL_WIDTHS  = [72,     90,     _BSSID_W, 24]
 
 # Pre-load OUI table: {normalized_oui_str: {"vendor": str, "flags": str}}
 def _load_oui_table() -> dict[str, dict]:

@@ -266,7 +266,9 @@ BACK    Exit
         y = HEADER_H + 4
         font_sm = _default_font(_t.font_size_sm)
 
-        badge_w = len("ACTIVE") * 6 + 8
+        # draw_badge defaults to font_size_xs internally — measure with the
+        # same font instead of a flat "6px per char" guess (ADR-0020).
+        badge_w = int(_default_font(_t.font_size_xs).getlength("ACTIVE")) + 8
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), "ACTIVE", variant="success")
 
         mode_label = MODES[self._mode_idx]

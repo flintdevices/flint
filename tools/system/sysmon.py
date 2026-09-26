@@ -190,7 +190,9 @@ BACK    Exit
 
         view_name = _VIEWS[self._view_idx]
         draw_tool_header(c, img, "SYSMON", title_color=_t.fg, bg_color=_t.status_bg)
-        badge_w = len(view_name[:4]) * 6 + 8
+        # draw_badge defaults to font_size_xs internally — measure with the
+        # same font instead of a flat "6px per char" guess (ADR-0020).
+        badge_w = int(_default_font(Theme().font_size_xs).getlength(view_name[:4].upper())) + 8
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), view_name[:4].upper(), variant="muted")
 
         content_top = _HEADER_H + _PAD_Y

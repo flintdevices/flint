@@ -328,7 +328,11 @@ BACK    Exit
             c.text((tab_x + i * 68, 3), label.upper(), font=font_xs, fill=color)
             if active:
                 bx = tab_x + i * 68
-                c.rectangle([(bx, _HEADER_H - 2), (bx + len(label) * 6, _HEADER_H - 1)], fill=_t.accent)
+                # Underline width measured against the live font instead of a
+                # flat "6px per char" guess (ADR-0020) — it was falling short
+                # of the label it's meant to underline.
+                label_w = int(c.textlength(label.upper(), font=font_xs))
+                c.rectangle([(bx, _HEADER_H - 2), (bx + label_w, _HEADER_H - 1)], fill=_t.accent)
 
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y

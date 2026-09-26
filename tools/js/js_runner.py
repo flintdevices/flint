@@ -291,7 +291,13 @@ BACK    Exit
         status_color = WARNING if self._running else (ERROR if self._error else SUCCESS)
         status = "RUN" if self._running else ("ERR" if self._error else "OK")
         draw_tool_header(c, img, title[:28])
-        status_x = w - len(status) * 6 - _PAD_X
+        # Measured against the live font instead of a flat "6px per char"
+        # guess (ADR-0020).
+        try:
+            status_w = int(c.textlength(status, font=font))
+        except Exception:
+            status_w = len(status) * 6
+        status_x = w - status_w - _PAD_X
         c.text((status_x, 4), status, font=font, fill=status_color)
 
         content_top = HEADER_H + _PAD_Y

@@ -132,7 +132,9 @@ BACK    Exit
 
         mode_badge = "ACTIVE" if self._mode == "active" else "PASSIVE"
         badge_variant = "warning" if self._mode == "active" else "cyan"
-        badge_w = len(mode_badge) * 6 + 8
+        # draw_badge defaults to font_size_xs internally — measure with the
+        # same font instead of a flat "6px per char" guess (ADR-0020).
+        badge_w = int(font_xs.getlength(mode_badge)) + 8
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), mode_badge, variant=badge_variant)
 
         content_top = HEADER_H + _PAD_Y + 2

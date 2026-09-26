@@ -56,9 +56,14 @@ BACK    Exit
         self._ctx: Any = None
         self._mon_iface: str | None = None
         self._iface: str = ""
+        # MAC column width derived from the live font instead of a flat pixel
+        # literal tuned against the old 9px font — at 12px (ADR-0020) a
+        # fixed-format MAC ("00:11:22:33:44:55", 17 chars) no longer fit in
+        # 88px and bled into the SSIDs column.
+        mac_w = int(_default_font(Theme().font_size_xs).getlength("00:11:22:33:44:55")) + 8
         self._table = ScrollableTable(
             columns=["MAC", "SSIDs"],
-            col_widths=[88, 220],
+            col_widths=[mac_w, 320 - mac_w - 8],
         )
         self._selected_idx = 0
         self._detail_scroll = 0
@@ -296,7 +301,11 @@ BACK    Exit
             render_key_hints(c, img, [("OK", "Start"), ("F2", "Export")], text_color=_t.muted)
             return
 
-        rect = (0, content_top, img.width, content_bottom)
+        # 4th element is a height, not content_bottom's absolute y — the
+        # table's own max_rows math (h // _ROW_H) was overestimating how
+        # many rows fit by content_top's worth of pixels, which could walk
+        # rows into the footer once there were enough of them.
+        rect = (0, content_top, img.width, content_bottom - content_top)
         self._table.render(c, img, rect)
 
         hints = [("OK", "Stop" if self._running else "Start"), ("F2", "Export"), ("▶", "Detail")]

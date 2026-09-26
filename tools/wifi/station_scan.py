@@ -171,9 +171,14 @@ BACK    Exit
         self._aps = {}
         self._selected = 0
         self._nav_init("list")
+        # MAC column width derived from the live font instead of a flat pixel
+        # literal tuned against the old 9px font — at 12px (ADR-0020) a
+        # fixed-format MAC ("00:11:22:33:44:55", 17 chars) no longer fit in
+        # 110px and bled into the AP/ESSID column.
+        mac_w = int(_default_font(Theme().font_size_xs).getlength("00:11:22:33:44:55")) + 8
         self._table = ScrollableTable(
             columns=["MAC", "AP/ESSID", "PWR", "PKTS"],
-            col_widths=[110, 108, 36, 38],
+            col_widths=[mac_w, 108, 36, 38],
         )
         ifaces = ctx.hal.sys_net_interfaces() or []
         self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")

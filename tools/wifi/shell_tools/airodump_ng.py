@@ -6,7 +6,9 @@ from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout, HEA
 from pixie.widgets.scrollable_table import ScrollableTable
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
+from flint.display.config import _default_font
 from flint.ui.key_hints import HINT_H
+from flint.ui.theme import Theme
 from tools.wifi.shell_tools.airodump_ng_parser import AirodumpParser, AirodumpStats
 
 # ADR-0020: tracks RichOutputScreen's own header/footer instead of duplicating
@@ -40,10 +42,15 @@ BACK    Exit
         )
         ap_page = [WidgetLayout(widget=ap_table, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
+        # MAC/BSSID column widths derived from the live font instead of flat
+        # pixel literals tuned against the old 9px font — at 12px (ADR-0020)
+        # a fixed-format address ("00:11:22:33:44:55", 17 chars) no longer
+        # fit in 110px and bled into the next column.
+        mac_w = int(_default_font(Theme().font_size_xs).getlength("00:11:22:33:44:55")) + 8
         cli_rows: list[list[str]] = []
         cli_table = ScrollableTable(
             columns=["MAC", "BSSID", "PWR", "PKTS"],
-            col_widths=[110, 110, 36, 36],
+            col_widths=[mac_w, mac_w, 36, 36],
             rows=cli_rows,
         )
         cli_page = [WidgetLayout(widget=cli_table, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]

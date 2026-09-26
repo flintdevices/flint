@@ -51,9 +51,18 @@ BACK    Exit
         self._ctx: Any = None
         self._iface: str = ""
         self._mon_iface: str | None = None
+        # Column widths derived from the live font instead of flat pixel
+        # literals tuned against the old 9px font — at 12px (ADR-0020) a
+        # fixed-format MAC ("00:11:22:33:44:55", 17 chars) no longer fit in
+        # 96px and bled into the "Last Seen" column. Each width covers
+        # whichever is wider, the header label or the data ("Last Seen" the
+        # header is itself a char longer than "00:00:00" the data).
+        xs_font = _default_font(Theme().font_size_xs)
+        mac_w = int(xs_font.getlength(max("MAC", "00:11:22:33:44:55", key=len))) + 8
+        seen_w = int(xs_font.getlength(max("Last Seen", "00:00:00", key=len))) + 8
         self._table = ScrollableTable(
             columns=["MAC", "Last Seen", "RSSI", "Frames"],
-            col_widths=[96, 80, 40, 40],
+            col_widths=[mac_w, seen_w, 40, 40],
         )
 
     def cli_run(
@@ -200,8 +209,12 @@ BACK    Exit
 
         self._table.rows = rows
         self._table.render(
+            # 4th element is a height, not content_bottom's absolute y — the
+            # table's own max_rows math (h // _ROW_H) was overestimating how
+            # many rows fit by content_top's worth of pixels, which could
+            # walk rows into the footer once there were enough of them.
             c, img,
-            rect=(0, content_top, w, content_bottom),
+            rect=(0, content_top, w, content_bottom - content_top),
         )
 
         hints: list[tuple[str, str]] = []

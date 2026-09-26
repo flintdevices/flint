@@ -213,7 +213,9 @@ BACK       Exit
         active = FINDMY_RUNTIME.active
         label = "ACTIVE" if active else "IDLE"
         variant = "success" if active else "muted"
-        badge_w = len(label) * 6 + 8
+        # draw_badge defaults to font_size_xs internally — measure with the
+        # same font instead of a flat "6px per char" guess (ADR-0020).
+        badge_w = int(_default_font(Theme().font_size_xs).getlength(label)) + 8
         w = img.width
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), label, variant=variant)
 

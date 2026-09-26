@@ -406,13 +406,17 @@ BACK: Exit
             c.text((_PAD_X, y), "CALIBRATING...", font=font_sm, fill=WARNING)
         else:
             badge_label = "PRESENCE" if snap["presence"] else "CLEAR"
-            draw_badge(img, (_PAD_X, y, _PAD_X + 68, y + 12), badge_label, draw=c, variant=badge_variant)
+            # Box height matches the header badges' convention (HEADER_H - 6,
+            # i.e. one text row's worth of room) instead of a flat 12px — at
+            # xs=12 (ADR-0020) that flat value left no vertical margin at all
+            # and the label bled past the box border.
+            draw_badge(img, (_PAD_X, y, _PAD_X + 68, y + _HEADER_H - 6), badge_label, draw=c, variant=badge_variant)
 
         thr_label = f"THR:{snap['threshold']:.2f} ▲▼"
         thr_w = font_xs.getlength(thr_label) if hasattr(font_xs, "getlength") else 60
         c.text((w - int(thr_w) - _PAD_X, y), thr_label, font=font_xs, fill=_t.muted)
 
-        y += 14 + _PAD_Y
+        y += (_HEADER_H - 6) + _PAD_Y
 
         # ── LineChart ──────────────────────────────────────────────────────
         chart_bottom = h - HINT_H - _PAD_Y

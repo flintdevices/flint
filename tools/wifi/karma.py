@@ -360,7 +360,11 @@ BACK    Exit
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font_xs)
         else:
             self._refresh_table()
-            rect = (0, content_top, img.width, content_bottom)
+            # 4th element is a height, not content_bottom's absolute y — the
+            # table's own max_rows math (h // _ROW_H) was overestimating how
+            # many rows fit, which could walk rows into the footer once
+            # there were enough of them.
+            rect = (0, content_top, img.width, content_bottom - content_top)
             self._table.render(c, img, rect)
 
         if monitoring:

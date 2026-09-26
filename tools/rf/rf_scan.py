@@ -72,7 +72,9 @@ BACK    Exit
 
         draw_tool_header(c, img, "RF SCAN & COPY", title_color=_t.accent, bg_color=_t.status_bg)
         freq_label = f"{self._freq_mhz:.2f} MHz"
-        badge_w = len(freq_label) * 6 + 8
+        # draw_badge defaults to font_size_xs internally — measure with the
+        # same font instead of a flat "6px per char" guess (ADR-0020).
+        badge_w = int(_default_font(_t.font_size_xs).getlength(freq_label)) + 8
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), freq_label, variant="cyan")
 
         content_top    = _HEADER_H + _PAD_Y
@@ -107,7 +109,8 @@ BACK    Exit
             StatCard("KEY",   key_hex),
             StatCard("BITS",  bits),
         ])
-        rect = (0, content_top, w, content_bottom)
+        # 4th element is a height, not content_bottom's absolute y.
+        rect = (0, content_top, w, content_bottom - content_top)
         grid.render(c, img, rect)
 
         render_key_hints(c, img, hints=[

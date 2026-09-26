@@ -817,21 +817,26 @@ BACK    Exit / go back
         list_bottom = status_y - _PAD_Y
         max_preview = max(0, (list_bottom - list_top) // _ROW_H)
 
-        if cameras:
-            for i, cam in enumerate(cameras[:max_preview]):
-                cred_mark = "*" if cam["creds"] else ""
-                label = f"{cam['ip']}  {cam['brand'][:8]}{cred_mark}"
-                c.text((_PAD_X, list_top + i * _ROW_H), label,
+        # max_preview can be 0 at this display size (ADR-0020: the 12px floor
+        # left much less slack here than the old 9px font had) — skip the
+        # preview entirely rather than draw it into the status line below;
+        # the CAM stat card above and the status line still convey state.
+        if max_preview > 0:
+            if cameras:
+                for i, cam in enumerate(cameras[:max_preview]):
+                    cred_mark = "*" if cam["creds"] else ""
+                    label = f"{cam['ip']}  {cam['brand'][:8]}{cred_mark}"
+                    c.text((_PAD_X, list_top + i * _ROW_H), label,
+                              font=font_xs, fill=_t.muted)
+                if len(cameras) > max_preview:
+                    c.text(
+                        (_PAD_X, list_top + max_preview * _ROW_H),
+                        f"+{len(cameras) - max_preview} more  ▶",
+                        font=font_xs, fill=_t.muted,
+                    )
+            else:
+                c.text((_PAD_X, list_top), "No cameras found yet",
                           font=font_xs, fill=_t.muted)
-            if len(cameras) > max_preview:
-                c.text(
-                    (_PAD_X, list_top + max_preview * _ROW_H),
-                    f"+{len(cameras) - max_preview} more  ▶",
-                    font=font_xs, fill=_t.muted,
-                )
-        else:
-            c.text((_PAD_X, list_top), "No cameras found yet",
-                      font=font_xs, fill=_t.muted)
 
         c.text((_PAD_X, status_y), status[:42], font=font_xs, fill=_t.muted)
 

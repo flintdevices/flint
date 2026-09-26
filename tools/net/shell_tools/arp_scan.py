@@ -6,6 +6,7 @@ from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout, HEA
 from pixie.widgets.scrollable_table import ScrollableTable
 from pixie.widgets.stat_card import StatCard
 from pixie.widgets.stats_grid import StatsGrid
+from flint.display.config import _default_font
 from flint.display.theme import SUCCESS, INFO, WARNING
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
 from flint.core.tool import flint_tool
@@ -37,9 +38,17 @@ BACK    Exit
 
     def _make_screens(self, stats: ArpStats) -> list:
         rows: list[list[str]] = []
+        # IP/MAC column widths derived from the live font instead of flat
+        # pixel literals tuned against the old 9px font — at 12px (ADR-0020)
+        # a full IP ("255.255.255.255", 15 chars) or MAC
+        # ("00:11:22:33:44:55", 17 chars) no longer reliably fit and bled
+        # into the next column.
+        xs_font = _default_font(Theme().font_size_xs)
+        ip_w = int(xs_font.getlength("255.255.255.255")) + 8
+        mac_w = int(xs_font.getlength("00:11:22:33:44:55")) + 8
         table = ScrollableTable(
             columns=["IP", "MAC", "VENDOR"],
-            col_widths=[90, 110, 100],
+            col_widths=[ip_w, mac_w, DISPLAY_WIDTH - ip_w - mac_w - 8],
             rows=rows,
         )
         table_page = [WidgetLayout(widget=table, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]

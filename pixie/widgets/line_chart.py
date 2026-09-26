@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from pixie.font import load_font
+from pixie.layout import text_row_height
 from pixie.tokens import CYAN_500, STONE_600, TEXT_MUTED, TEXT_SIZE
 
 if TYPE_CHECKING:
@@ -27,7 +28,12 @@ class LineChart:
 
         axis_label_w = 24
         pad_bottom = 12
-        pad_top = 4
+        # When a units label is set, it and the y-axis "hi" value used to
+        # both draw at ~y+4 — a 4px gap never separated them at any font
+        # size, it just went unnoticed until TEXT_SIZE["xs"] grew (ADR-0020).
+        # Reserve a full text row for the label so the hi value naturally
+        # lands below it instead of on top of it.
+        pad_top = 4 + (text_row_height(TEXT_SIZE["xs"]) if self.label else 0)
 
         plot_x = x + axis_label_w
         plot_y = y + pad_top

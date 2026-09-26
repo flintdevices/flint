@@ -192,8 +192,13 @@ BACK    Back to Status
         elif self._status.get("connected_ssid"):
             ssid = self._status["connected_ssid"]
             ip = self._status.get("ip") or ""
-            c.text((x + 4, y), f"● {ssid}", fill=SUCCESS, font=font_xs)
-            c.text((x + 4 + len(f"● {ssid}") * 6 + 6, y), ip, fill=t.muted, font=font_xs)
+            ssid_label = f"● {ssid}"
+            c.text((x + 4, y), ssid_label, fill=SUCCESS, font=font_xs)
+            try:
+                ssid_w = int(c.textlength(ssid_label, font=font_xs))
+            except Exception:
+                ssid_w = len(ssid_label) * 6
+            c.text((x + 4 + ssid_w + 6, y), ip, fill=t.muted, font=font_xs)
         else:
             c.text((x + 4, y), "NOT CONNECTED", fill=t.muted, font=font_xs)
         y += 12
@@ -210,7 +215,11 @@ BACK    Back to Status
 
         if monitor_iface:
             c.text((x + 4, y), monitor_iface, fill=t.fg, font=font_xs)
-            c.text((x + 4 + len(monitor_iface) * 6 + 6, y), monitor_source, fill=t.muted, font=font_xs)
+            try:
+                iface_w = int(c.textlength(monitor_iface, font=font_xs))
+            except Exception:
+                iface_w = len(monitor_iface) * 6
+            c.text((x + 4 + iface_w + 6, y), monitor_source, fill=t.muted, font=font_xs)
         else:
             c.text((x + 4, y), "UNAVAILABLE", fill=ERROR, font=font_xs)
         y += 12
