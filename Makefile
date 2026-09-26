@@ -131,9 +131,13 @@ run-dev:
 # testing a source change without a full deb rebuild/reinstall cycle.
 # Always stops APPLaunch.service first: running flint manually alongside
 # APPLaunch fights over the same framebuffer/Wayland surface and flickers.
+# Also forces the backlight to 50% (ADR-0008: raw sysfs write, same path as
+# FlintHAL.sys_backlight()) — with APPLaunch stopped, nothing else is driving
+# it and the panel goes black until flint is started manually.
 sync-live:
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make sync-live HOST=flint@<ip> [SSH_PASS=xxx]"; exit 1; }
 	$(_SSH) $(HOST) "systemctl --user stop APPLaunch.service 2>/dev/null || true"
+	$(_SSH) $(HOST) "$(_SUDO) bash -c 'echo 50 > /sys/class/backlight/backlight/brightness' 2>/dev/null || true"
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync && mkdir -p /tmp/flint_sync/tools /tmp/flint_sync/flint /tmp/flint_sync/pixie"
 	$(_RSYNC) -az --exclude='__pycache__' -e ssh tools/ $(HOST):/tmp/flint_sync/tools/
 	$(_RSYNC) -az --exclude='__pycache__' -e ssh flint/ $(HOST):/tmp/flint_sync/flint/
@@ -144,7 +148,7 @@ sync-live:
 	  rsync -a --delete /tmp/flint_sync/pixie/ /opt/flint/pixie/ && \
 	  /opt/flint/.venv/bin/pip install --quiet --no-deps /opt/flint'"
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync"
-	@echo "Synced to $(HOST):/opt/flint. APPLaunch is stopped — start flint manually to test, then:"
+	@echo "Synced to $(HOST):/opt/flint. Backlight set to 50%. APPLaunch is stopped — start flint manually to test, then:"
 	@echo "  ssh $(HOST) 'systemctl --user start APPLaunch.service'"
 
 clean:
