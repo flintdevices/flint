@@ -6,6 +6,14 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.57] - 2026-09-26
+
+### Interface
+- **Improved:** Interface text now meets AppStore readability standards with larger fonts (minimum 12px) and proper spacing — fixes text overlap, badge clipping, and column alignment issues across all tools
+- **Fixed:** Terminal tool output now displays correctly without font ligatures that were distorting fixed-width columns
+
+---
+
 ## [0.0.56] - 2026-09-25
 
 ### NFC
