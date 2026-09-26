@@ -698,34 +698,38 @@ class RealNfcHAL(NfcPort):
             offset += length
         return result
 
-    def _write_type2_block(self, page: int, data: "list[int]") -> bool:
-        """Type 2 WRITE command: writes one 4-byte page. Returns True on ACK.
+    def _write_type2_block(self, page: int, data: "list[int]") -> None:
+        """Sends the Type 2 WRITE command for one 4-byte page.
 
         The tag's ACK is a 4-bit 0xA frame, not a full byte, per the NFC
         Forum Type 2 Tag spec -- like WUPA/anticollision's replies, it
         carries no CRC of its own, so the read uses crc_receive=False (an
         earlier version of this method left CRC receive-checking on, which
-        made every real WRITE fail regardless of message size: the chip
-        flagged a CRC error on the CRC-less ACK and the reply was dropped
-        exactly like a timeout -- issue #73 follow-up, 2026-09-26). The
-        nibble check below is still a best-effort interpretation of the
-        spec, not one independently confirmed against real silicon.
+        made every real WRITE fail regardless of message size -- issue #73
+        follow-up, 2026-09-26, first fix). Even after that fix, real
+        hardware reported no reply at all to the ACK read (not a wrong
+        nibble -- no RX_END, "reply=None") -- the exact framing of this
+        4-bit response on this chip/driver combination is still unresolved
+        without a datasheet or a live register trace, so this method
+        no longer decides success on its own. _write_type2_ndef() below
+        reads the page back through the already-hardware-proven Type 2
+        READ path instead and treats that as the ground truth (issue #73
+        follow-up, 2026-09-26, second fix).
         """
         response = self._transceive_with_crc_upto(
             [_CMD_TYPE2_WRITE, page] + list(data), 3, timeout_s=0.02, crc_receive=False,
         )
-        ok = response is not None and len(response) > 0 and (response[0] & 0x0F) == 0x0A
-        if not ok:
-            _log.warning("nfc_write_ndef: WRITE to page %d not acknowledged, reply=%s", page, response)
-        return ok
+        if not (response is not None and len(response) > 0 and (response[0] & 0x0F) == 0x0A):
+            _log.warning("nfc_write_ndef: WRITE to page %d ACK not captured (reply=%s); verifying by read-back",
+                         page, response)
 
     def _write_type2_ndef(self, message: bytes, capacity: int) -> "str | None":
         """Builds the NDEF TLV for `message` and writes it page by page
-        starting at page 4 (the first data page on every Type 2 tag).
-        Returns None on success, or a specific human-readable reason on
-        failure -- callers must not collapse "too big" and "tag didn't
-        acknowledge the WRITE" into one message; they are different
-        problems with different fixes."""
+        starting at page 4 (the first data page on every Type 2 tag),
+        verifying each one by reading it back. Returns None on success, or
+        a specific human-readable reason on failure -- callers must not
+        collapse "too big" and "a page didn't verify" into one message;
+        they are different problems with different fixes."""
         if len(message) < 0xFF:
             header = bytes([_NDEF_TLV_MESSAGE, len(message)])
         else:
@@ -738,8 +742,11 @@ class RealNfcHAL(NfcPort):
             page = 4 + offset // 4
             if page > 0xFF:
                 return "message needs more pages than this tag's addressing supports"
-            if not self._write_type2_block(page, list(padded[offset:offset + 4])):
-                return f"tag did not acknowledge WRITE to page {page}"
+            expected = list(padded[offset:offset + 4])
+            self._write_type2_block(page, expected)
+            readback = self._read_type2_block(page)
+            if readback is None or list(readback[:4]) != expected:
+                return f"WRITE to page {page} could not be verified by reading it back"
         return None
 
     def _send_rats(self) -> "dict | None":
@@ -952,7 +959,16 @@ class RealNfcHAL(NfcPort):
         pcb = 0x02 | (self._apdu_block_num & 1)
         response = self._transceive_with_crc_upto([pcb] + list(apdu), 256, timeout_s)
         if response is None or len(response) < 3:
-            self._apdu_active = False
+            # This one exchange failed (a dropped/garbled frame, or the tag
+            # simply had nothing to say to this particular command) -- the
+            # ISO-DEP session itself is not necessarily broken (the tag is
+            # presumably still selected), so it's left open for the caller
+            # to try another command rather than forcing an immediate
+            # re-select. A multi-command flow like EMV's read_emv() depends
+            # on this: one failed GET DATA call must not poison every other
+            # command that follows in the same session (issue #67 follow-up,
+            # 2026-09-26 -- a single mid-flow failure was surfacing as
+            # "no ISO-DEP tag selected" on the very next command).
             return None
         self._apdu_block_num ^= 1
         resp_pcb, body = response[0], bytes(response[1:-2])
@@ -981,7 +997,9 @@ class RealNfcHAL(NfcPort):
                 response = self._transceive_with_crc_upto([0xA2 | (resp_pcb & 1)], 256, timeout_s)
 
             if response is None or len(response) < 3:
-                self._apdu_active = False
+                # Same reasoning as the initial send above: this command's
+                # exchange failed (mid-chaining or mid-WTX), but the session
+                # is left open for the next command.
                 return None
             resp_pcb, body = response[0], bytes(response[1:-2])
             trace.append(f"{resp_pcb:02X}:{body.hex()}")
@@ -1007,6 +1025,12 @@ class RealNfcHAL(NfcPort):
     def write_ndef(self, message: bytes, timeout_s: float = 5.0) -> "dict | None":
         self._apdu_active = False
         self._ensure_hw()
+        # Remembers the last non-Type-2 tag seen, so a timeout with nothing
+        # writable in range still reports *why* instead of a bare "no tag":
+        # a wallet/phone can easily present a bank card or transit tag ahead
+        # of the target one on a given tap (issue #73 follow-up, 2026-09-26 --
+        # this used to give up on the very first tag found, of any family).
+        last_mismatch: "dict | None" = None
         try:
             self._start_nfc_a()
             deadline = time.monotonic() + timeout_s
@@ -1015,7 +1039,15 @@ class RealNfcHAL(NfcPort):
                 if found is None:
                     time.sleep(0.05)
                     continue
+                if found["sak"] != 0x00:
+                    last_mismatch = found
+                    self._halt_selected_tag()   # not Type 2: release it, keep looking
+                    time.sleep(0.05)
+                    continue
                 return self._write_ndef_to_selected(found, bytes(message))
+            if last_mismatch is not None:
+                return {"uid": last_mismatch["uid"], "written": False,
+                        "reason": f"not a Type 2/Ultralight-compatible tag (SAK 0x{last_mismatch['sak']:02X})"}
             return None
         finally:
             self._stop_nfc_a()

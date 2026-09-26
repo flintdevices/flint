@@ -414,8 +414,20 @@ class FlintHAL(ABC):
     def nfc_apdu_transceive(self, apdu: bytes, timeout_s: float = 3.0) -> "bytes | None":
         """Sends one C-APDU to the tag selected by nfc_apdu_select() and
         returns the full R-APDU (data + SW1SW2), reassembling any ISO14443-4
-        chained response transparently. Returns None if the exchange failed
-        (timeout, error, or no tag currently selected).
+        chained response transparently.
+
+        Returns None if this one exchange failed (a dropped/garbled frame,
+        or the tag had nothing to say to this command) -- the session is
+        left open, since the tag is presumably still selected; callers
+        running several commands in a row (e.g. an EMV read) should treat
+        this as "skip this one" and keep going rather than re-selecting.
+
+        Raises RuntimeError if no tag is currently selected (call
+        nfc_apdu_select() first) or if the exchange desyncs badly enough
+        that the session cannot continue (an unexpected R-block, or the
+        WTX/chaining exchange for one command never terminates) -- in both
+        of those cases the session is closed and a fresh nfc_apdu_select()
+        is required.
 
         Raises ValueError if apdu is too long to fit a single frame (C-APDU
         chaining is not implemented -- short commands only).

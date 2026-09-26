@@ -11,6 +11,9 @@ end to end.
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import copy
+import time
+
 import pytest
 
 from flint.hal.boards.profile import NfcPins
@@ -268,7 +271,14 @@ class FakeSt25r3916:
 def _make_hal(tag=None, identity: int = 0x2A, pins=_ZERO_NFC_PINS, apdu_max_exchange_s=None):
     gpio = MockLinuxGpio()
     ext5v = MockExt5vPower()
-    fake_spi = FakeSt25r3916(irq_pin=pins.irq_pin, gpio=gpio, identity=identity, tag=tag)
+    # write_ndef() mutates a tag's "pages" dict in place (through the fake, to
+    # simulate a real WRITE persisting) -- deep-copied here so no test can
+    # ever leak a write into the shared module-level fixtures (_NDEF_TAG,
+    # _BLANK_TAG, ...) and corrupt whichever test happens to run next
+    # (regression found while debugging issue #73's real-hardware WRITE
+    # failures, 2026-09-26: an earlier test's write silently made a later
+    # test's mismatch check pass by coincidence).
+    fake_spi = FakeSt25r3916(irq_pin=pins.irq_pin, gpio=gpio, identity=identity, tag=copy.deepcopy(tag))
     kwargs = {} if apdu_max_exchange_s is None else {"apdu_max_exchange_s": apdu_max_exchange_s}
     hal = RealNfcHAL(
         pins=pins, gpio=gpio, ext5v=ext5v, spi_factory=lambda: fake_spi,
@@ -605,6 +615,23 @@ def test_apdu_transceive_without_a_selected_tag_raises():
         hal.apdu_transceive(bytes([0x00, 0xA4, 0x04, 0x00]))
 
 
+def test_apdu_transceive_a_single_failed_exchange_does_not_end_the_session():
+    """Regression: a plain no-response for one command used to deactivate
+    the whole ISO-DEP session, so the *next* command in a multi-command flow
+    (e.g. EMV's read_emv()) raised 'no ISO-DEP tag selected' instead of just
+    skipping the one that failed (issue #67 follow-up, 2026-09-26, hit on
+    real hardware)."""
+    ok_capdu = bytes([0x00, 0xA4, 0x04, 0x00])
+    missing_capdu = bytes([0x80, 0xCA, 0x9F, 0x36])
+    script = {ok_capdu.hex(): [[0x02, 0x90, 0x00]]}  # missing_capdu has no scripted reply -> NO_RESPONSE
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag(script))
+    hal.apdu_select(timeout_s=0.5)
+
+    assert hal.apdu_transceive(missing_capdu, timeout_s=0.05) is None
+    assert hal.apdu_transceive(ok_capdu) == bytes([0x90, 0x00]), \
+        "the session must still be usable after one command got no response"
+
+
 def test_apdu_transceive_rejects_a_too_long_command():
     hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag({}))
     hal.apdu_select(timeout_s=0.5)
@@ -646,8 +673,22 @@ def test_write_ndef_returns_none_when_no_tag_is_presented():
 def test_write_ndef_refuses_a_non_type2_tag():
     tag = dict(_NDEF_TAG, sak=0x08)
     hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
-    result = hal.write_ndef(b"\xd1\x01\x02Thi", timeout_s=0.5)
+    result = hal.write_ndef(b"\xd1\x01\x02Thi", timeout_s=0.1)
     assert result["written"] is False and "Type 2" in result["reason"]
+
+
+def test_write_ndef_keeps_searching_past_a_non_type2_tag_until_the_timeout():
+    """Regression: write_ndef() used to give up on the very first tag found,
+    of any family, instead of continuing to listen for a writable one -- a
+    wallet/phone can easily present a bank card or transit tag ahead of the
+    target tag on a given tap (issue #73 follow-up, 2026-09-26)."""
+    non_type2_tag = dict(_NDEF_TAG, sak=0x08)
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=non_type2_tag)
+    start = time.monotonic()
+    result = hal.write_ndef(b"\xd1\x01\x02Thi", timeout_s=0.2)
+    elapsed = time.monotonic() - start
+    assert elapsed >= 0.15, "must keep listening for the full timeout, not give up on the first mismatch"
+    assert result["written"] is False and "not a Type 2" in result["reason"]
 
 
 def test_write_ndef_refuses_an_unformatted_tag():
@@ -685,16 +726,22 @@ def test_write_type2_block_disables_crc_receive_checking():
         "AUX_DEFINITION.no_crc_receive must be set while awaiting each WRITE's ACK"
 
 
-def test_write_ndef_reports_a_specific_reason_when_the_tag_does_not_acknowledge():
-    """A WRITE NAK must not be reported as a capacity problem -- they need
-    different fixes (issue #73 follow-up, 2026-09-26: a real tag's NAK was
-    being shown to the user as 'message exceeds tag capacity' for an
-    8-byte message on a 48-byte-capacity tag)."""
+def test_write_ndef_reports_a_specific_reason_when_a_page_fails_readback_verification():
+    """A page that fails verification must not be reported as a capacity
+    problem -- they need different fixes (issue #73 follow-up, 2026-09-26:
+    a real tag's failed WRITE was being shown to the user as 'message
+    exceeds tag capacity' for an 8-byte message on a 48-byte-capacity tag).
+
+    Verification is by read-back (not the WRITE command's own 4-bit ACK):
+    real hardware reported no reply at all to the ACK read even with CRC
+    receive-checking disabled (issue #73 follow-up, 2026-09-26, second
+    finding), so the already-hardware-proven Type 2 READ path is the
+    ground truth for whether a WRITE actually took."""
     tag = dict(_NDEF_TAG, write_nak_pages={4})
     hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
     result = hal.write_ndef(bytes([0xD1, 0x01, 0x01, ord("T"), ord("x")]), timeout_s=0.5)
     assert result["written"] is False
-    assert "did not acknowledge" in result["reason"]
+    assert "could not be verified" in result["reason"]
     assert "capacity" not in result["reason"]
 
 
@@ -703,4 +750,28 @@ def test_write_ndef_still_reports_capacity_when_the_message_is_actually_too_big(
     result = hal.write_ndef(b"x" * 100, timeout_s=0.5)
     assert result["written"] is False
     assert "capacity" in result["reason"]
-    assert "did not acknowledge" not in result["reason"]
+    assert "could not be verified" not in result["reason"]
+
+
+def test_write_ndef_succeeds_even_when_the_ack_nibble_is_never_captured():
+    """The WRITE ACK is only a diagnostic hint now, not the success gate --
+    a tag that never answers the ACK read at all (reply=None, the exact
+    real-hardware symptom this regression test is named for) must still be
+    treated as written if the page reads back correctly."""
+    class _NoAckFakeSt25r3916(FakeSt25r3916):
+        def _handle_command(self, op: int) -> None:
+            if op == 0xC4 and self._last_tx[:1] == [0xA2] and len(self._last_tx) >= 6:
+                pages = (self.tag or {}).get("pages")
+                if pages is not None:
+                    pages[self._last_tx[1]] = self._last_tx[2:6]
+                self._set_irq(_IRQ_NO_RESPONSE)  # ACK never captured -- ground truth is the read-back
+                return
+            super()._handle_command(op)
+
+    gpio = MockLinuxGpio()
+    ext5v = MockExt5vPower()
+    fake_spi = _NoAckFakeSt25r3916(irq_pin=_ZERO_NFC_PINS.irq_pin, gpio=gpio, tag=copy.deepcopy(_NDEF_TAG))
+    hal = RealNfcHAL(pins=_ZERO_NFC_PINS, gpio=gpio, ext5v=ext5v, spi_factory=lambda: fake_spi,
+                      device_exists=lambda path: True)
+    result = hal.write_ndef(bytes([0xD1, 0x01, 0x01, ord("T"), ord("x")]), timeout_s=0.5)
+    assert result["written"] is True and result["reason"] is None
