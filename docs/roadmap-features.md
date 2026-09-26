@@ -120,13 +120,13 @@
 |---|---------|--------|:----------:|-------------| --- |
 | 7.1 | NFC Tag Read | ⚠️ | 🟡 | `tools/nfc/nfc_read.py` | [#65](https://github.com/flintdevices/flint/issues/65) |
 | 7.2 | NFC Tag Clone | 🔲 | 🔴 | `tools/nfc/nfc_clone.py` | [#66](https://github.com/flintdevices/flint/issues/66) |
-| 7.3 | EMV Read (bank cards) | 🔲 | 🟡 | `tools/nfc/emv_read.py` | [#67](https://github.com/flintdevices/flint/issues/67) |
+| 7.3 | EMV Read (bank cards) | ✅ | 🟡 | `tools/nfc/emv_read.py` | [#67](https://github.com/flintdevices/flint/issues/67) |
 | 7.4 | RFID 125kHz Read/Clone | 🔲 | 🟡 | `tools/nfc/rfid125.py` | [#68](https://github.com/flintdevices/flint/issues/68) |
 | 7.5 | NFC Amiibo Emulator | 🔲 | 🟡 | `tools/nfc/nfc_amiibo.py` | [#69](https://github.com/flintdevices/flint/issues/69) |
 | 7.6 | SRIX4K / SRIX512 Tool | 🔲 | 🟡 | `tools/nfc/srix_tool.py` | [#70](https://github.com/flintdevices/flint/issues/70) |
 | 7.7 | Chameleon Emulator Integration | 🔲 | 🟡 | `tools/nfc/chameleon.py` | [#71](https://github.com/flintdevices/flint/issues/71) |
 | 7.8 | NFC Fuzzer | 🔲 | 🟡 | `tools/nfc/nfc_fuzzer.py` | [#72](https://github.com/flintdevices/flint/issues/72) |
-| 7.9 | NFC NDEF Writer | 🔲 | 🟢 | `tools/nfc/nfc_ndef_writer.py` | [#73](https://github.com/flintdevices/flint/issues/73) |
+| 7.9 | NFC NDEF Writer | ✅ | 🟢 | `tools/nfc/nfc_ndef_writer.py` | [#73](https://github.com/flintdevices/flint/issues/73) |
 | 7.10 | NFC Transit Card Library (37 parsers) | 🔲 | 🔴 | `tools/nfc/nfc_transit.py` |
 | 7.11 | NFC Gallagher Access Card Decoder | 🔲 | 🟡 | `tools/nfc/parsers/gallagher.py` |
 | 7.12 | NFC FeliCa Support | 🔲 | 🟡 | `tools/nfc/nfc_felica.py` |
@@ -321,7 +321,7 @@
 | 23.2 | NFC Gallagher Access Card Decoder | 🔲 | 🟡 | `tools/nfc/parsers/gallagher.py` | [#127](https://github.com/flintdevices/flint/issues/127) |
 | 23.3 | NFC FeliCa Support | 🔲 | 🟡 | `tools/nfc/nfc_felica.py` | [#128](https://github.com/flintdevices/flint/issues/128) |
 | 23.4 | NFC Extended Protocol Support (MF Plus, ST25TB, SLIX, NTAG4xx) | 🔲 | 🟡 | `tools/nfc/nfc_extended.py` | [#129](https://github.com/flintdevices/flint/issues/129) |
-| 23.5 | NFC APDU Shell (Raw Command Interface) | 🔲 | 🟡 | `tools/nfc/nfc_apdu.py` | [#130](https://github.com/flintdevices/flint/issues/130) |
+| 23.5 | NFC APDU Shell (Raw Command Interface) | ⚠️ | 🟡 | `tools/nfc/nfc_apdu.py` | [#130](https://github.com/flintdevices/flint/issues/130) |
 
 ---
 
