@@ -1,4 +1,6 @@
 from __future__ import annotations
+import logging
+import textwrap
 import threading
 import time
 from typing import Any, Callable
@@ -6,6 +8,7 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import (
+    ERROR,
     WARNING,
 )
 from flint.ui.key_hints import render_key_hints, HINT_H
@@ -14,6 +17,8 @@ from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
+_log = logging.getLogger(__name__)
+
 _HEADER_H = HEADER_H
 _PAD_X    = 4
 _PAD_Y    = 4
@@ -21,6 +26,10 @@ _PAD_Y    = 4
 _IDLE     = "idle"
 _SCANNING = "scanning"
 _RESULTS  = "results"
+
+_ERROR_MAX_LEN = 96
+_ERROR_WRAP_COLS = 34
+_ERROR_MAX_LINES = 4
 
 _NDEF_SUMMARY_MAX_LEN = 40
 _NDEF_URI_PREFIXES = {
@@ -138,7 +147,12 @@ BACK       Exit
             render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
-        # IDLE
+        # IDLE (a failed scan lands here too; show why instead of an empty screen)
+        if self._error:
+            lines = textwrap.wrap(self._error, _ERROR_WRAP_COLS)[:_ERROR_MAX_LINES]
+            for i, line in enumerate(["Scan failed"] + lines):
+                c.text((_PAD_X, cy + i * (_t.font_size_md + 2)), line, font=font_base,
+                       fill=ERROR if i == 0 else _t.muted)
         render_key_hints(c, img, hints=[("TAB", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
@@ -161,6 +175,7 @@ BACK       Exit
             caps = self._ctx.hal.nfc_capabilities()
             if not caps.get("has_nfc"):
                 self._error = "No NFC hardware detected"
+                _log.error("nfc_scan: %s", self._error)
                 self._state = _IDLE
                 return
 
@@ -169,7 +184,8 @@ BACK       Exit
                 self._tags = tags
                 self._state = _RESULTS
         except Exception as exc:
-            self._error = str(exc)[:50]
+            _log.exception("nfc_scan worker failed")
+            self._error = str(exc)[:_ERROR_MAX_LEN] or type(exc).__name__
             self._state = _IDLE
         finally:
             if self._state == _SCANNING:

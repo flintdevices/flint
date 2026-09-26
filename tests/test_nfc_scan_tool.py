@@ -183,3 +183,46 @@ def test_cli_run_reports_tags_in_result(tool, ctx):
     result = next(e for e in events if e["type"] == "result")
     assert len(result["data"]["tags"]) == 3
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Scan failures must be visible, not an empty screen (issue #65)
+# ---------------------------------------------------------------------------
+
+class _FailingScanHAL:
+    def nfc_capabilities(self):
+        return {"has_nfc": True}
+
+    def nfc_scan(self, timeout_s=3.0):
+        raise OSError("SPI xfer failed")
+
+
+def _run_scan_and_wait(tool):
+    tool.on_key(tool._ctx, "OK")
+    deadline = time.monotonic() + 2.0
+    while tool._state == "scanning" and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+
+def _render_pixels(tool):
+    img = Image.new("RGB", (320, 170))
+    tool.render(ScaledDraw(img), img)
+    return img.tobytes()
+
+
+def test_nfc_scan_failure_is_logged(tool, caplog):
+    tool.init(FlintContext(hal=_FailingScanHAL()))
+    with caplog.at_level("ERROR"):
+        _run_scan_and_wait(tool)
+    assert "SPI xfer failed" in caplog.text
+    tool.deinit(tool._ctx)
+
+
+def test_nfc_scan_failure_is_rendered(tool):
+    tool.init(FlintContext(hal=_FailingScanHAL()))
+    _run_scan_and_wait(tool)
+    assert tool._error == "SPI xfer failed"
+    with_error = _render_pixels(tool)
+    tool._error = None
+    assert with_error != _render_pixels(tool), "error must change what is drawn"
+    tool.deinit(tool._ctx)
