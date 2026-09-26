@@ -63,6 +63,7 @@ class FakeSt25r3916:
         # succeeded for this session, same as a real tag would only accept
         # blocks after RATS.
         self._iso_dep_active = False
+        self.write_aux_def_snapshots: list[int] = []
         self.opened_with: "tuple[int, int] | None" = None
         self.mode = -1
         self.max_speed_hz = -1
@@ -207,11 +208,17 @@ class FakeSt25r3916:
                 self._set_irq(_IRQ_RX_END)
                 return
             if self._last_tx[:1] == [0xA2] and len(self._last_tx) >= 6:  # Type2 WRITE(page, 4 bytes)
+                self.write_aux_def_snapshots.append(self.regs.get(0x0A, 0))
                 pages = (self.tag or {}).get("pages")
                 if pages is None:
                     self._set_irq(_IRQ_NO_RESPONSE)
                     return
-                pages[self._last_tx[1]] = self._last_tx[2:6]
+                page = self._last_tx[1]
+                if page in (self.tag or {}).get("write_nak_pages", ()):
+                    self._fifo_read = [0x00]  # a real NAK: some non-0xA nibble
+                    self._set_irq(_IRQ_RX_END)
+                    return
+                pages[page] = self._last_tx[2:6]
                 self._fifo_read = [0x0A]  # 4-bit ACK, modelled here as a single byte
                 self._set_irq(_IRQ_RX_END)
                 return
@@ -258,13 +265,14 @@ class FakeSt25r3916:
         # MEASURE_POWER_SUPPLY / ADJUST_REGULATORS: no reaction needed.
 
 
-def _make_hal(tag=None, identity: int = 0x2A, pins=_ZERO_NFC_PINS):
+def _make_hal(tag=None, identity: int = 0x2A, pins=_ZERO_NFC_PINS, apdu_max_exchange_s=None):
     gpio = MockLinuxGpio()
     ext5v = MockExt5vPower()
     fake_spi = FakeSt25r3916(irq_pin=pins.irq_pin, gpio=gpio, identity=identity, tag=tag)
+    kwargs = {} if apdu_max_exchange_s is None else {"apdu_max_exchange_s": apdu_max_exchange_s}
     hal = RealNfcHAL(
         pins=pins, gpio=gpio, ext5v=ext5v, spi_factory=lambda: fake_spi,
-        device_exists=lambda path: True,
+        device_exists=lambda path: True, **kwargs,
     )
     return hal, gpio, ext5v, fake_spi
 
@@ -661,3 +669,38 @@ def test_write_ndef_succeeds_and_is_visible_on_the_next_scan():
     assert result["written"] is True and result["reason"] is None
     (found,) = hal.scan(timeout_s=0.5)
     assert found["ndef"]["message"] == new_message
+
+
+def test_write_type2_block_disables_crc_receive_checking():
+    """Regression: an earlier version left CRC receive-checking on for the
+    WRITE ACK read, which has no CRC of its own -- on real hardware the chip
+    flagged a spurious CRC error on every WRITE, regardless of message size
+    (issue #73 follow-up, 2026-09-26). _AUX_NO_CRC_RECEIVE (bit 0x80 of
+    _REG_AUX_DEFINITION, 0x0A) must be SET while writing, like WUPA/
+    anticollision, not cleared like SELECT/READ/RATS/APDU."""
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_NDEF_TAG)
+    hal.write_ndef(bytes([0xD1, 0x01, 0x01, ord("T"), ord("x")]), timeout_s=0.5)
+    assert fake_spi.write_aux_def_snapshots, "expected at least one Type2 WRITE"
+    assert all(v & 0x80 for v in fake_spi.write_aux_def_snapshots), \
+        "AUX_DEFINITION.no_crc_receive must be set while awaiting each WRITE's ACK"
+
+
+def test_write_ndef_reports_a_specific_reason_when_the_tag_does_not_acknowledge():
+    """A WRITE NAK must not be reported as a capacity problem -- they need
+    different fixes (issue #73 follow-up, 2026-09-26: a real tag's NAK was
+    being shown to the user as 'message exceeds tag capacity' for an
+    8-byte message on a 48-byte-capacity tag)."""
+    tag = dict(_NDEF_TAG, write_nak_pages={4})
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
+    result = hal.write_ndef(bytes([0xD1, 0x01, 0x01, ord("T"), ord("x")]), timeout_s=0.5)
+    assert result["written"] is False
+    assert "did not acknowledge" in result["reason"]
+    assert "capacity" not in result["reason"]
+
+
+def test_write_ndef_still_reports_capacity_when_the_message_is_actually_too_big():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_NDEF_TAG)  # capacity=48
+    result = hal.write_ndef(b"x" * 100, timeout_s=0.5)
+    assert result["written"] is False
+    assert "capacity" in result["reason"]
+    assert "did not acknowledge" not in result["reason"]

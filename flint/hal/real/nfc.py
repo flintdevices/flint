@@ -156,6 +156,14 @@ _PCB_R_BLOCK    = 0x80
 _PCB_S_BLOCK    = 0xC0
 _PCB_CHAINING   = 0x10
 _MAX_APDU_LEN   = 254   # single-frame C-APDU limit; chaining a C-APDU is not implemented
+# Generous wall-clock budget for the WTX/chaining exchange following one
+# C-APDU: a card computing a cryptogram (GENERATE AC, some GPOs) can ask for
+# many wait-time extensions in a row -- an 8-round fixed cap (this file's
+# first cut) was hit on real hardware during EMV read (issue #67 follow-up,
+# 2026-09-26); real terminals tolerate WTX chains well past that, so this is
+# a time budget, not a round count.
+_APDU_MAX_EXCHANGE_S = 20.0
+_APDU_TRACE_LEN = 12    # frames kept for the error message if the budget runs out
 
 _POWER_SETTLE_S = 0.1   # confirmed on device: ~100ms between power-configured and SPI-open log lines
 _SPI_SETTLE_S   = 0.05  # vendor St25r3916Driver::initialize() sleeps 50ms before probing identity
@@ -189,12 +197,14 @@ class RealNfcHAL(NfcPort):
         ext5v: Any = None,
         spi_factory: "Callable[[], Any] | None" = None,
         device_exists: "Callable[[str], bool] | None" = None,
+        apdu_max_exchange_s: float = _APDU_MAX_EXCHANGE_S,
     ) -> None:
         self._pins = pins
         self._exec = exec_fn
         self._gpio = gpio
         self._ext5v = ext5v
         self._spi_factory = spi_factory
+        self._apdu_max_exchange_s = apdu_max_exchange_s
         self._device_exists = device_exists
         self._spi: Any = None
         self._stored_interrupts: int = 0
@@ -551,16 +561,29 @@ class RealNfcHAL(NfcPort):
 
         return None
 
-    def _transceive_with_crc_upto(self, frame: list[int], max_len: int, timeout_s: float = 0.008) -> "list[int] | None":
-        """Sends `frame` (CRC appended by the chip) and reads back whatever
-        the tag answered, up to `max_len` bytes. Use this over
+    def _transceive_with_crc_upto(
+        self, frame: list[int], max_len: int, timeout_s: float = 0.008, *, crc_receive: bool = True,
+    ) -> "list[int] | None":
+        """Sends `frame` (CRC appended by the chip on transmit) and reads back
+        whatever the tag answered, up to `max_len` bytes. Use this over
         _transceive_with_crc() when the reply length is not fixed in advance
         (RATS, ISO-DEP I/R/S-blocks); returns None on timeout/error/empty
-        response."""
+        response.
+
+        `crc_receive=False` for a reply that carries no CRC of its own --
+        Type 2 WRITE's 4-bit ACK, like WUPA/anticollision above. Left True
+        (the default) requesting CRC on the reply makes the chip flag a
+        spurious CRC error on a CRC-less frame and drop it exactly like a
+        timeout -- the root cause of WRITE always failing regardless of
+        message size on real hardware (issue #73 follow-up, 2026-09-26).
+        """
         self._prepare_transceive()
         self._set_no_response_timeout(timeout_s)
         self._write_reg(_REG_ISO14443A_SETTINGS, 0x00)
-        self._modify_reg(_REG_AUX_DEFINITION, 0, _AUX_NO_CRC_RECEIVE)
+        if crc_receive:
+            self._modify_reg(_REG_AUX_DEFINITION, 0, _AUX_NO_CRC_RECEIVE)
+        else:
+            self._modify_reg(_REG_AUX_DEFINITION, _AUX_NO_CRC_RECEIVE, 0)
         self._clear_interrupts()
         self._direct_command(_CMD_CLEAR_FIFO)
         self._write_fifo(frame)
@@ -679,32 +702,45 @@ class RealNfcHAL(NfcPort):
         """Type 2 WRITE command: writes one 4-byte page. Returns True on ACK.
 
         The tag's ACK is a 4-bit 0xA frame, not a full byte, per the NFC
-        Forum Type 2 Tag spec; this driver has never exercised a real WRITE
-        exchange (only READ was validated on device, see the module
-        docstring), so treating a 1-byte reply whose low nibble is 0xA as
-        the ACK is a best-effort interpretation of the spec, not one
-        confirmed against real silicon.
+        Forum Type 2 Tag spec -- like WUPA/anticollision's replies, it
+        carries no CRC of its own, so the read uses crc_receive=False (an
+        earlier version of this method left CRC receive-checking on, which
+        made every real WRITE fail regardless of message size: the chip
+        flagged a CRC error on the CRC-less ACK and the reply was dropped
+        exactly like a timeout -- issue #73 follow-up, 2026-09-26). The
+        nibble check below is still a best-effort interpretation of the
+        spec, not one independently confirmed against real silicon.
         """
-        response = self._transceive_with_crc_upto([_CMD_TYPE2_WRITE, page] + list(data), 3, timeout_s=0.02)
-        return response is not None and len(response) > 0 and (response[0] & 0x0F) == 0x0A
+        response = self._transceive_with_crc_upto(
+            [_CMD_TYPE2_WRITE, page] + list(data), 3, timeout_s=0.02, crc_receive=False,
+        )
+        ok = response is not None and len(response) > 0 and (response[0] & 0x0F) == 0x0A
+        if not ok:
+            _log.warning("nfc_write_ndef: WRITE to page %d not acknowledged, reply=%s", page, response)
+        return ok
 
-    def _write_type2_ndef(self, message: bytes, capacity: int) -> bool:
+    def _write_type2_ndef(self, message: bytes, capacity: int) -> "str | None":
         """Builds the NDEF TLV for `message` and writes it page by page
         starting at page 4 (the first data page on every Type 2 tag).
-        Returns False if it does not fit `capacity` or a page WRITE fails."""
+        Returns None on success, or a specific human-readable reason on
+        failure -- callers must not collapse "too big" and "tag didn't
+        acknowledge the WRITE" into one message; they are different
+        problems with different fixes."""
         if len(message) < 0xFF:
             header = bytes([_NDEF_TLV_MESSAGE, len(message)])
         else:
             header = bytes([_NDEF_TLV_MESSAGE, 0xFF]) + len(message).to_bytes(2, "big")
         tlv = header + message + bytes([_NDEF_TLV_TERMINATOR])
         if len(tlv) > capacity:
-            return False
+            return f"message ({len(message)} B, {len(tlv)} B as NDEF TLV) exceeds tag capacity ({capacity} B)"
         padded = tlv + bytes(-len(tlv) % 4)  # pad to a whole number of 4-byte pages
         for offset in range(0, len(padded), 4):
             page = 4 + offset // 4
-            if page > 0xFF or not self._write_type2_block(page, list(padded[offset:offset + 4])):
-                return False
-        return True
+            if page > 0xFF:
+                return "message needs more pages than this tag's addressing supports"
+            if not self._write_type2_block(page, list(padded[offset:offset + 4])):
+                return f"tag did not acknowledge WRITE to page {page}"
+        return None
 
     def _send_rats(self) -> "dict | None":
         """ISO14443-4 RATS (Request for Answer To Select), CID=0, our
@@ -919,17 +955,22 @@ class RealNfcHAL(NfcPort):
             self._apdu_active = False
             return None
         self._apdu_block_num ^= 1
-        resp_pcb, body = response[0], response[1:-2]
+        resp_pcb, body = response[0], bytes(response[1:-2])
+        trace = [f"{resp_pcb:02X}:{body.hex()}"]
 
         payload = bytearray()
-        for _ in range(8):  # bounded: a misbehaving tag must not hang the caller forever
+        deadline = time.monotonic() + self._apdu_max_exchange_s
+        while time.monotonic() < deadline:
             block_type = resp_pcb & _PCB_TYPE_MASK
             if block_type == _PCB_S_BLOCK:
                 # S(WTX) request: ack it with the same INF (power) byte and retry.
+                # A card computing a cryptogram can send several of these in a
+                # row -- see _APDU_MAX_EXCHANGE_S.
                 response = self._transceive_with_crc_upto([0xF2] + list(body), 256, timeout_s)
             elif block_type == _PCB_R_BLOCK:
                 # We never NAK, so an R-block here means the tag desynced.
                 self._apdu_active = False
+                _log.warning("nfc_apdu_transceive: unexpected R-block, trace=%s", trace)
                 return None
             else:
                 payload.extend(body)
@@ -942,10 +983,15 @@ class RealNfcHAL(NfcPort):
             if response is None or len(response) < 3:
                 self._apdu_active = False
                 return None
-            resp_pcb, body = response[0], response[1:-2]
+            resp_pcb, body = response[0], bytes(response[1:-2])
+            trace.append(f"{resp_pcb:02X}:{body.hex()}")
+            del trace[:-_APDU_TRACE_LEN]
 
         self._apdu_active = False
-        raise RuntimeError("ISO-DEP exchange did not terminate after 8 chained/WTX frames")
+        raise RuntimeError(
+            f"ISO-DEP exchange did not complete within {self._apdu_max_exchange_s:.0f}s; "
+            f"last frames (pcb:data): {trace}"
+        )
 
     def apdu_close(self) -> None:
         if not self._apdu_active:
@@ -993,10 +1039,9 @@ class RealNfcHAL(NfcPort):
                 return {"uid": found["uid"], "written": False, "reason": "unsupported capacity"}
             if (cc[3] >> 4) != 0:
                 return {"uid": found["uid"], "written": False, "reason": "tag is read-only"}
-            if not self._write_type2_ndef(message, capacity):
-                return {"uid": found["uid"], "written": False,
-                        "reason": f"message ({len(message)} B) exceeds tag capacity ({capacity} B), "
-                                  "or a WRITE was not acknowledged"}
+            failure = self._write_type2_ndef(message, capacity)
+            if failure is not None:
+                return {"uid": found["uid"], "written": False, "reason": failure}
             return {"uid": found["uid"], "written": True, "reason": None}
         finally:
             self._halt_selected_tag()
