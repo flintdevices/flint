@@ -6,6 +6,19 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.56] - 2026-09-25
+
+### NFC
+- **New:** NFC Scan now listens continuously: hold a tag to the reader and it is added to the table, with no button press needed
+- **New:** Select a tag with ▲▼ and press OK to open its details: chip model (NTAG213/215/216, Ultralight EV1), NDEF content including links, text, Smart Posters and Wi-Fi credentials, and the raw data, updating live while the tag stays in range
+- **New:** Save a tag from its details screen as a JSON file in ~/flint/loot/NFC
+- **Fixed:** NFC Scan found no tags on every attempt after the first
+- **Fixed:** NFC now works after a reboot with no manual setup, without running flint as root
+- **Fixed:** When the NFC reader cannot start, the screen now says why instead of staying empty or showing a generic message
+- **Fixed:** flint-cli nfc_scan no longer fails on tags that contain NDEF data
+
+---
+
 ## [0.0.55] - 2026-09-25
 
 ### NFC
