@@ -22,7 +22,9 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from flint.core.registry import Registry
 from flint.display.image_utils import jpeg_to_rgb, resize_nearest
+from flint.shell.shell_tool import ShellTool
 
 try:
     from websockets.asyncio.client import connect as ws_connect
@@ -62,67 +64,100 @@ class Shot:
 
 
 # Each entry: (Shot metadata, list of keypresses to reach the screen from current state)
-# Home carousel category order (registry.categories(), sorted A-Z, System pinned last):
-# [0] Bluetooth  [1] GPS  [2] Games  [3] IR  [4] JS Interpreter  [5] LoRa
-# [6] NFC  [7] Network  [8] RF  [9] Tools  [10] WiFi  [11] System
+#
+# Navigation is computed from the *live* Registry (flint/shell/shell.py's own
+# category/tool ordering — categories() sorted A-Z with settings/system
+# pinned last, tools within a category sorted by .name with any tool named
+# "Settings" pinned last, ShellTool-wrapped tools pulled into a "Shell Tools"
+# submenu slot) rather than hand-counted RIGHT-presses. The counted-index
+# constants this replaced silently went stale every time a tool was added,
+# removed, or renamed — nothing caught it because the drifted sequence still
+# landed on *some* real screen, just not the one the slug/description named.
+_PINNED_LAST = ("settings", "system")
+
+
+def _sort_tools(tools: list) -> list:
+    pinned = [t for t in tools if t.name.lower() in _PINNED_LAST]
+    others = [t for t in tools if t.name.lower() not in _PINNED_LAST]
+    return others + pinned
+
+
+_REGISTRY: Registry | None = None
+
+
+def _registry() -> Registry:
+    global _REGISTRY
+    if _REGISTRY is None:
+        _REGISTRY = Registry()
+        _REGISTRY.discover("tools")
+    return _REGISTRY
+
+
+def nav_to(category: str, tool_id: str | None = None) -> list[str]:
+    """Keys from the Home screen to open *category*'s carousel, optionally
+    continuing on to *tool_id* within it (regular or Shell-Tools-submenu)."""
+    reg = _registry()
+    categories = reg.categories()
+    keys = _TO_HOME_MENU + ["RIGHT"] * categories.index(category) + ["OK"]
+    if tool_id is None:
+        return keys
+
+    all_tools = [t for t in reg.all() if t.category == category and not getattr(t, "hidden", False)]
+    shell_tools = [t for t in all_tools if isinstance(t, ShellTool)]
+    regular = _sort_tools([t for t in all_tools if not isinstance(t, ShellTool)])
+
+    regular_ids = [t.id for t in regular]
+    if tool_id in regular_ids:
+        return keys + ["RIGHT"] * regular_ids.index(tool_id) + ["OK"]
+
+    shell_ids = [t.id for t in shell_tools]
+    if tool_id in shell_ids:
+        return keys + ["RIGHT"] * len(regular) + ["OK"] + ["RIGHT"] * shell_ids.index(tool_id) + ["OK"]
+
+    raise ValueError(f"tool {tool_id!r} not found in category {category!r}")
+
+
 _TO_HOME_MENU = ["OK"]  # Home screen → menu carousel
 
-_TO_BLE = ["OK"]  # Bluetooth is home idx 0
-_TO_GPS = ["RIGHT"] * 1 + ["OK"]
-_TO_LORA = ["RIGHT"] * 5 + ["OK"]
-_TO_NFC = ["RIGHT"] * 6 + ["OK"]
-_TO_NET = ["RIGHT"] * 7 + ["OK"]
-_TO_RF = ["RIGHT"] * 8 + ["OK"]
-_TO_TOOLS = ["RIGHT"] * 9 + ["OK"]  # Tools idx 9
-_TO_WIFI = ["RIGHT"] * 10 + ["OK"]
-_TO_SYS = ["RIGHT"] * 11 + ["OK"]
+# Within WiFi carousel: Settings is pinned last
+_TO_WIFI_SETTINGS = nav_to("WiFi", "wifi_manager") + ["RIGHT", "OK", "OK"]
 
-# Within WiFi carousel: Settings is pinned last at idx 19
-_TO_WIFI_SETTINGS = _TO_WIFI + ["RIGHT"] * 19 + ["OK"] + ["RIGHT"] + ["OK"] + ["OK"]
+# GPS: opens with live polling
+_START_GPS_INFO = nav_to("GPS", "gps_info")
 
-# GPS: GPS Info(0), Settings(1); opens with live polling
-_START_GPS_INFO = _TO_GPS + ["OK"]
-
-# Network carousel: FlintTools A-Z (0=Anomaly Detector, 1=CCTV Scanner, 2=DNS Spoof),
-# then Shell Tools slot (idx 3). Ping is Shell Tools sub-idx 11.
 # ShellTool ParamScreen: 3 params then RUN (DOWN×3 + OK).
-_TO_PING_PARAM = _TO_NET + ["RIGHT"] * 3 + ["OK"] + ["RIGHT"] * 11 + ["OK"]
+_TO_PING_PARAM = nav_to("Network", "ping")
 _RUN_PING = _TO_PING_PARAM + ["DOWN"] * 3 + ["OK"]
 
-# System carousel: About(0), File Manager(1), Sys Monitor(2), Web Server(3), Settings(4, pinned last)
-_TO_SYSMON = _TO_SYS + ["RIGHT"] * 2 + ["OK"]
+_TO_SYSMON = nav_to("System", "sysmon")
 
-# WiFi carousel: FlintTools A-Z (idx 0–19), then Shell Tools slot (idx 20).
-# [14] Scan  [15] Signal Monitor  [16] Station Scan  [19] Settings (pinned last)
-_TO_WIFI_SCAN = _TO_WIFI + ["RIGHT"] * 14 + ["OK"]
+_TO_WIFI_SCAN = nav_to("WiFi", "wifi_scan")
 
 # Attack tools (WARN→CONFIG→STATUS flow) within WiFi:
-# [1] BEACON SPAM: open→WARN→OK→CONFIG(3 params)→DOWN×3→OK(RUN)
-_TO_BEACON_STATUS = _TO_WIFI + ["RIGHT"] * 1 + ["OK"] + ["OK"] + ["DOWN"] * 3 + ["OK"]
-# [2] DEAUTH: open→WARN→OK→CONFIG(4 params)→DOWN×4→OK(RUN)
-_TO_DEAUTH_STATUS = _TO_WIFI + ["RIGHT"] * 2 + ["OK"] + ["OK"] + ["DOWN"] * 4 + ["OK"]
-# [7] Handshake Capture: open→WARN→OK→CONFIG(5 params)→DOWN×5→OK(RUN)
-_TO_HANDSHAKE_STATUS = _TO_WIFI + ["RIGHT"] * 7 + ["OK"] + ["OK"] + ["DOWN"] * 5 + ["OK"]
-# [12] PROBE SCAN: open then TAB to start capture
-_TO_PROBE_SCAN = _TO_WIFI + ["RIGHT"] * 12 + ["OK"] + ["TAB"]
+# BEACON SPAM: open→WARN→OK→CONFIG(3 params)→DOWN×3→OK(RUN)
+_TO_BEACON_STATUS = nav_to("WiFi", "beacon_spam") + ["OK"] + ["DOWN"] * 3 + ["OK"]
+# DEAUTH: open→WARN→OK→CONFIG(4 params)→DOWN×4→OK(RUN)
+_TO_DEAUTH_STATUS = nav_to("WiFi", "wifi_deauth") + ["OK"] + ["DOWN"] * 4 + ["OK"]
+# Handshake Capture: open→WARN→OK→CONFIG(5 params)→DOWN×5→OK(RUN)
+_TO_HANDSHAKE_STATUS = nav_to("WiFi", "handshake_capture") + ["OK"] + ["DOWN"] * 5 + ["OK"]
+# PROBE SCAN: open then TAB to start capture
+_TO_PROBE_SCAN = nav_to("WiFi", "probe_scan") + ["TAB"]
 
-# Games: Pong(0), Snake(1), Tetris(2); navigate to Tetris idx 2 within Games
-_TO_TETRIS = ["RIGHT"] * 2 + ["OK"] + ["RIGHT"] * 2 + ["OK"]
-# [15] Signal Monitor: auto-starts on open
-_TO_SIGMON = _TO_WIFI + ["RIGHT"] * 15 + ["OK"]
-# [16] Station Scan: auto-starts on open
-_TO_STATION_SCAN = _TO_WIFI + ["RIGHT"] * 16 + ["OK"]
-# Anomaly Detector is Network idx 0; OK to start monitoring
-_START_ANOMALY = _TO_NET + ["OK"]
-# CCTV Scanner is Network idx 1; OK to start scan
-_START_CCTV = _TO_NET + ["RIGHT"] * 1 + ["OK"] + ["OK"]
+_TO_TETRIS = nav_to("Games", "tetris")
+# Signal Monitor / Station Scan: auto-start on open
+_TO_SIGMON = nav_to("WiFi", "sigmon")
+_TO_STATION_SCAN = nav_to("WiFi", "station_scan")
+# Anomaly Detector: monitoring starts as soon as it opens
+_START_ANOMALY = nav_to("Network", "anomaly_detector")
+# CCTV Scanner: OK to start scan
+_START_CCTV = nav_to("Network", "cctv_scanner") + ["OK"]
 
-# NFC: NFC Scan(0), Settings(1); the scanner listens as soon as it opens
-_START_NFC_SCAN = _TO_NFC + ["OK"]
+# NFC Scan listens as soon as it opens
+_START_NFC_SCAN = nav_to("NFC", "nfc_scan")
 
-# RF: MouseJack(0), RF Scan(1), Settings(2); TAB to start on RF Scan
-_START_LORA_RX = _TO_LORA + ["OK"] + ["TAB"]  # LoRa: LoRa Radio(0), Settings(1)
-_START_RF_SCAN = _TO_RF + ["RIGHT"] * 1 + ["OK"] + ["TAB"]
+# TAB to start on LoRa Radio / RF Scan
+_START_LORA_RX = nav_to("LoRa", "lora_radio") + ["TAB"]
+_START_RF_SCAN = nav_to("RF", "rf_scan") + ["TAB"]
 
 
 SHOTS: list[tuple[Shot, list[str]]] = [
@@ -344,7 +379,7 @@ SHOTS: list[tuple[Shot, list[str]]] = [
             category="Bluetooth",
             tags=["ble", "spam", "bluetooth", "attack"],
         ),
-        _TO_BLE + ["OK", "OK", "OK"],  # open → dismiss warning → start
+        nav_to("Bluetooth", "ble_spam") + ["OK", "OK"],  # dismiss warning → start
     ),
     (
         Shot(
@@ -355,7 +390,7 @@ SHOTS: list[tuple[Shot, list[str]]] = [
             category="Tools",
             tags=["codegotchi", "pet", "gamification"],
         ),
-        _TO_TOOLS + ["OK"],
+        nav_to("Tools", "codegotchi"),
     ),
     (
         Shot(
@@ -366,7 +401,7 @@ SHOTS: list[tuple[Shot, list[str]]] = [
             category="Games",
             tags=["snake", "game", "fun"],
         ),
-        ["RIGHT"] * 2 + ["OK"] + ["RIGHT"] * 1 + ["OK"],  # Games idx 2, Snake idx 1
+        nav_to("Games", "snake"),
     ),
     (
         Shot(
@@ -377,7 +412,7 @@ SHOTS: list[tuple[Shot, list[str]]] = [
             category="WiFi",
             tags=["evil-portal", "config", "params", "wifi"],
         ),
-        _TO_WIFI + ["RIGHT"] * 5 + ["OK"],  # Evil Portal idx 5
+        nav_to("WiFi", "evil_portal"),
     ),
     (
         Shot(
@@ -388,7 +423,7 @@ SHOTS: list[tuple[Shot, list[str]]] = [
             category="System",
             tags=["file-manager", "files", "browser"],
         ),
-        _TO_SYS + ["RIGHT"] * 1 + ["OK"],  # File Manager idx 1
+        nav_to("System", "file_manager"),
     ),
     (
         Shot(
@@ -399,7 +434,7 @@ SHOTS: list[tuple[Shot, list[str]]] = [
             category="WiFi",
             tags=["mac-tracker", "recon", "wifi", "monitor"],
         ),
-        _TO_WIFI + ["RIGHT"] * 9 + ["OK"],  # MAC TRACKER idx 9, auto-starts
+        nav_to("WiFi", "mac_tracker"),  # auto-starts on open
     ),
     (
         Shot(
@@ -410,7 +445,7 @@ SHOTS: list[tuple[Shot, list[str]]] = [
             category="WiFi",
             tags=["pwnagotchi", "detect", "wifi", "recon"],
         ),
-        _TO_WIFI + ["RIGHT"] * 13 + ["OK"],  # PWNAGOTCHI idx 13, auto-starts
+        nav_to("WiFi", "pwnagotchi"),  # auto-starts on open
     ),
     (
         Shot(
