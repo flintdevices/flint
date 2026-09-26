@@ -187,6 +187,9 @@ class RealNfcHAL(NfcPort):
         self._device_exists = device_exists
         self._spi: Any = None
         self._stored_interrupts: int = 0
+        # Mirrors vendor _discovery_enabled: True while the NFC-A field is
+        # configured and radiating, False after _stop_nfc_a().
+        self._discovery_enabled: bool = False
 
     def _default_spi(self) -> Any:
         import spidev
@@ -226,8 +229,10 @@ class RealNfcHAL(NfcPort):
             self._probe_identity()
             self._initialize_chip()
             self._configure_nfc_a()
+            self._discovery_enabled = True
         except Exception:
             self._spi = None
+            self._discovery_enabled = False
             raise
 
     def _probe_identity(self) -> int:
@@ -719,11 +724,23 @@ class RealNfcHAL(NfcPort):
         """
         self._direct_command(_CMD_STOP_ALL)
         self._modify_reg(_REG_OP_CONTROL, 0, _OP_TRANSMITTER | _OP_RECEIVER)
+        self._discovery_enabled = False
+
+    def _start_nfc_a(self) -> None:
+        """Vendor startNfcA(): re-run configureNfcA() (which re-enables the
+        field) if discovery was stopped. _ensure_hw() only configures the chip
+        once, so every scan after the first would otherwise poll with the
+        transmitter off."""
+        if self._discovery_enabled:
+            return
+        self._configure_nfc_a()
+        self._discovery_enabled = True
 
     def scan(self, timeout_s: float = 3.0) -> list[dict]:
         self._ensure_hw()
 
         try:
+            self._start_nfc_a()
             deadline = time.monotonic() + timeout_s
             while time.monotonic() < deadline:
                 tag = self._poll_nfc_a()

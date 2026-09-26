@@ -136,7 +136,16 @@ class FakeSt25r3916:
         self._irq_passive8 |= flag & 0xFF
         self._gpio.set_input(self._irq_pin, True)
 
+    def _field_on(self) -> bool:
+        return bool(self.regs.get(0x02, 0) & 0x08)  # OP_CONTROL.tx_en
+
     def _handle_command(self, op: int) -> None:
+        # A passive tag is powered by the reader's field: with the transmitter
+        # off it cannot answer anything.
+        if op in (0xC7, 0xC5, 0xC4) and self.tag is not None and not self._field_on():
+            if not (op == 0xC4 and self._last_tx[:2] == [0x50, 0x00]):
+                self._set_irq(_IRQ_NO_RESPONSE)
+                return
         if op == 0xC8:  # INITIAL_FIELD_ON
             # Real hardware sets OP_CONTROL.tx_en autonomously as part of its
             # collision-avoidance field-on sequence — host software never
@@ -369,6 +378,33 @@ def test_scan_stops_field_when_no_tag_found():
     hal.scan(timeout_s=0.05)
     assert (fake_spi.regs.get(0x02, 0) & 0x08) == 0
     assert (fake_spi.regs.get(0x02, 0) & 0x40) == 0
+
+
+def test_second_scan_still_finds_the_tag():
+    """Regression: scan() disables the RF field in its `finally` (vendor
+    stopNfcA()), but the field was only ever enabled during the one-time
+    hardware bring-up. Every scan after the first therefore ran with the
+    transmitter off and reported "No Tags Found" (seen on device). The vendor
+    driver re-runs configureNfcA()/enableField() whenever discovery has been
+    stopped (startNfcA())."""
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_TEST_TAG)
+    first = hal.scan(timeout_s=0.5)
+    second = hal.scan(timeout_s=0.5)
+    third = hal.scan(timeout_s=0.5)
+    assert len(first) == 1
+    assert len(second) == 1, "second scan must re-enable the field and find the tag"
+    assert len(third) == 1
+
+
+def test_scan_re_enables_field_before_polling_after_a_stop():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=None)
+    hal.scan(timeout_s=0.05)
+    fake_spi.calls.clear()
+    hal.scan(timeout_s=0.05)
+    field_on = [i for i, c in enumerate(fake_spi.calls) if c == [0xC8]]
+    wupa = [i for i, c in enumerate(fake_spi.calls) if c == [0xC7]]
+    assert field_on, "INITIAL_FIELD_ON must be issued again on the second scan"
+    assert field_on[0] < wupa[0], "the field must be on before the first WUPA"
 
 
 def test_scan_halts_tag_after_select():
