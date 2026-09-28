@@ -1,0 +1,129 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import time
+import pytest
+from PIL import Image
+from flint.display.config import ScaledDraw
+from flint.core.context import FlintContext
+from flint.core.registry import Registry
+from flint.hal.factory import get_hal
+from tools.rf.ism_frequencies import ISM_FREQUENCIES_MHZ
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+@pytest.fixture
+def tool():
+    from tools.rf.rf_spectrum import RfSpectrumTool
+    return RfSpectrumTool()
+
+
+def test_tool_registered():
+    reg = Registry()
+    reg.discover("tools")
+    tool = reg.get("rf_spectrum")
+    assert tool is not None
+    assert tool.name
+    assert tool.category == "RF"
+
+
+def test_init_returns_under_16ms(tool, ctx):
+    start = time.perf_counter()
+    tool.init(ctx)
+    elapsed = time.perf_counter() - start
+    tool.deinit(ctx)
+    assert elapsed < 0.016, f"init took {elapsed*1000:.1f}ms, must be < 16ms"
+
+
+def test_deinit_idempotent(tool, ctx):
+    tool.init(ctx)
+    tool.deinit(ctx)
+    tool.deinit(ctx)
+
+
+def test_render_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_with_theme_does_not_raise(tool, ctx):
+    from flint.ui.theme import Theme
+    tool.init(ctx)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, theme=Theme())
+    tool.deinit(ctx)
+
+
+def test_on_key_back_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "BACK")
+    tool.deinit(ctx)
+
+
+def test_on_key_back_stops_and_exits(tool, ctx):
+    tool.init(ctx)
+    assert tool.on_key(ctx, "BACK") == "BACK"
+    tool.deinit(ctx)
+
+
+def test_on_key_ok_lock_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)
+    tool.on_key(ctx, "OK")
+    tool.deinit(ctx)
+
+
+def test_worker_sweeps_the_full_ism_table(tool, ctx):
+    """The live spectrum must sample every curated frequency, not stop at
+    the first one — this is the same table rf_scan.py sweeps, rendered
+    continuously instead of stopping at the first hit."""
+    tool.init(ctx)
+    # Let the worker complete at least one full sweep of the table.
+    deadline = time.time() + 2.0
+    while time.time() < deadline and any(v is None for v in tool._rssi_by_freq):
+        time.sleep(0.02)
+    tool.deinit(ctx)
+
+    assert len(tool._rssi_by_freq) == len(ISM_FREQUENCIES_MHZ)
+    assert all(v is not None for v in tool._rssi_by_freq)
+
+    peak_idx = ISM_FREQUENCIES_MHZ.index(433.920)
+    off_idx = ISM_FREQUENCIES_MHZ.index(315.000)
+    assert tool._rssi_by_freq[peak_idx] > tool._rssi_by_freq[off_idx]
+
+
+def test_lock_refines_toward_the_strongest_frequency(tool):
+    """OK ('Lock') stops the live sweep and does a fine pass around the
+    current peak, mirroring Momentum's coarse->fine refinement (#116)."""
+
+    class _StubHAL:
+        def rf_capabilities(self):
+            return {"has_cc1101": True, "has_sdr": False}
+
+        def rf_rssi_at(self, freq_mhz: float) -> float:
+            # Sharp true peak at 434.075 MHz — off the coarse grid's exact
+            # entry, so the fine pass must actually narrow toward it.
+            return -40.0 - abs(freq_mhz - 434.075) * 500.0
+
+    class _StubCtx:
+        hal = _StubHAL()
+
+    tool._ctx = _StubCtx()
+    tool._running = True
+    tool._locked = False
+
+    tool._sweep_once()
+    tool._lock()
+
+    assert tool._locked
+    assert tool._locked_freq is not None
+    assert tool._locked_freq == pytest.approx(434.075, abs=0.02)
