@@ -1,0 +1,200 @@
+from __future__ import annotations
+import json
+import threading
+import time
+
+from flint.core.context import FlintContext
+from flint.core.tool import flint_tool
+from flint.display.config import _default_font
+from flint.display.theme import ERROR
+from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
+from flint.ui.theme import Theme
+from pixie.widgets import ScrollableTable
+from tools.rf.ism_frequencies import DEFAULT_FREQ_MHZ, find_active_frequency
+from tools.rf.protocols import try_decode
+
+_HEADER_H = HEADER_H
+_PAD_X    = 4
+_PAD_Y    = 4
+
+_STORAGE_KEY = "log"
+_RECEIVE_TIMEOUT_S = 2.0
+_GPS_TIMEOUT_S = 1.0
+_MAX_LOG_ENTRIES = 200  # bounded, matches OutputScreen's own unbounded-growth lesson (#152)
+_DEDUP_COOLDOWN_S = 5.0  # skip re-logging the same (freq, key) seen again this soon
+_LOOP_DELAY_S = 0.05     # pace the continuous sweep so it doesn't busy-spin
+
+_COLUMNS = ["FREQ", "PROTO", "KEY", "GPS"]
+_COL_WIDTHS = [56, 96, 96, 68]
+
+
+@flint_tool
+class SubghzWardrivingTool:
+    id       = "subghz_wardriving"
+    name     = "SubGHz Wardriving"
+    category = "RF"
+    icon     = ""  # fa-map-location-dot
+    help_text = """# SubGHz Wardriving
+Logs SubGHz transmitters (garage remotes, car keys, sensors) seen while
+moving, tagged with GPS coordinates when a fix is available.
+
+# Controls
+UP/DOWN  Scroll log
+BACK     Exit
+"""
+
+    def __init__(self) -> None:
+        self._ctx: FlintContext | None = None
+        self._log: list[dict] = []
+        self._running: bool = False
+        self._error: str | None = None
+        self._stop = threading.Event()
+        self._last_freq_mhz: float = DEFAULT_FREQ_MHZ
+        self._table = ScrollableTable(columns=_COLUMNS, col_widths=_COL_WIDTHS)
+        self._last_seen: dict[tuple[int, int], float] = {}
+
+    # ------------------------------------------------------------------ #
+    # Tool contract                                                        #
+    # ------------------------------------------------------------------ #
+
+    def init(self, ctx: FlintContext) -> None:
+        self._ctx = ctx
+        self._error = None
+        self._stop.clear()
+        self._log = self._load_log()
+        self._running = True
+        threading.Thread(target=self._worker, daemon=True).start()
+
+    def deinit(self, ctx: FlintContext) -> None:
+        self._stop.set()
+        self._running = False
+
+    def render(self, c, img, theme=None) -> None:
+        _t = theme or Theme()
+        w, h = img.width, img.height
+        font_sm = _default_font(_t.font_size_sm)
+
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
+        draw_tool_header(c, img, "SUBGHZ WARDRIVING", title_color=_t.accent, bg_color=_t.status_bg)
+
+        count_label = str(len(self._log))
+        badge_w = int(_default_font(_t.font_size_xs).getlength(count_label)) + 8
+        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), count_label, variant="cyan")
+
+        content_top    = _HEADER_H + _PAD_Y
+        content_bottom = h - HINT_H - _PAD_Y
+
+        if self._error:
+            c.text((_PAD_X, content_top + 4), f"ERR: {self._error[:38]}", font=font_sm, fill=ERROR)
+            render_key_hints(c, img, hints=[("BACK", "Exit")], text_color=_t.muted)
+            return
+
+        if not self._log:
+            c.text((_PAD_X, content_top + 4), "Listening for signals...", font=font_sm, fill=_t.muted)
+            render_key_hints(c, img, hints=[("BACK", "Exit")], text_color=_t.muted)
+            return
+
+        self._table.rows = [self._row_for(entry) for entry in self._log]
+        self._table.highlight_last = True
+        self._table.render(c, img, (_PAD_X, content_top, w - _PAD_X * 2, content_bottom - content_top))
+
+        render_key_hints(c, img, hints=[("UP/DOWN", "Scroll"), ("BACK", "Exit")], text_color=_t.muted)
+
+    def on_key(self, ctx: FlintContext, key: str) -> str | None:
+        if key in ("UP", "DOWN"):
+            self._table.on_key(key)
+            return None
+
+        if key == "BACK":
+            self._stop.set()
+            self._running = False
+            return "BACK"
+        return None
+
+    @staticmethod
+    def _row_for(entry: dict) -> list[str]:
+        freq_mhz = entry["freq_hz"] / 1_000_000
+        key_hex = f"0x{entry['key']:X}" if entry["key"] else "RAW"
+        if entry["lat"] is not None and entry["lon"] is not None:
+            gps = f"{entry['lat']:.3f},{entry['lon']:.3f}"
+        else:
+            gps = "NO FIX"
+        return [f"{freq_mhz:.3f}", entry["protocol"][:12], key_hex, gps]
+
+    # ------------------------------------------------------------------ #
+    # Capture / persistence                                                #
+    # ------------------------------------------------------------------ #
+
+    def _load_log(self) -> list[dict]:
+        if self._ctx is None:
+            return []
+        try:
+            raw = self._ctx.hal.storage_get(self._ctx, self.id, _STORAGE_KEY)
+            return json.loads(raw) if raw else []
+        except Exception:
+            return []
+
+    def _persist_log(self) -> None:
+        if self._ctx is None:
+            return
+        self._ctx.hal.storage_set(self._ctx, self.id, _STORAGE_KEY, json.dumps(self._log))
+
+    def _capture_once(self) -> bool:
+        """One opportunistic capture attempt: sweep for an active
+        frequency, receive+decode, tag with the current GPS fix (if any),
+        log and persist. Returns True if something was logged.
+        """
+        if self._ctx is None:
+            return False
+        hal = self._ctx.hal
+
+        found = find_active_frequency(hal, self._last_freq_mhz, self._stop)
+        if found is None:
+            return False
+        self._last_freq_mhz = found
+
+        signal = hal.rf_receive(found, timeout_s=_RECEIVE_TIMEOUT_S)
+        if signal is None:
+            return False
+        signal = try_decode(signal)
+
+        dedup_key = (signal["freq_hz"], signal["key"])
+        now = time.time()
+        last_seen_at = self._last_seen.get(dedup_key)
+        if last_seen_at is not None and now - last_seen_at < _DEDUP_COOLDOWN_S:
+            return False
+        self._last_seen[dedup_key] = now
+
+        gps = hal.gps_read(timeout_s=_GPS_TIMEOUT_S)
+
+        entry = {
+            "freq_hz": signal["freq_hz"],
+            "protocol": signal["protocol"],
+            "key": signal["key"],
+            "lat": gps["lat"] if gps else None,
+            "lon": gps["lon"] if gps else None,
+            "ts": now,
+        }
+        self._log.append(entry)
+        if len(self._log) > _MAX_LOG_ENTRIES:
+            self._log = self._log[-_MAX_LOG_ENTRIES:]
+        self._persist_log()
+        return True
+
+    def _worker(self) -> None:
+        if self._ctx is None:
+            return
+        try:
+            caps = self._ctx.hal.rf_capabilities()
+            if not caps.get("has_cc1101") and not caps.get("has_sdr"):
+                self._error = "No RF hardware detected"
+                self._running = False
+                return
+
+            while self._running and not self._stop.is_set():
+                self._capture_once()
+                time.sleep(_LOOP_DELAY_S)
+        except Exception as exc:
+            self._error = str(exc)[:50]
+            self._running = False
