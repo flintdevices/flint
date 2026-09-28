@@ -359,7 +359,19 @@ class FlintHAL(ABC):
 
     @abstractmethod
     def rf_scan_freq(self, freq_mhz: float, timeout_s: float = 5.0) -> "float | None":
-        """Sweep SubGHz frequencies around freq_mhz; return best active frequency (MHz) or None."""
+        """Listen at exactly freq_mhz for up to timeout_s; return freq_mhz once RSSI
+        crosses the detection threshold, or None on timeout. Checks one frequency —
+        sweeping a band is the caller's job (see tools/rf/rf_scan.py's sweep loop).
+        """
+        ...
+
+    @abstractmethod
+    def rf_rssi_at(self, freq_mhz: float) -> float:
+        """Tune to freq_mhz and return one quick RSSI sample in dBm (no wait/threshold).
+
+        For sweeping many frequencies to find the strongest one (spectrum views),
+        not for "is there a signal here" — use rf_scan_freq for that.
+        """
         ...
 
     @abstractmethod

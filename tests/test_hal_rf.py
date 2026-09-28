@@ -51,6 +51,29 @@ def test_mock_rf_scan_freq_returns_valid_mhz():
         assert 280.0 <= result <= 928.0
 
 
+def test_mock_rf_scan_freq_only_finds_signal_at_its_own_frequency():
+    hal = get_hal()
+    assert hal.rf_scan_freq(433.92, timeout_s=0.05) == 433.92
+    assert hal.rf_scan_freq(315.0, timeout_s=0.05) is None
+
+
+def test_rf_rssi_at_abstract_on_base():
+    assert hasattr(FlintHAL, "rf_rssi_at")
+    assert getattr(inspect.getattr_static(FlintHAL, "rf_rssi_at"), "__isabstractmethod__", False)
+
+
+def test_mock_rf_rssi_at_returns_float():
+    hal = get_hal()
+    assert isinstance(hal.rf_rssi_at(433.92), float)
+
+
+def test_mock_rf_rssi_at_peaks_near_the_mock_signal_frequency():
+    hal = get_hal()
+    peak = hal.rf_rssi_at(433.92)
+    off = hal.rf_rssi_at(315.0)
+    assert peak > off
+
+
 def test_mock_rf_receive_returns_dict_or_none():
     hal = get_hal()
     result = hal.rf_receive(433.92, timeout_s=1.0)

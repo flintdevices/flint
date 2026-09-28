@@ -13,13 +13,12 @@ from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import StatsGrid, StatCard
+from tools.rf.ism_frequencies import DEFAULT_FREQ_MHZ, find_active_frequency
+from tools.rf.protocols import try_decode
 
 _HEADER_H = HEADER_H
 _PAD_X    = 4
 _PAD_Y    = 4
-
-# Default scan frequency (433.92 MHz — most common SubGHz band)
-_DEFAULT_FREQ_MHZ = 433.92
 
 
 @flint_tool
@@ -44,7 +43,7 @@ BACK    Exit
         self._signal: dict | None = None
         self._error: str | None = None
         self._stop = threading.Event()
-        self._freq_mhz: float = _DEFAULT_FREQ_MHZ
+        self._freq_mhz: float = DEFAULT_FREQ_MHZ
 
     # ------------------------------------------------------------------ #
     # Tool contract                                                        #
@@ -160,8 +159,8 @@ BACK    Exit
                 self._error = "No RF hardware detected"
                 return
 
-            # Step 1: find an active frequency
-            found = self._ctx.hal.rf_scan_freq(self._freq_mhz, timeout_s=5.0)
+            # Step 1: sweep known ISM frequencies for an active one
+            found = find_active_frequency(self._ctx.hal, self._freq_mhz, self._stop)
             if self._stop.is_set():
                 return
             if found is None:
@@ -178,7 +177,10 @@ BACK    Exit
                 self._error = "Receive timeout"
                 return
 
-            self._signal = signal
+            # hal.rf_receive() only ever returns RAW timings — decoding is
+            # not a hardware primitive (RealRfHAL.receive never attempts
+            # it). Run it through the tool-layer decoder here.
+            self._signal = try_decode(signal)
         except Exception as exc:
             self._error = str(exc)[:50]
         finally:

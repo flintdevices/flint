@@ -194,6 +194,20 @@ class RealRfHAL(RfPort):
         self._strobe(_CMD_SIDLE)
         return None
 
+    def rssi_at(self, freq_mhz: float) -> float:
+        """One quick RSSI sample at freq_mhz — no wait, no threshold. Used to
+        sweep a band for a live spectrum view (tools/rf/rf_spectrum.py),
+        as opposed to scan_freq's "wait for a signal" semantics.
+        """
+        self._ensure_hw()
+        self._set_band(freq_mhz)
+        self._configure(freq_mhz)
+        self._strobe(_CMD_SRX)
+        time.sleep(0.005)  # brief PLL/AGC settle, matches Bruce's fast_scan()
+        rssi = self._rssi_dbm()
+        self._strobe(_CMD_SIDLE)
+        return rssi
+
     def _arm_receive(self) -> None:
         self._write_reg(_REG_IOCFG0, _GDOX_RX_FIFO_FULL_OR_PKT_END)  # GDO0 must signal RX activity, not float
         self._write_reg(_REG_FIFOTHR, _FIFO_THR_TX_1_RX_64)  # 64-byte RX threshold, reduces noise triggers

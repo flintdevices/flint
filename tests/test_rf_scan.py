@@ -144,3 +144,91 @@ def test_cli_run_reports_signal_in_result(tool, ctx):
     assert result["data"]["signal"] is not None
     assert result["data"]["signal"]["freq_hz"] == 433920000
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Frequency sweep (regression: signal at a neighboring ISM point was missed
+# because the tool only ever probed a single fixed frequency, 433.92 MHz)
+# ---------------------------------------------------------------------------
+
+class _FixedFreqStubHAL:
+    """Only 'sees' a signal at one specific frequency — unlike MockRfHAL,
+    it does not shortcut to always finding something at the default probe
+    frequency, so it proves the tool actually sweeps rather than checking
+    one point."""
+
+    def __init__(self, signal_freq_mhz: float) -> None:
+        self._signal_freq_mhz = signal_freq_mhz
+
+    def rf_capabilities(self) -> dict:
+        return {"has_cc1101": True, "has_sdr": False}
+
+    def rf_scan_freq(self, freq_mhz: float, timeout_s: float = 5.0) -> "float | None":
+        return freq_mhz if abs(freq_mhz - self._signal_freq_mhz) < 0.001 else None
+
+    def rf_receive(self, freq_mhz: float, timeout_s: float = 10.0) -> "dict | None":
+        return {
+            "freq_hz": int(freq_mhz * 1_000_000),
+            "protocol": "RcSwitch",
+            "preset": "23",
+            "key": 0x005628A2,
+            "bit_len": 24,
+            "te": 598,
+            "data": "",
+            "manufacturer": "Unknown",
+        }
+
+
+class _StubCtx:
+    def __init__(self, hal) -> None:
+        self.hal = hal
+
+
+def test_worker_decodes_princeton_protocol_from_a_raw_capture(tool):
+    """hal.rf_receive() only ever returns RAW timings (see RealRfHAL.receive)
+    — the tool must run the captured data through try_decode() so a real
+    Princeton/EV1527 remote (like the one in the bug report) shows up
+    decoded instead of as an opaque RAW dump."""
+    from tools.rf.protocols import encode_princeton
+
+    class _RawCaptureStubHAL:
+        def rf_capabilities(self):
+            return {"has_cc1101": True, "has_sdr": False}
+
+        def rf_scan_freq(self, freq_mhz, timeout_s=5.0):
+            return freq_mhz
+
+        def rf_receive(self, freq_mhz, timeout_s=10.0):
+            return {
+                "freq_hz": int(freq_mhz * 1_000_000),
+                "protocol": "RAW",
+                "preset": "FuriHalSubGhzPresetOok270Async",
+                "key": 0,
+                "bit_len": 100,
+                "te": 270,
+                "data": encode_princeton(0x005628A2, te=598),
+                "manufacturer": "Unknown",
+            }
+
+    tool._ctx = _StubCtx(_RawCaptureStubHAL())
+    tool._stop.clear()
+
+    tool._worker()
+
+    assert tool._signal is not None
+    assert tool._signal["protocol"] == "Princeton (EV1527)"
+    assert tool._signal["key"] == 0x005628A2
+
+
+def test_worker_finds_signal_off_the_default_probe_frequency(tool):
+    """Reproduces the CardputerZero + Flipper Zero bug report: a real signal
+    at 434.075 MHz (a neighboring curated ISM point) must still be found
+    even though the tool's default probe frequency is 433.92 MHz."""
+    tool._ctx = _StubCtx(_FixedFreqStubHAL(434.075))
+    tool._stop.clear()
+
+    tool._worker()
+
+    assert tool._error is None
+    assert tool._signal is not None
+    assert tool._freq_mhz == pytest.approx(434.075)

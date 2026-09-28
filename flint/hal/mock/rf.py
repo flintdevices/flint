@@ -34,7 +34,19 @@ class MockRfHAL(RfPort):
 
     def scan_freq(self, freq_mhz: float, timeout_s: float = 5.0) -> "float | None":
         time.sleep(0.001)
-        return 433.92
+        # Only "sees" a signal near 433.92 MHz — matches _MOCK_SIGNAL's
+        # freq_hz. A mock that reports a hit at any requested frequency
+        # would hide sweep bugs in callers (see tools/rf/rf_scan.py).
+        if abs(freq_mhz - 433.92) < 0.05:
+            return 433.92
+        return None
+
+    def rssi_at(self, freq_mhz: float) -> float:
+        time.sleep(0.001)
+        # Deterministic fake spectrum: a peak at 433.92 MHz (matches
+        # _MOCK_SIGNAL) falling off to a -95 dBm noise floor with distance.
+        distance = abs(freq_mhz - 433.92)
+        return max(-95.0, -40.0 - distance * 200.0)
 
     def receive(self, freq_mhz: float, timeout_s: float = 10.0) -> "dict | None":
         time.sleep(0.001)

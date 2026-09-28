@@ -112,6 +112,7 @@ class CompositeHAL(FlintHAL):
     # RF / SubGHz
     def rf_capabilities(self):                                             return self._rf.capabilities()
     def rf_scan_freq(self, freq_mhz, timeout_s=5.0):                      return self._rf.scan_freq(freq_mhz, timeout_s)
+    def rf_rssi_at(self, freq_mhz):                                        return self._rf.rssi_at(freq_mhz)
     def rf_receive(self, freq_mhz, timeout_s=10.0):                       return self._rf.receive(freq_mhz, timeout_s)
     def rf_transmit(self, signal, freq_mhz):                               return self._rf.transmit(signal, freq_mhz)
 
