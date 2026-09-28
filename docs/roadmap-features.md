@@ -157,10 +157,10 @@
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
 | 9.1 | RF Scan and Copy | ✅ | 🔴 | `tools/rf/rf_scan.py` |
-| 9.2 | RF Bruteforce (garages/gates) | 🔲 | 🔴 | `tools/rf/rf_brute.py` | [#77](https://github.com/flintdevices/flint/issues/77) |
+| 9.2 | RF Bruteforce (garages/gates) | ✅ | 🔴 | `tools/rf/rf_bruteforce.py` | [#77](https://github.com/flintdevices/flint/issues/77) |
 | 9.3 | RF Jammer | 🔲 | 🔴 | `tools/rf/rf_jammer.py` | [#78](https://github.com/flintdevices/flint/issues/78) |
-| 9.4 | RF Spectrum Analyzer | 🔲 | 🔴 | `tools/rf/rf_spectrum.py` | [#79](https://github.com/flintdevices/flint/issues/79) |
-| 9.5 | RF Listen / Replay | 🔲 | 🔴 | `tools/rf/rf_replay.py` | [#80](https://github.com/flintdevices/flint/issues/80) |
+| 9.4 | RF Spectrum Analyzer | ✅ | 🔴 | `tools/rf/rf_spectrum.py` (merged with #116) | [#79](https://github.com/flintdevices/flint/issues/79) |
+| 9.5 | RF Listen / Replay | ✅ | 🔴 | `tools/rf/rf_listen.py` | [#80](https://github.com/flintdevices/flint/issues/80) |
 | 9.6 | NRF24 Jammer / MouseJack | ✅ | 🔴 | `tools/rf/nrf24_mousejack.py` |
 | 9.7 | LoRa Radio | ✅ | 🔴 | `tools/rf/lora_radio.py` |
 | 9.8 | SubGHz Chat | 🔲 | 🟡 | `tools/rf/subghz_chat.py` |
@@ -286,10 +286,10 @@
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
 | 20.1 | SubGHz Chat (Radio Text Messaging) | 🔲 | 🟡 | `tools/rf/subghz_chat.py` | [#115](https://github.com/flintdevices/flint/issues/115) |
-| 20.2 | SubGHz Frequency Analyzer | 🔲 | 🟡 | `tools/rf/rf_freq_analyzer.py` | [#116](https://github.com/flintdevices/flint/issues/116) |
-| 20.3 | SubGHz Raw Decoder (Offline) | 🔲 | 🟡 | `tools/rf/subghz_decode.py` | [#117](https://github.com/flintdevices/flint/issues/117) |
-| 20.4 | SubGHz + GPS Wardriving (RF variant) | 🔲 | 🔴 | `tools/rf/subghz_wardriving.py` | [#118](https://github.com/flintdevices/flint/issues/118) |
-| 20.5 | SubGHz Signal Generator (Manual Key Creation) | 🔲 | 🔴 | `tools/rf/subghz_gen.py` | [#119](https://github.com/flintdevices/flint/issues/119) |
+| 20.2 | SubGHz Frequency Analyzer | ✅ | 🟡 | `tools/rf/rf_spectrum.py` (merged with #79) | [#116](https://github.com/flintdevices/flint/issues/116) |
+| 20.3 | SubGHz Raw Decoder (Offline) | ⚠️ | 🟡 | `tools/rf/protocols.py` (Princeton/EV1527 codec, wired into rf_scan/rf_listen; standalone offline `rf_decode.py` file-import tool still open) | [#117](https://github.com/flintdevices/flint/issues/117) |
+| 20.4 | SubGHz + GPS Wardriving (RF variant) | ✅ | 🔴 | `tools/rf/subghz_wardriving.py` | [#118](https://github.com/flintdevices/flint/issues/118) |
+| 20.5 | SubGHz Signal Generator (Manual Key Creation) | ✅ | 🔴 | `tools/rf/rf_signal_gen.py` | [#119](https://github.com/flintdevices/flint/issues/119) |
 
 ---
 
