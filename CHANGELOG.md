@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.59] - 2026-11-01
+
+### Store
+- **Fixed:** App store metadata now uses the correct schema for CardputerZero store publication
+
+---
+
 ## [0.0.58] - 2026-11-01
 
 ### RF Tools
