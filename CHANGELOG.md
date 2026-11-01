@@ -6,6 +6,21 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.58] - 2026-11-01
+
+### RF Tools
+- **New:** RF Spectrum Analyzer, Passive Listener, Signal Generator, and Brute-Force transmitter for comprehensive SubGHz exploration and testing
+- **Fixed:** RF Scan now properly sweeps curated ISM frequency bands instead of checking a single fixed point
+
+### NFC
+- **New:** EMV contactless card reader for reading bank card data (PAN, expiry, cardholder name), APDU shell for manual ISO-7816 command exploration, and NDEF tag writer for programming Type 2 tags with URLs, text, Wi-Fi credentials, and vCards
+- **Fixed:** NFC tag detection now correctly identifies all ISO-DEP tag families, and ISO-DEP/APDU sessions are more robust to communication failures
+
+### Build
+- **Fixed:** CI build no longer fails due to renamed AppBuilder repository
+
+---
+
 ## [0.0.57] - 2026-09-26
 
 ### Interface
