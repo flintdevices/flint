@@ -35,8 +35,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Clone czdev (CardputerZero-AppBuilder)
-        run: git clone --depth=1 https://github.com/CardputerZero/CardputerZero-AppBuilder.git /tmp/czdev-src
+      - name: Clone czdev (AppBuilder)
+        run: git clone --depth=1 https://github.com/CardputerZero/AppBuilder.git /tmp/czdev-src
 
       - name: Authenticate czdev
         env:
