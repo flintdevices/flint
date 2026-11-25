@@ -110,3 +110,11 @@ def test_composite_delegates_storage_get():
     result = c.storage_get(None, "my_tool", "key1")
     subhals["storage"].get.assert_called_once_with(None, "my_tool", "key1")
     assert result == "val"
+
+
+def test_composite_delegates_wifi_interfaces():
+    subhals = _make_subhals()
+    subhals["wifi"].interfaces.return_value = [{"name": "wlan1", "mode": "managed", "usb": True}]
+    c = CompositeHAL(**subhals)
+    assert c.wifi_interfaces() == [{"name": "wlan1", "mode": "managed", "usb": True}]
+    subhals["wifi"].interfaces.assert_called_once()

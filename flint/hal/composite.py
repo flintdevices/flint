@@ -66,6 +66,7 @@ class CompositeHAL(FlintHAL):
     def wifi_sniff_pwnagotchi(self, interface, on_peer, stop_flag):        return self._wifi.sniff_pwnagotchi(interface, on_peer, stop_flag)
     def wifi_monitor_iface(self):                                            return self._wifi.monitor_iface()
     def wifi_is_usb_dongle_iface(self, interface):                           return self._wifi.is_usb_dongle_iface(interface)
+    def wifi_interfaces(self):                                               return self._wifi.interfaces()
 
     # Bluetooth
     def bt_scan(self):                                                     return self._bt.scan()

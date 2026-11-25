@@ -18,7 +18,7 @@ _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 .PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
-TOOL_BINARIES := aireplay-ng airmon-ng airodump-ng arp-scan avahi-browse \
+TOOL_BINARIES := aireplay-ng airodump-ng arp-scan avahi-browse \
   bettercap bleah bluetoothctl btmon curl dig dnsmasq ettercap fping \
   gatttool hcxdumptool hostapd iw kismet masscan mdk4 mtr nbtscan nc \
   nmap nmcli nslookup ping socat tracepath traceroute ubertooth-btle \
@@ -109,7 +109,7 @@ run-dev:
 	  /usr/lib/flint/helpers/"
 	$(_SSH) $(HOST) "if command -v setcap >/dev/null || [ -x /sbin/setcap ]; then \
 	  $(_SUDO) /sbin/setcap cap_net_raw=eip \$$(which python3) || echo '[WARN] setcap python3 failed'; \
-	  for b in /usr/sbin/airmon-ng /usr/sbin/arp-scan /usr/sbin/iw /usr/bin/nmap; do \
+	  for b in /usr/sbin/arp-scan /usr/sbin/iw /usr/bin/nmap; do \
 	    [ -f \"\$$b\" ] && $(_SUDO) /sbin/setcap cap_net_raw,cap_net_admin=eip \"\$$b\" || true; \
 	  done; \
 	else \

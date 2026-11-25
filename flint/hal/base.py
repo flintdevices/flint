@@ -34,7 +34,8 @@ class FlintHAL(ABC):
     def wifi_monitor_mode(self, interface: str) -> str:
         """Enable monitor mode and return the resulting interface name.
 
-        The name may differ from *interface* (e.g. airmon-ng renames wlan0 → wlan0mon).
+        Today the helper switches the mode in place and returns *interface* unchanged;
+        callers must still use the returned name rather than assume it.
         Raises FlintHWUnavailableError when the interface is not found, privilege is
         missing, or the driver rejects the mode change.
         Raises FlintHWLimitationError when the adapter is present but fundamentally
@@ -178,6 +179,17 @@ class FlintHAL(ABC):
 
         Only USB dongles (mt76x2u / ath9k_htc / rt2800usb / rtl8xxxu drivers)
         support monitor mode. Returns None if no compatible dongle is present.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_interfaces(self) -> list[dict]:
+        """List monitor-capable wireless interfaces with their current mode.
+
+        Each entry is ``{"name": str, "mode": "managed" | "monitor", "usb": bool}``.
+        Only interfaces whose phy advertises monitor support are returned, so the
+        list is empty on hardware that cannot do monitor mode.
+        Raises FlintHWUnavailableError when the wireless subsystem cannot be queried.
         """
         ...
 

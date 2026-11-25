@@ -88,3 +88,19 @@ def test_sys_net_interfaces_returns_list(hal):
     for name in ifaces:
         assert isinstance(name, str)
         assert len(name) > 0
+
+
+def test_wifi_interfaces_returns_monitor_capable_ifaces(hal):
+    ifaces = hal.wifi_interfaces()
+    assert ifaces
+    for i in ifaces:
+        assert set(i) == {"name", "mode", "usb"}
+        assert i["mode"] in ("managed", "monitor")
+
+
+def test_wifi_interfaces_reflects_monitor_mode_toggle(hal):
+    name = hal.wifi_interfaces()[0]["name"]
+    hal.wifi_monitor_mode(name)
+    assert {i["name"]: i["mode"] for i in hal.wifi_interfaces()}[name] == "monitor"
+    hal.wifi_disable_monitor_mode(name)
+    assert {i["name"]: i["mode"] for i in hal.wifi_interfaces()}[name] == "managed"

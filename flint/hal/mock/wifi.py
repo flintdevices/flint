@@ -27,6 +27,7 @@ class MockWifiHAL(WifiPort):
     def __init__(self) -> None:
         self._enabled: bool = True
         self._connected_ssid: str | None = None
+        self._iface_modes: dict[str, str] = {"wlan1": "managed", "wlan2": "monitor"}
 
     def scan(self) -> list[dict]:
         time.sleep(0.1)
@@ -70,10 +71,13 @@ class MockWifiHAL(WifiPort):
         }
 
     def monitor_mode(self, interface: str) -> str:
+        if interface in self._iface_modes:
+            self._iface_modes[interface] = "monitor"
         return interface or "wlan0mon"
 
     def disable_monitor_mode(self, interface: str) -> None:
-        pass
+        if interface in self._iface_modes:
+            self._iface_modes[interface] = "managed"
 
     def ap_up(self, interface: str, gateway_cidr: str) -> None:
         pass
@@ -185,6 +189,12 @@ class MockWifiHAL(WifiPort):
 
     def monitor_iface(self) -> "str | None":
         return "wlan0mon"
+
+    def interfaces(self) -> list[dict]:
+        return [
+            {"name": name, "mode": mode, "usb": name == "wlan1"}
+            for name, mode in self._iface_modes.items()
+        ]
 
     def is_usb_dongle_iface(self, interface: str) -> bool:
         return interface == "wlan0mon"

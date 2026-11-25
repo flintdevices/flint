@@ -24,7 +24,6 @@ not the flint process itself.
     ▼                                               ▼
 ┌──────────────────────────────┐   ┌──────────────────────────────┐
 │ SETCAP binaries              │   │ setuid wrappers              │
-│ airmon-ng  cap_net_raw+admin │   │ /usr/lib/flint/helpers/      │
 │ arp-scan   cap_net_raw+admin │   │ flint-iface-monitor <iface>  │
 │ iw         cap_net_raw+admin │   │ flint-iface-managed <iface>  │
 │ nmap       cap_net_raw+admin │   └──────────────────────────────┘
@@ -41,7 +40,6 @@ not the flint process itself.
 
 | Binary | Capability | Justification |
 |--------|-----------|---------------|
-| `/usr/sbin/airmon-ng` | `cap_net_raw,cap_net_admin=eip` | Monitor mode setup via nl80211 |
 | `/usr/sbin/arp-scan` | `cap_net_raw,cap_net_admin=eip` | Raw Ethernet frames for ARP |
 | `/usr/sbin/iw` | `cap_net_raw,cap_net_admin=eip` | nl80211 channel/mode queries |
 | `/usr/bin/nmap` | `cap_net_raw,cap_net_admin=eip` | SYN scan and raw packet probes |
@@ -102,5 +100,4 @@ Verify:
 ```bash
 systemctl status flint-caps.service
 getcap /opt/flint/.venv/bin/python3
-getcap /usr/sbin/airmon-ng
 ```

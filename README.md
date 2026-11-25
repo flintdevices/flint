@@ -136,6 +136,7 @@ flint
 
 | Tool | Description |
 |------|-------------|
+| `monitor_mode` | Switch a Wi-Fi adapter between managed and monitor mode |
 | `wifi_scan` | Scan nearby access points |
 | `wifi_deauth` | Deauth attack (requires monitor mode) |
 | `beacon_spam` | Flood the air with fake SSIDs |
@@ -156,7 +157,6 @@ flint
 | `pwnagotchi` | Detect nearby Pwnagotchi devices |
 | `sigmon` | Signal strength monitor |
 | `wifi_manager` | WiFi connection manager |
-| `airmon_ng` | Toggle monitor mode (airmon-ng) |
 | `airodump_ng` | Capture packets (airodump-ng) |
 | `aireplay_ng` | Inject packets (aireplay-ng) |
 | `kismet` | Wireless network detector (Kismet) |

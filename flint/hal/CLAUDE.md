@@ -37,17 +37,14 @@ The CardputerZero AppStore validates `app-builder.json`'s `store.permissions` bl
 
 ### Monitor mode (Wi-Fi)
 
-`wifi_monitor_mode()` and `wifi_disable_monitor_mode()` call `ip link set` and
-`iw dev ... set type monitor/managed`. These require elevated privileges.
+`wifi_monitor_mode()` and `wifi_disable_monitor_mode()` always call the setuid
+helpers `/usr/lib/flint/helpers/flint-iface-monitor` and `flint-iface-managed`
+(see ADR-0006). flint itself stays unprivileged.
 
-On Raspberry Pi OS / cardputer-zero-os, add the flint user to the `netdev` group:
+Do **not** route monitor mode through `airmon-ng`: it is a shell script that
+exits with "Run it as root" on a UID check. File capabilities do not satisfy
+that check (and the kernel ignores `setcap` on `#!` scripts anyway), so it can
+never work for an unprivileged flint.
 
-```sh
-sudo usermod -aG netdev <username>
-```
-
-`airmon-ng` (from `aircrack-ng`) can replace the `ip`/`iw` sequence and handles
-privilege escalation internally — install it as an alternative.
-
-Without either of these, `wifi_monitor_mode()` raises `FlintHWUnavailableError`
-with a message explaining the missing privilege.
+If the helper fails, `wifi_monitor_mode()` raises `FlintHWUnavailableError`
+with the helper's output.

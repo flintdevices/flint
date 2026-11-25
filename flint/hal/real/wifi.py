@@ -31,6 +31,27 @@ def _parse_iw_link(output: str) -> tuple[int | None, int | None]:
     return freq, rssi
 
 
+def _parse_iw_dev(output: str) -> list[tuple[str, str, str]]:
+    """Parse `iw dev` → [(interface, phy, type)] (type e.g. managed/monitor)."""
+    result: list[tuple[str, str, str]] = []
+    phy = ""
+    name = ""
+    for line in output.splitlines():
+        m = re.match(r"^phy#(\d+)", line)
+        if m:
+            phy = f"phy{m.group(1)}"
+            continue
+        m = re.match(r"\s+Interface\s+(\S+)", line)
+        if m:
+            name = m.group(1)
+            continue
+        m = re.match(r"\s+type\s+(\S+)", line)
+        if m and name:
+            result.append((name, phy, m.group(1)))
+            name = ""
+    return result
+
+
 class RealWifiHAL(WifiPort):
     def __init__(self, exec_fn: ExecFn) -> None:
         self._exec = exec_fn
@@ -48,10 +69,6 @@ class RealWifiHAL(WifiPort):
             if m:
                 return m.group(1)
         raise FlintHWUnavailableError("No wireless interface found via iw dev")
-
-    def _airmon_available(self) -> bool:
-        code, _ = self._exec(["which", "airmon-ng"])
-        return code == 0
 
     # ------------------------------------------------------------------
     # scan
@@ -139,40 +156,25 @@ class RealWifiHAL(WifiPort):
     # monitor mode
     # ------------------------------------------------------------------
 
+    # Monitor mode always goes through the setuid helpers. airmon-ng is
+    # deliberately NOT used: it is a shell script that exits with "Run it as
+    # root" on a UID check, which file capabilities (and the kernel, which
+    # ignores setcap on scripts) cannot satisfy for an unprivileged flint.
+
     def monitor_mode(self, interface: str) -> str:
-        if self._airmon_available():
-            code, out = self._exec(["airmon-ng", "start", interface])
-            if code != 0:
-                raise FlintHWUnavailableError(
-                    f"airmon-ng start failed (Operation not permitted?): {out.strip()}"
-                )
-            m = re.search(r'\bon\s+(?:\[\w+\])?(\w+mon\b)', out, re.IGNORECASE)
-            return m.group(1) if m else interface + "mon"
-        else:
-            code, out = self._exec(
-                [helper("flint-iface-monitor"), interface]
+        code, out = self._exec([helper("flint-iface-monitor"), interface])
+        if code != 0:
+            raise FlintHWUnavailableError(
+                f"flint-iface-monitor failed: {out.strip()}"
             )
-            if code != 0:
-                raise FlintHWUnavailableError(
-                    f"flint-iface-monitor failed: {out.strip()}"
-                )
-            return interface
+        return interface
 
     def disable_monitor_mode(self, interface: str) -> None:
-        if self._airmon_available():
-            code, out = self._exec(["airmon-ng", "stop", interface])
-            if code != 0:
-                raise FlintHWUnavailableError(
-                    f"airmon-ng stop failed (Operation not permitted?): {out.strip()}"
-                )
-        else:
-            code, out = self._exec(
-                [helper("flint-iface-managed"), interface]
+        code, out = self._exec([helper("flint-iface-managed"), interface])
+        if code != 0:
+            raise FlintHWUnavailableError(
+                f"flint-iface-managed failed: {out.strip()}"
             )
-            if code != 0:
-                raise FlintHWUnavailableError(
-                    f"flint-iface-managed failed: {out.strip()}"
-                )
 
     # ------------------------------------------------------------------
     # Monitor interface selection
@@ -207,6 +209,22 @@ class RealWifiHAL(WifiPort):
                         return iface
 
         return None
+
+    def interfaces(self) -> list[dict]:
+        code, out = self._exec(["iw", "dev"])
+        if code != 0:
+            raise FlintHWUnavailableError("iw dev failed — no wireless subsystem?")
+        result: list[dict] = []
+        for name, phy, mode in _parse_iw_dev(out):
+            info_code, info_out = self._exec(["iw", "phy", phy, "info"])
+            if info_code != 0 or "* monitor" not in info_out:
+                continue
+            result.append({
+                "name": name,
+                "mode": "monitor" if mode == "monitor" else "managed",
+                "usb": self.is_usb_dongle_iface(name),
+            })
+        return result
 
     def is_usb_dongle_iface(self, interface: str) -> bool:
         dl_code, dl_out = self._exec(

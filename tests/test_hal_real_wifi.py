@@ -172,88 +172,70 @@ def test_disconnect_calls_nmcli_device_disconnect():
 
 
 # ---------------------------------------------------------------------------
-# monitor_mode() — airmon-ng with iw fallback
+# monitor_mode() — always the privileged helper, never airmon-ng
+#
+# airmon-ng is a shell script that checks the UID ("Run it as root"); file
+# capabilities do not satisfy that check (and the kernel ignores setcap on
+# scripts anyway), so flint must never route through it. See issue
+# flint-community#4.
 # ---------------------------------------------------------------------------
 
-def test_monitor_mode_uses_airmon_ng_when_available():
-    calls = []
-
+def _airmon_present_exec(calls):
     def exec_fn(argv: list[str]) -> tuple[int, str]:
         calls.append(argv)
         if argv[:2] == ["which", "airmon-ng"]:
             return (0, "/usr/sbin/airmon-ng\n")
-        if argv[:3] == ["airmon-ng", "start", "wlan0"]:
-            return (0, "monitor mode enabled on wlan0mon\n")
+        if argv[0] == "airmon-ng":
+            return (1, "Run it as root\n")
         return (0, "")
-
-    hal = RealWifiHAL(exec_fn=exec_fn)
-    result = hal.monitor_mode("wlan0")
-
-    cmds = [" ".join(c) for c in calls]
-    assert any("airmon-ng start wlan0" in c for c in cmds)
-    assert result == "wlan0mon"
+    return exec_fn
 
 
-def test_monitor_mode_airmon_returns_fallback_when_output_unparseable():
-    def exec_fn(argv: list[str]) -> tuple[int, str]:
-        if argv[:2] == ["which", "airmon-ng"]:
-            return (0, "/usr/sbin/airmon-ng\n")
-        if argv[:3] == ["airmon-ng", "start", "wlan0"]:
-            return (0, "some unexpected output\n")
-        return (0, "")
+def test_monitor_mode_uses_helper_even_when_airmon_installed():
+    calls: list[list[str]] = []
+    hal = RealWifiHAL(exec_fn=_airmon_present_exec(calls))
 
-    hal = RealWifiHAL(exec_fn=exec_fn)
-    result = hal.monitor_mode("wlan0")
-    assert result == "wlan0mon"
-
-
-def test_monitor_mode_falls_back_to_wrapper_when_airmon_missing():
-    calls = []
-
-    def exec_fn(argv: list[str]) -> tuple[int, str]:
-        calls.append(argv)
-        if argv[:2] == ["which", "airmon-ng"]:
-            return (1, "")
-        return (0, "")
-
-    hal = RealWifiHAL(exec_fn=exec_fn)
     result = hal.monitor_mode("wlan0")
 
     cmds = [" ".join(c) for c in calls]
     assert any("flint-iface-monitor wlan0" in c for c in cmds)
+    assert not any("airmon-ng" in c for c in cmds)
     assert result == "wlan0"
 
 
-def test_disable_monitor_mode_uses_airmon_ng_when_available():
-    calls = []
+def test_disable_monitor_mode_uses_helper_even_when_airmon_installed():
+    calls: list[list[str]] = []
+    hal = RealWifiHAL(exec_fn=_airmon_present_exec(calls))
+
+    hal.disable_monitor_mode("wlan0")
+
+    cmds = [" ".join(c) for c in calls]
+    assert any("flint-iface-managed wlan0" in c for c in cmds)
+    assert not any("airmon-ng" in c for c in cmds)
+
+
+def test_monitor_mode_uses_helper_when_airmon_missing():
+    calls: list[list[str]] = []
 
     def exec_fn(argv: list[str]) -> tuple[int, str]:
         calls.append(argv)
-        if argv[:2] == ["which", "airmon-ng"]:
-            return (0, "/usr/sbin/airmon-ng\n")
+        return (0, "")
+
+    hal = RealWifiHAL(exec_fn=exec_fn)
+    assert hal.monitor_mode("wlan0") == "wlan0"
+    assert any("flint-iface-monitor wlan0" in " ".join(c) for c in calls)
+
+
+def test_disable_monitor_mode_uses_helper_when_airmon_missing():
+    calls: list[list[str]] = []
+
+    def exec_fn(argv: list[str]) -> tuple[int, str]:
+        calls.append(argv)
         return (0, "")
 
     hal = RealWifiHAL(exec_fn=exec_fn)
     hal.disable_monitor_mode("wlan0mon")
-
-    cmds = [" ".join(c) for c in calls]
-    assert any("airmon-ng stop wlan0mon" in c for c in cmds)
-
-
-def test_disable_monitor_mode_falls_back_to_wrapper():
-    calls = []
-
-    def exec_fn(argv: list[str]) -> tuple[int, str]:
-        calls.append(argv)
-        if argv[:2] == ["which", "airmon-ng"]:
-            return (1, "")
-        return (0, "")
-
-    hal = RealWifiHAL(exec_fn=exec_fn)
-    hal.disable_monitor_mode("wlan0mon")
-
-    cmds = [" ".join(c) for c in calls]
-    assert any("flint-iface-managed wlan0mon" in c for c in cmds)
+    assert any("flint-iface-managed wlan0mon" in " ".join(c) for c in calls)
 
 
 def test_monitor_mode_wrapper_failure_raises_unavailable():
@@ -463,3 +445,70 @@ def test_status_returns_none_channel_rssi_when_disconnected():
 
     assert s["channel"] is None
     assert s["rssi"] is None
+
+
+# ---------------------------------------------------------------------------
+# interfaces() — monitor-capable interface listing with current mode
+# ---------------------------------------------------------------------------
+
+IW_DEV_TWO_IFACES = """\
+phy#1
+\tInterface wlan1
+\t\tifindex 5
+\t\ttype monitor
+phy#0
+\tInterface wlan0
+\t\tifindex 3
+\t\ttype managed
+"""
+
+IW_PHY_MONITOR = "Supported interface modes:\n\t * managed\n\t * monitor\n"
+IW_PHY_NO_MONITOR = "Supported interface modes:\n\t * managed\n\t * AP\n"
+
+
+def _interfaces_exec(phy_info: dict[str, str], drivers: dict[str, str]):
+    def exec_fn(argv: list[str]) -> tuple[int, str]:
+        if argv == ["iw", "dev"]:
+            return (0, IW_DEV_TWO_IFACES)
+        if argv[:2] == ["iw", "phy"] and argv[3] == "info":
+            return (0, phy_info.get(argv[2], ""))
+        if argv[0] == "readlink":
+            for iface, drv in drivers.items():
+                if f"/{iface}/" in argv[1] or argv[1].endswith(f"{iface}/device/driver"):
+                    return (0, f"../../../bus/usb/drivers/{drv}\n")
+            return (1, "")
+        return (1, "")
+    return exec_fn
+
+
+def test_interfaces_lists_only_monitor_capable_with_mode():
+    hal = RealWifiHAL(exec_fn=_interfaces_exec(
+        {"phy1": IW_PHY_MONITOR, "phy0": IW_PHY_NO_MONITOR}, {"wlan1": "mt76x2u"}
+    ))
+
+    assert hal.interfaces() == [
+        {"name": "wlan1", "mode": "monitor", "usb": True},
+    ]
+
+
+def test_interfaces_reports_managed_mode_and_non_usb():
+    hal = RealWifiHAL(exec_fn=_interfaces_exec(
+        {"phy1": IW_PHY_NO_MONITOR, "phy0": IW_PHY_MONITOR}, {}
+    ))
+
+    assert hal.interfaces() == [
+        {"name": "wlan0", "mode": "managed", "usb": False},
+    ]
+
+
+def test_interfaces_empty_when_no_phy_supports_monitor():
+    hal = RealWifiHAL(exec_fn=_interfaces_exec(
+        {"phy1": IW_PHY_NO_MONITOR, "phy0": IW_PHY_NO_MONITOR}, {}
+    ))
+    assert hal.interfaces() == []
+
+
+def test_interfaces_raises_when_iw_dev_fails():
+    hal = RealWifiHAL(exec_fn=lambda argv: (1, "iw: not found"))
+    with pytest.raises(FlintHWUnavailableError):
+        hal.interfaces()
