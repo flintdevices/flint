@@ -22,10 +22,10 @@ not the flint process itself.
     ┌────────┴──────────────────────────────────────┐
     │                                               │
     ▼                                               ▼
-┌──────────────────────────────┐   ┌──────────────────────────────┐
-│ SETCAP binaries              │   │ setuid wrappers              │
-│ arp-scan   cap_net_raw+admin │   │ flint-iface-monitor <iface>  │
-│ iw         cap_net_raw+admin │   │ flint-iface-managed <iface>  │
+┌──────────────────────────────┐   ┌──────────────────────────────┐   ┌──────────────────────────────┐
+│ SETCAP binaries              │   │ setuid wrappers (flint-owned) │   │ setuid vendor binaries       │
+│ arp-scan   cap_net_raw+admin │   │ flint-iface-monitor <iface>  │   │ mdk4  (self-drops after open)│
+│ iw         cap_net_raw+admin │   │ flint-iface-managed <iface>  │   └──────────────────────────────┘
 │ nmap       cap_net_raw+admin │   └──────────────────────────────┘
 └──────────────────────────────┘
 
@@ -53,6 +53,7 @@ not the flint process itself.
 | `/usr/lib/flint/helpers/flint-cap-overlay` | setuid root | `dtoverlay` (loads the Cap NFC SPI overlay so `/dev/spidev0.2` exists) requires root — see ADR-0019 |
 | `hostapd` | `cap_net_raw,cap_net_admin,cap_net_bind_service=eip` | AP daemon needs raw socket bind and netlink; cap_net_admin alone fails nl80211 interface init on brcmfmac (confirmed on hardware) — cap_net_raw is also required |
 | `dnsmasq` | `cap_net_raw,cap_net_bind_service,cap_net_admin=eip` | DHCP/DNS daemon needs privileged port bind; cap_net_raw is required for DHCP lease ping checks / raw socket use (confirmed on hardware: "missing required capability NET_RAW" without it) |
+| `/usr/sbin/mdk4` | setuid root (4755) | Checks `geteuid() != 0` itself ("mdk4 requires root privileges."); file capabilities cannot satisfy that check. Calls `setuid(getuid())` internally right after opening the raw socket, so elevation is bounded by mdk4's own code, not by flint — see ADR-0021. Vendor binary, not a flint wrapper: optional like `arp-scan`/`iw`/`nmap`, guarded by `[ -f /usr/sbin/mdk4 ]`. |
 
 ## Wrapper contract
 
@@ -100,4 +101,15 @@ Verify:
 ```bash
 systemctl status flint-caps.service
 getcap /opt/flint/.venv/bin/python3
+ls -la /usr/sbin/mdk4   # should show -rwsr-xr-x root root (if mdk4 is installed)
 ```
+
+## A note on vendor binaries that need root, not capabilities
+
+Not every privileged binary accepts `setcap`. Some check `geteuid() != 0` directly in their
+own code (not a kernel capability check at all), and no file capability can satisfy that.
+Read the binary's source (or disassemble it) before assuming `setcap` will work — `mdk4` is
+the current example (ADR-0021). If a vendor binary needs real root and is a genuine ELF
+executable that drops privilege on its own after acquiring what it needs, raising it to
+`root:root 4755` next to flint's own wrappers — guarded by a file-existence check if it is
+optional — is preferable to writing a new flint-owned wrapper around code we don't control.

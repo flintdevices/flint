@@ -80,7 +80,8 @@ BACK    Exit
         self._running = True
         self._beacons = 0
         self._error = None
-        threading.Thread(target=self._attack_worker, daemon=True).start()
+        self._worker_thread = threading.Thread(target=self._attack_worker, daemon=True)
+        self._worker_thread.start()
         emit({"type": "line", "text": f"beacon spam starting: mode={v['mode']} "
                                        f"iface={v['iface']} channel={v['channel']}"})
 
@@ -88,6 +89,8 @@ BACK    Exit
             time.sleep(0.5)
 
         self._running = False
+        if self._worker_thread is not None and self._worker_thread.is_alive():
+            self._worker_thread.join(timeout=2.0)
         if self._error:
             emit({"type": "line", "text": f"error: {self._error}"})
         emit({"type": "result", "data": {"beacons": self._beacons}})
@@ -101,9 +104,16 @@ BACK    Exit
         self._error = None
         self._param_screen = None
         self._tmp_ssid_file = None
+        self._worker_thread = None
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
+        if self._worker_thread is not None and self._worker_thread.is_alive():
+            # Give sys_spawn()'s own 50ms stop-flag poll + kill() a moment to land
+            # before the tool is torn down, so mdk4 doesn't outlive the screen.
+            self._worker_thread.join(timeout=2.0)
+        self._worker_thread = None
+        self._cleanup_tmp_file()
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         _t = theme or Theme()
@@ -169,7 +179,8 @@ BACK    Exit
             self._running = True
             self._beacons = 0
             self._error = None
-            threading.Thread(target=self._attack_worker, daemon=True).start()
+            self._worker_thread = threading.Thread(target=self._attack_worker, daemon=True)
+            self._worker_thread.start()
         elif result == "BACK" or key == "BACK":
             return "BACK"
         return None
@@ -218,6 +229,7 @@ BACK    Exit
     # ------------------------------------------------------------------
 
     def _attack_worker(self) -> None:
+        last_line = ""
         try:
             if self._param_screen is None:
                 return
@@ -230,16 +242,35 @@ BACK    Exit
             argv = self._build_argv(iface=iface, channel=channel, ssid_file=ssid_file)
 
             def _on_line(line: str) -> None:
-                if line.strip():
+                nonlocal last_line
+                stripped = line.strip()
+                if not stripped:
+                    return
+                last_line = stripped
+                # mdk4 prefixes fatal problems with "ERROR:" (e.g. missing root
+                # privileges, bad interface) — surface that verbatim instead of
+                # just the numeric exit code, and don't count it as progress.
+                if stripped.upper().startswith("ERROR"):
+                    self._error = stripped
+                else:
                     self._beacons += 1
 
             code = self._ctx.hal.sys_spawn(argv, _on_line, lambda: not self._running)
-            if code != 0:
-                self._error = f"mdk4 exit {code}"
+            if code != 0 and not self._error:
+                self._error = last_line if last_line else f"mdk4 exit {code}"
         except Exception as e:
             self._error = str(e)
         finally:
             self._running = False
+            self._cleanup_tmp_file()
+
+    def _cleanup_tmp_file(self) -> None:
+        if self._tmp_ssid_file:
+            try:
+                Path(self._tmp_ssid_file).unlink(missing_ok=True)
+            except OSError:
+                pass
+            self._tmp_ssid_file = None
 
     # ------------------------------------------------------------------
     # Rendering

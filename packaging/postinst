@@ -171,6 +171,17 @@ chmod 4755 \
   /usr/lib/flint/helpers/flint-nat-down \
   /usr/lib/flint/helpers/flint-cap-overlay
 
+# mdk4 (used by Beacon Spam) is a vendor binary, not one of ours, and it is
+# optional like arp-scan/iw/nmap below — but unlike those, `setcap` cannot make
+# it work: mdk4 checks `geteuid() != 0` and dies with "mdk4 requires root
+# privileges." regardless of file capabilities (see ADR-0021). It calls
+# setuid(getuid()) itself right after opening the raw socket, so setuid root
+# is a bounded elevation, not a persistent root process.
+if [ -f /usr/sbin/mdk4 ]; then
+  chown root:root /usr/sbin/mdk4
+  chmod 4755 /usr/sbin/mdk4
+fi
+
 # Apply capability bits to binaries used by flint tools
 if command -v setcap >/dev/null 2>&1; then
   PY="$INSTALL_DIR/.venv/bin/python3"
@@ -224,7 +235,8 @@ ExecStart=/bin/sh -c '\
     [ -f "$b" ] && { setcap cap_net_raw,cap_net_admin=eip "$b" || echo "WARN: setcap $b failed" >&2; }; \
   done; \
   [ -f /usr/sbin/hostapd ] && { setcap cap_net_raw,cap_net_admin,cap_net_bind_service=eip /usr/sbin/hostapd || echo "WARN: setcap /usr/sbin/hostapd failed" >&2; }; \
-  [ -f /usr/sbin/dnsmasq ] && { setcap cap_net_raw,cap_net_bind_service,cap_net_admin=eip /usr/sbin/dnsmasq || echo "WARN: setcap /usr/sbin/dnsmasq failed" >&2; }'
+  [ -f /usr/sbin/dnsmasq ] && { setcap cap_net_raw,cap_net_bind_service,cap_net_admin=eip /usr/sbin/dnsmasq || echo "WARN: setcap /usr/sbin/dnsmasq failed" >&2; }; \
+  [ -f /usr/sbin/mdk4 ] && { chown root:root /usr/sbin/mdk4 && chmod 4755 /usr/sbin/mdk4 || echo "WARN: setuid /usr/sbin/mdk4 failed" >&2; }'
 
 [Install]
 WantedBy=multi-user.target
