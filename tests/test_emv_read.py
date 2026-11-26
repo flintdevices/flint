@@ -311,6 +311,33 @@ def test_cli_run_reports_no_tag(tool):
     assert result["data"]["pan"] is None
 
 
+class _ExplodingHAL:
+    """Selects a card fine, then the ISO-DEP exchange raises (as a real HAL
+    does when the card never completes a chained response)."""
+
+    def __init__(self):
+        self.closed = False
+
+    def nfc_apdu_select(self, timeout_s=8.0):
+        return {"uid": "5C:12:97:74", "type": "NFC-A", "atqa": "04:00", "sak": 0x20, "ats": b"\x06\x75"}
+
+    def nfc_apdu_transceive(self, apdu, timeout_s=3.0):
+        raise RuntimeError("ISO-DEP exchange did not complete within 20s")
+
+    def nfc_apdu_close(self):
+        self.closed = True
+
+
+def test_cli_run_reports_a_hal_exception_as_an_error_not_a_traceback(tool):
+    hal = _ExplodingHAL()
+    events = []
+    tool.cli_run(FlintContext(hal=hal), {}, events.append, lambda: False)  # must not raise
+    assert any(e["type"] == "line" and "ISO-DEP exchange did not complete" in e["text"] for e in events)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["pan"] is None
+    assert hal.closed, "the ISO-DEP session must still be closed"
+
+
 # ---------------------------------------------------------------------------
 # UID always shown, diagnostics surfaced when no PAN (issue #67 follow-up,
 # 2026-09-26: a real card only showed APP + STATUS, no way to tell why)

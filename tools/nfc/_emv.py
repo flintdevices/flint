@@ -145,6 +145,22 @@ def _parse_dol(dol: bytes) -> "list[tuple[int, int]]":
     return entries
 
 
+# Terminal Transaction Qualifiers (tag 9F66): byte 1 bit 0x20 = qVSDC
+# supported, 0x04 = online PIN supported, 0x02 = signature supported. Visa's
+# PDOL asks for it first; an all-zero TTQ reads as "this terminal supports no
+# contactless mode" and the card refuses GPO with SW=6985.
+_TTQ_TAG = 0x9F66
+_TTQ_VALUE = bytes([0x26, 0x00, 0x00, 0x00])
+
+
+def _pdol_field(tag: int, length: int) -> bytes:
+    """Value to send for one PDOL entry: zeros, except the TTQ, which must
+    advertise a contactless mode for the card to proceed."""
+    if tag == _TTQ_TAG and length == len(_TTQ_VALUE):
+        return _TTQ_VALUE
+    return bytes(length)
+
+
 def _build_gpo_command(pdol: "bytes | None") -> bytes:
     """GET PROCESSING OPTIONS, with a PDOL-conformant data field when the
     card declared one (tag 0x9F38 in the SELECT AID response) -- some cards
@@ -154,14 +170,15 @@ def _build_gpo_command(pdol: "bytes | None") -> bytes:
     only its app label, no PAN, no records). Filled with zero bytes: a
     reader not performing a real transaction has no genuine amount, date
     or unpredictable number to supply, but cards only enforce the DOL's
-    *length* offline, not its content -- the same approach read-only tools
+    *length* offline, not its content (the TTQ is the exception, see
+    _pdol_field) -- the same approach read-only tools
     like Proxmark's `hf emv` use. A card without a PDOL (this function's
     original, still common case) gets the same empty-data GPO as before.
     """
     if not pdol:
         value = b""
     else:
-        value = bytes(sum(length for _tag, length in _parse_dol(pdol)))
+        value = b"".join(_pdol_field(tag, length) for tag, length in _parse_dol(pdol))
     data_field = bytes([0x83, len(value)]) + value if len(value) < 0x80 \
         else bytes([0x83, 0x81, len(value)]) + value
     return bytes([0x80, 0xA8, 0x00, 0x00, len(data_field)]) + data_field + b"\x00"

@@ -224,6 +224,25 @@ def test_build_gpo_command_sizes_the_data_field_to_the_pdol():
     assert command[-1] == 0x00  # Le
 
 
+def test_build_gpo_command_fills_the_ttq_so_a_visa_card_does_not_answer_6985():
+    """Visa's PDOL (observed on a real card) starts with 9F66 (TTQ, 4 bytes).
+    An all-zero TTQ tells the card the terminal supports no contactless mode,
+    and the card refuses GPO with SW=6985. The TTQ must advertise qVSDC
+    (byte 1 bit 0x20); every other field stays zero-filled."""
+    pdol = bytes.fromhex("9f66049f02069f03069f1a0295055f2a029a039c019f3704")
+    command = _build_gpo_command(pdol)
+    value = command[7:7 + command[6]]
+    assert len(value) == 4 + 6 + 6 + 2 + 5 + 2 + 3 + 1 + 4
+    assert value[0] & 0x20, "TTQ byte 1 must set the qVSDC-supported bit"
+    assert value[4:] == bytes(len(value) - 4), "all non-TTQ fields stay zero-filled"
+
+
+def test_build_gpo_command_leaves_a_ttq_of_unexpected_length_zero_filled():
+    # 9F66 is always 4 bytes; a malformed entry must not get a mis-sized value.
+    command = _build_gpo_command(bytes([0x9F, 0x66, 0x02]))
+    assert command[7:9] == bytes(2)
+
+
 def test_build_gpo_command_uses_long_length_form_past_127_bytes():
     # A single (unrealistically large, but validly encoded) 150-byte field:
     # 2-byte tag 0x9F19 (0x19's top bit clear ends the tag), length 0x96.

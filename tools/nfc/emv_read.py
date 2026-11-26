@@ -276,13 +276,22 @@ BACK    Exit; in the details, back to the retry screen
     ) -> None:
         self._ctx = ctx
         emit({"type": "line", "text": f"place bank card on reader ({_SELECT_TIMEOUT_S:.0f}s)..."})
-        found = ctx.hal.nfc_apdu_select(timeout_s=_SELECT_TIMEOUT_S)
+        try:
+            found = ctx.hal.nfc_apdu_select(timeout_s=_SELECT_TIMEOUT_S)
+        except Exception as exc:
+            emit({"type": "line", "text": f"error: {exc}"})
+            emit({"type": "result", "data": {"pan": None}})
+            return
         if found is None:
             emit({"type": "line", "text": "error: no ISO-DEP tag found"})
             emit({"type": "result", "data": {"pan": None}})
             return
         try:
             result = read_emv(lambda apdu: ctx.hal.nfc_apdu_transceive(apdu, timeout_s=_APDU_TIMEOUT_S))
+        except Exception as exc:
+            emit({"type": "line", "text": f"error: {exc}"})
+            emit({"type": "result", "data": {"pan": None}})
+            return
         finally:
             ctx.hal.nfc_apdu_close()
         if result is None:
