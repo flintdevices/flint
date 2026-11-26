@@ -6,6 +6,23 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.61] - 2026-11-26
+
+### Infrared
+- **Fixed:** TV-B-Gone now actually transmits on the device instead of failing with "Bad address" — every built-in code, including the long ones, goes out
+- **New:** About 90 TV codes that were silently skipped (Panasonic, RCA, Pioneer and newer NEC and Sony variants) are now included
+- **Fixed:** Sony and Philips-style codes are now sent with the correct signal, so they can be recognised by the TV
+- **Improved:** A code that fails to send is skipped and counted instead of stopping the whole run, errors show the real reason, and cancelling then restarting no longer sends two overlapping runs
+
+### Wi-Fi
+- **Fixed:** Beacon and Pwnagotchi sniffing now show a clear error when a required component is missing, instead of silently doing nothing
+- **Fixed:** Evil Twin no longer disappears from the tool list when one of its template files is missing
+
+### General
+- **Fixed:** Long-running tools and the web interface no longer slowly use up memory on the device
+
+---
+
 ## [0.0.60] - 2026-11-25
 
 ### Network
