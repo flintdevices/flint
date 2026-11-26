@@ -346,8 +346,8 @@ class RealWifiHAL(WifiPort):
         try:
             from scapy.all import sniff as scapy_sniff
             from scapy.layers.dot11 import Dot11, Dot11Beacon, Dot11Elt, RadioTap
-        except ImportError:
-            return
+        except ImportError as exc:
+            raise FlintHWUnavailableError("scapy is not installed") from exc
 
         def _handle(pkt: object) -> None:
             if stop_flag():
@@ -518,8 +518,8 @@ class RealWifiHAL(WifiPort):
             import json as _json
             from scapy.all import sniff as scapy_sniff
             from scapy.layers.dot11 import Dot11, Dot11Beacon, RadioTap
-        except ImportError:
-            return
+        except ImportError as exc:
+            raise FlintHWUnavailableError("scapy is not installed") from exc
 
         _PWNGRID_SA = bytes([0xde, 0xad, 0xbe, 0xef, 0xde, 0xad])
 

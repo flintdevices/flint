@@ -512,3 +512,50 @@ def test_interfaces_raises_when_iw_dev_fails():
     hal = RealWifiHAL(exec_fn=lambda argv: (1, "iw: not found"))
     with pytest.raises(FlintHWUnavailableError):
         hal.interfaces()
+
+
+# ---------------------------------------------------------------------------
+# sniff_* methods — must raise FlintHWUnavailableError when scapy is missing
+# (issue #154: sniff_beacons/sniff_pwnagotchi returned silently instead)
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def no_scapy(monkeypatch):
+    """Simulate `scapy` being uninstalled for the duration of the test.
+
+    Setting sys.modules['scapy'] = None makes any `import scapy` or
+    `from scapy.xxx import yyy` raise ImportError, mirroring a genuinely
+    missing dependency without needing scapy to actually be absent.
+    """
+    import sys
+    monkeypatch.setitem(sys.modules, "scapy", None)
+    monkeypatch.setitem(sys.modules, "scapy.all", None)
+    monkeypatch.setitem(sys.modules, "scapy.layers", None)
+    monkeypatch.setitem(sys.modules, "scapy.layers.dot11", None)
+    monkeypatch.setitem(sys.modules, "scapy.layers.eap", None)
+
+
+def test_sniff_probes_raises_when_scapy_missing(no_scapy):
+    hal = RealWifiHAL(exec_fn=lambda argv: (0, ""))
+    with pytest.raises(FlintHWUnavailableError, match="scapy is not installed"):
+        hal.sniff_probes("wlan0mon", lambda *a: None, lambda: True)
+
+
+def test_sniff_eapol_raises_when_scapy_missing(no_scapy):
+    hal = RealWifiHAL(exec_fn=lambda argv: (0, ""))
+    with pytest.raises(FlintHWUnavailableError, match="scapy is not installed"):
+        hal.sniff_eapol("wlan0mon", lambda *a: None, lambda: True)
+
+
+def test_sniff_beacons_raises_when_scapy_missing(no_scapy):
+    """Regression test for #154: sniff_beacons used to `return` silently."""
+    hal = RealWifiHAL(exec_fn=lambda argv: (0, ""))
+    with pytest.raises(FlintHWUnavailableError, match="scapy is not installed"):
+        hal.sniff_beacons("wlan0mon", lambda *a: None, lambda: True)
+
+
+def test_sniff_pwnagotchi_raises_when_scapy_missing(no_scapy):
+    """Regression test for #154: sniff_pwnagotchi used to `return` silently."""
+    hal = RealWifiHAL(exec_fn=lambda argv: (0, ""))
+    with pytest.raises(FlintHWUnavailableError, match="scapy is not installed"):
+        hal.sniff_pwnagotchi("wlan0mon", lambda *a: None, lambda: True)
