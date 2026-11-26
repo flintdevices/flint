@@ -73,11 +73,12 @@ def build_real_subhals(profile) -> dict:
     ir_slot = hw_cfg.ir
     if ir_slot.source == "onboard" and profile.ir_pins is not None:
         from flint.hal.real.ir import RealIrHAL
-        ir_hal: IrPort = RealIrHAL(tx_dev="/dev/lirc0", rx_dev="/dev/lirc1")
+        ir_hal: IrPort = RealIrHAL()
     elif ir_slot.source == "external" and ir_slot.pins:
         from flint.hal.real.ir import RealIrHAL
-        ir_hal = RealIrHAL(tx_dev="/dev/lirc0", rx_dev="/dev/lirc1")
+        ir_hal = RealIrHAL()
     else:
+        _log.warning("IR not configured for this board — using mock IR HAL (nothing will be transmitted)")
         ir_hal = MockIrHAL()
 
     # GPS pins: prefer hw_config external override, else use board onboard
