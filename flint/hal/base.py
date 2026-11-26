@@ -237,7 +237,9 @@ class FlintHAL(ABC):
 
     # IR
     @abstractmethod
-    def ir_send(self, pattern: bytes, freq_hz: int = 38000) -> None: ...
+    def ir_send(self, pattern: bytes, freq_hz: int = 38000, duty_cycle: float | None = None) -> None:
+        """Transmit a uint16-BE mark/space pattern. duty_cycle is a fraction (0.33) or None."""
+        ...
 
     @abstractmethod
     def ir_receive(self, timeout: float) -> "dict | None":

@@ -48,3 +48,31 @@ never work for an unprivileged flint.
 
 If the helper fails, `wifi_monitor_mode()` raises `FlintHWUnavailableError`
 with the helper's output.
+
+### IR transmit (LIRC) — kernel rules
+
+`flint/hal/real/_lirc.py` talks to `/dev/lircN` directly. The kernel is strict and the failures are
+terse (`EFAULT`, `EINVAL`), so these rules were each confirmed on a CardputerZero (kernel 6.18,
+`gpio-ir-tx`) — do not "simplify" them away:
+
+- **Carrier ioctl takes a pointer.** `LIRC_SET_SEND_CARRIER` is `_IOW(__u32)`: pass
+  `struct.pack("=I", hz)`. A bare int is read as a userspace address → `EFAULT` (errno 14).
+- **TX `write` is plain durations.** Alternating pulse/space in µs, no type bits. The
+  `LIRC_MODE2_*` tags (`SPACE=0`, `PULSE=0x01000000`, `FREQUENCY=0x02000000`, …) exist only on the RX
+  side — OR-ing them into a TX buffer makes the kernel read the tag bits as part of the duration
+  (e.g. `0x02000000` is 33.5 s, far past the per-write limit below).
+- **Odd sample count, starts and ends with a pulse.** An even count → `EINVAL`. IR databases end
+  frames with a gap, so `pattern_to_durations` drops the trailing space (and zero-length padding).
+- **≤ 500 ms of total duration per `write`** (499 ms passes, 501 ms → `EINVAL`, regardless of sample
+  count) and ≤ 1024 samples. `split_for_kernel` cuts longer codes at inter-frame gaps
+  (≥ 10 ms) and `lirc_send` sleeps the gap out between writes.
+- **Device nodes are not stable.** lirc minors follow driver probe order, so `RealIrHAL` asks each
+  `/dev/lirc*` for `LIRC_GET_FEATURES` (`CAN_SEND_PULSE` / `CAN_REC_MODE2`) instead of hardcoding
+  `lirc0`/`lirc1`.
+- **RX non-blocking reads can hit `EAGAIN`** before the `TIMEOUT` word arrives; `lirc_receive` waits
+  for the rest of the burst instead of raising.
+- **Duty cycle** (`duty_cycle` argument of `ir_send`, a fraction) is applied with
+  `LIRC_SET_SEND_DUTY_CYCLE` as a percent; a driver without support (`ENOTTY`) is ignored.
+- **Gaps beyond the uint16 pattern format** (> 65.5 ms inside a raw capture) are not representable in
+  the HAL pattern; `tools/ir` splits such captures into `parts` and the caller sends each part and
+  waits the exact gap in between.

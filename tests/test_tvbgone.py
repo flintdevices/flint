@@ -276,7 +276,7 @@ def test_cli_run_sends_codes_for_single_code_brand(tool, ctx):
     events = []
     tool.cli_run(ctx, {"brand": brand}, events.append, lambda: False)
     result = next(e for e in events if e["type"] == "result")
-    assert result["data"] == {"sent": 1, "total": 1, "state": "done", "error": None}
+    assert result["data"] == {"sent": 1, "failed": 0, "total": 1, "state": "done", "error": None}
     tool.deinit(ctx)
 
 
@@ -319,4 +319,278 @@ def test_cli_run_can_be_stopped_early(tool, ctx):
     assert result["data"]["state"] == "cancelled"
     assert result["data"]["sent"] < result["data"]["total"]
     assert tool._state == "idle"
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Run control, failure policy, data hygiene (regressions for the 2026-11 review)
+# ---------------------------------------------------------------------------
+
+import errno  # noqa: E402
+import threading  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+
+def _fake_ctx(send):
+    return SimpleNamespace(hal=SimpleNamespace(ir_send=send))
+
+
+@pytest.fixture
+def fast_gap(monkeypatch):
+    import tools.ir.tvbgone as tv
+    monkeypatch.setattr(tv, "_GAP_S", 0.001)
+    return tv
+
+
+def _wait_for(pred, timeout=3.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if pred():
+            return True
+        time.sleep(0.005)
+    return False
+
+
+def _multi_code_brand(minimum=4):
+    from tools.ir.tvbgone import _brand_index, _codes_for_brand
+    return next(b for b in _brand_index if len(_codes_for_brand(b)) >= minimum)
+
+
+def test_cancel_then_restart_does_not_resurrect_old_worker(tool, monkeypatch):
+    """BACK then OK within the inter-code gap used to leave two workers sending."""
+    import tools.ir.tvbgone as tv
+    monkeypatch.setattr(tv, "_GAP_S", 0.05)
+    senders: list[tuple[int, float]] = []
+
+    def send(data, freq, duty=None):
+        senders.append((threading.get_ident(), time.monotonic()))
+        time.sleep(0.02)
+
+    ctx = _fake_ctx(send)
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    time.sleep(0.12)
+    tool.on_key(ctx, "BACK")
+    restarted_at = time.monotonic()
+    tool.on_key(ctx, "OK")
+    time.sleep(0.5)
+    tool.deinit(ctx)
+    assert len({tid for tid, t in senders if t > restarted_at}) == 1
+
+
+def test_reentering_tool_does_not_resume_previous_run(tool, monkeypatch):
+    import tools.ir.tvbgone as tv
+    monkeypatch.setattr(tv, "_GAP_S", 0.05)
+    senders: list[tuple[int, float]] = []
+    ctx = _fake_ctx(lambda d, f, duty=None: senders.append((threading.get_ident(), time.monotonic())))
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    time.sleep(0.08)
+    tool.deinit(ctx)
+    tool.init(ctx)            # leaving and re-entering quickly
+    marker = time.monotonic()
+    time.sleep(0.3)
+    tool.deinit(ctx)
+    assert [t for _, t in senders if t > marker] == []
+    assert tool._state == "idle"
+
+
+def test_failed_code_is_skipped_not_fatal(tool, fast_gap):
+    brand = _multi_code_brand()
+    calls = []
+
+    def send(data, freq, duty=None):
+        calls.append(1)
+        if len(calls) == 2:
+            raise OSError(errno.EINVAL, "Invalid argument")
+
+    ctx = _fake_ctx(send)
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"brand": brand}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")["data"]
+    assert result["state"] == "done"
+    assert result["failed"] == 1
+    assert result["sent"] == result["total"] - 1
+    assert any("failed 2/" in e["text"] and "EINVAL" in e["text"] for e in events if e["type"] == "line")
+    tool.deinit(ctx)
+
+
+def test_missing_device_aborts_immediately(tool, fast_gap):
+    brand = _multi_code_brand()
+    calls = []
+
+    def send(data, freq, duty=None):
+        calls.append(1)
+        raise FileNotFoundError(errno.ENOENT, "No such file or directory", "/dev/lirc0")
+
+    ctx = _fake_ctx(send)
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"brand": brand}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")["data"]
+    assert result["state"] == "error"
+    assert "/dev/lirc0" in result["error"] and "ENOENT" in result["error"]
+    assert len(calls) == 1
+    tool.deinit(ctx)
+
+
+def test_repeated_failures_abort_after_threshold(tool, fast_gap):
+    from tools.ir.tvbgone import _MAX_CONSECUTIVE_FAILURES
+    brand = _multi_code_brand(minimum=_MAX_CONSECUTIVE_FAILURES + 2)
+    calls = []
+
+    def send(data, freq, duty=None):
+        calls.append(1)
+        raise OSError(errno.EBUSY, "Device or resource busy")
+
+    ctx = _fake_ctx(send)
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"brand": brand}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")["data"]
+    assert result["state"] == "error"
+    assert len(calls) == _MAX_CONSECUTIVE_FAILURES
+    assert result["sent"] == 0
+    tool.deinit(ctx)
+
+
+def test_failure_in_tui_run_ends_in_error_with_message(tool, fast_gap):
+    ctx = _fake_ctx(lambda d, f, duty=None: (_ for _ in ()).throw(PermissionError(errno.EACCES, "Permission denied", "/dev/lirc0")))
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    assert _wait_for(lambda: tool._state == "error")
+    assert "EACCES" in tool._error and "/dev/lirc0" in tool._error
+    tool.deinit(ctx)
+
+
+def test_back_in_done_and_error_exits_tool(tool):
+    for state in ("done", "error"):
+        tool._state = state
+        assert tool.on_key(None, "BACK") == "BACK"
+
+
+def test_ok_in_done_restarts_run(tool, fast_gap):
+    sent = []
+    ctx = _fake_ctx(lambda d, f, duty=None: sent.append(1))
+    tool.init(ctx)
+    tool._focus.select(1)   # brand row
+    tool._brand_sel.value = _multi_code_brand(minimum=1)
+    tool.on_key(ctx, "OK")
+    assert _wait_for(lambda: tool._state == "done")
+    first = len(sent)
+    tool.on_key(ctx, "OK")            # "Again"
+    assert _wait_for(lambda: len(sent) >= 2 * first and tool._state == "done")
+    tool.deinit(ctx)
+
+
+def test_pause_stops_sending_until_resumed(tool, monkeypatch):
+    import tools.ir.tvbgone as tv
+    monkeypatch.setattr(tv, "_GAP_S", 0.02)
+    sent = []
+    ctx = _fake_ctx(lambda d, f, duty=None: sent.append(time.monotonic()))
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    assert _wait_for(lambda: len(sent) >= 2)
+    tool.on_key(ctx, "OK")
+    assert tool._state == "paused"
+    time.sleep(0.1)                   # let an in-flight code finish
+    frozen = len(sent)
+    time.sleep(0.2)
+    assert len(sent) == frozen
+    tool.on_key(ctx, "OK")
+    assert _wait_for(lambda: len(sent) > frozen)
+    tool.deinit(ctx)
+
+
+def test_cli_progress_counts_only_successful_sends(tool, fast_gap):
+    brand = _multi_code_brand(minimum=2)
+    n = {"i": 0}
+
+    def send(data, freq, duty=None):
+        n["i"] += 1
+        if n["i"] == 1:
+            raise OSError(errno.EINVAL, "Invalid argument")
+
+    ctx = _fake_ctx(send)
+    tool.init(ctx)
+    events = []
+    tool.cli_run(ctx, {"brand": brand}, events.append, lambda: False)
+    lines = [e["text"] for e in events if e["type"] == "line"]
+    assert not any(line.startswith("sent 1/") for line in lines)   # code 1 failed
+    assert any(line.startswith("failed 1/") for line in lines)
+    assert any(line.startswith("sent 2/") for line in lines)
+    tool.deinit(ctx)
+
+
+def test_region_all_has_no_duplicate_waveforms():
+    from tools.ir.tvbgone import _REGION_COUNTS, _codes_for_region
+    codes = _codes_for_region("ALL")
+    assert len(codes) == _REGION_COUNTS["ALL"]
+    assert len({(c["freq"], c["data"]) for c in codes}) == len(codes)
+    assert len(codes) < len(_codes_for_region("NA")) + len(_codes_for_region("EU"))
+
+
+def test_describe_error_keeps_errno_name_and_path():
+    from tools.ir.tvbgone import _describe_error
+    assert _describe_error(OSError(errno.EFAULT, "Bad address")) == "EFAULT: Bad address"
+    assert _describe_error(FileNotFoundError(errno.ENOENT, "No such file or directory", "/dev/lirc0")) \
+        == "ENOENT: No such file or directory (/dev/lirc0)"
+    assert _describe_error(ValueError("empty IR pattern")) == "empty IR pattern"
+
+
+def test_render_error_wraps_long_message(tool):
+    tool._state = "error"
+    tool._error = "ENOENT: No such file or directory (/dev/lirc0) — IR transmitter not found on this board"
+    tool._total, tool._sent = 276, 12
+    img = Image.new("RGB", (320, 170))
+    tool.render(ScaledDraw(img), img)
+
+
+def test_render_done_with_failures(tool):
+    tool._state = "done"
+    tool._total, tool._sent, tool._failed = 7, 6, 1
+    tool._error = "EINVAL: Invalid argument"
+    img = Image.new("RGB", (320, 170))
+    tool.render(ScaledDraw(img), img)
+
+
+def test_long_gap_code_is_sent_in_parts_with_exact_wait(tool, monkeypatch):
+    import tools.ir.tvbgone as tv
+    monkeypatch.setattr(tv, "_GAP_S", 0.001)
+    from tools.ir._encoders import timings_to_bytes
+    code = {"name": "X_000", "freq": 38000, "duty": 0.33,
+            "data": timings_to_bytes([9000, 4500, 560, 65535, 9000, 560]),
+            "parts": [(timings_to_bytes([9000, 4500, 560]), 80000), (timings_to_bytes([9000, 560]), 0)]}
+    monkeypatch.setattr(tv, "_codes_for_brand", lambda b: [code])
+    calls: list[tuple[bytes, int, float]] = []
+    ctx = _fake_ctx(lambda d, f, duty=None: calls.append((d, f, duty)))
+    tool.init(ctx)
+    events = []
+    t0 = time.monotonic()
+    tool.cli_run(ctx, {"brand": "X"}, events.append, lambda: False)
+    assert time.monotonic() - t0 >= 0.08
+    assert [c[0] for c in calls] == [p[0] for p in code["parts"]]
+    assert all(c[1] == 38000 and c[2] == 0.33 for c in calls)
+    assert next(e for e in events if e["type"] == "result")["data"]["sent"] == 1
+    tool.deinit(ctx)
+
+
+def test_cancel_during_long_gap_stops_before_next_part(tool, monkeypatch):
+    import tools.ir.tvbgone as tv
+    from tools.ir._encoders import timings_to_bytes
+    code = {"name": "X_000", "freq": 38000, "data": b"\x00\x01",
+            "parts": [(timings_to_bytes([9000]), 2_000_000), (timings_to_bytes([9000]), 0)]}
+    monkeypatch.setattr(tv, "_codes_for_brand", lambda b: [code])
+    calls = []
+    ctx = _fake_ctx(lambda d, f, duty=None: calls.append(d))
+    tool.init(ctx)
+    tool._focus.select(1)
+    tool.on_key(ctx, "OK")
+    assert _wait_for(lambda: len(calls) == 1)
+    t0 = time.monotonic()
+    tool.on_key(ctx, "BACK")
+    time.sleep(0.15)
+    assert len(calls) == 1 and tool._state == "idle"
+    assert time.monotonic() - t0 < 1.0
     tool.deinit(ctx)
