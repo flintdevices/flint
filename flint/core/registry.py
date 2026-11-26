@@ -33,11 +33,19 @@ class Registry:
                 obj = getattr(mod, attr_name)
                 if (
                     isinstance(obj, type)
-                    and getattr(obj, "_flint_registered", False)
+                    and obj.__module__ == mod.__name__
+                    and obj.__dict__.get("_flint_registered", False)
                 ):
                     try:
                         instance: "FlintTool" = obj()
                         self._validate(instance)
+                        if instance.id in self._tools:
+                            _log.error(
+                                "registry: duplicate tool id %r — %s replaces %s",
+                                instance.id,
+                                type(instance).__name__,
+                                type(self._tools[instance.id]).__name__,
+                            )
                         self._tools[instance.id] = instance
                     except Exception as exc:
                         _log.warning("registry: failed to register %s.%s: %s", name, attr_name, exc)
