@@ -129,6 +129,7 @@ BACK    Exit / go back
         emit: Callable[[dict], None],
         should_stop: Callable[[], bool],
     ) -> None:
+        self._ctx = ctx
         if self._get("scanning"):
             emit({"type": "line", "text": "cctv scanner is already running"})
             return

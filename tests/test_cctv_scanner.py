@@ -163,6 +163,24 @@ def test_cli_run_rejects_when_already_running(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_cli_run_sets_ctx_without_requiring_init_first(tool, ctx, monkeypatch):
+    # The real CliDispatcher (flint/web/cli_api.py) calls cli_run() directly,
+    # never init() -- unlike every other test in this file, which calls
+    # tool.init(ctx) first and so never exercised this path. Before this
+    # fix, self._ctx stayed None, and _arp_hosts()/_gateway_hosts() silently
+    # returned [] / a hardcoded fallback instead of touching ctx.hal --
+    # confirmed live on a real CardputerZero: `cctv_scanner` via `flint-cli`
+    # returned "scanned: 0" in 0.2s on a populated LAN.
+    import threading as th
+
+    monkeypatch.setattr(th, "Thread", lambda target=None, daemon=None, **kw: type(
+        "T", (), {"start": lambda self: None})())
+
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert tool._ctx is ctx
+
+
 def test_cli_run_starts_scan_with_mode(tool, ctx, monkeypatch):
     import threading as th
 
