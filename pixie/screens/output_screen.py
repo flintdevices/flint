@@ -1,4 +1,6 @@
 from __future__ import annotations
+import collections
+import itertools
 from typing import Callable, Any
 
 from PIL import Image
@@ -9,6 +11,12 @@ from pixie.theme_provider import MockThemeProvider
 from pixie.tokens import WARNING, ERROR, SUCCESS
 from pixie.widgets.scrollbar import draw_scrollbar
 
+# #152: OutputScreen.lines was an unbounded list. A high-frequency tool
+# (tshark, ping without -c, airodump-ng verbose mode) left running appends
+# forever and slow-OOMs a Pi 3B. Bound it with a maxlen deque -- the oldest
+# line is dropped automatically once full.
+_MAX_LINES = 2000
+
 
 class OutputScreen:
     def __init__(
@@ -18,11 +26,22 @@ class OutputScreen:
     ) -> None:
         self._title = title
         self._parser = display_parser
-        self.lines: list[str] = []
+        self._lines: collections.deque[str] = collections.deque(maxlen=_MAX_LINES)
         self.status: str = "RUNNING"
         self.scroll_offset: int = 0
         self.auto_scroll: bool = True
         self.kill_requested: bool = False
+
+    @property
+    def lines(self) -> list[str]:
+        """Snapshot of the bounded buffer as a plain list.
+
+        Callers (render, tests, other tools) index/slice/compare this like a
+        list; `collections.deque` does not support slicing, so the windowed
+        read in `render()` uses `itertools.islice` against `self._lines`
+        directly instead of slicing this snapshot.
+        """
+        return list(self._lines)
 
     def push_line(self, raw: str, visible_lines: int = 10) -> None:
         if self._parser is not None:
@@ -32,9 +51,9 @@ class OutputScreen:
             line = parsed
         else:
             line = raw
-        self.lines.append(line.rstrip())
+        self._lines.append(line.rstrip())
         if self.auto_scroll:
-            self.scroll_offset = max(0, len(self.lines) - visible_lines)
+            self.scroll_offset = max(0, len(self._lines) - visible_lines)
 
     def finish(self, returncode: int) -> None:
         self.status = "DONE" if returncode == 0 else f"ERR:{returncode}"
@@ -43,7 +62,7 @@ class OutputScreen:
         if key == "BACK":
             self.kill_requested = True
             return "BACK"
-        max_offset = max(0, len(self.lines) - visible_lines)
+        max_offset = max(0, len(self._lines) - visible_lines)
         if key == "DOWN":
             self.scroll_offset = min(self.scroll_offset + 1, max_offset)
         elif key == "UP":
@@ -82,17 +101,18 @@ class OutputScreen:
         visible_lines = max(1, content_h // line_h)
 
         font = load_font(t.font_size_xs)
-        for i, line in enumerate(self.lines[self.scroll_offset: self.scroll_offset + visible_lines]):
+        window = itertools.islice(self._lines, self.scroll_offset, self.scroll_offset + visible_lines)
+        for i, line in enumerate(window):
             color = WARNING if line.startswith("warn") else (ERROR if line.startswith("error") else t.fg)
             draw.text((t.padding_x, content_top + i * line_h), line, fill=color, font=font)
 
-        if len(self.lines) > visible_lines:
+        if len(self._lines) > visible_lines:
             draw_scrollbar(
                 draw,
                 x=w - 4,
                 y_top=content_top,
                 height=content_h,
-                total=len(self.lines),
+                total=len(self._lines),
                 visible=visible_lines,
                 offset=self.scroll_offset,
                 accent=t.accent,

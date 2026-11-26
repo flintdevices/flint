@@ -1,4 +1,5 @@
 import os
+import time
 
 os.environ["FLINT_MOCK_HAL"] = "1"
 
@@ -89,6 +90,31 @@ def test_rate_limit_resets_on_success(auth):
     # 5th failure triggers lockout (counter reset on success)
     with pytest.raises(RateLimitError):
         auth.verify_credential("10.0.0.2", "admin", "wrong")
+
+
+def test_verify_token_sweeps_other_expired_sessions(auth):
+    """#152 secondary: _sessions must not leak forever for clients that
+    authenticate once and never reconnect -- expired entries for *other*
+    tokens must be pruned too, not only the token being verified."""
+    auth.set_credential("admin", "secret")
+    stale_token = "stale-token-never-rechecked"
+    live_token = auth.verify_credential("127.0.0.1", "admin", "secret")
+    # Simulate a session that expired a long time ago and whose owner
+    # never reconnected to trigger the old per-token prune.
+    auth._sessions[stale_token] = time.time() - 1
+    assert stale_token in auth._sessions
+
+    # Checking an unrelated, still-valid token must also sweep the stale one.
+    assert auth.verify_token(live_token) is True
+    assert stale_token not in auth._sessions
+
+
+def test_verify_token_sweep_does_not_remove_live_sessions(auth):
+    auth.set_credential("admin", "secret")
+    token_a = auth.verify_credential("127.0.0.1", "admin", "secret")
+    auth._sessions["expired"] = time.time() - 1
+    auth.verify_token(token_a)
+    assert token_a in auth._sessions
 
 
 def test_reload_picks_up_credential_from_hal(hal):
