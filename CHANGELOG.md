@@ -6,6 +6,24 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.60] - 2026-11-25
+
+### Network
+- **Fixed:** CCTV Scanner now actually scans the network from the command line instead of silently returning nothing
+
+### NFC
+- **Fixed:** Reading an EMV bank card no longer fails on cards (common with Visa) that require transaction qualifiers before starting
+- **Fixed:** Reading larger NFC/EMV card responses that arrive in multiple chunks no longer times out partway through
+
+### RF
+- **Fixed:** RF Scan can now actually detect a live signal — it previously went deaf within a fraction of a second of starting to listen on a frequency
+
+### Wi-Fi
+- **Fixed:** Monitor mode now works reliably across all Wi-Fi attack and capture tools, instead of silently failing depending on what else was installed
+- **Fixed:** Beacon Spam now shows the real error when it fails to start, and properly stops and cleans up when you exit the tool
+
+---
+
 ## [0.0.59] - 2026-11-01
 
 ### Store
