@@ -89,6 +89,7 @@ class AuthManager:
     def verify_token(self, token: str) -> bool:
         now = time.time()
         with self._lock:
+            self._sweep_expired_sessions(now)
             expires = self._sessions.get(token)
             if expires is None:
                 return False
@@ -96,6 +97,19 @@ class AuthManager:
                 del self._sessions[token]
                 return False
             return True
+
+    def _sweep_expired_sessions(self, now: float) -> None:
+        """Must be called with self._lock held.
+
+        #152 (secondary): a client that authenticates once and never
+        reconnects left its token in `_sessions` forever -- the old code
+        only pruned a token when that exact token was re-verified. Sweep
+        every expired entry on each `verify_token` call instead, so a
+        24h-old session can't outlive its TTL indefinitely.
+        """
+        expired = [tok for tok, expires in self._sessions.items() if now > expires]
+        for tok in expired:
+            del self._sessions[tok]
 
     def revoke_token(self, token: str) -> None:
         with self._lock:
