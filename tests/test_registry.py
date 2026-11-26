@@ -97,3 +97,32 @@ def test_ping_tool_has_network_category():
     reg.discover("tools")
     tool = next(t for t in reg.all() if t.id == "ping")
     assert tool.category == "Network"
+
+
+def test_discover_does_not_import_tools_scripts():
+    """tools/scripts/ holds dev utilities, not @flint_tool classes — see issue #153.
+
+    Importing them on every boot wastes time on resource-constrained hardware
+    (Pi 3B) for zero benefit, since none of them are registered as tools.
+    """
+    import sys
+
+    script_modules = [
+        "tools.scripts.gen_yaml",
+        "tools.scripts.capture_reel",
+        "tools.scripts.capture_reel_handson",
+        "tools.scripts.capture_screenshots",
+        "tools.scripts.convert_irdb_brands",
+    ]
+    for mod_name in script_modules:
+        sys.modules.pop(mod_name, None)
+    sys.modules.pop("tools.scripts", None)
+
+    reg = Registry()
+    reg.discover("tools")
+
+    for mod_name in script_modules:
+        assert mod_name not in sys.modules, (
+            f"{mod_name} was imported by Registry.discover — "
+            "tools/scripts/ must be excluded from the walk"
+        )
