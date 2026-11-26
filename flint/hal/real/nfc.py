@@ -992,9 +992,16 @@ class RealNfcHAL(NfcPort):
                 payload.extend(body)
                 if not (resp_pcb & _PCB_CHAINING):
                     return bytes(payload)
-                # Ack the block number this I-block fragment just arrived with,
-                # to request the next chained fragment.
-                response = self._transceive_with_crc_upto([0xA2 | (resp_pcb & 1)], 256, timeout_s)
+                # ISO 14443-4: the R(ACK) carries the PCD's *current* block
+                # number -- already toggled when this fragment arrived -- not
+                # the received I-block's own number. Echoing the latter reads
+                # as "retransmit" to a real card, which then resends the same
+                # fragment until the exchange times out. The number toggles
+                # again once the next block is received.
+                response = self._transceive_with_crc_upto(
+                    [0xA2 | (self._apdu_block_num & 1)], 256, timeout_s)
+                if response is not None and len(response) >= 3:
+                    self._apdu_block_num ^= 1
 
             if response is None or len(response) < 3:
                 # Same reasoning as the initial send above: this command's

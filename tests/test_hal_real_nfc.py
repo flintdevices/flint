@@ -60,6 +60,13 @@ class FakeSt25r3916:
         self._fifo_read: list[int] = []
         self._last_tx: list[int] = []
         self._iso_dep_last_key: "str | None" = None
+        # ISO 14443-4 block-number tracking: a real card only advances a
+        # chained response when our R(ACK) carries the PCD's *current* block
+        # number (the I-block number we sent, toggled once per received
+        # block). A wrong number reads as "retransmit", so the card resends
+        # the previous fragment instead of the next one.
+        self._iso_dep_expected_r_bn = 0
+        self._iso_dep_last_frame: "list[int] | None" = None
         # ISO-DEP I/R/S-block byte patterns overlap plain ISO14443-3 command
         # bytes (e.g. SELECT's 0x93 has the same top 2 bits as an R-block);
         # only route to the ISO-DEP simulation once RATS has actually
@@ -256,13 +263,22 @@ class FakeSt25r3916:
         if block_type == 0x00:  # I-block: a fresh C-APDU
             key = bytes(self._last_tx[1:]).hex()
             self._iso_dep_last_key = key
+            self._iso_dep_expected_r_bn = (self._last_tx[0] & 1) ^ 1
         else:
             key = self._iso_dep_last_key
+        if block_type == 0x80:  # R-block: our ACK of a chained fragment
+            if (self._last_tx[0] & 1) != self._iso_dep_expected_r_bn and self._iso_dep_last_frame:
+                # Wrong block number -> the card retransmits the last fragment.
+                self._fifo_read = list(self._iso_dep_last_frame) + [0, 0]
+                self._set_irq(_IRQ_RX_END)
+                return
+            self._iso_dep_expected_r_bn ^= 1
         queue = script.get(key) if key else None
         if not queue:
             self._set_irq(_IRQ_NO_RESPONSE)
             return
-        self._fifo_read = list(queue.pop(0)) + [0, 0]
+        self._iso_dep_last_frame = list(queue.pop(0))
+        self._fifo_read = list(self._iso_dep_last_frame) + [0, 0]
         self._set_irq(_IRQ_RX_END)
         # STOP_ALL / SET_DEFAULT / TEST_ACCESS / RESET_RX_GAIN /
         # MEASURE_POWER_SUPPLY / ADJUST_REGULATORS: no reaction needed.
@@ -597,6 +613,31 @@ def test_apdu_transceive_reassembles_a_chained_response():
     hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag(script))
     hal.apdu_select(timeout_s=0.5)
     assert hal.apdu_transceive(capdu) == bytes([0xAA, 0xBB, 0xCC, 0xDD, 0x90, 0x00])
+
+
+def test_apdu_transceive_chained_ack_carries_the_readers_current_block_number():
+    # Three fragments force the R(ACK) block number to toggle twice. The
+    # simulated card retransmits the previous fragment on a wrong number, so
+    # a reader that echoes the received I-block's number never completes.
+    capdu = bytes([0x00, 0xB2, 0x01, 0x0C])
+    script = {capdu.hex(): [[0x12, 0xAA], [0x13, 0xBB], [0x02, 0xCC, 0x90, 0x00]]}
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag(script), apdu_max_exchange_s=1.0)
+    hal.apdu_select(timeout_s=0.5)
+    assert hal.apdu_transceive(capdu) == bytes([0xAA, 0xBB, 0xCC, 0x90, 0x00])
+
+
+def test_apdu_transceive_block_number_stays_in_sync_after_a_chained_response():
+    chained = bytes([0x00, 0xB2, 0x01, 0x0C])
+    follow_up = bytes([0x00, 0xA4, 0x04, 0x00])
+    script = {
+        chained.hex(): [[0x12, 0xAA], [0x03, 0xCC, 0x90, 0x00]],
+        follow_up.hex(): [[0x02, 0x90, 0x00]],
+    }
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_iso_dep_tag(script), apdu_max_exchange_s=1.0)
+    hal.apdu_select(timeout_s=0.5)
+    assert hal.apdu_transceive(chained) == bytes([0xAA, 0xCC, 0x90, 0x00])
+    # I(0) + R(ACK 1) toggled the number twice, so the next I-block is 0 again.
+    assert hal.apdu_transceive(follow_up) == bytes([0x90, 0x00])
 
 
 def test_apdu_transceive_acks_a_wait_time_extension():
