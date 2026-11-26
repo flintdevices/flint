@@ -161,6 +161,94 @@ def test_left_in_creds_returns_to_attack(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_import_succeeds_without_asset_files():
+    """Templates must be read lazily (init-time), not at module import time.
+
+    If the asset files were missing and read at import time, the module
+    import itself would raise, and Registry.discover()'s broad except Exception
+    would silently drop the tool from the registry (see issue #153).
+
+    Simulates missing assets by temporarily renaming the real template files
+    on disk, then force-reimporting the module.
+    """
+    import importlib
+    import sys
+    from pathlib import Path
+
+    assets = Path(__file__).parent.parent / "tools" / "wifi" / "assets"
+    hostapd_tpl = assets / "hostapd_evil_twin.conf.tpl"
+    dnsmasq_tpl = assets / "dnsmasq_evil_twin.conf.tpl"
+    hostapd_bak = assets / "hostapd_evil_twin.conf.tpl.bak"
+    dnsmasq_bak = assets / "dnsmasq_evil_twin.conf.tpl.bak"
+
+    mod_name = "tools.wifi.evil_twin"
+    saved = sys.modules.pop(mod_name, None)
+    try:
+        hostapd_tpl.rename(hostapd_bak)
+        dnsmasq_tpl.rename(dnsmasq_bak)
+        reimported = importlib.import_module(mod_name)
+        assert reimported is not None
+        assert hasattr(reimported, "EvilTwinTool")
+    finally:
+        if hostapd_bak.exists():
+            hostapd_bak.rename(hostapd_tpl)
+        if dnsmasq_bak.exists():
+            dnsmasq_bak.rename(dnsmasq_tpl)
+        sys.modules.pop(mod_name, None)
+        if saved is not None:
+            sys.modules[mod_name] = saved
+        else:
+            importlib.import_module(mod_name)
+
+
+def test_registers_even_if_templates_missing_at_discovery_time():
+    """Registry.discover() must still pick up evil_twin even if the template
+    assets are missing on disk — because the module no longer reads template
+    files at import time, only lazily (e.g. in init())."""
+    import importlib
+    import sys
+    from pathlib import Path
+
+    assets = Path(__file__).parent.parent / "tools" / "wifi" / "assets"
+    hostapd_tpl = assets / "hostapd_evil_twin.conf.tpl"
+    dnsmasq_tpl = assets / "dnsmasq_evil_twin.conf.tpl"
+    hostapd_bak = assets / "hostapd_evil_twin.conf.tpl.bak"
+    dnsmasq_bak = assets / "dnsmasq_evil_twin.conf.tpl.bak"
+
+    mod_name = "tools.wifi.evil_twin"
+    saved = sys.modules.pop(mod_name, None)
+    try:
+        hostapd_tpl.rename(hostapd_bak)
+        dnsmasq_tpl.rename(dnsmasq_bak)
+        reg = Registry()
+        reg.discover("tools")
+        found = reg.get("evil_twin")
+        assert found is not None
+    finally:
+        if hostapd_bak.exists():
+            hostapd_bak.rename(hostapd_tpl)
+        if dnsmasq_bak.exists():
+            dnsmasq_bak.rename(dnsmasq_tpl)
+        sys.modules.pop(mod_name, None)
+        if saved is not None:
+            sys.modules[mod_name] = saved
+        else:
+            importlib.import_module(mod_name)
+
+
+def test_templates_loaded_in_init(tool, ctx):
+    """After init(), the tool must have the hostapd/dnsmasq template text
+    available (loaded lazily), preserving existing _setup_attack behavior."""
+    tool.init(ctx)
+    hostapd_tpl = tool._hostapd_tpl
+    dnsmasq_tpl = tool._dnsmasq_tpl
+    assert "{iface}" in hostapd_tpl
+    assert "{ssid}" in hostapd_tpl
+    assert "{channel}" in hostapd_tpl
+    assert "{iface}" in dnsmasq_tpl
+    tool.deinit(ctx)
+
+
 def test_assets_exist():
     from pathlib import Path
     assets = Path(__file__).parent.parent / "tools" / "wifi" / "assets"

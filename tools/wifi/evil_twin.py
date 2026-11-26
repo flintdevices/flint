@@ -42,8 +42,6 @@ from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
 
 _ASSETS = Path(__file__).parent / "assets"
-_HOSTAPD_TPL = (_ASSETS / "hostapd_evil_twin.conf.tpl").read_text()
-_DNSMASQ_TPL = (_ASSETS / "dnsmasq_evil_twin.conf.tpl").read_text()
 
 _GATEWAY_IP = "10.0.66.1"
 _PORTAL_PORT = 80
@@ -141,6 +139,8 @@ BACK    Exit
         self._ap_iface: str | None = None
         self._param_screen: ParamScreen | None = None
         self._http_server: http.server.HTTPServer | None = None
+        self._hostapd_tpl: str | None = None
+        self._dnsmasq_tpl: str | None = None
         self._ctx: Any = None
         self._lock = threading.Lock()
         # worker stop event for deauth thread
@@ -198,6 +198,7 @@ BACK    Exit
     def init(self, ctx: Any) -> None:
         self._gate.check(ctx)
         self._ctx = ctx
+        self._load_templates()
         self._nav_init("CONFIG")
         self._view_tab = "ATTACK"
         self._ap_list = []
@@ -232,6 +233,21 @@ BACK    Exit
     def deinit(self, ctx: Any) -> None:
         self._stop_attack()
         self._ctx = None
+
+    def _load_templates(self) -> tuple[str, str]:
+        """Lazily read the hostapd/dnsmasq config templates from disk.
+
+        Reading these at module import time meant a missing asset file made
+        the whole module fail to import — and Registry.discover()'s broad
+        except Exception would then silently drop the tool from the registry
+        (see issue #153). Reading them here, from init(), keeps that failure
+        local to this tool instance instead.
+        """
+        if self._hostapd_tpl is None:
+            self._hostapd_tpl = (_ASSETS / "hostapd_evil_twin.conf.tpl").read_text()
+        if self._dnsmasq_tpl is None:
+            self._dnsmasq_tpl = (_ASSETS / "dnsmasq_evil_twin.conf.tpl").read_text()
+        return self._hostapd_tpl, self._dnsmasq_tpl
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
         if self._gate.blocked:
@@ -487,6 +503,8 @@ BACK    Exit
         if not self._deauth_iface or not self._ap_iface:
             raise RuntimeError("Adapter not configured — go back to CONFIG")
 
+        hostapd_tpl, dnsmasq_tpl = self._load_templates()
+
         with self._lock:
             self._status_msg = "Enabling monitor mode..."
 
@@ -503,12 +521,12 @@ BACK    Exit
             self._status_msg = "Configuring rogue AP..."
 
         # Write hostapd config
-        hostapd_conf = _HOSTAPD_TPL.format(iface=self._ap_iface, ssid=ssid, channel=channel)
+        hostapd_conf = hostapd_tpl.format(iface=self._ap_iface, ssid=ssid, channel=channel)
         with open(_HOSTAPD_CONF, "w") as fh:
             fh.write(hostapd_conf)
 
         # Write dnsmasq config
-        dnsmasq_conf = _DNSMASQ_TPL.format(iface=self._ap_iface)
+        dnsmasq_conf = dnsmasq_tpl.format(iface=self._ap_iface)
         with open(_DNSMASQ_CONF, "w") as fh:
             fh.write(dnsmasq_conf)
 

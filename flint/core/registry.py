@@ -24,6 +24,8 @@ class Registry:
             return
         pkg_path = getattr(pkg, "__path__", [])
         for finder, name, _ in pkgutil.walk_packages(pkg_path, prefix=package + "."):
+            if name == f"{package}.scripts" or name.startswith(f"{package}.scripts."):
+                continue
             try:
                 mod = importlib.import_module(name)
             except Exception as exc:
