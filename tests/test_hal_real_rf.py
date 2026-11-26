@@ -24,9 +24,23 @@ _ZERO_RF_PINS = RfPins(
 
 
 class FakeSpi:
-    """Records opens/config and answers xfer2() from a scripted VERSION/RSSI."""
+    """Records opens/config and answers xfer2() from a scripted VERSION/RSSI.
 
-    def __init__(self, version: int = 0x14, rssi_raw: int = 184, fifo_bytes: int = 64) -> None:
+    Also models the real CC1101's RXFIFO_OVERFLOW behavior (confirmed live
+    on hardware, 2026-11-25): in PKTCTRL0's infinite-packet mode, the RX
+    FIFO fills up and overflows within a couple of RSSI-poll intervals if
+    nothing ever drains it. Once "overflowed", RSSI reads return whatever
+    value was live *at the moment of overflow*, frozen, until a strobe that
+    flushes/re-enters RX (SFRX or SRX) clears it -- exactly like the real
+    chip. `overflow_after_reads=None` (the default) disables this and keeps
+    every existing test's behavior unchanged.
+    """
+
+    def __init__(
+        self, version: int = 0x14, rssi_raw: int = 184, fifo_bytes: int = 64,
+        overflow_after_reads: "int | None" = None, signal_raw: int = 20,
+        signal_appears_after_reads: int = 0,
+    ) -> None:
         self.version = version
         self.rssi_raw = rssi_raw  # default 184 -> -110dBm, matches the real ambient noise floor
         self.fifo_bytes = fifo_bytes
@@ -35,6 +49,13 @@ class FakeSpi:
         self.max_speed_hz: int = -1
         self.bits_per_word: int = -1
         self.calls: list[list[int]] = []
+        self.overflow_after_reads = overflow_after_reads
+        self.signal_raw = signal_raw  # -64dBm, above the -80dBm detection threshold
+        self.signal_appears_after_reads = signal_appears_after_reads
+        self._rssi_reads = 0
+        self._reads_since_rearm = 0
+        self._overflowed = False
+        self._frozen_rssi: "int | None" = None
 
     def open(self, bus: int, device: int) -> None:
         self.opened_with = (bus, device)
@@ -42,6 +63,10 @@ class FakeSpi:
     def xfer2(self, data: list[int]) -> list[int]:
         self.calls.append(list(data))
         if len(data) == 1:
+            cmd = data[0]
+            if cmd in (0x34, 0x3A):  # SRX or SFRX: (re-)enters/clears RX
+                self._reads_since_rearm = 0
+                self._overflowed = False
             return [0x0F]  # strobe status byte (chip status, not asserted on)
         # 2-byte register read: [addr|READ, 0x00] -> [status, value]
         addr = data[0] & 0x3F
@@ -50,16 +75,30 @@ class FakeSpi:
         if addr == 0x30:  # PARTNUM
             return [0x0F, 0x00]
         if addr == 0x34:  # RSSI
-            return [0x0F, self.rssi_raw]
+            return [0x0F, self._next_rssi_raw()]
         if addr == 0x3B:  # RXBYTES
             return [0x0F, self.fifo_bytes]
         return [0x0F, 0x00]
 
+    def _next_rssi_raw(self) -> int:
+        if self.overflow_after_reads is None:
+            return self.rssi_raw
+        if self._overflowed:
+            return self._frozen_rssi
+        self._rssi_reads += 1
+        live = (self.signal_raw if self._rssi_reads > self.signal_appears_after_reads
+                else self.rssi_raw)
+        self._reads_since_rearm += 1
+        if self._reads_since_rearm > self.overflow_after_reads:
+            self._overflowed = True
+            self._frozen_rssi = live
+        return live
 
-def _make_hal(version: int = 0x14, pins=_ZERO_RF_PINS, rssi_raw: int = 184):
+
+def _make_hal(version: int = 0x14, pins=_ZERO_RF_PINS, rssi_raw: int = 184, **fake_spi_kw):
     gpio = MockLinuxGpio()
     ext5v = MockExt5vPower()
-    fake_spi = FakeSpi(version=version, rssi_raw=rssi_raw)
+    fake_spi = FakeSpi(version=version, rssi_raw=rssi_raw, **fake_spi_kw)
     hal = RealRfHAL(
         pins=pins, gpio=gpio, ext5v=ext5v, spi_factory=lambda: fake_spi,
         device_exists=lambda path: True,
@@ -115,6 +154,24 @@ def test_scan_freq_does_not_raise_with_fake_spi():
     hal, gpio, ext5v, fake_spi = _make_hal(version=0x14)
     result = hal.scan_freq(433.92, timeout_s=0.05)
     assert result is None or isinstance(result, float)
+
+
+def test_scan_freq_detects_a_signal_that_appears_after_the_rx_fifo_would_overflow():
+    """Confirmed live on a real CardputerZero + Flipper Zero transmitting
+    AM650 at 433.92 MHz, held right against the Cap's antenna for 12s
+    straight (2026-11-25): scan_freq() armed RX once and polled RSSI
+    forever without ever draining the RX FIFO. PKTCTRL0's infinite-packet
+    mode fills the 64-byte FIFO in ~107ms at 4800 baud, at which point the
+    chip enters RXFIFO_OVERFLOW (MARCSTATE 0x11) and RSSI reads return a
+    frozen pre-overflow value until something flushes/re-arms RX -- which
+    scan_freq() never did. A signal that only starts transmitting after
+    that ~107ms window (i.e. almost always, for anything longer than a
+    single poll) was undetectable no matter how long the scan ran."""
+    hal, gpio, ext5v, fake_spi = _make_hal(
+        version=0x14, overflow_after_reads=2, signal_appears_after_reads=6,
+    )
+    result = hal.scan_freq(433.92, timeout_s=1.0)
+    assert result == 433.92
 
 
 def test_transmit_does_not_raise_with_fake_spi():

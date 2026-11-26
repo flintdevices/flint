@@ -189,6 +189,16 @@ class RealRfHAL(RfPort):
             if self._rssi_dbm() > _RSSI_THRESHOLD:
                 self._strobe(_CMD_SIDLE)
                 return freq_mhz
+            # PKTCTRL0's infinite-packet mode fills the 64-byte RX FIFO in
+            # ~107ms at 4800 baud; once it overflows (RXFIFO_OVERFLOW),
+            # RSSI reads freeze at a stale value until RX is flushed and
+            # re-entered. Without this, a scan sitting on one frequency
+            # for longer than that window goes effectively deaf -- confirmed
+            # live against a real transmitter held next to the antenna for
+            # 12s straight and never detected (2026-11-25). Same fix as
+            # receive()'s _rearm_receive(), called here on every poll since
+            # scan_freq() has no GDO0 FIFO-full signal of its own to time it.
+            self._rearm_receive()
             time.sleep(0.05)
 
         self._strobe(_CMD_SIDLE)
