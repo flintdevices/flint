@@ -283,3 +283,30 @@ TDD gates, and the full four-phase workflow automatically.
 
 The command lives at `.claude/commands/port.md` in this repository.
 The porting skill lives at `~/.claude/skills/port-to-flint/` (personal, not in repo).
+
+---
+
+## Issue labels
+
+**Priority uses exactly one of `critical`, `high`, `medium`, `low`.** There is no
+other priority scale — do not invent or reuse a `tier-*`, `p0`/`p1`, or similar
+label for priority. (`tier-1`/`tier-2`/`tier-3` existed briefly as a parallel
+"buildable now vs. hardware-blocked" scale that always mirrored `high`/`medium`/`low`
+1:1; it was removed as redundant — express the hardware-blocked reason with the
+`hardware` label instead, see below.)
+
+Labels are layered, not mutually exclusive — combine them:
+
+| Axis | Labels | Notes |
+|---|---|---|
+| Kind | `bug`, `enhancement`, `feature`, `documentation`, `question` | What the issue *is* |
+| Priority | `critical`, `high`, `medium`, `low` | How urgent it is — pick exactly one |
+| Blocked reason | `hardware`, `new-hal` | Why it can't be built today, if applicable |
+| Area | `hal`, `wifi`, `bluetooth`, `nfc`, `rf`, `ir`, `gps`, `net`, `hid`, `webui`, `ui`, `pixie`, `system`, `security`, `packaging`, `recon`, `attack`, `defense`, `exfil`, `evasion`, `utils`, `enterprise`, `sdr`, `games`, `others` | Subsystem/category |
+| Tracking | `roadmap` | Tracked in the feature roadmap (vs. an ad-hoc bug/task) |
+
+When filing or triaging an issue, set priority from this question: *does leaving
+it unfixed compromise the core product experience now, or is it future-roadmap
+work?* A bug affecting stability, security, or a shipped tool's correctness is at
+least `high`; a roadmap feature not yet started is typically `medium`/`low` unless
+explicitly prioritized for the next release.
