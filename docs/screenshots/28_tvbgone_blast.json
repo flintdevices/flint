@@ -1,0 +1,16 @@
+{
+  "slug": "28_tvbgone_blast",
+  "title": "TV-B-Gone — Blasting",
+  "description": "TV-B-Gone blasting power codes: live waveform, progress and code counter.",
+  "screen_type": "ToolScreen",
+  "category": "IR",
+  "tags": [
+    "tvbgone",
+    "ir",
+    "blast"
+  ],
+  "files": {
+    "1x": "1x/28_tvbgone_blast.png",
+    "2x": "2x/28_tvbgone_blast.png"
+  }
+}

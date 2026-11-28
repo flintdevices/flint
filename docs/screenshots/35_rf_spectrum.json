@@ -1,0 +1,16 @@
+{
+  "slug": "35_rf_spectrum",
+  "title": "RF Spectrum",
+  "description": "Sub-GHz spectrum analyzer with peak marker.",
+  "screen_type": "ToolScreen",
+  "category": "RF",
+  "tags": [
+    "rf",
+    "spectrum",
+    "subghz"
+  ],
+  "files": {
+    "1x": "1x/35_rf_spectrum.png",
+    "2x": "2x/35_rf_spectrum.png"
+  }
+}

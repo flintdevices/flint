@@ -1,0 +1,16 @@
+{
+  "slug": "38_subghz_wardriving",
+  "title": "Sub-GHz Wardriving",
+  "description": "Sub-GHz wardriving log with protocol, key and GPS.",
+  "screen_type": "ToolScreen",
+  "category": "RF",
+  "tags": [
+    "rf",
+    "wardriving",
+    "gps"
+  ],
+  "files": {
+    "1x": "1x/38_subghz_wardriving.png",
+    "2x": "2x/38_subghz_wardriving.png"
+  }
+}

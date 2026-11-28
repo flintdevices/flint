@@ -1,0 +1,16 @@
+{
+  "slug": "34_nfc_scan_detail",
+  "title": "NFC Scan — Detail",
+  "description": "NFC tag detail: UID, NDEF record, URI, type and ATQA.",
+  "screen_type": "ToolScreen",
+  "category": "NFC",
+  "tags": [
+    "nfc",
+    "scan",
+    "detail"
+  ],
+  "files": {
+    "1x": "1x/34_nfc_scan_detail.png",
+    "2x": "2x/34_nfc_scan_detail.png"
+  }
+}

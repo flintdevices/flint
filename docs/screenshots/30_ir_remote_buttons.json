@@ -1,0 +1,16 @@
+{
+  "slug": "30_ir_remote_buttons",
+  "title": "IR Remote — Buttons",
+  "description": "IR Remote button pad with power, volume and channel keys.",
+  "screen_type": "ToolScreen",
+  "category": "IR",
+  "tags": [
+    "ir",
+    "remote",
+    "button-pad"
+  ],
+  "files": {
+    "1x": "1x/30_ir_remote_buttons.png",
+    "2x": "2x/30_ir_remote_buttons.png"
+  }
+}

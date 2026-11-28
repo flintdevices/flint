@@ -1,0 +1,16 @@
+{
+  "slug": "39_nrf24_mousejack",
+  "title": "MouseJack",
+  "description": "nRF24 MouseJack: discovered wireless mice/keyboards.",
+  "screen_type": "ToolScreen",
+  "category": "RF",
+  "tags": [
+    "rf",
+    "nrf24",
+    "mousejack"
+  ],
+  "files": {
+    "1x": "1x/39_nrf24_mousejack.png",
+    "2x": "2x/39_nrf24_mousejack.png"
+  }
+}

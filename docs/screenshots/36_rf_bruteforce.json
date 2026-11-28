@@ -1,0 +1,16 @@
+{
+  "slug": "36_rf_bruteforce",
+  "title": "RF Bruteforce",
+  "description": "Sub-GHz bruteforce transmitting codes with progress and waveform.",
+  "screen_type": "ToolScreen",
+  "category": "RF",
+  "tags": [
+    "rf",
+    "bruteforce",
+    "subghz"
+  ],
+  "files": {
+    "1x": "1x/36_rf_bruteforce.png",
+    "2x": "2x/36_rf_bruteforce.png"
+  }
+}

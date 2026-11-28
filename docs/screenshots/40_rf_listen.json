@@ -1,0 +1,16 @@
+{
+  "slug": "40_rf_listen",
+  "title": "RF Listen",
+  "description": "Sub-GHz listen: captured RcSwitch signal with waveform and replay.",
+  "screen_type": "ToolScreen",
+  "category": "RF",
+  "tags": [
+    "rf",
+    "listen",
+    "replay"
+  ],
+  "files": {
+    "1x": "1x/40_rf_listen.png",
+    "2x": "2x/40_rf_listen.png"
+  }
+}

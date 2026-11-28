@@ -1,0 +1,16 @@
+{
+  "slug": "29_ir_remote_categories",
+  "title": "IR Remote — Categories",
+  "description": "IR Remote universal library: device categories.",
+  "screen_type": "ToolScreen",
+  "category": "IR",
+  "tags": [
+    "ir",
+    "remote",
+    "universal"
+  ],
+  "files": {
+    "1x": "1x/29_ir_remote_categories.png",
+    "2x": "2x/29_ir_remote_categories.png"
+  }
+}

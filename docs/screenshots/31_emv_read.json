@@ -1,0 +1,16 @@
+{
+  "slug": "31_emv_read",
+  "title": "EMV Read",
+  "description": "Contactless card read: masked PAN, holder and expiry.",
+  "screen_type": "ToolScreen",
+  "category": "NFC",
+  "tags": [
+    "nfc",
+    "emv",
+    "card"
+  ],
+  "files": {
+    "1x": "1x/31_emv_read.png",
+    "2x": "2x/31_emv_read.png"
+  }
+}

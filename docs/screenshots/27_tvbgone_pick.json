@@ -1,0 +1,16 @@
+{
+  "slug": "27_tvbgone_pick",
+  "title": "TV-B-Gone — Pick",
+  "description": "TV-B-Gone region picker (step 1 of 3).",
+  "screen_type": "ToolScreen",
+  "category": "IR",
+  "tags": [
+    "tvbgone",
+    "ir",
+    "wizard"
+  ],
+  "files": {
+    "1x": "1x/27_tvbgone_pick.png",
+    "2x": "2x/27_tvbgone_pick.png"
+  }
+}

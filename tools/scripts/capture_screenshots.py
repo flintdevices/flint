@@ -181,7 +181,7 @@ SHOTS: list[tuple[Shot, list[str]]] = [
             category="Navigation",
             tags=["home", "carousel", "navigation"],
         ),
-        [],
+        _TO_HOME_MENU,
     ),
     (
         Shot(
@@ -458,6 +458,160 @@ SHOTS: list[tuple[Shot, list[str]]] = [
         ),
         _TO_WIFI_SETTINGS + ["RIGHT"],  # Settings status view → networks view
     ),
+    (
+        Shot(
+            slug="27_tvbgone_pick",
+            title="TV-B-Gone — Pick",
+            description="TV-B-Gone region picker (step 1 of 3).",
+            screen_type="ToolScreen",
+            category="IR",
+            tags=["tvbgone", "ir", "wizard"],
+        ),
+        nav_to("IR", "tvbgone"),
+    ),
+    (
+        Shot(
+            slug="28_tvbgone_blast",
+            title="TV-B-Gone — Blasting",
+            description="TV-B-Gone blasting power codes: live waveform, progress and code counter.",
+            screen_type="ToolScreen",
+            category="IR",
+            tags=["tvbgone", "ir", "blast"],
+        ),
+        nav_to("IR", "tvbgone") + ["OK"],
+    ),
+    (
+        Shot(
+            slug="29_ir_remote_categories",
+            title="IR Remote — Categories",
+            description="IR Remote universal library: device categories.",
+            screen_type="ToolScreen",
+            category="IR",
+            tags=["ir", "remote", "universal"],
+        ),
+        nav_to("IR", "ir_remote") + ["OK"],
+    ),
+    (
+        Shot(
+            slug="30_ir_remote_buttons",
+            title="IR Remote — Buttons",
+            description="IR Remote button pad with power, volume and channel keys.",
+            screen_type="ToolScreen",
+            category="IR",
+            tags=["ir", "remote", "button-pad"],
+        ),
+        nav_to("IR", "ir_remote") + ["OK", "OK"],
+    ),
+    (
+        Shot(
+            slug="31_emv_read",
+            title="EMV Read",
+            description="Contactless card read: masked PAN, holder and expiry.",
+            screen_type="ToolScreen",
+            category="NFC",
+            tags=["nfc", "emv", "card"],
+        ),
+        nav_to("NFC", "emv_read"),
+    ),
+    (
+        Shot(
+            slug="32_nfc_ndef_writer",
+            title="NDEF Writer",
+            description="NDEF writer form: kind, URL and WRITE button.",
+            screen_type="ToolScreen",
+            category="NFC",
+            tags=["nfc", "ndef", "write"],
+        ),
+        nav_to("NFC", "nfc_ndef_writer"),
+    ),
+    (
+        Shot(
+            slug="33_nfc_apdu",
+            title="APDU Shell",
+            description="APDU shell: 3-step wizard with ATS and reply log.",
+            screen_type="ToolScreen",
+            category="NFC",
+            tags=["nfc", "apdu", "iso-dep"],
+        ),
+        nav_to("NFC", "nfc_apdu") + ["OK"],
+    ),
+    (
+        Shot(
+            slug="34_nfc_scan_detail",
+            title="NFC Scan — Detail",
+            description="NFC tag detail: UID, NDEF record, URI, type and ATQA.",
+            screen_type="ToolScreen",
+            category="NFC",
+            tags=["nfc", "scan", "detail"],
+        ),
+        nav_to("NFC", "nfc_scan") + ["OK"],
+    ),
+    (
+        Shot(
+            slug="35_rf_spectrum",
+            title="RF Spectrum",
+            description="Sub-GHz spectrum analyzer with peak marker.",
+            screen_type="ToolScreen",
+            category="RF",
+            tags=["rf", "spectrum", "subghz"],
+        ),
+        nav_to("RF", "rf_spectrum"),
+    ),
+    (
+        Shot(
+            slug="36_rf_bruteforce",
+            title="RF Bruteforce",
+            description="Sub-GHz bruteforce transmitting codes with progress and waveform.",
+            screen_type="ToolScreen",
+            category="RF",
+            tags=["rf", "bruteforce", "subghz"],
+        ),
+        nav_to("RF", "rf_bruteforce") + ["OK"],
+    ),
+    (
+        Shot(
+            slug="37_rf_signal_gen",
+            title="RF Signal Gen",
+            description="Sub-GHz signal generator: key, frequency and waveform preview.",
+            screen_type="ToolScreen",
+            category="RF",
+            tags=["rf", "signal-gen", "subghz"],
+        ),
+        nav_to("RF", "rf_signal_gen") + ["OK"],
+    ),
+    (
+        Shot(
+            slug="38_subghz_wardriving",
+            title="Sub-GHz Wardriving",
+            description="Sub-GHz wardriving log with protocol, key and GPS.",
+            screen_type="ToolScreen",
+            category="RF",
+            tags=["rf", "wardriving", "gps"],
+        ),
+        nav_to("RF", "subghz_wardriving"),
+    ),
+    (
+        Shot(
+            slug="39_nrf24_mousejack",
+            title="MouseJack",
+            description="nRF24 MouseJack: discovered wireless mice/keyboards.",
+            screen_type="ToolScreen",
+            category="RF",
+            tags=["rf", "nrf24", "mousejack"],
+        ),
+        nav_to("RF", "nrf24_mousejack"),
+    ),
+    (
+        Shot(
+            slug="40_rf_listen",
+            title="RF Listen",
+            description="Sub-GHz listen: captured RcSwitch signal with waveform and replay.",
+            screen_type="ToolScreen",
+            category="RF",
+            tags=["rf", "listen", "replay"],
+        ),
+        nav_to("RF", "rf_listen") + ["OK"],
+    ),
 ]
 
 # Phase-2 keys — sent after settle window, for slugs that need an action post-settle
@@ -632,6 +786,12 @@ async def _navigate_and_capture(
         "21_snake": 2.0,
         "24_mac_tracker": 4.0,
         "25_pwnagotchi": 4.0,
+        "28_tvbgone_blast": 3.0,
+        "31_emv_read": 3.0,
+        "35_rf_spectrum": 3.0,
+        "36_rf_bruteforce": 3.0,
+        "38_subghz_wardriving": 3.0,
+        "40_rf_listen": 3.0,
         "26_virtual_keyboard": 1.2,  # wait for AP scan to complete
     }
 
@@ -721,12 +881,11 @@ async def capture_all() -> None:
     for shot, keys in SHOTS:
         print(f"\n→ {shot.slug}")
 
-        # Fresh app instance per shot — always starts at home screen
-        # Prepend OK key to navigate from home → menu for all shots except the home screen itself
-        if shot.slug == "00_home":
-            actual_keys: list[str] = []
-        else:
-            actual_keys = _TO_HOME_MENU + keys
+        # Fresh app instance per shot — always starts at the home screen.
+        # Every key list already starts with _TO_HOME_MENU (via nav_to()), so
+        # it must not be prepended again — a doubled OK opens the first
+        # category (Bluetooth) and every later RIGHT lands in the wrong place.
+        actual_keys = keys
 
         _AUTH_TOKEN = None
         await _kill_port()

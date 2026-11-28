@@ -1,0 +1,16 @@
+{
+  "slug": "33_nfc_apdu",
+  "title": "APDU Shell",
+  "description": "APDU shell: 3-step wizard with ATS and reply log.",
+  "screen_type": "ToolScreen",
+  "category": "NFC",
+  "tags": [
+    "nfc",
+    "apdu",
+    "iso-dep"
+  ],
+  "files": {
+    "1x": "1x/33_nfc_apdu.png",
+    "2x": "2x/33_nfc_apdu.png"
+  }
+}

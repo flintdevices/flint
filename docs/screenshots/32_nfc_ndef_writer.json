@@ -1,0 +1,16 @@
+{
+  "slug": "32_nfc_ndef_writer",
+  "title": "NDEF Writer",
+  "description": "NDEF writer form: kind, URL and WRITE button.",
+  "screen_type": "ToolScreen",
+  "category": "NFC",
+  "tags": [
+    "nfc",
+    "ndef",
+    "write"
+  ],
+  "files": {
+    "1x": "1x/32_nfc_ndef_writer.png",
+    "2x": "2x/32_nfc_ndef_writer.png"
+  }
+}

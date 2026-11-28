@@ -1,0 +1,16 @@
+{
+  "slug": "37_rf_signal_gen",
+  "title": "RF Signal Gen",
+  "description": "Sub-GHz signal generator: key, frequency and waveform preview.",
+  "screen_type": "ToolScreen",
+  "category": "RF",
+  "tags": [
+    "rf",
+    "signal-gen",
+    "subghz"
+  ],
+  "files": {
+    "1x": "1x/37_rf_signal_gen.png",
+    "2x": "2x/37_rf_signal_gen.png"
+  }
+}
