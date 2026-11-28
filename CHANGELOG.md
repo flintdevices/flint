@@ -6,6 +6,28 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.62] - 2026-11-28
+
+### Interface
+- **Fixed:** BACK key now navigates back one step within multi-screen tools instead of exiting, with proper handling of ongoing operations
+
+### IR
+- **New:** IR Remote tool with three sending modes: brute-force universal remotes across 9 device categories, pre-saved .ir remotes with in-app Flipper-IRDB download, and learning new remotes from real devices
+- **Improved:** Rich visual guidance in IR tools with step tracking, activity indicators, and device previews
+
+### NFC
+- **Improved:** NFC tools now feature visual guides with step tracking, card graphics, live activity feedback, and error tips
+
+### RF
+- **Fixed:** RF signal detection now correctly identifies active signals across all frequency bands
+- **Fixed:** CC1101 radio transmission and reception now work properly with correct timing, calibration, and antenna control
+- **Improved:** Visual guides for RF tools with live waveform display, signal strength meters, frequency information, and step-by-step instructions
+
+### Status
+- **New:** Battery percentage display option in the status bar with improved retrieval and error handling
+
+---
+
 ## [0.0.61] - 2026-11-26
 
 ### Infrared
