@@ -39,3 +39,44 @@ def test_render_with_battery_style_text_does_not_raise():
 
 def test_render_with_none_battery_and_connectivity_does_not_raise():
     _render(battery=None, connectivity=[""])
+
+
+class _FakeCtx:
+    def __init__(self, hal):
+        self.hal = hal
+
+
+class _FakeHal:
+    def __init__(self, value):
+        self._value = value
+
+    def sys_battery_percent(self):
+        if isinstance(self._value, Exception):
+            raise self._value
+        return self._value
+
+
+def _provider_battery(value):
+    from flint.ui.app_shell import _FlintStatusProvider
+    return _FlintStatusProvider(_FakeCtx(_FakeHal(value))).battery
+
+
+def test_status_provider_reads_hal_battery_percent():
+    assert _provider_battery(69) == 69
+
+
+def test_status_provider_maps_unavailable_battery_to_none():
+    assert _provider_battery(-1) is None
+
+
+def test_status_provider_swallows_hal_errors():
+    assert _provider_battery(RuntimeError("boom")) is None
+
+
+def test_status_provider_with_mock_hal_returns_percent():
+    from flint.core.context import FlintContext
+    from flint.hal.factory import get_hal
+    from flint.ui.app_shell import _FlintStatusProvider
+
+    pct = _FlintStatusProvider(FlintContext(hal=get_hal())).battery
+    assert pct is None or 0 <= pct <= 100

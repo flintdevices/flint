@@ -36,13 +36,13 @@ class _FlintStatusProvider:
 
     @property
     def battery(self) -> int | None:
-        fn = getattr(self._ctx.hal, "battery_level", None)
-        if callable(fn):
-            try:
-                return fn()
-            except Exception:
-                pass
-        return None
+        try:
+            pct = self._ctx.hal.sys_battery_percent()
+        except Exception:
+            return None
+        if not isinstance(pct, int) or pct < 0:
+            return None
+        return min(pct, 100)
 
     @property
     def status_icons(self) -> list[str]:
