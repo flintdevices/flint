@@ -84,9 +84,17 @@ lint:
 
 deploy:
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make deploy HOST=pi@<ip>"; exit 1; }
-	rsync -avz --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
-	  . $(HOST):/usr/share/flint/
-	ssh $(HOST) "cd /usr/share/flint && pip3 install -e . && systemctl restart flint || true"
+	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync && mkdir -p /tmp/flint_sync/tools /tmp/flint_sync/flint /tmp/flint_sync/pixie"
+	$(_RSYNC) -az --exclude='__pycache__' -e ssh tools/ $(HOST):/tmp/flint_sync/tools/
+	$(_RSYNC) -az --exclude='__pycache__' -e ssh flint/ $(HOST):/tmp/flint_sync/flint/
+	$(_RSYNC) -az --exclude='__pycache__' -e ssh pixie/ $(HOST):/tmp/flint_sync/pixie/
+	$(_SSH) $(HOST) "$(_SUDO) bash -c '\
+	  rsync -a --delete /tmp/flint_sync/tools/ /opt/flint/tools/ && \
+	  rsync -a --delete /tmp/flint_sync/flint/ /opt/flint/flint/ && \
+	  rsync -a --delete /tmp/flint_sync/pixie/ /opt/flint/pixie/ && \
+	  /opt/flint/.venv/bin/pip install --quiet --no-deps /opt/flint'"
+	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync"
+	@echo "Deployed to $(HOST):/opt/flint. APPLaunch left running; relaunch flint to pick up changes."
 
 run-dev:
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make run-dev HOST=pi@<ip> [SSH_PASS=xxx] [DEV_TARGET=rpi3b] [DEV_HEADLESS=1] [DEV_WEB=1] [DEV_KEYBOARD_DEVICE=/dev/input/cardputerzero-kbd]"; exit 1; }

@@ -82,6 +82,10 @@ Source of truth: [CardputerZero key specification](https://cardputer.cc/#/docume
 - **KEY1–KEY5** are not yet confirmed against physical evdev scancodes (see the TODO in `flint/input/evdev_input.py`). The manufacturer's own UI guidance recommends the five number keys below the display (**4 5 6 7 8**) as the primary action row, with icon centers at x = `180, 236, 292, 348, 404`, y = `153`. Treat this as the working assumption, not a confirmed mapping — per the "do not fill hardware gaps with assumptions" rule below.
 - **fn** combinations expose `F1`–`F12` (fn+1‑9 = F1‑F9, fn+0 = F10, fn+O = F11, fn+P = F12) plus media/brightness/navigation shortcuts (fn+Z/X/C/F = arrow keys, recommended to also work *without* fn outside text-input mode). [ADR-0012](adr/architecture/0012-action-key-priority-order.md) deliberately exposes only `F1`–`F4` in the footer — the rest of the fn row is unused by flint today.
 
+## Default device credentials
+
+The default username and password on the device (SSH, `make deploy`, etc.) are both `pi`. The default hostname is `cpz`.
+
 ## Threading model
 
 - **Main thread:** input poll → `shell.on_key` → `shell.render` → `display.show`
