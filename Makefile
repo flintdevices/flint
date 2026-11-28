@@ -88,10 +88,12 @@ deploy:
 	$(_RSYNC) -az --exclude='__pycache__' -e ssh tools/ $(HOST):/tmp/flint_sync/tools/
 	$(_RSYNC) -az --exclude='__pycache__' -e ssh flint/ $(HOST):/tmp/flint_sync/flint/
 	$(_RSYNC) -az --exclude='__pycache__' -e ssh pixie/ $(HOST):/tmp/flint_sync/pixie/
+	$(_RSYNC) -az -e ssh pyproject.toml $(HOST):/tmp/flint_sync/pyproject.toml
 	$(_SSH) $(HOST) "$(_SUDO) bash -c '\
 	  rsync -a --delete /tmp/flint_sync/tools/ /opt/flint/tools/ && \
 	  rsync -a --delete /tmp/flint_sync/flint/ /opt/flint/flint/ && \
 	  rsync -a --delete /tmp/flint_sync/pixie/ /opt/flint/pixie/ && \
+	  cp /tmp/flint_sync/pyproject.toml /opt/flint/pyproject.toml && \
 	  /opt/flint/.venv/bin/pip install --quiet --no-deps /opt/flint'"
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync"
 	@echo "Deployed to $(HOST):/opt/flint. APPLaunch left running; relaunch flint to pick up changes."
@@ -150,10 +152,12 @@ sync-live:
 	$(_RSYNC) -az --exclude='__pycache__' -e ssh tools/ $(HOST):/tmp/flint_sync/tools/
 	$(_RSYNC) -az --exclude='__pycache__' -e ssh flint/ $(HOST):/tmp/flint_sync/flint/
 	$(_RSYNC) -az --exclude='__pycache__' -e ssh pixie/ $(HOST):/tmp/flint_sync/pixie/
+	$(_RSYNC) -az -e ssh pyproject.toml $(HOST):/tmp/flint_sync/pyproject.toml
 	$(_SSH) $(HOST) "$(_SUDO) bash -c '\
 	  rsync -a --delete /tmp/flint_sync/tools/ /opt/flint/tools/ && \
 	  rsync -a --delete /tmp/flint_sync/flint/ /opt/flint/flint/ && \
 	  rsync -a --delete /tmp/flint_sync/pixie/ /opt/flint/pixie/ && \
+	  cp /tmp/flint_sync/pyproject.toml /opt/flint/pyproject.toml && \
 	  /opt/flint/.venv/bin/pip install --quiet --no-deps /opt/flint'"
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync"
 	@echo "Synced to $(HOST):/opt/flint. Backlight set to 50%. APPLaunch is stopped — start flint manually to test, then:"
