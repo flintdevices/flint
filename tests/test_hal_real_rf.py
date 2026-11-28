@@ -365,3 +365,13 @@ def test_receive_uses_the_ook_agc_preset(monkeypatch):
     hal, gpio, ext5v, spi = _make_hal()
     hal.receive(433.92, timeout_s=0.02)
     assert (spi.regs[0x1B], spi.regs[0x1C], spi.regs[0x1D], spi.regs[0x21]) == (0xC7, 0x01, 0x40, 0xB6)
+
+
+def test_scan_freq_still_detects_when_a_signal_is_already_on_at_start(monkeypatch):
+    """find_active_frequency() sweeps many frequencies with a short dwell, so a
+    signal can already be present when scan_freq() begins. The floor must come
+    from the lowest level ever seen on that band, not from that first reading."""
+    _fast(monkeypatch)
+    hal, *_ = _make_hal(rssi_raw=[184] * 8 + [20] * 80)  # quiet at first, then loud
+    assert hal.scan_freq(433.92, timeout_s=0.01) is None   # learns the -110 floor
+    assert hal.scan_freq(433.92, timeout_s=0.2) == 433.92  # signal now constant

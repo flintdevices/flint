@@ -236,6 +236,7 @@ class RealRfHAL(RfPort):
         self._device_exists = device_exists
         self._spi: Any = None
         self._mode: "str | None" = None
+        self._floor_by_slot: dict[int, float] = {}
         self._freq_mhz: "float | None" = None
 
     def _default_spi(self) -> Any:
@@ -378,7 +379,13 @@ class RealRfHAL(RfPort):
         # The ambient floor differs a lot by band (measured on a real Cap:
         # ~-97 dBm at 433 MHz but ~-76 dBm around 315), so trigger a fixed
         # margin above the floor sampled now, never below the absolute threshold.
-        floor = sum(self._rssi_dbm() for _ in range(_FLOOR_SAMPLES)) / _FLOOR_SAMPLES
+        # Sampled while a signal is already on, that reading would raise the
+        # trigger and hide the very signal we want — so keep the lowest floor
+        # ever seen for this 10 MHz slice and measure against that.
+        sample = min(self._rssi_dbm() for _ in range(_FLOOR_SAMPLES))
+        slot = int(freq_mhz // 10)
+        floor = min(self._floor_by_slot.get(slot, sample), sample)
+        self._floor_by_slot[slot] = floor
         threshold = max(_RSSI_THRESHOLD, floor + _SCAN_MARGIN_DB)
 
         deadline = time.monotonic() + timeout_s
