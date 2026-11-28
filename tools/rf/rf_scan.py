@@ -5,20 +5,24 @@ from typing import Any, Callable
 
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
-from flint.display.theme import (
-    WARNING, ERROR,
-)
+from flint.display.theme import SUCCESS, WARNING
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
-from pixie.widgets import StatsGrid, StatCard
+from flint.ui.primitives import draw_alert
+from pixie.widgets import ProgressBar, PulseTrain, RadarPulse, StepTracker
+from tools.rf._visuals import anim_phase, durations_of, protocol_label, signal_detail
 from tools.rf.ism_frequencies import DEFAULT_FREQ_MHZ, find_active_frequency
 from tools.rf.protocols import try_decode
 
 _HEADER_H = HEADER_H
 _PAD_X    = 4
 _PAD_Y    = 4
+_STEPS_H  = 30
+_STEPS    = ["Sweep", "Capture", "Replay"]
+_CAPTURE_TIMEOUT_S = 10.0
+_SENT_FLASH_S = 2.0
 
 
 @flint_tool
@@ -28,7 +32,13 @@ class RfScanTool:
     category = "RF"
     icon     = ""  # fa-broadcast-tower
     help_text = """# RF Scan
-Scans the 433/315 MHz bands for RF signals using the CC1101 module.
+Finds a wireless remote for you. The device checks the common 315 / 433 MHz
+frequencies one by one, then records the first signal it hears.
+
+# How to use
+1. Sweep: press OK, then press your remote's button repeatedly.
+2. Capture: when a frequency lights up, keep pressing until it is recorded.
+3. Replay: press OK to send the captured signal again.
 
 # Controls
 OK      Scan / Replay captured signal
@@ -44,6 +54,11 @@ BACK    Exit
         self._error: str | None = None
         self._stop = threading.Event()
         self._freq_mhz: float = DEFAULT_FREQ_MHZ
+        self._stage: str = "sweep"          # "sweep" | "capture"
+        self._probe: tuple[float, int, int] = (DEFAULT_FREQ_MHZ, 0, 1)
+        self._capture_started: float = 0.0
+        self._sending: bool = False
+        self._sent_at: float | None = None
 
     # ------------------------------------------------------------------ #
     # Tool contract                                                        #
@@ -64,11 +79,7 @@ BACK    Exit
         _t = theme or Theme()
         w, h = img.width, img.height
 
-        font_base = _default_font(_t.font_size_md)
-
-        # Background
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-
         draw_tool_header(c, img, "RF SCAN & COPY", title_color=_t.accent, bg_color=_t.status_bg)
         freq_label = f"{self._freq_mhz:.2f} MHz"
         # draw_badge defaults to font_size_xs internally — measure with the
@@ -76,70 +87,121 @@ BACK    Exit
         badge_w = int(_default_font(_t.font_size_xs).getlength(freq_label)) + 8
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), freq_label, variant="cyan")
 
-        content_top    = _HEADER_H + _PAD_Y
-        content_bottom = h - HINT_H - _PAD_Y
-        cy = content_top + 6
+        top = _HEADER_H + _PAD_Y
+        bottom = h - HINT_H - _PAD_Y
+        steps_rect = (_PAD_X, top, w - 2 * _PAD_X, _STEPS_H)
+        body = (_PAD_X, top + _STEPS_H, w - 2 * _PAD_X, bottom - top - _STEPS_H)
 
         if self._error:
-            c.text((_PAD_X, cy), f"ERR: {self._error[:38]}", font=font_base, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
+            StepTracker(_STEPS, 0 if self._stage == "sweep" else 1).render(c, img, steps_rect)
+            self._render_error(c, img, _t, body)
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         if self._scanning:
-            c.text((_PAD_X, cy), "Scanning...", font=font_base, fill=WARNING)
+            StepTracker(_STEPS, 0 if self._stage == "sweep" else 1).render(c, img, steps_rect)
+            if self._stage == "sweep":
+                self._render_sweep(c, img, _t, body)
+            else:
+                self._render_capture(c, img, _t, body)
             render_key_hints(c, img, hints=[("BACK", "Stop")], text_color=_t.muted)
             return
 
         if self._signal is None:
-            c.text((_PAD_X, cy), "Press OK to scan for a signal.", font=font_base, fill=_t.muted)
+            StepTracker(_STEPS, 0).render(c, img, steps_rect)
+            draw_alert(img, (body[0], body[1] + 4, body[0] + body[2], body[1] + 22),
+                       "Press OK, then use your remote", draw=c, variant="info")
+            small = _default_font(_t.font_size_xs)
+            c.text((body[0], body[1] + 32), "Checks 315 / 433 MHz and records", font=small, fill=_t.muted)
+            c.text((body[0], body[1] + 46), "the first signal it hears.", font=small, fill=_t.muted)
             render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
-        # Signal captured — render stats grid
-        sig = self._signal
-        freq_mhz = sig["freq_hz"] / 1_000_000
-        key_hex  = f"0x{sig['key']:X}" if sig["key"] else "RAW"
-        proto    = sig["protocol"][:10]
-        bits     = str(sig["bit_len"])
-
-        grid = StatsGrid(cards=[
-            StatCard("FREQ",  f"{freq_mhz:.3f}"),
-            StatCard("PROTO", proto),
-            StatCard("KEY",   key_hex),
-            StatCard("BITS",  bits),
-        ])
-        # 4th element is a height, not content_bottom's absolute y.
-        rect = (0, content_top, w, content_bottom - content_top)
-        grid.render(c, img, rect)
-
+        StepTracker(_STEPS, 3 if self._sent_recently() else 2).render(c, img, steps_rect)
+        self._render_captured(c, img, _t, body)
         render_key_hints(c, img, hints=[
             ("OK",   "Replay"),
             ("TAB",  "Re-scan"),
             ("BACK", "Exit"),
         ], text_color=_t.muted)
 
+    def _render_sweep(self, c, img, _t, body) -> None:
+        x, y, w, h = body
+        freq, idx, total = self._probe
+        RadarPulse(anim_phase(), color=_t.accent, bg=_t.bg).render(c, img, (x, y, 64, 64))
+        font = _default_font(_t.font_size_md)
+        small = _default_font(_t.font_size_xs)
+        tx = x + 76
+        c.text((tx, y + 2), "Sweeping...", font=font, fill=WARNING)
+        c.text((tx, y + 20), f"Trying {freq:.3f} MHz", font=small, fill=_t.fg)
+        c.text((tx, y + 32), "Keep pressing your remote.", font=small, fill=_t.fg)
+        ProgressBar((idx + 1) / max(1, total), color=WARNING).render(c, img, (tx, y + 50, w - 76, 8))
+        c.text((tx, y + 60), f"{idx + 1} of {total} frequencies", font=small, fill=_t.muted)
+
+    def _render_capture(self, c, img, _t, body) -> None:
+        x, y, w, h = body
+        RadarPulse(anim_phase(0.9), color=_t.accent, bg=_t.bg).render(c, img, (x, y, 64, 64))
+        font = _default_font(_t.font_size_md)
+        small = _default_font(_t.font_size_xs)
+        tx = x + 76
+        c.text((tx, y + 2), "Signal found!", font=font, fill=SUCCESS)
+        c.text((tx, y + 20), f"{self._freq_mhz:.3f} MHz", font=small, fill=_t.fg)
+        c.text((tx, y + 32), "Press the remote again.", font=small, fill=_t.fg)
+        elapsed = time.monotonic() - self._capture_started
+        ProgressBar(elapsed / _CAPTURE_TIMEOUT_S, color=SUCCESS).render(c, img, (tx, y + 50, w - 76, 8))
+        left = max(0, int(_CAPTURE_TIMEOUT_S - elapsed + 0.999))
+        c.text((tx, y + 60), f"{left}s left", font=small, fill=_t.muted)
+
+    def _render_captured(self, c, img, _t, body) -> None:
+        x, y, w, h = body
+        sig = self._signal or {}
+        PulseTrain(durations_of(sig), color=_t.accent).render(c, img, (x, y, w, 32))
+        font = _default_font(_t.font_size_md)
+        small = _default_font(_t.font_size_xs)
+        c.text((x, y + 36), protocol_label(sig), font=font, fill=_t.fg)
+        c.text((x, y + 52), signal_detail(sig), font=small, fill=_t.muted)
+        box = (x, y + 74, x + w, y + 92)
+        if self._sending:
+            draw_alert(img, box, "Sending...", draw=c, variant="warning")
+        elif self._sent_recently():
+            draw_alert(img, box, "Sent! Check your receiver.", draw=c, variant="success")
+        else:
+            draw_alert(img, box, "Captured. OK sends it again.", draw=c, variant="success")
+
+    def _render_error(self, c, img, _t, body) -> None:
+        x, y, w, h = body
+        tips = {
+            "No signal found": "No remote heard on any frequency.",
+            "Receive timeout": "Heard it, but could not record.",
+            "No RF hardware detected": "RF module not found (CC1101).",
+        }
+        msg = tips.get(self._error or "", f"Error: {(self._error or '')[:28]}")
+        draw_alert(img, (x, y, x + w, y + 18), msg[:36], draw=c, variant="error")
+        small = _default_font(_t.font_size_xs)
+        c.text((x, y + 26), "Tips: press the remote right next to", font=small, fill=_t.muted)
+        c.text((x, y + 40), "the device and keep it pressed, or", font=small, fill=_t.muted)
+        c.text((x, y + 54), "use RF Listen to pick a frequency.", font=small, fill=_t.muted)
+
+    def _sent_recently(self) -> bool:
+        return self._sent_at is not None and time.monotonic() - self._sent_at < _SENT_FLASH_S
+
     def on_key(self, ctx, key: str) -> str | None:
-        if key == "TAB" and not self._scanning:
-            self._signal = None
-            self._error  = None
-            self._stop.clear()
-            self._scanning = True
-            threading.Thread(target=self._worker, daemon=True).start()
+        busy = self._scanning or self._sending
+        if key == "TAB" and not busy:
+            self._begin_scan()
             return None
 
-        if key == "OK" and not self._scanning:
+        if key == "OK" and not busy:
             if self._signal is not None:
+                self._sending = True
+                self._sent_at = None
                 threading.Thread(
                     target=self._replay_worker,
                     args=(dict(self._signal), self._freq_mhz),
                     daemon=True,
                 ).start()
             else:
-                self._signal = None
-                self._error  = None
-                self._stop.clear()
-                self._scanning = True
-                threading.Thread(target=self._worker, daemon=True).start()
+                self._begin_scan()
             return None
 
         if key == "BACK":
@@ -148,9 +210,21 @@ BACK    Exit
             return "BACK"
         return None
 
+    def _begin_scan(self) -> None:
+        self._signal = None
+        self._error = None
+        self._stage = "sweep"
+        self._probe = (self._freq_mhz, 0, 1)
+        self._stop.clear()
+        self._scanning = True
+        threading.Thread(target=self._worker, daemon=True).start()
+
     # ------------------------------------------------------------------ #
     # Worker threads                                                       #
     # ------------------------------------------------------------------ #
+
+    def _on_probe(self, freq: float, idx: int, total: int) -> None:
+        self._probe = (freq, idx, total)
 
     def _worker(self) -> None:
         try:
@@ -160,7 +234,9 @@ BACK    Exit
                 return
 
             # Step 1: sweep known ISM frequencies for an active one
-            found = find_active_frequency(self._ctx.hal, self._freq_mhz, self._stop)
+            self._stage = "sweep"
+            found = find_active_frequency(
+                self._ctx.hal, self._freq_mhz, self._stop, on_probe=self._on_probe)
             if self._stop.is_set():
                 return
             if found is None:
@@ -170,7 +246,9 @@ BACK    Exit
             self._freq_mhz = found
 
             # Step 2: capture one signal at that frequency
-            signal = self._ctx.hal.rf_receive(self._freq_mhz, timeout_s=10.0)
+            self._stage = "capture"
+            self._capture_started = time.monotonic()
+            signal = self._ctx.hal.rf_receive(self._freq_mhz, timeout_s=_CAPTURE_TIMEOUT_S)
             if self._stop.is_set():
                 return
             if signal is None:
@@ -189,8 +267,11 @@ BACK    Exit
     def _replay_worker(self, signal: dict, freq_mhz: float) -> None:
         try:
             self._ctx.hal.rf_transmit(signal, freq_mhz)
+            self._sent_at = time.monotonic()
         except Exception as exc:
             self._error = str(exc)[:50]
+        finally:
+            self._sending = False
 
     # ------------------------------------------------------------------ #
     # CLI support (Track 2)                                                #

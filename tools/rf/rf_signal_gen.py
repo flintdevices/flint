@@ -4,11 +4,11 @@ import threading
 from flint.core.context import FlintContext
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
-from flint.display.theme import ERROR, SUCCESS
 from flint.ui.key_hints import render_key_hints
-from flint.ui.primitives import draw_tool_header, HEADER_H
+from flint.ui.primitives import draw_alert, draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from tools.rf.ism_frequencies import DEFAULT_FREQ_MHZ
+from pixie.widgets import PulseTrain
+from tools.rf.ism_frequencies import DEFAULT_FREQ_MHZ, describe_frequency
 from tools.rf.protocols import encode_princeton
 
 _HEADER_H = HEADER_H
@@ -29,8 +29,9 @@ class RfSignalGenTool:
     category = "RF"
     icon     = ""  # fa-key
     help_text = """# RF Signal Gen
-Manually construct and transmit a Princeton/EV1527 fixed-code signal —
-for testing decoders and access-control systems you're authorized to test.
+Build a remote-control code by hand and transmit it. The waveform on top is
+exactly what will be sent. For testing decoders and access-control systems
+you're authorized to test.
 
 # Controls
 TAB          Switch between KEY and FREQ
@@ -64,31 +65,44 @@ BACK         Exit
         _t = theme or Theme()
         w, h = img.width, img.height
         font_md = _default_font(_t.font_size_md)
-        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
         draw_tool_header(c, img, "RF SIGNAL GEN", title_color=_t.accent, bg_color=_t.status_bg)
 
-        content_top = _HEADER_H + _PAD_Y
-        cy = content_top + 4
+        top = _HEADER_H + _PAD_Y
+        body_w = w - _PAD_X * 2
 
-        c.text((_PAD_X, cy), "Princeton (EV1527), 24-bit", font=font_sm, fill=_t.muted)
-        cy += 16
+        # What will go on the air: Princeton frame for the current key.
+        durations = [int(p) for p in encode_princeton(self._key, te=_DEFAULT_TE).split()]
+        c.text((_PAD_X, top - 2), "Signal preview (Princeton 24-bit)", font=font_xs, fill=_t.muted)
+        PulseTrain(durations[:50], color=_t.accent).render(c, img, (_PAD_X, top + 14, body_w, 28))
 
-        key_color = _t.accent if self._focus == "key" else _t.fg
-        c.text((_PAD_X, cy), f"KEY:  0x{self._key:06X}", font=font_md, fill=key_color)
-        cy += 20
+        row_y = top + 50
+        for field, label, value in (
+            ("key", "KEY", f"0x{self._key:06X}"),
+            ("freq", "FREQ", f"{self._freq_mhz:.2f} MHz"),
+        ):
+            focused = self._focus == field
+            if focused:
+                c.rectangle([(_PAD_X, row_y - 1), (_PAD_X + 2, row_y + 14)], fill=_t.accent)
+            c.text((_PAD_X + 8, row_y), f"{label}:", font=font_md, fill=_t.muted)
+            c.text((_PAD_X + 56, row_y), value, font=font_md, fill=_t.accent if focused else _t.fg)
+            if focused:
+                hint = "LEFT/RIGHT to change"
+                c.text((w - _PAD_X - int(font_xs.getlength(hint)), row_y + 2), hint,
+                       font=font_xs, fill=_t.muted)
+            row_y += 18
 
-        freq_color = _t.accent if self._focus == "freq" else _t.fg
-        c.text((_PAD_X, cy), f"FREQ: {self._freq_mhz:.2f} MHz", font=font_md, fill=freq_color)
-        cy += 24
+        c.text((_PAD_X + 56, row_y - 2), describe_frequency(self._freq_mhz), font=font_xs, fill=_t.muted)
 
+        box = (_PAD_X, row_y + 14, _PAD_X + body_w, row_y + 32)
         if self._error:
-            c.text((_PAD_X, cy), f"ERR: {self._error[:38]}", font=font_sm, fill=ERROR)
-        elif self._last_sent is not None:
-            c.text((_PAD_X, cy), f"Sent 0x{self._last_sent:06X}", font=font_sm, fill=SUCCESS)
+            draw_alert(img, box, f"Error: {self._error[:28]}", draw=c, variant="error")
         elif self._sending:
-            c.text((_PAD_X, cy), "Sending...", font=font_sm, fill=_t.muted)
+            draw_alert(img, box, "Sending...", draw=c, variant="warning")
+        elif self._last_sent is not None:
+            draw_alert(img, box, f"Sent 0x{self._last_sent:06X}", draw=c, variant="success")
 
         render_key_hints(c, img, hints=[
             ("OK", "Send"), ("TAB", "Switch"), ("BACK", "Exit"),

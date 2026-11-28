@@ -57,6 +57,13 @@ Tools and screens **must not call PIL draw methods directly**. All drawing goes 
 | `SelectField` | interactive | LEFT/RIGHT enum picker |
 | `Modal` | interactive | Confirmation overlay (title + message + YES/NO) |
 | `Canvas` | render-only | Clipped surface for custom painter callbacks |
+| `SignalMeter` | render-only | Segmented strength bar + WEAK/FAIR/STRONG word + dBm (`signal_quality()` is the pure mapping) |
+| `ProgressBar` | render-only | Thin 0..1 bar for timeouts and known totals |
+| `RadarPulse` | render-only | Expanding rings, phase supplied by the caller's clock — "the radio is active" |
+| `StepTracker` | render-only | Numbered steps (done / current / next) for multi-step flows |
+| `PulseTrain` | render-only | Square-wave picture of signed-µs pulses (`pulse_points()` does the layout) |
+| `FreqDial` | render-only | Radio-style tuning ruler with a centre pointer and known-frequency marks |
+| `SpectrumBars` | render-only | Bar spectrum with dBm grid, peak highlight, sweep cursor and x-axis labels |
 | `draw_scrollbar` | function | Vertical scrollbar; renders only when `total > visible` |
 
 All widgets follow the `Widget` protocol: `render(draw, img, rect)`. Interactive widgets also expose `on_key(key) -> bool`, returning `True` when the key was consumed.

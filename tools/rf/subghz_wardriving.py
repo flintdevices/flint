@@ -6,11 +6,12 @@ import time
 from flint.core.context import FlintContext
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
-from flint.display.theme import ERROR
+from flint.display.theme import ERROR, WARNING
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
-from pixie.widgets import ScrollableTable
+from pixie.widgets import RadarPulse, ScrollableTable
+from tools.rf._visuals import anim_phase
 from tools.rf.ism_frequencies import DEFAULT_FREQ_MHZ, find_active_frequency
 from tools.rf.protocols import try_decode
 
@@ -91,7 +92,12 @@ BACK     Exit
             return
 
         if not self._log:
-            c.text((_PAD_X, content_top + 4), "Listening for signals...", font=font_sm, fill=_t.muted)
+            RadarPulse(anim_phase(), color=_t.accent, bg=_t.bg).render(
+                c, img, (_PAD_X, content_top + 4, 64, 64))
+            small = _default_font(_t.font_size_xs)
+            c.text((_PAD_X + 76, content_top + 6), "Listening...", font=font_sm, fill=WARNING)
+            c.text((_PAD_X + 76, content_top + 24), "Every signal heard is logged", font=small, fill=_t.fg)
+            c.text((_PAD_X + 76, content_top + 36), "with GPS. Keep moving.", font=small, fill=_t.fg)
             render_key_hints(c, img, hints=[("BACK", "Exit")], text_color=_t.muted)
             return
 

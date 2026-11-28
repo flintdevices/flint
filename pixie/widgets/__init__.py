@@ -16,6 +16,13 @@ from pixie.widgets.canvas import Canvas
 from pixie.widgets.step_histogram import StepHistogram
 from pixie.widgets.pie_chart import PieChart
 from pixie.widgets.battery_icon import BatteryIcon
+from pixie.widgets.signal_meter import SignalMeter, signal_quality
+from pixie.widgets.progress_bar import ProgressBar
+from pixie.widgets.radar_pulse import RadarPulse
+from pixie.widgets.step_tracker import StepTracker
+from pixie.widgets.pulse_train import PulseTrain
+from pixie.widgets.freq_dial import FreqDial
+from pixie.widgets.spectrum_bars import SpectrumBars
 
 __all__ = [
     "Widget",
@@ -31,4 +38,11 @@ __all__ = [
     "StepHistogram",
     "PieChart",
     "BatteryIcon",
+    "SignalMeter", "signal_quality",
+    "ProgressBar",
+    "RadarPulse",
+    "StepTracker",
+    "PulseTrain",
+    "FreqDial",
+    "SpectrumBars",
 ]

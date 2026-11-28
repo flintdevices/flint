@@ -5,10 +5,12 @@ import time
 from flint.core.context import FlintContext
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
-from flint.display.theme import WARNING, ERROR
+from flint.display.theme import WARNING
 from flint.ui.key_hints import render_key_hints
-from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
+from flint.ui.primitives import draw_alert, draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
+from pixie.widgets import ProgressBar, PulseTrain, RadarPulse
+from tools.rf._visuals import anim_phase
 from tools.rf.ism_frequencies import DEFAULT_FREQ_MHZ
 from tools.rf.protocols import encode_princeton
 
@@ -24,6 +26,17 @@ _DEFAULT_TE = 350
 _TX_DELAY_S = 0.05  # gap between transmissions
 
 
+def _format_eta(seconds: float) -> str:
+    """Rough duration in the unit a person would say out loud."""
+    if seconds < 90:
+        return f"~{seconds:.0f} sec"
+    if seconds < 5400:
+        return f"~{seconds / 60:.0f} min"
+    if seconds < 2 * 86400:
+        return f"~{seconds / 3600:.0f} hours"
+    return f"~{seconds / 86400:.0f} days"
+
+
 @flint_tool
 class RfBruteforceTool:
     id       = "rf_bruteforce"
@@ -31,9 +44,10 @@ class RfBruteforceTool:
     category = "RF"
     icon     = ""  # fa-list-ol
     help_text = """# RF Bruteforce
-Systematically transmits every possible Princeton/EV1527 fixed code —
-for testing fixed-code garage/gate systems you're authorized to test.
-Full 24-bit spaces take hours; lower bit counts finish in minutes.
+Tries every possible fixed code one after another, like pressing every
+combination on a remote — for garage/gate systems you're authorized to test.
+Each extra bit doubles the time: 12 bits takes minutes, 24 bits takes hours.
+The bar shows how far along it is.
 
 # Controls
 LEFT/RIGHT  Adjust bit count
@@ -68,7 +82,7 @@ BACK        Stop / Exit
         _t = theme or Theme()
         w, h = img.width, img.height
         font_md = _default_font(_t.font_size_md)
-        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
         draw_tool_header(c, img, "RF BRUTEFORCE", title_color=_t.accent, bg_color=_t.status_bg)
@@ -77,28 +91,42 @@ BACK        Stop / Exit
         badge_w = int(_default_font(_t.font_size_xs).getlength(freq_label)) + 8
         draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), freq_label, variant="cyan")
 
-        content_top = _HEADER_H + _PAD_Y
-        cy = content_top + 4
-
+        top = _HEADER_H + _PAD_Y
+        body_w = w - _PAD_X * 2
         total = 1 << self._bits
-        c.text((_PAD_X, cy), f"BITS: {self._bits}  ({total:,} codes)", font=font_sm, fill=_t.muted)
-        cy += 18
 
         if self._error:
-            c.text((_PAD_X, cy), f"ERR: {self._error[:38]}", font=font_sm, fill=ERROR)
+            draw_alert(img, (_PAD_X, top + 4, _PAD_X + body_w, top + 22),
+                       f"Error: {self._error[:28]}", draw=c, variant="error")
             render_key_hints(c, img, hints=[("OK", "Start"), ("BACK", "Exit")], text_color=_t.muted)
             return
 
         if self._running:
-            pct = int(self._current_code / total * 100) if total else 0
-            c.text((_PAD_X, cy), f"0x{self._current_code:06X} / 0x{total-1:06X}",
-                    font=font_md, fill=WARNING)
-            cy += 20
-            c.text((_PAD_X, cy), f"{pct}%", font=font_sm, fill=_t.muted)
+            frac = self._current_code / total if total else 0.0
+            RadarPulse(anim_phase(0.8), color=WARNING, bg=_t.bg, outward=True).render(
+                c, img, (_PAD_X, top + 2, 56, 56))
+            tx = _PAD_X + 68
+            c.text((tx, top + 2), "Transmitting codes...", font=font_md, fill=WARNING)
+            c.text((tx, top + 22), f"0x{self._current_code:06X}", font=font_md, fill=_t.fg)
+            c.text((tx, top + 40), f"of 0x{total - 1:06X}", font=font_xs, fill=_t.muted)
+            ProgressBar(frac, color=WARNING).render(c, img, (_PAD_X, top + 64, body_w, 10))
+            c.text((_PAD_X, top + 78), f"{int(frac * 100)}% done", font=font_xs, fill=_t.muted)
+            code_wave = [int(p) for p in encode_princeton(self._current_code, te=_DEFAULT_TE).split()]
+            PulseTrain(code_wave[:50], color=_t.accent).render(c, img, (_PAD_X, top + 94, body_w, 24))
             render_key_hints(c, img, hints=[("BACK", "Stop")], text_color=_t.muted)
             return
 
-        c.text((_PAD_X, cy), "Press OK to start.", font=font_sm, fill=_t.muted)
+        # Idle: show the size of the job before it starts.
+        c.text((_PAD_X, top + 2), "Code length", font=font_xs, fill=_t.muted)
+        ProgressBar(self._bits / _BITS_MAX, color=_t.accent).render(
+            c, img, (_PAD_X, top + 16, body_w, 10))
+        c.text((_PAD_X, top + 30), f"{self._bits} bits", font=font_md, fill=_t.fg)
+        c.text((_PAD_X + 80, top + 33), f"{total:,} codes", font=font_xs, fill=_t.muted)
+        eta_s = total * (_TX_DELAY_S + 0.02)
+        draw_alert(img, (_PAD_X, top + 58, _PAD_X + body_w, top + 76),
+                   f"Takes {_format_eta(eta_s)} on air", draw=c,
+                   variant="warning" if eta_s >= 3600 else "info")
+        c.text((_PAD_X, top + 84), "Fewer bits = faster. 12 is a good start.", font=font_xs, fill=_t.muted)
         render_key_hints(c, img, hints=[
             ("LEFT/RIGHT", "Bits"), ("OK", "Start"), ("BACK", "Exit"),
         ], text_color=_t.muted)

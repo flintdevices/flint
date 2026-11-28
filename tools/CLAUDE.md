@@ -113,6 +113,41 @@ Non-negotiable rules for tool code:
 - **Device capabilities:** Check `ctx.capabilities.has_keyboard` before assuming keyboard input.
 - **Layer graph:** Tools import from `flint.ui.*`, `flint.display.*`, `flint.hal.*`, `flint.core.*`. The only permitted import from `flint.shell.*` is `ShellTool`.
 
+## Rich visuals for beginners (product requirement)
+
+A tool screen must be usable by someone who has never done RF/Wi-Fi/NFC work. Raw text lines
+and `draw_badge` chips alone are **not enough**: show what is happening, where the user is in
+the flow, and what to do next — visually.
+
+Every tool screen should answer three questions at a glance, without reading prose:
+
+1. **Where am I?** A step indicator for multi-step flows (`StepTracker`: Tune → Listen → Replay).
+2. **What is the device doing right now?** Live motion/feedback — `RadarPulse` while listening or
+   sweeping, `ProgressBar` for anything with a timeout or a known total. Never a frozen
+   "Scanning..." string.
+3. **What did I get / what do I do next?** Show the data as a picture (`PulseTrain` for a captured
+   signal, `SpectrumBars` for a band sweep, `SignalMeter` for strength, `FreqDial` for tuning), then a
+   plain-language sentence ("Signal captured — press OK to send it again"), then the key hints.
+
+Rules:
+
+- Prefer a pixie widget over a number: signal strength is a `SignalMeter` with a WEAK/FAIR/STRONG
+  word, not "-72 dBm" alone. Keep the number as secondary detail.
+- Errors and empty states are guidance, not dead ends: say what was tried and what to try next
+  (`draw_alert`), e.g. "Nothing heard. Hold the remote close and press it again."
+- Name jargon once in plain words (e.g. "433.92 MHz · most remotes and garage doors").
+- If a visual is missing, add a reusable widget to `pixie/widgets/` (zero `flint.*` imports) rather
+  than hand-drawing inside the tool — see the `pixie-widget-authoring` skill.
+- Animated visuals take their phase from the clock (`time.monotonic()`), never from `sleep` in
+  `render()`.
+
+**Reference implementation:** the RF tools (`tools/rf/rf_listen.py`, `rf_scan.py`,
+`rf_spectrum.py`).
+
+**Review backlog:** the other categories (Wi-Fi, Bluetooth, NFC, IR, LoRa, System, …) have not been
+audited against this requirement yet. Review them one category at a time, ideally via the
+`ui-review` skill, and open a GitHub issue per category.
+
 ## Verification
 
 ```bash
