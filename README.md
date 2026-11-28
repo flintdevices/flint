@@ -205,6 +205,7 @@ flint
 | Tool | Description |
 |------|-------------|
 | `tvbgone` | Broadcast TV power-off IR signals |
+| `ir_remote` | Learn buttons from a real remote, save them, and send them later |
 
 ### System
 
