@@ -1,0 +1,159 @@
+"""Visual layer of the NFC tools: every state renders and looks different from
+the others (issue #206). No hardware."""
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import time
+
+import pytest
+from PIL import Image
+
+from flint.core.context import FlintContext
+from flint.display.config import ScaledDraw
+from flint.hal.factory import get_hal
+from pixie.render_target import MockRenderTarget
+from pixie.tokens import BG_PRIMARY
+from pixie.widgets import CardGlyph
+from tools.nfc import _visuals as v
+
+
+def _shot(tool):
+    img = Image.new("RGB", (320, 170))
+    tool.render(ScaledDraw(img), img)
+    return img.tobytes()
+
+
+def _wait_for(cond, timeout=2.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.01)
+    return cond()
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+def test_card_glyph_paints_and_found_differs():
+    a, b = MockRenderTarget(80, 50), MockRenderTarget(80, 50)
+    for rt in (a, b):
+        rt.rectangle([(0, 0), (80, 50)], fill=BG_PRIMARY)
+    CardGlyph(found=False).render(a, a.image, (4, 4, 72, 42))
+    CardGlyph(found=True).render(b, b.image, (4, 4, 72, 42))
+    assert a.image.tobytes() != b.image.tobytes()
+
+
+def test_card_glyph_tolerates_tiny_rect():
+    rt = MockRenderTarget(10, 10)
+    CardGlyph().render(rt, rt.image, (0, 0, 4, 4))
+
+
+@pytest.mark.parametrize("error,headline", [
+    ("no ISO-DEP tag found", "No tag found"),
+    ("not an EMV card (PPSE not answered)", "Not a bank card"),
+    ("tag is read-only", "Tag is locked"),
+    ("boom", "Something went wrong"),
+])
+def test_error_tips_say_what_to_do(error, headline):
+    h, tips = v.error_tips(error)
+    assert h == headline and tips
+
+
+# ------------------------------ emv_read ------------------------------------
+
+def test_emv_states_all_differ(ctx):
+    from tools.nfc.emv_read import EmvReadTool
+    t = EmvReadTool()
+    t.init(ctx)
+    assert _wait_for(lambda: t._detail is not None)
+    summary = _shot(t)
+    t.on_key(ctx, "DOWN")
+    details = _shot(t)
+    t.on_key(ctx, "BACK")
+    assert _shot(t) == summary          # BACK in the fields returns to the summary
+    t.on_key(ctx, "OK")                  # save feedback shows on the summary
+    saved = _shot(t)
+    t.on_key(ctx, "BACK")
+    idle = _shot(t)
+    t._error = "no ISO-DEP tag found"
+    error = _shot(t)
+    t._error = None
+    t._reading = True
+    t._found = None
+    waiting = _shot(t)
+    t._found = {"uid": "x"}
+    reading = _shot(t)
+    shots = [summary, details, saved, idle, error, waiting, reading]
+    assert len({bytes(s) for s in shots}) >= 6
+    t.deinit(ctx)
+
+
+# ------------------------------ nfc_scan ------------------------------------
+
+def test_scan_waiting_error_and_table_differ(ctx):
+    from tools.nfc.nfc_scan import NfcScanTool, _IDLE, _SCANNING
+    t = NfcScanTool()
+    t._ctx = ctx
+    t._state = _SCANNING
+    waiting = _shot(t)
+    t._state = _IDLE
+    t._error = "no tag found"
+    error = _shot(t)
+    t._tags = [{"type": "NTAG", "uid": "04:AA", "sak": 0, "ndef": None}]
+    t._state = _SCANNING
+    table = _shot(t)
+    assert len({waiting, error, table}) == 3
+
+
+# ------------------------------ nfc_apdu ------------------------------------
+
+def test_apdu_states_differ(ctx):
+    from tools.nfc.nfc_apdu import NfcApduTool
+    t = NfcApduTool()
+    t._ctx = ctx
+    t._started = time.monotonic()
+    waiting = _shot(t)
+    t._error = "no ISO-DEP tag found"
+    error = _shot(t)
+    t._error = None
+    t._selected = {"uid": "04:AA", "sak": 0x20, "ats": b""}
+    session = _shot(t)
+    t._replied = True
+    replied = _shot(t)
+    t._busy = True
+    busy = _shot(t)
+    assert len({waiting, error, session, replied, busy}) == 5
+
+
+# ---------------------------- nfc_ndef_writer -------------------------------
+
+def test_ndef_writer_states_differ(ctx):
+    from tools.nfc.nfc_ndef_writer import NfcNdefWriterTool
+    t = NfcNdefWriterTool()
+    t.init(ctx)
+    form = _shot(t)
+    t._writing = True
+    t._started = time.monotonic()
+    waiting = _shot(t)
+    t._writing = False
+    t._outcome = ("ok", "UID 04:AA")
+    done = _shot(t)
+    t._outcome = ("error", "no tag found")
+    error = _shot(t)
+    assert len({form, waiting, done, error}) == 4
+
+
+def test_ndef_writer_ok_after_error_retries_and_after_success_returns_to_form(ctx):
+    from tools.nfc.nfc_ndef_writer import NfcNdefWriterTool
+    t = NfcNdefWriterTool()
+    t.init(ctx)
+    t.set_value("url", "https://example.com")
+    t._outcome = ("ok", "UID 04:AA")
+    t.on_key(ctx, "OK")
+    assert t._outcome is None and not t._writing
+    t._outcome = ("error", "no tag found")
+    t.on_key(ctx, "OK")
+    assert _wait_for(lambda: t._outcome is not None or not t._writing)

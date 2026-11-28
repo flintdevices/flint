@@ -10,15 +10,19 @@ ctx.hal.nfc_write_ndef().
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any, Callable
 
 from flint.core.tool import flint_tool
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from pixie.screens.param_screen import ParamDef
+from pixie.widgets import CardGlyph, StepTracker
+from tools.nfc._visuals import STEPS_H, anim_phase, draw_error, draw_waiting
 from tools.nfc._ndef import NdefBuildError, build_text_record, build_uri_record, build_vcard_record, build_wifi_record
 
 _KINDS = ["URL", "TEXT", "WIFI", "VCARD"]
 _AUTH_CHOICES = ["Open", "WPA-Personal", "WPA2-Personal"]
+_STEPS = ["Fill", "Tap tag", "Done"]
 _WRITE_TIMEOUT_S = 15.0  # generous: the user places the tag after pressing WRITE
 
 
@@ -92,10 +96,13 @@ BACK    Exit
         super().__init__("NDEF WRITER", _rows_for_kind("URL", "ready"), button_label="WRITE")
         self._ctx: Any = None
         self._writing = False
+        self._outcome: "tuple[str, str] | None" = None   # ("ok"|"error", message) once a write ended
+        self._started = 0.0
         self._lock = threading.Lock()
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
+        self._outcome = None
 
     def deinit(self, ctx: Any) -> None:
         pass
@@ -103,7 +110,55 @@ BACK    Exit
     def _key_hints(self) -> list[tuple[str, str]]:
         return [("OK", "Edit/Write"), ("◄ ►", "Change"), ("▲▼", "Move"), ("BACK", "Exit")]
 
+    def render(self, c: Any, img: Any, theme: Any = None) -> None:  # type: ignore[override]
+        if not self._writing and self._outcome is None:
+            super().render(c, img, theme)
+            return
+        from flint.display.config import _default_font
+        from flint.ui.key_hints import render_key_hints
+        from flint.ui.primitives import HEADER_H, draw_alert, draw_tool_header
+        from flint.ui.theme import Theme
+
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "NDEF WRITER", title_color=t.accent, bg_color=t.status_bg)
+        top = HEADER_H + 4
+        body = (4, top + STEPS_H, w - 8, h - 13 - 4 - top - STEPS_H)
+        kind = self.values.get("kind", "URL")
+        if self._writing:
+            StepTracker(_STEPS, 1).render(c, img, (4, top, w - 8, STEPS_H))
+            draw_waiting(c, img, t, body, "Tap a tag now",
+                         [f"Writing your {kind} record.", "Hold a blank NTAG tag", "flat on the reader."],
+                         elapsed=time.monotonic() - self._started, timeout=_WRITE_TIMEOUT_S)
+            hints = [("BACK", "Exit")]
+        elif self._outcome and self._outcome[0] == "ok":
+            StepTracker(_STEPS, 3).render(c, img, (4, top, w - 8, STEPS_H))
+            x, y, bw, _bh = body
+            CardGlyph(found=True, phase=anim_phase()).render(c, img, (x, y + 4, 72, 46))
+            small = _default_font(t.font_size_xs)
+            c.text((x + 84, y + 8), f"{kind} written", font=_default_font(t.font_size_md), fill=t.fg)
+            c.text((x + 84, y + 26), self._outcome[1][:26], font=small, fill=t.muted)
+            draw_alert(img, (x, y + 58, x + bw, y + 76), "Done. Tap the tag on a phone.", draw=c, variant="success")
+            hints = [("OK", "Write another"), ("BACK", "Exit")]
+        else:
+            StepTracker(_STEPS, 1).render(c, img, (4, top, w - 8, STEPS_H))
+            draw_error(c, img, t, body, self._outcome[1] if self._outcome else None)
+            hints = [("OK", "Retry"), ("BACK", "Exit")]
+        render_key_hints(c, img, hints=hints, text_color=t.muted)
+
     def on_key(self, ctx: Any, key: str) -> str | tuple | None:  # type: ignore[override]
+        if self._outcome is not None and not self._writing:
+            if key == "BACK":
+                return "BACK"
+            if key == "OK":
+                ok = self._outcome[0] == "ok"
+                self._outcome = None
+                if not ok:
+                    self._start_write()
+            return None
+        if self._writing:
+            return "BACK" if key == "BACK" else None
         if self.at_row("kind") and key in ("LEFT", "RIGHT"):
             prev_kind = self.values["kind"]
             result = super().on_key(key)
@@ -131,6 +186,7 @@ BACK    Exit
             return
 
         self.set_value("status", "place tag on reader...")
+        self._started = time.monotonic()
         threading.Thread(target=self._write_worker, args=(message,), daemon=True).start()
 
     def _write_worker(self, message: bytes) -> None:
@@ -138,12 +194,16 @@ BACK    Exit
             result = self._ctx.hal.nfc_write_ndef(message, timeout_s=_WRITE_TIMEOUT_S)
             if result is None:
                 self.set_value("status", "no tag presented")
+                self._outcome = ("error", "no tag found")
             elif result["written"]:
                 self.set_value("status", f"written: {result['uid']}"[:48])
+                self._outcome = ("ok", f"UID {result['uid']}")
             else:
                 self.set_value("status", f"ERR: {result['reason']}"[:48])
+                self._outcome = ("error", str(result["reason"]))
         except Exception as exc:
             self.set_value("status", f"ERR: {exc}"[:48])
+            self._outcome = ("error", str(exc))
         finally:
             self._writing = False
 

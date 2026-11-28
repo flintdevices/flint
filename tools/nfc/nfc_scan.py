@@ -2,7 +2,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import textwrap
 import threading
 import time
 from datetime import datetime
@@ -10,18 +9,15 @@ from pathlib import Path
 from typing import Any, Callable
 
 from flint.core.tool import flint_tool
-from flint.display.config import _default_font
-from flint.display.theme import (
-    ERROR,
-    WARNING,
-)
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.screens.detail_screen import DetailField, DetailScreen
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, ROW_H
+from pixie.widgets import RadarPulse
 from tools.nfc._ndef import NdefError, NdefRecord, parse_message
+from tools.nfc._visuals import anim_phase, draw_error, draw_waiting
 
 _log = logging.getLogger(__name__)
 
@@ -340,7 +336,6 @@ Saved tags go to ~/flint/loot/NFC as JSON (readable only by you).
             return
 
         w, h = img.width, img.height
-        font_base = _default_font(_t.font_size_md)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
@@ -348,7 +343,6 @@ Saved tags go to ~/flint/loot/NFC as JSON (readable only by you).
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
-        cy = content_top + 6
 
         with self._lock:
             tags = list(self._tags)
@@ -369,23 +363,22 @@ Saved tags go to ~/flint/loot/NFC as JSON (readable only by you).
             table.scroll_offset = max(0, min(offset, max(0, len(tags) - max_rows)))
             table.selected_index = selected
             table.render(c, img, (0, content_top, w, content_bottom - content_top))
+            if self._state == _SCANNING:   # live "still listening" indicator in the header
+                RadarPulse(anim_phase(), color=_t.accent, bg=_t.status_bg).render(c, img, (w - 22, 2, 18, 16))
             clear_label = "Clear" if self._state == _SCANNING else "Rescan"
             render_key_hints(
                 c, img, hints=[("OK", "Details"), ("TAB", clear_label), ("BACK", "Exit")], text_color=_t.muted,
             )
             return
 
+        body = (_PAD_X, content_top, w - 2 * _PAD_X, content_bottom - content_top)
         if self._state == _SCANNING:
-            c.text((_PAD_X, cy), "Waiting for a tag", font=font_base, fill=WARNING)
+            draw_waiting(c, img, _t, body, "Waiting for a tag",
+                         ["Hold a tag or card flat", "on the reader. It is added", "to the list on its own."])
             render_key_hints(c, img, hints=[("BACK", "Exit")], text_color=_t.muted)
             return
-
-        # IDLE: stopped, usually because of an error — show why instead of an empty screen
-        if self._error:
-            lines = textwrap.wrap(self._error, _ERROR_WRAP_COLS)[:_ERROR_MAX_LINES]
-            for i, line in enumerate(["Scan failed"] + lines):
-                c.text((_PAD_X, cy + i * (_t.font_size_md + 2)), line, font=font_base,
-                       fill=ERROR if i == 0 else _t.muted)
+        # IDLE: stopped, usually because of an error — show why and what to try
+        draw_error(c, img, _t, body, self._error or "no tag found")
         render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:

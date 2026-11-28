@@ -9,6 +9,7 @@ PHY-layer driver this HAL does not have; out of scope here.
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any, Callable
 
 from flint.core.tool import flint_tool
@@ -20,7 +21,9 @@ from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
 from pixie.text_entry import open_text_entry
 from pixie.widgets.canvas import Canvas
+from pixie.widgets import ProgressBar, StepTracker
 from pixie.widgets.string_editor import StringEditor
+from tools.nfc._visuals import STEPS_H, anim_phase, draw_error, draw_waiting
 
 _HEADER_H = HEADER_H
 _PAD_X    = 4
@@ -29,6 +32,7 @@ _PAD_Y    = 4
 _SELECT_TIMEOUT_S = 8.0     # generous: the user places the tag after triggering select
 _APDU_TIMEOUT_S   = 3.0
 _MAX_LINES        = 500     # transcript is trimmed, not unbounded
+_STEPS            = ["Select", "Send", "Reply"]
 
 
 def _is_hex_apdu(text: str) -> "bytes | None":
@@ -72,6 +76,8 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         self._ctx: Any = None
         self._selected: "dict | None" = None
         self._busy = False
+        self._started = 0.0
+        self._replied = False
         self._error: "str | None" = None
         self._lines: list[tuple[str, Any]] = []
         self._editor: "StringEditor | None" = None
@@ -107,6 +113,7 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
                 return
             self._busy = True
         self._error = None
+        self._started = time.monotonic()
         self._log("selecting an ISO-DEP tag...", None)
         try:
             found = self._ctx.hal.nfc_apdu_select(timeout_s=_SELECT_TIMEOUT_S)
@@ -133,6 +140,7 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
             if self._busy:
                 return
             self._busy = True
+        self._replied = False
         self._log(f"> {apdu.hex(' ').upper()}", None)
         threading.Thread(target=self._send_worker, args=(apdu,), daemon=True).start()
 
@@ -141,11 +149,13 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
             response = self._ctx.hal.nfc_apdu_transceive(apdu, timeout_s=_APDU_TIMEOUT_S)
         except Exception as exc:
             self._log(f"error: {exc}"[:64], ERROR)
+            self._error = str(exc) or type(exc).__name__
             self._selected = None  # the session broke; the tag must be re-selected
             self._busy = False
             return
         if response is None:
             self._log("no response (tag lost?)", ERROR)
+            self._error = "no tag found (tag lost?)"
             self._selected = None
             self._busy = False
             return
@@ -155,6 +165,7 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
                 self._log(f"< {data.hex(' ').upper()}", None)
             ok = sw == b"\x90\x00"
             self._log(f"SW: {sw.hex().upper()}", SUCCESS if ok else WARNING)
+            self._replied = True
         else:
             self._log(f"< {response.hex(' ').upper()}", None)
         self._busy = False
@@ -211,6 +222,24 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
 
+        if self._selected is None:   # nothing selected yet: wait for a tag, or explain why not
+            body = (_PAD_X, content_top, w - 2 * _PAD_X, content_bottom - content_top)
+            if self._error:
+                draw_error(c, img, _t, body, self._error)
+            else:
+                draw_waiting(c, img, _t, body, "Tap a tag",
+                             ["Place an ISO-DEP card", "(bank card, DESFire...)", "flat on the reader."],
+                             elapsed=time.monotonic() - self._started, timeout=_SELECT_TIMEOUT_S)
+            render_key_hints(c, img, hints=self._hints(), text_color=_t.muted)
+            return
+
+        step = 2 if self._replied else 1
+        StepTracker(_STEPS, step).render(c, img, (_PAD_X, content_top, w - 2 * _PAD_X, STEPS_H))
+        if self._busy:   # a command is in flight: moving bar, never a frozen screen
+            ProgressBar(anim_phase(), color=_t.accent).render(
+                c, img, (_PAD_X, content_top + STEPS_H, w - 2 * _PAD_X, 4))
+        content_top += STEPS_H + 6
+
         if self._editor is not None:
             entry_h = 2 * (_t.font_size_sm + 4)
             Canvas(painter=lambda cc, im, rect: self._paint_entry(cc, _t)).render(
@@ -237,10 +266,6 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         font_xs = _default_font(_t.font_size_xs)
         line_h = _t.font_size_xs + 2
         visible = max(1, h // line_h)
-
-        if self._error and not self._lines:
-            cc.text((2, 2), f"ERROR: {self._error}"[:48], font=font_xs, fill=ERROR)
-            return
 
         for i, (text, color) in enumerate(self._lines[-visible:]):
             cc.text((2, i * line_h), text[:56], font=font_xs, fill=color or _t.fg)

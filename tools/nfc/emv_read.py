@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
@@ -22,6 +23,9 @@ from flint.ui.theme import Theme
 from pixie.screens.detail_screen import DetailField, DetailScreen
 from pixie.screens.param_screen import ParamDef
 from tools.nfc._emv import EmvResult, mask_pan, read_emv
+from tools.nfc._visuals import STEPS_H, draw_error, draw_waiting
+
+_STEPS = ["Tap", "Read", "Done"]
 
 _LOOT_DIR = Path.home() / "flint" / "loot" / "EMV"
 _SELECT_TIMEOUT_S = 8.0
@@ -151,6 +155,8 @@ BACK    Exit; in the details, back to the retry screen
         self._reading = False
         self._save_msg: "tuple[str, str] | None" = None
         self._detail: "DetailScreen | None" = None
+        self._show_fields = False   # False = summary picture, True = full field list
+        self._started = 0.0
         self._lock = threading.Lock()
 
     def init(self, ctx: Any) -> None:
@@ -177,6 +183,9 @@ BACK    Exit; in the details, back to the retry screen
         self._result = None
         self._found = None
         self._detail = None
+        self._show_fields = False
+        self._save_msg = None
+        self._started = time.monotonic()
         threading.Thread(target=self._read_worker, daemon=True).start()
 
     def _read_worker(self) -> None:
@@ -219,42 +228,75 @@ BACK    Exit; in the details, back to the retry screen
 
     def render(self, c, img, theme=None) -> None:
         _t = theme or Theme()
-        if self._detail is not None:
+        if self._detail is not None and self._show_fields:
             self._detail.render(c, img, _t)
             return
         self._render_status(c, img, _t)
 
     def _render_status(self, c, img, _t: Theme) -> None:
         from flint.display.config import _default_font
-        from flint.display.theme import ERROR, WARNING
         from flint.ui.key_hints import render_key_hints
-        from flint.ui.primitives import draw_tool_header, HEADER_H
-        from pixie.widgets.canvas import Canvas
+        from flint.ui.primitives import draw_alert, draw_tool_header, HEADER_H
+        from pixie.widgets import CardGlyph, StepTracker
+        from tools.nfc._visuals import anim_phase
 
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
         draw_tool_header(c, img, "EMV READ", title_color=_t.accent, bg_color=_t.status_bg)
-        content_top = HEADER_H + 4
-        content_bottom = h - 13 - 4
+        top = HEADER_H + 4
+        body = (4, top + STEPS_H, w - 8, h - 13 - 4 - top - STEPS_H)
+        tracker = (4, top, w - 8, STEPS_H)
 
-        def _paint(cc, im, rect, _t=_t) -> None:
-            font = _default_font(_t.font_size_md)
-            if self._reading:
-                cc.text((0, 0), "Place bank card on reader", font=font, fill=WARNING)
-            elif self._error:
-                cc.text((0, 0), "Read failed", font=font, fill=ERROR)
-                cc.text((0, _t.font_size_md + 4), self._error[:40], font=font, fill=_t.muted)
-
-        Canvas(painter=_paint).render(c, img, (4, content_top, w - 8, content_bottom - content_top))
-        render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+        if self._error:
+            StepTracker(_STEPS, 0 if self._found is None else 1).render(c, img, tracker)
+            draw_error(c, img, _t, body, self._error)
+            hints = [("OK", "Retry"), ("BACK", "Exit")]
+        elif self._reading and self._found is None:
+            StepTracker(_STEPS, 0).render(c, img, tracker)
+            draw_waiting(c, img, _t, body, "Tap your card",
+                         ["Place a contactless bank", "card flat on the reader."],
+                         elapsed=time.monotonic() - self._started, timeout=_SELECT_TIMEOUT_S)
+            hints = [("BACK", "Exit")]
+        elif self._reading:
+            StepTracker(_STEPS, 1).render(c, img, tracker)
+            draw_waiting(c, img, _t, body, "Reading...",
+                         ["Card found. Keep it still", "until the read finishes."], found=True)
+            hints = [("BACK", "Exit")]
+        elif self._result is not None:
+            StepTracker(_STEPS, 3).render(c, img, tracker)
+            x, y, bw, _bh = body
+            r = self._result
+            CardGlyph(found=True, phase=anim_phase()).render(c, img, (x, y + 4, 72, 46))
+            big, small = _default_font(_t.font_size_md), _default_font(_t.font_size_xs)
+            tx = x + 84
+            c.text((tx, y + 4), mask_pan(r.pan) if r.pan else "No card number", font=big, fill=_t.accent)
+            c.text((tx, y + 22), (r.name or "Name not shared")[:26], font=small, fill=_t.fg)
+            c.text((tx, y + 34), f"Expires {r.expiry}" if r.expiry else "Expiry not shared", font=small, fill=_t.muted)
+            variant = "success" if r.pan else "warning"
+            msg = "Card read. OK saves it." if r.pan else "Card answered, no number read."
+            if self._save_msg is not None:
+                saved = self._save_msg[0] == "SAVED"
+                msg = "Saved to your loot folder." if saved else "Save failed. Try OK again."
+                variant = "success" if saved else "error"
+            draw_alert(img, (x, y + 58, x + bw, y + 76), msg, draw=c, variant=variant)
+            hints = [("OK", "Save"), ("▼", "Details"), ("BACK", "Back")]
+        else:
+            hints = [("OK", "Retry"), ("BACK", "Exit")]
+        render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def on_key(self, ctx: Any, key: str) -> "str | None":
         if self._detail is not None:
             if key == "OK":
                 self._save()
                 return None
+            if not self._show_fields:
+                if key in ("DOWN", "RIGHT"):
+                    self._show_fields = True
+                elif key == "BACK":
+                    self._detail = None
+                return None
             if self._detail.on_key(key) == "BACK":
-                self._detail = None
+                self._show_fields = False
             return None
 
         if key == "OK":

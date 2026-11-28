@@ -23,6 +23,7 @@ from pixie.widgets.step_tracker import StepTracker
 from pixie.widgets.pulse_train import PulseTrain
 from pixie.widgets.freq_dial import FreqDial
 from pixie.widgets.spectrum_bars import SpectrumBars
+from pixie.widgets.card_glyph import CardGlyph
 
 __all__ = [
     "Widget",
@@ -44,5 +45,5 @@ __all__ = [
     "StepTracker",
     "PulseTrain",
     "FreqDial",
-    "SpectrumBars",
+    "SpectrumBars", "CardGlyph",
 ]
