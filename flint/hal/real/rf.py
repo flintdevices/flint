@@ -8,9 +8,18 @@ CardputerZero hardware (SP3 Passo 1, 2026-09-25): VERSION=0x14 read via this
 exact sequence. CS is entirely kernel-managed spidev — the vendor driver uses
 no manual GPIO CS toggling (cs_gpio=-1). See
 docs/superpowers/specs/2026-09-25-cap-hal-rebase-design.md.
+
+RX/TX modem: OOK in *asynchronous serial* mode, ported from the working Bruce
+CardputerZero build (``src/platform/rf/cc1101.cpp``, ``rf_capture.cpp``,
+``rf_emit.cpp``). The demodulated envelope appears on GDO0 (GPIO15); receive()
+timestamps its edges, transmit() drives GDO0 as the modulation input. The
+earlier FIFO/packet-mode implementation could not work: it skipped synthesizer
+calibration, never set FREND0/PATABLE (so no OOK keying), never drove SW1 (so
+the antenna path was wrong for 433 MHz) and treated pulse durations as bits.
 """
 from __future__ import annotations
 
+import os
 import time
 from typing import Any, Callable
 
@@ -32,30 +41,90 @@ _CMD_READ          = 0x80
 _CMD_ACCESS_STATUS = 0x40
 
 # CC1101 config registers
+_REG_IOCFG2   = 0x00
+_REG_FSCTRL0  = 0x0C
 _REG_FREQ2    = 0x0D
 _REG_FREQ1    = 0x0E
 _REG_FREQ0    = 0x0F
-_REG_MDMCFG4  = 0x10
-_REG_MDMCFG3  = 0x11
-_REG_MDMCFG2  = 0x12
-_REG_PKTCTRL0 = 0x08
+_REG_FSCAL2   = 0x24
+_REG_TEST0    = 0x2E
+_REG_PATABLE  = 0x3E
+_REG_MARCSTATE = 0x35
+_BURST        = 0x40
+_MARC_RX      = 0x0D
+_MARC_TX      = 0x13
 
 # CC1101 status registers (0x30-0x3D; require CMD_ACCESS_STATUS to read)
 _REG_PARTNUM = 0x30
 _REG_VERSION = 0x31
 _REG_RSSI    = 0x34
-_REG_RXBYTES = 0x3B
-_RXFIFO      = 0x3F
 
-_REG_IOCFG0 = 0x02
-_GDOX_RX_FIFO_FULL_OR_PKT_END = 0x01
-_REG_FIFOTHR = 0x03
-_FIFO_THR_TX_1_RX_64 = 0x0F
-_CMD_SFRX = 0x3A
 
 _KNOWN_VERSIONS = {0x04, 0x14, 0x20, 0x3F, 0x94, 0xBF, 0xFC}
 _XOSC_MHZ = 26.0
+
+# OOK async modem image — Bruce's tuned fixed-frequency preset (RX), applied
+# after SRES. Values are register -> byte; order matters only in that FREQ and
+# calibration are written afterwards by _set_frequency().
+_OOK_BASE: "tuple[tuple[int, int], ...]" = (
+    (0x0B, 0x06),  # FSCTRL1
+    (0x02, 0x0D),  # IOCFG0 : GDO0 = async serial data (output in RX, input in TX)
+    (0x08, 0x32),  # PKTCTRL0: async serial mode, infinite length
+    (0x07, 0x04),  # PKTCTRL1
+    (0x06, 0x00),  # PKTLEN
+    (0x09, 0x00),  # ADDR
+    (0x0A, 0x00),  # CHANNR
+    (0x10, 0x67),  # MDMCFG4: RX BW ~270 kHz
+    (0x11, 0x32),  # MDMCFG3: ~3.8 kBaud
+    (0x12, 0x30),  # MDMCFG2: ASK/OOK, no sync, no manchester
+    (0x13, 0x00),  # MDMCFG1
+    (0x14, 0x00),  # MDMCFG0
+    (0x15, 0x47),  # DEVIATN
+    (0x18, 0x18),  # MCSM0  : auto-calibrate IDLE -> RX/TX
+    (0x19, 0x18),  # FOCCFG
+    (0x1A, 0x1C),  # BSCFG
+    (0x1B, 0xC7),  # AGCCTRL2
+    (0x1C, 0x01),  # AGCCTRL1: OOK carrier-sense threshold
+    (0x1D, 0x40),  # AGCCTRL0
+    (0x21, 0xB6),  # FREND1 : OOK RX front-end
+    (0x22, 0x11),  # FREND0 : ASK/OOK, PA_POWER index 1 = ON level
+    (0x23, 0xE9),  # FSCAL3
+    (0x24, 0x2A),  # FSCAL2
+    (0x25, 0x00),  # FSCAL1
+    (0x26, 0x1F),  # FSCAL0
+    (0x29, 0x59),  # FSTEST
+    (0x2C, 0x81),  # TEST2
+    (0x2D, 0x35),  # TEST1
+    (0x2E, 0x09),  # TEST0
+)
+_OOK_RX = _OOK_BASE + ((0x03, 0x07),)   # FIFOTHR
+_OOK_TX = _OOK_BASE + ((0x03, 0x47),)
+
+# RSSI profile for scan_freq()/rssi_at(). The OOK capture preset above lets the
+# AGC servo the gain to a fixed magnitude target, so RSSI reads a constant
+# (~-72 dBm on a real Cap, at every frequency) regardless of what is on the air.
+# Scanning needs the chip's reset-default AGC/front-end and a wider channel
+# filter so RSSI tracks the actual RF level (noise floor ~-106 dBm).
+_SCAN_OVERRIDES = {
+    0x10: 0x87,  # MDMCFG4: ~200 kHz channel filter
+    0x1B: 0x03,  # AGCCTRL2 (reset default)
+    0x1C: 0x40,  # AGCCTRL1 (reset default)
+    0x1D: 0x91,  # AGCCTRL0 (reset default)
+    0x21: 0x56,  # FREND1   (reset default)
+}
+_OOK_SCAN = tuple((r, _SCAN_OVERRIDES.get(r, v)) for r, v in _OOK_RX)
+_MODE_IMAGES = {"rx": _OOK_RX, "scan": _OOK_SCAN, "tx": _OOK_TX}
+_PATABLE_OOK_TX = (0x00, 0xC0)          # index 0 = '0' (off), 1 = '1' (~+10 dBm)
+
+# Async-capture framing, from Bruce rf_capture.cpp.
+_FRAME_IDLE_S    = 0.030   # silence on GDO0 that closes a frame
+_MIN_TRANSITIONS = 16      # fewer surviving pulses = noise burst
+_GLITCH_US       = 60      # pulses shorter than this are spikes
+_MAX_DURATIONS   = 8192
 _RSSI_THRESHOLD = -80  # dBm
+_MODEM_SETTLE_S = 0.002
+_FLOOR_SAMPLES = 5
+_SCAN_MARGIN_DB = 12.0
 
 _POWER_SETTLE_S   = 0.1   # confirmed on device: vendor binary logs "waiting 100 ms"
 _RESET_SETTLE_S   = 0.15  # post-SRES settle, per vendor CC1101Radio::resetChip
@@ -68,6 +137,85 @@ def _status_addr(reg: int) -> int:
     if 0x2F < reg < 0x3E:
         return reg | _CMD_ACCESS_STATUS
     return reg
+
+
+def _freq_words(mhz: float) -> "tuple[int, int, int]":
+    """FREQ2/1/0 for `mhz`, bit-identical to the ELECHOUSE setMHZ() the Bruce
+    build uses (greedy subtraction of the per-register step sizes)."""
+    f2 = f1 = f0 = 0
+    m = mhz
+    while True:
+        if m >= 26:
+            m -= 26
+            f2 += 1
+        elif m >= 0.1015625:
+            m -= 0.1015625
+            f1 += 1
+        elif m >= 0.00039675:
+            m -= 0.00039675
+            f0 += 1
+        else:
+            return f2 & 0xFF, f1 & 0xFF, f0 & 0xFF
+
+
+def _antenna_switch(mhz: float) -> "tuple[bool, bool]":
+    """(SW0, SW1) levels for the Cap's SP3T antenna switch. Measured on a real
+    CardputerZero Cap (433 MHz verified over the air) — they differ from the
+    logical labels in M5's public table, implying an inversion on the Cap.
+    315 MHz: SW0=0 SW1=1 | 433 MHz: SW0=1 SW1=0 | 868/915 MHz: SW0=1 SW1=1.
+    """
+    band = 0 if mhz < 374 else (1 if mhz < 650.5 else 2)
+    return band != 0, band != 1
+
+
+# (in_lo, in_hi, high_vco_edge) per supported band; 0.0 edge = always high VCO.
+_BANDS = ((280, 348, 322.88), (378, 464, 430.5), (779, 899, 861.0), (900, 928, 0.0))
+
+
+def _build_frames(events: "list[tuple[int, bool]]") -> "list[list[int]]":
+    """Turn (timestamp_ns, is_rising) GDO0 edges into signed-duration frames
+    (positive = high, negative = low, microseconds).
+
+    Port of Bruce's RfRxCapture reader: the level held during an interval is the
+    one *before* the edge that ends it (a rising edge ends a LOW interval).
+    Frames close on >=30 ms of silence, glitches (<60 us) are merged away and a
+    frame with fewer than 16 surviving pulses is discarded as noise.
+    """
+    frames: "list[list[int]]" = []
+    cur: "list[int]" = []
+    last_ns: "int | None" = None
+
+    def finish() -> None:
+        merged: "list[int]" = []
+        for d in cur:
+            if -_GLITCH_US < d < _GLITCH_US:
+                continue
+            if merged and (merged[-1] > 0) == (d > 0):
+                merged[-1] += d
+            else:
+                merged.append(d)
+        if len(merged) >= _MIN_TRANSITIONS:
+            frames.append(merged)
+
+    for ts, rising in events:
+        if last_ns is not None:
+            gap_ns = ts - last_ns
+            if gap_ns >= int(_FRAME_IDLE_S * 1e9) or len(cur) >= _MAX_DURATIONS:
+                finish()
+                cur = []
+            else:
+                us = max(1, gap_ns // 1000)
+                cur.append(-us if rising else us)
+        last_ns = ts
+    if cur:
+        finish()
+    return frames
+
+
+def _estimate_te(durations: "list[int]") -> int:
+    """Base pulse width: ~10th percentile of |duration| (robust to long gaps)."""
+    mags = sorted(abs(d) for d in durations)
+    return mags[len(mags) // 10] if mags else 0
 
 
 class RealRfHAL(RfPort):
@@ -87,6 +235,8 @@ class RealRfHAL(RfPort):
         self._spi_factory = spi_factory
         self._device_exists = device_exists
         self._spi: Any = None
+        self._mode: "str | None" = None
+        self._freq_mhz: "float | None" = None
 
     def _default_spi(self) -> Any:
         import spidev
@@ -118,7 +268,7 @@ class RealRfHAL(RfPort):
         spi.bits_per_word = 8
 
         self._gpio.request_output(self._pins.sw0_pin, False)
-        self._gpio.request_input(self._pins.g0_pin, edge="rising")
+        self._gpio.request_input(self._pins.g0_pin, edge="both")
 
         self._spi = spi
         try:
@@ -150,26 +300,69 @@ class RealRfHAL(RfPort):
             time.sleep(_PROBE_INTERVAL_S)
         raise RuntimeError(f"CC1101 probe failed: no known VERSION (last read 0x{version:02X})")
 
-    def _set_band(self, freq_mhz: float) -> None:
-        self._gpio.set_value(self._pins.sw0_pin, freq_mhz >= 500)
+    # -- modem configuration -------------------------------------------------
 
-    def _configure(self, freq_mhz: float, modulation: str = "OOK") -> None:
-        freq_word = int(freq_mhz * 1e6 / (_XOSC_MHZ * 1e6 / 65536))
-        self._write_reg(_REG_FREQ2, (freq_word >> 16) & 0xFF)
-        self._write_reg(_REG_FREQ1, (freq_word >> 8) & 0xFF)
-        self._write_reg(_REG_FREQ0, freq_word & 0xFF)
+    def _marcstate(self) -> int:
+        return self._read_reg(_REG_MARCSTATE) & 0x1F
 
-        if modulation == "OOK":
-            self._write_reg(_REG_MDMCFG4, 0x87)  # channel BW ~100kHz
-            self._write_reg(_REG_MDMCFG3, 0x83)  # 4800 baud
-            self._write_reg(_REG_MDMCFG2, 0x30)  # OOK, no sync
-        self._write_reg(_REG_PKTCTRL0, 0x02)  # infinite packet length, raw capture
+    def _set_frequency(self, mhz: float) -> None:
+        """Retune: IDLE -> FREQ words -> per-band synth trim -> antenna path.
+        Port of Bruce's cc1101_set_frequency()/cc1101_calibrate()."""
+        self._strobe(_CMD_SIDLE)  # FREQ may only change with the synthesizer off
+        f2, f1, f0 = _freq_words(mhz)
+        self._write_reg(_REG_FREQ2, f2)
+        self._write_reg(_REG_FREQ1, f1)
+        self._write_reg(_REG_FREQ0, f0)
+
+        m = int(mhz)
+        for lo, hi, high_edge in _BANDS:
+            if lo <= m <= hi:
+                # FSCTRL0 trim stays 0: the CardputerZero Cap crystal is accurate
+                # (Bruce's T-Embed-derived trim shifted TX ~55 kHz off-channel).
+                self._write_reg(_REG_FSCTRL0, 0x00)
+                if high_edge == 0.0 or mhz >= high_edge:
+                    self._write_reg(_REG_TEST0, 0x09)
+                    fscal2 = self._xfer([_REG_FSCAL2 | _CMD_READ, 0x00])[1]
+                    if fscal2 < 0x20:
+                        self._write_reg(_REG_FSCAL2, fscal2 + 0x20)
+                else:
+                    self._write_reg(_REG_TEST0, 0x0B)
+                break
+
+        sw0, sw1 = _antenna_switch(mhz)
+        self._gpio.set_value(self._pins.sw0_pin, sw0)
+        # IOCFG2 0x2F forces GDO2 low; bit 6 inverts it (0x6F = high). GDO2 is SW1.
+        self._write_reg(_REG_IOCFG2, 0x6F if sw1 else 0x2F)
+        self._freq_mhz = mhz
+
+    def _configure(self, mode: str, mhz: float) -> None:
+        """Bring the CC1101 into OOK-async `mode` ('rx' | 'scan' | 'tx') on `mhz`.
+        A full reset + register image is only needed when the mode changes;
+        retuning inside the same mode just reprograms FREQ/antenna."""
+        if self._mode != mode:
+            self._strobe(_CMD_SRES)
+            time.sleep(_RESET_SETTLE_S)
+            for reg, val in _MODE_IMAGES[mode]:
+                self._write_reg(reg, val)
+            if mode == "tx":
+                self._xfer([_REG_PATABLE | _BURST, *_PATABLE_OOK_TX])
+            self._mode = mode
+            self._freq_mhz = None
+        if self._freq_mhz != mhz:
+            self._set_frequency(mhz)
+
+    def _enter_rx(self, mhz: float, mode: str = "rx") -> None:
+        self._configure(mode, mhz)
+        self._strobe(_CMD_SRX)
+        time.sleep(_MODEM_SETTLE_S)
 
     def _rssi_dbm(self) -> float:
         raw = self._read_reg(_REG_RSSI)
         if raw >= 128:
             return (raw - 256) / 2.0 - 74
         return raw / 2.0 - 74
+
+    # -- RfPort --------------------------------------------------------------
 
     def capabilities(self) -> dict:
         try:
@@ -180,26 +373,20 @@ class RealRfHAL(RfPort):
 
     def scan_freq(self, freq_mhz: float, timeout_s: float = 5.0) -> "float | None":
         self._ensure_hw()
-        self._set_band(freq_mhz)
-        self._configure(freq_mhz)
-        self._strobe(_CMD_SRX)
+        self._enter_rx(freq_mhz, "scan")
+
+        # The ambient floor differs a lot by band (measured on a real Cap:
+        # ~-97 dBm at 433 MHz but ~-76 dBm around 315), so trigger a fixed
+        # margin above the floor sampled now, never below the absolute threshold.
+        floor = sum(self._rssi_dbm() for _ in range(_FLOOR_SAMPLES)) / _FLOOR_SAMPLES
+        threshold = max(_RSSI_THRESHOLD, floor + _SCAN_MARGIN_DB)
 
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            if self._rssi_dbm() > _RSSI_THRESHOLD:
+            if self._rssi_dbm() > threshold:
                 self._strobe(_CMD_SIDLE)
                 return freq_mhz
-            # PKTCTRL0's infinite-packet mode fills the 64-byte RX FIFO in
-            # ~107ms at 4800 baud; once it overflows (RXFIFO_OVERFLOW),
-            # RSSI reads freeze at a stale value until RX is flushed and
-            # re-entered. Without this, a scan sitting on one frequency
-            # for longer than that window goes effectively deaf -- confirmed
-            # live against a real transmitter held next to the antenna for
-            # 12s straight and never detected (2026-11-25). Same fix as
-            # receive()'s _rearm_receive(), called here on every poll since
-            # scan_freq() has no GDO0 FIFO-full signal of its own to time it.
-            self._rearm_receive()
-            time.sleep(0.05)
+            time.sleep(0.01)
 
         self._strobe(_CMD_SIDLE)
         return None
@@ -210,99 +397,92 @@ class RealRfHAL(RfPort):
         as opposed to scan_freq's "wait for a signal" semantics.
         """
         self._ensure_hw()
-        self._set_band(freq_mhz)
-        self._configure(freq_mhz)
-        self._strobe(_CMD_SRX)
-        time.sleep(0.005)  # brief PLL/AGC settle, matches Bruce's fast_scan()
+        self._enter_rx(freq_mhz, "scan")
         rssi = self._rssi_dbm()
         self._strobe(_CMD_SIDLE)
         return rssi
 
-    def _arm_receive(self) -> None:
-        self._write_reg(_REG_IOCFG0, _GDOX_RX_FIFO_FULL_OR_PKT_END)  # GDO0 must signal RX activity, not float
-        self._write_reg(_REG_FIFOTHR, _FIFO_THR_TX_1_RX_64)  # 64-byte RX threshold, reduces noise triggers
-        self._strobe(_CMD_SRX)
-
-    def _rearm_receive(self) -> None:
-        # SFRX is only valid from IDLE; matches vendor CC1101Radio::flushRx().
-        self._strobe(_CMD_SIDLE)
-        self._strobe(_CMD_SFRX)
-        self._strobe(_CMD_SFRX)
-        self._strobe(_CMD_SRX)
-
     def receive(self, freq_mhz: float, timeout_s: float = 10.0) -> "dict | None":
+        """Capture one OOK frame from GDO0's demodulated envelope.
+
+        Returns the first frame (>=16 pulses after glitch filtering) closed by
+        30 ms of silence, or None on timeout.
+        """
         self._ensure_hw()
-        self._set_band(freq_mhz)
-        self._configure(freq_mhz, modulation="OOK")
-        self._arm_receive()
+        self._enter_rx(freq_mhz)
+        g0 = self._pins.g0_pin
+        self._gpio.request_input(g0, edge="both")  # drop edges queued before RX settled
 
         deadline = time.monotonic() + timeout_s
+        pending: "list[tuple[int, bool]]" = []
+        frame: "list[int] | None" = None
         while time.monotonic() < deadline:
-            if self._gpio.get_value(self._pins.g0_pin):
-                if self._rssi_dbm() > _RSSI_THRESHOLD:
+            events = self._gpio.read_edges(g0, min(_FRAME_IDLE_S, max(0.0, deadline - time.monotonic())))
+            if events:
+                pending.extend(events)
+                continue
+            if pending:  # silence after activity: the frame is complete
+                frames = _build_frames(pending)
+                pending = []
+                if frames:
+                    frame = frames[0]
                     break
-                # FIFO-full trigger from ambient noise, not a real signal — keep listening.
-                self._rearm_receive()
-            time.sleep(0.005)
         else:
-            self._strobe(_CMD_SIDLE)
-            return None
+            if pending:
+                frames = _build_frames(pending)
+                frame = frames[0] if frames else None
 
-        fifo_bytes = self._read_reg(_REG_RXBYTES)
-        if fifo_bytes == 0:
-            self._strobe(_CMD_SIDLE)
-            return None
-
-        raw = self._xfer([_RXFIFO | _CMD_READ | 0x40] + [0x00] * fifo_bytes)[1:]
         self._strobe(_CMD_SIDLE)
+        if frame is None:
+            return None
 
-        te = 270
-        timing_parts = []
-        for byte in raw:
-            for bit in range(7, -1, -1):
-                timing_parts.append(str(te) if byte & (1 << bit) else str(-te))
-
+        te = _estimate_te(frame)
         return {
             "freq_hz": int(freq_mhz * 1e6),
             "protocol": "RAW",
-            "preset": "FuriHalSubGhzPresetOok270Async",
+            "preset": "FuriHalSubGhzPresetOok650Async",
             "key": 0,
-            "bit_len": len(raw) * 8,
+            "bit_len": len(frame),
             "te": te,
-            "data": " ".join(timing_parts),
+            "data": " ".join(str(d) for d in frame),
             "manufacturer": "Unknown",
         }
 
     def transmit(self, signal: dict, freq_mhz: float) -> None:
-        self._ensure_hw()
-        self._set_band(freq_mhz)
-        self._configure(freq_mhz, modulation="OOK")
-
-        parts = signal.get("data", "").split()
-        payload: list[int] = []
-        byte_val = 0
-        bit_count = 0
-        for part in parts:
-            bit = 1 if int(part) > 0 else 0
-            byte_val = (byte_val << 1) | bit
-            bit_count += 1
-            if bit_count == 8:
-                payload.append(byte_val)
-                byte_val = 0
-                bit_count = 0
-        if bit_count:
-            payload.append(byte_val << (8 - bit_count))
-
-        if not payload:
+        """Replay signed pulse durations (us) by keying GDO0 while in TX."""
+        durations = [int(p) for p in str(signal.get("data", "")).split()]
+        if not durations:
             return
+        self._ensure_hw()
+        g0 = self._pins.g0_pin
+        self._configure("tx", freq_mhz)
 
-        self._xfer([_RXFIFO | 0x40] + payload[:62])  # FIFO burst write, max 64 bytes
-        self._strobe(_CMD_STX)
+        self._gpio.request_output(g0, False)  # GDO0 is the modulation input in TX
+        try:
+            self._strobe(_CMD_STX)
+            deadline = time.monotonic() + 0.05
+            while self._marcstate() != _MARC_TX:  # autocal takes < 1 ms
+                if time.monotonic() > deadline:
+                    raise RuntimeError("CC1101 did not enter TX")
+                time.sleep(0.0005)
+            self._emit_durations(g0, durations)
+        finally:
+            self._gpio.set_value(g0, False)
+            self._strobe(_CMD_SIDLE)
+            self._gpio.request_input(g0, edge="both")
 
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline:
-            if not self._gpio.get_value(self._pins.g0_pin):
-                break
-            time.sleep(0.005)
-
-        self._strobe(_CMD_SIDLE)
+    def _emit_durations(self, offset: int, durations: "list[int]") -> None:
+        """Bit-bang +high/-low microsecond pulses with a busy-wait on a monotonic
+        clock (sub-ms accuracy; a sleep() would stretch every pulse)."""
+        try:  # best effort: fewer preemptions mid-pulse; needs CAP_SYS_NICE
+            os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(30))
+        except (OSError, AttributeError):
+            pass
+        set_value = self._gpio.set_value
+        clock = time.perf_counter_ns
+        t = clock()
+        for d in durations:
+            set_value(offset, d > 0)
+            t += abs(d) * 1000
+            while clock() < t:
+                pass

@@ -11,6 +11,8 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 import pytest
 
+from flint.hal.real import rf as rf_mod
+
 from flint.hal.boards.profile import RfPins
 from flint.hal.mock.ext5v import MockExt5vPower
 from flint.hal.mock.linux_gpio import MockLinuxGpio
@@ -24,38 +26,23 @@ _ZERO_RF_PINS = RfPins(
 
 
 class FakeSpi:
-    """Records opens/config and answers xfer2() from a scripted VERSION/RSSI.
+    """Records opens/config and answers xfer2() like a CC1101: a config register
+    file (writes read back), a scripted VERSION/RSSI, and MARCSTATE that follows
+    the SRX/STX/SIDLE strobes."""
 
-    Also models the real CC1101's RXFIFO_OVERFLOW behavior (confirmed live
-    on hardware, 2026-11-25): in PKTCTRL0's infinite-packet mode, the RX
-    FIFO fills up and overflows within a couple of RSSI-poll intervals if
-    nothing ever drains it. Once "overflowed", RSSI reads return whatever
-    value was live *at the moment of overflow*, frozen, until a strobe that
-    flushes/re-enters RX (SFRX or SRX) clears it -- exactly like the real
-    chip. `overflow_after_reads=None` (the default) disables this and keeps
-    every existing test's behavior unchanged.
-    """
-
-    def __init__(
-        self, version: int = 0x14, rssi_raw: int = 184, fifo_bytes: int = 64,
-        overflow_after_reads: "int | None" = None, signal_raw: int = 20,
-        signal_appears_after_reads: int = 0,
-    ) -> None:
+    def __init__(self, version: int = 0x14, rssi_raw: "int | list[int]" = 184) -> None:
         self.version = version
-        self.rssi_raw = rssi_raw  # default 184 -> -110dBm, matches the real ambient noise floor
-        self.fifo_bytes = fifo_bytes
+        self.rssi_seq = list(rssi_raw) if isinstance(rssi_raw, list) else None
+        rssi_raw = rssi_raw[-1] if isinstance(rssi_raw, list) else rssi_raw
+        self.rssi_raw = rssi_raw  # 184 -> -110 dBm, the real ambient noise floor
         self.opened_with: tuple[int, int] | None = None
         self.mode: int = -1
         self.max_speed_hz: int = -1
         self.bits_per_word: int = -1
         self.calls: list[list[int]] = []
-        self.overflow_after_reads = overflow_after_reads
-        self.signal_raw = signal_raw  # -64dBm, above the -80dBm detection threshold
-        self.signal_appears_after_reads = signal_appears_after_reads
-        self._rssi_reads = 0
-        self._reads_since_rearm = 0
-        self._overflowed = False
-        self._frozen_rssi: "int | None" = None
+        self.regs: dict[int, int] = {}
+        self.patable: list[int] = []
+        self.marc = 0x01
 
     def open(self, bus: int, device: int) -> None:
         self.opened_with = (bus, device)
@@ -64,35 +51,30 @@ class FakeSpi:
         self.calls.append(list(data))
         if len(data) == 1:
             cmd = data[0]
-            if cmd in (0x34, 0x3A):  # SRX or SFRX: (re-)enters/clears RX
-                self._reads_since_rearm = 0
-                self._overflowed = False
-            return [0x0F]  # strobe status byte (chip status, not asserted on)
-        # 2-byte register read: [addr|READ, 0x00] -> [status, value]
-        addr = data[0] & 0x3F
-        if addr == 0x31:  # VERSION
-            return [0x0F, self.version]
-        if addr == 0x30:  # PARTNUM
-            return [0x0F, 0x00]
-        if addr == 0x34:  # RSSI
-            return [0x0F, self._next_rssi_raw()]
-        if addr == 0x3B:  # RXBYTES
-            return [0x0F, self.fifo_bytes]
-        return [0x0F, 0x00]
+            self.marc = {0x34: 0x0D, 0x35: 0x13, 0x36: 0x01, 0x30: 0x01}.get(cmd, self.marc)
+            if cmd == 0x30:
+                self.regs.clear()
+            return [0x0F]
+        hdr = data[0]
+        if hdr == (0x3E | 0x40):  # PATABLE burst write
+            self.patable = list(data[1:])
+            return [0x0F] * len(data)
+        if hdr & 0x80:  # read
+            addr = hdr & 0x3F
+            if hdr & 0x40:  # status register space
+                return [0x0F, {0x31: self.version, 0x30: 0x00, 0x34: self._rssi(),
+                               0x35: self.marc}.get(addr, 0x00)]
+            return [0x0F, self.regs.get(addr, 0x00)]
+        self.regs[hdr & 0x3F] = data[1]  # single register write
+        return [0x0F, 0x0F]
 
-    def _next_rssi_raw(self) -> int:
-        if self.overflow_after_reads is None:
-            return self.rssi_raw
-        if self._overflowed:
-            return self._frozen_rssi
-        self._rssi_reads += 1
-        live = (self.signal_raw if self._rssi_reads > self.signal_appears_after_reads
-                else self.rssi_raw)
-        self._reads_since_rearm += 1
-        if self._reads_since_rearm > self.overflow_after_reads:
-            self._overflowed = True
-            self._frozen_rssi = live
-        return live
+    def _rssi(self) -> int:
+        if self.rssi_seq and len(self.rssi_seq) > 1:
+            return self.rssi_seq.pop(0)
+        return self.rssi_raw
+
+    def writes_to(self, reg: int) -> list[int]:
+        return [c[1] for c in self.calls if len(c) == 2 and c[0] == reg]
 
 
 def _make_hal(version: int = 0x14, pins=_ZERO_RF_PINS, rssi_raw: int = 184, **fake_spi_kw):
@@ -150,86 +132,236 @@ def test_capabilities_false_when_probe_fails():
     assert caps == {"has_cc1101": False, "has_sdr": False}
 
 
-def test_scan_freq_does_not_raise_with_fake_spi():
-    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14)
-    result = hal.scan_freq(433.92, timeout_s=0.05)
-    assert result is None or isinstance(result, float)
+def _fast(monkeypatch):
+    """Skip the real-time settle sleeps so the suite stays quick."""
+    monkeypatch.setattr(rf_mod, "_RESET_SETTLE_S", 0)
+    monkeypatch.setattr(rf_mod, "_POWER_SETTLE_S", 0)
+    monkeypatch.setattr(rf_mod, "_MODEM_SETTLE_S", 0)
 
 
-def test_scan_freq_detects_a_signal_that_appears_after_the_rx_fifo_would_overflow():
-    """Confirmed live on a real CardputerZero + Flipper Zero transmitting
-    AM650 at 433.92 MHz, held right against the Cap's antenna for 12s
-    straight (2026-11-25): scan_freq() armed RX once and polled RSSI
-    forever without ever draining the RX FIFO. PKTCTRL0's infinite-packet
-    mode fills the 64-byte FIFO in ~107ms at 4800 baud, at which point the
-    chip enters RXFIFO_OVERFLOW (MARCSTATE 0x11) and RSSI reads return a
-    frozen pre-overflow value until something flushes/re-arms RX -- which
-    scan_freq() never did. A signal that only starts transmitting after
-    that ~107ms window (i.e. almost always, for anything longer than a
-    single poll) was undetectable no matter how long the scan ran."""
-    hal, gpio, ext5v, fake_spi = _make_hal(
-        version=0x14, overflow_after_reads=2, signal_appears_after_reads=6,
-    )
-    result = hal.scan_freq(433.92, timeout_s=1.0)
-    assert result == 433.92
+# --- frequency / antenna -----------------------------------------------------
+
+def test_freq_words_433_92_match_the_elechouse_values():
+    assert rf_mod._freq_words(433.92) == (0x10, 0xB0, 0x71)
 
 
-def test_transmit_does_not_raise_with_fake_spi():
-    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14)
-    signal = {"data": "350 -1050 350 -1050"}
-    hal.transmit(signal, 433.92)  # must not raise
+@pytest.mark.parametrize("mhz,sw0,sw1", [
+    (315.0, False, True),    # measured on a real Cap (Bruce)
+    (433.92, True, False),
+    (868.35, True, True),
+    (915.0, True, True),
+])
+def test_antenna_switch_levels_per_band(mhz, sw0, sw1):
+    assert rf_mod._antenna_switch(mhz) == (sw0, sw1)
 
 
-def test_receive_returns_none_when_gdo0_never_asserts():
-    """On-device mechanical smoke test (SP3 Passo 2, 2026-09-25) found that
-    receive() returned a bogus ~193-byte "signal" with no transmitter
-    nearby — GDO0 was never configured (IOCFG0 register), so its floating/
-    default state read as a false-positive "activity" trigger. The vendor
-    driver's startReceive() always sets IOCFG0=GDOX_RX_FIFO_FULL_OR_PKT_END
-    before waiting on GDO0; receive() must do the same and correctly report
-    no signal when GDO0 is (properly) low the whole timeout window."""
-    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14)
-    result = hal.receive(433.92, timeout_s=0.05)
-    assert result is None
+def test_tuning_drives_sw0_pin_and_sw1_via_iocfg2(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.rssi_at(433.92)
+    assert gpio.get_value(14) is True            # SW0
+    assert spi.regs[0x00] == 0x2F                # IOCFG2: GDO2 (SW1) forced low
+    hal.rssi_at(315.0)
+    assert gpio.get_value(14) is False
+    assert spi.regs[0x00] == 0x6F                # SW1 forced high
 
 
-def test_receive_configures_iocfg0_before_waiting_on_gdo0():
-    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14)
-    hal.receive(433.92, timeout_s=0.05)
-    # register write: [reg & 0x3F, value] -- IOCFG0=0x02, GDOX_RX_FIFO_FULL_OR_PKT_END=0x01
-    assert [0x02, 0x01] in fake_spi.calls
+def test_tuning_writes_frequency_and_synth_trim(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.rssi_at(433.92)
+    assert (spi.regs[0x0D], spi.regs[0x0E], spi.regs[0x0F]) == (0x10, 0xB0, 0x71)
+    assert spi.regs[0x0C] == 0x00                # FSCTRL0: no trim on the Zero Cap
+    assert spi.regs[0x2E] == 0x09                # TEST0 high-VCO (433.92 >= 430.5)
+    assert spi.regs[0x24] == 0x2A                # FSCAL2 already >= 0x20: no VCO nudge
+    assert spi.regs[0x26] == 0x1F                # FSCAL0 untouched
 
 
-def test_receive_ignores_low_rssi_trigger_and_returns_none_after_timeout():
-    """On-device (SP3 Passo 2) confirmed the false-positive receive() trigger
-    correlates with RSSI at the noise floor (-110dBm, well below the -80dBm
-    "real signal" threshold scan_freq() already uses) at the moment GDO0
-    asserts, with fifo_bytes matching FIFOTHR exactly -- a real FIFO-full
-    event, just from noise, not an actual transmission. receive() must gate
-    on RSSI the same way scan_freq() does, rather than accepting any GDO0
-    trigger unconditionally."""
-    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14, rssi_raw=184)  # -110dBm, noise floor
-    gpio.set_input(15, True)  # GDO0 continuously "triggered" by noise, like on real hardware
-    result = hal.receive(433.92, timeout_s=0.05)
-    assert result is None
+def test_modem_is_ook_async_with_autocal(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.rssi_at(433.92)
+    assert spi.regs[0x12] == 0x30   # MDMCFG2: ASK/OOK, no sync
+    assert spi.regs[0x08] == 0x32   # PKTCTRL0: async serial
+    assert spi.regs[0x02] == 0x0D   # IOCFG0: async data on GDO0
+    assert spi.regs[0x18] == 0x18   # MCSM0: autocal
+    assert spi.regs[0x22] == 0x11   # FREND0: PATABLE[1] is the ON level
 
 
-def test_receive_accepts_high_rssi_trigger():
-    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14, rssi_raw=68)  # -40dBm, a real signal
-    gpio.set_input(15, True)
-    result = hal.receive(433.92, timeout_s=0.5)
-    assert result is not None
-    assert result["freq_hz"] == int(433.92 * 1e6)
+def test_retune_in_same_mode_does_not_reset_the_chip(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.rssi_at(433.92)
+    resets = [c for c in spi.calls if c == [0x30]].count([0x30])
+    hal.rssi_at(315.0)
+    assert [c for c in spi.calls if c == [0x30]].count([0x30]) == resets
 
 
-def test_receive_configures_fifo_threshold():
-    """Vendor CC1101Radio::startReceive() sets FIFOTHR to a 64-byte RX
-    threshold (FIFO_THR_TX_1_RX_64=0x0F) before waiting on GDO0, reducing
-    false triggers from RF noise at the default (much lower) threshold —
-    the on-device mechanical smoke test (SP3 Passo 2) showed receive()
-    still returning bogus data from ambient noise alone even after the
-    IOCFG0 fix, so this reduces (though without a real transmitter cannot
-    fully prove it eliminates) that noise sensitivity."""
-    hal, gpio, ext5v, fake_spi = _make_hal(version=0x14)
-    hal.receive(433.92, timeout_s=0.05)
-    assert [0x03, 0x0F] in fake_spi.calls  # FIFOTHR=0x03, FIFO_THR_TX_1_RX_64=0x0F
+# --- scan / rssi ---------------------------------------------------------------
+
+def test_scan_freq_returns_none_at_noise_floor(monkeypatch):
+    _fast(monkeypatch)
+    hal, *_ = _make_hal(rssi_raw=184)
+    assert hal.scan_freq(433.92, timeout_s=0.05) is None
+
+
+def test_scan_freq_detects_a_signal_rising_above_the_floor(monkeypatch):
+    _fast(monkeypatch)
+    hal, *_ = _make_hal(rssi_raw=[184] * 5 + [20])  # floor -110 dBm, then -64 dBm
+    assert hal.scan_freq(433.92, timeout_s=0.5) == 433.92
+
+
+def test_scan_freq_ignores_a_loud_but_constant_band(monkeypatch):
+    """Measured on a real Cap: ~-76 dBm around 315 MHz with nothing transmitting.
+    A fixed -80 dBm threshold would 'detect' that forever."""
+    _fast(monkeypatch)
+    hal, *_ = _make_hal(rssi_raw=[0x20] * 50)  # -66 dBm, steady
+    assert hal.scan_freq(315.0, timeout_s=0.1) is None
+
+
+def test_rssi_at_enters_rx_and_returns_dbm(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal(rssi_raw=184)
+    assert hal.rssi_at(433.92) == -110.0
+    assert [0x34] in spi.calls  # SRX
+
+
+# --- receive -------------------------------------------------------------------
+
+def _edges(durations_us, start_ns=1_000_000):
+    """Edges for a signal: first element is HIGH. Returns (ts_ns, is_rising)."""
+    ev, t, level = [], start_ns, True
+    ev.append((t, True))
+    for d in durations_us:
+        t += d * 1000
+        level = not level
+        ev.append((t, level))
+    return ev
+
+
+def test_build_frames_signs_durations_by_the_level_before_each_edge():
+    # rising@0, falling@+300, rising@+900 ... first interval is the HIGH after the rising edge
+    ev = _edges([300, 600] * 20)  # 40 intervals
+    frames = rf_mod._build_frames(ev)
+    assert len(frames) == 1
+    assert frames[0][:4] == [300, -600, 300, -600]
+
+
+def test_build_frames_splits_on_30ms_silence():
+    a = _edges([300, 600] * 10)
+    last = a[-1][0]
+    b = _edges([400, 800] * 10, start_ns=last + 50_000_000)
+    assert len(rf_mod._build_frames(a + b)) == 2
+
+
+def test_build_frames_discards_noise_bursts():
+    assert rf_mod._build_frames(_edges([300, 600] * 3)) == []
+
+
+def test_build_frames_drops_glitches_and_merges_neighbours():
+    # a 20us spike inside a 600us low must not split the pulse train
+    d = [300, 600] * 10 + [300, 290, 20, 290] + [300, 600] * 10
+    frame = rf_mod._build_frames(_edges(d))[0]
+    assert all(abs(x) >= 60 for x in frame)
+
+
+def test_receive_returns_none_when_gdo0_stays_quiet(monkeypatch):
+    _fast(monkeypatch)
+    hal, *_ = _make_hal()
+    assert hal.receive(433.92, timeout_s=0.05) is None
+
+
+def test_receive_decodes_a_captured_frame(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    gpio.push_edges(15, _edges([350, 1050] * 24))
+    sig = hal.receive(433.92, timeout_s=1.0)
+    assert sig is not None
+    assert sig["freq_hz"] == 433_920_000
+    parts = [int(x) for x in sig["data"].split()]
+    assert parts[0] > 0 and parts[1] < 0
+    assert sig["te"] == 350
+
+
+def test_receive_roundtrips_into_transmit_format(monkeypatch):
+    _fast(monkeypatch)
+    from tools.rf.protocols import encode_princeton, decode_princeton
+    data = encode_princeton(0xABCDE1, te=350)
+    durs = [int(x) for x in data.split()]
+    # Edges for a signal that starts HIGH with those exact widths.
+    ev, t = [(1_000_000, True)], 1_000_000
+    for d in durs:
+        t += abs(d) * 1000
+        ev.append((t, d < 0))   # a HIGH interval (d>0) ends with a FALLING edge
+    hal, gpio, ext5v, spi = _make_hal()
+    gpio.push_edges(15, ev)
+    sig = hal.receive(433.92, timeout_s=1.0)
+    assert sig is not None
+    assert decode_princeton(sig["data"]) is not None
+
+
+# --- transmit ------------------------------------------------------------------
+
+def test_transmit_configures_tx_patable_and_strobes_stx(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.transmit({"data": "100 -100 100 -100"}, 433.92)
+    assert spi.patable == [0x00, 0xC0]           # OOK: off / ~+10 dBm
+    assert spi.regs[0x03] == 0x47                # TX FIFOTHR image
+    assert [0x35] in spi.calls                   # STX
+    assert [0x36] in spi.calls                   # SIDLE after the burst
+    assert spi.marc == 0x01                      # ended in IDLE
+
+
+def test_transmit_keys_gdo0_with_the_signed_durations(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    gpio.history.clear()
+    hal.transmit({"data": "50 -50 50 -50 50"}, 433.92)
+    levels = [v for off, v in gpio.history if off == 15]
+    assert levels[:5] == [True, False, True, False, True]
+    assert levels[-1] is False                   # carrier left off
+
+
+def test_transmit_ignores_empty_signal(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.transmit({"data": ""}, 433.92)
+    assert [0x35] not in spi.calls
+
+
+def test_transmit_aborts_if_chip_never_enters_tx(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    orig = spi.xfer2
+    def stuck(data):
+        r = orig(data)
+        if data == [0x35]:
+            spi.marc = 0x01
+        return r
+    spi.xfer2 = stuck
+    clock = {"t": 0.0}
+    def fake_monotonic():
+        clock["t"] += 0.02   # every poll advances 20 ms -> deadline passes fast
+        return clock["t"]
+    monkeypatch.setattr(rf_mod.time, "monotonic", fake_monotonic)
+    with pytest.raises(RuntimeError):
+        hal.transmit({"data": "100 -100"}, 433.92)
+    assert spi.marc == 0x01
+
+
+def test_scan_uses_default_agc_so_rssi_tracks_the_air(monkeypatch):
+    """The OOK capture preset pins RSSI at a constant on real hardware
+    (-72.5 dBm at 315/433/868 alike); scanning must use the default AGC."""
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.rssi_at(433.92)
+    assert (spi.regs[0x1B], spi.regs[0x1C], spi.regs[0x1D], spi.regs[0x21]) == (0x03, 0x40, 0x91, 0x56)
+    assert spi.regs[0x12] == 0x30   # still OOK
+
+
+def test_receive_uses_the_ook_agc_preset(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.receive(433.92, timeout_s=0.02)
+    assert (spi.regs[0x1B], spi.regs[0x1C], spi.regs[0x1D], spi.regs[0x21]) == (0xC7, 0x01, 0x40, 0xB6)

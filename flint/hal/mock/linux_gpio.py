@@ -12,6 +12,8 @@ class MockLinuxGpio:
         self.chip_path = chip_path
         self._values: dict[int, bool] = {}
         self._edges: dict[int, int] = {}
+        self._edge_events: dict[int, list[tuple[int, bool]]] = {}
+        self.history: list[tuple[int, bool]] = []  # every set_value, in order
         self._closed = False
 
     # LinuxGpioPort ---------------------------------------------------------
@@ -20,6 +22,7 @@ class MockLinuxGpio:
 
     def set_value(self, offset: int, value: bool) -> None:
         self._values[offset] = bool(value)
+        self.history.append((offset, bool(value)))
 
     def request_input(self, offset: int, edge: str | None = None) -> None:
         self._values.setdefault(offset, False)
@@ -34,6 +37,13 @@ class MockLinuxGpio:
             return True
         return False
 
+    def read_edges(self, offset: int, timeout_s: float) -> "list[tuple[int, bool]]":
+        events = self._edge_events.pop(offset, [])
+        if not events and timeout_s > 0:
+            import time
+            time.sleep(min(timeout_s, 0.005))  # keep poll loops from spinning hot
+        return events
+
     def release(self, offset: int) -> None:
         self._values.pop(offset, None)
         self._edges.pop(offset, None)
@@ -46,6 +56,10 @@ class MockLinuxGpio:
     # mock-only test helpers ------------------------------------------------
     def set_input(self, offset: int, value: bool) -> None:
         self._values[offset] = bool(value)
+
+    def push_edges(self, offset: int, events: "list[tuple[int, bool]]") -> None:
+        """Queue (timestamp_ns, is_rising) edges for the next read_edges()."""
+        self._edge_events.setdefault(offset, []).extend(events)
 
     def push_edge(self, offset: int, count: int = 1) -> None:
         self._edges[offset] = self._edges.get(offset, 0) + count
