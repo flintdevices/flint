@@ -1,9 +1,10 @@
-"""IR Remote — learn buttons from a real remote, save them, and send them later."""
+"""IR Remote — universal remotes, saved remotes (.ir files) and learning new ones."""
 from __future__ import annotations
 
 import threading
 import time
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 from flint.core.tool import flint_tool
@@ -12,9 +13,13 @@ from flint.display.theme import SUCCESS, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
-from pixie.widgets import ROW_H, Modal, ProgressBar, PulseTrain, RadarPulse, StepTracker
+from pixie.widgets import (
+    ROW_H, ButtonPad, Modal, ProgressBar, PulseTrain, RadarPulse, StepTracker,
+)
 from pixie.widgets.string_editor import StringEditor
-from tools.ir._remotes import RemoteStore, button_data, clean_name
+from tools.ir import _universal as universal
+from tools.ir._library import Library, clean_name
+from tools.ir._parser import entry_to_code
 from tools.ir._visuals import anim_phase, clip, durations_of, signal_detail
 
 _PAD_X = 4
@@ -23,11 +28,20 @@ _STEPS_H = 30
 _LEARN_STEPS = ["Listen", "Name", "Save"]
 _RECEIVE_TIMEOUT_S = 10.0
 _SENT_FLASH_S = 1.2
+_GAP_S = 0.205                  # pause between codes of a universal blast
+_FAIL_LIMIT = 3                 # abort a blast after this many consecutive send errors
 
-# Screens
-_MENU, _NAME_REMOTE, _LEARN, _NAME_BUTTON, _REMOTE = (
-    "menu", "name_remote", "learn", "name_button", "remote",
+(_HOME, _UNI_LIST, _UNI_PAD, _BROWSE, _REMOTE, _NAME_REMOTE, _LEARN, _NAME_BUTTON) = (
+    "home", "uni_list", "uni_pad", "browse", "remote", "name_remote", "learn", "name_button",
 )
+_HOME_ROWS = ("Universal remotes", "Saved remotes", "Learn new remote")
+
+
+def _describe(entry: dict[str, str]) -> str:
+    if entry.get("type") == "parsed":
+        return f"{entry.get('protocol', '?')}  addr {entry.get('address', '?').split()[0]}" \
+               f"  cmd {entry.get('command', '?').split()[0]}"
+    return "raw capture"
 
 
 @flint_tool
@@ -37,79 +51,88 @@ class IrRemoteTool:
     category = "IR"
     icon = ""  # fa-tv
     help_text = """# IR Remote
-Turns the device into a remote control. Teach it each button of a real
-remote (TV, fan, AC...) once, then use it any time.
+A remote control for TVs, projectors, ACs, fans, lights and more.
 
-# How to use
-1. Pick "+ New remote" and give it a name.
-2. Listen: point the real remote at the device and press ONE button.
-3. Name that button and save it. Repeat for the other buttons.
-4. Open the remote and press OK on a button to send it.
+# Universal remotes
+Pick a device type, then press a button. The device tries every known
+code for it, one after another, until something in the room reacts.
+
+# Saved remotes
+Browse .ir files (Flipper format). Install the flint-ir-db package, or
+copy files to ~/.flint/ir. Open a remote and press a button to send it.
+
+# Learn new remote
+Point a real remote at the device, press ONE button, name it, save it.
+Repeat for the other buttons.
 
 # Controls
-UP/DOWN  Move
+Arrows   Move
 OK       Open / send / confirm
-TAB      Teach another button
+TAB      Learn another button (inside a remote)
 F2       Delete the selected remote or button
-BACK     Back / exit
+BACK     Back / stop / exit
 """
 
-    def __init__(self) -> None:
+    def __init__(self, library: Library | None = None) -> None:
+        self._lib = library or Library()
         self._ctx: Any = None
-        self._store: RemoteStore | None = None
         self._lock = threading.Lock()
         self._gen = 0                       # bumped to orphan a running worker
-        self._screen = _MENU
-        self._remotes: dict[str, list[dict]] = {}
-        self._names: list[str] = []
-        self._sel = 0                       # menu or button selection
-        self._remote = ""                   # remote being viewed / learned into
+        self._screen = _HOME
+        self._sel = 0                       # selection in the current list
+        self._modal: Modal | None = None
+        self._notice: str | None = None     # one-line error/info shown by the current screen
+        # universal
+        self._cat: universal.Category | None = None
+        self._pad = ButtonPad()
+        self._blast: dict[str, Any] = {"state": "idle", "i": 0, "n": 0, "ok": 0, "data": b"",
+                                       "name": ""}
+        # library browsing / remote view
+        self._rel: tuple[str, ...] = ()
+        self._folders: list[str] = []
+        self._files: list[str] = []
+        self._path: Path | None = None
+        self._entries: list[dict[str, str]] = []
+        # sending a single saved button
+        self._sending = False
+        self._sent_at: float | None = None
+        self._sent_data = b""
+        # learning
+        self._remote_name = ""
         self._editor = StringEditor("")
         self._listening = False
         self._listen_started = 0.0
-        self._captured: dict | None = None  # {"freq", "data"}
+        self._captured: dict | None = None
         self._error: str | None = None
-        self._sending = False
-        self._sent_at: float | None = None
-        self._sent_data: bytes = b""
-        self._modal: Modal | None = None
 
     # ------------------------------------------------------------------ #
     # Contract                                                            #
     # ------------------------------------------------------------------ #
 
     def init(self, ctx: Any) -> None:
-        self._orphan_worker()
+        self._orphan()
         self._ctx = ctx
-        self._store = RemoteStore(ctx.hal, ctx)
-        self._screen = _MENU
+        self._screen = _HOME
         self._sel = 0
-        self._remote = ""
-        self._captured = None
-        self._error = None
+        self._modal = None
+        self._notice = None
+        self._blast = {"state": "idle", "i": 0, "n": 0, "ok": 0, "data": b"", "name": ""}
         self._listening = False
         self._sending = False
         self._sent_at = None
-        self._modal = None
-        self._reload()
+        self._captured = None
+        self._error = None
 
     def deinit(self, ctx: Any) -> None:
-        self._orphan_worker()
+        self._orphan()
         self._listening = False
         self._sending = False
+        self._blast["state"] = "idle"
 
-    def _orphan_worker(self) -> None:
+    def _orphan(self) -> int:
         with self._lock:
             self._gen += 1
-
-    def _reload(self) -> None:
-        if self._store is None:
-            return
-        self._remotes = self._store.load()
-        self._names = sorted(self._remotes, key=str.lower)
-
-    def _buttons(self) -> list[dict]:
-        return self._remotes.get(self._remote, [])
+            return self._gen
 
     # ------------------------------------------------------------------ #
     # Input                                                               #
@@ -122,11 +145,10 @@ BACK     Back / exit
                 self._modal = None
             return None
         handler = {
-            _MENU: self._key_menu,
-            _NAME_REMOTE: self._key_name_remote,
-            _LEARN: self._key_learn,
+            _HOME: self._key_home, _UNI_LIST: self._key_uni_list, _UNI_PAD: self._key_uni_pad,
+            _BROWSE: self._key_browse, _REMOTE: self._key_remote,
+            _NAME_REMOTE: self._key_name_remote, _LEARN: self._key_learn,
             _NAME_BUTTON: self._key_name_button,
-            _REMOTE: self._key_remote,
         }[self._screen]
         return handler(key)
 
@@ -135,123 +157,255 @@ BACK     Back / exit
             self._sel = (self._sel - 1) % count
         elif count and key == "DOWN":
             self._sel = (self._sel + 1) % count
+        elif count and key == "LEFT":
+            self._sel = max(0, self._sel - 5)
+        elif count and key == "RIGHT":
+            self._sel = min(count - 1, self._sel + 5)
 
-    def _key_menu(self, key: str) -> str | None:
-        rows = len(self._names) + 1             # saved remotes + "+ New remote"
+    def _goto(self, screen: str, sel: int = 0) -> None:
+        self._screen, self._sel, self._notice = screen, sel, None
+
+    # --- home --------------------------------------------------------------
+
+    def _key_home(self, key: str) -> str | None:
         if key in ("UP", "DOWN"):
-            self._move(key, rows)
+            self._move(key, len(_HOME_ROWS))
         elif key == "OK":
-            if self._sel < len(self._names):
-                self._remote = self._names[self._sel]
-                self._sel = 0
-                self._screen = _REMOTE
+            if self._sel == 0:
+                self._goto(_UNI_LIST)
+            elif self._sel == 1:
+                self._rel = ()
+                self._open_dir()
+                self._goto(_BROWSE)
             else:
                 self._editor = StringEditor("")
-                self._screen = _NAME_REMOTE
-        elif key == "F2" and self._sel < len(self._names):
-            name = self._names[self._sel]
-            self._modal = Modal(
-                "Delete remote?", f"{clip(name, 20)} and all its buttons.",
-                on_result=partial(self._do_delete_remote, name=name),
-            )
+                self._goto(_NAME_REMOTE)
         elif key == "BACK":
             return "BACK"
         return None
 
-    def _do_delete_remote(self, yes: bool, *, name: str) -> None:
-        if yes and self._store is not None:
-            self._store.delete_remote(name)
-            self._reload()
-            self._sel = min(self._sel, len(self._names))
+    # --- universal ---------------------------------------------------------
+
+    def _key_uni_list(self, key: str) -> str | None:
+        n = len(universal.CATEGORIES)
+        if key in ("UP", "DOWN", "LEFT", "RIGHT"):
+            self._move(key, n)
+        elif key == "OK":
+            self._cat = universal.CATEGORIES[self._sel]
+            self._pad = ButtonPad(list(self._cat.buttons), title=self._cat.title)
+            self._blast = {"state": "idle", "i": 0, "n": 0, "ok": 0, "data": b"", "name": ""}
+            self._goto(_UNI_PAD)
+        elif key == "BACK":
+            self._goto(_HOME)
+        return None
+
+    def _key_uni_pad(self, key: str) -> str | None:
+        running = self._blast["state"] == "running"
+        if key == "BACK":
+            if running:
+                self._orphan()
+                self._blast["state"] = "stopped"
+            else:
+                self._goto(_UNI_LIST, universal.CATEGORIES.index(self._cat) if self._cat else 0)
+        elif running:
+            if key in ("OK", "TAB"):
+                self._orphan()
+                self._blast["state"] = "stopped"
+        elif key in ("UP", "DOWN", "LEFT", "RIGHT"):
+            self._pad.move(key)
+        elif key == "OK" and self._cat is not None and self._pad.focus:
+            self._start_blast(self._cat, self._pad.focus)
+        return None
+
+    def _start_blast(self, cat: universal.Category, record: str) -> None:
+        codes = universal.codes_for(cat, record)
+        if not codes:
+            self._blast = {"state": "empty", "i": 0, "n": 0, "ok": 0, "data": b"", "name": record}
+            return
+        gen = self._orphan()
+        self._blast = {"state": "running", "i": 0, "n": len(codes), "ok": 0,
+                       "data": codes[0]["data"], "name": record, "error": None}
+        self._pad.active = record
+        threading.Thread(target=self._blast_worker, args=(gen, codes), daemon=True).start()
+
+    def _blast_worker(self, gen: int, codes: list[dict]) -> None:
+        fails = 0
+        for i, code in enumerate(codes):
+            with self._lock:
+                if gen != self._gen:
+                    return
+                self._blast["i"], self._blast["data"] = i, code["data"]
+            try:
+                if not self._transmit(code, gen):
+                    return
+                fails = 0
+                with self._lock:
+                    if gen == self._gen:
+                        self._blast["ok"] += 1
+            except Exception as exc:  # noqa: BLE001 — shown on screen
+                fails += 1
+                with self._lock:
+                    if gen == self._gen:
+                        self._blast["error"] = str(exc) or type(exc).__name__
+                if fails >= _FAIL_LIMIT:
+                    with self._lock:
+                        if gen == self._gen:
+                            self._blast["state"] = "error"
+                    return
+            if not self._sleep(gen, _GAP_S):
+                return
+        with self._lock:
+            if gen == self._gen:
+                self._blast["state"] = "done" if self._blast["ok"] else "error"
+
+    def _sleep(self, gen: int, seconds: float) -> bool:
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if gen != self._gen:
+                return False
+            time.sleep(0.02)
+        return gen == self._gen
+
+    def _transmit(self, code: dict, gen: int) -> bool:
+        """Send one code; long-gap raw captures go out in parts. False if orphaned."""
+        for data, gap_us in code.get("parts") or [(code["data"], 0)]:
+            self._ctx.hal.ir_send(data, code["freq"], code.get("duty"))
+            if gap_us and not self._sleep(gen, gap_us / 1_000_000):
+                return False
+        return gen == self._gen
+
+    # --- saved remotes: browsing ------------------------------------------
+
+    def _open_dir(self) -> None:
+        self._folders, self._files = self._lib.listing(self._rel)
+
+    def _browse_rows(self) -> list[str]:
+        return [f"{f}/" for f in self._folders] + self._files
+
+    def _key_browse(self, key: str) -> str | None:
+        rows = self._browse_rows()
+        if key in ("UP", "DOWN", "LEFT", "RIGHT"):
+            self._move(key, len(rows))
+        elif len(key) == 1 and key.isalpha() and rows:      # jump to next entry starting with it
+            order = list(range(self._sel + 1, len(rows))) + list(range(0, self._sel + 1))
+            self._sel = next((i for i in order if rows[i].lower().startswith(key.lower())), self._sel)
+        elif key == "OK" and rows:
+            if self._sel < len(self._folders):
+                self._rel += (self._folders[self._sel],)
+                self._open_dir()
+                self._sel = 0
+            else:
+                path = self._lib.resolve(self._rel, self._files[self._sel - len(self._folders)])
+                if path is not None:
+                    self._open_remote(path)
+        elif key == "F2" and rows and self._sel >= len(self._folders):
+            name = self._files[self._sel - len(self._folders)]
+            path = self._lib.resolve(self._rel, name)
+            if path is not None and self._lib.is_user_file(path):
+                self._modal = Modal("Delete remote?", clip(name, 24),
+                                    on_result=partial(self._do_delete_remote, path=path))
+            else:
+                self._notice = "Built-in remotes can't be deleted."
+        elif key == "BACK":
+            if self._rel:
+                prev = self._rel[-1]
+                self._rel = self._rel[:-1]
+                self._open_dir()
+                self._sel = self._folders.index(prev) if prev in self._folders else 0
+            else:
+                self._goto(_HOME, 1)
+        return None
+
+    def _do_delete_remote(self, yes: bool, *, path: Path) -> None:
+        if yes:
+            self._lib.delete_remote(path)
+            self._open_dir()
+            self._sel = min(self._sel, max(0, len(self._browse_rows()) - 1))
+
+    # --- saved remotes: one remote ----------------------------------------
+
+    def _open_remote(self, path: Path) -> None:
+        self._path = path
+        self._entries = self._lib.entries(path)
+        self._sent_at, self._sending = None, False
+        self._goto(_REMOTE)
+
+    def _key_remote(self, key: str) -> str | None:
+        if key in ("UP", "DOWN", "LEFT", "RIGHT"):
+            self._move(key, len(self._entries))
+        elif key == "OK" and self._entries and not self._sending:
+            self._send_entry(self._entries[self._sel])
+        elif key == "TAB" and self._path is not None and self._lib.is_user_file(self._path):
+            self._remote_name = self._path.stem
+            self._begin_listen()
+        elif key == "F2" and self._entries and self._path is not None:
+            if self._lib.is_user_file(self._path):
+                name = self._entries[self._sel]["name"]
+                self._modal = Modal("Delete button?", clip(name, 24),
+                                    on_result=partial(self._do_delete_button, name=name))
+            else:
+                self._notice = "Built-in remotes can't be edited. Learn a copy."
+        elif key == "BACK":
+            self._orphan()
+            self._sending = False
+            self._open_dir()
+            name = self._path.name if self._path else ""
+            self._goto(_BROWSE, len(self._folders) + (self._files.index(name) if name in self._files else 0))
+        return None
+
+    def _do_delete_button(self, yes: bool, *, name: str) -> None:
+        if yes and self._path is not None:
+            self._lib.delete_button(self._path, name)
+            if self._path.exists():
+                self._entries = self._lib.entries(self._path)
+                self._sel = min(self._sel, len(self._entries) - 1)
+            else:
+                self._open_dir()
+                self._goto(_BROWSE)
+
+    def _send_entry(self, entry: dict[str, str]) -> None:
+        code = entry_to_code(entry)
+        if code is None:
+            self._notice = "Unsupported signal type in this file."
+            return
+        gen = self._orphan()
+        self._sending, self._notice, self._sent_at = True, None, None
+        self._sent_data = code["data"]
+        threading.Thread(target=self._send_worker, args=(gen, code), daemon=True).start()
+
+    def _send_worker(self, gen: int, code: dict) -> None:
+        error = None
+        try:
+            self._transmit(code, gen)
+        except Exception as exc:  # noqa: BLE001
+            error = str(exc) or type(exc).__name__
+        with self._lock:
+            if gen != self._gen:
+                return
+            self._sending = False
+            self._notice = f"Send failed: {error}" if error else None
+            self._sent_at = None if error else time.monotonic()
+
+    # --- learning ----------------------------------------------------------
 
     def _key_name_remote(self, key: str) -> str | None:
         result = self._editor.on_key(key)
         if result is True:
             name = clean_name(self._editor.value)
             if name:
-                self._remote = name
-                self._start_learn()
+                self._remote_name = name
+                self._begin_listen()
         elif result is False:
-            self._screen = _MENU
+            self._goto(_HOME, 2)
         return None
 
-    def _start_learn(self) -> None:
-        self._captured = None
-        self._error = None
-        self._screen = _LEARN
-        with self._lock:
-            self._gen += 1
-            gen = self._gen
+    def _begin_listen(self) -> None:
+        self._captured, self._error = None, None
+        gen = self._orphan()
         self._listen_started = time.monotonic()
         self._listening = True
+        self._goto(_LEARN)
         threading.Thread(target=self._listen_worker, args=(gen,), daemon=True).start()
-
-    def _key_learn(self, key: str) -> str | None:
-        if key == "BACK":
-            self._orphan_worker()
-            self._listening = False
-            self._reload()
-            self._screen = _REMOTE if self._remote in self._remotes else _MENU
-            self._sel = 0
-        elif key in ("OK", "TAB") and not self._listening:
-            if self._captured is not None and key == "OK":
-                self._editor = StringEditor(f"Button {len(self._buttons()) + 1}")
-                self._screen = _NAME_BUTTON
-            else:
-                self._start_learn()             # retry after error / re-listen
-        return None
-
-    def _key_name_button(self, key: str) -> str | None:
-        result = self._editor.on_key(key)
-        if result is True and self._captured and self._store is not None:
-            name = clean_name(self._editor.value)
-            if name:
-                self._store.add_button(
-                    self._remote, name, self._captured["freq"], self._captured["data"],
-                )
-                self._reload()
-                self._sel = next(
-                    (i for i, b in enumerate(self._buttons()) if b["name"] == name), 0
-                )
-                self._captured = None
-                self._screen = _REMOTE
-        elif result is False:
-            self._screen = _LEARN
-        return None
-
-    def _key_remote(self, key: str) -> str | None:
-        buttons = self._buttons()
-        if key in ("UP", "DOWN"):
-            self._move(key, len(buttons))
-        elif key == "OK" and buttons and not self._sending:
-            self._send(buttons[self._sel])
-        elif key == "TAB":
-            self._start_learn()
-        elif key == "F2" and buttons:
-            name = buttons[self._sel]["name"]
-            self._modal = Modal(
-                "Delete button?", clip(name, 24),
-                on_result=partial(self._do_delete_button, name=name),
-            )
-        elif key == "BACK":
-            self._screen = _MENU
-            self._sel = 0
-            self._reload()
-        return None
-
-    def _do_delete_button(self, yes: bool, *, name: str) -> None:
-        if yes and self._store is not None:
-            self._store.delete_button(self._remote, name)
-            self._reload()
-            if self._remote not in self._remotes:
-                self._screen = _MENU
-                self._sel = 0
-            else:
-                self._sel = min(self._sel, len(self._buttons()) - 1)
-
-    # ------------------------------------------------------------------ #
-    # Workers                                                             #
-    # ------------------------------------------------------------------ #
 
     def _listen_worker(self, gen: int) -> None:
         captured, error = None, None
@@ -266,33 +420,46 @@ BACK     Back / exit
         with self._lock:
             if gen != self._gen:
                 return
-            self._captured, self._error = captured, error
+            self._captured, self._error, self._listening = captured, error, False
+
+    def _key_learn(self, key: str) -> str | None:
+        if key == "BACK":
+            self._orphan()
             self._listening = False
+            path = self._lib.remote_path(self._remote_name) if self._remote_name else None
+            if path is not None and path.exists():
+                self._rel = ()
+                self._open_remote(path)
+            else:
+                self._goto(_HOME, 2)
+        elif key in ("OK", "TAB") and not self._listening:
+            if self._captured is not None and key == "OK":
+                count = len(self._lib.entries(self._lib.remote_path(self._remote_name))) \
+                    if self._lib.remote_path(self._remote_name).exists() else 0
+                self._editor = StringEditor(f"Button {count + 1}")
+                self._goto(_NAME_BUTTON)
+            else:
+                self._begin_listen()
+        return None
 
-    def _send(self, button: dict) -> None:
-        with self._lock:
-            self._gen += 1
-            gen = self._gen
-        self._sending = True
-        self._error = None
-        self._sent_at = None
-        self._sent_data = button_data(button)
-        threading.Thread(target=self._send_worker, args=(gen, button), daemon=True).start()
-
-    def _send_worker(self, gen: int, button: dict) -> None:
-        error = None
-        try:
-            if self._ctx is not None:
-                self._ctx.hal.ir_send(button_data(button), int(button["freq"]), button.get("duty"))
-        except Exception as exc:  # noqa: BLE001
-            error = str(exc) or type(exc).__name__
-        with self._lock:
-            if gen != self._gen:
-                return
-            self._sending = False
-            self._error = error
-            if error is None:
-                self._sent_at = time.monotonic()
+    def _key_name_button(self, key: str) -> str | None:
+        result = self._editor.on_key(key)
+        if result is True and self._captured:
+            name = clean_name(self._editor.value)
+            if name:
+                try:
+                    path = self._lib.save_button(
+                        self._remote_name, name, self._captured["freq"], self._captured["data"])
+                except (OSError, ValueError) as exc:
+                    self._notice = f"Could not save: {exc}"
+                    return None
+                self._captured = None
+                self._rel = ()                 # learned files live at the user root
+                self._open_remote(path)
+                self._sel = next((i for i, e in enumerate(self._entries) if e["name"] == name), 0)
+        elif result is False:
+            self._goto(_LEARN)
+        return None
 
     # ------------------------------------------------------------------ #
     # Render                                                              #
@@ -306,11 +473,10 @@ BACK     Back / exit
         top = HEADER_H + _PAD_Y
         body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
         {
-            _MENU: self._render_menu,
-            _NAME_REMOTE: self._render_name_remote,
-            _LEARN: self._render_learn,
-            _NAME_BUTTON: self._render_name_button,
-            _REMOTE: self._render_remote,
+            _HOME: self._render_home, _UNI_LIST: self._render_uni_list,
+            _UNI_PAD: self._render_uni_pad, _BROWSE: self._render_browse,
+            _REMOTE: self._render_remote, _NAME_REMOTE: self._render_name_remote,
+            _LEARN: self._render_learn, _NAME_BUTTON: self._render_name_button,
         }[self._screen](c, img, t, body)
         if self._modal is not None and self._modal.active:
             self._modal.render(c, img)
@@ -320,8 +486,7 @@ BACK     Back / exit
 
     def _render_list(self, c, t, body, rows: list[tuple[str, str]], sel: int) -> None:
         x, y, w, h = body
-        font = _default_font(t.font_size_sm)
-        xs = _default_font(t.font_size_xs)
+        font, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
         visible = max(1, h // (ROW_H + 2))
         start = max(0, min(sel - visible // 2, len(rows) - visible))
         for i, (label, tag) in enumerate(rows[start:start + visible]):
@@ -329,51 +494,177 @@ BACK     Back / exit
             active = start + i == sel
             if active:
                 c.rectangle([(x, ry), (x + w - 1, ry + ROW_H)], outline=t.accent)
-            c.text((x + 4, ry + 2), clip(label, 22), font=font, fill=t.accent if active else t.fg)
+            c.text((x + 4, ry + 2), clip(label, 26), font=font, fill=t.accent if active else t.fg)
             if tag:
                 c.text((x + w - 4 - int(xs.getlength(tag)), ry + 3), tag, font=xs, fill=t.muted)
 
-    def _render_menu(self, c, img, t, body) -> None:
+    def _notice_bar(self, c, img, body, variant: str = "error") -> None:
         x, y, w, h = body
-        rows = [(n, f"{len(self._remotes[n])} btn") for n in self._names]
-        rows.append(("+ New remote", ""))
-        if not self._names:
-            draw_alert(img, (x, y, x + w, y + 18), "No remotes yet. Create one!",
-                       draw=c, variant="info")
-            self._render_list(c, t, (x, y + 24, w, h - 24), rows, self._sel)
-            self._hints(c, img, t, [("OK", "Create"), ("BACK", "Exit")])
+        if self._notice:
+            draw_alert(img, (x, y + h - 18, x + w, y + h), clip(self._notice, 40),
+                       draw=c, variant=variant)
+
+    # --- home / universal list --------------------------------------------
+
+    def _render_home(self, c, img, t, body) -> None:
+        saved = "browse" if self._lib.has_database() or self._lib.user_root.is_dir() else "empty"
+        tags = (f"{len(universal.CATEGORIES)} types", saved, "")
+        self._render_list(c, t, body, list(zip(_HOME_ROWS, tags)), self._sel)
+        x, y, w, h = body
+        blurbs = ("Try every known code for a device type",
+                  "Open .ir files, learned or from a database",
+                  "Teach a button from your real remote")
+        c.text((x + 4, y + 3 * (ROW_H + 2) + 6), blurbs[self._sel],
+               font=_default_font(t.font_size_xs), fill=t.muted)
+        self._hints(c, img, t, [("OK", "Open"), ("BACK", "Exit")])
+
+    def _render_uni_list(self, c, img, t, body) -> None:
+        rows = [(cat.title, "") for cat in universal.CATEGORIES]
+        self._render_list(c, t, body, rows, self._sel)
+        self._hints(c, img, t, [("OK", "Open"), ("BACK", "Back")])
+
+    # --- universal pad -----------------------------------------------------
+
+    def _render_uni_pad(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        b = self._blast
+        pad_w = 150
+        self._pad.render(c, img, (x, y, pad_w, h), accent=t.accent)
+        px, pw = x + pad_w + 8, w - pad_w - 8
+        small = _default_font(t.font_size_xs)
+        sm = _default_font(t.font_size_sm)
+        running = b["state"] == "running"
+        RadarPulse(anim_phase(0.9) if running else 0.0, color=t.accent if running else t.muted,
+                   bg=t.bg).render(c, img, (px, y, 48, 48))
+        tx = px + 54
+        if running:
+            c.text((tx, y + 2), "Trying codes", font=sm, fill=WARNING)
+            c.text((tx, y + 18), f"{b['i'] + 1} of {b['n']}", font=small, fill=t.fg)
+            ProgressBar(b["i"] / max(b["n"], 1), color=t.accent).render(
+                c, img, (px, y + 54, pw, 8))
+            PulseTrain(durations_of(b["data"]), color=t.accent).render(
+                c, img, (px, y + 68, pw, 24))
+            c.text((px, y + 96), "Watch the device.", font=small, fill=t.muted)
+            c.text((px, y + 108), "OK or BACK stops.", font=small, fill=t.muted)
+        elif b["state"] in ("done", "stopped"):
+            if b["state"] == "done":
+                c.text((tx, y + 2), "Finished", font=sm, fill=SUCCESS)
+                c.text((tx, y + 18), f"{b['ok']} codes sent", font=small, fill=t.fg)
+                msg, variant = "Did it react? Press again to retry.", "success"
+            else:
+                c.text((tx, y + 2), "Stopped", font=sm, fill=WARNING)
+                c.text((tx, y + 18), f"at code {b['i'] + 1} of {b['n']}", font=small, fill=t.fg)
+                msg, variant = "That one may be it. Press to resume.", "warning"
+            draw_alert(img, (px, y + 56, px + pw, y + 74), msg, draw=c, variant=variant)
+        elif b["state"] == "error":
+            draw_alert(img, (px, y + 56, px + pw, y + 74), clip(f"Send failed: {b.get('error')}", 26),
+                       draw=c, variant="error")
+            c.text((px, y + 80), "Check IR > Settings", font=small, fill=t.muted)
+        elif b["state"] == "empty":
+            draw_alert(img, (px, y + 56, px + pw, y + 74), "No codes for this button.",
+                       draw=c, variant="warning")
         else:
-            self._render_list(c, t, body, rows, self._sel)
-            self._hints(c, img, t, [("OK", "Open"), ("F2", "Delete"), ("BACK", "Exit")])
+            foc = self._pad.focused
+            if foc is not None and self._cat is not None:
+                n = universal.code_count(self._cat, foc.key)
+                c.text((tx, y + 2), foc.label, font=sm, fill=t.fg)
+                c.text((tx, y + 18), f"{n} codes", font=small, fill=t.muted)
+            c.text((px, y + 56), "Point at the device,", font=small, fill=t.fg)
+            c.text((px, y + 68), "then press OK. Every", font=small, fill=t.muted)
+            c.text((px, y + 80), "known code is tried.", font=small, fill=t.muted)
+        self._hints(c, img, t, [("OK", "Stop" if running else "Send"),
+                                ("BACK", "Stop" if running else "Back")])
+
+    # --- saved remotes -----------------------------------------------------
+
+    def _render_browse(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        rows = [(f"{f}/", "") for f in self._folders] + [(n[:-3], "") for n in self._files]
+        label = clip("/".join(self._rel) or "Saved remotes", 18)
+        bw = int(_default_font(t.font_size_xs).getlength(label)) + 8
+        draw_badge(img, (img.width - bw - 4, 3, img.width - 4, HEADER_H - 3), label,
+                   draw=c, variant="cyan")
+        if not rows:
+            if self._rel:
+                msg = "This folder is empty."
+            else:
+                msg = "No remotes yet. Learn one, or install flint-ir-db."
+            draw_alert(img, (x, y, x + w, y + 18), msg, draw=c, variant="info")
+            small = _default_font(t.font_size_xs)
+            c.text((x, y + 26), "Files live in ~/.flint/ir (Flipper .ir", font=small, fill=t.muted)
+            c.text((x, y + 38), "format). The flint-ir-db package adds", font=small, fill=t.muted)
+            c.text((x, y + 50), "thousands of ready-made remotes.", font=small, fill=t.muted)
+        else:
+            self._render_list(c, t, (x, y, w, h - (18 if self._notice else 0)), rows, self._sel)
+        self._notice_bar(c, img, body, "warning")
+        self._hints(c, img, t, [("OK", "Open"), ("A-Z", "Jump"), ("F2", "Delete"), ("BACK", "Back")])
+
+    def _sent_recently(self) -> bool:
+        return self._sent_at is not None and time.monotonic() - self._sent_at < _SENT_FLASH_S
+
+    def _render_remote(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        entries = self._entries
+        label = clip(self._path.stem if self._path else "", 16)
+        bw = int(_default_font(t.font_size_xs).getlength(label)) + 8
+        draw_badge(img, (img.width - bw - 4, 3, img.width - 4, HEADER_H - 3), label,
+                   draw=c, variant="cyan")
+        left_w = w * 11 // 20
+        self._render_list(c, t, (x, y, left_w, h - (18 if self._notice else 0)),
+                          [(e["name"], "") for e in entries], self._sel)
+        px, pw = x + left_w + 6, w - left_w - 6
+        small = _default_font(t.font_size_xs)
+        RadarPulse(
+            anim_phase(0.9) if self._sending else 0.0,
+            color=t.accent if (self._sending or self._sent_recently()) else t.muted, bg=t.bg,
+        ).render(c, img, (px + (pw - 52) // 2, y, 52, 52))
+        if entries:
+            e = entries[min(self._sel, len(entries) - 1)]
+            code = entry_to_code(e)
+            if code is not None:
+                PulseTrain(durations_of(code["data"]), color=t.accent).render(
+                    c, img, (px, y + 56, pw, 24))
+            c.text((px, y + 84), clip(e["name"], 18), font=_default_font(t.font_size_sm), fill=t.fg)
+            c.text((px, y + 98), clip(_describe(e), 26), font=small, fill=t.muted)
+        else:
+            draw_alert(img, (x, y, x + w, y + 18), "Empty remote. TAB to learn.",
+                       draw=c, variant="info")
+        if self._sending:
+            c.text((px, y + 110), "Sending...", font=small, fill=WARNING)
+        elif self._sent_recently():
+            c.text((px, y + 110), "Sent!", font=small, fill=SUCCESS)
+        self._notice_bar(c, img, body)
+        user = self._path is not None and self._lib.is_user_file(self._path)
+        hints = [("OK", "Send")] + ([("TAB", "Learn"), ("F2", "Delete")] if user else []) \
+            + [("BACK", "Back")]
+        self._hints(c, img, t, hints)
+
+    # --- learning ----------------------------------------------------------
 
     def _render_editor(self, c, img, t, body, prompt: str, hint: str) -> None:
         x, y, w, h = body
-        small = _default_font(t.font_size_xs)
         c.text((x, y + 2), prompt, font=_default_font(t.font_size_sm), fill=t.fg)
         c.rectangle([(x, y + 22), (x + w - 1, y + 44)], outline=t.accent)
         c.text((x + 6, y + 27), self._editor.display, font=_default_font(t.font_size_md), fill=t.fg)
-        c.text((x, y + 52), hint, font=small, fill=t.muted)
+        c.text((x, y + 52), hint, font=_default_font(t.font_size_xs), fill=t.muted)
+        self._notice_bar(c, img, body)
 
     def _render_name_remote(self, c, img, t, body) -> None:
-        self._render_editor(
-            c, img, t, body, "Name this remote",
-            "e.g. Living room TV. Type, or UP/DOWN to pick letters.",
-        )
+        self._render_editor(c, img, t, body, "Name this remote",
+                            "e.g. Living room TV. Type, or UP/DOWN to pick letters.")
         self._hints(c, img, t, [("OK", "Next"), ("BACK", "Cancel")])
 
     def _render_name_button(self, c, img, t, body) -> None:
         x, y, w, h = body
         StepTracker(_LEARN_STEPS, 1).render(c, img, (x, y, w, _STEPS_H))
-        self._render_editor(
-            c, img, t, (x, y + _STEPS_H, w, h - _STEPS_H), "What does this button do?",
-            "e.g. Power, Vol +, Mute",
-        )
+        self._render_editor(c, img, t, (x, y + _STEPS_H, w, h - _STEPS_H),
+                            "What does this button do?", "e.g. Power, Vol +, Mute")
         self._hints(c, img, t, [("OK", "Save"), ("BACK", "Re-listen")])
 
     def _render_learn(self, c, img, t, body) -> None:
         x, y, w, h = body
-        step = 1 if self._captured is not None else 0
-        StepTracker(_LEARN_STEPS, step).render(c, img, (x, y, w, _STEPS_H))
+        StepTracker(_LEARN_STEPS, 1 if self._captured is not None else 0).render(
+            c, img, (x, y, w, _STEPS_H))
         y += _STEPS_H
         small = _default_font(t.font_size_xs)
         if self._listening:
@@ -392,67 +683,19 @@ BACK     Back / exit
         elif self._captured is not None:
             data = self._captured["data"]
             PulseTrain(durations_of(data), color=t.accent).render(c, img, (x, y, w, 32))
-            c.text((x, y + 36), clip(f"Remote: {self._remote}", 30),
+            c.text((x, y + 36), clip(f"Remote: {self._remote_name}", 30),
                    font=_default_font(t.font_size_md), fill=t.fg)
             c.text((x, y + 52), signal_detail(data, self._captured["freq"]), font=small, fill=t.muted)
-            draw_alert(img, (x, y + 70, x + w, y + 88),
-                       "Got it! OK names the button.", draw=c, variant="success")
+            draw_alert(img, (x, y + 70, x + w, y + 88), "Got it! OK names the button.",
+                       draw=c, variant="success")
             self._hints(c, img, t, [("OK", "Name it"), ("TAB", "Re-listen"), ("BACK", "Cancel")])
         else:
             msg = "Nothing heard." if self._error == "nothing" else clip(f"Error: {self._error}", 34)
             draw_alert(img, (x, y, x + w, y + 18), msg, draw=c, variant="error")
-            tips = (
-                "Hold the real remote 5-10 cm from the",
-                "device's IR window, press a button once,",
-                "then press OK to try again.",
-            ) if self._error == "nothing" else (
-                "The IR receiver may be off or not wired.",
-                "Check IR > Settings (receiver pin),",
-                "then press OK to try again.",
-            )
+            tips = ("Hold the real remote 5-10 cm from the", "device's IR window, press a button once,",
+                    "then press OK to try again.") if self._error == "nothing" else (
+                    "The IR receiver may be off or not wired.", "Check IR > Settings (receiver pin),",
+                    "then press OK to try again.")
             for i, line in enumerate(tips):
                 c.text((x, y + 26 + i * 14), line, font=small, fill=t.muted)
             self._hints(c, img, t, [("OK", "Retry"), ("BACK", "Cancel")])
-
-    def _sent_recently(self) -> bool:
-        return self._sent_at is not None and time.monotonic() - self._sent_at < _SENT_FLASH_S
-
-    def _render_remote(self, c, img, t, body) -> None:
-        x, y, w, h = body
-        buttons = self._buttons()
-        label = clip(self._remote, 16)
-        bw = int(_default_font(t.font_size_xs).getlength(label)) + 8
-        draw_badge(img, (img.width - bw - 4, 3, img.width - 4, HEADER_H - 3), label,
-                   draw=c, variant="cyan")
-        left_w = w * 11 // 20
-        self._render_list(c, t, (x, y, left_w, h), [(b["name"], "") for b in buttons], self._sel)
-
-        px, pw = x + left_w + 6, w - left_w - 6
-        small = _default_font(t.font_size_xs)
-        sending = self._sending
-        RadarPulse(
-            anim_phase(0.9) if sending else 0.0,
-            color=t.accent if (sending or self._sent_recently()) else t.muted,
-            bg=t.bg,
-        ).render(c, img, (px + (pw - 56) // 2, y, 56, 56))
-        if buttons:
-            b = buttons[min(self._sel, len(buttons) - 1)]
-            PulseTrain(durations_of(button_data(b)), color=t.accent).render(
-                c, img, (px, y + 60, pw, 26))
-            c.text((px, y + 90), clip(b["name"], 16), font=_default_font(t.font_size_sm), fill=t.fg)
-        if self._error:
-            draw_alert(img, (x, y + h - 18, x + w, y + h), clip(f"Send failed: {self._error}", 40),
-                       draw=c, variant="error")
-        elif sending:
-            c.text((px, y + 106), "Sending...", font=small, fill=WARNING)
-        elif self._sent_recently():
-            c.text((px, y + 106), "Sent!", font=small, fill=SUCCESS)
-        else:
-            c.text((px, y + 106), "OK = send", font=small, fill=t.muted)
-        if not buttons:
-            draw_alert(img, (x, y, x + w, y + 18), "No buttons. Press TAB to teach one.",
-                       draw=c, variant="info")
-        self._hints(c, img, t, [
-            ("OK", "Send"), ("TAB", "Learn"), ("F2", "Delete"), ("BACK", "Back"),
-        ])
-

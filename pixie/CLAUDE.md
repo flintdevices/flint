@@ -57,6 +57,7 @@ Tools and screens **must not call PIL draw methods directly**. All drawing goes 
 | `SelectField` | interactive | LEFT/RIGHT enum picker |
 | `Modal` | interactive | Confirmation overlay (title + message + YES/NO) |
 | `Canvas` | render-only | Clipped surface for custom painter callbacks |
+| `ButtonPad` | interactive | Remote-control grid of pictogram keys with 2-D focus (`PadButton`, `draw_glyph`) |
 | `SignalMeter` | render-only | Segmented strength bar + WEAK/FAIR/STRONG word + dBm (`signal_quality()` is the pure mapping) |
 | `ProgressBar` | render-only | Thin 0..1 bar for timeouts and known totals |
 | `RadarPulse` | render-only | Expanding rings, phase supplied by the caller's clock — "the radio is active" |

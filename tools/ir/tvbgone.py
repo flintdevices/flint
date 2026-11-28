@@ -137,7 +137,7 @@ hears the code made for its brand.
 
 # Controls
 OK / TAB   Start; pause / resume while sending
-BACK       Cancel a running blast; exit when idle
+BACK       Cancel a running blast / leave the result screen; exit when idle
 ▲▼         Switch focus (Region / Brand)
 ◄ ►        Change selection
 
@@ -438,8 +438,7 @@ keeps failing.
             if key in ("OK", "TAB"):
                 self._start()            # "Again" / "Retry"
             elif key == "BACK":
-                self._cancel_run()
-                return "BACK"
+                self._cancel_run()       # back to the idle (region/brand) screen
         return None
 
     # --- render ---
@@ -530,7 +529,7 @@ keeps failing.
         else:
             draw_alert(img, (_PAD_X, y, w - _PAD_X, y + 18),
                        "All sent. Did the TV turn off? OK = again.", draw=c, variant="success")
-        render_key_hints(c, img, [("OK", "Again"), ("BACK", "Exit")], text_color=t.muted)
+        render_key_hints(c, img, [("OK", "Again"), ("BACK", "Back")], text_color=t.muted)
 
     def _render_error(self, c, img, t, w, h, font_sm, font_xs) -> None:
         self._status(c, w, "ERROR", ERROR, font_sm)
@@ -544,4 +543,4 @@ keeps failing.
             tips = ["That brand has no codes.", "Pick another brand or a region,", "then press OK."]
         for i, line in enumerate(tips):
             c.text((_PAD_X, y + i * 14), line, fill=t.fg if i == 0 else t.muted, font=font_xs)
-        render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=t.muted)
+        render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Back")], text_color=t.muted)

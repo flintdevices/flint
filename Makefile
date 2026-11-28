@@ -15,7 +15,7 @@ _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
-.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
+.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb ir-db deb-arm64 deb-armhf release changelog check-tools ship
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airodump-ng arp-scan avahi-browse \
@@ -272,6 +272,25 @@ deb: build-helpers
 	dpkg-deb --root-owner-group --build dist/deb/flint_$(DEB_VERSION)_all \
 	    dist/flint_$(DEB_VERSION)_all.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_all.deb"
+
+# Optional database package for IR Remote > Saved remotes. Source: a Flipper-IRDB checkout (CC0).
+#   make ir-db IRDB=~/git/Flipper-IRDB
+IRDB ?= $(HOME)/git/Flipper-IRDB
+ir-db:
+	@test -d "$(IRDB)" || { echo "IRDB not found: $(IRDB) (set IRDB=<Flipper-IRDB checkout>)"; exit 1; }
+	rm -rf dist/ir-db
+	mkdir -p dist/ir-db/flint-ir-db_$(DEB_VERSION)_all/DEBIAN \
+	         dist/ir-db/flint-ir-db_$(DEB_VERSION)_all/usr/share/flint/ir \
+	         dist/ir-db/flint-ir-db_$(DEB_VERSION)_all/usr/share/doc/flint-ir-db
+	cd "$(IRDB)" && find . -name '*.ir' -not -path './.git/*' -print0 | \
+	    cpio --null -pdm "$(CURDIR)/dist/ir-db/flint-ir-db_$(DEB_VERSION)_all/usr/share/flint/ir" 2>/dev/null
+	cp "$(IRDB)/LICENSE" dist/ir-db/flint-ir-db_$(DEB_VERSION)_all/usr/share/doc/flint-ir-db/copyright
+	sed "s/__VERSION__/$(DEB_VERSION)/" packaging/control-ir-db.in \
+	    > dist/ir-db/flint-ir-db_$(DEB_VERSION)_all/DEBIAN/control
+	mkdir -p dist
+	dpkg-deb --root-owner-group -Zxz --build dist/ir-db/flint-ir-db_$(DEB_VERSION)_all \
+	    dist/flint-ir-db_$(DEB_VERSION)_all.deb
+	@echo "Built: dist/flint-ir-db_$(DEB_VERSION)_all.deb"
 
 deb-arm64: build-helpers-arm64
 	rm -rf dist/deb-arm64

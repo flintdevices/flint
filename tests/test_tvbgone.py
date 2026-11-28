@@ -464,10 +464,12 @@ def test_failure_in_tui_run_ends_in_error_with_message(tool, fast_gap):
     tool.deinit(ctx)
 
 
-def test_back_in_done_and_error_exits_tool(tool):
+def test_back_in_done_and_error_returns_to_idle_without_exiting(tool):
     for state in ("done", "error"):
         tool._state = state
-        assert tool.on_key(None, "BACK") == "BACK"
+        assert tool.on_key(None, "BACK") is None
+        assert tool._state == "idle"
+    assert tool.on_key(None, "BACK") == "BACK"   # idle BACK still exits
 
 
 def test_ok_in_done_restarts_run(tool, fast_gap):

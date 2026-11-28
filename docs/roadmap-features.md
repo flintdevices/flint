@@ -146,9 +146,9 @@
 | 8.2 | IR Learn | ✅ (in `ir_remote`) | 🟢 | `tools/ir/ir_learn.py` | [#74](https://github.com/flintdevices/flint/issues/74) |
 | 8.3 | IR Replay | ✅ (in `ir_remote`) | 🟢 | `tools/ir/ir_replay.py` | [#75](https://github.com/flintdevices/flint/issues/75) |
 | 8.4 | IR Jammer | 🔲 | 🟢 | `tools/ir/ir_jammer.py` | [#76](https://github.com/flintdevices/flint/issues/76) |
-| 8.5 | IR Universal Remote Hub | 🔲 | 🟡 | `tools/ir/ir_universal.py` |
-| 8.6 | IR Universal Remote from Custom File | 🔲 | 🟢 | `tools/ir/ir_remote.py` |
-| 8.7 | IR Samsung Remote | 🔲 | 🟢 | `tools/ir/data/samsung.ir` |
+| 8.5 | IR Universal Remote Hub | ✅ (in `ir_remote`) | 🟡 | `tools/ir/ir_universal.py` |
+| 8.6 | IR Universal Remote from Custom File | ✅ (in `ir_remote` > Saved remotes) | 🟢 | `tools/ir/ir_remote.py` |
+| 8.7 | IR Samsung Remote | ✅ (via `flint-ir-db`) | 🟢 | `tools/ir/data/samsung.ir` |
 
 ---
 

@@ -24,6 +24,7 @@ from pixie.widgets.pulse_train import PulseTrain
 from pixie.widgets.freq_dial import FreqDial
 from pixie.widgets.spectrum_bars import SpectrumBars
 from pixie.widgets.card_glyph import CardGlyph
+from pixie.widgets.button_pad import ButtonPad, PadButton
 
 __all__ = [
     "Widget",
@@ -46,4 +47,5 @@ __all__ = [
     "PulseTrain",
     "FreqDial",
     "SpectrumBars", "CardGlyph",
+    "ButtonPad", "PadButton",
 ]

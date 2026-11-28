@@ -1,0 +1,7 @@
+Package: flint-ir-db
+Version: __VERSION__
+Architecture: all
+Maintainer: Flint Devices <contact@flintdevices.io>
+Description: Flipper-IRDB infrared remote database for flint
+ Thousands of ready-made .ir remotes (CC0, from the Flipper-IRDB project).
+ flint's IR Remote tool browses them under Saved remotes.

@@ -1,4 +1,4 @@
-"""Flipper .ir file parser."""
+"""Flipper .ir file parser and writer."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -6,33 +6,67 @@ from typing import Any
 
 from tools.ir._encoders import encode_parsed, split_long_gaps, timings_to_bytes
 
+_FIELDS = ("type", "protocol", "address", "command", "frequency", "duty_cycle")
+
+
+def read_entries(path: Path) -> list[dict[str, str]]:
+    """Raw ``.ir`` entries (one dict of strings per ``name:`` block), nothing encoded."""
+    entries: list[dict[str, str]] = []
+    current: dict[str, str] = {}
+    for line in path.read_text(errors="replace").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or ":" not in line:
+            continue
+        key, _, val = line.partition(":")
+        key, val = key.strip(), val.strip()
+        if key == "name":
+            if current:
+                entries.append(current)
+            current = {"name": val}
+        elif key in _FIELDS or key == "data":
+            current[key] = val
+    if current:
+        entries.append(current)
+    return entries
+
+
+def write_entries(path: Path, entries: list[dict[str, str]]) -> None:
+    """Write entries as a Flipper ``IR signals file`` (atomic replace)."""
+    lines = ["Filetype: IR signals file", "Version: 1"]
+    for e in entries:
+        lines.append("#")
+        lines.append(f"name: {e['name']}")
+        for key in ("type", "protocol", "address", "command", "frequency", "duty_cycle", "data"):
+            if key in e:
+                lines.append(f"{key}: {e[key]}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text("\n".join(lines) + "\n")
+    tmp.replace(path)
+
+
+def raw_entry(name: str, freq: int, duty: float | None, timings: list[int]) -> dict[str, str]:
+    """A ``type: raw`` entry from alternating mark/space durations in µs."""
+    return {
+        "name": name,
+        "type": "raw",
+        "frequency": str(int(freq)),
+        "duty_cycle": f"{duty if duty else 0.33:.6f}",
+        "data": " ".join(str(int(t)) for t in timings),
+    }
+
+
+def entry_to_code(entry: dict[str, str]) -> dict[str, Any] | None:
+    """Encode one entry to a sendable ``{name, freq, data, duty?, parts?}`` dict."""
+    return _finalise(entry)
+
 
 def parse_ir_file(path: Path) -> list[dict[str, Any]]:
     codes: list[dict[str, Any]] = []
-    current: dict[str, Any] = {}
-    for line in path.read_text().splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if ":" not in line:
-            continue
-        key, _, val = line.partition(":")
-        key = key.strip()
-        val = val.strip()
-        if key == "name":
-            if current:
-                entry = _finalise(current)
-                if entry:
-                    codes.append(entry)
-            current = {"name": val}
-        elif key in ("type", "protocol", "address", "command", "frequency", "duty_cycle"):
-            current[key] = val
-        elif key == "data":
-            current["data"] = val
-    if current:
-        entry = _finalise(current)
-        if entry:
-            codes.append(entry)
+    for entry in read_entries(path):
+        code = _finalise(entry)
+        if code:
+            codes.append(code)
     return codes
 
 
@@ -41,6 +75,8 @@ def _finalise(c: dict[str, Any]) -> dict[str, Any] | None:
         try:
             timings = [int(x) for x in c["data"].split()]
         except (KeyError, ValueError):
+            return None
+        if not timings:
             return None
         freq = int(float(c.get("frequency", "38000")))
         entry: dict[str, Any] = {

@@ -12,7 +12,8 @@ from PIL import Image, ImageChops
 from flint.core.context import FlintContext
 from flint.display.config import ScaledDraw
 from flint.hal.factory import get_hal
-from tools.ir._remotes import RemoteStore
+from tools.ir._library import Library
+from tools.ir import _universal as universal
 from tools.ir._visuals import durations_of, signal_detail
 from tools.ir.ir_remote import IrRemoteTool
 from tools.ir.tvbgone import TvBGoneTool
@@ -90,8 +91,13 @@ def test_tvbgone_running_animates_with_clock(ctx, monkeypatch):
 
 # ------------------------------ ir remote ----------------------------------
 
-def _tool(ctx):
-    t = IrRemoteTool()
+@pytest.fixture
+def lib(tmp_path):
+    return Library(user_root=tmp_path / "user", system_root=tmp_path / "system")
+
+
+def _tool(ctx, lib):
+    t = IrRemoteTool(library=lib)
     t.init(ctx)
     return t
 
@@ -101,12 +107,12 @@ def _type(t, ctx, text):
         t.on_key(ctx, ch)
 
 
-def test_remote_registered_and_init_fast(ctx):
+def test_remote_registered_and_init_fast(ctx, lib):
     from flint.core.registry import Registry
     reg = Registry()
     reg.discover("tools")
     assert reg.get("ir_remote") is not None
-    t = IrRemoteTool()
+    t = IrRemoteTool(library=lib)
     start = time.perf_counter()
     t.init(ctx)
     assert time.perf_counter() - start < 0.016
@@ -114,36 +120,113 @@ def test_remote_registered_and_init_fast(ctx):
     t.deinit(ctx)
 
 
-def test_remote_learn_save_send_flow(ctx, monkeypatch):
+def test_universal_categories_have_codes_for_every_button():
+    for cat in universal.CATEGORIES:
+        for b in cat.buttons:
+            assert universal.codes_for(cat, b.key), f"{cat.id}/{b.key} has no codes"
+
+
+def test_button_pad_navigation_skips_missing_cells():
+    pad = universal.CATEGORIES[0]
+    from pixie.widgets import ButtonPad
+    p = ButtonPad(list(pad.buttons))
+    assert p.focus == "Power"
+    p.move("RIGHT")
+    assert p.focus == "Mute"
+    p.move("DOWN")
+    assert p.focus == "Vol_up"
+    p.move("LEFT")
+    assert p.focus == "Ch_next"
+    p.move("UP")
+    assert p.focus == "Power"
+    p.move("UP")
+    assert p.focus == "Power"      # edge: stays
+
+
+def test_universal_blast_sends_every_code_then_finishes(ctx, lib, monkeypatch):
+    sent = []
+    monkeypatch.setattr(ctx.hal, "ir_send", lambda d, f=38000, duty=None: sent.append(d),
+                        raising=False)
+    monkeypatch.setattr("tools.ir.ir_remote._GAP_S", 0.0)
+    t = _tool(ctx, lib)
+    t.on_key(ctx, "OK")                       # Universal remotes
+    cat_ix = [c.id for c in universal.CATEGORIES].index("digital_sign")
+    t._sel = cat_ix
+    t.on_key(ctx, "OK")
+    assert t._screen == "uni_pad"
+    t.on_key(ctx, "OK")                       # POWER: 5 codes
+    assert _wait(lambda: t._blast["state"] == "done")
+    codes = universal.codes_for(t._cat, "POWER")
+    assert len(sent) == sum(len(c.get("parts") or [None]) for c in codes)   # long gaps go in parts
+
+
+def test_universal_blast_can_be_stopped(ctx, lib, monkeypatch):
+    monkeypatch.setattr(ctx.hal, "ir_send", lambda *a, **k: None, raising=False)
+    t = _tool(ctx, lib)
+    t._cat = universal.get("tv")
+    from pixie.widgets import ButtonPad
+    t._pad = ButtonPad(list(t._cat.buttons))
+    t._screen = "uni_pad"
+    t.on_key(ctx, "OK")
+    assert t._blast["state"] == "running"
+    t.on_key(ctx, "BACK")
+    assert t._blast["state"] == "stopped" and t._screen == "uni_pad"
+    t.on_key(ctx, "BACK")
+    assert t._screen == "uni_list"
+
+
+def test_remote_learn_save_send_flow(ctx, lib, monkeypatch):
     sent = []
     monkeypatch.setattr(ctx.hal, "ir_send", lambda d, f=38000, duty=None: sent.append((d, f)),
                         raising=False)
     monkeypatch.setattr(ctx.hal, "ir_receive",
                         lambda timeout: {"freq": 38000, "data": b"\x00\x23\x00\xff\x00\x23"},
                         raising=False)
-    RemoteStore(ctx.hal, ctx)._save({})
-    t = _tool(ctx)
-    assert t._screen == "menu"
-    t.on_key(ctx, "OK")                       # "+ New remote"
+    t = _tool(ctx, lib)
+    t._sel = 2
+    t.on_key(ctx, "OK")                       # Learn new remote
     assert t._screen == "name_remote"
     _type(t, ctx, "TV")
     t.on_key(ctx, "OK")
     assert t._screen == "learn"
     assert _wait(lambda: not t._listening)
-    assert t._captured is not None
     t.on_key(ctx, "OK")                       # name the button
     assert t._screen == "name_button"
     t.on_key(ctx, "OK")                       # keep default name
     assert t._screen == "remote"
-    assert [b["name"] for b in t._buttons()] == ["Button 1"]
+    assert [e["name"] for e in t._entries] == ["Button 1"]
+    assert (lib.user_root / "TV.ir").read_text().startswith("Filetype: IR signals file")
     t.on_key(ctx, "OK")                       # send
     assert _wait(lambda: bool(sent))
     assert sent[0] == (b"\x00\x23\x00\xff\x00\x23", 38000)
-    # persisted: a fresh tool sees it
-    assert RemoteStore(ctx.hal, ctx).remote_names() == ["TV"]
+    t.on_key(ctx, "BACK")                     # back to the library, file listed
+    assert t._screen == "browse" and "TV.ir" in t._files
 
 
-def test_remote_each_screen_renders_and_differs(ctx, monkeypatch):
+def test_saved_remote_from_database_sends_parsed_code(ctx, lib, monkeypatch):
+    sent = []
+    monkeypatch.setattr(ctx.hal, "ir_send", lambda d, f=38000, duty=None: sent.append((d, f)),
+                        raising=False)
+    sysdir = lib.system_root / "TVs" / "Sony"
+    sysdir.mkdir(parents=True)
+    (sysdir / "KD.ir").write_text(
+        "Filetype: IR signals file\nVersion: 1\n#\nname: Power\ntype: parsed\n"
+        "protocol: SIRC\naddress: 01 00 00 00\ncommand: 15 00 00 00\n")
+    t = _tool(ctx, lib)
+    t._sel = 1
+    t.on_key(ctx, "OK")
+    assert t._screen == "browse" and t._folders == ["TVs"]
+    t.on_key(ctx, "OK")
+    t.on_key(ctx, "OK")
+    t.on_key(ctx, "OK")   # TVs > Sony > KD.ir
+    assert t._screen == "remote" and t._entries[0]["name"] == "Power"
+    t.on_key(ctx, "OK")
+    assert _wait(lambda: bool(sent)) and sent[0][1] == 40000
+    t.on_key(ctx, "F2")                        # built-in remotes are read-only
+    assert t._notice and "can't be edited" in t._notice
+
+
+def test_each_screen_renders_and_differs(ctx, lib, monkeypatch):
     gate = threading.Event()
 
     def slow_receive(timeout):
@@ -151,9 +234,19 @@ def test_remote_each_screen_renders_and_differs(ctx, monkeypatch):
         return None
 
     monkeypatch.setattr(ctx.hal, "ir_receive", slow_receive, raising=False)
-    RemoteStore(ctx.hal, ctx)._save({})
-    t = _tool(ctx)
-    shots = {"menu_empty": _shot(t)}
+    t = _tool(ctx, lib)
+    shots = {"home": _shot(t)}
+    t.on_key(ctx, "OK")
+    shots["uni_list"] = _shot(t)
+    t.on_key(ctx, "OK")
+    shots["uni_pad"] = _shot(t)
+    t.on_key(ctx, "BACK")
+    t.on_key(ctx, "BACK")
+    t._sel = 1
+    t.on_key(ctx, "OK")
+    shots["browse_empty"] = _shot(t)
+    t.on_key(ctx, "BACK")
+    t._sel = 2
     t.on_key(ctx, "OK")
     shots["name_remote"] = _shot(t)
     _type(t, ctx, "TV")
@@ -171,34 +264,37 @@ def test_remote_each_screen_renders_and_differs(ctx, monkeypatch):
             assert _differs(shots[a], shots[b]), f"{a} and {b} look identical"
 
 
-def test_remote_delete_button_and_remote(ctx):
-    store = RemoteStore(ctx.hal, ctx)
-    store._save({})
-    store.add_button("Fan", "Power", 38000, b"\x00\x10\x00\x10")
-    store.add_button("Fan", "Speed", 38000, b"\x00\x20\x00\x20")
-    t = _tool(ctx)
-    t.on_key(ctx, "OK")                       # open Fan
-    assert t._screen == "remote"
-    t.on_key(ctx, "F2")
-    t.on_key(ctx, "OK")                       # confirm
-    assert [b["name"] for b in store.buttons("Fan")] == ["Speed"]
-    t.on_key(ctx, "BACK")
-    t.on_key(ctx, "F2")
-    t.on_key(ctx, "OK")
-    assert store.remote_names() == []
+def test_library_save_replace_delete_roundtrip(lib):
+    p = lib.save_button("Fan Room", "Power", 38000, b"\x00\x10\x00\x20\x00\x30")
+    lib.save_button("Fan Room", "Speed", 36000, b"\x00\x40\x00\x50")
+    lib.save_button("Fan Room", "power", 37000, b"\x00\x60\x00\x70")      # replaces by name
+    names = [e["name"] for e in lib.entries(p)]
+    assert names == ["power", "Speed"]
+    assert lib.entries(p)[0]["frequency"] == "37000"
+    lib.delete_button(p, "Speed")
+    lib.delete_button(p, "power")
+    assert not p.exists()
 
 
-def test_store_ignores_corrupt_entries(ctx):
-    ctx.hal.storage_set(ctx, "ir_remote", "remotes", "not json")
-    assert RemoteStore(ctx.hal, ctx).load() == {}
-    ctx.hal.storage_set(ctx, "ir_remote", "remotes",
-                        '{"A": [{"name": "x", "freq": 38000, "data": "zz"}]}')
-    assert RemoteStore(ctx.hal, ctx).load() == {"A": []}
+def test_library_names_cannot_escape_user_root(lib):
+    p = lib.save_button("../../etc/evil", "x", 38000, b"\x00\x10\x00\x20")
+    assert lib.user_root.resolve() in p.resolve().parents
 
 
-def test_store_replaces_same_named_button(ctx):
-    store = RemoteStore(ctx.hal, ctx)
-    store._save({})
-    store.add_button("R", "Power", 38000, b"\x00\x10")
-    store.add_button("R", "power", 36000, b"\x00\x20")
-    assert len(store.buttons("R")) == 1 and store.buttons("R")[0]["freq"] == 36000
+def test_library_listing_merges_roots_and_ignores_junk(lib):
+    (lib.user_root).mkdir(parents=True)
+    (lib.system_root / "TVs").mkdir(parents=True)
+    (lib.user_root / "Mine.ir").write_text("Filetype: IR signals file\n")
+    (lib.user_root / "notes.txt").write_text("x")
+    (lib.user_root / ".hidden.ir").write_text("x")
+    folders, files = lib.listing()
+    assert folders == ["TVs"] and files == ["Mine.ir"]
+
+
+def test_parser_roundtrip_keeps_parsed_entries(tmp_path):
+    from tools.ir._parser import read_entries, write_entries
+    src = universal._DIR / "monitor.ir"
+    entries = read_entries(src)
+    dst = tmp_path / "m.ir"
+    write_entries(dst, entries)
+    assert read_entries(dst) == entries
