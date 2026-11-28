@@ -348,13 +348,14 @@ def test_render_result_state_does_not_raise(tool, ctx):
 
 # --- bug fixes ---
 
-def test_back_on_result_exits_tool(tool, ctx):
-    """BACK on RESULT screen must exit the tool, not silently return None."""
+def test_back_on_result_returns_to_params(tool, ctx):
+    """BACK on RESULT steps back to the form (the tool only exits from PARAMS)."""
     tool.init(ctx)
     tool._state = "RESULT"
     tool._result_msg = "/tmp/payload.bin (76 bytes, elf)"
-    result = tool.on_key(ctx, "BACK")
-    assert result == "BACK", f"expected 'BACK', got {result!r}"
+    assert tool.on_key(ctx, "BACK") is None
+    assert tool._state == "PARAMS"
+    assert tool.on_key(ctx, "BACK") == "BACK"
     tool.deinit(ctx)
 
 
@@ -574,7 +575,8 @@ def test_back_on_serve_confirm_returns_params(tool, ctx):
     tool.init(ctx)
     tool._state = "SERVE_CONFIRM"
     result = tool.on_key(ctx, "BACK")
-    assert result == "BACK"
+    assert result is None
+    assert tool._state == "RESULT"
     tool.deinit(ctx)
 
 
@@ -698,7 +700,7 @@ def test_ok_on_serve_transitions_to_listen_confirm(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_back_on_serve_stops_server_and_exits(tool, ctx):
+def test_back_on_serve_stops_server_and_returns_to_serve_confirm(tool, ctx):
     from tools.net.payload_gen import _HttpFileServer
     tool.init(ctx)
     with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as f:
@@ -709,7 +711,8 @@ def test_back_on_serve_stops_server_and_exits(tool, ctx):
         tool._http_server.start(path, port=19230)
         tool._state = "SERVE"
         result = tool.on_key(ctx, "BACK")
-        assert result == "BACK"
+        assert result is None
+        assert tool._state == "SERVE_CONFIRM"
         assert tool._http_server is None
     finally:
         Path(path).unlink(missing_ok=True)
@@ -718,11 +721,12 @@ def test_back_on_serve_stops_server_and_exits(tool, ctx):
 
 # --- LISTEN_CONFIRM ---
 
-def test_back_on_listen_confirm_exits(tool, ctx):
+def test_back_on_listen_confirm_returns_to_serve(tool, ctx):
     tool.init(ctx)
     tool._state = "LISTEN_CONFIRM"
     result = tool.on_key(ctx, "BACK")
-    assert result == "BACK"
+    assert result is None
+    assert tool._state == "SERVE"
     tool.deinit(ctx)
 
 
@@ -751,14 +755,15 @@ def test_render_listen_confirm_does_not_raise(tool, ctx):
 
 # --- LISTEN ---
 
-def test_back_on_listen_stops_listener_and_exits(tool, ctx):
+def test_back_on_listen_stops_listener_and_returns_to_listen_confirm(tool, ctx):
     from tools.net.payload_gen import _TcpListener
     tool.init(ctx)
     tool._listener = _TcpListener()
     tool._listener.start(host="127.0.0.1", port=19241, mode="listen")
     tool._state = "LISTEN"
     result = tool.on_key(ctx, "BACK")
-    assert result == "BACK"
+    assert result is None
+    assert tool._state == "LISTEN_CONFIRM"
     assert tool._listener is None
     tool.deinit(ctx)
 

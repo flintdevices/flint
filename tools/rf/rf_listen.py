@@ -76,7 +76,8 @@ BACK        Exit
         self._sent_at = None
         self._signal = None
         self._error = None
-        self._stop.clear()
+        self._stop.set()                 # release any worker left from a previous visit
+        self._stop = threading.Event()
 
     def deinit(self, ctx: FlintContext) -> None:
         self._stop.set()
@@ -104,7 +105,7 @@ BACK        Exit
         if self._error:
             StepTracker(_STEPS, 1).render(c, img, (_PAD_X, top, w - 2 * _PAD_X, _STEPS_H))
             self._render_error(c, img, _t, body)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Back")], text_color=_t.muted)
             return
 
         if self._listening:
@@ -125,7 +126,7 @@ BACK        Exit
             c, img, (_PAD_X, top, w - 2 * _PAD_X, _STEPS_H))
         self._render_captured(c, img, _t, body)
         render_key_hints(c, img, hints=[
-            ("OK", "Replay"), ("TAB", "Re-listen"), ("BACK", "Exit"),
+            ("OK", "Replay"), ("TAB", "Re-listen"), ("BACK", "Back"),
         ], text_color=_t.muted)
 
     def _render_tune(self, c, img, _t, body) -> None:
@@ -222,8 +223,15 @@ BACK        Exit
             return None
 
         if key == "BACK":
+            if self._listening:              # stop listening, back to the tune screen
+                self._stop.set()
+                self._listening = False
+                return None
+            if self._signal is not None or self._error:
+                self._signal = None          # leave the capture / error, back to tune
+                self._error = None
+                return None
             self._stop.set()
-            self._listening = False
             return "BACK"
         return None
 
@@ -234,31 +242,36 @@ BACK        Exit
     def _start_listen(self) -> None:
         self._signal = None
         self._error = None
-        self._stop.clear()
+        self._stop.set()                     # a stopped worker must never touch the new run
+        self._stop = threading.Event()
         self._listen_started = time.monotonic()
         self._listening = True
-        threading.Thread(target=self._worker, daemon=True).start()
+        threading.Thread(target=self._worker, args=(self._stop,), daemon=True).start()
 
-    def _worker(self) -> None:
+    def _worker(self, stop: threading.Event | None = None) -> None:
         if self._ctx is None:
             return
+        stop = stop or self._stop
         try:
             caps = self._ctx.hal.rf_capabilities()
             if not caps.get("has_cc1101") and not caps.get("has_sdr"):
-                self._error = "No RF hardware detected"
+                if not stop.is_set():
+                    self._error = "No RF hardware detected"
                 return
 
             signal = self._ctx.hal.rf_receive(self._freq_mhz, timeout_s=_RECEIVE_TIMEOUT_S)
-            if self._stop.is_set():
+            if stop.is_set():
                 return
             if signal is None:
                 self._error = "No signal"
                 return
             self._signal = try_decode(signal)
         except Exception as exc:
-            self._error = str(exc)[:50]
+            if not stop.is_set():
+                self._error = str(exc)[:50]
         finally:
-            self._listening = False
+            if self._stop is stop:       # not superseded by a newer run
+                self._listening = False
 
     def _replay_worker(self, signal: dict, freq_mhz: float) -> None:
         if self._ctx is None:

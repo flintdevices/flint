@@ -246,3 +246,13 @@ def test_cli_run_reports_a_build_error_without_touching_the_hal(tool):
     tool.cli_run(FlintContext(hal=_ExplodingHAL()), {"kind": "TEXT", "text": ""}, events.append, lambda: False)
     result = next(e for e in events if e["type"] == "result")
     assert result["data"]["written"] is False
+
+
+def test_back_from_outcome_returns_to_form_not_exit(tool, ctx):
+    tool.init(ctx)
+    for outcome in (("ok", "UID 04AABB"), ("error", "no tag found")):
+        tool._outcome = outcome
+        assert tool.on_key(ctx, "BACK") is None
+        assert tool._outcome is None
+    assert tool.on_key(ctx, "BACK") == "BACK"        # the form itself still exits
+    tool.deinit(ctx)

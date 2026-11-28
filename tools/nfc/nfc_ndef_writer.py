@@ -140,17 +140,18 @@ BACK    Exit
             c.text((x + 84, y + 8), f"{kind} written", font=_default_font(t.font_size_md), fill=t.fg)
             c.text((x + 84, y + 26), self._outcome[1][:26], font=small, fill=t.muted)
             draw_alert(img, (x, y + 58, x + bw, y + 76), "Done. Tap the tag on a phone.", draw=c, variant="success")
-            hints = [("OK", "Write another"), ("BACK", "Exit")]
+            hints = [("OK", "Write another"), ("BACK", "Back")]
         else:
             StepTracker(_STEPS, 1).render(c, img, (4, top, w - 8, STEPS_H))
             draw_error(c, img, t, body, self._outcome[1] if self._outcome else None)
-            hints = [("OK", "Retry"), ("BACK", "Exit")]
+            hints = [("OK", "Retry"), ("BACK", "Back")]
         render_key_hints(c, img, hints=hints, text_color=t.muted)
 
     def on_key(self, ctx: Any, key: str) -> str | tuple | None:  # type: ignore[override]
         if self._outcome is not None and not self._writing:
             if key == "BACK":
-                return "BACK"
+                self._outcome = None          # back to the form, not out of the tool
+                return None
             if key == "OK":
                 ok = self._outcome[0] == "ok"
                 self._outcome = None

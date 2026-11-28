@@ -72,7 +72,8 @@ BACK        Stop / Exit
         self._ctx = ctx
         self._running = False
         self._error = None
-        self._stop.clear()
+        self._stop.set()                 # release any worker left from a previous visit
+        self._stop = threading.Event()
 
     def deinit(self, ctx: FlintContext) -> None:
         self._stop.set()
@@ -98,7 +99,7 @@ BACK        Stop / Exit
         if self._error:
             draw_alert(img, (_PAD_X, top + 4, _PAD_X + body_w, top + 22),
                        f"Error: {self._error[:28]}", draw=c, variant="error")
-            render_key_hints(c, img, hints=[("OK", "Start"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Start"), ("BACK", "Back")], text_color=_t.muted)
             return
 
         if self._running:
@@ -139,15 +140,21 @@ BACK        Stop / Exit
 
         if key == "OK" and not self._running:
             self._error = None
-            self._stop.clear()
+            self._stop.set()                 # a stopped worker must never touch the new run
+            self._stop = threading.Event()
             self._running = True
             self._current_code = 0
-            threading.Thread(target=self._worker, daemon=True).start()
+            threading.Thread(target=self._worker, args=(self._stop,), daemon=True).start()
             return None
 
         if key == "BACK":
-            self._stop.set()
-            self._running = False
+            if self._running:                # stop the sweep, back to the code-length screen
+                self._stop.set()
+                self._running = False
+                return None
+            if self._error:
+                self._error = None
+                return None
             return "BACK"
         return None
 
@@ -155,13 +162,14 @@ BACK        Stop / Exit
     # Worker thread                                                        #
     # ------------------------------------------------------------------ #
 
-    def _worker(self) -> None:
+    def _worker(self, stop: threading.Event | None = None) -> None:
         if self._ctx is None:
             return
+        stop = stop or self._stop
         try:
             total = 1 << self._bits
             for code in range(total):
-                if self._stop.is_set():
+                if stop.is_set():
                     return
                 self._current_code = code
                 signal = {
@@ -175,10 +183,12 @@ BACK        Stop / Exit
                     "manufacturer": "Unknown",
                 }
                 self._ctx.hal.rf_transmit(signal, self._freq_mhz)
-                if self._stop.is_set():
+                if stop.is_set():
                     return
                 time.sleep(_TX_DELAY_S)
         except Exception as exc:
-            self._error = str(exc)[:50]
+            if not stop.is_set():
+                self._error = str(exc)[:50]
         finally:
-            self._running = False
+            if self._stop is stop:       # not superseded by a newer run
+                self._running = False

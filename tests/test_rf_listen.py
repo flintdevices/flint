@@ -164,3 +164,30 @@ def test_tab_clears_signal_and_relistens(tool, ctx):
     tool.on_key(ctx, "TAB")
     assert tool._signal is None
     tool.deinit(ctx)
+
+
+def test_back_from_capture_returns_to_tune_not_exit(tool, ctx):
+    tool.init(ctx)
+    tool._signal = {"freq_hz": 433920000, "protocol": "RAW", "preset": "0",
+                    "key": 0, "bit_len": 4, "te": 0, "data": "", "manufacturer": "Unknown"}
+    assert tool.on_key(ctx, "BACK") is None
+    assert tool._signal is None
+    assert tool.on_key(ctx, "BACK") == "BACK"       # tune screen still exits
+    tool.deinit(ctx)
+
+
+def test_back_from_error_returns_to_tune_not_exit(tool, ctx):
+    tool.init(ctx)
+    tool._error = "No signal"
+    assert tool.on_key(ctx, "BACK") is None
+    assert tool._error is None
+    tool.deinit(ctx)
+
+
+def test_back_while_listening_stops_without_exit_and_old_worker_cannot_leak(tool, ctx):
+    tool.init(ctx)
+    old_stop = tool._stop
+    tool._listening = True
+    assert tool.on_key(ctx, "BACK") is None
+    assert tool._listening is False and old_stop.is_set()
+    tool.deinit(ctx)

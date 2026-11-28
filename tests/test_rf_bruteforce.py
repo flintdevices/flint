@@ -137,3 +137,14 @@ def test_back_stops_a_running_sweep_early():
 
     assert hal.calls == 2
     assert tool._running is False
+
+
+def test_back_while_running_stops_but_stays_then_exits_when_idle(tool, ctx):
+    tool.init(ctx)
+    tool._running = True
+    assert tool.on_key(ctx, "BACK") is None
+    assert tool._running is False
+    tool._error = "boom"
+    assert tool.on_key(ctx, "BACK") is None and tool._error is None
+    assert tool.on_key(ctx, "BACK") == "BACK"
+    tool.deinit(ctx)

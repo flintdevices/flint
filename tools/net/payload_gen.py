@@ -283,7 +283,7 @@ Generates reverse-shell and exploitation payloads for various platforms.
 ▲▼      Navigate options
 ◄ ►     Change value
 OK      Generate
-BACK    Exit
+BACK    Previous step (exit from the first screen)
 """
 
     def __init__(self) -> None:
@@ -393,6 +393,8 @@ BACK    Exit
             if isinstance(result, tuple):
                 return result
             if result == "RUN":
+                if self._worker is not None and self._worker.is_alive():
+                    return None          # a previous generation is still running
                 self._state = "RESULT"
                 self._worker = threading.Thread(target=self._generate, daemon=True)
                 self._worker.start()
@@ -400,7 +402,8 @@ BACK    Exit
                 return "BACK"
         elif self._state == "RESULT":
             if key == "BACK":
-                return "BACK"
+                self._state = "PARAMS"   # back to the payload form, values kept
+                return None
             if key == "OK" and not self._error:
                 self._state = "SERVE_CONFIRM"
                 if self._serve_param_screen is not None:
@@ -427,7 +430,8 @@ BACK    Exit
                     self._error = str(exc)
                     self._state = "SERVE_CONFIRM"
             elif result == "BACK":
-                return "BACK"
+                self._error = None
+                self._state = "RESULT"   # back to the generated-payload screen
         elif self._state == "SERVE":
             if key == "OK":
                 self._state = "LISTEN_CONFIRM"
@@ -435,10 +439,12 @@ BACK    Exit
                 if self._http_server is not None:
                     self._http_server.stop()
                     self._http_server = None
-                return "BACK"
+                self._state = "SERVE_CONFIRM"
         elif self._state == "LISTEN_CONFIRM":
             if key == "BACK":
-                return "BACK"
+                self._error = None
+                self._state = "SERVE"    # the file server is still running
+                return None
             has_kb = getattr(ctx.capabilities, "has_keyboard", True)
             if self._listen_port_input is not None and self._listen_port_input.is_editing():
                 r = self._listen_port_input.on_key(key, has_keyboard=has_kb)
@@ -466,10 +472,7 @@ BACK    Exit
                 if self._listener is not None:
                     self._listener.stop()
                     self._listener = None
-                if self._http_server is not None:
-                    self._http_server.stop()
-                    self._http_server = None
-                return "BACK"
+                self._state = "LISTEN_CONFIRM"   # file server (if any) keeps running
         return None
 
     def render(self, draw: "RenderTarget", img, theme: "Theme | None" = None) -> None:  # type: ignore[override]

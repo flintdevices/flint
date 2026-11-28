@@ -232,3 +232,16 @@ def test_worker_finds_signal_off_the_default_probe_frequency(tool):
     assert tool._error is None
     assert tool._signal is not None
     assert tool._freq_mhz == pytest.approx(434.075)
+
+
+def test_back_from_capture_error_and_scanning_stays_in_tool(tool, ctx):
+    tool.init(ctx)
+    tool._signal = {"freq_hz": 433920000, "protocol": "RAW", "preset": "0",
+                    "key": 0, "bit_len": 4, "te": 0, "data": "", "manufacturer": "Unknown"}
+    assert tool.on_key(ctx, "BACK") is None and tool._signal is None
+    tool._error = "No signal found"
+    assert tool.on_key(ctx, "BACK") is None and tool._error is None
+    tool._scanning = True
+    assert tool.on_key(ctx, "BACK") is None and tool._scanning is False
+    assert tool.on_key(ctx, "BACK") == "BACK"       # start screen exits
+    tool.deinit(ctx)

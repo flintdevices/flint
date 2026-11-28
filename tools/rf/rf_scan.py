@@ -69,7 +69,8 @@ BACK    Exit
         self._scanning = False
         self._signal = None
         self._error = None
-        self._stop.clear()
+        self._stop.set()                 # release any worker left from a previous visit
+        self._stop = threading.Event()
 
     def deinit(self, ctx) -> None:
         self._stop.set()
@@ -95,7 +96,7 @@ BACK    Exit
         if self._error:
             StepTracker(_STEPS, 0 if self._stage == "sweep" else 1).render(c, img, steps_rect)
             self._render_error(c, img, _t, body)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Back")], text_color=_t.muted)
             return
 
         if self._scanning:
@@ -122,7 +123,7 @@ BACK    Exit
         render_key_hints(c, img, hints=[
             ("OK",   "Replay"),
             ("TAB",  "Re-scan"),
-            ("BACK", "Exit"),
+            ("BACK", "Back"),
         ], text_color=_t.muted)
 
     def _render_sweep(self, c, img, _t, body) -> None:
@@ -205,8 +206,15 @@ BACK    Exit
             return None
 
         if key == "BACK":
+            if self._scanning:               # stop scanning, back to the start screen
+                self._stop.set()
+                self._scanning = False
+                return None
+            if self._signal is not None or self._error:
+                self._signal = None          # leave the capture / error, back to start
+                self._error = None
+                return None
             self._stop.set()
-            self._scanning = False
             return "BACK"
         return None
 
@@ -215,9 +223,10 @@ BACK    Exit
         self._error = None
         self._stage = "sweep"
         self._probe = (self._freq_mhz, 0, 1)
-        self._stop.clear()
+        self._stop.set()                     # a stopped worker must never touch the new run
+        self._stop = threading.Event()
         self._scanning = True
-        threading.Thread(target=self._worker, daemon=True).start()
+        threading.Thread(target=self._worker, args=(self._stop,), daemon=True).start()
 
     # ------------------------------------------------------------------ #
     # Worker threads                                                       #
@@ -226,18 +235,20 @@ BACK    Exit
     def _on_probe(self, freq: float, idx: int, total: int) -> None:
         self._probe = (freq, idx, total)
 
-    def _worker(self) -> None:
+    def _worker(self, stop: threading.Event | None = None) -> None:
+        stop = stop or self._stop
         try:
             caps = self._ctx.hal.rf_capabilities()
             if not caps.get("has_cc1101") and not caps.get("has_sdr"):
-                self._error = "No RF hardware detected"
+                if not stop.is_set():
+                    self._error = "No RF hardware detected"
                 return
 
             # Step 1: sweep known ISM frequencies for an active one
             self._stage = "sweep"
             found = find_active_frequency(
-                self._ctx.hal, self._freq_mhz, self._stop, on_probe=self._on_probe)
-            if self._stop.is_set():
+                self._ctx.hal, self._freq_mhz, stop, on_probe=self._on_probe)
+            if stop.is_set():
                 return
             if found is None:
                 self._error = "No signal found"
@@ -249,7 +260,7 @@ BACK    Exit
             self._stage = "capture"
             self._capture_started = time.monotonic()
             signal = self._ctx.hal.rf_receive(self._freq_mhz, timeout_s=_CAPTURE_TIMEOUT_S)
-            if self._stop.is_set():
+            if stop.is_set():
                 return
             if signal is None:
                 self._error = "Receive timeout"
@@ -260,9 +271,11 @@ BACK    Exit
             # it). Run it through the tool-layer decoder here.
             self._signal = try_decode(signal)
         except Exception as exc:
-            self._error = str(exc)[:50]
+            if not stop.is_set():
+                self._error = str(exc)[:50]
         finally:
-            self._scanning = False
+            if self._stop is stop:       # not superseded by a newer run
+                self._scanning = False
 
     def _replay_worker(self, signal: dict, freq_mhz: float) -> None:
         try:
@@ -291,11 +304,12 @@ BACK    Exit
         self._ctx = ctx
         self._signal = None
         self._error = None
-        self._stop.clear()
+        self._stop.set()
+        self._stop = threading.Event()
         self._scanning = True
         emit({"type": "line", "text": f"scanning at {self._freq_mhz:.2f} MHz"})
 
-        thread = threading.Thread(target=self._worker, daemon=True)
+        thread = threading.Thread(target=self._worker, args=(self._stop,), daemon=True)
         thread.start()
 
         while self._scanning and not should_stop():
