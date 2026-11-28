@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from flint.core.dependency import Dependency
 from flint.core.tool import flint_tool
 from flint.shell.shell_tool import ShellTool
 
@@ -18,6 +19,9 @@ OK      Generate
 BACK    Exit
 """
     tool_yaml = "tools/net/shell_tools/msfvenom.yaml"
+    # Optional: Metasploit is ~1.5GB and not in Debian/RPi OS repos, so it must
+    # not show up as a required (blocking) boot dependency.
+    dependencies = [Dependency(name="msfvenom", required=False)]
 
     def _build_argv(self) -> list[str]:
         # msfvenom uses KEY=VALUE datastore options (LHOST=, LPORT=), which are

@@ -148,7 +148,7 @@ OK      Start / stop spam
 ▲▼      Change speed
 BACK    Exit
 """
-    dependencies = [Dependency(name="bluez", required=True)]
+    dependencies = [Dependency(name="hcitool", required=True)]
 
     cli_params: list[ParamDef] = [
         ParamDef(key="mode", label="Mode", type="enum", default=MODES[0], choices=list(MODES)),
