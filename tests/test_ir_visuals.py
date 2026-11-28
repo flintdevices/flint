@@ -93,7 +93,7 @@ def test_tvbgone_running_animates_with_clock(ctx, monkeypatch):
 
 @pytest.fixture
 def lib(tmp_path):
-    return Library(user_root=tmp_path / "user", system_root=tmp_path / "system")
+    return Library(user_root=tmp_path / "user")
 
 
 def _tool(ctx, lib):
@@ -207,7 +207,7 @@ def test_saved_remote_from_database_sends_parsed_code(ctx, lib, monkeypatch):
     sent = []
     monkeypatch.setattr(ctx.hal, "ir_send", lambda d, f=38000, duty=None: sent.append((d, f)),
                         raising=False)
-    sysdir = lib.system_root / "TVs" / "Sony"
+    sysdir = lib.db_dir / "TVs" / "Sony"
     sysdir.mkdir(parents=True)
     (sysdir / "KD.ir").write_text(
         "Filetype: IR signals file\nVersion: 1\n#\nname: Power\ntype: parsed\n"
@@ -215,10 +215,11 @@ def test_saved_remote_from_database_sends_parsed_code(ctx, lib, monkeypatch):
     t = _tool(ctx, lib)
     t._sel = 1
     t.on_key(ctx, "OK")
-    assert t._screen == "browse" and t._folders == ["TVs"]
-    t.on_key(ctx, "OK")
-    t.on_key(ctx, "OK")
-    t.on_key(ctx, "OK")   # TVs > Sony > KD.ir
+    assert t._screen == "browse" and t._folders == ["IRDB"]
+    t._sel = 1                                  # row 0 is "Update database"
+    for _ in range(4):
+        t.on_key(ctx, "OK")                     # IRDB > TVs > Sony > KD.ir
+        t._sel = 0 if t._screen == "browse" else t._sel
     assert t._screen == "remote" and t._entries[0]["name"] == "Power"
     t.on_key(ctx, "OK")
     assert _wait(lambda: bool(sent)) and sent[0][1] == 40000
@@ -281,14 +282,18 @@ def test_library_names_cannot_escape_user_root(lib):
     assert lib.user_root.resolve() in p.resolve().parents
 
 
-def test_library_listing_merges_roots_and_ignores_junk(lib):
+def test_library_listing_ignores_junk_and_marks_database_read_only(lib):
     (lib.user_root).mkdir(parents=True)
-    (lib.system_root / "TVs").mkdir(parents=True)
+    (lib.db_dir / "TVs").mkdir(parents=True)
+    (lib.db_dir / "TVs" / "x.ir").write_text("x")
     (lib.user_root / "Mine.ir").write_text("Filetype: IR signals file\n")
     (lib.user_root / "notes.txt").write_text("x")
     (lib.user_root / ".hidden.ir").write_text("x")
     folders, files = lib.listing()
-    assert folders == ["TVs"] and files == ["Mine.ir"]
+    assert folders == ["IRDB"] and files == ["Mine.ir"]
+    assert lib.has_database()
+    assert lib.is_user_file(lib.user_root / "Mine.ir")
+    assert not lib.is_user_file(lib.db_dir / "TVs" / "x.ir")
 
 
 def test_parser_roundtrip_keeps_parsed_entries(tmp_path):
@@ -298,3 +303,110 @@ def test_parser_roundtrip_keeps_parsed_entries(tmp_path):
     dst = tmp_path / "m.ir"
     write_entries(dst, entries)
     assert read_entries(dst) == entries
+
+
+# ------------------------------ database download --------------------------
+
+def _make_archive(path, members):
+    import io
+    import tarfile
+    with tarfile.open(path, "w:gz") as tar:
+        for name, data in members.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+
+
+def test_download_extracts_only_safe_ir_files(tmp_path):
+    from tools.ir import _irdb
+    arc = tmp_path / "a.tar.gz"
+    _make_archive(arc, {
+        "Repo-abc/TVs/Sony/KD.ir": b"Filetype: IR signals file\n",
+        "Repo-abc/README.md": b"x",
+        "Repo-abc/../evil.ir": b"x",
+        "Repo-abc/.git/hooks.ir": b"x",
+        "../../escape.ir": b"x",
+    })
+    dest = tmp_path / "ir" / "IRDB"
+    steps = []
+    n = _irdb.download_database(dest, lambda *a: steps.append(a[0]), url=arc.as_uri())
+    assert n == 1
+    assert (dest / "TVs" / "Sony" / "KD.ir").is_file()
+    assert not (tmp_path / "evil.ir").exists() and not (tmp_path / "ir" / "evil.ir").exists()
+    assert "download" in steps and "unpack" in steps
+
+
+def test_download_replaces_old_database_atomically(tmp_path):
+    from tools.ir import _irdb
+    dest = tmp_path / "IRDB"
+    dest.mkdir()
+    (dest / "old.ir").write_text("old")
+    arc = tmp_path / "a.tar.gz"
+    _make_archive(arc, {"R/new.ir": b"new"})
+    _irdb.download_database(dest, lambda *a: None, url=arc.as_uri())
+    assert [p.name for p in dest.iterdir()] == ["new.ir"]
+
+
+def test_download_failure_keeps_old_database_and_says_why(tmp_path):
+    from tools.ir import _irdb
+    dest = tmp_path / "IRDB"
+    dest.mkdir()
+    (dest / "old.ir").write_text("old")
+    with pytest.raises(_irdb.DownloadError, match="Could not download"):
+        _irdb.download_database(dest, lambda *a: None, url=(tmp_path / "missing.tar.gz").as_uri())
+    bad = tmp_path / "bad.tar.gz"
+    bad.write_bytes(b"not a tarball")
+    with pytest.raises(_irdb.DownloadError, match="damaged"):
+        _irdb.download_database(dest, lambda *a: None, url=bad.as_uri())
+    empty = tmp_path / "empty.tar.gz"
+    _make_archive(empty, {"R/readme.md": b"x"})
+    with pytest.raises(_irdb.DownloadError, match="no .ir"):
+        _irdb.download_database(dest, lambda *a: None, url=empty.as_uri())
+    assert (dest / "old.ir").read_text() == "old"
+
+
+def test_download_can_be_cancelled(tmp_path):
+    from tools.ir import _irdb
+    arc = tmp_path / "a.tar.gz"
+    _make_archive(arc, {"R/a.ir": b"x"})
+    with pytest.raises(_irdb.Cancelled):
+        _irdb.download_database(tmp_path / "IRDB", lambda *a: None,
+                                should_stop=lambda: True, url=arc.as_uri())
+    assert not (tmp_path / "IRDB").exists()
+
+
+def test_download_screen_flow_and_states_differ(ctx, lib, tmp_path, monkeypatch):
+    from tools.ir import _irdb
+    arc = tmp_path / "a.tar.gz"
+    _make_archive(arc, {"R/TVs/a.ir": b"x"})
+    real = _irdb.download_database
+    gate = threading.Event()
+
+    def slow(dest, prog, should_stop=lambda: False):
+        gate.wait(2)
+        return real(dest, prog, should_stop, url=arc.as_uri())
+
+    monkeypatch.setattr(_irdb, "download_database", slow)
+    t = _tool(ctx, lib)
+    t._sel = 1
+    t.on_key(ctx, "OK")                         # Saved remotes (empty)
+    shots = {"browse_empty": _shot(t)}
+    t.on_key(ctx, "OK")                         # "Download database"
+    assert t._screen == "download"
+    shots["confirm"] = _shot(t)
+    t.on_key(ctx, "OK")
+    shots["running"] = _shot(t)
+    gate.set()
+    assert _wait(lambda: t._dl["state"] == "done")
+    shots["done"] = _shot(t)
+    assert t._dl["files"] == 1 and lib.has_database()
+    t.on_key(ctx, "OK")
+    assert t._screen == "browse" and t._rel == ()
+    assert "IRDB/" in t._browse_rows() and t._browse_rows()[0] == "Update database"
+    t._screen, t._dl = "download", {"state": "error", "stage": "", "done": 0, "total": None,
+                                    "files": 0, "error": "Could not download: offline"}
+    shots["error"] = _shot(t)
+    names = list(shots)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            assert _differs(shots[a], shots[b]), f"{a} and {b} look identical"

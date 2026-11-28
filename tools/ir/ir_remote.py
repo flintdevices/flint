@@ -17,7 +17,7 @@ from pixie.widgets import (
     ROW_H, ButtonPad, Modal, ProgressBar, PulseTrain, RadarPulse, StepTracker,
 )
 from pixie.widgets.string_editor import StringEditor
-from tools.ir import _universal as universal
+from tools.ir import _irdb, _universal as universal
 from tools.ir._library import Library, clean_name
 from tools.ir._parser import entry_to_code
 from tools.ir._visuals import anim_phase, clip, durations_of, signal_detail
@@ -31,9 +31,12 @@ _SENT_FLASH_S = 1.2
 _GAP_S = 0.205                  # pause between codes of a universal blast
 _FAIL_LIMIT = 3                 # abort a blast after this many consecutive send errors
 
-(_HOME, _UNI_LIST, _UNI_PAD, _BROWSE, _REMOTE, _NAME_REMOTE, _LEARN, _NAME_BUTTON) = (
+(_HOME, _UNI_LIST, _UNI_PAD, _BROWSE, _REMOTE, _NAME_REMOTE, _LEARN, _NAME_BUTTON,
+ _DOWNLOAD) = (
     "home", "uni_list", "uni_pad", "browse", "remote", "name_remote", "learn", "name_button",
+    "download",
 )
+_DL_STEPS = ["Download", "Unpack", "Done"]
 _HOME_ROWS = ("Universal remotes", "Saved remotes", "Learn new remote")
 
 
@@ -58,8 +61,9 @@ Pick a device type, then press a button. The device tries every known
 code for it, one after another, until something in the room reacts.
 
 # Saved remotes
-Browse .ir files (Flipper format). Install the flint-ir-db package, or
-copy files to ~/.flint/ir. Open a remote and press a button to send it.
+Browse .ir files (Flipper format). Pick "Download database" (needs Wi-Fi) to
+get thousands of ready-made remotes, or copy files to ~/.flint/ir. Open a
+remote and press a button to send it.
 
 # Learn new remote
 Point a real remote at the device, press ONE button, name it, save it.
@@ -91,6 +95,8 @@ BACK     Back / stop / exit
         self._rel: tuple[str, ...] = ()
         self._folders: list[str] = []
         self._files: list[str] = []
+        self._dl: dict[str, Any] = {"state": "confirm", "stage": "", "done": 0, "total": None,
+                                    "files": 0, "error": None}
         self._path: Path | None = None
         self._entries: list[dict[str, str]] = []
         # sending a single saved button
@@ -148,7 +154,7 @@ BACK     Back / stop / exit
             _HOME: self._key_home, _UNI_LIST: self._key_uni_list, _UNI_PAD: self._key_uni_pad,
             _BROWSE: self._key_browse, _REMOTE: self._key_remote,
             _NAME_REMOTE: self._key_name_remote, _LEARN: self._key_learn,
-            _NAME_BUTTON: self._key_name_button,
+            _NAME_BUTTON: self._key_name_button, _DOWNLOAD: self._key_download,
         }[self._screen]
         return handler(key)
 
@@ -279,39 +285,50 @@ BACK     Back / stop / exit
     def _open_dir(self) -> None:
         self._folders, self._files = self._lib.listing(self._rel)
 
+    def _off(self) -> int:
+        """Rows before the folders: the database action row, shown at the root only."""
+        return 0 if self._rel else 1
+
     def _browse_rows(self) -> list[str]:
-        return [f"{f}/" for f in self._folders] + self._files
+        action = [] if self._rel else [
+            "Update database" if self._lib.has_database() else "Download database"]
+        return action + [f"{f}/" for f in self._folders] + self._files
 
     def _key_browse(self, key: str) -> str | None:
         rows = self._browse_rows()
+        off, nf = self._off(), len(self._folders)
         if key in ("UP", "DOWN", "LEFT", "RIGHT"):
             self._move(key, len(rows))
         elif len(key) == 1 and key.isalpha() and rows:      # jump to next entry starting with it
             order = list(range(self._sel + 1, len(rows))) + list(range(0, self._sel + 1))
             self._sel = next((i for i in order if rows[i].lower().startswith(key.lower())), self._sel)
         elif key == "OK" and rows:
-            if self._sel < len(self._folders):
-                self._rel += (self._folders[self._sel],)
+            if self._sel < off:
+                self._dl = {"state": "confirm", "stage": "", "done": 0, "total": None,
+                            "files": 0, "error": None}
+                self._goto(_DOWNLOAD)
+            elif self._sel < off + nf:
+                self._rel += (self._folders[self._sel - off],)
                 self._open_dir()
                 self._sel = 0
             else:
-                path = self._lib.resolve(self._rel, self._files[self._sel - len(self._folders)])
+                path = self._lib.resolve(self._rel, self._files[self._sel - off - nf])
                 if path is not None:
                     self._open_remote(path)
-        elif key == "F2" and rows and self._sel >= len(self._folders):
-            name = self._files[self._sel - len(self._folders)]
+        elif key == "F2" and rows and self._sel >= off + nf:
+            name = self._files[self._sel - off - nf]
             path = self._lib.resolve(self._rel, name)
             if path is not None and self._lib.is_user_file(path):
                 self._modal = Modal("Delete remote?", clip(name, 24),
                                     on_result=partial(self._do_delete_remote, path=path))
             else:
-                self._notice = "Built-in remotes can't be deleted."
+                self._notice = "Downloaded remotes can't be deleted."
         elif key == "BACK":
             if self._rel:
                 prev = self._rel[-1]
                 self._rel = self._rel[:-1]
                 self._open_dir()
-                self._sel = self._folders.index(prev) if prev in self._folders else 0
+                self._sel = self._off() + (self._folders.index(prev) if prev in self._folders else 0)
             else:
                 self._goto(_HOME, 1)
         return None
@@ -321,6 +338,49 @@ BACK     Back / stop / exit
             self._lib.delete_remote(path)
             self._open_dir()
             self._sel = min(self._sel, max(0, len(self._browse_rows()) - 1))
+
+    # --- saved remotes: database download ---------------------------------
+
+    def _key_download(self, key: str) -> str | None:
+        state = self._dl["state"]
+        if key == "BACK":
+            self._orphan()
+            if state in ("running",):
+                self._dl["state"] = "confirm"
+                return None
+            self._rel = ()
+            self._open_dir()
+            self._goto(_BROWSE)
+        elif key == "OK" and state in ("confirm", "error"):
+            gen = self._orphan()
+            self._dl = {"state": "running", "stage": "download", "done": 0, "total": None,
+                        "files": 0, "error": None}
+            threading.Thread(target=self._download_worker, args=(gen,), daemon=True).start()
+        elif key == "OK" and state == "done":
+            self._rel = ()
+            self._open_dir()
+            self._goto(_BROWSE, 1)
+        return None
+
+    def _download_worker(self, gen: int) -> None:
+        def progress(stage: str, done: int, total: int | None) -> None:
+            with self._lock:
+                if gen == self._gen:
+                    self._dl.update(stage=stage, done=done, total=total)
+
+        try:
+            count = _irdb.download_database(
+                self._lib.db_dir, progress, should_stop=lambda: gen != self._gen)
+            result: dict[str, Any] = {"state": "done", "files": count}
+        except _irdb.Cancelled:
+            return
+        except _irdb.DownloadError as exc:
+            result = {"state": "error", "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001 — never leave the screen stuck on "running"
+            result = {"state": "error", "error": str(exc) or type(exc).__name__}
+        with self._lock:
+            if gen == self._gen:
+                self._dl.update(result)
 
     # --- saved remotes: one remote ----------------------------------------
 
@@ -344,13 +404,14 @@ BACK     Back / stop / exit
                 self._modal = Modal("Delete button?", clip(name, 24),
                                     on_result=partial(self._do_delete_button, name=name))
             else:
-                self._notice = "Built-in remotes can't be edited. Learn a copy."
+                self._notice = "Downloaded remotes can't be edited."
         elif key == "BACK":
             self._orphan()
             self._sending = False
             self._open_dir()
             name = self._path.name if self._path else ""
-            self._goto(_BROWSE, len(self._folders) + (self._files.index(name) if name in self._files else 0))
+            self._goto(_BROWSE, self._off() + len(self._folders)
+                       + (self._files.index(name) if name in self._files else 0))
         return None
 
     def _do_delete_button(self, yes: bool, *, name: str) -> None:
@@ -477,6 +538,7 @@ BACK     Back / stop / exit
             _UNI_PAD: self._render_uni_pad, _BROWSE: self._render_browse,
             _REMOTE: self._render_remote, _NAME_REMOTE: self._render_name_remote,
             _LEARN: self._render_learn, _NAME_BUTTON: self._render_name_button,
+            _DOWNLOAD: self._render_download,
         }[self._screen](c, img, t, body)
         if self._modal is not None and self._modal.active:
             self._modal.render(c, img)
@@ -507,7 +569,7 @@ BACK     Back / stop / exit
     # --- home / universal list --------------------------------------------
 
     def _render_home(self, c, img, t, body) -> None:
-        saved = "browse" if self._lib.has_database() or self._lib.user_root.is_dir() else "empty"
+        saved = "browse" if self._lib.has_database() else "get DB"
         tags = (f"{len(universal.CATEGORIES)} types", saved, "")
         self._render_list(c, t, body, list(zip(_HOME_ROWS, tags)), self._sel)
         x, y, w, h = body
@@ -579,25 +641,79 @@ BACK     Back / stop / exit
 
     def _render_browse(self, c, img, t, body) -> None:
         x, y, w, h = body
-        rows = [(f"{f}/", "") for f in self._folders] + [(n[:-3], "") for n in self._files]
+        rows = [(r, "") for r in self._browse_rows()]
+        rows = [(n[:-3] if n.endswith(".ir") else n, tag) for n, tag in rows]
         label = clip("/".join(self._rel) or "Saved remotes", 18)
         bw = int(_default_font(t.font_size_xs).getlength(label)) + 8
         draw_badge(img, (img.width - bw - 4, 3, img.width - 4, HEADER_H - 3), label,
                    draw=c, variant="cyan")
-        if not rows:
-            if self._rel:
-                msg = "This folder is empty."
-            else:
-                msg = "No remotes yet. Learn one, or install flint-ir-db."
-            draw_alert(img, (x, y, x + w, y + 18), msg, draw=c, variant="info")
+        top = 0
+        if not self._rel and len(rows) == 1:           # only the download row: nothing saved yet
+            draw_alert(img, (x, y, x + w, y + 18), "No remotes yet.", draw=c, variant="info")
             small = _default_font(t.font_size_xs)
-            c.text((x, y + 26), "Files live in ~/.flint/ir (Flipper .ir", font=small, fill=t.muted)
-            c.text((x, y + 38), "format). The flint-ir-db package adds", font=small, fill=t.muted)
-            c.text((x, y + 50), "thousands of ready-made remotes.", font=small, fill=t.muted)
-        else:
-            self._render_list(c, t, (x, y, w, h - (18 if self._notice else 0)), rows, self._sel)
+            c.text((x, y + 70), "Download thousands of ready-made", font=small, fill=t.muted)
+            c.text((x, y + 82), "remotes, or learn your own. Files", font=small, fill=t.muted)
+            c.text((x, y + 94), "live in ~/.flint/ir (Flipper .ir).", font=small, fill=t.muted)
+            top = 22
+        elif self._rel and not rows:
+            draw_alert(img, (x, y, x + w, y + 18), "This folder is empty.", draw=c, variant="info")
+            top = 22
+        if rows:
+            lh = h - top - (18 if self._notice else 0)
+            self._render_list(c, t, (x, y + top, w, min(lh, 2 * (ROW_H + 2)) if top else lh),
+                              rows, self._sel)
         self._notice_bar(c, img, body, "warning")
         self._hints(c, img, t, [("OK", "Open"), ("A-Z", "Jump"), ("F2", "Delete"), ("BACK", "Back")])
+
+    def _render_download(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        d = self._dl
+        small = _default_font(t.font_size_xs)
+        step = {"confirm": 0, "error": 0, "done": 3}.get(
+            d["state"], 1 if d["stage"] == "unpack" else 0)
+        StepTracker(_DL_STEPS, step).render(c, img, (x, y, w, _STEPS_H))
+        y += _STEPS_H
+        if d["state"] == "confirm":
+            draw_alert(img, (x, y, x + w, y + 18), "Needs Wi-Fi. ~18 MB download.",
+                       draw=c, variant="info")
+            c.text((x, y + 26), "Gets thousands of ready-made remotes", font=small, fill=t.fg)
+            c.text((x, y + 38), "(Flipper-IRDB, CC0) from GitHub and", font=small, fill=t.muted)
+            c.text((x, y + 50), "saves them in ~/.flint/ir/IRDB", font=small, fill=t.muted)
+            c.text((x, y + 62), "(about 100 MB of storage).", font=small, fill=t.muted)
+            self._hints(c, img, t, [("OK", "Download"), ("BACK", "Cancel")])
+        elif d["state"] == "running":
+            RadarPulse(anim_phase(), color=t.accent, bg=t.bg, outward=False).render(
+                c, img, (x, y, 56, 56))
+            tx = x + 68
+            unpack = d["stage"] == "unpack"
+            c.text((tx, y + 2), "Unpacking..." if unpack else "Downloading...",
+                   font=_default_font(t.font_size_md), fill=WARNING)
+            if unpack:
+                c.text((tx, y + 22), f"{d['done']} remotes", font=small, fill=t.fg)
+                frac = (anim_phase(1.6) if d["done"] == 0 else min(1.0, d["done"] / 9000))
+            else:
+                mb = d["done"] / 1_000_000
+                tot = d["total"]
+                c.text((tx, y + 22), f"{mb:.1f} MB" + (f" of {tot / 1_000_000:.1f}" if tot else ""),
+                       font=small, fill=t.fg)
+                frac = d["done"] / tot if tot else anim_phase(1.6)
+            ProgressBar(frac, color=t.accent).render(c, img, (tx, y + 40, w - 68, 8))
+            self._hints(c, img, t, [("BACK", "Cancel")])
+        elif d["state"] == "done":
+            draw_alert(img, (x, y, x + w, y + 18), f"Done! {d['files']} remotes saved.",
+                       draw=c, variant="success")
+            c.text((x, y + 26), "Open Saved remotes > IRDB and pick", font=small, fill=t.fg)
+            c.text((x, y + 38), "your device's brand, then the model.", font=small, fill=t.muted)
+            self._hints(c, img, t, [("OK", "Browse"), ("BACK", "Back")])
+        else:
+            draw_alert(img, (x, y, x + w, y + 18), clip(str(d["error"]), 40),
+                       draw=c, variant="error")
+            tips = ("Check the Wi-Fi connection (the device",
+                    "must reach github.com), then press OK.",
+                    "Or copy .ir files to ~/.flint/ir.")
+            for i, line in enumerate(tips):
+                c.text((x, y + 26 + i * 12), line, font=small, fill=t.muted)
+            self._hints(c, img, t, [("OK", "Retry"), ("BACK", "Back")])
 
     def _sent_recently(self) -> bool:
         return self._sent_at is not None and time.monotonic() - self._sent_at < _SENT_FLASH_S

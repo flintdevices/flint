@@ -1,8 +1,7 @@
 """Saved IR remotes: a browsable tree of Flipper ``.ir`` files (no drawing).
 
-Two roots are merged into one virtual tree: the user's folder (where learned
-remotes are written, ``~/.flint/ir``) and the system folder installed by the
-optional ``flint-ir-db`` package (``/usr/share/flint/ir``, e.g. Flipper-IRDB).
+Everything lives under ``~/.flint/ir``: learned remotes at the top level and the
+downloaded Flipper-IRDB in ``IRDB/`` (read-only in the UI; re-download to update).
 Files are plain Flipper ``.ir`` so they can be copied to/from a Flipper.
 """
 from __future__ import annotations
@@ -14,7 +13,7 @@ from pathlib import Path
 from tools.ir._parser import raw_entry, read_entries, write_entries
 
 USER_ROOT = Path.home() / ".flint" / "ir"
-SYSTEM_ROOT = Path("/usr/share/flint/ir")
+DB_DIRNAME = "IRDB"
 MAX_NAME = 24
 _SAFE = re.compile(r"[^A-Za-z0-9 ._()+-]")
 
@@ -30,45 +29,41 @@ def timings_of(data: bytes) -> list[int]:
 
 
 class Library:
-    def __init__(self, user_root: Path | None = None, system_root: Path | None = None) -> None:
+    def __init__(self, user_root: Path | None = None) -> None:
         self.user_root = USER_ROOT if user_root is None else user_root
-        self.system_root = SYSTEM_ROOT if system_root is None else system_root
 
-    def _roots(self) -> list[Path]:
-        return [r for r in (self.user_root, self.system_root) if r.is_dir()]
+    @property
+    def db_dir(self) -> Path:
+        return self.user_root / DB_DIRNAME
 
     def has_database(self) -> bool:
-        return self.system_root.is_dir() and any(self.system_root.iterdir())
+        return self.db_dir.is_dir() and any(self.db_dir.iterdir())
 
     # --- browsing ----------------------------------------------------------
 
     def listing(self, rel: tuple[str, ...] = ()) -> tuple[list[str], list[str]]:
-        """(folders, files) at ``rel``, merged across roots, case-insensitively sorted."""
-        folders: set[str] = set()
-        files: set[str] = set()
-        for root in self._roots():
-            d = root.joinpath(*rel)
-            if not d.is_dir():
-                continue
-            for p in d.iterdir():
-                if p.name.startswith("."):
-                    continue
-                if p.is_dir():
-                    folders.add(p.name)
-                elif p.suffix.lower() == ".ir":
-                    files.add(p.name)
-        key = str.lower
-        return sorted(folders, key=key), sorted(files, key=key)
+        """(folders, files) at ``rel``, case-insensitively sorted."""
+        d = self.user_root.joinpath(*rel)
+        if not d.is_dir():
+            return [], []
+        folders = [p.name for p in d.iterdir() if p.is_dir() and not p.name.startswith(".")]
+        files = [
+            p.name for p in d.iterdir()
+            if p.is_file() and p.suffix.lower() == ".ir" and not p.name.startswith(".")
+        ]
+        return sorted(folders, key=str.lower), sorted(files, key=str.lower)
 
     def resolve(self, rel: tuple[str, ...], filename: str) -> Path | None:
-        for root in self._roots():
-            p = root.joinpath(*rel, filename)
-            if p.is_file() and root.resolve() in p.resolve().parents:
-                return p
+        p = self.user_root.joinpath(*rel, filename)
+        if p.is_file() and self.user_root.resolve() in p.resolve().parents:
+            return p
         return None
 
     def is_user_file(self, path: Path) -> bool:
-        return self.user_root.resolve() in path.resolve().parents
+        """True for remotes the user may edit: not part of the downloaded database."""
+        resolved = path.resolve()
+        return self.user_root.resolve() in resolved.parents \
+            and self.db_dir.resolve() not in resolved.parents
 
     # --- reading -----------------------------------------------------------
 

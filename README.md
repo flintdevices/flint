@@ -205,7 +205,7 @@ flint
 | Tool | Description |
 |------|-------------|
 | `tvbgone` | Broadcast TV power-off IR signals |
-| `ir_remote` | Universal remotes (TVs, projectors, ACs, fans, LEDs…), saved `.ir` remotes, and learning new ones. Optional `flint-ir-db` package (`make ir-db`) adds thousands of ready-made remotes |
+| `ir_remote` | Universal remotes (TVs, projectors, ACs, fans, LEDs…), saved `.ir` remotes, and learning new ones. one-key download of the Flipper-IRDB (thousands of ready-made remotes) |
 
 ### System
 
