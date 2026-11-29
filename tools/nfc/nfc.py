@@ -682,7 +682,7 @@ BACK    Exit
             from flint.display.config import _default_font
             c.text((_PAD_X, h - HINT_H - 12), self._saved_msg[1][:40],
                     font=_default_font(t.font_size_xs), fill=t.muted)
-        render_key_hints(c, img, hints=[("◄►", "Select"), ("OK", "Run"), ("BACK", "Back")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("◄ ►", "Select"), ("OK", "Run"), ("BACK", "Back")], text_color=t.muted)
 
     def _on_key_saved_file(self, key: str) -> "str | None":
         if key in ("LEFT", "RIGHT", "UP", "DOWN"):
@@ -793,7 +793,7 @@ BACK    Exit
             elif button_selected:
                 hints.append(("OK", "Next"))
             elif kind_selected:
-                hints.append(("◄►", "Kind"))
+                hints.append(("◄ ►", "Kind"))
             else:
                 hints.append(("OK", "Edit"))
             hints.append(("BACK", "Home"))
