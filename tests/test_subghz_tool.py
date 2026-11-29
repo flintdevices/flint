@@ -205,3 +205,61 @@ def test_saved_folders_navigate(tool, ctx, lib, tmp_path):
     assert tool._rel == ("Flipper",)
     tool.on_key(ctx, "BACK")
     assert tool._rel == () and tool._sel == 0
+
+
+def _open_raw(tool, ctx):
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "OK")
+
+
+def test_raw_tune_record_stop_and_save(tool, ctx, tmp_path):
+    from tools.rf import subghz
+    _open_raw(tool, ctx)
+    idle = _render(tool).tobytes()
+    tool.on_key(ctx, "RIGHT")
+    assert tool._freq_mhz == pytest.approx(433.97)
+    tool.on_key(ctx, "OK")
+    assert tool._recording
+    assert _wait(lambda: tool._live_count > 0)
+    rec = _render(tool).tobytes()
+    tool.on_key(ctx, "OK")                           # STOP
+    assert _wait(lambda: not tool._recording)
+    assert tool._recorded is not None and tool._recorded.is_raw
+    assert tool._actions.focus == "Send"
+    done = _render(tool).tobytes()
+    assert len({idle, rec, done}) == 3
+    tool.on_key(ctx, "TAB")                          # Save shortcut
+    assert tool._screen == subghz._NAME
+    tool.on_key(ctx, "OK")
+    assert tool._screen == subghz._RAW and tool._rec_saved
+    assert list(tmp_path.glob("RAW_433.97_*.sub"))
+
+
+def test_raw_back_while_recording_discards(tool, ctx):
+    _open_raw(tool, ctx)
+    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "BACK")
+    assert not tool._recording and tool._recorded is None
+
+
+def test_raw_back_with_unsaved_recording_asks(tool, ctx):
+    from tools.rf import subghz
+    _open_raw(tool, ctx)
+    tool.on_key(ctx, "OK")
+    _wait(lambda: tool._live_count > 0)
+    tool.on_key(ctx, "OK")
+    _wait(lambda: not tool._recording)
+    tool.on_key(ctx, "BACK")
+    assert tool._modal is not None
+    tool.on_key(ctx, "OK")                           # YES, discard
+    assert tool._screen == subghz._HOME
+
+
+def test_raw_send_recording(tool, ctx):
+    _open_raw(tool, ctx)
+    tool.on_key(ctx, "OK")
+    _wait(lambda: tool._live_count > 0)
+    tool.on_key(ctx, "OK")
+    _wait(lambda: not tool._recording)
+    tool.on_key(ctx, "OK")                           # Send is focused
+    assert _wait(lambda: tool._sent_at is not None)

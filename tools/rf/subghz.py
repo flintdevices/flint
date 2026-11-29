@@ -181,6 +181,7 @@ BACK     Back / stop / exit
         handler = {
             _HOME: self._key_home, _NAME: self._key_name,
             _BROWSE: self._key_browse, _FILE: self._key_file,
+            _RAW: self._key_raw,
         }[self._screen]
         return handler(key)
 
@@ -252,7 +253,91 @@ BACK     Back / stop / exit
         self._goto(_READ)
 
     def _enter_raw(self) -> None:
+        self._recorded, self._recording, self._rec_saved = None, False, False
+        self._live, self._live_count = [], 0
         self._goto(_RAW)
+
+    def _key_raw(self, key: str) -> str | None:
+        if self._recording:
+            if key == "OK":
+                self._rec_stop.set()
+            elif key == "BACK":
+                self._orphan()
+                self._rec_stop.set()
+                self._recording, self._recorded, self._live = False, None, []
+            return None
+        if self._recorded is None:                       # idle: tune, then REC
+            if self._sending or self._tune(key):
+                return None
+            if key == "OK":
+                self._start_record()
+            elif key == "BACK":
+                self._goto(_HOME, 1)
+            return None
+        if key == "BACK":                                # stopped
+            self._leave_unsaved(not self._rec_saved, lambda: self._goto(_HOME, 1))
+            return None
+        if self._sending:
+            return None
+        if key == "TAB":
+            self._save_recording()
+            return None
+        action = self._action_key(key)
+        if action == "Send":
+            self._start_send(self._recorded)
+        elif action == "Save":
+            self._save_recording()
+        elif action == "New":
+            self._leave_unsaved(not self._rec_saved, self._enter_raw)
+        return None
+
+    def _save_recording(self) -> None:
+        if self._recorded is not None:
+            self._ask_name(self._recorded, suggest_name(self._recorded), _RAW,
+                           on_saved=self._recording_saved)
+
+    def _recording_saved(self, path: Path) -> None:
+        self._rec_saved = True
+
+    def _start_record(self) -> None:
+        gen = self._orphan()
+        self._rec_stop = threading.Event()
+        self._recording, self._recorded, self._rec_truncated, self._rec_saved = True, None, False, False
+        self._live, self._live_count, self._notice = [], 0, None
+        self._rec_started = time.monotonic()
+        threading.Thread(target=self._record_worker,
+                         args=(gen, self._rec_stop, self._freq_mhz), daemon=True).start()
+
+    def _record_worker(self, gen: int, stop_ev: threading.Event, freq_mhz: float) -> None:
+        def on_pulses(batch: list[int]) -> None:
+            with self._lock:
+                if gen == self._gen:
+                    self._live.extend(batch)
+                    del self._live[:-_LIVE_TAIL]
+                    self._live_count += len(batch)
+
+        sig, error = None, None
+        try:
+            with self._radio:
+                sig = self._ctx.hal.rf_record(
+                    freq_mhz, stop=lambda: stop_ev.is_set() or gen != self._gen,
+                    on_pulses=on_pulses, max_s=_REC_MAX_S)
+        except Exception as exc:  # noqa: BLE001 — shown on screen
+            error = str(exc) or type(exc).__name__
+        with self._lock:
+            if gen != self._gen:
+                return
+            self._recording = False
+            self._rec_elapsed = time.monotonic() - self._rec_started
+            if sig:
+                self._recorded = from_signal(sig)
+                self._rec_truncated = bool(sig.get("truncated"))
+                self._set_actions(["Send", "Save", "New"])
+            elif error:
+                self._notice, self._notice_variant = f"Record failed: {error}", "error"
+            else:
+                self._notice = "Nothing recorded. Press the remote while recording."
+                self._notice_variant = "warning"
 
     def _open_dir(self) -> None:
         self._folders, self._files = self._lib.listing(self._rel)
@@ -462,6 +547,7 @@ BACK     Back / stop / exit
         {
             _HOME: self._render_home, _NAME: self._render_name,
             _BROWSE: self._render_browse, _FILE: self._render_file,
+            _RAW: self._render_raw,
         }.get(self._screen, self._render_home)(c, img, t, body)
         if self._modal is not None and self._modal.active:
             self._modal.render(c, img)
@@ -591,6 +677,45 @@ BACK     Back / stop / exit
                 self._send_status(c, img, t, x, y + 92, w, "OK sends it. Stand near the receiver.")
         self._notice_bar(c, img, t, body)
         self._hints(c, img, t, [("OK", "Run"), ("TAB", "Delete"), ("BACK", "Back")])
+
+    # --- read raw ----------------------------------------------------------
+
+    def _render_raw(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
+        self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz")
+        step = 1 if self._recording else (2 if self._recorded is not None else 0)
+        StepTracker(_RAW_STEPS, step).render(c, img, (x, y, w, _STEPS_H))
+        y, h = y + _STEPS_H, h - _STEPS_H
+        if self._recording:
+            elapsed = time.monotonic() - self._rec_started
+            if anim_phase(1.0) < 0.5:                    # blinking REC dot
+                c.ellipse([(x, y + 3), (x + 9, y + 12)], fill=WARNING)
+            c.text((x + 14, y + 1), f"REC {elapsed:4.1f}s", font=sm, fill=WARNING)
+            count = f"{self._live_count:,} pulses"
+            c.text((x + w - int(xs.getlength(count)), y + 3), count, font=xs, fill=t.muted)
+            PulseTrain(list(self._live), color=t.accent).render(c, img, (x, y + 18, w, 30))
+            ProgressBar(min(1.0, elapsed / _REC_MAX_S), color=WARNING).render(
+                c, img, (x, y + 52, w, 6))
+            c.text((x, y + 62), "Press your remote a few times,", font=xs, fill=t.fg)
+            c.text((x, y + 74), "then OK to stop.", font=xs, fill=t.muted)
+            hints = [("OK", "Stop"), ("BACK", "Discard")]
+        elif self._recorded is not None:
+            rec = self._recorded
+            PulseTrain(rec.raw, color=t.accent).render(c, img, (x, y, w, 24))
+            c.text((x, y + 27), fit(sm, f"{self._rec_elapsed:.1f} s · {len(rec.raw):,} pulses", w),
+                   font=sm, fill=t.fg)
+            if self._rec_truncated:
+                c.text((x, y + 41), "Recording limit reached", font=xs, fill=WARNING)
+            self._actions.render(c, img, (x, y + 53, w, 20), accent=t.accent)
+            idle = "Saved." if self._rec_saved else "Send it now, or save it for later."
+            self._send_status(c, img, t, x, y + 76, w, idle)
+            hints = [("OK", "Run"), ("TAB", "Save"), ("BACK", "Back")]
+        else:
+            self._render_tune(c, img, t, x, y, w, "OK records. Press the remote a few times.")
+            hints = [("OK", "Record"), ("BACK", "Back")]
+        self._notice_bar(c, img, t, (x, y, w, h))
+        self._hints(c, img, t, hints)
 
     # --- naming ------------------------------------------------------------
 
