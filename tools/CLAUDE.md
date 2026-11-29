@@ -141,7 +141,7 @@ Rules:
 - Animated visuals take their phase from the clock (`time.monotonic()`), never from `sleep` in
   `render()`.
 
-**Reference implementation:** the RF tools (`tools/rf/rf_listen.py`, `rf_scan.py`,
+**Reference implementation:** the RF tools (`tools/rf/subghz.py`, `rf_scan.py`,
 `rf_spectrum.py`).
 
 **Review backlog:** the other categories (Wi-Fi, Bluetooth, NFC, IR, LoRa, System, …) have not been

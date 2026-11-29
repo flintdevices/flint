@@ -48,7 +48,7 @@ def test_decode_returns_none_for_empty_data():
 
 
 def test_try_decode_overlays_decoded_fields_onto_raw_signal():
-    """This is how tools/rf/rf_scan.py and rf_listen.py get real protocol
+    """This is how tools/rf/rf_scan.py and subghz.py get real protocol
     decoding on hardware: hal.rf_receive() only ever returns RAW timings
     (decoding isn't a hardware primitive — see RealRfHAL.receive), the tool
     layer runs try_decode() over the result."""

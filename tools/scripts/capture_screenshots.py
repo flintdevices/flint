@@ -603,14 +603,14 @@ SHOTS: list[tuple[Shot, list[str]]] = [
     ),
     (
         Shot(
-            slug="40_rf_listen",
-            title="RF Listen",
-            description="Sub-GHz listen: captured RcSwitch signal with waveform and replay.",
+            slug="40_subghz",
+            title="Sub-GHz",
+            description="Sub-GHz Read: listening on 433.92 MHz with a history of captured remotes.",
             screen_type="ToolScreen",
             category="RF",
-            tags=["rf", "listen", "replay"],
+            tags=["rf", "subghz", "read", "replay"],
         ),
-        nav_to("RF", "rf_listen") + ["OK"],
+        nav_to("RF", "subghz") + ["OK", "OK"],
     ),
 ]
 
@@ -791,7 +791,7 @@ async def _navigate_and_capture(
         "35_rf_spectrum": 3.0,
         "36_rf_bruteforce": 3.0,
         "38_subghz_wardriving": 3.0,
-        "40_rf_listen": 3.0,
+        "40_subghz": 3.0,
         "26_virtual_keyboard": 1.2,  # wait for AP scan to complete
     }
 

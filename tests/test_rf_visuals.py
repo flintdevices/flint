@@ -185,22 +185,15 @@ _SIG = try_decode({"freq_hz": 433_920_000, "protocol": "RAW", "key": 0, "bit_len
                    "data": encode_princeton(0xABCDE1, 350)})
 
 
-@pytest.mark.parametrize("module,cls", [
-    ("tools.rf.rf_listen", "RfListenTool"),
-    ("tools.rf.rf_scan", "RfScanTool"),
-])
-def test_capture_screens_have_a_distinct_picture_per_state(ctx, module, cls):
-    import importlib
-    tool = getattr(importlib.import_module(module), cls)()
+def test_scan_capture_screens_have_a_distinct_picture_per_state(ctx):
+    from tools.rf.rf_scan import RfScanTool
+    tool = RfScanTool()
     tool.init(ctx)
     idle = _render(tool)
 
-    busy_attr = "_listening" if cls == "RfListenTool" else "_scanning"
-    setattr(tool, busy_attr, True)
-    if hasattr(tool, "_listen_started"):
-        tool._listen_started = time.monotonic()
+    tool._scanning = True
     busy = _render(tool)
-    setattr(tool, busy_attr, False)
+    tool._scanning = False
 
     tool._signal = _SIG
     captured = _render(tool)
@@ -208,7 +201,7 @@ def test_capture_screens_have_a_distinct_picture_per_state(ctx, module, cls):
     sent = _render(tool)
     tool._sent_at = None
     tool._signal = None
-    tool._error = "No signal" if cls == "RfListenTool" else "No signal found"
+    tool._error = "No signal found"
     error = _render(tool)
 
     states = [idle, busy, captured, sent, error]
@@ -217,39 +210,31 @@ def test_capture_screens_have_a_distinct_picture_per_state(ctx, module, cls):
             assert _diff(a, b)
 
 
-def test_listen_up_down_jumps_between_band_presets(ctx):
-    from tools.rf.rf_listen import RfListenTool
-    tool = RfListenTool()
+def test_subghz_read_and_raw_have_a_distinct_picture_per_state(ctx, tmp_path):
+    from tools.rf.subghz import SubGhzTool
+    from tools.rf._sublibrary import SubLibrary
+    from tools.rf._subfile import SubFile
+    tool = SubGhzTool(library=SubLibrary(tmp_path))
     tool.init(ctx)
-    tool.on_key(ctx, "UP")
-    assert tool._freq_mhz == 868.35
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    assert tool._freq_mhz == 315.0
-
-
-def test_listen_replay_shows_sending_then_sent(ctx):
-    from tools.rf.rf_listen import RfListenTool
-    tool = RfListenTool()
-    tool.init(ctx)
-    tool._signal = _SIG
-    tool.on_key(ctx, "OK")
-    assert tool._sending is True
-    deadline = time.time() + 2
-    while tool._sending and time.time() < deadline:
-        time.sleep(0.01)
-    assert tool._sent_at is not None and not tool._sending
-
-
-def test_listen_ignores_keys_that_would_interrupt_a_listen(ctx):
-    from tools.rf.rf_listen import RfListenTool
-    tool = RfListenTool()
-    tool.init(ctx)
+    tool._enter_read()
+    tune = _render(tool)
     tool._listening = True
-    before = tool._freq_mhz
-    tool.on_key(ctx, "UP")
-    tool.on_key(ctx, "RIGHT")
-    assert tool._freq_mhz == before
+    listening_empty = _render(tool)
+    tool._history.add(_SIG, time.monotonic())
+    listening = _render(tool)
+    tool._listening = False
+    tool._enter_raw()
+    raw_idle = _render(tool)
+    tool._recorded = SubFile(frequency=433_920_000, raw=[int(x) for x in _SIG["data"].split()])
+    tool._set_actions(["Send", "Save", "New"])
+    raw_done = _render(tool)
+    tool._sent_at = time.monotonic()
+    raw_sent = _render(tool)
+    tool.deinit(ctx)
+    states = [tune, listening_empty, listening, raw_idle, raw_done, raw_sent]
+    for i, a in enumerate(states):
+        for b in states[i + 1:]:
+            assert _diff(a, b)
 
 
 def test_scan_sweep_progress_changes_the_picture(ctx):
