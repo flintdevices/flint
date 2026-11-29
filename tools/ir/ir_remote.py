@@ -14,8 +14,9 @@ from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.widgets import (
-    ROW_H, ButtonPad, Modal, ProgressBar, PulseTrain, RadarPulse, StepTracker,
+    ROW_H, ButtonPad, Modal, ProgressBar, PulseTrain, RadarPulse, StepTracker, draw_scrollbar,
 )
+from pixie.keys import KEY2
 from pixie.widgets.string_editor import StringEditor
 from tools.ir import _irdb, _universal as universal
 from tools.ir._library import Library, clean_name
@@ -25,7 +26,9 @@ from tools.ir._visuals import anim_phase, clip, durations_of, signal_detail
 _PAD_X = 4
 _PAD_Y = 4
 _STEPS_H = 30
-_LEARN_STEPS = ["Listen", "Name", "Save"]
+_LEARN_STEPS = ["Remote", "Listen", "Name", "Save"]
+_SCROLL_W = 4                   # room kept for the list scrollbar
+_DEL_KEYS = ("F2", KEY2)
 _RECEIVE_TIMEOUT_S = 10.0
 _SENT_FLASH_S = 1.2
 _GAP_S = 0.205                  # pause between codes of a universal blast
@@ -45,6 +48,11 @@ def _describe(entry: dict[str, str]) -> str:
         return f"{entry.get('protocol', '?')}  addr {entry.get('address', '?').split()[0]}" \
                f"  cmd {entry.get('command', '?').split()[0]}"
     return "raw capture"
+
+
+def _fit(font: Any, text: str, width: int) -> str:
+    """Clip text so it fits `width` pixels in `font` (monospace)."""
+    return clip(text, max(1, int(width // max(1.0, font.getlength("M")))))
 
 
 @flint_tool
@@ -72,8 +80,11 @@ Repeat for the other buttons.
 # Controls
 Arrows   Move
 OK       Open / send / confirm
+TAB      Delete the selected remote (list)
 TAB      Learn another button (inside a remote)
-F2       Delete the selected remote or button
+TAB      Listen again (after a capture)
+F2       Delete the selected button (inside a remote)
+A-Z      Jump to the next entry with that letter
 BACK     Back / stop / exit
 """
 
@@ -86,6 +97,7 @@ BACK     Back / stop / exit
         self._sel = 0                       # selection in the current list
         self._modal: Modal | None = None
         self._notice: str | None = None     # one-line error/info shown by the current screen
+        self._notice_variant = "error"
         # universal
         self._cat: universal.Category | None = None
         self._pad = ButtonPad()
@@ -170,6 +182,7 @@ BACK     Back / stop / exit
 
     def _goto(self, screen: str, sel: int = 0) -> None:
         self._screen, self._sel, self._notice = screen, sel, None
+        self._notice_variant = "error"
 
     # --- home --------------------------------------------------------------
 
@@ -315,7 +328,7 @@ BACK     Back / stop / exit
                 path = self._lib.resolve(self._rel, self._files[self._sel - off - nf])
                 if path is not None:
                     self._open_remote(path)
-        elif key == "F2" and rows and self._sel >= off + nf:
+        elif key in ("TAB", *_DEL_KEYS) and rows and self._sel >= off + nf:
             name = self._files[self._sel - off - nf]
             path = self._lib.resolve(self._rel, name)
             if path is not None and self._lib.is_user_file(path):
@@ -398,7 +411,7 @@ BACK     Back / stop / exit
         elif key == "TAB" and self._path is not None and self._lib.is_user_file(self._path):
             self._remote_name = self._path.stem
             self._begin_listen()
-        elif key == "F2" and self._entries and self._path is not None:
+        elif key in _DEL_KEYS and self._entries and self._path is not None:
             if self._lib.is_user_file(self._path):
                 name = self._entries[self._sel]["name"]
                 self._modal = Modal("Delete button?", clip(name, 24),
@@ -518,6 +531,7 @@ BACK     Back / stop / exit
                 self._rel = ()                 # learned files live at the user root
                 self._open_remote(path)
                 self._sel = next((i for i, e in enumerate(self._entries) if e["name"] == name), 0)
+                self._notice, self._notice_variant = f"Saved: {name}. TAB learns another.", "success"
         elif result is False:
             self._goto(_LEARN)
         return None
@@ -551,20 +565,29 @@ BACK     Back / stop / exit
         font, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
         visible = max(1, h // (ROW_H + 2))
         start = max(0, min(sel - visible // 2, len(rows) - visible))
+        scroll = len(rows) > visible
+        if scroll:                      # position in long lists (IRDB has thousands)
+            draw_scrollbar(c, x=x + w - 2, y_top=y, height=visible * (ROW_H + 2) - 2,
+                           total=len(rows), visible=visible, offset=start,
+                           accent=t.accent, track=t.muted)
+            w -= _SCROLL_W
         for i, (label, tag) in enumerate(rows[start:start + visible]):
             ry = y + i * (ROW_H + 2)
             active = start + i == sel
             if active:
                 c.rectangle([(x, ry), (x + w - 1, ry + ROW_H)], outline=t.accent)
-            c.text((x + 4, ry + 2), clip(label, 26), font=font, fill=t.accent if active else t.fg)
+            tag_w = int(xs.getlength(tag)) + 8 if tag else 0
+            c.text((x + 4, ry + 2), _fit(font, label, w - 8 - tag_w), font=font,
+                   fill=t.accent if active else t.fg)
             if tag:
                 c.text((x + w - 4 - int(xs.getlength(tag)), ry + 3), tag, font=xs, fill=t.muted)
 
-    def _notice_bar(self, c, img, body, variant: str = "error") -> None:
+    def _notice_bar(self, c, img, t, body, variant: str | None = None) -> None:
         x, y, w, h = body
         if self._notice:
-            draw_alert(img, (x, y + h - 18, x + w, y + h), clip(self._notice, 40),
-                       draw=c, variant=variant)
+            font = _default_font(t.font_size_sm)
+            draw_alert(img, (x, y + h - 18, x + w, y + h), _fit(font, self._notice, w - 8),
+                       draw=c, variant=variant or self._notice_variant)
 
     # --- home / universal list --------------------------------------------
 
@@ -609,22 +632,28 @@ BACK     Back / stop / exit
             c.text((px, y + 96), "Watch the device.", font=small, fill=t.muted)
             c.text((px, y + 108), "OK or BACK stops.", font=small, fill=t.muted)
         elif b["state"] in ("done", "stopped"):
+            # Alert holds the short headline; the next step goes on its own line below
+            # so it is never cut at the screen edge (the panel is only ~150 px wide).
             if b["state"] == "done":
                 c.text((tx, y + 2), "Finished", font=sm, fill=SUCCESS)
-                c.text((tx, y + 18), f"{b['ok']} codes sent", font=small, fill=t.fg)
-                msg, variant = "Did it react? Press again to retry.", "success"
+                c.text((tx, y + 18), _fit(small, f"{b['ok']} codes sent", pw - 54),
+                       font=small, fill=t.fg)
+                msg, variant, nxt = "Did it react?", "success", "No? OK tries again."
             else:
                 c.text((tx, y + 2), "Stopped", font=sm, fill=WARNING)
-                c.text((tx, y + 18), f"at code {b['i'] + 1} of {b['n']}", font=small, fill=t.fg)
-                msg, variant = "That one may be it. Press to resume.", "warning"
+                c.text((tx, y + 18), _fit(small, f"code {b['i'] + 1}/{b['n']}", pw - 54),
+                       font=small, fill=t.fg)
+                msg, variant, nxt = "Maybe that one!", "warning", "OK tries all again."
             draw_alert(img, (px, y + 56, px + pw, y + 74), msg, draw=c, variant=variant)
+            c.text((px, y + 80), _fit(small, nxt, pw), font=small, fill=t.muted)
         elif b["state"] == "error":
-            draw_alert(img, (px, y + 56, px + pw, y + 74), clip(f"Send failed: {b.get('error')}", 26),
-                       draw=c, variant="error")
-            c.text((px, y + 80), "Check IR > Settings", font=small, fill=t.muted)
+            draw_alert(img, (px, y + 56, px + pw, y + 74), "Send failed.", draw=c, variant="error")
+            c.text((px, y + 80), _fit(small, str(b.get("error")), pw), font=small, fill=t.fg)
+            c.text((px, y + 92), "Check IR > Settings", font=small, fill=t.muted)
         elif b["state"] == "empty":
-            draw_alert(img, (px, y + 56, px + pw, y + 74), "No codes for this button.",
+            draw_alert(img, (px, y + 56, px + pw, y + 74), "No codes here.",
                        draw=c, variant="warning")
+            c.text((px, y + 80), "Try another button.", font=small, fill=t.muted)
         else:
             foc = self._pad.focused
             if foc is not None and self._cat is not None:
@@ -662,8 +691,9 @@ BACK     Back / stop / exit
             lh = h - top - (18 if self._notice else 0)
             self._render_list(c, t, (x, y + top, w, min(lh, 2 * (ROW_H + 2)) if top else lh),
                               rows, self._sel)
-        self._notice_bar(c, img, body, "warning")
-        self._hints(c, img, t, [("OK", "Open"), ("A-Z", "Jump"), ("F2", "Delete"), ("BACK", "Back")])
+        self._notice_bar(c, img, t, body, "warning")
+        # ≤ 3 hints: ToolScreen adds F1 Help as the 4th slot. A-Z jump lives in help_text.
+        self._hints(c, img, t, [("OK", "Open"), ("TAB", "Delete"), ("BACK", "Back")])
 
     def _render_download(self, c, img, t, body) -> None:
         x, y, w, h = body
@@ -734,52 +764,59 @@ BACK     Back / stop / exit
             anim_phase(0.9) if self._sending else 0.0,
             color=t.accent if (self._sending or self._sent_recently()) else t.muted, bg=t.bg,
         ).render(c, img, (px + (pw - 52) // 2, y, 52, 52))
+        sm = _default_font(t.font_size_sm)
         if entries:
             e = entries[min(self._sel, len(entries) - 1)]
             code = entry_to_code(e)
             if code is not None:
                 PulseTrain(durations_of(code["data"]), color=t.accent).render(
                     c, img, (px, y + 56, pw, 24))
-            c.text((px, y + 84), clip(e["name"], 18), font=_default_font(t.font_size_sm), fill=t.fg)
-            c.text((px, y + 98), clip(_describe(e), 26), font=small, fill=t.muted)
+            c.text((px, y + 84), _fit(sm, e["name"], pw), font=sm, fill=t.fg)
+            if not self._notice:        # the notice bar covers the bottom of the panel
+                c.text((px, y + 98), _fit(small, _describe(e), pw), font=small, fill=t.muted)
         else:
             draw_alert(img, (x, y, x + w, y + 18), "Empty remote. TAB to learn.",
                        draw=c, variant="info")
-        if self._sending:
-            c.text((px, y + 110), "Sending...", font=small, fill=WARNING)
-        elif self._sent_recently():
-            c.text((px, y + 110), "Sent!", font=small, fill=SUCCESS)
-        self._notice_bar(c, img, body)
+        if not self._notice:
+            if self._sending:
+                c.text((px, y + 110), "Sending...", font=small, fill=WARNING)
+            elif self._sent_recently():
+                c.text((px, y + 110), "Sent!", font=small, fill=SUCCESS)
+        self._notice_bar(c, img, t, body)
         user = self._path is not None and self._lib.is_user_file(self._path)
-        hints = [("OK", "Send")] + ([("TAB", "Learn"), ("F2", "Delete")] if user else []) \
-            + [("BACK", "Back")]
+        # ≤ 3 hints: ToolScreen adds F1 Help as the 4th slot. F2 Delete lives in help_text.
+        hints = [("OK", "Send")] + ([("TAB", "Learn")] if user else []) + [("BACK", "Back")]
         self._hints(c, img, t, hints)
 
     # --- learning ----------------------------------------------------------
 
-    def _render_editor(self, c, img, t, body, prompt: str, hint: str) -> None:
+    def _render_editor(self, c, img, t, body, prompt: str, hints: tuple[str, ...]) -> None:
         x, y, w, h = body
+        xs = _default_font(t.font_size_xs)
         c.text((x, y + 2), prompt, font=_default_font(t.font_size_sm), fill=t.fg)
         c.rectangle([(x, y + 22), (x + w - 1, y + 44)], outline=t.accent)
         c.text((x + 6, y + 27), self._editor.display, font=_default_font(t.font_size_md), fill=t.fg)
-        c.text((x, y + 52), hint, font=_default_font(t.font_size_xs), fill=t.muted)
-        self._notice_bar(c, img, body)
+        for i, line in enumerate(hints):
+            c.text((x, y + 52 + i * 12), _fit(xs, line, w), font=xs, fill=t.muted)
+        self._notice_bar(c, img, t, body)
 
     def _render_name_remote(self, c, img, t, body) -> None:
-        self._render_editor(c, img, t, body, "Name this remote",
-                            "e.g. Living room TV. Type, or UP/DOWN to pick letters.")
+        x, y, w, h = body
+        StepTracker(_LEARN_STEPS, 0).render(c, img, (x, y, w, _STEPS_H))
+        self._render_editor(c, img, t, (x, y + _STEPS_H, w, h - _STEPS_H), "Name this remote",
+                            ("e.g. Living room TV.", "Type, or UP/DOWN to pick letters."))
         self._hints(c, img, t, [("OK", "Next"), ("BACK", "Cancel")])
 
     def _render_name_button(self, c, img, t, body) -> None:
         x, y, w, h = body
-        StepTracker(_LEARN_STEPS, 1).render(c, img, (x, y, w, _STEPS_H))
+        StepTracker(_LEARN_STEPS, 2).render(c, img, (x, y, w, _STEPS_H))
         self._render_editor(c, img, t, (x, y + _STEPS_H, w, h - _STEPS_H),
-                            "What does this button do?", "e.g. Power, Vol +, Mute")
+                            "What does this button do?", ("e.g. Power, Vol +, Mute",))
         self._hints(c, img, t, [("OK", "Save"), ("BACK", "Re-listen")])
 
     def _render_learn(self, c, img, t, body) -> None:
         x, y, w, h = body
-        StepTracker(_LEARN_STEPS, 1 if self._captured is not None else 0).render(
+        StepTracker(_LEARN_STEPS, 2 if self._captured is not None else 1).render(
             c, img, (x, y, w, _STEPS_H))
         y += _STEPS_H
         small = _default_font(t.font_size_xs)
@@ -802,9 +839,11 @@ BACK     Back / stop / exit
             c.text((x, y + 36), clip(f"Remote: {self._remote_name}", 30),
                    font=_default_font(t.font_size_md), fill=t.fg)
             c.text((x, y + 52), signal_detail(data, self._captured["freq"]), font=small, fill=t.muted)
-            draw_alert(img, (x, y + 70, x + w, y + 88), "Got it! OK names the button.",
+            # Re-listen (TAB) is announced in the alert, not the footer: 3 tool hints + the
+            # injected F1 Help squeeze "TAB Re-listen" past its slot.
+            draw_alert(img, (x, y + 70, x + w, y + 88), "Got it! OK names it, TAB retries.",
                        draw=c, variant="success")
-            self._hints(c, img, t, [("OK", "Name it"), ("TAB", "Re-listen"), ("BACK", "Cancel")])
+            self._hints(c, img, t, [("OK", "Name it"), ("BACK", "Cancel")])
         else:
             msg = "Nothing heard." if self._error == "nothing" else clip(f"Error: {self._error}", 34)
             draw_alert(img, (x, y, x + w, y + 18), msg, draw=c, variant="error")
