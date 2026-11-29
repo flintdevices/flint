@@ -144,6 +144,31 @@ _NDEF_TLV_TERMINATOR = 0xFE
 _NDEF_TLV_MESSAGE = 0x03
 _MAX_NDEF_SIZE = 2040
 
+# Total page count (NXP datasheets) for the Type 2 chips this driver can
+# identify via GET_VERSION -- keyed on (product subtype, storage size code),
+# version[3] and version[6] of the 8-byte reply. Only NXP-vendor (version[1]
+# == 0x04) replies are looked up; anything else, or a tag that NAKs
+# GET_VERSION entirely, is explicitly unknown -- see _type2_page_count. (This
+# mirrors _CHIP_NAMES' three-part key (version[2], version[3], version[6]) in
+# the tool layer, minus version[2]: Ultralight (0x03) and NTAG (0x04) product
+# types that share a subtype/storage-size pair also share a memory layout.)
+_TYPE2_PAGE_COUNTS = {
+    (0x01, 0x0B): 20,   # NTAG210 / Ultralight EV1 MF0UL11
+    (0x01, 0x0E): 41,   # NTAG212 / Ultralight EV1 MF0UL21
+    (0x02, 0x0F): 45,   # NTAG213
+    (0x02, 0x11): 135,  # NTAG215
+    (0x02, 0x13): 231,  # NTAG216
+}
+
+
+def _type2_page_count(version: "bytes | None") -> "int | None":
+    """Total addressable page count for a Type 2 tag's GET_VERSION reply, or
+    None when the chip is not NXP, the reply is malformed, or it answers with
+    a storage-size code this table does not cover. Never guessed."""
+    if version is None or len(version) != 8 or version[1] != 0x04:
+        return None
+    return _TYPE2_PAGE_COUNTS.get((version[3], version[6]))
+
 # ISO14443-4 (ISO-DEP): RATS + I/R/S-block framing for APDU exchange with a
 # selected ISO-DEP tag (DESFire, EMV, MIFARE Plus SL3, NTAG 4xx, ...).
 _CMD_RATS = 0xE0

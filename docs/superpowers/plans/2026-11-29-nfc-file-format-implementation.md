@@ -93,7 +93,9 @@ def test_mock_nfc_scan_unknown_chip_reports_partial_dump():
     tags = hal.scan(timeout_s=1.0)
     tag = next(t for t in tags if t["uid"] == unknown["uid"])
     assert tag["pages_complete"] is False
-    assert len(tag["pages"]) * 4 == tag["ndef"]["capacity"]  # only the NDEF-area pages it could derive
+    # Only the header pages (0-3: UID/lock/CC) plus the NDEF-area pages it
+    # could derive from the Capability Container -- nothing past that.
+    assert len(tag["pages"]) * 4 == 16 + tag["ndef"]["capacity"]
 ```
 
 - [ ] **Step 6: Run it, confirm it fails**
@@ -183,7 +185,7 @@ HAL-only table keyed on the raw GET_VERSION bytes, placed just above `_read_type
 ```python
 # Total page count (NXP datasheets) for the Type 2 chips this driver can
 # identify via GET_VERSION -- keyed on (product subtype, storage size code),
-# version[2] and version[6] of the 8-byte reply. Only NXP-vendor (version[1]
+# version[3] and version[6] of the 8-byte reply. Only NXP-vendor (version[1]
 # == 0x04) replies are looked up; anything else, or a tag that NAKs
 # GET_VERSION entirely, is explicitly unknown -- see _type2_page_count.
 _TYPE2_PAGE_COUNTS = {
@@ -201,7 +203,7 @@ def _type2_page_count(version: "bytes | None") -> "int | None":
     a storage-size code this table does not cover. Never guessed."""
     if version is None or len(version) != 8 or version[1] != 0x04:
         return None
-    return _TYPE2_PAGE_COUNTS.get((version[2], version[6]))
+    return _TYPE2_PAGE_COUNTS.get((version[3], version[6]))
 ```
 
 - [ ] **Step 13: Run the page-count tests, confirm they pass**

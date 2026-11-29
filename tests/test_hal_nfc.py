@@ -77,3 +77,29 @@ def test_mock_nfc_scan_only_returns_tags_the_real_hal_could_produce():
 
 def test_mock_nfc_scan_includes_an_iso_dep_tag():
     assert any(t["sak"] is not None and t["sak"] & 0x20 for t in get_hal().nfc_scan(timeout_s=1.0))
+
+
+def test_mock_nfc_scan_type2_tag_has_full_page_dump():
+    hal = get_hal()
+    tags = hal.nfc_scan(timeout_s=1.0)
+    type2 = next(t for t in tags if t.get("sak") == 0)
+    assert "pages" in type2
+    assert type2["pages_complete"] is True
+    assert len(type2["pages"]) * 4 >= type2["ndef"]["capacity"]
+    assert all(isinstance(p, bytes) and len(p) == 4 for p in type2["pages"])
+
+
+def test_mock_nfc_scan_unknown_chip_reports_partial_dump():
+    """A Type 2 tag whose GET_VERSION the fixed table does not cover (or
+    that never answers GET_VERSION) must not invent extra pages: pages_complete
+    is False and only the pages actually read are present."""
+    from flint.hal.mock.nfc import MockNfcHAL
+    hal = MockNfcHAL()
+    unknown = next(t for t in hal._tags if t.get("sak") == 0)
+    unknown["version"] = None  # simulate an older tag that NAKs GET_VERSION
+    tags = hal.scan(timeout_s=1.0)
+    tag = next(t for t in tags if t["uid"] == unknown["uid"])
+    assert tag["pages_complete"] is False
+    # Only the header pages (0-3: UID/lock/CC) plus the NDEF-area pages it
+    # could derive from the Capability Container -- nothing past that.
+    assert len(tag["pages"]) * 4 == 16 + tag["ndef"]["capacity"]
