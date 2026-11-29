@@ -1,16 +1,18 @@
 """Transmit rules for .sub files: what goes on air, or why it can't (no hardware).
 
 * RAW: sent exactly as stored, one pass. A REC/STOP recording already holds the repeats.
-* Princeton 24-bit key: encoded frame repeated PRINCETON_REPEATS times (Flipper's default).
-* Everything else (other protocols, FSK or custom presets) is blocked with a reason
+* Any registered protocol key (tools/rf/protocols.py): encoded frame repeated REPEATS
+  times, for reliability over a noisy RF link (Flipper itself repeats 3x; flint repeats
+  more since a single dropped frame means a failed send with no visible feedback loop).
+* Everything else (unknown protocols, FSK or custom presets) is blocked with a reason
   the UI shows as is. The CC1101 HAL is OOK-only today.
 """
 from __future__ import annotations
 
-from tools.rf._subfile import SubFile, is_princeton
-from tools.rf.protocols import encode_princeton
+from tools.rf import protocols
+from tools.rf._subfile import SubFile
 
-PRINCETON_REPEATS = 10
+REPEATS = 10
 REASON_FSK = "FSK remote: flint can't send it yet."
 REASON_CUSTOM = "Custom radio preset: can't send it yet."
 REASON_EMPTY = "This recording is empty."
@@ -27,11 +29,11 @@ def signal_for(sub: SubFile) -> tuple[dict | None, str | None]:
         if not sub.raw:
             return None, REASON_EMPTY
         data = " ".join(str(d) for d in sub.raw)
-    elif is_princeton(sub.protocol) and sub.key is not None and sub.bits in (None, 24):
-        frame = encode_princeton(sub.key, te=sub.te or 350)
-        data = " ".join([frame] * PRINCETON_REPEATS)
     else:
-        return None, _REASON_PROTOCOL.format(sub.protocol)
+        frame = protocols.encode(sub.protocol, sub.key or 0, sub.bits or 0, sub.te)
+        if frame is None:
+            return None, _REASON_PROTOCOL.format(sub.protocol)
+        data = " ".join([frame] * REPEATS)
     return {
         "freq_hz": sub.frequency,
         "protocol": sub.protocol,

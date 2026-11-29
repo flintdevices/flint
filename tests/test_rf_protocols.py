@@ -1,3 +1,6 @@
+import pytest
+
+from tools.rf import protocols
 from tools.rf.protocols import decode_princeton, encode_princeton, try_decode
 
 
@@ -79,3 +82,149 @@ def test_try_decode_returns_input_unchanged_when_no_match():
     }
     result = try_decode(raw_signal)
     assert result == raw_signal
+
+
+# --- registry: decode() / encode() dispatch -------------------------------- #
+
+def test_decode_tries_every_protocol_and_returns_the_first_match():
+    data = protocols.encode_came(0xABCDE1, bits=24, te=320)
+    result = protocols.decode(data)
+    assert result is not None
+    assert result["protocol"] == "CAME"
+    assert result["key"] == 0xABCDE1
+
+
+def test_decode_returns_none_when_nothing_matches():
+    assert protocols.decode("1 -1 1 -1") is None
+
+
+def test_encode_dispatches_by_canonical_protocol_name():
+    data = protocols.encode("Princeton (EV1527)", 0xABCDE1, 24, 350)
+    assert data == encode_princeton(0xABCDE1, te=350)
+
+
+def test_encode_returns_none_for_an_unregistered_protocol():
+    assert protocols.encode("KeeLoq", 1, 66, 0) is None
+
+
+def test_canonical_name_strips_the_display_suffix():
+    assert protocols.canonical_name("Princeton (EV1527)") == "Princeton"
+    assert protocols.canonical_name("CAME") == "CAME"
+
+
+# --- CAME ------------------------------------------------------------------- #
+
+@pytest.mark.parametrize("bits", [12, 24])
+def test_came_round_trips(bits):
+    key = 0xABC if bits == 12 else 0xABCDE1
+    data = protocols.encode_came(key, bits=bits, te=320)
+    result = protocols.decode_came(data)
+    assert result == {"protocol": "CAME", "key": key, "bit_len": bits, "te": 320}
+
+
+def test_came_rejects_an_unsupported_bit_count():
+    assert protocols.encode_came(1, bits=13, te=320) is None
+
+
+def test_came_decode_skips_leading_garbage():
+    noise = "100 -100 50 -50"
+    data = noise + " " + protocols.encode_came(0x123456, bits=24, te=320)
+    result = protocols.decode_came(data)
+    assert result is not None and result["key"] == 0x123456
+
+
+def test_came_decode_rejects_non_came_noise():
+    assert protocols.decode_came("350 -1050 350 -1050 1050 -350") is None
+
+
+# --- Nice FLO ---------------------------------------------------------------- #
+
+@pytest.mark.parametrize("bits", [12, 18, 24])
+def test_nice_flo_round_trips(bits):
+    key = (1 << bits) - 1  # all-ones, exercises the full width
+    data = protocols.encode_nice_flo(key, bits=bits, te=700)
+    result = protocols.decode_nice_flo(data)
+    assert result == {"protocol": "Nice FLO", "key": key, "bit_len": bits, "te": 700}
+
+
+def test_nice_flo_rejects_bit_counts_outside_12_to_24():
+    assert protocols.encode_nice_flo(1, bits=11, te=700) is None
+    assert protocols.encode_nice_flo(1, bits=25, te=700) is None
+
+
+# --- Holtek ------------------------------------------------------------------ #
+
+_HOLTEK_KEY = 0x5A1B2C3D4E  # top nibble must read 0x5 (Holtek's header check)
+
+
+def test_holtek_round_trips():
+    data = protocols.encode_holtek(_HOLTEK_KEY, bits=40, te=430)
+    result = protocols.decode_holtek(data)
+    assert result == {"protocol": "Holtek", "key": _HOLTEK_KEY, "bit_len": 40, "te": 430}
+
+
+def test_holtek_rejects_a_bad_header_nibble():
+    data = protocols.encode_holtek(0x1234567890, bits=40, te=430)
+    assert protocols.decode_holtek(data) is None
+
+
+def test_holtek_rejects_other_bit_counts():
+    assert protocols.encode_holtek(1, bits=24, te=430) is None
+
+
+# --- GateTX ------------------------------------------------------------------ #
+
+def test_gate_tx_round_trips():
+    data = protocols.encode_gate_tx(0x123456, bits=24, te=350)
+    result = protocols.decode_gate_tx(data)
+    assert result == {"protocol": "GateTX", "key": 0x123456, "bit_len": 24, "te": 350}
+
+
+def test_gate_tx_rejects_other_bit_counts():
+    assert protocols.encode_gate_tx(1, bits=12, te=350) is None
+
+
+# --- Linear ------------------------------------------------------------------- #
+
+@pytest.mark.parametrize("key", [0x000, 0x3FF, 0x155, 0x2AA])
+def test_linear_round_trips(key):
+    """Linear's sync gap is the END of a frame (it doubles as the next repeat's
+    header), so — like real hardware — a lone single frame with nothing before it
+    has no header to decode from; two repeats back to back is what a real capture
+    (and flint's own repeated Send) actually produces."""
+    frame = protocols.encode_linear(key, bits=10, te=500)
+    result = protocols.decode_linear(frame + " " + frame)
+    assert result == {"protocol": "Linear", "key": key, "bit_len": 10, "te": 500}
+
+
+def test_linear_rejects_other_bit_counts():
+    assert protocols.encode_linear(1, bits=11, te=500) is None
+
+
+# --- Cham_Code ---------------------------------------------------------------- #
+
+@pytest.mark.parametrize("bits", [7, 9])
+def test_cham_code_round_trips(bits):
+    key = (1 << bits) - 1
+    data = protocols.encode_cham_code(key, bits=bits, te=1000)
+    result = protocols.decode_cham_code(data)
+    assert result == {"protocol": "Cham_Code", "key": key, "bit_len": bits, "te": 1000}
+
+
+def test_cham_code_8bit_drops_dip_6_like_real_hardware():
+    """Flipper's own firmware comment calls this out directly ("DIP 6 no use"):
+    the 8-bit variant's composite frame has no room for that bit, so it's
+    always decoded back as 0 regardless of what was encoded."""
+    data = protocols.encode_cham_code(0xFF, bits=8, te=1000)
+    result = protocols.decode_cham_code(data)
+    assert result == {"protocol": "Cham_Code", "key": 0xFF & ~0x04, "bit_len": 8, "te": 1000}
+
+
+def test_cham_code_round_trips_zero_key():
+    data = protocols.encode_cham_code(0, bits=9, te=1000)
+    result = protocols.decode_cham_code(data)
+    assert result == {"protocol": "Cham_Code", "key": 0, "bit_len": 9, "te": 1000}
+
+
+def test_cham_code_rejects_other_bit_counts():
+    assert protocols.encode_cham_code(1, bits=10, te=1000) is None

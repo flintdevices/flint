@@ -3,7 +3,7 @@ import pytest
 
 from tools.rf._subfile import (
     DEFAULT_PRESET, KEY_FILETYPE, RAW_FILETYPE, RAW_VALUES_PER_LINE, SubFile, SubFileError,
-    dumps, from_signal, is_princeton, load, parse, save,
+    dumps, from_signal, load, parse, save,
 )
 
 RAW_TEXT = """Filetype: Flipper SubGhz RAW File
@@ -125,7 +125,18 @@ def test_from_signal_keeps_undecoded_captures_as_raw_and_fixes_bogus_presets():
     assert sub.preset == DEFAULT_PRESET
 
 
-def test_is_princeton():
-    assert is_princeton("Princeton")
-    assert is_princeton("Princeton (EV1527)")
-    assert not is_princeton("CAME")
+def test_from_signal_turns_a_came_decode_into_a_key_file():
+    sig = {"freq_hz": 433_920_000, "protocol": "CAME", "key": 0xABCDE1, "bit_len": 24,
+           "te": 320, "data": "1 -1", "preset": "FuriHalSubGhzPresetOok650Async"}
+    sub = from_signal(sig)
+    assert (sub.protocol, sub.key, sub.bits, sub.te) == ("CAME", 0xABCDE1, 24, 320)
+
+
+def test_from_signal_falls_back_to_raw_when_the_key_cant_be_re_encoded():
+    """A protocol/bit-count combination unknown to the registry (here a bit count no
+    CAME variant supports) must not be claimed as a Key file flint can't actually send."""
+    sig = {"freq_hz": 433_920_000, "protocol": "CAME", "key": 1, "bit_len": 13,
+           "te": 320, "data": "350 -1050 1050 -350", "preset": "FuriHalSubGhzPresetOok650Async"}
+    sub = from_signal(sig)
+    assert sub.is_raw
+    assert sub.raw == [350, -1050, 1050, -350]
