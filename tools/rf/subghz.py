@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable
@@ -14,6 +15,7 @@ from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.keys import KEY2
+from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.widgets import (
     ROW_H, ButtonPad, FreqDial, Modal, PadButton, ProgressBar, PulseTrain, RadarPulse,
     StepTracker, draw_scrollbar,
@@ -100,6 +102,10 @@ BACK     Back / stop / exit
         self._gen = 0                       # bumped to orphan running workers
         self._screen = _HOME
         self._sel = 0
+        self._home_items = [ListItem(label=label, sublabel=blurb)
+                            for label, blurb in zip(_HOME_ROWS, _HOME_BLURBS)]
+        self._home_menu = ListMenuScreen(
+            items=self._home_items, on_select=self._home_select, module_name="Sub-GHz")
         self._modal: Modal | None = None
         self._notice: str | None = None
         self._notice_variant = "error"
@@ -242,22 +248,24 @@ BACK     Back / stop / exit
     # --- home --------------------------------------------------------------
 
     def _key_home(self, key: str) -> str | None:
-        if key in ("UP", "DOWN"):
-            self._move(key, len(_HOME_ROWS))
-        elif key == "OK":
-            if self._sel in (0, 1) and self._has_radio is False:
-                return None                  # the alert on screen says why
-            if self._sel == 0:
-                self._enter_read()
-            elif self._sel == 1:
-                self._enter_raw()
-            else:
-                self._rel = ()
-                self._open_dir()
-                self._goto(_BROWSE)
-        elif key == "BACK":
-            return "BACK"
-        return None
+        self._home_menu.select(self._sel)
+        result = self._home_menu.on_key(key)
+        if self._screen == _HOME:            # OK may have left Home; _sel is now
+            self._sel = self._home_menu.index  # the new screen's own selection
+        return result
+
+    def _home_select(self, i: int) -> None:
+        self._sel = i
+        if i in (0, 1) and self._has_radio is False:
+            return                           # the alert on screen says why
+        if i == 0:
+            self._enter_read()
+        elif i == 1:
+            self._enter_raw()
+        else:
+            self._rel = ()
+            self._open_dir()
+            self._goto(_BROWSE)
 
     # Filled in by Tasks 8-10. Kept as no-ops so Home is testable on its own.
     def _enter_read(self) -> None:
@@ -803,16 +811,19 @@ BACK     Back / stop / exit
     def _render_home(self, c, img, t, body) -> None:
         x, y, w, h = body
         radio_ok = self._has_radio is not False
-        tags = ("", "", "") if radio_ok else ("no radio", "no radio", "")
-        self._render_list(c, t, (x, y, w, 3 * (ROW_H + 2)), list(zip(_HOME_ROWS, tags)), self._sel)
-        xs = _default_font(t.font_size_xs)
-        c.text((x + 4, y + 3 * (ROW_H + 2) + 6), _HOME_BLURBS[self._sel], font=xs, fill=t.muted)
+        for i, item in enumerate(self._home_items):
+            item.badge = "no radio" if (not radio_ok and i in (0, 1)) else None
+        self._home_menu.select(self._sel)
+        # same vertical rhythm as every other screen in this tool: reserve
+        # HEADER_H (not ListMenuScreen's own default status_bar_h) below the
+        # (dead, painted-over-by-the-shell) header this tool draws in render().
+        self._home_menu.render(c, img, replace(t, status_bar_h=HEADER_H))
         if not radio_ok:
+            xs = _default_font(t.font_size_xs)
             draw_alert(img, (x, y + h - 32, x + w, y + h - 14), "Sub-GHz radio not found.",
                        draw=c, variant="error")
             c.text((x, y + h - 11), fit(xs, "Attach the CC1101 Cap; see RF Settings.", w),
                    font=xs, fill=t.muted)
-        self._hints(c, img, t, [("OK", "Open"), ("BACK", "Exit")])
 
     # --- saved -------------------------------------------------------------
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from typing import Any, Callable
 
 from flint.core.tool import flint_tool
@@ -14,6 +15,7 @@ from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.keys import KEY2
 from pixie.screens.detail_screen import DetailField, DetailScreen  # noqa: F401 (kept for parity/future use)
+from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import (
     ButtonPad, CardGlyph, PadButton, ProgressBar, RadarPulse, ScrollableTable, StatCard,
@@ -291,6 +293,9 @@ BACK    Exit
         self._ctx: Any = None
         self._screen = "home"
         self._home_sel = 0
+        self._home_menu = ListMenuScreen(
+            items=[ListItem(label=label, sublabel=sub) for label, sub in _HOME_ROWS],
+            on_select=self._home_select, module_name="Tags")
         self._table = ScrollableTable(columns=[""], col_widths=[200])
 
         # Read
@@ -388,29 +393,26 @@ BACK    Exit
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "NFC", title_color=t.accent, bg_color=t.status_bg)
-        content_top = HEADER_H + _PAD_Y
-        content_bottom = h - HINT_H - _PAD_Y
-        self._table.rows = [[f"{label} — {sub}"] for label, sub in _HOME_ROWS]
-        self._table.selected_index = self._home_sel
-        self._table.render(c, img, (0, content_top, w, content_bottom - content_top))
-        render_key_hints(c, img, hints=[("OK", "Open"), ("BACK", "Exit")], text_color=t.muted)
+        self._home_menu.select(self._home_sel)
+        # same vertical rhythm as every other screen in this tool: reserve
+        # HEADER_H (not ListMenuScreen's own default status_bar_h) below the
+        # (dead, painted-over-by-the-shell) header this tool used to draw here.
+        self._home_menu.render(c, img, replace(t, status_bar_h=HEADER_H))
+
+    def _home_select(self, i: int) -> None:
+        self._home_sel = i
+        self._screen = ("read", "saved", "write")[i]
+        if self._screen == "read":
+            self._start_read()
+        elif self._screen == "saved":
+            self._enter_saved()
 
     def _on_key_home(self, key: str) -> "str | None":
-        if key in ("UP", "DOWN"):
-            step = -1 if key == "UP" else 1
-            self._home_sel = max(0, min(self._home_sel + step, len(_HOME_ROWS) - 1))
-            return None
-        if key == "OK":
-            self._screen = ("read", "saved", "write")[self._home_sel]
-            if self._screen == "read":
-                self._start_read()
-            elif self._screen == "saved":
-                self._enter_saved()
-            return None
-        if key == "BACK":
-            return "BACK"
-        return None
+        self._home_menu.select(self._home_sel)
+        result = self._home_menu.on_key(key)
+        if self._screen == "home":           # OK may have left Home; _home_sel is
+            self._home_sel = self._home_menu.index  # the new screen's own selection
+        return result
 
     # ------------------------------------------------------------------ #
     # Read                                                                #

@@ -57,8 +57,18 @@ class ListMenuScreen:
         return self._module_name
 
     @property
-    def _index(self) -> int:
+    def index(self) -> int:
         return self._focus.index
+
+    def select(self, index: int) -> None:
+        """Move focus to `index` (clamped) without going through on_key.
+
+        For a caller that embeds this screen as one state among several (e.g. a
+        tool returning here after a sub-flow) and needs to restore the row the
+        user had focused before leaving.
+        """
+        self._focus.select(index)
+        self._follow_selection()
 
     def _cycle_item(self, item: ListItem, direction: int) -> None:
         if not item.choices:

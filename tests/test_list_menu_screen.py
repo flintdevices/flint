@@ -12,26 +12,26 @@ def _make_screen(n_items: int = 5) -> tuple[ListMenuScreen, list[int]]:
 def test_initial_state():
     screen, _ = _make_screen()
     assert screen.module_name == "TestCat"
-    assert screen._index == 0
+    assert screen.index == 0
 
 
 def test_down_moves_selection():
     screen, _ = _make_screen()
     screen.on_key("DOWN")
-    assert screen._index == 1
+    assert screen.index == 1
 
 
 def test_up_wraps():
     screen, _ = _make_screen()
     screen.on_key("UP")
-    assert screen._index == 4  # wraps from 0 to last
+    assert screen.index == 4  # wraps from 0 to last
 
 
 def test_down_wraps():
     screen, _ = _make_screen()
     for _ in range(5):
         screen.on_key("DOWN")
-    assert screen._index == 0
+    assert screen.index == 0
 
 
 def test_ok_calls_on_select():
