@@ -765,13 +765,17 @@ class RealNfcHAL(NfcPort):
             _log.warning("nfc_write_ndef: WRITE to page %d ACK not captured (reply=%s); verifying by read-back",
                          page, response)
 
-    def _write_type2_ndef(self, message: bytes, capacity: int) -> "str | None":
+    def _write_type2_ndef(
+        self, message: bytes, capacity: int,
+        on_progress: "Callable[[int, int], None] | None" = None,
+    ) -> "str | None":
         """Builds the NDEF TLV for `message` and writes it page by page
         starting at page 4 (the first data page on every Type 2 tag),
         verifying each one by reading it back. Returns None on success, or
         a specific human-readable reason on failure -- callers must not
         collapse "too big" and "a page didn't verify" into one message;
-        they are different problems with different fixes."""
+        they are different problems with different fixes. `on_progress`,
+        when given, is called after each page verifies."""
         if len(message) < 0xFF:
             header = bytes([_NDEF_TLV_MESSAGE, len(message)])
         else:
@@ -780,7 +784,8 @@ class RealNfcHAL(NfcPort):
         if len(tlv) > capacity:
             return f"message ({len(message)} B, {len(tlv)} B as NDEF TLV) exceeds tag capacity ({capacity} B)"
         padded = tlv + bytes(-len(tlv) % 4)  # pad to a whole number of 4-byte pages
-        for offset in range(0, len(padded), 4):
+        total_pages = len(padded) // 4
+        for i, offset in enumerate(range(0, len(padded), 4), start=1):
             page = 4 + offset // 4
             if page > 0xFF:
                 return "message needs more pages than this tag's addressing supports"
@@ -789,6 +794,8 @@ class RealNfcHAL(NfcPort):
             readback = self._read_type2_block(page)
             if readback is None or list(readback[:4]) != expected:
                 return f"WRITE to page {page} could not be verified by reading it back"
+            if on_progress:
+                on_progress(i, total_pages)
         return None
 
     def _send_rats(self) -> "dict | None":
@@ -1091,7 +1098,8 @@ class RealNfcHAL(NfcPort):
 
     # -- NDEF write --------------------------------------------------------- #
 
-    def write_ndef(self, message: bytes, timeout_s: float = 5.0) -> "dict | None":
+    def write_ndef(self, message: bytes, timeout_s: float = 5.0,
+                    on_progress: "Callable[[int, int], None] | None" = None) -> "dict | None":
         self._apdu_active = False
         self._ensure_hw()
         # Remembers the last non-Type-2 tag seen, so a timeout with nothing
@@ -1113,7 +1121,7 @@ class RealNfcHAL(NfcPort):
                     self._halt_selected_tag()   # not Type 2: release it, keep looking
                     time.sleep(0.05)
                     continue
-                return self._write_ndef_to_selected(found, bytes(message))
+                return self._write_ndef_to_selected(found, bytes(message), on_progress)
             if last_mismatch is not None:
                 return {"uid": last_mismatch["uid"], "written": False,
                         "reason": f"not a Type 2/Ultralight-compatible tag (SAK 0x{last_mismatch['sak']:02X})"}
@@ -1121,7 +1129,8 @@ class RealNfcHAL(NfcPort):
         finally:
             self._stop_nfc_a()
 
-    def _write_ndef_to_selected(self, found: dict, message: bytes) -> dict:
+    def _write_ndef_to_selected(self, found: dict, message: bytes,
+                                 on_progress: "Callable[[int, int], None] | None" = None) -> dict:
         """Runs the write flow against an already-selected tag and always
         halts it before returning."""
         try:
@@ -1140,7 +1149,7 @@ class RealNfcHAL(NfcPort):
                 return {"uid": found["uid"], "written": False, "reason": "unsupported capacity"}
             if (cc[3] >> 4) != 0:
                 return {"uid": found["uid"], "written": False, "reason": "tag is read-only"}
-            failure = self._write_type2_ndef(message, capacity)
+            failure = self._write_type2_ndef(message, capacity, on_progress)
             if failure is not None:
                 return {"uid": found["uid"], "written": False, "reason": failure}
             return {"uid": found["uid"], "written": True, "reason": None}

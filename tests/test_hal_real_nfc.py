@@ -876,3 +876,18 @@ def test_scan_omits_pages_for_a_non_type2_sak():
     (found,) = hal.scan(timeout_s=0.5)
     assert "pages" not in found
     assert "pages_complete" not in found
+
+
+# ---------------------------------------------------------------------------
+# write_ndef() progress callback (subproject A: Write screen ProgressBar)
+# ---------------------------------------------------------------------------
+
+def test_write_ndef_reports_progress():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_NDEF_TAG)
+    calls = []
+    result = hal.write_ndef(bytes([0xD1, 0x01, 0x01, ord("T"), ord("x")]), timeout_s=0.5,
+                             on_progress=lambda d, t: calls.append((d, t)))
+    assert result["written"] is True
+    assert calls
+    assert calls[-1][0] == calls[-1][1]
+    assert [d for d, _ in calls] == list(range(1, calls[-1][1] + 1))

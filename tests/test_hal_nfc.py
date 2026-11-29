@@ -89,6 +89,16 @@ def test_mock_nfc_scan_type2_tag_has_full_page_dump():
     assert all(isinstance(p, bytes) and len(p) == 4 for p in type2["pages"])
 
 
+def test_mock_write_ndef_reports_progress():
+    from flint.hal.mock.nfc import MockNfcHAL
+    hal = MockNfcHAL()
+    calls = []
+    result = hal.write_ndef(b"hello", on_progress=lambda done, total: calls.append((done, total)))
+    assert result["written"] is True
+    assert calls, "on_progress was never called"
+    assert calls[-1][0] == calls[-1][1]   # the last call reports 100%
+
+
 def test_mock_nfc_scan_unknown_chip_reports_partial_dump():
     """A Type 2 tag whose GET_VERSION the fixed table does not cover (or
     that never answers GET_VERSION) must not invent extra pages: pages_complete

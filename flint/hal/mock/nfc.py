@@ -160,7 +160,8 @@ class MockNfcHAL(NfcPort):
 
     # -- NDEF write --------------------------------------------------------- #
 
-    def write_ndef(self, message: bytes, timeout_s: float = 5.0) -> "dict | None":
+    def write_ndef(self, message: bytes, timeout_s: float = 5.0,
+                    on_progress: "Any" = None) -> "dict | None":
         time.sleep(0.001)
         tag = next((t for t in self._tags if t["uid"] == _NDEF_TAG_UID), None)
         if tag is None:
@@ -171,5 +172,9 @@ class MockNfcHAL(NfcPort):
         if len(message) + overhead > ndef["capacity"]:
             return {"uid": tag["uid"], "written": False,
                     "reason": f"message ({len(message)} B) exceeds tag capacity ({ndef['capacity']} B)"}
+        total_pages = max(1, (len(message) + overhead + 3) // 4)
+        if on_progress:
+            for page in range(1, total_pages + 1):
+                on_progress(page, total_pages)
         ndef["message"] = bytes(message)
         return {"uid": tag["uid"], "written": True, "reason": None}
