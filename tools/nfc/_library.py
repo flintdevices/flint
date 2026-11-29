@@ -48,6 +48,10 @@ class Library:
         self.user_root.mkdir(parents=True, exist_ok=True)
         path = self.user_root / f"{clean}.nfc"
         write_path(path, nfc_file)
+        # 0600: a .nfc file can carry Wi-Fi keys (NDEF), a PAN (flint's EMV
+        # extension), or other personal data -- readable only by this user,
+        # same privacy posture as the loot-JSON saves this replaces.
+        path.chmod(0o600)
         return path
 
     def rename(self, path: Path, new_name: str) -> Path:

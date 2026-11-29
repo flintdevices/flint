@@ -22,6 +22,12 @@ def test_save_list_open_round_trip(lib):
     assert reopened.uid == f.uid
 
 
+def test_saved_file_is_private(lib):
+    f = build_iso14443_3a(uid=bytes.fromhex("04ABCDEF"), atqa=bytes.fromhex("0004"), sak=0x08)
+    path = lib.save("My Classic Card", f)
+    assert (path.stat().st_mode & 0o777) == 0o600
+
+
 def test_names_cannot_escape_user_root(lib):
     f = build_iso14443_3a(uid=bytes.fromhex("04ABCDEF"), atqa=bytes.fromhex("0004"), sak=0x08)
     path = lib.save("../../etc/evil", f)

@@ -10,12 +10,8 @@ APDU shell tool uses) and the pure tools/nfc/_emv.py parser.
 """
 from __future__ import annotations
 
-import json
-import os
 import threading
 import time
-from datetime import datetime
-from pathlib import Path
 from typing import Any, Callable
 
 from flint.core.tool import flint_tool
@@ -23,11 +19,12 @@ from flint.ui.theme import Theme
 from pixie.screens.detail_screen import DetailField, DetailScreen
 from pixie.screens.param_screen import ParamDef
 from tools.nfc._emv import EmvResult, mask_pan, read_emv
+from tools.nfc._library import Library
+from tools.nfc._nfcfile import build_emv_extension
 from tools.nfc._visuals import STEPS_H, draw_error, draw_waiting
 
 _STEPS = ["Tap", "Read", "Done"]
 
-_LOOT_DIR = Path.home() / "flint" / "loot" / "EMV"
 _SELECT_TIMEOUT_S = 8.0
 _APDU_TIMEOUT_S = 3.0
 _MAX_TX_SHOWN = 5
@@ -105,24 +102,35 @@ def _result_export(result: EmvResult, saved_at: "str | None" = None) -> dict:
     return {"saved_at": saved_at, **export} if saved_at is not None else export
 
 
-def _save_result(result: EmvResult) -> str:
-    """Writes the full (unmasked) card data to the loot folder, 0600 like
-    nfc_scan's saves -- this is more sensitive than a plain NFC tag dump."""
-    now = datetime.now()
-    _LOOT_DIR.mkdir(parents=True, exist_ok=True)
+_library_instance: "Library | None" = None
+
+
+def _library() -> Library:
+    global _library_instance
+    if _library_instance is None:
+        _library_instance = Library()
+    return _library_instance
+
+
+def _save_result(result: EmvResult, found: "dict | None" = None) -> str:
+    """Writes the card data as a .nfc file (flint's EMV extension -- see
+    tools/nfc/_nfcfile.py) in the Saved library, replacing the former
+    loot-JSON export. uid/atqa/sak/ats come from the apdu_select() result
+    that led to this read; EmvResult itself never carried those (pure EMV
+    parsing, no HAL/UI knowledge)."""
+    uid = bytes(int(b, 16) for b in found["uid"].split(":")) if found else b"\x00"
+    atqa_raw = (found.get("atqa") or "00 00").replace(":", "").replace(" ", "") if found else "0000"
+    atqa = bytes.fromhex(atqa_raw) if atqa_raw else b"\x00\x00"
+    sak = (found.get("sak") if found else None) or 0
+    ats = (found.get("ats") if found else None) or b""
+    nfc_file = build_emv_extension(
+        uid=uid, atqa=atqa, sak=sak, ats=ats,
+        pan=result.pan, expiry=result.expiry, cardholder=result.name,
+        aid=(result.apps[0].aid if result.apps else None),
+    )
     pan_suffix = result.pan.replace(" ", "")[-4:] if result.pan else "unknown"
-    base = f"emv_{pan_suffix}_{now.strftime('%Y%m%d_%H%M%S')}"
-    payload = json.dumps(_result_export(result, now.isoformat(timespec="seconds")), indent=2)
-    for n in range(1, 100):
-        name = f"{base}.json" if n == 1 else f"{base}_{n}.json"
-        try:
-            fd = os.open(_LOOT_DIR / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        except FileExistsError:
-            continue
-        with os.fdopen(fd, "w") as fh:
-            fh.write(payload)
-        return name
-    raise FileExistsError("too many EMV saves in the same second")
+    path = _library().save(f"EMV {pan_suffix}", nfc_file)
+    return path.name
 
 
 @flint_tool
@@ -216,7 +224,7 @@ BACK    Exit; in the details, back to the retry screen
         if self._result is None:
             return
         try:
-            self._save_msg = ("SAVED", _save_result(self._result))
+            self._save_msg = ("SAVED", _save_result(self._result, self._found))
         except Exception as exc:
             self._save_msg = ("SAVE", f"ERR: {exc}"[:64])
         if self._detail is not None:
