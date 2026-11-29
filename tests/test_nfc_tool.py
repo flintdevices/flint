@@ -1,0 +1,257 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import time
+import pytest
+from PIL import Image
+from flint.display.config import ScaledDraw
+from flint.core.context import FlintContext
+from flint.core.registry import Registry
+from flint.hal.factory import get_hal
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+@pytest.fixture
+def tool():
+    from tools.nfc.nfc import NfcTool
+    return NfcTool()
+
+
+def test_nfc_tool_registered():
+    reg = Registry()
+    reg.discover("tools")
+    t = reg.get("nfc")
+    assert t is not None
+    assert t.name == "NFC"
+    assert t.category == "NFC"
+
+
+def test_nfc_tool_init_under_16ms(tool, ctx):
+    start = time.perf_counter()
+    tool.init(ctx)
+    elapsed = time.perf_counter() - start
+    tool.deinit(ctx)
+    assert elapsed < 0.016
+
+
+def test_nfc_tool_deinit_idempotent(tool, ctx):
+    tool.init(ctx)
+    tool.deinit(ctx)
+    tool.deinit(ctx)
+
+
+def test_nfc_tool_renders_home(tool, ctx):
+    tool.init(ctx)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_nfc_tool_home_navigation_enters_read(tool, ctx):
+    tool.init(ctx)
+    assert tool._screen == "home"
+    tool.on_key(ctx, "OK")   # Home's first row is Read
+    assert tool._screen == "read"
+    tool.on_key(ctx, "BACK")
+    assert tool._screen == "home"
+    tool.deinit(ctx)
+
+
+# --------------------------------------------------------------------------- #
+# Read
+# --------------------------------------------------------------------------- #
+
+def test_read_screen_waiting_then_lists_tags(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")  # Home -> Read
+    assert tool._screen == "read"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)   # waiting state must not crash before any tag is found
+    tool._read_tags = [{"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8}]
+    tool.render(draw, img)   # tag-list state
+    tool.deinit(ctx)
+
+
+def test_read_detail_save_writes_an_nfc_file(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")  # Home -> Read
+    tool._read_tags = [{"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8}]
+    tool.on_key(ctx, "OK")  # open detail for the (only) selected tag
+    assert tool._screen == "read_detail"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.on_key(ctx, "OK")  # Save
+    assert tool._lib.listing() != []
+    tool.deinit(ctx)
+
+
+# --------------------------------------------------------------------------- #
+# Saved
+# --------------------------------------------------------------------------- #
+
+def test_saved_browser_lists_and_opens_a_file(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_iso14443_3a
+    tool._lib.save("Office Badge", build_iso14443_3a(bytes.fromhex("04ABCDEF"), bytes.fromhex("0004"), 0x08))
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")  # Home -> Saved
+    assert tool._screen == "saved"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.on_key(ctx, "OK")  # open the only file
+    assert tool._screen == "saved_file"
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_saved_empty_state_does_not_crash(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)  # empty-folder draw_alert path
+    tool.deinit(ctx)
+
+
+def test_saved_file_delete(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_iso14443_3a
+    tool._lib.save("Office Badge", build_iso14443_3a(bytes.fromhex("04ABCDEF"), bytes.fromhex("0004"), 0x08))
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "OK")  # open the file
+    # Plain ISO14443-3A: Write is blocked, so the pad is [Rename, Delete] and
+    # focus starts on the first button (Rename).
+    tool.on_key(ctx, "RIGHT")
+    assert tool._saved_pad.focused.key == "delete"
+    tool.on_key(ctx, "OK")
+    assert tool._lib.listing() == []
+
+
+def test_saved_file_rename(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_iso14443_3a
+    tool._lib.save("Office Badge", build_iso14443_3a(bytes.fromhex("04ABCDEF"), bytes.fromhex("0004"), 0x08))
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "OK")  # open the file
+    # Plain ISO14443-3A: Write is blocked, so the pad is [Rename, Delete] and
+    # focus starts on the first button (Rename) with no navigation needed.
+    assert tool._saved_pad.focused.key == "rename"
+    tool.on_key(ctx, "OK")
+    assert tool._screen == "saved_rename"
+    assert tool._saved_rename_editor.value == "Office Badge"
+    tool._saved_rename_editor._chars = list("New Name")
+    tool._saved_rename_editor._cursor = len(tool._saved_rename_editor._chars)
+    tool.on_key(ctx, "OK")  # confirm StringEditor
+    assert tool._screen == "saved_file"
+    assert tool._saved_open == "New Name.nfc"
+    assert tool._lib.listing() == ["New Name.nfc"]
+
+
+def test_saved_write_button_hidden_for_mifare_classic(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_mifare_classic
+    tool._lib.save("Classic Card", build_mifare_classic(
+        bytes.fromhex("BAE27C9D"), bytes.fromhex("0002"), 0x18, "4K", 256))
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "OK")  # open the file
+    keys = [b.key for b in tool._saved_pad.buttons]
+    assert "write" not in keys
+    assert "rename" in keys and "delete" in keys
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)  # must show the blocked reason, not crash
+
+
+# --------------------------------------------------------------------------- #
+# Write
+# --------------------------------------------------------------------------- #
+
+def test_write_flow_build_place_result_url(tool, ctx):
+    tool.init(ctx)
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")  # Home -> Write
+    assert tool._screen == "write"
+    assert tool._write_step == 0   # Build
+    tool._write_values["url"] = "https://flint.dev"
+    tool.on_key(ctx, "OK")   # Build -> Place, starts the write worker
+    assert tool._write_step == 1
+    for _ in range(50):
+        if not tool._writing:
+            break
+        time.sleep(0.02)
+    assert tool._write_step == 2   # Result
+    assert tool._write_outcome is not None and tool._write_outcome[0] == "ok"
+    assert tool._write_progress == (tool._write_progress[1], tool._write_progress[1])  # 100%
+    tool.deinit(ctx)
+
+
+def test_write_flow_kind_cycle_and_text_record(tool, ctx):
+    tool.init(ctx)
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    assert tool._write_values["kind"] == "URL"
+    tool.on_key(ctx, "RIGHT")   # cycle kind: URL -> TEXT
+    assert tool._write_values["kind"] == "TEXT"
+    tool._write_values["text"] = "hello"
+    tool.on_key(ctx, "OK")
+    for _ in range(50):
+        if not tool._writing:
+            break
+        time.sleep(0.02)
+    assert tool._write_outcome[0] == "ok"
+
+
+def test_write_success_from_home_offers_save_as_nfc(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    tool.init(ctx)
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    tool._write_values["url"] = "https://flint.dev"
+    tool.on_key(ctx, "OK")
+    for _ in range(50):
+        if not tool._writing:
+            break
+        time.sleep(0.02)
+    assert tool._write_offer_save is True
+    tool.on_key(ctx, "TAB")   # Save as .nfc
+    assert tool._lib.listing() != []
+
+
+def test_write_from_saved_file_skips_build_step(tool, ctx, tmp_path):
+    """Opening Write from a Saved NTAG/Ultralight file (its NDEF message
+    already known) starts straight at Place -- there is nothing to Build."""
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_ntag_ultralight
+    tlv = bytes([0x03, 5, 0xD1, 0x01, 0x01, ord("T"), ord("x")]) + bytes([0xFE])
+    data_pages = [tlv[i:i + 4].ljust(4, b"\x00") for i in range(0, len(tlv), 4)]
+    pages = [bytes(4)] * 4 + data_pages
+    f = build_ntag_ultralight(bytes.fromhex("0485905412"), bytes.fromhex("0044"), 0x00,
+                               "NTAG213", pages, True)
+    tool._lib.save("From Saved", f)
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")       # Home -> Saved
+    tool.on_key(ctx, "OK")       # open the only file
+    # Its pad is [Write, Rename, Delete] (NTAG/Ultralight is writable); focus starts on Write.
+    assert tool._saved_pad.focused.key == "write"
+    tool.on_key(ctx, "OK")
+    assert tool._screen == "write"
+    assert tool._write_step == 1   # Place, not Build -- the message came from the file

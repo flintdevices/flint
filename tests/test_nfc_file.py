@@ -4,7 +4,7 @@ from pathlib import Path
 from tools.nfc._nfcfile import (
     NfcFileError, build_iso14443_3a, build_iso14443_4a, build_mifare_classic,
     build_mifare_desfire, build_ntag_ultralight, build_emv_extension,
-    parse_text, parse_path, write_path,
+    parse_text, parse_path,
 )
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "nfc"

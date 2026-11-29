@@ -1,0 +1,758 @@
+"""NFC (subproject A): Home -> Read / Saved / Write, backed by the Flipper
+.nfc file format (tools/nfc/_nfcfile.py) and the Saved library
+(tools/nfc/_library.py). Replaces nfc_scan.py and nfc_ndef_writer.py.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from typing import Any
+
+from flint.core.tool import flint_tool
+from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_tool_header, HEADER_H
+from flint.ui.theme import Theme
+from pixie.keys import KEY2
+from pixie.screens.detail_screen import DetailField, DetailScreen  # noqa: F401 (kept for parity/future use)
+from pixie.widgets import (
+    ButtonPad, CardGlyph, PadButton, ProgressBar, RadarPulse, ScrollableTable, StatCard,
+    StatsGrid, StepTracker, StringEditor,
+)
+from tools.nfc._library import Library
+from tools.nfc._ndef import (
+    NdefBuildError, NdefError, build_text_record, build_uri_record, build_vcard_record,
+    build_wifi_record, parse_message,
+)
+from tools.nfc._nfcfile import (
+    build_iso14443_3a, build_iso14443_4a, build_mifare_classic, build_ntag_ultralight,
+)
+from tools.nfc._visuals import STEPS_H, anim_phase, draw_error, draw_waiting
+
+_HOME_ROWS = (
+    ("Read", "Scan any tag"),
+    ("Saved", "Your saved tags"),
+    ("Write", "Write a new tag"),
+)
+_PAD_X = 4
+_PAD_Y = 4
+
+_POLL_TIMEOUT_S = 0.5
+_POLL_PAUSE_S = 0.3
+_JOIN_TIMEOUT_S = 1.0
+
+# ISO 14443-3 SAK -> tag family. A hint only: clones and re-programmed cards
+# can report a SAK that does not match their real silicon. (Ported
+# unchanged from the former tools/nfc/nfc_scan.py.)
+_SAK_FAMILY = {
+    0x00: "Type 2 (Ultralight/NTAG)",
+    0x08: "MIFARE Classic 1K",
+    0x09: "MIFARE Classic Mini",
+    0x18: "MIFARE Classic 4K",
+    0x20: "ISO-DEP (14443-4)",
+    0x28: "MIFARE Classic 1K",
+    0x38: "MIFARE Classic 4K",
+}
+
+_MIFARE_CLASSIC_BLOCKS = {0x08: 64, 0x09: 20, 0x18: 256, 0x28: 64, 0x38: 256}
+
+# GET_VERSION (product type, subtype, storage size) -> chip, from the NXP
+# NTAG21x / MIFARE Ultralight EV1 datasheets. (Ported unchanged from the
+# former tools/nfc/nfc_scan.py.)
+_CHIP_NAMES = {
+    (0x04, 0x01, 0x0B): "NTAG210",
+    (0x04, 0x01, 0x0E): "NTAG212",
+    (0x04, 0x02, 0x0F): "NTAG213",
+    (0x04, 0x02, 0x11): "NTAG215",
+    (0x04, 0x02, 0x13): "NTAG216",
+    (0x03, 0x01, 0x0B): "Ultralight EV1 (MF0UL11)",
+    (0x03, 0x01, 0x0E): "Ultralight EV1 (MF0UL21)",
+}
+
+
+def _family_for_sak(sak: "int | None") -> "str | None":
+    if sak is None:
+        return None
+    family = _SAK_FAMILY.get(sak)
+    if family is not None:
+        return family
+    return "ISO-DEP (14443-4)" if (sak & 0x20) else None
+
+
+def _chip_name(version: "bytes | None") -> "str | None":
+    if not version or len(version) != 8:
+        return None
+    nxp = version[1] == 0x04
+    known = _CHIP_NAMES.get((version[2], version[3], version[6])) if nxp else None
+    return known or (("NXP " if nxp else "") + version.hex(" ").upper())
+
+
+def _ndef_summary(tag: dict) -> str:
+    ndef = tag.get("ndef")
+    if not ndef:
+        return "-"
+    message = ndef.get("message")
+    if not message:
+        return "empty" if ndef.get("readable") else "locked"
+    try:
+        records = parse_message(message)
+    except NdefError:
+        return f"{len(message)}B"
+    first = next((r for r in records if r.summary), None)
+    return (first.summary if first else f"{len(message)}B")[:40]
+
+
+def _uid_bytes(tag: dict) -> bytes:
+    return bytes(int(b, 16) for b in tag["uid"].split(":"))
+
+
+def _atqa_bytes(tag: dict) -> bytes:
+    raw = (tag.get("atqa") or "00 00").replace(":", "").replace(" ", "")
+    return bytes.fromhex(raw) if raw else b"\x00\x00"
+
+
+def _nfc_file_for_tag(tag: dict):
+    """Builds the right .nfc device type for a scanned tag, per the design
+    spec's Write rules table: Type 2 gets a full dump when scan() provided
+    one, Classic gets '??' blocks sized from its SAK, everything else
+    (plain ISO14443-3A, ISO-DEP/DESFire) gets its header fields only."""
+    uid = _uid_bytes(tag)
+    atqa = _atqa_bytes(tag)
+    sak = tag.get("sak") or 0
+    family = _family_for_sak(sak)
+    if sak == 0x00:
+        pages = tag.get("pages") or []
+        chip = _chip_name(tag.get("version"))
+        return build_ntag_ultralight(uid, atqa, sak, chip, pages, bool(tag.get("pages_complete")))
+    if family and "MIFARE Classic" in family:
+        block_count = _MIFARE_CLASSIC_BLOCKS.get(sak, 64)
+        classic_type = "4K" if block_count == 256 else ("Mini" if block_count == 20 else "1K")
+        return build_mifare_classic(uid, atqa, sak, classic_type, block_count)
+    if tag.get("ats"):
+        return build_iso14443_4a(uid, atqa, sak, tag["ats"])
+    return build_iso14443_3a(uid, atqa, sak)
+
+
+def _saved_write_blocked_reason(nfc_file) -> "str | None":
+    """None when the Saved file view's Write button applies; otherwise the
+    plain-language reason shown in its place, per the design spec's rule
+    that an unsupported action is replaced, not hidden silently."""
+    if nfc_file.device_type == "NTAG/Ultralight":
+        return None
+    if nfc_file.device_type == "Mifare Classic":
+        return "Can't write Classic cards yet (no keys)"
+    if nfc_file.device_type == "Mifare DESFire":
+        return "Can't write DESFire cards yet"
+    return "Can't write this tag type yet"
+
+
+@flint_tool
+class NfcTool:
+    id       = "nfc"
+    name     = "NFC"
+    category = "NFC"
+    icon     = None
+    help_text = """\
+# NFC
+Read, save and write NFC-A tags (ISO 14443-A), in the same .nfc file
+format as a Flipper Zero.
+
+# Controls
+OK      Open the selected item / primary action
+UP DOWN Move
+BACK    Exit
+"""
+
+    def __init__(self, library: "Library | None" = None) -> None:
+        self._lib = library or Library()
+        self._ctx: Any = None
+        self._screen = "home"
+        self._home_sel = 0
+        self._table = ScrollableTable(columns=[""], col_widths=[200])
+
+        # Read
+        self._read_tags: list[dict] = []
+        self._read_table = ScrollableTable(columns=["TYPE", "UID", "NDEF"], col_widths=[50, 160, 90])
+        self._read_sel = 0
+        self._read_detail_uid: "str | None" = None
+        self._read_save_msg: "tuple[str, str] | None" = None
+        self._read_saving = False
+        self._read_stop = threading.Event()
+        self._read_thread: "threading.Thread | None" = None
+        self._read_error: "str | None" = None
+        self._read_flash_until = 0.0
+
+        # Saved
+        self._saved_files: list[str] = []
+        self._saved_sel = 0
+        self._saved_open: "str | None" = None
+        self._saved_msg: "tuple[str, str] | None" = None
+        self._saved_pad: "ButtonPad" = ButtonPad(buttons=[])
+        self._saved_blocked_reason: "str | None" = None
+        self._saved_rename_editor: "StringEditor | None" = None
+
+        # Write
+        self._write_kinds = ("URL", "TEXT", "WIFI", "VCARD")
+        self._write_values: dict = {"kind": "URL", "url": "https://", "text": "", "ssid": "",
+                                     "password": "", "name": "", "phone": ""}
+        self._write_step = 0   # 0=Build, 1=Place, 2=Result
+        self._writing = False
+        self._write_outcome: "tuple[str, str] | None" = None
+        self._write_progress: "tuple[int, int]" = (0, 0)
+        self._write_started = 0.0
+        self._write_offer_save = False
+        self._write_preset_message: "bytes | None" = None
+        self._write_last_message: "bytes | None" = None
+        self._write_steps = ["Build", "Place", "Result"]
+
+    def init(self, ctx: Any) -> None:
+        self._ctx = ctx
+        self._screen = "home"
+        self._home_sel = 0
+
+    def deinit(self, ctx: Any) -> None:
+        self._stop_read()
+
+    # ------------------------------------------------------------------ #
+    # Render / key dispatch                                               #
+    # ------------------------------------------------------------------ #
+
+    def render(self, c: Any, img: Any, theme: Any = None) -> None:
+        if self._screen == "home":
+            self._render_home(c, img, theme)
+        elif self._screen == "read":
+            self._render_read(c, img, theme)
+        elif self._screen == "read_detail":
+            self._render_read_detail(c, img, theme)
+        elif self._screen == "saved":
+            self._render_saved(c, img, theme)
+        elif self._screen == "saved_file":
+            self._render_saved_file(c, img, theme)
+        elif self._screen == "saved_rename":
+            self._render_saved_rename(c, img, theme)
+        elif self._screen == "write":
+            self._render_write(c, img, theme)
+        else:
+            self._render_home(c, img, theme)
+
+    def on_key(self, ctx: Any, key: str) -> "str | None":
+        if self._screen == "home":
+            return self._on_key_home(key)
+        if self._screen == "read":
+            return self._on_key_read(key)
+        if self._screen == "read_detail":
+            return self._on_key_read_detail(key)
+        if self._screen == "saved":
+            return self._on_key_saved(key)
+        if self._screen == "saved_file":
+            return self._on_key_saved_file(key)
+        if self._screen == "saved_rename":
+            return self._on_key_saved_rename(key)
+        if self._screen == "write":
+            return self._on_key_write(key)
+        if key == "BACK":
+            self._screen = "home"
+            return None
+        return None
+
+    # ------------------------------------------------------------------ #
+    # Home                                                                #
+    # ------------------------------------------------------------------ #
+
+    def _render_home(self, c: Any, img: Any, theme: Any) -> None:
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "NFC", title_color=t.accent, bg_color=t.status_bg)
+        content_top = HEADER_H + _PAD_Y
+        content_bottom = h - HINT_H - _PAD_Y
+        self._table.rows = [[f"{label} — {sub}"] for label, sub in _HOME_ROWS]
+        self._table.selected_index = self._home_sel
+        self._table.render(c, img, (0, content_top, w, content_bottom - content_top))
+        render_key_hints(c, img, hints=[("OK", "Open"), ("BACK", "Exit")], text_color=t.muted)
+
+    def _on_key_home(self, key: str) -> "str | None":
+        if key in ("UP", "DOWN"):
+            step = -1 if key == "UP" else 1
+            self._home_sel = max(0, min(self._home_sel + step, len(_HOME_ROWS) - 1))
+            return None
+        if key == "OK":
+            self._screen = ("read", "saved", "write")[self._home_sel]
+            if self._screen == "read":
+                self._start_read()
+            elif self._screen == "saved":
+                self._enter_saved()
+            return None
+        if key == "BACK":
+            return "BACK"
+        return None
+
+    # ------------------------------------------------------------------ #
+    # Read                                                                #
+    # ------------------------------------------------------------------ #
+
+    def _start_read(self) -> None:
+        self._read_tags = []
+        self._read_sel = 0
+        self._read_error = None
+        self._read_stop.clear()
+        self._read_thread = threading.Thread(target=self._read_worker, daemon=True)
+        self._read_thread.start()
+
+    def _stop_read(self) -> None:
+        self._read_stop.set()
+        thread = self._read_thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=_JOIN_TIMEOUT_S)
+
+    def _read_worker(self) -> None:
+        try:
+            caps = self._ctx.hal.nfc_capabilities()
+            if not caps.get("has_nfc"):
+                self._read_error = str(caps.get("error") or "No NFC hardware detected")
+                return
+            while not self._read_stop.is_set():
+                tags = self._ctx.hal.nfc_scan(timeout_s=_POLL_TIMEOUT_S)
+                if self._read_stop.is_set():
+                    break
+                for tag in tags:
+                    if not any(t["uid"] == tag["uid"] for t in self._read_tags):
+                        self._read_tags.append(tag)
+                        self._read_flash_until = time.monotonic() + 1.0
+                    else:
+                        idx = next(i for i, t in enumerate(self._read_tags) if t["uid"] == tag["uid"])
+                        self._read_tags[idx] = tag
+                if tags:
+                    self._read_stop.wait(_POLL_PAUSE_S)
+        except Exception as exc:
+            self._read_error = str(exc) or type(exc).__name__
+
+    def _render_read(self, c: Any, img: Any, theme: Any) -> None:
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "NFC - READ", title_color=t.accent, bg_color=t.status_bg)
+        content_top = HEADER_H + _PAD_Y
+        content_bottom = h - HINT_H - _PAD_Y
+        body = (_PAD_X, content_top, w - 2 * _PAD_X, content_bottom - content_top)
+
+        if self._read_error:
+            draw_error(c, img, t, body, self._read_error)
+            render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
+            return
+        if not self._read_tags:
+            draw_waiting(c, img, t, body, "Place a tag on the reader", ["Hold a tag or card flat", "on the reader."])
+            render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
+            return
+
+        if time.monotonic() < self._read_flash_until:
+            CardGlyph(found=True, phase=anim_phase()).render(c, img, (w - 26, content_top, 22, 22))
+        self._read_table.rows = [
+            [tag["type"], tag["uid"], _ndef_summary(tag)] for tag in self._read_tags
+        ]
+        self._read_table.selected_index = self._read_sel
+        self._read_table.render(c, img, (0, content_top, w, content_bottom - content_top))
+        render_key_hints(c, img, hints=[("OK", "Details"), ("BACK", "Back")], text_color=t.muted)
+
+    def _on_key_read(self, key: str) -> "str | None":
+        if key in ("UP", "DOWN") and self._read_tags:
+            step = -1 if key == "UP" else 1
+            self._read_sel = max(0, min(self._read_sel + step, len(self._read_tags) - 1))
+            return None
+        if key == "OK" and self._read_tags:
+            self._read_detail_uid = self._read_tags[self._read_sel]["uid"]
+            self._read_save_msg = None
+            self._screen = "read_detail"
+            return None
+        if key == "BACK":
+            self._stop_read()
+            self._screen = "home"
+            return None
+        return None
+
+    def _current_read_tag(self) -> "dict | None":
+        return next((t for t in self._read_tags if t["uid"] == self._read_detail_uid), None)
+
+    def _detail_button_pad(self) -> "ButtonPad":
+        return ButtonPad(buttons=[PadButton(key="save", label="Save", glyph="text", col=0, row=0)])
+
+    def _render_read_detail(self, c: Any, img: Any, theme: Any) -> None:
+        t = theme or Theme()
+        tag = self._current_read_tag()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "TAG DETAILS", title_color=t.accent, bg_color=t.status_bg)
+        content_top = HEADER_H + _PAD_Y
+        if tag is None:
+            render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
+            return
+
+        pages = tag.get("pages")
+        page_stat = f"{len(pages)}/{len(pages)}" if pages and tag.get("pages_complete") else \
+            (f"{len(pages)} (partial)" if pages else "-")
+        cards = [
+            StatCard("UID", tag["uid"]),
+            StatCard("TYPE", _family_for_sak(tag.get("sak")) or tag["type"]),
+            StatCard("NDEF", _ndef_summary(tag)),
+            StatCard("PAGES", page_stat),
+        ]
+        grid_h = 72
+        StatsGrid(cards=cards).render(c, img, (0, content_top, w, grid_h))
+
+        pad_top = content_top + grid_h + _PAD_Y
+        pad_h = h - HINT_H - _PAD_Y - pad_top
+        pad = self._detail_button_pad()
+        pad.active = "save" if self._read_saving else None
+        pad.render(c, img, (_PAD_X, pad_top, w - 2 * _PAD_X, pad_h))
+
+        if self._read_save_msg:
+            from flint.display.config import _default_font
+            label, value = self._read_save_msg
+            msg = "Saved: " + value if label == "SAVED" else value
+            c.text((_PAD_X, h - HINT_H - 12), msg[:40], font=_default_font(t.font_size_xs), fill=t.muted)
+
+        render_key_hints(c, img, hints=[("OK", "Save"), ("BACK", "Back")], text_color=t.muted)
+
+    def _on_key_read_detail(self, key: str) -> "str | None":
+        if key == "OK":
+            tag = self._current_read_tag()
+            if tag is not None:
+                self._read_saving = True
+                try:
+                    nfc_file = _nfc_file_for_tag(tag)
+                    name = f"Tag {tag['uid'].replace(':', '')}"
+                    path = self._lib.save(name, nfc_file)
+                    self._read_save_msg = ("SAVED", path.name)
+                except Exception as exc:
+                    self._read_save_msg = ("SAVE", f"ERR: {exc}"[:48])
+                finally:
+                    self._read_saving = False
+            return None
+        if key == "BACK":
+            self._screen = "read"
+            return None
+        return None
+
+    # ------------------------------------------------------------------ #
+    # Saved                                                               #
+    # ------------------------------------------------------------------ #
+
+    def _enter_saved(self) -> None:
+        self._saved_files = self._lib.listing()
+        self._saved_sel = 0
+
+    def _render_saved(self, c: Any, img: Any, theme: Any) -> None:
+        from flint.ui.primitives import draw_alert
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "NFC - SAVED", title_color=t.accent, bg_color=t.status_bg)
+        content_top = HEADER_H + _PAD_Y
+        content_bottom = h - HINT_H - _PAD_Y
+        if not self._saved_files:
+            draw_alert(img, (_PAD_X, content_top, w - _PAD_X, content_top + 40),
+                       "No saved tags yet. Use Read, or copy .nfc files to ~/.flint/nfc.", draw=c)
+            render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
+            return
+        self._table.rows = [[name] for name in self._saved_files]
+        self._table.selected_index = self._saved_sel
+        self._table.render(c, img, (0, content_top, w, content_bottom - content_top))
+        render_key_hints(c, img, hints=[("OK", "Open"), ("F2", "Delete"), ("BACK", "Back")], text_color=t.muted)
+
+    def _on_key_saved(self, key: str) -> "str | None":
+        if key in ("UP", "DOWN") and self._saved_files:
+            step = -1 if key == "UP" else 1
+            self._saved_sel = max(0, min(self._saved_sel + step, len(self._saved_files) - 1))
+            return None
+        if key == "OK" and self._saved_files:
+            self._enter_saved_file(self._saved_files[self._saved_sel])
+            self._screen = "saved_file"
+            return None
+        if key == KEY2 and self._saved_files:
+            path = self._lib.resolve(self._saved_files[self._saved_sel])
+            if path is not None:
+                self._lib.delete(path)
+            self._enter_saved()
+            return None
+        if key == "BACK":
+            self._screen = "home"
+            return None
+        return None
+
+    def _enter_saved_file(self, filename: str) -> None:
+        self._saved_open = filename
+        self._saved_msg = None
+        try:
+            nfc_file = self._lib.open(filename)
+            blocked = _saved_write_blocked_reason(nfc_file)
+        except Exception:
+            blocked = "unreadable"
+        buttons = []
+        col = 0
+        if blocked is None:
+            buttons.append(PadButton(key="write", label="Write", glyph="text", col=col, row=0))
+            col += 1
+        buttons.append(PadButton(key="rename", label="Rename", glyph="text", col=col, row=0))
+        col += 1
+        buttons.append(PadButton(key="delete", label="Delete", glyph="text", col=col, row=0))
+        self._saved_pad = ButtonPad(buttons=buttons)
+        self._saved_blocked_reason = blocked
+
+    def _render_saved_file(self, c: Any, img: Any, theme: Any) -> None:
+        from flint.ui.primitives import draw_alert
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, self._saved_open or "FILE", title_color=t.accent, bg_color=t.status_bg)
+        content_top = HEADER_H + _PAD_Y
+        try:
+            nfc_file = self._lib.open(self._saved_open or "")
+            cards = [
+                StatCard("TYPE", nfc_file.device_type),
+                StatCard("UID", nfc_file.uid.hex(":")),
+                StatCard("ATQA", nfc_file.get("ATQA") or "-"),
+                StatCard("SAK", nfc_file.get("SAK") or "-"),
+            ]
+        except Exception as exc:
+            cards = [StatCard("ERROR", str(exc)[:24])]
+        grid_h = 72
+        StatsGrid(cards=cards).render(c, img, (0, content_top, w, grid_h))
+
+        pad_top = content_top + grid_h + _PAD_Y
+        if self._saved_blocked_reason and "write" not in [b.key for b in self._saved_pad.buttons]:
+            draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), self._saved_blocked_reason, draw=c)
+            pad_top += 20
+        pad_h = h - HINT_H - _PAD_Y - pad_top
+        self._saved_pad.render(c, img, (_PAD_X, pad_top, w - 2 * _PAD_X, pad_h))
+
+        if self._saved_msg:
+            from flint.display.config import _default_font
+            c.text((_PAD_X, h - HINT_H - 12), self._saved_msg[1][:40],
+                    font=_default_font(t.font_size_xs), fill=t.muted)
+        render_key_hints(c, img, hints=[("◄►", "Select"), ("OK", "Run"), ("BACK", "Back")], text_color=t.muted)
+
+    def _on_key_saved_file(self, key: str) -> "str | None":
+        if key in ("LEFT", "RIGHT", "UP", "DOWN"):
+            self._saved_pad.move(key)
+            return None
+        if key == "OK":
+            action = self._saved_pad.focused.key if self._saved_pad.focused else None
+            if action == "delete":
+                path = self._lib.resolve(self._saved_open) if self._saved_open else None
+                if path is not None:
+                    self._lib.delete(path)
+                self._screen = "saved"
+                self._enter_saved()
+            elif action == "rename":
+                current = (self._saved_open or "").removesuffix(".nfc")
+                self._saved_rename_editor = StringEditor(current)
+                self._screen = "saved_rename"
+            elif action == "write":
+                nfc_file = self._lib.open(self._saved_open or "")
+                self._start_write_from_saved(nfc_file)
+                self._screen = "write"
+            return None
+        if key == "BACK":
+            self._screen = "saved"
+            return None
+        return None
+
+    def _render_saved_rename(self, c: Any, img: Any, theme: Any) -> None:
+        from flint.display.config import _default_font
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "RENAME", title_color=t.accent, bg_color=t.status_bg)
+        editor = self._saved_rename_editor
+        if editor is not None:
+            c.text((_PAD_X, HEADER_H + 10), editor.display,
+                    font=_default_font(t.font_size_md), fill=t.fg)
+        render_key_hints(c, img, hints=[("OK", "Confirm"), ("BACK", "Cancel")], text_color=t.muted)
+
+    def _on_key_saved_rename(self, key: str) -> "str | None":
+        editor = self._saved_rename_editor
+        if editor is None:
+            self._screen = "saved_file"
+            return None
+        done = editor.on_key(key)
+        if done is True:
+            path = self._lib.resolve(self._saved_open or "")
+            if path is not None:
+                try:
+                    new_path = self._lib.rename(path, editor.value)
+                    self._saved_open = new_path.name
+                except Exception as exc:
+                    self._saved_msg = ("ERR", str(exc)[:48])
+            self._screen = "saved_file"
+            self._enter_saved_file(self._saved_open or "")
+        elif done is False:
+            self._screen = "saved_file"
+        return None
+
+    # ------------------------------------------------------------------ #
+    # Write                                                               #
+    # ------------------------------------------------------------------ #
+
+    def _build_write_message(self) -> bytes:
+        v = self._write_values
+        kind = v.get("kind", "URL")
+        if kind == "URL":
+            return build_uri_record(v.get("url", ""))
+        if kind == "TEXT":
+            return build_text_record(v.get("text", ""))
+        if kind == "WIFI":
+            return build_wifi_record(v.get("ssid", ""), v.get("password", ""), "WPA2-Personal")
+        return build_vcard_record(v.get("name", ""), v.get("phone", ""))
+
+    def _render_write(self, c: Any, img: Any, theme: Any) -> None:
+        from flint.display.config import _default_font
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "NFC - WRITE", title_color=t.accent, bg_color=t.status_bg)
+        top = HEADER_H + _PAD_Y
+        StepTracker(self._write_steps, self._write_step).render(c, img, (_PAD_X, top, w - 2 * _PAD_X, STEPS_H))
+        body = (_PAD_X, top + STEPS_H, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top - STEPS_H)
+        small = _default_font(t.font_size_xs)
+
+        if self._write_step == 0:
+            kind = self._write_values["kind"]
+            c.text((body[0], body[1]), f"KIND: {kind}  (◄ ► to change)", font=small, fill=t.fg)
+            field = {"URL": "url", "TEXT": "text", "WIFI": "ssid", "VCARD": "name"}[kind]
+            c.text((body[0], body[1] + 14), f"{field.upper()}: {self._write_values.get(field, '')}",
+                    font=small, fill=t.fg)
+            render_key_hints(c, img, hints=[("◄►", "Kind"), ("OK", "Next"), ("BACK", "Home")], text_color=t.muted)
+            return
+
+        if self._write_step == 1:
+            if self._writing:
+                done, total = self._write_progress
+                CardGlyph(found=False, phase=anim_phase()).render(c, img, (body[0], body[1], 56, 36))
+                RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (body[0] + 2, body[1] + 38, 52, 40))
+                c.text((body[0] + 68, body[1] + 2), "Place a blank tag", font=_default_font(t.font_size_md), fill=t.fg)
+                if total:
+                    ProgressBar(fraction=done / total, color=t.accent).render(
+                        c, img, (body[0] + 68, body[1] + 24, body[2] - 68, 8))
+                    c.text((body[0] + 68, body[1] + 34), f"{done}/{total} pages", font=small, fill=t.muted)
+            else:
+                draw_waiting(c, img, t, body, "Place a blank tag", ["Hold it flat on the reader."])
+            render_key_hints(c, img, hints=[("BACK", "Cancel")], text_color=t.muted)
+            return
+
+        label, detail = self._write_outcome or ("error", "unknown")
+        if label == "ok":
+            CardGlyph(found=True, phase=anim_phase()).render(c, img, (body[0], body[1], 72, 46))
+            c.text((body[0] + 84, body[1] + 8), "Written ✓", font=_default_font(t.font_size_md), fill=t.fg)
+            c.text((body[0] + 84, body[1] + 26), detail[:26], font=small, fill=t.muted)
+            hints = [("OK", "Write another")]
+            if self._write_offer_save:
+                hints.append(("TAB", "Save as .nfc"))
+            hints.append(("BACK", "Home"))
+        else:
+            draw_error(c, img, t, body, detail)
+            hints = [("OK", "Retry"), ("BACK", "Home")]
+        render_key_hints(c, img, hints=hints, text_color=t.muted)
+
+    def _on_key_write(self, key: str) -> "str | None":
+        if self._write_step == 0:
+            if key in ("LEFT", "RIGHT"):
+                kinds = self._write_kinds
+                i = kinds.index(self._write_values["kind"])
+                self._write_values["kind"] = kinds[(i + (1 if key == "RIGHT" else -1)) % len(kinds)]
+                return None
+            if key == "OK":
+                self._start_write()
+                return None
+            if key == "BACK":
+                self._screen = "home"
+                return None
+            return None
+        if self._write_step == 1:
+            if key == "BACK" and not self._writing:
+                self._write_step = 0
+                self._screen = "home"
+            return None
+        # Result
+        if key == "OK":
+            self._write_step, self._write_outcome = 0, None
+            self._write_preset_message = None
+            return None
+        if key == "TAB" and self._write_offer_save and self._write_outcome and self._write_outcome[0] == "ok":
+            self._save_last_write()
+            return None
+        if key == "BACK":
+            self._write_step, self._write_outcome = 0, None
+            self._write_preset_message = None
+            self._screen = "home"
+            return None
+        return None
+
+    def _start_write(self) -> None:
+        if self._write_preset_message is not None:
+            message = self._write_preset_message
+        else:
+            try:
+                message = self._build_write_message()
+            except NdefBuildError as exc:
+                self._write_outcome = ("error", str(exc))
+                self._write_step = 2
+                return
+        self._write_step = 1
+        self._writing = True
+        self._write_progress = (0, 0)
+        self._write_started = time.monotonic()
+        threading.Thread(target=self._write_worker, args=(message,), daemon=True).start()
+
+    def _on_write_progress(self, done: int, total: int) -> None:
+        self._write_progress = (done, total)
+
+    def _write_worker(self, message: bytes) -> None:
+        try:
+            result = self._ctx.hal.nfc_write_ndef(message, timeout_s=15.0, on_progress=self._on_write_progress)
+            if result is None:
+                self._write_outcome = ("error", "no tag found")
+            elif result["written"]:
+                self._write_outcome = ("ok", f"UID {result['uid']}")
+                self._write_offer_save = self._write_preset_message is None
+                self._write_last_message = message
+            else:
+                self._write_outcome = ("error", str(result["reason"]))
+        except Exception as exc:
+            self._write_outcome = ("error", str(exc))
+        finally:
+            self._writing = False
+            self._write_step = 2
+
+    def _save_last_write(self) -> None:
+        last_message = self._write_last_message
+        if last_message is None:
+            return
+        tlv = bytes([0x03, len(last_message)]) + last_message + bytes([0xFE])
+        pages = [tlv[i:i + 4].ljust(4, b"\x00") for i in range(0, len(tlv), 4)]
+        f = build_ntag_ultralight(uid=b"\x00\x00\x00\x00", atqa=b"\x00\x00", sak=0x00,
+                                   ntag_type=None, pages=[bytes(4)] * 4 + pages, pages_complete=False)
+        try:
+            self._lib.save(f"NDEF {self._write_values.get('kind', 'URL')}", f)
+            self._write_offer_save = False
+        except Exception:
+            pass
+
+    def _start_write_from_saved(self, nfc_file) -> None:
+        """Entry point used by the Saved file view's Write button: replays
+        the file's stored NDEF message instead of building a new one, so
+        the flow starts at Place, not Build."""
+        page_entries = sorted(nfc_file.get_prefixed("Page "), key=lambda kv: int(kv[0].split()[1]))
+        memory = b"".join(bytes.fromhex(v.replace(" ", "")) for _, v in page_entries[4:])
+        message = b""
+        offset = 0
+        while offset + 2 <= len(memory):
+            tlv_type, length = memory[offset], memory[offset + 1]
+            if tlv_type == 0x03:
+                message = memory[offset + 2:offset + 2 + length]
+                break
+            if tlv_type == 0x00:
+                offset += 1
+                continue
+            offset += 2 + length
+        self._write_preset_message = message
+        self._write_step = 0
+        self._start_write()
