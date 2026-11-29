@@ -32,3 +32,12 @@ def signal_detail(signal: dict) -> str:
     if signal.get("te"):
         parts.append(f"{signal['te']}us")
     return "  ".join(parts)
+
+
+def clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: max(0, limit - 1)] + "…"
+
+
+def fit(font, text: str, width: int) -> str:
+    """Clip text so it fits `width` pixels in a monospace `font`."""
+    return clip(text, max(1, int(width // max(1.0, font.getlength("M")))))
