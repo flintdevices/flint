@@ -16,6 +16,7 @@ from pixie.widgets.text_input import TextInput  # noqa: E402
 from tools.system.web_server_tool import (  # noqa: E402
     WebServerTool,
     _FOCUS_AUTO,
+    _FOCUS_PORT,
     _FOCUS_SAVE,
     _FOCUS_START,
 )
@@ -144,6 +145,68 @@ def test_autostart_toggle_persists():
     tool.on_key(ctx, "LEFT")
     assert tool._sel_auto.value == "OFF"
     assert ctx.hal.storage_get(None, "web_server", "autostart") == "0"
+
+
+# ---------------------------------------------------------------------------
+# Port field: prefilled, validated, persisted, used to bind
+# ---------------------------------------------------------------------------
+
+def test_port_defaults_to_web_port():
+    from flint.config import WEB_PORT
+    tool, _ = _make_tool()
+    assert tool._inp_port.value == str(WEB_PORT)
+
+
+def test_port_prefilled_from_storage():
+    hal = get_hal()
+    hal.storage_set(None, "web_server", "port", "9000")
+    tool, _ = _make_tool(hal)
+    assert tool._inp_port.value == "9000"
+
+
+def test_valid_port_persists_after_edit():
+    tool, ctx = _make_tool()
+    tool._focus.select(_FOCUS_PORT)
+    tool._inp_port.value = "9090"  # as set by the text-entry callback
+    tool.on_key(ctx, "DOWN")
+    assert ctx.hal.storage_get(None, "web_server", "port") == "9090"
+    assert tool._save_msg == "PORT SAVED"
+
+
+@pytest.mark.parametrize("bad", ["0", "65536", "abc", "", "-1", "80 80"])
+def test_invalid_port_is_rejected_and_reverted(bad):
+    from flint.config import WEB_PORT
+    tool, ctx = _make_tool()
+    tool._focus.select(_FOCUS_PORT)
+    tool._inp_port.value = bad
+    tool.on_key(ctx, "DOWN")
+    assert ctx.hal.storage_get(None, "web_server", "port") in (None, "")
+    assert tool._inp_port.value == str(WEB_PORT)
+    assert tool._save_msg == "PORT: 1-65535"
+
+
+def test_port_not_committed_while_editing():
+    tool, ctx = _make_tool()
+    tool._focus.select(_FOCUS_PORT)
+    tool.on_key(ctx, "9")  # starts the inline editor on a keyboard device
+    assert tool._inp_port.is_editing()
+    assert ctx.hal.storage_get(None, "web_server", "port") in (None, "")
+
+
+def test_server_binds_configured_port():
+    from flint.web.runtime import configured_port
+    hal = get_hal()
+    hal.storage_set(None, "web_server", "port", "9123")
+    assert configured_port(hal) == 9123
+
+
+def test_configured_port_falls_back_on_garbage():
+    from flint.config import WEB_PORT
+    from flint.web.runtime import configured_port
+    hal = get_hal()
+    hal.storage_set(None, "web_server", "port", "nope")
+    assert configured_port(hal) == WEB_PORT
+    assert configured_port(None) == WEB_PORT
 
 
 # ---------------------------------------------------------------------------

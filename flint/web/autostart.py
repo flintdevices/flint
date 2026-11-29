@@ -3,7 +3,6 @@ import socket
 import threading
 from typing import TYPE_CHECKING
 
-from flint.config import WEB_PORT
 from flint.core.registry import Registry
 from flint.web.screen_cast import ScreenCast
 
@@ -14,7 +13,7 @@ if TYPE_CHECKING:
 def _run(registry: Registry, screen_cast: ScreenCast, remote_input, hal: "FlintHAL | None" = None) -> None:
     from flint.web.server import FlintWebServer
     from flint.web.auth import AuthManager
-    from flint.web.runtime import RUNTIME
+    from flint.web.runtime import RUNTIME, configured_port
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
@@ -27,7 +26,7 @@ def _run(registry: Registry, screen_cast: ScreenCast, remote_input, hal: "FlintH
     srv = FlintWebServer(
         registry=registry,
         remote_input=remote_input,
-        port=WEB_PORT,
+        port=configured_port(hal),
         screen_cast=screen_cast,
         hal=hal,
         auth=auth,

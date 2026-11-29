@@ -9,7 +9,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, WARNING, ERROR
 from flint.ui.theme import Theme
 from flint.web.auth import AuthManager
-from flint.web.runtime import RUNTIME
+from flint.web.runtime import PORT_KEY, RUNTIME, configured_port, parse_port
 from flint.ui.key_hints import render_key_hints
 from flint.ui.focus import FocusRing
 from pixie.keys import KEY1
@@ -22,10 +22,14 @@ from pixie.layout import text_row_height
 _FOCUS_USER = 0
 _FOCUS_PASS = 1
 _FOCUS_AUTO = 2
-_FOCUS_SAVE = 3
-_FOCUS_START = 4
+_FOCUS_PORT = 3
+_FOCUS_SAVE = 4
+_FOCUS_START = 5
 
 _AUTOSTART_KEY = "autostart"
+# Field pitch: one 18px text row + 1px gap. Four fields + buttons + a status
+# line must fit above the key-hint footer on the 170px display.
+_ROW_PITCH = 19
 
 
 @flint_tool
@@ -36,6 +40,9 @@ class WebServerTool:
     icon = chr(0xF120)  # fa-terminal
     help_text = """\
 Starts the flint web interface for browser-based control.
+
+PORT is saved as soon as you leave the field and applies
+the next time the server starts (also on autostart).
 
 # Controls
 OK      Start / stop server
@@ -80,15 +87,16 @@ BACK    Exit
         }})
 
     def __init__(self):
-        self._port = 8080  # bind target; RUNTIME.port reflects the live server
         self._error_msg: str = ""
         self._thread: threading.Thread | None = None
         self._auth: AuthManager | None = None  # created in init()
 
-        self._focus = FocusRing(5)
+        self._focus = FocusRing(6)
         self._inp_user = TextInput(label="USERNAME", value="", context="Web Server")
         self._inp_pass = TextInput(label="PASSWORD", value="", mask=True, context="Web Server")
         self._sel_auto = SelectField(label="AUTOSTART", choices=["OFF", "ON"])
+        self._inp_port = TextInput(label="PORT", value="", context="Web Server")
+        self._saved_port = ""  # last persisted/effective port, as text
         self._btn_save = Button(label="SAVE")
         self._btn_start = Button(label="START")
         self._save_msg: str = ""
@@ -101,6 +109,8 @@ BACK    Exit
         # Reflect persisted state so the form never contradicts storage.
         self._inp_user.value = self._auth.username or ""
         self._sel_auto.value = "ON" if self._read_autostart() else "OFF"
+        self._saved_port = str(configured_port(ctx.hal))
+        self._inp_port.value = self._saved_port
 
     def deinit(self, ctx) -> None:
         pass
@@ -144,7 +154,7 @@ BACK    Exit
             srv = FlintWebServer(
                 registry=reg,
                 remote_input=remote_input,
-                port=self._port,
+                port=configured_port(self._ctx.hal),
                 screen_cast=screen_cast,
                 hal=self._ctx.hal,
                 auth=self._auth,
@@ -208,20 +218,26 @@ BACK    Exit
         )
         self._inp_pass.render(
             c, img,
-            rect=(t.padding_x, fy + 20, field_w, row_h),
+            rect=(t.padding_x, fy + _ROW_PITCH, field_w, row_h),
             focused=self._focus.is_focused(_FOCUS_PASS),
             has_keyboard=has_kb,
         )
         self._sel_auto.render(
             c, img,
-            rect=(t.padding_x, fy + 40, field_w, row_h),
+            rect=(t.padding_x, fy + _ROW_PITCH * 2, field_w, row_h),
             focused=self._focus.is_focused(_FOCUS_AUTO),
         )
 
         btn_w = 60
         gap = 12
         btn_x = t.padding_x + (field_w - (btn_w * 2 + gap)) // 2
-        btn_y = fy + 60
+        btn_y = fy + _ROW_PITCH * 4 + 2
+        self._inp_port.render(
+            c, img,
+            rect=(t.padding_x, fy + _ROW_PITCH * 3, field_w, row_h),
+            focused=self._focus.is_focused(_FOCUS_PORT),
+            has_keyboard=has_kb,
+        )
         self._btn_save.render(
             c, img,
             rect=(btn_x, btn_y, btn_w, 14),
@@ -233,15 +249,21 @@ BACK    Exit
             focused=self._focus.is_focused(_FOCUS_START),
         )
 
+        # One status line: a fresh action message takes precedence over the
+        # credentials reminder (no vertical room for both with the PORT row).
         if self._save_msg:
-            c.text((t.padding_x, fy + 80), self._save_msg, fill=self._save_color, font=font_mono)
-
-        c.text((t.padding_x, fy + 92), cred_label, fill=cred_color, font=font_mono)
+            c.text((t.padding_x, btn_y + 18), self._save_msg, fill=self._save_color, font=font_mono)
+        else:
+            c.text((t.padding_x, btn_y + 18), cred_label, fill=cred_color, font=font_mono)
 
         render_key_hints(c, img, [("▲▼", "Focus"), ("OK", "Select"), ("BACK", "Exit")], text_color=t.muted)
 
     def is_text_editing(self, ctx) -> bool:
-        return self._inp_user.is_editing() or self._inp_pass.is_editing()
+        return (
+            self._inp_user.is_editing()
+            or self._inp_pass.is_editing()
+            or self._inp_port.is_editing()
+        )
 
     def on_key(self, ctx, key: str) -> str | tuple | None:
         if key == "BACK":
@@ -252,12 +274,17 @@ BACK    Exit
                 RUNTIME.request_stop()
             return None
 
+        # The on-screen keyboard writes the port via callback while this screen
+        # is covered, so commit any pending edit before handling the next key.
+        committed = self._commit_port()
+
         if key == KEY1:  # quick-start shortcut (backend-only key, not shown)
             self._start_server()
             return None
 
         if self._focus.wrap(key):
-            self._save_msg = ""
+            if not committed:
+                self._save_msg = ""
             return None
 
         idx = self._focus.index
@@ -288,6 +315,13 @@ BACK    Exit
         elif idx == _FOCUS_AUTO:
             if self._sel_auto.on_key(key):
                 self._persist_autostart()
+        elif idx == _FOCUS_PORT:
+            r = self._inp_port.on_key(key, has_keyboard=has_kb)
+            if isinstance(r, tuple):
+                return r
+            if r:
+                self._save_msg = ""
+                self._commit_port()
         elif idx == _FOCUS_SAVE:
             if self._btn_save.on_key(key):
                 self._save_credentials()
@@ -300,6 +334,23 @@ BACK    Exit
     def _persist_autostart(self) -> None:
         value = "1" if self._sel_auto.value == "ON" else "0"
         self._ctx.hal.storage_set(None, self.id, _AUTOSTART_KEY, value)
+
+    def _commit_port(self) -> bool:
+        """Persist an edited port, or revert it if it is not a valid port.
+
+        Returns True when it acted (and set a status message).
+        """
+        if self._inp_port.is_editing() or self._inp_port.value == self._saved_port:
+            return False
+        port = parse_port(self._inp_port.value)
+        if port is None:
+            self._inp_port.value = self._saved_port
+            self._set_msg("PORT: 1-65535", ERROR)
+            return True
+        self._ctx.hal.storage_set(None, self.id, PORT_KEY, str(port))
+        self._saved_port = self._inp_port.value = str(port)
+        self._set_msg("PORT SAVED", SUCCESS)
+        return True
 
     def _save_credentials(self) -> None:
         username = self._inp_user.value.strip()

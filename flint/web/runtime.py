@@ -12,9 +12,41 @@ from __future__ import annotations
 
 import asyncio
 
-from flint.config import WEB_AUTO
+from typing import TYPE_CHECKING
+
+from flint.config import WEB_AUTO, WEB_PORT
 from flint.core.background_service import BackgroundServiceRuntime
 from flint.core.service_registry import flint_background_service
+
+if TYPE_CHECKING:
+    from flint.hal.base import FlintHAL
+
+_STORAGE_NS = "web_server"
+PORT_KEY = "port"
+
+
+def parse_port(raw: object) -> int | None:
+    """Return *raw* as a TCP port (1-65535), or None if it is not one."""
+    text = str(raw).strip() if raw is not None else ""
+    if not text.isdigit():
+        return None
+    port = int(text)
+    return port if 1 <= port <= 65535 else None
+
+
+def configured_port(hal: "FlintHAL | None") -> int:
+    """Port the web server binds to: the one saved on-device, else WEB_PORT.
+
+    Shared by the autostart path and the Web Server tool so both always bind
+    the same port.
+    """
+    if hal is None:
+        return WEB_PORT
+    try:
+        stored = hal.storage_get(None, _STORAGE_NS, PORT_KEY)
+    except Exception:
+        return WEB_PORT
+    return parse_port(stored) or WEB_PORT
 
 
 @flint_background_service

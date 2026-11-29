@@ -36,7 +36,7 @@ CI runs tests with `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` to suppress the
 | `FLINT_MOCK_HAL` | `0` | Set to `1` to use mock HAL (always on in tests) |
 | `FLINT_HEADLESS` | `0` | Set to `1` to suppress pygame window |
 | `FLINT_WEB` | `0` | Set to `1` to start WebSocket server at launch |
-| `FLINT_WEB_PORT` | `8080` | WebSocket/HTTP server port |
+| `FLINT_WEB_PORT` | `8080` | Default WebSocket/HTTP server port; a port saved in the Web Server tool overrides it |
 
 ## Layer table
 

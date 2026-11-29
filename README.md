@@ -114,7 +114,7 @@ FLINT_WEB=1 FLINT_WEB_PORT=9090 flint       # custom port
 | Variable | Default | Effect |
 |----------|---------|--------|
 | `FLINT_WEB` | `0` | Set to `1` to start the WebSocket/HTTP server |
-| `FLINT_WEB_PORT` | `8080` | Port for the web UI |
+| `FLINT_WEB_PORT` | `8080` | Default port for the web UI (a port saved in the Web Server tool takes precedence) |
 | `FLINT_HEADLESS` | `0` | Set to `1` to suppress the pygame/framebuffer window |
 | `FLINT_TARGET` | `cardputer` | `cardputer`, `emulator`, or `flipperone` |
 
