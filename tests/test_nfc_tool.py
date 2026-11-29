@@ -235,6 +235,101 @@ def test_write_success_from_home_offers_save_as_nfc(tool, ctx, tmp_path):
     assert tool._lib.listing() != []
 
 
+def test_write_rejects_empty_url_without_touching_the_hal(tool, ctx):
+    """Ported from the former nfc_ndef_writer.py: an invalid message must
+    never reach the HAL."""
+    class _ExplodingHAL:
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+            raise AssertionError("must not call the HAL for an invalid message")
+
+    tool.init(FlintContext(hal=_ExplodingHAL()))
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    tool._write_values["url"] = ""
+    tool.on_key(ctx, "OK")
+    assert tool._write_outcome is not None and tool._write_outcome[0] == "error"
+    assert not tool._writing
+    tool.deinit(ctx)
+
+
+def test_write_shows_no_tag_presented(tool, ctx):
+    class _NoTagHAL:
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+            return None
+
+    tool.init(FlintContext(hal=_NoTagHAL()))
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    tool._write_values["url"] = "https://example.com"
+    tool.on_key(ctx, "OK")
+    for _ in range(50):
+        if not tool._writing:
+            break
+        time.sleep(0.02)
+    assert tool._write_outcome == ("error", "no tag found")
+    tool.deinit(ctx)
+
+
+def test_write_shows_the_hal_refusal_reason(tool, ctx):
+    class _RefusingHAL:
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+            return {"uid": "04:AA", "written": False, "reason": "tag is read-only"}
+
+    tool.init(FlintContext(hal=_RefusingHAL()))
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    tool._write_values["url"] = "https://example.com"
+    tool.on_key(ctx, "OK")
+    for _ in range(50):
+        if not tool._writing:
+            break
+        time.sleep(0.02)
+    assert tool._write_outcome == ("error", "tag is read-only")
+    tool.deinit(ctx)
+
+
+def test_write_shows_an_unexpected_exception(tool, ctx):
+    class _BrokenHAL:
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+            raise OSError("SPI xfer failed")
+
+    tool.init(FlintContext(hal=_BrokenHAL()))
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    tool._write_values["url"] = "https://example.com"
+    tool.on_key(ctx, "OK")
+    for _ in range(50):
+        if not tool._writing:
+            break
+        time.sleep(0.02)
+    assert tool._write_outcome is not None
+    assert "SPI xfer failed" in tool._write_outcome[1]
+    tool.deinit(ctx)
+
+
+def test_double_write_does_not_start_a_second_worker(tool, ctx):
+    calls = []
+
+    class _SlowHAL:
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+            calls.append(1)
+            time.sleep(0.1)
+            return {"uid": "04:AA", "written": True, "reason": None}
+
+    tool.init(FlintContext(hal=_SlowHAL()))
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    tool._write_values["url"] = "https://example.com"
+    tool.on_key(ctx, "OK")   # starts the worker, _write_step becomes 1 (Place)
+    tool.on_key(ctx, "OK")   # ignored while step == 1 / _writing
+    for _ in range(50):
+        if not tool._writing:
+            break
+        time.sleep(0.02)
+    assert len(calls) == 1
+    tool.deinit(ctx)
+
+
 def test_write_from_saved_file_skips_build_step(tool, ctx, tmp_path):
     """Opening Write from a Saved NTAG/Ultralight file (its NDEF message
     already known) starts straight at Place -- there is nothing to Build."""

@@ -152,8 +152,8 @@ _START_ANOMALY = nav_to("Network", "anomaly_detector")
 # CCTV Scanner: OK to start scan
 _START_CCTV = nav_to("Network", "cctv_scanner") + ["OK"]
 
-# NFC Scan listens as soon as it opens
-_START_NFC_SCAN = nav_to("NFC", "nfc_scan")
+# NFC Read listens as soon as its screen opens (one OK from NFC's Home)
+_START_NFC_READ = nav_to("NFC", "nfc") + ["OK"]
 
 # TAB to start on LoRa Radio / RF Scan
 _START_LORA_RX = nav_to("LoRa", "lora_radio") + ["TAB"]
@@ -328,14 +328,14 @@ SHOTS: list[tuple[Shot, list[str]]] = [
     ),
     (
         Shot(
-            slug="15_nfc_scan",
-            title="NFC Scan",
+            slug="15_nfc_read",
+            title="NFC Read",
             description="NFC tag scanner: passive scan results with tag type, UID, and SAK.",
             screen_type="ToolScreen",
             category="NFC",
             tags=["nfc", "scan", "rfid", "uid"],
         ),
-        _START_NFC_SCAN,
+        _START_NFC_READ,
     ),
     (
         Shot(
@@ -515,14 +515,14 @@ SHOTS: list[tuple[Shot, list[str]]] = [
     ),
     (
         Shot(
-            slug="32_nfc_ndef_writer",
-            title="NDEF Writer",
-            description="NDEF writer form: kind, URL and WRITE button.",
+            slug="32_nfc_write",
+            title="NFC Write",
+            description="NFC Write: kind, URL field and the Build step of the write flow.",
             screen_type="ToolScreen",
             category="NFC",
             tags=["nfc", "ndef", "write"],
         ),
-        nav_to("NFC", "nfc_ndef_writer"),
+        nav_to("NFC", "nfc") + ["DOWN", "DOWN", "OK"],
     ),
     (
         Shot(
@@ -537,14 +537,14 @@ SHOTS: list[tuple[Shot, list[str]]] = [
     ),
     (
         Shot(
-            slug="34_nfc_scan_detail",
-            title="NFC Scan — Detail",
+            slug="34_nfc_read_detail",
+            title="NFC Read — Detail",
             description="NFC tag detail: UID, NDEF record, URI, type and ATQA.",
             screen_type="ToolScreen",
             category="NFC",
             tags=["nfc", "scan", "detail"],
         ),
-        nav_to("NFC", "nfc_scan") + ["OK"],
+        _START_NFC_READ + ["OK"],
     ),
     (
         Shot(
@@ -777,7 +777,7 @@ async def _navigate_and_capture(
         "12_anomaly_detector": 6.0,
         "13_cctv_scanner": 10.0,
         "14_tetris": 2.0,
-        "15_nfc_scan": 5.0,
+        "15_nfc_read": 5.0,
         "16_lora_radio": 4.0,
         "17_rf_scan": 6.0,
         "18_gps_info": 3.0,
