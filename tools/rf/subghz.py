@@ -27,6 +27,7 @@ from tools.rf._visuals import anim_phase, clip, durations_of, fit, protocol_labe
 from tools.rf.ism_frequencies import (
     DEFAULT_FREQ_MHZ, ISM_FREQUENCIES_MHZ, describe_frequency, next_preset,
 )
+from tools.rf import protocols
 from tools.rf.protocols import try_decode
 
 _PAD_X = 4
@@ -76,6 +77,8 @@ a few times while recording, then save or send the recording.
 
 # Saved
 Your .sub files in ~/.flint/subghz. Copy files from a Flipper there.
+A RAW recording flint recognizes offers Decode: save its protocol and
+key as a separate file instead of just the raw timing.
 
 # Controls
 Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)
@@ -459,9 +462,13 @@ BACK     Back / stop / exit
             self._file, self._file_error = load(path), None
         except SubFileError as exc:
             self._file, self._file_error = None, str(exc)
-        labels = ["Rename", "Delete"]
-        if self._file is not None and _subsend.signal_for(self._file)[0] is not None:
-            labels.insert(0, "Send")
+        labels: list[str] = []
+        if self._file is not None:
+            if self._decode_candidate(self._file) is not None:
+                labels.append("Decode")
+            if _subsend.signal_for(self._file)[0] is not None:
+                labels.append("Send")
+        labels += ["Rename", "Delete"]
         self._set_actions(labels)
         self._sent_at = None
         self._goto(_FILE)
@@ -483,12 +490,35 @@ BACK     Back / stop / exit
         action = self._action_key(key)
         if action == "Send" and self._file is not None:
             self._start_send(self._file)
+        elif action == "Decode":
+            self._decode_file()
         elif action == "Rename":
             self._ask_name(None, self._path.stem, _FILE, rename=self._path,
                            on_saved=self._renamed)
         elif action == "Delete":
             self._confirm_delete(self._path)
         return None
+
+    def _decode_candidate(self, sub: SubFile) -> dict | None:
+        """A RAW file's decode result (Momentum's "Decode" on a saved RAW
+        recording, absorbed into #216), or None if it isn't RAW or nothing
+        in the registry recognizes it."""
+        if not sub.is_raw or not sub.raw:
+            return None
+        return protocols.decode(" ".join(str(d) for d in sub.raw))
+
+    def _decode_file(self) -> None:
+        if self._file is None:
+            return
+        decoded = self._decode_candidate(self._file)
+        if decoded is None:
+            self._notice = "No known protocol matched this recording."
+            self._notice_variant = "warning"
+            return
+        sub = SubFile(frequency=self._file.frequency, preset=self._file.preset,
+                      protocol=protocols.canonical_name(str(decoded["protocol"])),
+                      bits=decoded.get("bit_len"), key=decoded.get("key"), te=decoded.get("te"))
+        self._ask_name(sub, suggest_name(sub), _FILE)
 
     def _renamed(self, path: Path) -> None:
         self._path = path

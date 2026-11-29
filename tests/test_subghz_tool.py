@@ -103,8 +103,8 @@ def test_send_marks_sent_and_blocks_unsupported(tool, ctx):
     assert tool._sending
     assert _wait(lambda: not tool._sending)
     assert tool._sent_at is not None
-    tool._start_send(SubFile(frequency=433_920_000, protocol="CAME", bits=12, key=1))
-    assert not tool._sending and "CAME" in tool._notice
+    tool._start_send(SubFile(frequency=433_920_000, protocol="KeeLoq", bits=66, key=1))
+    assert not tool._sending and "KeeLoq" in tool._notice
 
 
 def test_save_name_flow_writes_a_file_and_asks_before_replacing(tool, ctx, lib, tmp_path):
@@ -153,11 +153,42 @@ def test_saved_open_send_and_back(tool, ctx, lib):
 
 
 def test_saved_unsupported_file_has_no_send_and_explains_why(tool, ctx, lib):
-    lib.save(SubFile(frequency=433_920_000, protocol="CAME", bits=12, key=5, te=320), "Came")
+    lib.save(SubFile(frequency=433_920_000, protocol="KeeLoq", bits=66, key=5), "Keeloq")
     _open_saved(tool, ctx)
     tool.on_key(ctx, "OK")
     assert tool._actions.focus == "Rename"
     _render(tool)
+
+
+def test_saved_decode_raw_offers_to_save_the_protocol_key(tool, ctx, lib, tmp_path):
+    """Momentum's "Decode" on a saved RAW file, absorbed into #216: Saved
+    shows a Decode action for a RAW recording the registry recognizes, and
+    it saves the result as a separate Key file without touching the RAW one."""
+    from tools.rf import subghz
+    from tools.rf.protocols import encode_came
+    raw = [int(p) for p in encode_came(0x6AB234, bits=24, te=320).split()]
+    lib.save(SubFile(frequency=433_920_000, raw=raw), "Gate RAW")
+    _open_saved(tool, ctx)
+    tool.on_key(ctx, "OK")
+    assert tool._screen == subghz._FILE
+    assert tool._actions.focus == "Decode"
+    tool.on_key(ctx, "OK")
+    assert tool._screen == subghz._NAME
+    tool.on_key(ctx, "OK")                          # accept the suggested name
+    assert tool._screen == subghz._FILE
+    assert (tmp_path / "Gate RAW.sub").exists()      # original RAW untouched
+    saved = [p for p in tmp_path.glob("CAME_*.sub")]
+    assert len(saved) == 1
+    from tools.rf._subfile import load
+    decoded = load(saved[0])
+    assert (decoded.protocol, decoded.key, decoded.bits) == ("CAME", 0x6AB234, 24)
+
+
+def test_saved_decode_is_absent_for_an_undecodable_raw_file(tool, ctx, lib):
+    lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Noise")
+    _open_saved(tool, ctx)
+    tool.on_key(ctx, "OK")
+    assert tool._actions.focus != "Decode"
 
 
 def test_saved_unreadable_file_opens_with_the_reason(tool, ctx, tmp_path):

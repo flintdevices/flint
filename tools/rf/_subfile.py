@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from tools.rf import protocols
+
 RAW_FILETYPE = "Flipper SubGhz RAW File"
 KEY_FILETYPE = "Flipper SubGhz Key File"
 DEFAULT_PRESET = "FuriHalSubGhzPresetOok650Async"
@@ -44,10 +46,6 @@ class SubFile:
     @property
     def freq_mhz(self) -> float:
         return self.frequency / 1_000_000
-
-
-def is_princeton(protocol: str) -> bool:
-    return protocol.split(" ")[0] == "Princeton"
 
 
 def parse(text: str) -> SubFile:
@@ -126,15 +124,20 @@ def save(path: Path, sub: SubFile) -> None:
 
 
 def from_signal(signal: dict) -> SubFile:
-    """A HAL signal dict (after try_decode) as a SubFile: Princeton → Key file, else RAW."""
+    """A HAL signal dict (after try_decode) as a SubFile: a recognized,
+    encodable protocol becomes a Key file, else RAW."""
     freq = int(signal.get("freq_hz") or 433_920_000)
     preset = str(signal.get("preset") or "")
     if not preset.startswith(_PRESET_PREFIX):
         preset = DEFAULT_PRESET
-    if is_princeton(str(signal.get("protocol", ""))) and signal.get("key") is not None:
-        return SubFile(frequency=freq, preset=preset, protocol="Princeton",
-                       bits=int(signal.get("bit_len") or 24), key=int(signal["key"]),
-                       te=int(signal.get("te") or 350))
+    protocol = protocols.canonical_name(str(signal.get("protocol", "")))
+    key = signal.get("key")
+    if protocol and protocol != "RAW" and key is not None:
+        bits = int(signal.get("bit_len") or 0)
+        te = int(signal.get("te") or 0) or None
+        if protocols.encode(protocol, int(key), bits, te) is not None:
+            return SubFile(frequency=freq, preset=preset, protocol=protocol,
+                           bits=bits, key=int(key), te=te)
     try:
         raw = [int(x) for x in str(signal.get("data", "")).split()]
     except ValueError:
