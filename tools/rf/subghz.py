@@ -918,7 +918,9 @@ BACK     Back / stop / exit
             else:
                 self._send_status(c, img, t, x, y + 92, w, "OK sends it. Stand near the receiver.")
         self._notice_bar(c, img, t, body)
-        self._hints(c, img, t, [("OK", "Run"), ("TAB", "Delete"), ("BACK", "Back")])
+        user = self._path is not None and self._lib.is_user_file(self._path)
+        hints = [("OK", "Run")] + ([("TAB", "Delete")] if user else []) + [("BACK", "Back")]
+        self._hints(c, img, t, hints)
 
     # --- read raw ----------------------------------------------------------
 
