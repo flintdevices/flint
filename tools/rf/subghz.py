@@ -9,7 +9,7 @@ from typing import Any, Callable
 
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
-from flint.display.theme import SUCCESS, WARNING
+from flint.display.theme import WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
@@ -181,7 +181,7 @@ BACK     Back / stop / exit
         handler = {
             _HOME: self._key_home, _NAME: self._key_name,
             _BROWSE: self._key_browse, _FILE: self._key_file,
-            _RAW: self._key_raw,
+            _RAW: self._key_raw, _READ: self._key_read, _DETAIL: self._key_detail,
         }[self._screen]
         return handler(key)
 
@@ -250,7 +250,70 @@ BACK     Back / stop / exit
 
     # Filled in by Tasks 8-10. Kept as no-ops so Home is testable on its own.
     def _enter_read(self) -> None:
+        self._history.clear()
+        self._listening = False
         self._goto(_READ)
+
+    def _key_read(self, key: str) -> str | None:
+        if not self._listening:
+            if self._sending or self._tune(key):
+                return None
+            if key == "OK":
+                self._start_listen()
+            elif key == "BACK":
+                self._goto(_HOME, 0)
+            return None
+        n = len(self._history)
+        if key in ("UP", "DOWN"):
+            self._move(key, n)
+        elif key == "OK" and n:
+            self._open_detail(min(self._sel, n - 1))
+        elif key == "BACK":
+            self._leave_unsaved(self._history.has_unsaved(), self._stop_listen)
+        return None
+
+    def _stop_listen(self) -> None:
+        self._orphan()
+        self._listening = False
+        self._history.clear()
+        self._sel = 0
+
+    def _start_listen(self) -> None:
+        gen = self._orphan()
+        self._listening, self._notice = True, None
+        threading.Thread(target=self._listen_loop, args=(gen,), daemon=True).start()
+
+    def _open_detail(self, i: int) -> None:
+        self._read_sel = i
+        self._detail = self._history.entries[i]
+        self._set_actions(["Send", "Save"])
+        self._sent_at = None
+        self._goto(_DETAIL)
+
+    def _key_detail(self, key: str) -> str | None:
+        e = self._detail
+        if key == "BACK":
+            self._goto(_READ, self._read_sel)
+            return None
+        if self._sending or e is None:
+            return None
+        if key == "TAB":
+            self._save_entry(e)
+            return None
+        action = self._action_key(key)
+        if action == "Send":
+            self._start_send(from_signal(e.signal), resume_listen=self._listening)
+        elif action == "Save":
+            self._save_entry(e)
+        return None
+
+    def _save_entry(self, e: HistoryEntry) -> None:
+        sub = from_signal(e.signal)
+
+        def mark(path: Path) -> None:
+            e.saved = True
+
+        self._ask_name(sub, suggest_name(sub), _DETAIL, on_saved=mark)
 
     def _enter_raw(self) -> None:
         self._recorded, self._recording, self._rec_saved = None, False, False
@@ -527,8 +590,30 @@ BACK     Back / stop / exit
         if resume_listen:
             self._listen_loop(gen)
 
-    def _listen_loop(self, gen: int) -> None:   # replaced in Task 10
-        return None
+    def _listen_loop(self, gen: int) -> None:
+        """Read: keep calling rf_receive and fold every hit into the history."""
+        while True:
+            with self._lock:
+                if gen != self._gen:
+                    return
+            try:
+                with self._radio:
+                    if gen != self._gen:
+                        return
+                    sig = self._ctx.hal.rf_receive(self._freq_mhz, timeout_s=_LISTEN_SLICE_S)
+            except Exception as exc:  # noqa: BLE001 — shown on screen
+                with self._lock:
+                    if gen == self._gen:
+                        self._listening = False
+                        self._notice = f"Receive failed: {str(exc) or type(exc).__name__}"
+                        self._notice_variant = "error"
+                return
+            if sig:
+                decoded = try_decode(sig)
+                with self._lock:
+                    if gen == self._gen:
+                        self._history.add(decoded, time.monotonic())
+                time.sleep(_LISTEN_PACE_S)
 
     def _sent_recently(self) -> bool:
         return self._sent_at is not None and time.monotonic() - self._sent_at < _SENT_FLASH_S
@@ -547,8 +632,8 @@ BACK     Back / stop / exit
         {
             _HOME: self._render_home, _NAME: self._render_name,
             _BROWSE: self._render_browse, _FILE: self._render_file,
-            _RAW: self._render_raw,
-        }.get(self._screen, self._render_home)(c, img, t, body)
+            _RAW: self._render_raw, _READ: self._render_read, _DETAIL: self._render_detail,
+        }[self._screen](c, img, t, body)
         if self._modal is not None and self._modal.active:
             self._modal.render(c, img)
 
@@ -716,6 +801,53 @@ BACK     Back / stop / exit
             hints = [("OK", "Record"), ("BACK", "Back")]
         self._notice_bar(c, img, t, (x, y, w, h))
         self._hints(c, img, t, hints)
+
+    # --- read --------------------------------------------------------------
+
+    def _render_read(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
+        self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz")
+        StepTracker(_READ_STEPS, 1 if self._listening else 0).render(c, img, (x, y, w, _STEPS_H))
+        y, h = y + _STEPS_H, h - _STEPS_H
+        if not self._listening:
+            self._render_tune(c, img, t, x, y, w, "Press OK, then press your remote.")
+            hints = [("OK", "Listen"), ("BACK", "Back")]
+        else:
+            RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (x, y, 20, 20))
+            c.text((x + 26, y + 3), f"Listening on {self._freq_mhz:.2f} MHz", font=sm, fill=WARNING)
+            now = time.monotonic()
+            rows = [(entry_label(e), entry_tag(e, now)) for e in self._history.entries]
+            list_h = h - 24 - (18 if self._notice else 0)
+            if rows:
+                self._render_list(c, t, (x, y + 24, w, list_h), rows, self._sel)
+                hints = [("OK", "Open"), ("BACK", "Stop")]
+            else:
+                draw_alert(img, (x, y + 26, x + w, y + 44), "Press buttons on your remote.",
+                           draw=c, variant="info")
+                c.text((x, y + 50), "Each signal it hears shows up here.", font=xs, fill=t.muted)
+                hints = [("BACK", "Stop")]
+        self._notice_bar(c, img, t, (x, y, w, h))
+        self._hints(c, img, t, hints)
+
+    def _render_detail(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
+        self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz")
+        StepTracker(_READ_STEPS, 2).render(c, img, (x, y, w, _STEPS_H))
+        y, h = y + _STEPS_H, h - _STEPS_H
+        e = self._detail
+        if e is not None:
+            sig = e.signal
+            PulseTrain(durations_of(sig), color=t.accent).render(c, img, (x, y, w, 22))
+            c.text((x, y + 24), fit(sm, protocol_label(sig), w), font=sm, fill=t.fg)
+            more = f"  heard x{e.count}" if e.count > 1 else ""
+            c.text((x, y + 38), fit(xs, signal_detail(sig) + more, w), font=xs, fill=t.muted)
+            self._actions.render(c, img, (x, y + 52, w, 20), accent=t.accent)
+            idle = "Saved." if e.saved else "Send it, or save it for later."
+            self._send_status(c, img, t, x, y + 75, w, idle)
+        self._notice_bar(c, img, t, (x, y, w, h))
+        self._hints(c, img, t, [("OK", "Run"), ("TAB", "Save"), ("BACK", "List")])
 
     # --- naming ------------------------------------------------------------
 

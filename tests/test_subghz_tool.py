@@ -74,7 +74,6 @@ def test_home_renders_and_back_exits(tool, ctx):
     assert tool.on_key(ctx, "BACK") == "BACK"
 
 
-@pytest.mark.xfail(strict=True, reason="Read/Read RAW handlers land in Tasks 9-10")
 def test_home_navigation_opens_each_screen(tool, ctx):
     from tools.rf import subghz
     tool.on_key(ctx, "OK")
@@ -263,3 +262,58 @@ def test_raw_send_recording(tool, ctx):
     _wait(lambda: not tool._recording)
     tool.on_key(ctx, "OK")                           # Send is focused
     assert _wait(lambda: tool._sent_at is not None)
+
+
+def _start_read(tool, ctx):
+    tool.on_key(ctx, "OK")          # Home -> Read (tune)
+    tool.on_key(ctx, "OK")          # start listening
+
+
+def test_read_collects_a_deduplicated_history(tool, ctx):
+    from tools.rf import subghz
+    tune = _render(tool).tobytes()
+    _start_read(tool, ctx)
+    assert tool._listening
+    assert _wait(lambda: len(tool._history) >= 2)    # mock returns two distinct shapes
+    assert len(tool._history) <= 3
+    assert any(e.count > 1 for e in tool._history.entries)
+    assert _render(tool).tobytes() != tune
+    tool.on_key(ctx, "BACK")
+    assert tool._modal is not None                    # unsaved signals
+    tool.on_key(ctx, "OK")
+    assert not tool._listening and len(tool._history) == 0
+    assert tool._screen == subghz._READ
+
+
+def test_read_detail_send_pauses_and_resumes_listening(tool, ctx):
+    from tools.rf import subghz
+    _start_read(tool, ctx)
+    _wait(lambda: len(tool._history) >= 1)
+    tool.on_key(ctx, "OK")                            # open newest
+    assert tool._screen == subghz._DETAIL
+    _render(tool)
+    tool.on_key(ctx, "OK")                            # Send
+    assert _wait(lambda: tool._sent_at is not None)
+    assert _wait(lambda: tool._listening)
+    tool.on_key(ctx, "BACK")
+    assert tool._screen == subghz._READ
+
+
+def test_read_detail_save_marks_entry_saved(tool, ctx, tmp_path):
+    from tools.rf import subghz
+    _start_read(tool, ctx)
+    _wait(lambda: len(tool._history) >= 1)
+    tool.on_key(ctx, "OK")
+    entry = tool._detail
+    tool.on_key(ctx, "TAB")
+    assert tool._screen == subghz._NAME
+    tool.on_key(ctx, "OK")
+    assert tool._screen == subghz._DETAIL and entry.saved
+    assert list(tmp_path.glob("*.sub"))
+
+
+def test_read_ignores_tuning_while_listening(tool, ctx):
+    _start_read(tool, ctx)
+    before = tool._freq_mhz
+    tool.on_key(ctx, "RIGHT")
+    assert tool._freq_mhz == before
