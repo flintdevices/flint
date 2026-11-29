@@ -1,12 +1,15 @@
 ---
 name: ui-review
-description: Use when asked to review a tool screen or render() method for compliance with the FLINT design system and widget reuse guidelines. Produces a structured audit with concrete fixes.
+description: Use when asked to review a tool screen or render() method for the rich-visuals product requirement (beginner can tell where they are, what is happening, what to do next), for text that does not fit, and for compliance with the FLINT design system and widget reuse guidelines. Renders every state to PNG and produces a severity-ranked audit with concrete fixes.
 ---
 
 # UI Review
 
-Structured audit of a flint tool screen. Read → audit → fix, in that order.
+Structured audit of a flint tool screen. Read → render → audit → fix, in that order.
 This skill is **rigid** — complete every section before touching code.
+
+Reading the code is not enough. Text overflow, footer slots lost to truncation and
+illegible states only show up in pixels — Step 2b (render every state) is mandatory.
 
 ---
 
@@ -19,6 +22,7 @@ Read these files to have the current ground truth in context:
 3. `pixie/widgets/__init__.py` — exported generic widgets
 4. `pixie/screens/rich_output_screen.py` — paginated layout helper
 5. `pixie/screens/form_screen_base.py` — FormRow types, FormScreenBase API, button_label semantics
+6. `tools/CLAUDE.md` section **"Rich visuals for beginners"** — the product requirement audited in 3R
 
 Do not skip any of these. They are the audit baseline.
 
@@ -31,16 +35,74 @@ Read the tool file the user points you to (typically `tools/<category>/<tool_id>
 Focus on every method that draws to screen:
 - `render()`
 - any private `_render_*()` helpers
-- any inline `draw.*` calls outside those methods
+- any inline drawing calls outside those methods — on **any** variable name (`draw`, `c`,
+  `d`, …), not just `draw`
+
+List every **state** the tool can be in (one row per screen × sub-state: idle, running,
+done, error, empty, editing, modal open…). This list drives Step 2b and section 3R.
+
+---
+
+## Step 2b — Render every state (mandatory)
+
+Render each state from the list headlessly to PNG and **look at every image** with the
+Read tool. Do not launch the pygame app. Put a throwaway script in the scratchpad:
+
+```python
+# SDL_VIDEODRIVER=dummy FLINT_MOCK_HAL=1 .venv/bin/python <scratchpad>/render_states.py
+from PIL import Image, ImageDraw
+from pixie.key_hints import set_extra_hints
+from tools.<cat>.<tool_id> import <ToolClass>
+
+set_extra_hints([("F1", "Help")])   # ToolScreen injects this in the real app — without it
+                                    # the footer has 3 slots instead of 4 and lies to you
+tool = <ToolClass>(...)             # inject fakes (temp dirs, fake HAL) as tests do
+def shot(name):
+    img = Image.new("RGB", (320, 170))
+    tool.render(ImageDraw.Draw(img), img)
+    img.resize((960, 510), Image.NEAREST).save(f"<scratchpad>/{name}.png")
+
+# drive the tool into each state via its on_key / internal state, then shot("<state>")
+```
+
+Use realistic worst-case data: long names (≥ 30 chars), long error messages, large lists.
+
+For each fixed string drawn into a bounded region, also **measure** it:
+`_default_font(size).getlength(text)` vs. the region width. Char-count clips
+(`clip(s, 26)`) are suspect — 26 chars of JetBrains Mono 12 px is 182 px.
 
 ---
 
 ## Step 3 — Run the checklist
 
 Go through each item. Mark **PASS**, **FAIL**, or **N/A**.
-For each FAIL, write one line: what is wrong and the exact fix.
+For each FAIL, write one line: what is wrong, which state(s), and the exact fix.
 
-### 3A — Theme object usage (NEW — highest priority)
+### 3R — Rich visuals for beginners (product requirement — highest priority)
+
+Judge each state from Step 2b by its PNG, as someone who has never done RF/Wi-Fi/NFC/IR work.
+This is judgement, not grep: a widget being imported proves nothing — it must be on screen
+in the state that needs it.
+
+| # | Check | Result |
+|---|-------|--------|
+| RV1 | **Where am I?** Multi-step flows show a `StepTracker`, and every step is reached by some state (map state → step index; a step no state ever reaches is a FAIL) | |
+| RV2 | **What is it doing?** Every waiting/working state has live motion (`RadarPulse`, `ProgressBar` with timeout or total) driven by `time.monotonic()` — never a frozen "Scanning..." string | |
+| RV3 | **What did I get?** Results are shown as a picture (`PulseTrain`, `SignalMeter`, `SpectrumBars`, `FreqDial`…); raw numbers are secondary detail | |
+| RV4 | **What do I do next?** Every state ends with a plain-language next-step sentence + key hints. Errors and empty states say what was tried and what to try (`draw_alert`), never a dead end | |
+| RV5 | Jargon named once in plain words | |
+| RV6 | Lists that can grow (files, scan results) show position — scrollbar (`draw_scrollbar`) or `n / total` | |
+
+### 3S — Fit (verified in Step 2b pixels + measurement)
+
+| # | Check | Result |
+|---|-------|--------|
+| FT1 | No text runs past its region or the 320 px edge in any state, with worst-case data | |
+| FT2 | The RV4 next-step sentence is **never** truncated — it is the most important text on the screen; wrap to two lines or shorten | |
+| FT3 | Variable-length text is clipped by region width (`w // char_w` or measured), not a fixed char count | |
+| FT4 | Text does not overlap a neighbouring widget/panel (selection boxes included) | |
+
+### 3A — Theme object usage
 
 | # | Check | Result |
 |---|-------|--------|
@@ -81,7 +143,7 @@ For each FAIL, write one line: what is wrong and the exact fix.
 | L4 | Content area starts at `header_h + padding_y` (or equivalent) — no unexplained Y offsets | |
 | L5 | Spacing between elements is a multiple of 4px (`SPACE` dict or explicit 4/8/12/16/20/24) | |
 | L6 | Footer rendered via `render_key_hints()` — no hand-drawn custom footer | |
-| L7 | Footer hint count ≤ 4 pairs — bar overflows silently beyond 320 px | |
+| L7 | Tool passes **≤ 3** hint pairs per state. `ToolScreen` injects `F1 Help` and `render_key_hints` shows at most 4 slots, so a 4th tool hint silently pushes Help (or, standalone, the last hint) off the bar. Verify in the Step 2b PNGs | |
 | L8 | Key name shown in hints is hardware-agnostic and intuitive: use `TAB` (primary action alternate), `F1`–`F4` (secondary/tertiary actions), `OK`, `BACK`, `◄ ►` (horizontal nav), `▲▼` (vertical nav), `▲▼◄ ►` (all-dir nav) — never `KEY1`…`KEY5` in display labels (those are backend-only), never `↑ ↓ ← →` Unicode arrows, never plain English words like "left" or "right" | |
 | L9 | Hint descriptions are verb, title-case, ≤ 10 chars (e.g. `Run`, `Exit`, `Scroll`, `Cancel`) | |
 
@@ -100,7 +162,7 @@ For each FAIL, write one line: what is wrong and the exact fix.
 
 | # | Check | Result |
 |---|-------|--------|
-| D1 | No direct `draw.text()` / `draw.rectangle()` / `draw.line()` / `draw.ellipse()` calls in tool code (`tools/`) — use existing widgets or `Canvas` | |
+| D1 | No direct `.text()` / `.rectangle()` / `.line()` / `.ellipse()` calls on the draw object in tool code (`tools/`) — use existing widgets or `Canvas`. Count them on **whatever the draw parameter is named**: the CI `draw-guard` only matches a variable literally named `draw`, so `c.text(...)` passes CI but is still a violation | |
 | D2 | No `from PIL import ...` or `import PIL` in tool files (`tools/`) | |
 | D3 | If custom drawing is needed and no widget covers it: uses `Canvas(painter=...)` from `pixie.widgets.canvas` (or `flint.ui.widgets.Canvas`) | |
 | D4 | `Canvas` painter uses local coordinates (0-based), not screen coordinates | |
@@ -146,22 +208,33 @@ Key priority order is **mandatory**: `OK → BACK → TAB → F1 → F2 → F3 �
 
 ## Step 4 — Summarize findings
 
-Before touching any code, output a compact audit table:
+Before touching any code, output a compact audit table **grouped by severity**, not by
+checklist section. A count of failures with equal weight hides the one that matters.
+
+| Severity | What goes here |
+|----------|----------------|
+| **USER-VISIBLE** | Anything a user sees broken or missing in a PNG: RV*, FT*, L7, visual widget bugs |
+| **CONTRACT** | Key priority / key tokens / help (K*), draw-free (D*), forms (F*) |
+| **HYGIENE** | Tokens, spacing grid, widget reuse with no visible effect (TH*, C*, T*, L5, W*, H*) |
 
 ```
-AUDIT: tools/<category>/<tool_id>.py
+AUDIT: tools/<category>/<tool_id>.py      (N states rendered → <scratchpad>/*.png)
 ────────────────────────────────────────────────────────
-FAIL  C2  Background fill (7, 8, 16) → replace with VOID
-FAIL  W1  _render_creds_table() reimplements ScrollableTable
-FAIL  W4  Manual _screen_idx + two _render_status_* methods → use RichOutputScreen
-PASS  C1  All text colors use tokens
-PASS  T1  Font sizes use TEXT_SIZE
-...
+USER-VISIBLE
+FAIL  FT2  uni_done: "Did it react? Press ag…" cut at 320 px → wrap to 2 lines
+FAIL  RV1  StepTracker step "Save" never reached → show step 2 after save
+CONTRACT
+FAIL  K6   only "F2" accepted → key in ("F2", "KEY2")
+HYGIENE
+FAIL  L5   y+27, y+38 off the 4 px grid → 12 px line step
+PASS  TH1–TH10, C1–C3, …
 ────────────────────────────────────────────────────────
-X failures, Y passes
+USER-VISIBLE x · CONTRACT y · HYGIENE z · passes p
 ```
 
-Ask the developer: "Apply all fixes? Or skip any?"
+Recommend which group(s) to fix now, then ask the developer: "Apply all fixes? Or skip any?"
+Out-of-scope root causes (a CI guard gap, a widget that lacks an option) are proposed as
+GitHub issues, not patched inside the tool.
 
 ---
 
@@ -218,7 +291,9 @@ make lint && make test
 ```
 
 Both must pass clean. If lint fails, fix before claiming done.
-Report the final result to the developer.
+
+Then re-run the Step 2b render script and look at the PNGs again: every USER-VISIBLE item
+must be visibly fixed. Report the final result to the developer.
 
 ---
 
