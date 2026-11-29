@@ -122,3 +122,86 @@ def test_save_name_flow_writes_a_file_and_asks_before_replacing(tool, ctx, lib, 
     assert tool._modal is not None                  # replace?
     tool.on_key(ctx, "OK")                          # YES is focused first
     assert tool._screen == subghz._HOME
+
+
+def _open_saved(tool, ctx):
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "OK")
+
+
+def test_saved_empty_state_renders(tool, ctx):
+    _open_saved(tool, ctx)
+    _render(tool)
+    tool.on_key(ctx, "BACK")
+    from tools.rf import subghz
+    assert tool._screen == subghz._HOME
+
+
+def test_saved_open_send_and_back(tool, ctx, lib):
+    from tools.rf import subghz
+    lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Gate")
+    _open_saved(tool, ctx)
+    before = _render(tool).tobytes()
+    tool.on_key(ctx, "OK")
+    assert tool._screen == subghz._FILE
+    assert tool._actions.focus == "Send"
+    assert _render(tool).tobytes() != before
+    tool.on_key(ctx, "OK")
+    assert _wait(lambda: tool._sent_at is not None)
+    tool.on_key(ctx, "BACK")
+    assert tool._screen == subghz._BROWSE
+
+
+def test_saved_unsupported_file_has_no_send_and_explains_why(tool, ctx, lib):
+    lib.save(SubFile(frequency=433_920_000, protocol="CAME", bits=12, key=5, te=320), "Came")
+    _open_saved(tool, ctx)
+    tool.on_key(ctx, "OK")
+    assert tool._actions.focus == "Rename"
+    _render(tool)
+
+
+def test_saved_unreadable_file_opens_with_the_reason(tool, ctx, tmp_path):
+    (tmp_path / "Broken.sub").write_text("Filetype: nope\n")
+    _open_saved(tool, ctx)
+    _render(tool)                                   # tag shows "unreadable"
+    tool.on_key(ctx, "OK")
+    assert tool._file is None and "Not a Sub-GHz file" in tool._file_error
+    _render(tool)
+
+
+def test_saved_delete_with_tab_asks_first(tool, ctx, lib, tmp_path):
+    lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Gate")
+    _open_saved(tool, ctx)
+    tool.on_key(ctx, "TAB")
+    assert tool._modal is not None
+    tool.on_key(ctx, "BACK")                        # NO
+    assert (tmp_path / "Gate.sub").exists()
+    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "OK")                          # YES
+    assert not (tmp_path / "Gate.sub").exists()
+
+
+def test_saved_rename_from_the_file_view(tool, ctx, lib, tmp_path):
+    from pixie.widgets.string_editor import StringEditor
+    from tools.rf import subghz
+    lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Gate")
+    _open_saved(tool, ctx)
+    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "RIGHT")                       # Send -> Rename
+    tool.on_key(ctx, "OK")
+    assert tool._screen == subghz._NAME
+    tool._editor = StringEditor("Front gate")
+    tool.on_key(ctx, "OK")
+    assert tool._screen == subghz._FILE
+    assert (tmp_path / "Front gate.sub").exists() and not (tmp_path / "Gate.sub").exists()
+
+
+def test_saved_folders_navigate(tool, ctx, lib, tmp_path):
+    (tmp_path / "Flipper").mkdir()
+    lib.save(SubFile(frequency=433_920_000, raw=[1, -1]), "Top")
+    _open_saved(tool, ctx)
+    tool.on_key(ctx, "OK")                          # folders come first
+    assert tool._rel == ("Flipper",)
+    tool.on_key(ctx, "BACK")
+    assert tool._rel == () and tool._sel == 0

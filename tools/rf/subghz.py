@@ -180,6 +180,7 @@ BACK     Back / stop / exit
             return None
         handler = {
             _HOME: self._key_home, _NAME: self._key_name,
+            _BROWSE: self._key_browse, _FILE: self._key_file,
         }[self._screen]
         return handler(key)
 
@@ -255,6 +256,107 @@ BACK     Back / stop / exit
 
     def _open_dir(self) -> None:
         self._folders, self._files = self._lib.listing(self._rel)
+
+    def _browse_rows(self) -> list[str]:
+        return [f + "/" for f in self._folders] + self._files
+
+    def _key_browse(self, key: str) -> str | None:
+        rows = self._browse_rows()
+        nf = len(self._folders)
+        if key in ("UP", "DOWN", "LEFT", "RIGHT"):
+            self._move(key, len(rows))
+        elif len(key) == 1 and key.isalpha() and rows:      # jump to next entry with that letter
+            order = list(range(self._sel + 1, len(rows))) + list(range(0, self._sel + 1))
+            self._sel = next((i for i in order if rows[i].lower().startswith(key.lower())),
+                             self._sel)
+        elif key == "OK" and rows:
+            if self._sel < nf:
+                self._rel += (self._folders[self._sel],)
+                self._open_dir()
+                self._sel = 0
+            else:
+                path = self._lib.resolve(self._rel, self._files[self._sel - nf])
+                if path is not None:
+                    self._open_file(path)
+        elif key in _DEL_KEYS and rows and self._sel >= nf:
+            path = self._lib.resolve(self._rel, self._files[self._sel - nf])
+            if path is not None:
+                self._confirm_delete(path)
+        elif key == "BACK":
+            if self._rel:
+                prev = self._rel[-1]
+                self._rel = self._rel[:-1]
+                self._open_dir()
+                self._sel = self._folders.index(prev) if prev in self._folders else 0
+            else:
+                self._goto(_HOME, 2)
+        return None
+
+    def _file_tag(self, path: Path) -> str:
+        tag = self._tags.get(path)
+        if tag is None:
+            try:
+                sub = load(path)
+                _, reason = _subsend.signal_for(sub)
+                kind = "RAW" if sub.is_raw else "KEY"
+                tag = f"{sub.freq_mhz:.2f} {kind}" + (" !" if reason else "")
+            except SubFileError:
+                tag = "unreadable"
+            self._tags[path] = tag
+        return tag
+
+    def _open_file(self, path: Path) -> None:
+        self._path = path
+        try:
+            self._file, self._file_error = load(path), None
+        except SubFileError as exc:
+            self._file, self._file_error = None, str(exc)
+        labels = ["Rename", "Delete"]
+        if self._file is not None and _subsend.signal_for(self._file)[0] is not None:
+            labels.insert(0, "Send")
+        self._set_actions(labels)
+        self._sent_at = None
+        self._goto(_FILE)
+
+    def _key_file(self, key: str) -> str | None:
+        if key == "BACK":
+            self._orphan()
+            self._sending = False
+            self._open_dir()
+            name = self._path.name if self._path else ""
+            self._goto(_BROWSE, len(self._folders)
+                       + (self._files.index(name) if name in self._files else 0))
+            return None
+        if self._sending or self._path is None:
+            return None
+        if key in _DEL_KEYS:
+            self._confirm_delete(self._path)
+            return None
+        action = self._action_key(key)
+        if action == "Send" and self._file is not None:
+            self._start_send(self._file)
+        elif action == "Rename":
+            self._ask_name(None, self._path.stem, _FILE, rename=self._path,
+                           on_saved=self._renamed)
+        elif action == "Delete":
+            self._confirm_delete(self._path)
+        return None
+
+    def _renamed(self, path: Path) -> None:
+        self._path = path
+        self._tags.clear()
+
+    def _confirm_delete(self, path: Path) -> None:
+        self._modal = Modal("Delete file?", clip(path.stem, 24),
+                            on_result=partial(self._do_delete, path=path))
+
+    def _do_delete(self, yes: bool, *, path: Path) -> None:
+        if not yes:
+            return
+        self._lib.delete(path)
+        self._tags.pop(path, None)
+        self._open_dir()
+        self._goto(_BROWSE, min(self._sel, max(0, len(self._browse_rows()) - 1)))
 
     # --- naming (save / rename) -------------------------------------------
 
@@ -359,6 +461,7 @@ BACK     Back / stop / exit
         body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
         {
             _HOME: self._render_home, _NAME: self._render_name,
+            _BROWSE: self._render_browse, _FILE: self._render_file,
         }.get(self._screen, self._render_home)(c, img, t, body)
         if self._modal is not None and self._modal.active:
             self._modal.render(c, img)
@@ -434,6 +537,60 @@ BACK     Back / stop / exit
             c.text((x, y + h - 11), fit(xs, "Attach the Cap CC1101, then check RF > Settings.", w),
                    font=xs, fill=t.muted)
         self._hints(c, img, t, [("OK", "Open"), ("BACK", "Exit")])
+
+    # --- saved -------------------------------------------------------------
+
+    def _render_browse(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        self._badge(c, img, t, clip("/".join(self._rel) or "Saved", 18))
+        rows = self._browse_rows()
+        nf = len(self._folders)
+        if not rows:
+            xs = _default_font(t.font_size_xs)
+            msg = "This folder is empty." if self._rel else "No recordings yet."
+            draw_alert(img, (x, y, x + w, y + 18), msg, draw=c, variant="info")
+            for i, line in enumerate(("Use Read or Read RAW to catch a remote,",
+                                      "or copy .sub files from a Flipper",
+                                      "to ~/.flint/subghz.")):
+                c.text((x, y + 26 + i * 12), fit(xs, line, w), font=xs, fill=t.muted)
+        else:
+            tagged: list[tuple[str, str]] = []
+            for i, r in enumerate(rows):
+                if i < nf:
+                    tagged.append((r, ""))
+                    continue
+                p = self._lib.resolve(self._rel, r)
+                tagged.append((r[:-4], self._file_tag(p) if p is not None else ""))
+            self._render_list(c, t, (x, y, w, h - (18 if self._notice else 0)), tagged, self._sel)
+        self._notice_bar(c, img, t, body)
+        self._hints(c, img, t, [("OK", "Open"), ("TAB", "Delete"), ("BACK", "Back")])
+
+    def _render_file(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
+        self._badge(c, img, t, clip(self._path.stem if self._path else "", 18))
+        if self._file is None:
+            draw_alert(img, (x, y, x + w, y + 18), "Can't read this file.", draw=c, variant="error")
+            c.text((x, y + 26), fit(xs, self._file_error or "", w), font=xs, fill=t.fg)
+            c.text((x, y + 38), "Is it a Flipper Sub-GHz .sub file?", font=xs, fill=t.muted)
+            self._actions.render(c, img, (x, y + 56, w, 22), accent=t.accent)
+        else:
+            sub = self._file
+            signal, reason = _subsend.signal_for(sub)
+            preview = durations_of(signal) if signal is not None else sub.raw
+            if preview:
+                PulseTrain(preview, color=t.accent).render(c, img, (x, y, w, 30))
+            kind = "RAW recording" if sub.is_raw else f"{sub.protocol} · {sub.bits} bit"
+            c.text((x, y + 34), fit(sm, f"{sub.freq_mhz:.2f} MHz · {kind}", w), font=sm, fill=t.fg)
+            c.text((x, y + 50), fit(xs, describe_frequency(sub.freq_mhz), w), font=xs, fill=t.muted)
+            self._actions.render(c, img, (x, y + 66, w, 22), accent=t.accent)
+            if reason:
+                draw_alert(img, (x, y + 92, x + w, y + 110), fit(sm, reason, w - 8),
+                           draw=c, variant="warning")
+            else:
+                self._send_status(c, img, t, x, y + 92, w, "OK sends it. Stand near the receiver.")
+        self._notice_bar(c, img, t, body)
+        self._hints(c, img, t, [("OK", "Run"), ("TAB", "Delete"), ("BACK", "Back")])
 
     # --- naming ------------------------------------------------------------
 
