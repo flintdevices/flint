@@ -642,6 +642,23 @@ class RealNfcHAL(NfcPort):
         """Type 2 READ command: returns 16 bytes (4 pages) starting at `page`."""
         return self._transceive_with_crc([_CMD_TYPE2_READ, page], 16, timeout_s=0.012)
 
+    def _dump_type2_pages(self, page_count: int) -> "list[bytes] | None":
+        """Reads every page from 0 to page_count-1 via the already-validated
+        Type 2 READ (4 pages per call). Returns as many pages as it managed
+        to read -- a failed read mid-dump (tag lifted, timing glitch) stops
+        the loop and returns what came back so far, never raises and never
+        pads with invented data. None only if not even page 0 answered."""
+        pages: list[bytes] = []
+        page = 0
+        while page < page_count:
+            block = self._read_type2_block(page)
+            if block is None:
+                break
+            take = min(4, page_count - page)
+            pages.extend(bytes(block[i * 4:(i + 1) * 4]) for i in range(take))
+            page += 4
+        return pages or None
+
     def _read_type2_version(self) -> "bytes | None":
         """Type 2 GET_VERSION (NXP NTAG21x / MIFARE Ultralight EV1): 8 bytes
         identifying the exact chip and its memory size. None if the tag does not
@@ -876,6 +893,23 @@ class RealNfcHAL(NfcPort):
         # GET_VERSION goes after the NDEF read: a tag that does not support it
         # NAKs and may leave the active state, which would lose a later READ.
         version = self._read_type2_version() if sak == 0x00 else None
+        # Full page dump (subproject A: .nfc file format / Saved library):
+        # a known chip (from GET_VERSION) gets its whole addressable memory;
+        # otherwise fall back to only the pages already reachable through
+        # the NDEF area above, explicitly marked incomplete. Never invented.
+        pages = None
+        pages_complete = False
+        if sak == 0x00:
+            page_count = _type2_page_count(version)
+            if page_count:
+                dumped = self._dump_type2_pages(page_count)
+                if dumped is not None:
+                    pages, pages_complete = dumped, len(dumped) == page_count
+            elif ndef is not None and ndef.get("capacity"):
+                ndef_page_count = 4 + ndef["capacity"] // 4
+                dumped = self._dump_type2_pages(ndef_page_count)
+                if dumped is not None:
+                    pages, pages_complete = dumped, False
         # ISO-DEP tags (DESFire, EMV, MIFARE Plus SL3, NTAG 4xx, ...) answer
         # RATS instead; opportunistic here so a plain scan already surfaces
         # the ATS, same read-only spirit as the Type 2 branch above.
@@ -888,6 +922,9 @@ class RealNfcHAL(NfcPort):
             tag["ndef"] = ndef
         if version is not None:
             tag["version"] = version
+        if pages is not None:
+            tag["pages"] = pages
+            tag["pages_complete"] = pages_complete
         if ats_info is not None:
             tag["ats"] = ats_info["ats"]
         return tag
