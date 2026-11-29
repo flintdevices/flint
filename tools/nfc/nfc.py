@@ -17,7 +17,7 @@ from pixie.screens.detail_screen import DetailField, DetailScreen  # noqa: F401 
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import (
     ButtonPad, CardGlyph, PadButton, ProgressBar, RadarPulse, ScrollableTable, StatCard,
-    StatsGrid, StepTracker, StringEditor,
+    StatsGrid, StepTracker, StringEditor, ROW_H,
 )
 from tools.nfc._library import Library
 from tools.nfc._ndef import (
@@ -181,6 +181,22 @@ def _build_ndef_message(values: dict) -> bytes:
         return build_wifi_record(values.get("ssid", ""), values.get("password", ""),
                                   values.get("auth", "WPA2-Personal"))
     return build_vcard_record(values.get("name", ""), values.get("phone", ""))
+
+
+def _follow_table_selection(table: "ScrollableTable", selected: int, count: int, available_h: int) -> None:
+    """Keeps `selected` inside the table's visible window -- without this,
+    moving the selection past the first screenful never scrolls and the
+    highlighted row simply disappears off-screen (caught by reading the
+    code against RV6/K3 in a ui-review pass, not by any test: every test
+    so far only ever had a handful of rows, never enough to overflow one
+    screen)."""
+    max_rows = max(1, (available_h - ROW_H) // ROW_H)
+    offset = table.scroll_offset
+    if selected < offset:
+        offset = selected
+    elif selected >= offset + max_rows:
+        offset = selected - max_rows + 1
+    table.scroll_offset = max(0, min(offset, max(0, count - max_rows)))
 
 
 def _tag_export(tag: dict) -> dict:
@@ -442,15 +458,25 @@ BACK    Exit
             [tag["type"], tag["uid"], _ndef_summary(tag)] for tag in self._read_tags
         ]
         self._read_table.selected_index = self._read_sel
+        _follow_table_selection(self._read_table, self._read_sel, len(self._read_tags),
+                                 content_bottom - content_top)
         self._read_table.render(c, img, (0, content_top, w, content_bottom - content_top))
+        # A continuous "still listening" pulse, not just the per-tag flash
+        # below: once the list has its first row, nothing else on this
+        # screen moves, so without this the screen looks like a frozen
+        # table rather than an active scan (RV2 -- found during a ui-review
+        # pass, not by any test).
+        RadarPulse(anim_phase(), color=t.accent, bg=t.status_bg).render(c, img, (w - 18, 3, 14, 14))
         if time.monotonic() < self._read_flash_until:
             # Drawn after the table (not before): the table's header row
             # fully repaints this corner, which used to hide the flash
             # entirely -- caught by rendering this state to PNG, not by a
             # test (nothing asserted the flash was actually visible).
             # CardGlyph silently no-ops below its 24x16 minimum (also only
-            # caught visually) -- 30x18 is the smallest size that clears it.
-            CardGlyph(found=True, phase=anim_phase()).render(c, img, (w - 32, 2, 30, 18))
+            # caught visually) -- 30x18 is the smallest size that clears it,
+            # shifted left of the RadarPulse spot above so the two don't
+            # overlap.
+            CardGlyph(found=True, phase=anim_phase()).render(c, img, (w - 56, 2, 30, 18))
         render_key_hints(c, img, hints=[("OK", "Details"), ("BACK", "Back")], text_color=t.muted)
 
     def _on_key_read(self, key: str) -> "str | None":
@@ -564,6 +590,8 @@ BACK    Exit
             return
         self._table.rows = [[name] for name in self._saved_files]
         self._table.selected_index = self._saved_sel
+        _follow_table_selection(self._table, self._saved_sel, len(self._saved_files),
+                                 content_bottom - content_top)
         self._table.render(c, img, (0, content_top, w, content_bottom - content_top))
         render_key_hints(c, img, hints=[("OK", "Open"), ("F2", "Delete"), ("BACK", "Back")], text_color=t.muted)
 
@@ -576,7 +604,7 @@ BACK    Exit
             self._enter_saved_file(self._saved_files[self._saved_sel])
             self._screen = "saved_file"
             return None
-        if key == KEY2 and self._saved_files:
+        if key in (KEY2, "F2") and self._saved_files:
             path = self._lib.resolve(self._saved_files[self._saved_sel])
             if path is not None:
                 self._lib.delete(path)
@@ -613,6 +641,7 @@ BACK    Exit
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
         draw_tool_header(c, img, self._saved_open or "FILE", title_color=t.accent, bg_color=t.status_bg)
         content_top = HEADER_H + _PAD_Y
+        unreadable_reason = None
         try:
             nfc_file = self._lib.open(self._saved_open or "")
             cards = [
@@ -622,12 +651,21 @@ BACK    Exit
                 StatCard("SAK", nfc_file.get("SAK") or "-"),
             ]
         except Exception as exc:
-            cards = [StatCard("ERROR", str(exc)[:24])]
+            # The exception message can be arbitrarily long (it can quote
+            # the malformed line); a fixed-width StatCard overflowed badly
+            # with it (caught by rendering this state to PNG, not by a
+            # test). A short card plus the full reason in the same
+            # full-width alert the blocked-write reason already uses below.
+            unreadable_reason = str(exc)[:40]
+            cards = [StatCard("TYPE", "Unreadable")]
         grid_h = 72
         StatsGrid(cards=cards).render(c, img, (0, content_top, w, grid_h))
 
         pad_top = content_top + grid_h + _PAD_Y
-        if self._saved_blocked_reason and "write" not in [b.key for b in self._saved_pad.buttons]:
+        if unreadable_reason:
+            draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), unreadable_reason, draw=c)
+            pad_top += 20
+        elif self._saved_blocked_reason and "write" not in [b.key for b in self._saved_pad.buttons]:
             draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), self._saved_blocked_reason, draw=c)
             pad_top += 20
         pad_h = h - HINT_H - _PAD_Y - pad_top

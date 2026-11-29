@@ -78,6 +78,45 @@ def test_read_screen_waiting_then_lists_tags(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_read_table_scrolls_to_follow_the_selection(tool, ctx):
+    """A ui-review finding: selected_index alone does not scroll the table
+    -- without scroll_offset following it, DOWN past the first screenful
+    used to leave the highlighted row off-screen."""
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")  # Home -> Read
+    tool._read_tags = [
+        {"uid": f"04:00:00:{i:02X}", "type": "NFC-A", "atqa": "00:04", "sak": 8} for i in range(20)
+    ]
+    for _ in range(19):
+        tool.on_key(ctx, "DOWN")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    assert tool._read_table.scroll_offset > 0
+    visible_rows = tool._read_table.scroll_offset + len(tool._read_table.rows[tool._read_table.scroll_offset:])
+    assert tool._read_sel < tool._read_table.scroll_offset + max(1, visible_rows)  # on-screen
+    assert tool._read_sel >= tool._read_table.scroll_offset
+    tool.deinit(ctx)
+
+
+def test_saved_browser_scrolls_to_follow_the_selection(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_iso14443_3a
+    for i in range(20):
+        tool._lib.save(f"Card {i:02d}", build_iso14443_3a(bytes([4, 0, 0, i]), bytes.fromhex("0004"), 0x08))
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")  # Home -> Saved
+    for _ in range(19):
+        tool.on_key(ctx, "DOWN")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    assert tool._table.scroll_offset > 0
+    assert tool._table.scroll_offset <= tool._saved_sel
+    tool.deinit(ctx)
+
+
 def test_read_detail_save_writes_an_nfc_file(tool, ctx, tmp_path):
     tool._lib.user_root = tmp_path / "nfc"
     tool.init(ctx)
@@ -123,6 +162,20 @@ def test_saved_empty_state_does_not_crash(tool, ctx, tmp_path):
     draw = ScaledDraw(img)
     tool.render(draw, img)  # empty-folder draw_alert path
     tool.deinit(ctx)
+
+
+def test_saved_browser_delete_accepts_f2_display_token(tool, ctx, tmp_path):
+    """A ui-review finding (K6): the footer shows 'F2 Delete', but on_key
+    only matched the backend KEY2 token -- a real device sending the
+    display token would silently do nothing."""
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_iso14443_3a
+    tool._lib.save("Office Badge", build_iso14443_3a(bytes.fromhex("04ABCDEF"), bytes.fromhex("0004"), 0x08))
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")  # Home -> Saved
+    tool.on_key(ctx, "F2")
+    assert tool._lib.listing() == []
 
 
 def test_saved_file_delete(tool, ctx, tmp_path):
