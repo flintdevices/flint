@@ -397,9 +397,9 @@ BACK     Back / stop / exit
                 self._rec_truncated = bool(sig.get("truncated"))
                 self._set_actions(["Send", "Save", "New"])
             elif error:
-                self._notice, self._notice_variant = f"Record failed: {error}", "error"
+                self._notice, self._notice_variant = f"Radio error, OK retries: {error}", "error"
             else:
-                self._notice = "Nothing recorded. Press the remote while recording."
+                self._notice = "Nothing heard. Hold the remote closer."
                 self._notice_variant = "warning"
 
     def _open_dir(self) -> None:
@@ -548,7 +548,7 @@ BACK     Back / stop / exit
         self._goto(self._after_name, self._name_prev_sel)
         if self._on_saved is not None:
             self._on_saved(path)
-        self._notice = f"Renamed to {path.stem}" if renamed else f"Saved to ~/.flint/subghz/{path.name}"
+        self._notice = f"Renamed to {path.stem}" if renamed else f"Saved as {path.stem}"
         self._notice_variant = "success"
 
     def _replace_answer(self, yes: bool, *, name: str) -> None:
@@ -582,7 +582,7 @@ BACK     Back / stop / exit
                 return
             self._sending = False
             if error:
-                self._notice, self._notice_variant = f"Send failed: {error}", "error"
+                self._notice, self._notice_variant = f"Send failed, try again: {error}", "error"
             else:
                 self._sent_at = time.monotonic()
             if resume_listen:
@@ -605,7 +605,7 @@ BACK     Back / stop / exit
                 with self._lock:
                     if gen == self._gen:
                         self._listening = False
-                        self._notice = f"Receive failed: {str(exc) or type(exc).__name__}"
+                        self._notice = f"Radio error, OK retries: {str(exc) or type(exc).__name__}"
                         self._notice_variant = "error"
                 return
             if sig:
@@ -675,6 +675,8 @@ BACK     Back / stop / exit
 
     def _send_status(self, c, img, t, x: int, y: int, w: int, idle: str) -> None:
         box = (x, y, x + w, y + 18)
+        if self._notice and not self._sending:
+            return                       # the notice bar owns this line
         if self._sending:
             draw_alert(img, (x, y, x + w - 22, y + 18), "Sending...", draw=c, variant="warning")
             RadarPulse(anim_phase(0.9), color=WARNING, bg=t.bg).render(
@@ -691,7 +693,8 @@ BACK     Back / stop / exit
         xs = _default_font(t.font_size_xs)
         note = describe_frequency(self._freq_mhz)
         c.text((x + (w - int(xs.getlength(note))) // 2, y + 48), note, font=xs, fill=t.muted)
-        draw_alert(img, (x, y + 64, x + w, y + 82), prompt, draw=c, variant="info")
+        if not self._notice:                 # a notice takes this slot (see _notice_bar)
+            draw_alert(img, (x, y + 64, x + w, y + 82), prompt, draw=c, variant="info")
 
     # --- home --------------------------------------------------------------
 
@@ -705,7 +708,7 @@ BACK     Back / stop / exit
         if not radio_ok:
             draw_alert(img, (x, y + h - 32, x + w, y + h - 14), "Sub-GHz radio not found.",
                        draw=c, variant="error")
-            c.text((x, y + h - 11), fit(xs, "Attach the Cap CC1101, then check RF > Settings.", w),
+            c.text((x, y + h - 11), fit(xs, "Attach the CC1101 Cap; see RF Settings.", w),
                    font=xs, fill=t.muted)
         self._hints(c, img, t, [("OK", "Open"), ("BACK", "Exit")])
 
@@ -744,13 +747,16 @@ BACK     Back / stop / exit
             draw_alert(img, (x, y, x + w, y + 18), "Can't read this file.", draw=c, variant="error")
             c.text((x, y + 26), fit(xs, self._file_error or "", w), font=xs, fill=t.fg)
             c.text((x, y + 38), "Is it a Flipper Sub-GHz .sub file?", font=xs, fill=t.muted)
-            self._actions.render(c, img, (x, y + 56, w, 22), accent=t.accent)
+            self._actions.render(c, img, (x, y + 60, w, 22), accent=t.accent)
         else:
             sub = self._file
             signal, reason = _subsend.signal_for(sub)
             preview = durations_of(signal) if signal is not None else sub.raw
             if preview:
                 PulseTrain(preview, color=t.accent).render(c, img, (x, y, w, 30))
+            else:
+                c.text((x, y + 9), fit(xs, "No waveform for this protocol yet.", w),
+                       font=xs, fill=t.muted)
             kind = "RAW recording" if sub.is_raw else f"{sub.protocol} · {sub.bits} bit"
             c.text((x, y + 34), fit(sm, f"{sub.freq_mhz:.2f} MHz · {kind}", w), font=sm, fill=t.fg)
             c.text((x, y + 50), fit(xs, describe_frequency(sub.freq_mhz), w), font=xs, fill=t.muted)
@@ -790,10 +796,13 @@ BACK     Back / stop / exit
             PulseTrain(rec.raw, color=t.accent).render(c, img, (x, y, w, 24))
             c.text((x, y + 27), fit(sm, f"{self._rec_elapsed:.1f} s · {len(rec.raw):,} pulses", w),
                    font=sm, fill=t.fg)
-            if self._rec_truncated:
-                c.text((x, y + 41), "Recording limit reached", font=xs, fill=WARNING)
             self._actions.render(c, img, (x, y + 53, w, 20), accent=t.accent)
-            idle = "Saved." if self._rec_saved else "Send it now, or save it for later."
+            if self._rec_saved:
+                idle = "Saved."
+            elif self._rec_truncated:
+                idle = "Limit reached. Send it, or save it."
+            else:
+                idle = "Send it now, or save it for later."
             self._send_status(c, img, t, x, y + 76, w, idle)
             hints = [("OK", "Run"), ("TAB", "Save"), ("BACK", "Back")]
         else:
@@ -839,10 +848,10 @@ BACK     Back / stop / exit
         e = self._detail
         if e is not None:
             sig = e.signal
-            PulseTrain(durations_of(sig), color=t.accent).render(c, img, (x, y, w, 22))
-            c.text((x, y + 24), fit(sm, protocol_label(sig), w), font=sm, fill=t.fg)
+            PulseTrain(durations_of(sig), color=t.accent).render(c, img, (x, y, w, 18))
+            c.text((x, y + 20), fit(sm, protocol_label(sig), w), font=sm, fill=t.fg)
             more = f"  heard x{e.count}" if e.count > 1 else ""
-            c.text((x, y + 38), fit(xs, signal_detail(sig) + more, w), font=xs, fill=t.muted)
+            c.text((x, y + 34), fit(xs, signal_detail(sig) + more, w), font=xs, fill=t.muted)
             self._actions.render(c, img, (x, y + 52, w, 20), accent=t.accent)
             idle = "Saved." if e.saved else "Send it, or save it for later."
             self._send_status(c, img, t, x, y + 75, w, idle)
