@@ -1,0 +1,451 @@
+"""Sub-GHz: Flipper-style Read, Read RAW and Saved (.sub files) on the CC1101."""
+from __future__ import annotations
+
+import threading
+import time
+from functools import partial
+from pathlib import Path
+from typing import Any, Callable
+
+from flint.core.tool import flint_tool
+from flint.display.config import _default_font
+from flint.display.theme import SUCCESS, WARNING
+from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
+from flint.ui.theme import Theme
+from pixie.keys import KEY2
+from pixie.widgets import (
+    ROW_H, ButtonPad, FreqDial, Modal, PadButton, ProgressBar, PulseTrain, RadarPulse,
+    StepTracker, draw_scrollbar,
+)
+from pixie.widgets.string_editor import StringEditor
+from tools.rf import _subsend
+from tools.rf._subfile import SubFile, SubFileError, from_signal, load
+from tools.rf._subhistory import HistoryEntry, SignalHistory, entry_label, entry_tag
+from tools.rf._sublibrary import SubLibrary, clean_name, suggest_name
+from tools.rf._visuals import anim_phase, clip, durations_of, fit, protocol_label, signal_detail
+from tools.rf.ism_frequencies import (
+    DEFAULT_FREQ_MHZ, ISM_FREQUENCIES_MHZ, describe_frequency, next_preset,
+)
+from tools.rf.protocols import try_decode
+
+_PAD_X = 4
+_PAD_Y = 4
+_STEPS_H = 30
+_SCROLL_W = 4
+_DEL_KEYS = ("TAB", "F2", KEY2)
+_TUNE_STEP_MHZ = 0.05            # matches Bruce's rf_listen.cpp UP/DOWN step
+_FREQ_MIN_MHZ = 300.0
+_FREQ_MAX_MHZ = 928.0
+_LISTEN_SLICE_S = 1.0            # rf_receive timeout per loop, so BACK is honoured quickly
+_LISTEN_PACE_S = 0.05            # breather after each hit (mocks return instantly)
+_REC_MAX_S = 60.0                # provisional until GDO0 noise is measured on device
+_LIVE_TAIL = 400                 # pulses kept for the scrolling REC waveform
+_SENT_FLASH_S = 2.0
+
+_HOME, _READ, _DETAIL, _RAW, _BROWSE, _FILE, _NAME = (
+    "home", "read", "detail", "raw", "browse", "file", "name",
+)
+_HOME_ROWS = ("Read", "Read RAW", "Saved")
+_HOME_BLURBS = (
+    "Catch a remote and see its code",
+    "Record anything, replay it exactly",
+    "Your recordings and keys",
+)
+_READ_STEPS = ["Tune", "Listen", "Pick"]
+_RAW_STEPS = ["Tune", "Record", "Result"]
+
+
+@flint_tool
+class SubGhzTool:
+    id = "subghz"
+    name = "Sub-GHz"
+    category = "RF"
+    icon = ""  # fa-satellite-dish
+    help_text = """# Sub-GHz
+Record remotes for gates, garages, sockets and sensors, keep them as
+Flipper .sub files, and send them again.
+
+# Read
+Listens on one frequency and lists every signal it hears. Open one
+to send it or save it.
+
+# Read RAW
+Records everything on the frequency until you stop. Press the remote
+a few times while recording, then save or send the recording.
+
+# Saved
+Your .sub files in ~/.flint/subghz. Copy files from a Flipper there.
+
+# Controls
+Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)
+OK       Open / start / stop / run the selected action
+TAB      Save after a capture; Delete in Saved
+BACK     Back / stop / exit
+"""
+
+    def __init__(self, library: SubLibrary | None = None) -> None:
+        self._lib = library or SubLibrary()
+        self._ctx: Any = None
+        self._lock = threading.Lock()       # state shared with worker threads
+        self._radio = threading.Lock()      # one HAL radio call at a time
+        self._gen = 0                       # bumped to orphan running workers
+        self._screen = _HOME
+        self._sel = 0
+        self._modal: Modal | None = None
+        self._notice: str | None = None
+        self._notice_variant = "error"
+        self._freq_mhz = DEFAULT_FREQ_MHZ
+        self._has_radio: bool | None = None  # None until the probe worker answers
+        # sending
+        self._sending = False
+        self._sent_at: float | None = None
+        # one-row action bar (detail / raw result / file view)
+        self._actions = ButtonPad([])
+        # save / rename
+        self._editor = StringEditor("")
+        self._pending: SubFile | None = None
+        self._rename: Path | None = None
+        self._after_name = _HOME
+        self._name_prev_sel = 0
+        self._on_saved: Callable[[Path], None] | None = None
+        # read
+        self._history = SignalHistory()
+        self._listening = False
+        self._detail: HistoryEntry | None = None
+        self._read_sel = 0
+        # read raw
+        self._recording = False
+        self._rec_stop = threading.Event()
+        self._rec_started = 0.0
+        self._rec_elapsed = 0.0
+        self._live: list[int] = []
+        self._live_count = 0
+        self._recorded: SubFile | None = None
+        self._rec_truncated = False
+        self._rec_saved = False
+        # saved
+        self._rel: tuple[str, ...] = ()
+        self._folders: list[str] = []
+        self._files: list[str] = []
+        self._tags: dict[Path, str] = {}
+        self._path: Path | None = None
+        self._file: SubFile | None = None
+        self._file_error: str | None = None
+
+    # ------------------------------------------------------------------ #
+    # Contract                                                            #
+    # ------------------------------------------------------------------ #
+
+    def init(self, ctx: Any) -> None:
+        gen = self._orphan()
+        self._ctx = ctx
+        self._screen, self._sel, self._modal, self._notice = _HOME, 0, None, None
+        self._sending = self._listening = self._recording = False
+        self._sent_at = None
+        self._history.clear()
+        self._has_radio = None
+        # capabilities() powers up and probes the CC1101 (> 250 ms): never in init().
+        threading.Thread(target=self._probe_worker, args=(gen,), daemon=True).start()
+
+    def deinit(self, ctx: Any) -> None:
+        self._orphan()
+        self._rec_stop.set()
+        self._sending = self._listening = self._recording = False
+
+    def _orphan(self) -> int:
+        with self._lock:
+            self._gen += 1
+            return self._gen
+
+    def _probe_worker(self, gen: int) -> None:
+        try:
+            with self._radio:
+                ok = bool(self._ctx.hal.rf_capabilities().get("has_cc1101"))
+        except Exception:  # noqa: BLE001 — treated as "no radio"
+            ok = False
+        with self._lock:
+            if gen == self._gen:
+                self._has_radio = ok
+
+    # ------------------------------------------------------------------ #
+    # Input                                                               #
+    # ------------------------------------------------------------------ #
+
+    def on_key(self, ctx: Any, key: str) -> str | None:
+        if self._modal is not None and self._modal.active:
+            self._modal.on_key(key)
+            if not self._modal.active:
+                self._modal = None
+            return None
+        handler = {
+            _HOME: self._key_home, _NAME: self._key_name,
+        }[self._screen]
+        return handler(key)
+
+    def _move(self, key: str, count: int) -> None:
+        if count and key == "UP":
+            self._sel = (self._sel - 1) % count
+        elif count and key == "DOWN":
+            self._sel = (self._sel + 1) % count
+        elif count and key == "LEFT":
+            self._sel = max(0, self._sel - 5)
+        elif count and key == "RIGHT":
+            self._sel = min(count - 1, self._sel + 5)
+
+    def _goto(self, screen: str, sel: int = 0) -> None:
+        self._screen, self._sel, self._notice = screen, sel, None
+        self._notice_variant = "error"
+
+    def _tune(self, key: str) -> bool:
+        if key in ("LEFT", "RIGHT"):
+            step = _TUNE_STEP_MHZ if key == "RIGHT" else -_TUNE_STEP_MHZ
+            self._freq_mhz = round(
+                min(_FREQ_MAX_MHZ, max(_FREQ_MIN_MHZ, self._freq_mhz + step)), 3)
+            return True
+        if key in ("UP", "DOWN"):
+            self._freq_mhz = next_preset(self._freq_mhz, 1 if key == "UP" else -1)
+            return True
+        return False
+
+    def _set_actions(self, labels: list[str]) -> None:
+        self._actions = ButtonPad([PadButton(key=lbl, label=lbl, col=i)
+                                   for i, lbl in enumerate(labels)])
+
+    def _action_key(self, key: str) -> str | None:
+        """LEFT/RIGHT move the action bar; OK returns the focused action."""
+        if key in ("LEFT", "RIGHT"):
+            self._actions.move(key)
+            return None
+        return self._actions.focus if key == "OK" else None
+
+    def _leave_unsaved(self, unsaved: bool, then: Callable[[], None]) -> None:
+        if not unsaved:
+            then()
+            return
+        self._modal = Modal("Discard?", "Not saved yet.",
+                            on_result=lambda yes: then() if yes else None)
+
+    # --- home --------------------------------------------------------------
+
+    def _key_home(self, key: str) -> str | None:
+        if key in ("UP", "DOWN"):
+            self._move(key, len(_HOME_ROWS))
+        elif key == "OK":
+            if self._sel in (0, 1) and self._has_radio is False:
+                return None                  # the alert on screen says why
+            if self._sel == 0:
+                self._enter_read()
+            elif self._sel == 1:
+                self._enter_raw()
+            else:
+                self._rel = ()
+                self._open_dir()
+                self._goto(_BROWSE)
+        elif key == "BACK":
+            return "BACK"
+        return None
+
+    # Filled in by Tasks 8-10. Kept as no-ops so Home is testable on its own.
+    def _enter_read(self) -> None:
+        self._goto(_READ)
+
+    def _enter_raw(self) -> None:
+        self._goto(_RAW)
+
+    def _open_dir(self) -> None:
+        self._folders, self._files = self._lib.listing(self._rel)
+
+    # --- naming (save / rename) -------------------------------------------
+
+    def _ask_name(self, sub: SubFile | None, initial: str, back_to: str, *,
+                  rename: Path | None = None,
+                  on_saved: Callable[[Path], None] | None = None) -> None:
+        self._pending, self._rename, self._after_name = sub, rename, back_to
+        self._on_saved, self._name_prev_sel = on_saved, self._sel
+        self._editor = StringEditor(initial)
+        self._goto(_NAME)
+
+    def _key_name(self, key: str) -> str | None:
+        result = self._editor.on_key(key)
+        if result is True:
+            name = clean_name(self._editor.value)
+            if name:
+                self._commit_name(name, overwrite=False)
+        elif result is False:
+            self._goto(self._after_name, self._name_prev_sel)
+        return None
+
+    def _commit_name(self, name: str, *, overwrite: bool) -> None:
+        try:
+            if self._rename is not None:
+                path = self._lib.rename(self._rename, name)
+            elif self._pending is not None:
+                path = self._lib.save(self._pending, name, overwrite=overwrite)
+            else:
+                return
+        except FileExistsError:
+            if self._rename is not None:
+                self._notice, self._notice_variant = "A file with that name exists.", "warning"
+            else:
+                self._modal = Modal("Replace file?", clip(name, 24),
+                                    on_result=partial(self._replace_answer, name=name))
+            return
+        except (OSError, ValueError) as exc:
+            self._notice, self._notice_variant = f"Could not save: {exc}", "error"
+            return
+        renamed = self._rename is not None
+        self._goto(self._after_name, self._name_prev_sel)
+        if self._on_saved is not None:
+            self._on_saved(path)
+        self._notice = f"Renamed to {path.stem}" if renamed else f"Saved to ~/.flint/subghz/{path.name}"
+        self._notice_variant = "success"
+
+    def _replace_answer(self, yes: bool, *, name: str) -> None:
+        if yes:
+            self._commit_name(name, overwrite=True)
+
+    # --- sending (shared by every screen) ---------------------------------
+
+    def _start_send(self, sub: SubFile, resume_listen: bool = False) -> None:
+        if self._sending:
+            return
+        signal, reason = _subsend.signal_for(sub)
+        if signal is None:
+            self._notice, self._notice_variant = reason, "warning"
+            return
+        gen = self._orphan()                 # pauses a running listen loop (one radio)
+        self._listening = False
+        self._sending, self._sent_at, self._notice = True, None, None
+        threading.Thread(target=self._send_worker,
+                         args=(gen, signal, sub.freq_mhz, resume_listen), daemon=True).start()
+
+    def _send_worker(self, gen: int, signal: dict, freq_mhz: float, resume_listen: bool) -> None:
+        error = None
+        try:
+            with self._radio:
+                self._ctx.hal.rf_transmit(signal, freq_mhz)
+        except Exception as exc:  # noqa: BLE001 — shown on screen
+            error = str(exc) or type(exc).__name__
+        with self._lock:
+            if gen != self._gen:
+                return
+            self._sending = False
+            if error:
+                self._notice, self._notice_variant = f"Send failed: {error}", "error"
+            else:
+                self._sent_at = time.monotonic()
+            if resume_listen:
+                self._listening = True
+        if resume_listen:
+            self._listen_loop(gen)
+
+    def _listen_loop(self, gen: int) -> None:   # replaced in Task 10
+        return None
+
+    def _sent_recently(self) -> bool:
+        return self._sent_at is not None and time.monotonic() - self._sent_at < _SENT_FLASH_S
+
+    # ------------------------------------------------------------------ #
+    # Render                                                              #
+    # ------------------------------------------------------------------ #
+
+    def render(self, c, img, theme=None) -> None:
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "SUB-GHZ", title_color=t.accent, bg_color=t.status_bg)
+        top = HEADER_H + _PAD_Y
+        body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
+        {
+            _HOME: self._render_home, _NAME: self._render_name,
+        }.get(self._screen, self._render_home)(c, img, t, body)
+        if self._modal is not None and self._modal.active:
+            self._modal.render(c, img)
+
+    def _hints(self, c, img, t, hints) -> None:
+        render_key_hints(c, img, hints=hints, text_color=t.muted)
+
+    def _badge(self, c, img, t, label: str) -> None:
+        bw = int(_default_font(t.font_size_xs).getlength(label)) + 8
+        draw_badge(img, (img.width - bw - 4, 3, img.width - 4, HEADER_H - 3), label,
+                   draw=c, variant="cyan")
+
+    def _render_list(self, c, t, body, rows: list[tuple[str, str]], sel: int) -> None:
+        x, y, w, h = body
+        font, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
+        visible = max(1, h // (ROW_H + 2))
+        start = max(0, min(sel - visible // 2, len(rows) - visible))
+        if len(rows) > visible:
+            draw_scrollbar(c, x=x + w - 2, y_top=y, height=visible * (ROW_H + 2) - 2,
+                           total=len(rows), visible=visible, offset=start,
+                           accent=t.accent, track=t.muted)
+            w -= _SCROLL_W
+        for i, (label, tag) in enumerate(rows[start:start + visible]):
+            ry = y + i * (ROW_H + 2)
+            active = start + i == sel
+            if active:
+                c.rectangle([(x, ry), (x + w - 1, ry + ROW_H)], outline=t.accent)
+            tag_w = int(xs.getlength(tag)) + 8 if tag else 0
+            c.text((x + 4, ry + 2), fit(font, label, w - 8 - tag_w), font=font,
+                   fill=t.accent if active else t.fg)
+            if tag:
+                c.text((x + w - 4 - int(xs.getlength(tag)), ry + 3), tag, font=xs, fill=t.muted)
+
+    def _notice_bar(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        if self._notice:
+            font = _default_font(t.font_size_sm)
+            draw_alert(img, (x, y + h - 18, x + w, y + h), fit(font, self._notice, w - 8),
+                       draw=c, variant=self._notice_variant)
+
+    def _send_status(self, c, img, t, x: int, y: int, w: int, idle: str) -> None:
+        box = (x, y, x + w, y + 18)
+        if self._sending:
+            draw_alert(img, (x, y, x + w - 22, y + 18), "Sending...", draw=c, variant="warning")
+            RadarPulse(anim_phase(0.9), color=WARNING, bg=t.bg).render(
+                c, img, (x + w - 18, y, 18, 18))
+        elif self._sent_recently():
+            draw_alert(img, box, "Sent! Check your receiver.", draw=c, variant="success")
+        else:
+            xs = _default_font(t.font_size_xs)
+            c.text((x, y + 3), fit(xs, idle, w), font=xs, fill=t.muted)
+
+    def _render_tune(self, c, img, t, x: int, y: int, w: int, prompt: str) -> None:
+        """FreqDial + plain-language band note + what to do next (Read and Read RAW)."""
+        FreqDial(self._freq_mhz, 20.0, list(ISM_FREQUENCIES_MHZ)).render(c, img, (x, y, w, 46))
+        xs = _default_font(t.font_size_xs)
+        note = describe_frequency(self._freq_mhz)
+        c.text((x + (w - int(xs.getlength(note))) // 2, y + 48), note, font=xs, fill=t.muted)
+        draw_alert(img, (x, y + 64, x + w, y + 82), prompt, draw=c, variant="info")
+
+    # --- home --------------------------------------------------------------
+
+    def _render_home(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        radio_ok = self._has_radio is not False
+        tags = ("", "", "") if radio_ok else ("no radio", "no radio", "")
+        self._render_list(c, t, (x, y, w, 3 * (ROW_H + 2)), list(zip(_HOME_ROWS, tags)), self._sel)
+        xs = _default_font(t.font_size_xs)
+        c.text((x + 4, y + 3 * (ROW_H + 2) + 6), _HOME_BLURBS[self._sel], font=xs, fill=t.muted)
+        if not radio_ok:
+            draw_alert(img, (x, y + h - 32, x + w, y + h - 14), "Sub-GHz radio not found.",
+                       draw=c, variant="error")
+            c.text((x, y + h - 11), fit(xs, "Attach the Cap CC1101, then check RF > Settings.", w),
+                   font=xs, fill=t.muted)
+        self._hints(c, img, t, [("OK", "Open"), ("BACK", "Exit")])
+
+    # --- naming ------------------------------------------------------------
+
+    def _render_name(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        xs = _default_font(t.font_size_xs)
+        title = "Rename file" if self._rename is not None else "Save signal"
+        c.text((x, y + 2), title, font=_default_font(t.font_size_sm), fill=t.fg)
+        c.rectangle([(x, y + 22), (x + w - 1, y + 44)], outline=t.accent)
+        c.text((x + 6, y + 27), fit(_default_font(t.font_size_md), self._editor.display, w - 12),
+               font=_default_font(t.font_size_md), fill=t.fg)
+        c.text((x, y + 52), "Type a name, or UP/DOWN to pick letters.", font=xs, fill=t.muted)
+        c.text((x, y + 64), "Kept in ~/.flint/subghz as a Flipper .sub.", font=xs, fill=t.muted)
+        self._notice_bar(c, img, t, body)
+        self._hints(c, img, t, [("OK", "Save"), ("BACK", "Cancel")])
