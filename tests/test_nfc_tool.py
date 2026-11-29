@@ -330,6 +330,84 @@ def test_double_write_does_not_start_a_second_worker(tool, ctx):
     tool.deinit(ctx)
 
 
+# --------------------------------------------------------------------------- #
+# CLI support (Track 2)
+# --------------------------------------------------------------------------- #
+
+def test_cli_run_default_action_reads_the_mock_tags(tool, ctx):
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    uids = [t["uid"] for t in result["data"]["tags"]]
+    assert "04:AB:CD:EF" in uids
+
+
+def test_cli_run_read_no_tag_found(tool):
+    class _EmptyHAL:
+        def nfc_capabilities(self):
+            return {"has_nfc": True, "protocols": ["NFC-A"]}
+
+        def nfc_scan(self, timeout_s=5.0):
+            return []
+
+    events = []
+    tool.cli_run(FlintContext(hal=_EmptyHAL()), {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["tags"] == []
+    assert any("no tag found" in e.get("text", "") for e in events if e["type"] == "line")
+
+
+def test_cli_run_read_reports_no_hardware(tool):
+    class _NoHwHAL:
+        def nfc_capabilities(self):
+            return {"has_nfc": False, "protocols": [], "error": "SPI open failed"}
+
+    events = []
+    tool.cli_run(FlintContext(hal=_NoHwHAL()), {}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["tags"] == []
+    assert "SPI open failed" in result["data"]["error"]
+
+
+def test_cli_run_read_with_save_writes_to_the_library(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    events = []
+    tool.cli_run(ctx, {"save": True}, events.append, lambda: False)
+    assert tool._lib.listing() != []
+    assert any("saved:" in e.get("text", "") for e in events if e["type"] == "line")
+
+
+def test_cli_run_write_action_writes_a_url_record(tool, ctx):
+    events = []
+    tool.cli_run(ctx, {"action": "write", "kind": "URL", "url": "https://flint.dev"}, events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["written"] is True
+
+
+def test_cli_run_write_rejects_empty_url_without_touching_the_hal(tool):
+    class _ExplodingHAL:
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+            raise AssertionError("must not call the HAL for an invalid message")
+
+    events = []
+    tool.cli_run(FlintContext(hal=_ExplodingHAL()), {"action": "write", "kind": "URL", "url": ""},
+                 events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["written"] is False
+
+
+def test_cli_run_write_reports_no_tag_presented(tool):
+    class _NoTagHAL:
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+            return None
+
+    events = []
+    tool.cli_run(FlintContext(hal=_NoTagHAL()), {"action": "write", "kind": "URL", "url": "https://x"},
+                 events.append, lambda: False)
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"] == {"written": False, "reason": "no tag presented"}
+
+
 def test_write_from_saved_file_skips_build_step(tool, ctx, tmp_path):
     """Opening Write from a Saved NTAG/Ultralight file (its NDEF message
     already known) starts straight at Place -- there is nothing to Build."""

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import Any
+from typing import Any, Callable
 
 from flint.core.tool import flint_tool
 from flint.ui.key_hints import render_key_hints, HINT_H
@@ -14,6 +14,7 @@ from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.keys import KEY2
 from pixie.screens.detail_screen import DetailField, DetailScreen  # noqa: F401 (kept for parity/future use)
+from pixie.screens.param_screen import ParamDef
 from pixie.widgets import (
     ButtonPad, CardGlyph, PadButton, ProgressBar, RadarPulse, ScrollableTable, StatCard,
     StatsGrid, StepTracker, StringEditor,
@@ -169,6 +170,61 @@ def _saved_write_blocked_reason(nfc_file) -> "str | None":
     return "Can't write this tag type yet"
 
 
+def _build_ndef_message(values: dict) -> bytes:
+    """Pure builder shared by the Write screen and the CLI's write action."""
+    kind = values.get("kind", "URL")
+    if kind == "URL":
+        return build_uri_record(values.get("url", ""))
+    if kind == "TEXT":
+        return build_text_record(values.get("text", ""))
+    if kind == "WIFI":
+        return build_wifi_record(values.get("ssid", ""), values.get("password", ""),
+                                  values.get("auth", "WPA2-Personal"))
+    return build_vcard_record(values.get("name", ""), values.get("phone", ""))
+
+
+def _tag_export(tag: dict) -> dict:
+    """JSON-serialisable snapshot of a scanned tag, for the CLI's read
+    action (tags carry raw bytes that json.dumps cannot encode directly)."""
+    sak = tag.get("sak")
+    ndef = tag.get("ndef")
+    version = tag.get("version")
+    exported_ndef = None
+    if ndef:
+        message = ndef.get("message")
+        records = None
+        parse_error = None
+        if message:
+            try:
+                records = [
+                    {"kind": r.kind, "type": r.type, "fields": [[label, value] for label, value in r.fields]}
+                    for r in parse_message(message)
+                ]
+            except NdefError as exc:
+                parse_error = str(exc)
+        exported_ndef = {
+            "capacity": ndef.get("capacity"),
+            "readable": ndef.get("readable"),
+            "message_hex": message.hex() if message else None,
+            "records": records,
+            "parse_error": parse_error,
+        }
+    pages = tag.get("pages")
+    return {
+        "uid": tag["uid"],
+        "type": tag["type"],
+        "atqa": tag.get("atqa"),
+        "sak": sak,
+        "family": _family_for_sak(sak),
+        "chip": _chip_name(version) if version else None,
+        "version_hex": version.hex() if version else None,
+        "ats_hex": tag["ats"].hex() if tag.get("ats") else None,
+        "ndef": exported_ndef,
+        "pages_count": len(pages) if pages else None,
+        "pages_complete": tag.get("pages_complete"),
+    }
+
+
 @flint_tool
 class NfcTool:
     id       = "nfc"
@@ -185,6 +241,20 @@ OK      Open the selected item / primary action
 UP DOWN Move
 BACK    Exit
 """
+
+    cli_params: list[ParamDef] = [
+        ParamDef(key="action", label="Action", type="enum", default="read", choices=["read", "write"]),
+        ParamDef(key="save", label="Save read result", type="bool", default=False),
+        ParamDef(key="kind", label="Write kind", type="enum", default="URL", choices=["URL", "TEXT", "WIFI", "VCARD"]),
+        ParamDef(key="url", label="URL", type="string", default="https://"),
+        ParamDef(key="text", label="Text", type="string", default=""),
+        ParamDef(key="ssid", label="SSID", type="string", default=""),
+        ParamDef(key="password", label="Password", type="string", default=""),
+        ParamDef(key="auth", label="Auth", type="enum", default="WPA2-Personal",
+                 choices=["Open", "WPA-Personal", "WPA2-Personal"]),
+        ParamDef(key="name", label="Name", type="string", default=""),
+        ParamDef(key="phone", label="Phone", type="string", default=""),
+    ]
 
     def __init__(self, library: "Library | None" = None) -> None:
         self._lib = library or Library()
@@ -632,15 +702,7 @@ BACK    Exit
     # ------------------------------------------------------------------ #
 
     def _build_write_message(self) -> bytes:
-        v = self._write_values
-        kind = v.get("kind", "URL")
-        if kind == "URL":
-            return build_uri_record(v.get("url", ""))
-        if kind == "TEXT":
-            return build_text_record(v.get("text", ""))
-        if kind == "WIFI":
-            return build_wifi_record(v.get("ssid", ""), v.get("password", ""), "WPA2-Personal")
-        return build_vcard_record(v.get("name", ""), v.get("phone", ""))
+        return _build_ndef_message(self._write_values)
 
     def _render_write(self, c: Any, img: Any, theme: Any) -> None:
         from flint.display.config import _default_font
@@ -799,3 +861,74 @@ BACK    Exit
         self._write_preset_message = message
         self._write_step = 0
         self._start_write()
+
+    # ------------------------------------------------------------------ #
+    # CLI support (Track 2) -- see docs/flint-cli.md                      #
+    # ------------------------------------------------------------------ #
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: "Callable[[dict], None]",
+        should_stop: "Callable[[], bool]",
+    ) -> None:
+        self._ctx = ctx
+        if args.get("action") == "write":
+            self._cli_write(ctx, args, emit)
+        else:
+            self._cli_read(ctx, args, emit, should_stop)
+
+    def _cli_read(self, ctx: Any, args: dict, emit: "Callable[[dict], None]",
+                  should_stop: "Callable[[], bool]") -> None:
+        caps = ctx.hal.nfc_capabilities()
+        if not caps.get("has_nfc"):
+            error = str(caps.get("error") or "No NFC hardware detected")
+            emit({"type": "line", "text": f"error: {error}"})
+            emit({"type": "result", "data": {"tags": [], "error": error}})
+            return
+
+        timeout_s = 5.0
+        emit({"type": "line", "text": f"scanning for a tag ({timeout_s:.0f}s)..."})
+        try:
+            tags = ctx.hal.nfc_scan(timeout_s=timeout_s)
+        except Exception as exc:
+            emit({"type": "line", "text": f"error: {exc}"})
+            emit({"type": "result", "data": {"tags": [], "error": str(exc)}})
+            return
+
+        for tag in tags:
+            emit({"type": "line", "text": f"uid={tag['uid']} type={tag['type']} sak={tag.get('sak')}"})
+            if args.get("save"):
+                try:
+                    nfc_file = _nfc_file_for_tag(tag)
+                    path = self._lib.save(f"Tag {tag['uid'].replace(':', '')}", nfc_file)
+                    emit({"type": "line", "text": f"saved: {path.name}"})
+                except Exception as exc:
+                    emit({"type": "line", "text": f"save failed: {exc}"})
+        if not tags:
+            emit({"type": "line", "text": "no tag found"})
+        emit({"type": "result", "data": {"tags": [_tag_export(t) for t in tags]}})
+
+    def _cli_write(self, ctx: Any, args: dict, emit: "Callable[[dict], None]") -> None:
+        try:
+            message = _build_ndef_message(args)
+        except NdefBuildError as exc:
+            emit({"type": "line", "text": f"error: {exc}"})
+            emit({"type": "result", "data": {"written": False, "reason": str(exc)}})
+            return
+
+        timeout_s = 15.0
+        emit({"type": "line", "text": f"place tag on reader ({timeout_s:.0f}s)..."})
+        try:
+            result = ctx.hal.nfc_write_ndef(message, timeout_s=timeout_s)
+        except Exception as exc:
+            emit({"type": "line", "text": f"error: {exc}"})
+            emit({"type": "result", "data": {"written": False, "reason": str(exc)}})
+            return
+        if result is None:
+            emit({"type": "line", "text": "no tag presented"})
+            emit({"type": "result", "data": {"written": False, "reason": "no tag presented"}})
+            return
+        emit({"type": "line", "text": f"written={result['written']} uid={result['uid']} reason={result['reason']}"})
+        emit({"type": "result", "data": result})
