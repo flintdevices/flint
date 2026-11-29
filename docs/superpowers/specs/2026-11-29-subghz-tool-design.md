@@ -44,6 +44,7 @@ been validated**. This tool will be the first real OTA test. Known hardware cons
 | `tools/rf/subghz.py` | The `Sub-GHz` tool (`id = "subghz"`, category RF): screens, keys, worker threads |
 | `tools/rf/_subfile.py` | Parse/write Flipper `.sub` files (RAW File and Key File). No drawing, no I/O beyond the path given |
 | `tools/rf/_sublibrary.py` | Folder browsing under `~/.flint/subghz`, safe names, path-traversal guard, rename, delete. Mirrors `tools/ir/_library.py` |
+| `tools/rf/_subsend.py` | Transmit rules: which `SubFile`s can go on air and the exact timing string. Pure logic |
 | `tools/rf/_subhistory.py` | Read history: dedupe, counters, 50-entry cap. Pure logic |
 | `flint/hal/ports.py`, `base.py`, `composite.py`, `real/rf.py`, `mock/rf.py` | New `record` method on `RfPort`, plus a `rf_record` passthrough |
 
@@ -181,17 +182,17 @@ A "SENDING" badge and an outward `RadarPulse` while the worker transmits, then a
 
 A `StringEditor` prefilled with a suggestion (`RAW_433.92_1129-1530` or `Princeton_433.92_…`).
 OK saves and shows the notice "Saved to ~/.flint/subghz/…". BACK cancels. Names go through the
-same sanitising rule as IR (`[A-Za-z0-9 ._()+-]`, max 24 chars). A name collision asks before
+same sanitising rule as IR (`[A-Za-z0-9 ._()+-]`, max 32 chars). A name collision asks before
 overwriting.
 
 ### Saved
 
 - **Browser:** same navigation as the IR library (OK enters a folder or opens a file, BACK goes up,
-  a letter jumps to the next item starting with it, F2 deletes). Each row shows a type icon
+  a letter jumps to the next item starting with it, TAB deletes, F2 is an alias). Each row shows a type icon
   (RAW / key / blocked) and the frequency on the right. When empty: "No recordings yet. Use Read or
   Read RAW, or copy .sub files to ~/.flint/subghz."
 - **File view:** the filename as the header; a "433.92 MHz · Princeton · 24 bit" line; a `PulseTrain`
-  preview (for Princeton, the encoded frame); action bar **Send / Rename / Delete**. If the file
+  preview (for Princeton, the encoded frame); action bar **Send / Rename / Delete** (TAB also deletes). If the file
   can't be sent, the reason replaces the Send button in plain language.
 
 ## Error handling
