@@ -78,6 +78,30 @@ def _family_for_sak(sak: "int | None") -> "str | None":
     return "ISO-DEP (14443-4)" if (sak & 0x20) else None
 
 
+# Short form of _family_for_sak(), for the fixed-width StatCard on Read's
+# detail screen -- the full family string ("MIFARE Classic 1K", "Type 2
+# (Ultralight/NTAG)") overflows a 2-column StatsGrid cell. Caught by
+# rendering the detail screen to PNG, not by a test.
+_SHORT_FAMILY = {
+    0x00: "Type 2",
+    0x08: "Classic 1K",
+    0x09: "Classic Mini",
+    0x18: "Classic 4K",
+    0x20: "ISO-DEP",
+    0x28: "Classic 1K",
+    0x38: "Classic 4K",
+}
+
+
+def _short_family(sak: "int | None") -> "str | None":
+    if sak is None:
+        return None
+    short = _SHORT_FAMILY.get(sak)
+    if short is not None:
+        return short
+    return "ISO-DEP" if (sak & 0x20) else None
+
+
 def _chip_name(version: "bytes | None") -> "str | None":
     if not version or len(version) != 8:
         return None
@@ -344,13 +368,19 @@ BACK    Exit
             render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
             return
 
-        if time.monotonic() < self._read_flash_until:
-            CardGlyph(found=True, phase=anim_phase()).render(c, img, (w - 26, content_top, 22, 22))
         self._read_table.rows = [
             [tag["type"], tag["uid"], _ndef_summary(tag)] for tag in self._read_tags
         ]
         self._read_table.selected_index = self._read_sel
         self._read_table.render(c, img, (0, content_top, w, content_bottom - content_top))
+        if time.monotonic() < self._read_flash_until:
+            # Drawn after the table (not before): the table's header row
+            # fully repaints this corner, which used to hide the flash
+            # entirely -- caught by rendering this state to PNG, not by a
+            # test (nothing asserted the flash was actually visible).
+            # CardGlyph silently no-ops below its 24x16 minimum (also only
+            # caught visually) -- 30x18 is the smallest size that clears it.
+            CardGlyph(found=True, phase=anim_phase()).render(c, img, (w - 32, 2, 30, 18))
         render_key_hints(c, img, hints=[("OK", "Details"), ("BACK", "Back")], text_color=t.muted)
 
     def _on_key_read(self, key: str) -> "str | None":
@@ -391,7 +421,7 @@ BACK    Exit
             (f"{len(pages)} (partial)" if pages else "-")
         cards = [
             StatCard("UID", tag["uid"]),
-            StatCard("TYPE", _family_for_sak(tag.get("sak")) or tag["type"]),
+            StatCard("TYPE", _short_family(tag.get("sak")) or tag["type"]),
             StatCard("NDEF", _ndef_summary(tag)),
             StatCard("PAGES", page_stat),
         ]
@@ -399,7 +429,13 @@ BACK    Exit
         StatsGrid(cards=cards).render(c, img, (0, content_top, w, grid_h))
 
         pad_top = content_top + grid_h + _PAD_Y
-        pad_h = h - HINT_H - _PAD_Y - pad_top
+        # When a save message is shown, the ButtonPad gives up its own row
+        # for it -- drawing the message at a fixed Y below a full-height pad
+        # used to collide with the pad's bottom border and the footer
+        # (caught by rendering this state to PNG, not by a test, since no
+        # test asserted on pixel overlap).
+        msg_h = 14 if self._read_save_msg else 0
+        pad_h = h - HINT_H - _PAD_Y - pad_top - msg_h
         pad = self._detail_button_pad()
         pad.active = "save" if self._read_saving else None
         pad.render(c, img, (_PAD_X, pad_top, w - 2 * _PAD_X, pad_h))
@@ -408,7 +444,7 @@ BACK    Exit
             from flint.display.config import _default_font
             label, value = self._read_save_msg
             msg = "Saved: " + value if label == "SAVED" else value
-            c.text((_PAD_X, h - HINT_H - 12), msg[:40], font=_default_font(t.font_size_xs), fill=t.muted)
+            c.text((_PAD_X, pad_top + pad_h + 2), msg[:40], font=_default_font(t.font_size_xs), fill=t.muted)
 
         render_key_hints(c, img, hints=[("OK", "Save"), ("BACK", "Back")], text_color=t.muted)
 
@@ -449,8 +485,11 @@ BACK    Exit
         content_top = HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
         if not self._saved_files:
+            # One line overflowed past the screen edge at 320px (caught by
+            # rendering this state to PNG, not by a test); draw_alert does
+            # not wrap, so the break is explicit here.
             draw_alert(img, (_PAD_X, content_top, w - _PAD_X, content_top + 40),
-                       "No saved tags yet. Use Read, or copy .nfc files to ~/.flint/nfc.", draw=c)
+                       "No saved tags yet. Use Read, or copy\n.nfc files to ~/.flint/nfc.", draw=c)
             render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
             return
         self._table.rows = [[name] for name in self._saved_files]
@@ -643,9 +682,13 @@ BACK    Exit
             CardGlyph(found=True, phase=anim_phase()).render(c, img, (body[0], body[1], 72, 46))
             c.text((body[0] + 84, body[1] + 8), "Written ✓", font=_default_font(t.font_size_md), fill=t.fg)
             c.text((body[0] + 84, body[1] + 26), detail[:26], font=small, fill=t.muted)
-            hints = [("OK", "Write another")]
+            # Short labels: 3 tool hints + the ToolScreen-injected F1 fill
+            # the 4-slot footer exactly; "Write another"/"Save as .nfc"
+            # overflowed their slots (caught by rendering this state to
+            # PNG, not by a test -- nothing measured the footer text).
+            hints = [("OK", "New")]
             if self._write_offer_save:
-                hints.append(("TAB", "Save as .nfc"))
+                hints.append(("TAB", "Save"))
             hints.append(("BACK", "Home"))
         else:
             draw_error(c, img, t, body, detail)
