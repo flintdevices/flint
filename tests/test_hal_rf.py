@@ -112,3 +112,29 @@ def test_mock_rf_transmit_does_not_raise():
         "manufacturer": "Unknown",
     }
     hal.rf_transmit(signal, 433.92)  # must not raise
+
+
+def test_rf_record_abstract_on_base():
+    assert getattr(inspect.getattr_static(FlintHAL, "rf_record"), "__isabstractmethod__", False)
+
+
+def test_mock_rf_record_streams_until_stopped():
+    hal = get_hal()
+    batches = []
+    calls = iter([False, False, False, True])
+    sig = hal.rf_record(433.92, stop=lambda: next(calls, True), on_pulses=batches.append)
+    assert sig is not None
+    assert _SIGNAL_KEYS <= set(sig)
+    assert sig["protocol"] == "RAW"
+    assert len(batches) == 3
+    assert [int(x) for x in sig["data"].split()] == [d for b in batches for d in b]
+    assert sig["truncated"] is False
+
+
+def test_mock_rf_record_returns_none_when_stopped_immediately():
+    assert get_hal().rf_record(433.92, stop=lambda: True, on_pulses=lambda b: None) is None
+
+
+def test_mock_rf_record_honours_max_s():
+    sig = get_hal().rf_record(433.92, stop=lambda: False, on_pulses=lambda b: None, max_s=0.05)
+    assert sig is not None and sig["truncated"] is True

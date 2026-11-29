@@ -402,6 +402,24 @@ class FlintHAL(ABC):
         """Replay a previously captured signal dict on freq_mhz."""
         ...
 
+    @abstractmethod
+    def rf_record(
+        self,
+        freq_mhz: float,
+        stop: "Callable[[], bool]",
+        on_pulses: "Callable[[list[int]], None]",
+        max_s: float = 60.0,
+    ) -> "dict | None":
+        """Record everything on freq_mhz until stop() is true (Read RAW).
+
+        Unlike rf_receive, frames are not split: silences between repeats are kept
+        (capped at 100 ms each). New pulses are passed to on_pulses in batches, from
+        the calling thread, for a live waveform. Stops by itself after max_s seconds
+        or a pulse cap, setting "truncated": True. Returns the rf_receive signal dict
+        (protocol "RAW") plus "truncated", or None if nothing was captured.
+        """
+        ...
+
     # NFC
     @abstractmethod
     def nfc_capabilities(self) -> dict:

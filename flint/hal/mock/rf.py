@@ -1,4 +1,5 @@
 import time
+from typing import Callable
 
 from flint.hal.ports import RfPort
 
@@ -54,6 +55,38 @@ class MockRfHAL(RfPort):
         if self._receive_call % 3 == 0:
             return dict(_MOCK_RAW_SIGNAL)
         return dict(_MOCK_SIGNAL)
+
+    def record(
+        self,
+        freq_mhz: float,
+        stop: Callable[[], bool],
+        on_pulses: Callable[[list[int]], None],
+        max_s: float = 60.0,
+    ) -> "dict | None":
+        pattern = [int(x) for x in _MOCK_SIGNAL["data"].split()] + [-10000]
+        out: list[int] = []
+        truncated = False
+        deadline = time.monotonic() + max_s
+        while not stop():
+            if time.monotonic() >= deadline:
+                truncated = True
+                break
+            out += pattern
+            on_pulses(list(pattern))
+            time.sleep(0.01)
+        if not out:
+            return None
+        return {
+            "freq_hz": int(freq_mhz * 1e6),
+            "protocol": "RAW",
+            "preset": "FuriHalSubGhzPresetOok650Async",
+            "key": 0,
+            "bit_len": len(out),
+            "te": _MOCK_SIGNAL["te"],
+            "data": " ".join(str(d) for d in out),
+            "manufacturer": "Unknown",
+            "truncated": truncated,
+        }
 
     def transmit(self, signal: dict, freq_mhz: float) -> None:
         time.sleep(0.001)
