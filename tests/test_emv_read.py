@@ -247,20 +247,23 @@ def test_back_in_details_returns_to_the_status_screen(tool, ctx):
 @pytest.fixture
 def loot(monkeypatch, tmp_path):
     import tools.nfc.emv_read as mod
-    monkeypatch.setattr(mod, "_LOOT_DIR", tmp_path / "EMV")
-    return tmp_path / "EMV"
+    from tools.nfc._library import Library
+    lib = Library(user_root=tmp_path / "nfc")
+    monkeypatch.setattr(mod, "_library", lambda: lib)
+    return lib
 
 
 def test_ok_in_details_saves_full_unmasked_data(tool, ctx, loot):
-    import json
     tool.init(ctx)
     assert _wait_for(lambda: tool._detail is not None)
     tool.on_key(ctx, "OK")
-    saved = list(loot.glob("*.json"))
+    saved = loot.listing()
     assert len(saved) == 1
-    data = json.loads(saved[0].read_text())
-    assert data["pan"] == "4761 7394 1234 5678"  # full PAN in the file, masked only on screen
-    assert data["name"] == "TEST CARDHOLDER"
+    nfc_file = loot.open(saved[0])
+    assert nfc_file.is_emv_extension is True
+    # Full PAN in the file, masked only on screen.
+    assert nfc_file.get("PAN") == "4761 7394 1234 5678"
+    assert nfc_file.get("Cardholder") == "TEST CARDHOLDER"
     tool.deinit(ctx)
 
 
@@ -268,8 +271,10 @@ def test_saved_file_is_private(tool, ctx, loot):
     tool.init(ctx)
     assert _wait_for(lambda: tool._detail is not None)
     tool.on_key(ctx, "OK")
-    (path,) = list(loot.glob("*.json"))
+    (name,) = loot.listing()
+    path = loot.resolve(name)
     assert (path.stat().st_mode & 0o777) == 0o600
+    tool.deinit(ctx)
 
 
 def test_save_confirms_on_screen(tool, ctx, loot):
@@ -282,9 +287,11 @@ def test_save_confirms_on_screen(tool, ctx, loot):
 
 def test_save_failure_is_shown_not_raised(tool, ctx, monkeypatch, tmp_path):
     import tools.nfc.emv_read as mod
+    from tools.nfc._library import Library
     blocker = tmp_path / "file"
     blocker.write_text("x")
-    monkeypatch.setattr(mod, "_LOOT_DIR", blocker / "EMV")  # mkdir under a file must fail
+    lib = Library(user_root=blocker / "nfc")  # mkdir under a file must fail
+    monkeypatch.setattr(mod, "_library", lambda: lib)
     tool.init(ctx)
     assert _wait_for(lambda: tool._detail is not None)
     tool.on_key(ctx, "OK")

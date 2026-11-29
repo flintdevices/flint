@@ -15,6 +15,26 @@ _ISO_DEP_ATS = bytes.fromhex("067577810280")
 
 _NDEF_TAG_UID = "04:81:B9:52:D6:2A:81"
 _NDEF_TAG_CAPACITY = 144
+_NDEF_TAG_TOTAL_PAGES = 45  # NTAG213: 45 pages total (180 B), matches the GET_VERSION bytes below
+
+
+def _ndef_tag_pages() -> list[bytes]:
+    """Page 0-2: UID/internal/lock bytes (illustrative, not a real captured
+    tag). Page 3: Capability Container matching _NDEF_TAG_CAPACITY. Pages
+    4+: the NDEF TLV built from _NDEF_URI_FLINT, padded with zero pages for
+    the rest of the tag's memory."""
+    uid_bytes = bytes(int(b, 16) for b in _NDEF_TAG_UID.split(":"))
+    page0 = uid_bytes[0:3] + bytes([0x88 ^ uid_bytes[0] ^ uid_bytes[1] ^ uid_bytes[2]])
+    page1 = uid_bytes[3:7]
+    page2 = bytes([0x00, 0x00, 0x00, 0x00])  # internal + lock bytes, illustrative
+    cc = bytes([0xE1, 0x10, _NDEF_TAG_CAPACITY // 8, 0x00])
+    tlv = bytes([0x03, len(_NDEF_URI_FLINT)]) + _NDEF_URI_FLINT + bytes([0xFE])
+    data_pages = [tlv[i:i + 4].ljust(4, b"\x00") for i in range(0, len(tlv), 4)]
+    pages = [page0, page1, page2, cc, *data_pages]
+    while len(pages) < _NDEF_TAG_TOTAL_PAGES:
+        pages.append(bytes(4))
+    return pages[:_NDEF_TAG_TOTAL_PAGES]
+
 
 _MOCK_TAGS: list[dict[str, Any]] = [
     {"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8},
@@ -33,8 +53,23 @@ _MOCK_TAGS: list[dict[str, Any]] = [
             "capacity": _NDEF_TAG_CAPACITY,
             "message": _NDEF_URI_FLINT,
         },
+        "_all_pages": _ndef_tag_pages(),
     },
 ]
+
+
+def _mock_type2_dump(tag: dict) -> "tuple[list[bytes], bool]":
+    """Mirrors RealNfcHAL._dump_type2_pages()/_type2_page_count(): a known
+    GET_VERSION reply yields the chip's full page count; anything else falls
+    back to only the NDEF-area pages derived from the Capability Container,
+    marked incomplete."""
+    from flint.hal.real.nfc import _type2_page_count
+    full_pages = tag["_all_pages"]
+    page_count = _type2_page_count(tag.get("version"))
+    if page_count:
+        return full_pages[:page_count], True
+    ndef_pages = tag["ndef"]["capacity"] // 4
+    return full_pages[:4 + ndef_pages], False
 
 # ---------------------------------------------------------------------------
 # Canned EMV/ISO-DEP APDU exchange, simulating a Visa-branded contactless
@@ -96,7 +131,13 @@ class MockNfcHAL(NfcPort):
 
     def scan(self, timeout_s: float = 3.0) -> list[dict]:
         time.sleep(0.001)
-        return [dict(t) for t in self._tags]
+        out = []
+        for t in self._tags:
+            tag = {k: v for k, v in t.items() if not k.startswith("_")}
+            if tag.get("sak") == 0 and "_all_pages" in t:
+                tag["pages"], tag["pages_complete"] = _mock_type2_dump(t)
+            out.append(tag)
+        return out
 
     # -- ISO-DEP / APDU session ------------------------------------------- #
 
@@ -119,7 +160,8 @@ class MockNfcHAL(NfcPort):
 
     # -- NDEF write --------------------------------------------------------- #
 
-    def write_ndef(self, message: bytes, timeout_s: float = 5.0) -> "dict | None":
+    def write_ndef(self, message: bytes, timeout_s: float = 5.0,
+                    on_progress: "Any" = None) -> "dict | None":
         time.sleep(0.001)
         tag = next((t for t in self._tags if t["uid"] == _NDEF_TAG_UID), None)
         if tag is None:
@@ -130,5 +172,9 @@ class MockNfcHAL(NfcPort):
         if len(message) + overhead > ndef["capacity"]:
             return {"uid": tag["uid"], "written": False,
                     "reason": f"message ({len(message)} B) exceeds tag capacity ({ndef['capacity']} B)"}
+        total_pages = max(1, (len(message) + overhead + 3) // 4)
+        if on_progress:
+            for page in range(1, total_pages + 1):
+                on_progress(page, total_pages)
         ndef["message"] = bytes(message)
         return {"uid": tag["uid"], "written": True, "reason": None}

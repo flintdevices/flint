@@ -485,7 +485,10 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
-    def nfc_write_ndef(self, message: bytes, timeout_s: float = 5.0) -> "dict | None":
+    def nfc_write_ndef(
+        self, message: bytes, timeout_s: float = 5.0,
+        on_progress: "Callable[[int, int], None] | None" = None,
+    ) -> "dict | None":
         """Waits up to timeout_s for a Type 2 (Ultralight/NTAG-compatible,
         SAK 0x00) tag already formatted with an NDEF Capability Container,
         and overwrites its NDEF TLV with `message`.
@@ -495,6 +498,10 @@ class FlintHAL(ABC):
         every expected failure (not Type 2, not NDEF-formatted, read-only,
         or message too large for the tag's capacity) without raising.
         Returns None only if no tag was presented within timeout_s.
+
+        `on_progress(pages_done, pages_total)`, when given, is called after
+        each page is written and verified by read-back -- lets a caller
+        show a real ProgressBar instead of an indeterminate spinner.
 
         Formatting a blank (non-NDEF) tag is out of scope: the tag's real
         memory layout cannot be safely guessed from the wire, only read from

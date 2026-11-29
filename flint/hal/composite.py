@@ -124,7 +124,7 @@ class CompositeHAL(FlintHAL):
     def nfc_apdu_select(self, timeout_s=5.0):                              return self._nfc.apdu_select(timeout_s)
     def nfc_apdu_transceive(self, apdu, timeout_s=3.0):                    return self._nfc.apdu_transceive(apdu, timeout_s)
     def nfc_apdu_close(self):                                              return self._nfc.apdu_close()
-    def nfc_write_ndef(self, message, timeout_s=5.0):                      return self._nfc.write_ndef(message, timeout_s)
+    def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):     return self._nfc.write_ndef(message, timeout_s, on_progress)
 
     # LoRa
     def lora_capabilities(self):                                           return self._lora.capabilities()

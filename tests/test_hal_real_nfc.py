@@ -211,6 +211,9 @@ class FakeSt25r3916:
                 if not pages:
                     self._set_irq(_IRQ_NO_RESPONSE)
                     return
+                if page in (self.tag or {}).get("read_nak_pages", ()):
+                    self._set_irq(_IRQ_NO_RESPONSE)
+                    return
                 data: list[int] = []
                 for p in range(page, page + 4):
                     data.extend(pages.get(p, [0, 0, 0, 0]))
@@ -471,15 +474,19 @@ def test_scan_omits_the_version_when_the_tag_does_not_answer_get_version():
 
 def test_get_version_is_sent_after_the_ndef_read_and_before_halt():
     """A tag without GET_VERSION support NAKs and may drop out of the active
-    state, which would lose a later NDEF read; so NDEF goes first."""
+    state, which would lose a later NDEF read; so NDEF goes first. The full
+    page dump (subproject A) deliberately reads more pages *after*
+    GET_VERSION succeeds (it needs the chip's page count from that reply),
+    so only the *first* Type 2 READ -- the NDEF phase -- is checked against
+    GET_VERSION here; a later READ after it is expected, not a regression."""
     tag = dict(_NDEF_TAG, version=_NTAG213_VERSION)
     hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
     hal.scan(timeout_s=0.5)
     sent = [c[1:3] for c in fake_spi.calls if c and c[0] == 0x80]
-    last_read = max(i for i, c in enumerate(sent) if c[:1] == [0x30])
+    first_read = min(i for i, c in enumerate(sent) if c[:1] == [0x30])
     version = sent.index([0x60])
     halt = sent.index([0x50, 0x00])
-    assert last_read < version < halt
+    assert first_read < version < halt
 
 
 def test_scan_does_not_send_get_version_to_non_type2_tags():
@@ -816,3 +823,71 @@ def test_write_ndef_succeeds_even_when_the_ack_nibble_is_never_captured():
                       device_exists=lambda path: True)
     result = hal.write_ndef(bytes([0xD1, 0x01, 0x01, ord("T"), ord("x")]), timeout_s=0.5)
     assert result["written"] is True and result["reason"] is None
+
+
+# ---------------------------------------------------------------------------
+# Full Type 2 page dump (subproject A: .nfc file format / Saved library)
+# ---------------------------------------------------------------------------
+
+def _full_ntag213_tag() -> dict:
+    """A 45-page NTAG213-shaped tag (matches _NTAG213_VERSION's storage-size
+    code): the same CC/NDEF layout as _NDEF_TAG, padded with zero pages out
+    to the chip's real total, so _type2_page_count(_NTAG213_VERSION) == 45
+    is exercised against a tag that actually has that many pages."""
+    pages = dict(_NDEF_TAG["pages"])
+    for p in range(len(pages), 45):
+        pages[p] = [0, 0, 0, 0]
+    return {**_NDEF_TAG, "pages": pages, "version": _NTAG213_VERSION}
+
+
+def test_scan_dumps_the_full_page_memory_of_a_known_chip():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_full_ntag213_tag())
+    (found,) = hal.scan(timeout_s=0.5)
+    assert found["pages_complete"] is True
+    assert len(found["pages"]) == 45
+    assert found["pages"][3] == bytes([0xE1, 0x10, 0x06, 0x00])  # CC page, unchanged
+    assert all(isinstance(p, bytes) and len(p) == 4 for p in found["pages"])
+
+
+def test_scan_reports_a_partial_dump_for_an_unknown_chip():
+    """No GET_VERSION answer at all (older Ultralight/NTAG203): falls back
+    to only the NDEF-area pages already reachable through the CC, marked
+    incomplete -- never inventing pages past what was actually read."""
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_NDEF_TAG)  # no "version" key
+    (found,) = hal.scan(timeout_s=0.5)
+    assert found["pages_complete"] is False
+    assert len(found["pages"]) * 4 == 16 + found["ndef"]["capacity"]
+
+
+def test_scan_dump_stops_on_a_failed_read_mid_dump():
+    """A tag lifted off the reader mid-dump must not raise and must not
+    pad with invented data -- the dump returns exactly the pages it got."""
+    tag = _full_ntag213_tag()
+    tag["read_nak_pages"] = {8}  # fails the 3rd READ (pages 8-11), after two good ones
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
+    (found,) = hal.scan(timeout_s=0.5)
+    assert found["pages_complete"] is False
+    assert len(found["pages"]) == 8  # pages 0-7 only (two successful 4-page READs)
+
+
+def test_scan_omits_pages_for_a_non_type2_sak():
+    tag = dict(_full_ntag213_tag(), sak=0x08)  # MIFARE Classic 1K
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=tag)
+    (found,) = hal.scan(timeout_s=0.5)
+    assert "pages" not in found
+    assert "pages_complete" not in found
+
+
+# ---------------------------------------------------------------------------
+# write_ndef() progress callback (subproject A: Write screen ProgressBar)
+# ---------------------------------------------------------------------------
+
+def test_write_ndef_reports_progress():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_NDEF_TAG)
+    calls = []
+    result = hal.write_ndef(bytes([0xD1, 0x01, 0x01, ord("T"), ord("x")]), timeout_s=0.5,
+                             on_progress=lambda d, t: calls.append((d, t)))
+    assert result["written"] is True
+    assert calls
+    assert calls[-1][0] == calls[-1][1]
+    assert [d for d, _ in calls] == list(range(1, calls[-1][1] + 1))

@@ -91,21 +91,21 @@ def test_emv_states_all_differ(ctx):
     t.deinit(ctx)
 
 
-# ------------------------------ nfc_scan ------------------------------------
+# ---------------------------------- nfc -------------------------------------
 
-def test_scan_waiting_error_and_table_differ(ctx):
-    from tools.nfc.nfc_scan import NfcScanTool, _IDLE, _SCANNING
-    t = NfcScanTool()
-    t._ctx = ctx
-    t._state = _SCANNING
+def test_nfc_read_waiting_error_and_table_differ(ctx):
+    from tools.nfc.nfc import NfcTool
+    t = NfcTool()
+    t.init(ctx)
+    t._screen = "read"
     waiting = _shot(t)
-    t._state = _IDLE
-    t._error = "no tag found"
+    t._read_error = "no tag found"
     error = _shot(t)
-    t._tags = [{"type": "NTAG", "uid": "04:AA", "sak": 0, "ndef": None}]
-    t._state = _SCANNING
+    t._read_error = None
+    t._read_tags = [{"type": "NTAG", "uid": "04:AA", "sak": 0, "ndef": None}]
     table = _shot(t)
     assert len({waiting, error, table}) == 3
+    t.deinit(ctx)
 
 
 # ------------------------------ nfc_apdu ------------------------------------
@@ -128,32 +128,39 @@ def test_apdu_states_differ(ctx):
     assert len({waiting, error, session, replied, busy}) == 5
 
 
-# ---------------------------- nfc_ndef_writer -------------------------------
+# ------------------------------- nfc (write) --------------------------------
 
-def test_ndef_writer_states_differ(ctx):
-    from tools.nfc.nfc_ndef_writer import NfcNdefWriterTool
-    t = NfcNdefWriterTool()
+def test_nfc_write_states_differ(ctx):
+    from tools.nfc.nfc import NfcTool
+    t = NfcTool()
     t.init(ctx)
-    form = _shot(t)
+    t._screen = "write"
+    build = _shot(t)
     t._writing = True
-    t._started = time.monotonic()
+    t._write_step = 1
+    t._write_started = time.monotonic()
     waiting = _shot(t)
     t._writing = False
-    t._outcome = ("ok", "UID 04:AA")
+    t._write_step = 2
+    t._write_outcome = ("ok", "UID 04:AA")
     done = _shot(t)
-    t._outcome = ("error", "no tag found")
+    t._write_outcome = ("error", "no tag found")
     error = _shot(t)
-    assert len({form, waiting, done, error}) == 4
+    assert len({build, waiting, done, error}) == 4
+    t.deinit(ctx)
 
 
-def test_ndef_writer_ok_after_error_retries_and_after_success_returns_to_form(ctx):
-    from tools.nfc.nfc_ndef_writer import NfcNdefWriterTool
-    t = NfcNdefWriterTool()
+def test_nfc_write_ok_after_error_retries_and_after_success_returns_to_build(ctx):
+    from tools.nfc.nfc import NfcTool
+    t = NfcTool()
     t.init(ctx)
-    t.set_value("url", "https://example.com")
-    t._outcome = ("ok", "UID 04:AA")
+    t._screen = "write"
+    t._write_step = 2
+    t._write_outcome = ("ok", "UID 04:AA")
     t.on_key(ctx, "OK")
-    assert t._outcome is None and not t._writing
-    t._outcome = ("error", "no tag found")
+    assert t._write_outcome is None and t._write_step == 0
+    t._write_step = 2
+    t._write_outcome = ("error", "no tag found")
     t.on_key(ctx, "OK")
-    assert _wait_for(lambda: t._outcome is not None or not t._writing)
+    assert t._write_outcome is None and t._write_step == 0
+    t.deinit(ctx)

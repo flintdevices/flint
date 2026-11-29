@@ -144,6 +144,31 @@ _NDEF_TLV_TERMINATOR = 0xFE
 _NDEF_TLV_MESSAGE = 0x03
 _MAX_NDEF_SIZE = 2040
 
+# Total page count (NXP datasheets) for the Type 2 chips this driver can
+# identify via GET_VERSION -- keyed on (product subtype, storage size code),
+# version[3] and version[6] of the 8-byte reply. Only NXP-vendor (version[1]
+# == 0x04) replies are looked up; anything else, or a tag that NAKs
+# GET_VERSION entirely, is explicitly unknown -- see _type2_page_count. (This
+# mirrors _CHIP_NAMES' three-part key (version[2], version[3], version[6]) in
+# the tool layer, minus version[2]: Ultralight (0x03) and NTAG (0x04) product
+# types that share a subtype/storage-size pair also share a memory layout.)
+_TYPE2_PAGE_COUNTS = {
+    (0x01, 0x0B): 20,   # NTAG210 / Ultralight EV1 MF0UL11
+    (0x01, 0x0E): 41,   # NTAG212 / Ultralight EV1 MF0UL21
+    (0x02, 0x0F): 45,   # NTAG213
+    (0x02, 0x11): 135,  # NTAG215
+    (0x02, 0x13): 231,  # NTAG216
+}
+
+
+def _type2_page_count(version: "bytes | None") -> "int | None":
+    """Total addressable page count for a Type 2 tag's GET_VERSION reply, or
+    None when the chip is not NXP, the reply is malformed, or it answers with
+    a storage-size code this table does not cover. Never guessed."""
+    if version is None or len(version) != 8 or version[1] != 0x04:
+        return None
+    return _TYPE2_PAGE_COUNTS.get((version[3], version[6]))
+
 # ISO14443-4 (ISO-DEP): RATS + I/R/S-block framing for APDU exchange with a
 # selected ISO-DEP tag (DESFire, EMV, MIFARE Plus SL3, NTAG 4xx, ...).
 _CMD_RATS = 0xE0
@@ -617,6 +642,23 @@ class RealNfcHAL(NfcPort):
         """Type 2 READ command: returns 16 bytes (4 pages) starting at `page`."""
         return self._transceive_with_crc([_CMD_TYPE2_READ, page], 16, timeout_s=0.012)
 
+    def _dump_type2_pages(self, page_count: int) -> "list[bytes] | None":
+        """Reads every page from 0 to page_count-1 via the already-validated
+        Type 2 READ (4 pages per call). Returns as many pages as it managed
+        to read -- a failed read mid-dump (tag lifted, timing glitch) stops
+        the loop and returns what came back so far, never raises and never
+        pads with invented data. None only if not even page 0 answered."""
+        pages: list[bytes] = []
+        page = 0
+        while page < page_count:
+            block = self._read_type2_block(page)
+            if block is None:
+                break
+            take = min(4, page_count - page)
+            pages.extend(bytes(block[i * 4:(i + 1) * 4]) for i in range(take))
+            page += 4
+        return pages or None
+
     def _read_type2_version(self) -> "bytes | None":
         """Type 2 GET_VERSION (NXP NTAG21x / MIFARE Ultralight EV1): 8 bytes
         identifying the exact chip and its memory size. None if the tag does not
@@ -723,13 +765,17 @@ class RealNfcHAL(NfcPort):
             _log.warning("nfc_write_ndef: WRITE to page %d ACK not captured (reply=%s); verifying by read-back",
                          page, response)
 
-    def _write_type2_ndef(self, message: bytes, capacity: int) -> "str | None":
+    def _write_type2_ndef(
+        self, message: bytes, capacity: int,
+        on_progress: "Callable[[int, int], None] | None" = None,
+    ) -> "str | None":
         """Builds the NDEF TLV for `message` and writes it page by page
         starting at page 4 (the first data page on every Type 2 tag),
         verifying each one by reading it back. Returns None on success, or
         a specific human-readable reason on failure -- callers must not
         collapse "too big" and "a page didn't verify" into one message;
-        they are different problems with different fixes."""
+        they are different problems with different fixes. `on_progress`,
+        when given, is called after each page verifies."""
         if len(message) < 0xFF:
             header = bytes([_NDEF_TLV_MESSAGE, len(message)])
         else:
@@ -738,7 +784,8 @@ class RealNfcHAL(NfcPort):
         if len(tlv) > capacity:
             return f"message ({len(message)} B, {len(tlv)} B as NDEF TLV) exceeds tag capacity ({capacity} B)"
         padded = tlv + bytes(-len(tlv) % 4)  # pad to a whole number of 4-byte pages
-        for offset in range(0, len(padded), 4):
+        total_pages = len(padded) // 4
+        for i, offset in enumerate(range(0, len(padded), 4), start=1):
             page = 4 + offset // 4
             if page > 0xFF:
                 return "message needs more pages than this tag's addressing supports"
@@ -747,6 +794,8 @@ class RealNfcHAL(NfcPort):
             readback = self._read_type2_block(page)
             if readback is None or list(readback[:4]) != expected:
                 return f"WRITE to page {page} could not be verified by reading it back"
+            if on_progress:
+                on_progress(i, total_pages)
         return None
 
     def _send_rats(self) -> "dict | None":
@@ -851,6 +900,23 @@ class RealNfcHAL(NfcPort):
         # GET_VERSION goes after the NDEF read: a tag that does not support it
         # NAKs and may leave the active state, which would lose a later READ.
         version = self._read_type2_version() if sak == 0x00 else None
+        # Full page dump (subproject A: .nfc file format / Saved library):
+        # a known chip (from GET_VERSION) gets its whole addressable memory;
+        # otherwise fall back to only the pages already reachable through
+        # the NDEF area above, explicitly marked incomplete. Never invented.
+        pages = None
+        pages_complete = False
+        if sak == 0x00:
+            page_count = _type2_page_count(version)
+            if page_count:
+                dumped = self._dump_type2_pages(page_count)
+                if dumped is not None:
+                    pages, pages_complete = dumped, len(dumped) == page_count
+            elif ndef is not None and ndef.get("capacity"):
+                ndef_page_count = 4 + ndef["capacity"] // 4
+                dumped = self._dump_type2_pages(ndef_page_count)
+                if dumped is not None:
+                    pages, pages_complete = dumped, False
         # ISO-DEP tags (DESFire, EMV, MIFARE Plus SL3, NTAG 4xx, ...) answer
         # RATS instead; opportunistic here so a plain scan already surfaces
         # the ATS, same read-only spirit as the Type 2 branch above.
@@ -863,6 +929,9 @@ class RealNfcHAL(NfcPort):
             tag["ndef"] = ndef
         if version is not None:
             tag["version"] = version
+        if pages is not None:
+            tag["pages"] = pages
+            tag["pages_complete"] = pages_complete
         if ats_info is not None:
             tag["ats"] = ats_info["ats"]
         return tag
@@ -1029,7 +1098,8 @@ class RealNfcHAL(NfcPort):
 
     # -- NDEF write --------------------------------------------------------- #
 
-    def write_ndef(self, message: bytes, timeout_s: float = 5.0) -> "dict | None":
+    def write_ndef(self, message: bytes, timeout_s: float = 5.0,
+                    on_progress: "Callable[[int, int], None] | None" = None) -> "dict | None":
         self._apdu_active = False
         self._ensure_hw()
         # Remembers the last non-Type-2 tag seen, so a timeout with nothing
@@ -1051,7 +1121,7 @@ class RealNfcHAL(NfcPort):
                     self._halt_selected_tag()   # not Type 2: release it, keep looking
                     time.sleep(0.05)
                     continue
-                return self._write_ndef_to_selected(found, bytes(message))
+                return self._write_ndef_to_selected(found, bytes(message), on_progress)
             if last_mismatch is not None:
                 return {"uid": last_mismatch["uid"], "written": False,
                         "reason": f"not a Type 2/Ultralight-compatible tag (SAK 0x{last_mismatch['sak']:02X})"}
@@ -1059,7 +1129,8 @@ class RealNfcHAL(NfcPort):
         finally:
             self._stop_nfc_a()
 
-    def _write_ndef_to_selected(self, found: dict, message: bytes) -> dict:
+    def _write_ndef_to_selected(self, found: dict, message: bytes,
+                                 on_progress: "Callable[[int, int], None] | None" = None) -> dict:
         """Runs the write flow against an already-selected tag and always
         halts it before returning."""
         try:
@@ -1078,7 +1149,7 @@ class RealNfcHAL(NfcPort):
                 return {"uid": found["uid"], "written": False, "reason": "unsupported capacity"}
             if (cc[3] >> 4) != 0:
                 return {"uid": found["uid"], "written": False, "reason": "tag is read-only"}
-            failure = self._write_type2_ndef(message, capacity)
+            failure = self._write_type2_ndef(message, capacity, on_progress)
             if failure is not None:
                 return {"uid": found["uid"], "written": False, "reason": failure}
             return {"uid": found["uid"], "written": True, "reason": None}
