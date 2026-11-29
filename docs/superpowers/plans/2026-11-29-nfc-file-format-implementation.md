@@ -1198,7 +1198,7 @@ state machine. Replace the `__init__`/`render`/`on_key` bodies in `tools/nfc/nfc
 ```python
 import threading
 import time
-from pixie.widgets import CardGlyph, RadarPulse, ScrollableTable, ROW_H
+from pixie.widgets import ButtonPad, CardGlyph, PadButton, RadarPulse, ScrollableTable, StatCard, StatsGrid, ROW_H
 from pixie.screens.detail_screen import DetailField, DetailScreen
 from tools.nfc._nfcfile import build_iso14443_3a, build_iso14443_4a, build_mifare_classic, build_mifare_desfire, build_ntag_ultralight
 from tools.nfc._visuals import anim_phase, draw_error, draw_waiting
@@ -1264,9 +1264,11 @@ class NfcTool:
         self._read_sel = 0
         self._read_detail_uid: "str | None" = None
         self._read_save_msg: "tuple[str, str] | None" = None
+        self._read_saving = False
         self._read_stop = threading.Event()
         self._read_thread: "threading.Thread | None" = None
         self._read_error: "str | None" = None
+        self._read_flash_until = 0.0   # monotonic deadline: CardGlyph(found=True) flashes until this
 
     def init(self, ctx) -> None:
         self._ctx = ctx
@@ -1340,6 +1342,7 @@ class NfcTool:
                 for tag in tags:
                     if not any(t["uid"] == tag["uid"] for t in self._read_tags):
                         self._read_tags.append(tag)
+                        self._read_flash_until = time.monotonic() + 1.0   # CardGlyph flash, Step 3 below
                     else:
                         idx = next(i for i, t in enumerate(self._read_tags) if t["uid"] == tag["uid"])
                         self._read_tags[idx] = tag
@@ -1366,11 +1369,15 @@ class NfcTool:
             render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
             return
 
+        flashing = time.monotonic() < self._read_flash_until
+        list_top = content_top
+        if flashing:
+            CardGlyph(found=True, phase=anim_phase()).render(c, img, (w - 26, content_top, 22, 22))
         self._read_table.rows = [
             [tag["type"], tag["uid"], _ndef_summary(tag)] for tag in self._read_tags
         ]
         self._read_table.selected_index = self._read_sel
-        self._read_table.render(c, img, (0, content_top, w, content_bottom - content_top))
+        self._read_table.render(c, img, (0, list_top, w, content_bottom - list_top))
         render_key_hints(c, img, hints=[("OK", "Details"), ("BACK", "Back")], text_color=t.muted)
 
     def _on_key_read(self, ctx, key: str) -> "str | None":
@@ -1392,6 +1399,9 @@ class NfcTool:
     def _current_read_tag(self) -> "dict | None":
         return next((t for t in self._read_tags if t["uid"] == self._read_detail_uid), None)
 
+    def _detail_button_pad(self) -> "ButtonPad":
+        return ButtonPad(buttons=[PadButton(key="save", label="Save", glyph="text", col=0, row=0)])
+
     def _render_read_detail(self, c, img, theme) -> None:
         t = theme or Theme()
         tag = self._current_read_tag()
@@ -1399,28 +1409,41 @@ class NfcTool:
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
         draw_tool_header(c, img, "TAG DETAILS", title_color=t.accent, bg_color=t.status_bg)
         content_top = HEADER_H + _PAD_Y
-        y = content_top
         if tag is None:
             render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
             return
-        rows = [
-            ("UID", tag["uid"]), ("TYPE", tag["type"]),
-            ("FAMILY", _family_for_sak(tag.get("sak")) or "-"),
-            ("NDEF", _ndef_summary(tag)),
+
+        pages = tag.get("pages")
+        page_stat = f"{len(pages)}/{len(pages)}" if pages and tag.get("pages_complete") else \
+            (f"{len(pages)} (partial)" if pages else "-")
+        cards = [
+            StatCard("UID", tag["uid"]),
+            StatCard("TYPE", _family_for_sak(tag.get("sak")) or tag["type"]),
+            StatCard("NDEF", _ndef_summary(tag)),
+            StatCard("PAGES", page_stat),
         ]
+        grid_h = 72
+        StatsGrid(cards=cards).render(c, img, (0, content_top, w, grid_h))
+
+        pad_top = content_top + grid_h + _PAD_Y
+        pad_h = h - HINT_H - _PAD_Y - pad_top
+        pad = self._detail_button_pad()
+        pad.active = "save" if self._read_saving else None
+        pad.render(c, img, (_PAD_X, pad_top, w - 2 * _PAD_X, pad_h))
+
         if self._read_save_msg:
-            rows.append(self._read_save_msg)
-        from flint.display.config import _default_font
-        small = _default_font(t.font_size_xs)
-        for label, value in rows:
-            c.text((_PAD_X, y), f"{label}: {value}", font=small, fill=t.fg)
-            y += 13
+            from flint.display.config import _default_font
+            label, value = self._read_save_msg
+            msg = "Saved: " + value if label == "SAVED" else value
+            c.text((_PAD_X, h - HINT_H - 12), msg[:40], font=_default_font(t.font_size_xs), fill=t.muted)
+
         render_key_hints(c, img, hints=[("OK", "Save"), ("BACK", "Back")], text_color=t.muted)
 
     def _on_key_read_detail(self, key: str) -> "str | None":
         if key == "OK":
             tag = self._current_read_tag()
             if tag is not None:
+                self._read_saving = True
                 try:
                     nfc_file = _nfc_file_for_tag(tag)
                     name = f"Tag {tag['uid'].replace(':', '')}"
@@ -1428,6 +1451,8 @@ class NfcTool:
                     self._read_save_msg = ("SAVED", path.name)
                 except Exception as exc:
                     self._read_save_msg = ("SAVE", f"ERR: {exc}"[:48])
+                finally:
+                    self._read_saving = False
             return None
         if key == "BACK":
             self._screen = "read"
@@ -1458,10 +1483,11 @@ git add tools/nfc/nfc.py tests/test_nfc_tool.py
 git commit -m "feat(nfc): add the Read screen (scan, list, detail, save to .nfc)"
 ```
 
-> **Note for the implementer:** Step 3 ships a working but visually minimal detail screen to keep
-> this task's scope to the state machine and the Save path. Before this tool is considered done,
-> revisit it with the `ui-review` skill against the approved design (`StatsGrid` header, `CardGlyph`
-> flash on new tag, `ButtonPad` for the Save action) — do not skip that pass silently.
+> **Visual coverage:** the detail screen uses `StatsGrid`/`StatCard` (UID/Type/NDEF/Pages) and a
+> `ButtonPad` for Save per the approved design; the tag list flashes a `CardGlyph(found=True)` for
+> 1s when a new UID is added. A dedicated `ui-review` pass over the rendered PNGs is still owed
+> before shipping (Task 10 does not run it) — call this out to the user rather than treating
+> "tests pass" as "the design is visually validated."
 
 ---
 
@@ -1512,8 +1538,54 @@ def test_saved_file_delete(tool, ctx, tmp_path):
     tool._home_sel = 1
     tool.on_key(ctx, "OK")
     tool.on_key(ctx, "OK")  # open the file
-    tool.on_key(ctx, "KEY2")  # F2 = delete
+    # Plain ISO14443-3A: Write is blocked, so the pad is [Rename, Delete] and
+    # focus starts on the first button (Rename).
+    tool.on_key(ctx, "RIGHT")
+    assert tool._saved_pad.focused.key == "delete"
+    tool.on_key(ctx, "OK")
     assert tool._lib.listing() == []
+
+
+def test_saved_file_rename(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_iso14443_3a
+    tool._lib.save("Office Badge", build_iso14443_3a(bytes.fromhex("04ABCDEF"), bytes.fromhex("0004"), 0x08))
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "OK")  # open the file
+    # Plain ISO14443-3A: Write is blocked, so the pad is [Rename, Delete] and
+    # focus starts on the first button (Rename) with no navigation needed.
+    assert tool._saved_pad.focused.key == "rename"
+    tool.on_key(ctx, "OK")
+    assert tool._screen == "saved_rename"
+    assert tool._saved_rename_editor.value == "Office Badge"   # prefilled with the current name
+    tool._saved_rename_editor._chars = list("New Name")        # simulate the edit directly
+    tool._saved_rename_editor._cursor = len(tool._saved_rename_editor._chars)
+    tool.on_key(ctx, "OK")  # confirm StringEditor
+    assert tool._screen == "saved_file"
+    assert tool._saved_open == "New Name.nfc"
+    assert tool._lib.listing() == ["New Name.nfc"]
+
+
+def test_saved_write_button_hidden_for_mifare_classic(tool, ctx, tmp_path):
+    """A Classic file (no NDEF, no write support in subproject A) must not
+    offer a Write button -- the design spec's rule that an unsupported
+    action is replaced by its reason, not hidden silently."""
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_mifare_classic
+    tool._lib.save("Classic Card", build_mifare_classic(
+        bytes.fromhex("BAE27C9D"), bytes.fromhex("0002"), 0x18, "4K", 256))
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "OK")  # open the file
+    keys = [b.key for b in tool._saved_pad.buttons]
+    assert "write" not in keys
+    assert "rename" in keys and "delete" in keys
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)  # must show the blocked reason, not crash
 ```
 
 - [ ] **Step 2: Run them, confirm they fail**
@@ -1532,7 +1604,13 @@ Add to `tools/nfc/nfc.py`'s `__init__`:
         self._saved_sel = 0
         self._saved_open: "str | None" = None
         self._saved_msg: "tuple[str, str] | None" = None
+        self._saved_pad: "ButtonPad" = ButtonPad(buttons=[])
+        self._saved_blocked_reason: "str | None" = None
+        self._saved_rename_editor: "StringEditor | None" = None
 ```
+
+Add `from pixie.widgets import StringEditor` to `tools/nfc/nfc.py`'s imports (alongside the
+`ButtonPad`/`PadButton`/`StatCard`/`StatsGrid` import added in Task 5).
 
 Extend `render`/`on_key` dispatch:
 
@@ -1541,12 +1619,16 @@ Extend `render`/`on_key` dispatch:
             self._render_saved(c, img, theme)
         elif self._screen == "saved_file":
             self._render_saved_file(c, img, theme)
+        elif self._screen == "saved_rename":
+            self._render_saved_rename(c, img, theme)
 ```
 ```python
         if self._screen == "saved":
             return self._on_key_saved(key)
         if self._screen == "saved_file":
             return self._on_key_saved_file(key)
+        if self._screen == "saved_rename":
+            return self._on_key_saved_rename(key)
 ```
 
 And the new methods:
@@ -1580,8 +1662,7 @@ And the new methods:
             self._saved_sel = max(0, min(self._saved_sel + step, len(self._saved_files) - 1))
             return None
         if key == "OK" and self._saved_files:
-            self._saved_open = self._saved_files[self._saved_sel]
-            self._saved_msg = None
+            self._enter_saved_file(self._saved_files[self._saved_sel])
             self._screen = "saved_file"
             return None
         if key == "KEY2" and self._saved_files:
@@ -1595,40 +1676,118 @@ And the new methods:
             return None
         return None
 
+    def _saved_write_blocked_reason(self, nfc_file) -> "str | None":
+        """None when the Saved file view's Write button applies; otherwise
+        the plain-language reason shown in its place, per the design spec's
+        rule that an unsupported action is replaced, not hidden silently."""
+        if nfc_file.device_type == "NTAG/Ultralight":
+            return None
+        if nfc_file.device_type == "Mifare Classic":
+            return "Can't write Classic cards yet (no keys)"
+        if nfc_file.device_type == "Mifare DESFire":
+            return "Can't write DESFire cards yet"
+        return "Can't write this tag type yet"
+
+    def _enter_saved_file(self, filename: str) -> None:
+        self._saved_open = filename
+        self._saved_msg = None
+        try:
+            nfc_file = self._lib.open(filename)
+            blocked = self._saved_write_blocked_reason(nfc_file)
+        except Exception:
+            blocked = "unreadable"
+        buttons = []
+        col = 0
+        if blocked is None:
+            buttons.append(PadButton(key="write", label="Write", glyph="text", col=col, row=0)); col += 1
+        buttons.append(PadButton(key="rename", label="Rename", glyph="text", col=col, row=0)); col += 1
+        buttons.append(PadButton(key="delete", label="Delete", glyph="text", col=col, row=0))
+        self._saved_pad = ButtonPad(buttons=buttons)
+        self._saved_blocked_reason = blocked
+
     def _render_saved_file(self, c, img, theme) -> None:
-        from flint.display.config import _default_font
+        from flint.ui.primitives import draw_alert
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
         draw_tool_header(c, img, self._saved_open or "FILE", title_color=t.accent, bg_color=t.status_bg)
-        y = HEADER_H + _PAD_Y
-        small = _default_font(t.font_size_xs)
+        content_top = HEADER_H + _PAD_Y
         try:
             nfc_file = self._lib.open(self._saved_open)
-            rows = [
-                ("TYPE", nfc_file.device_type), ("UID", nfc_file.uid.hex(":")),
-                ("ATQA", nfc_file.get("ATQA") or "-"), ("SAK", nfc_file.get("SAK") or "-"),
+            cards = [
+                StatCard("TYPE", nfc_file.device_type),
+                StatCard("UID", nfc_file.uid.hex(":")),
+                StatCard("ATQA", nfc_file.get("ATQA") or "-"),
+                StatCard("SAK", nfc_file.get("SAK") or "-"),
             ]
         except Exception as exc:
-            rows = [("ERROR", str(exc)[:40])]
+            cards = [StatCard("ERROR", str(exc)[:24])]
+        grid_h = 72
+        StatsGrid(cards=cards).render(c, img, (0, content_top, w, grid_h))
+
+        pad_top = content_top + grid_h + _PAD_Y
+        if self._saved_blocked_reason and "write" not in [b.key for b in self._saved_pad.buttons]:
+            draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), c, self._saved_blocked_reason)
+            pad_top += 20
+        pad_h = h - HINT_H - _PAD_Y - pad_top
+        self._saved_pad.render(c, img, (_PAD_X, pad_top, w - 2 * _PAD_X, pad_h))
+
         if self._saved_msg:
-            rows.append(self._saved_msg)
-        for label, value in rows:
-            c.text((_PAD_X, y), f"{label}: {value}", font=small, fill=t.fg)
-            y += 13
-        render_key_hints(c, img, hints=[("F2", "Delete"), ("BACK", "Back")], text_color=t.muted)
+            from flint.display.config import _default_font
+            c.text((_PAD_X, h - HINT_H - 12), self._saved_msg[1][:40],
+                    font=_default_font(t.font_size_xs), fill=t.muted)
+        render_key_hints(c, img, hints=[("◄►", "Select"), ("OK", "Run"), ("BACK", "Back")], text_color=t.muted)
 
     def _on_key_saved_file(self, key: str) -> "str | None":
-        if key == "KEY2":
-            path = self._lib.resolve(self._saved_open) if self._saved_open else None
-            if path is not None:
-                self._lib.delete(path)
-            self._screen = "saved"
-            self._enter_saved()
+        if key in ("LEFT", "RIGHT", "UP", "DOWN"):
+            self._saved_pad.move(key)
+            return None
+        if key == "OK":
+            action = self._saved_pad.focused.key if self._saved_pad.focused else None
+            if action == "delete":
+                path = self._lib.resolve(self._saved_open) if self._saved_open else None
+                if path is not None:
+                    self._lib.delete(path)
+                self._screen = "saved"
+                self._enter_saved()
+            elif action == "rename":
+                current = (self._saved_open or "").removesuffix(".nfc")
+                self._saved_rename_editor = StringEditor(current)
+                self._screen = "saved_rename"
+            elif action == "write":
+                nfc_file = self._lib.open(self._saved_open)
+                self._start_write_from_saved(nfc_file)
+                self._screen = "write"
             return None
         if key == "BACK":
             self._screen = "saved"
             return None
+        return None
+
+    def _render_saved_rename(self, c, img, theme) -> None:
+        from flint.display.config import _default_font
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "RENAME", title_color=t.accent, bg_color=t.status_bg)
+        c.text((_PAD_X, HEADER_H + 10), self._saved_rename_editor.display,
+                font=_default_font(t.font_size_md), fill=t.fg)
+        render_key_hints(c, img, hints=[("OK", "Confirm"), ("BACK", "Cancel")], text_color=t.muted)
+
+    def _on_key_saved_rename(self, key: str) -> "str | None":
+        done = self._saved_rename_editor.on_key(key)
+        if done is True:
+            path = self._lib.resolve(self._saved_open)
+            if path is not None:
+                try:
+                    new_path = self._lib.rename(path, self._saved_rename_editor.value)
+                    self._saved_open = new_path.name
+                except Exception as exc:
+                    self._saved_msg = ("ERR", str(exc)[:48])
+            self._screen = "saved_file"
+            self._enter_saved_file(self._saved_open)
+        elif done is False:
+            self._screen = "saved_file"
         return None
 ```
 
@@ -1658,75 +1817,312 @@ Expected: PASS (all)
 
 ```bash
 git add tools/nfc/nfc.py tests/test_nfc_tool.py
-git commit -m "feat(nfc): add the Saved browser and file view (open/delete)"
+git commit -m "feat(nfc): add the Saved browser and file view (StatsGrid, ButtonPad, Rename)"
 ```
 
-> **Note for the implementer:** Rename and Write-from-Saved (the design spec's `ButtonPad` with
-> Write/Rename/Delete) are not yet wired in this task's minimal file view — only Delete is. Task 7
-> adds Write; wiring the Saved file's "Write" action into that flow and adding Rename (via
-> `StringEditor`, already used nowhere else in this plan — see the design spec's Save/Rename
-> section) is a visual-polish follow-up to call out to the user before this ships, same as Task 5's
-> note.
+> **Visual coverage:** the file view uses `StatsGrid` for its header and a `ButtonPad` for
+> Write/Rename/Delete, with Write replaced by a `draw_alert` reason (not hidden) when the file's
+> device type can't be written in subproject A. Rename goes through `StringEditor`, prefilled with
+> the current name. `_start_write_from_saved` is called here but implemented in Task 7 below — this
+> task alone leaves it undefined; run Task 7 before testing this path end to end.
 
 ---
 
 ## Task 7: Write screen (NDEF builder, moved from `nfc_ndef_writer.py`)
 
-**Files:**
-- Modify: `tools/nfc/nfc.py`
-- Test: `tests/test_nfc_tool.py`
+**New HAL surface in this task, beyond the design spec's Architecture section:** the approved
+design's only HAL change was `scan()`'s page dump (Task 1). Giving the Write screen a real
+`ProgressBar` of "pages confirmed via read-back" (as the design's screen table calls for) needs
+`write_ndef()` to report progress as it writes — it does not today. This is a small, same-shape
+addition (an optional callback into the already-implemented, already-verified per-page write
+loop), but it is still new HAL surface the approved spec did not name. Flag it to the user when
+this task is done, rather than treating it as already covered by the spec's sign-off.
 
-- [ ] **Step 1: Write the failing test**
+**Files:**
+- Modify: `flint/hal/ports.py`, `flint/hal/base.py`, `flint/hal/composite.py`, `flint/hal/real/nfc.py`, `flint/hal/mock/nfc.py` (write-progress callback)
+- Modify: `tools/nfc/nfc.py`
+- Test: `tests/test_hal_nfc.py`, `tests/test_hal_real_nfc.py`, `tests/test_nfc_tool.py`
+
+- [ ] **Step 0a: Write the failing test for a progress callback on the mock HAL**
+
+Append to `tests/test_hal_nfc.py`:
+
+```python
+def test_mock_write_ndef_reports_progress():
+    from flint.hal.mock.nfc import MockNfcHAL
+    hal = MockNfcHAL()
+    calls = []
+    result = hal.write_ndef(b"hello", on_progress=lambda done, total: calls.append((done, total)))
+    assert result["written"] is True
+    assert calls, "on_progress was never called"
+    assert calls[-1][0] == calls[-1][1]   # the last call reports 100%
+```
+
+- [ ] **Step 0b: Run it, confirm it fails**
+
+Run: `FLINT_MOCK_HAL=1 .venv/bin/pytest tests/test_hal_nfc.py::test_mock_write_ndef_reports_progress -v`
+Expected: FAIL — `TypeError: write_ndef() got an unexpected keyword argument 'on_progress'`
+
+- [ ] **Step 0c: Add `on_progress` to every layer of the NFC HAL's `write_ndef`**
+
+In `flint/hal/ports.py`, change `NfcPort.write_ndef`'s signature:
+
+```python
+    def write_ndef(
+        self, message: bytes, timeout_s: float = 5.0,
+        on_progress: "Callable[[int, int], None] | None" = None,
+    ) -> "dict | None": ...
+```
+
+(Add `Callable` to this file's imports if not already imported — `grep -n "^from typing" flint/hal/ports.py`.)
+
+In `flint/hal/base.py`, update the matching abstract method signature the same way.
+
+In `flint/hal/composite.py`, update the passthrough:
+
+```python
+    def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+        return self._nfc.write_ndef(message, timeout_s, on_progress)
+```
+
+In `flint/hal/mock/nfc.py`, update `write_ndef`:
+
+```python
+    def write_ndef(self, message: bytes, timeout_s: float = 5.0,
+                    on_progress: "Callable[[int, int], None] | None" = None) -> "dict | None":
+        time.sleep(0.001)
+        tag = next((t for t in self._tags if t["uid"] == _NDEF_TAG_UID), None)
+        if tag is None:
+            return None
+        ndef = tag["ndef"]
+        overhead = 3 if len(message) < 0xFF else 5
+        if len(message) + overhead > ndef["capacity"]:
+            return {"uid": tag["uid"], "written": False,
+                    "reason": f"message ({len(message)} B) exceeds tag capacity ({ndef['capacity']} B)"}
+        total_pages = max(1, (len(message) + overhead + 3) // 4)
+        if on_progress:
+            for page in range(1, total_pages + 1):
+                on_progress(page, total_pages)
+        ndef["message"] = bytes(message)
+        return {"uid": tag["uid"], "written": True, "reason": None}
+```
+
+- [ ] **Step 0d: Run it, confirm it passes**
+
+Run: `FLINT_MOCK_HAL=1 .venv/bin/pytest tests/test_hal_nfc.py::test_mock_write_ndef_reports_progress -v`
+Expected: PASS
+
+- [ ] **Step 0e: Write the failing test for the real HAL threading `on_progress` through the already-validated per-page write loop**
+
+Append to `tests/test_hal_real_nfc.py` (reuse whatever fixture already backs the existing
+`_write_type2_ndef` tests in this file):
+
+```python
+def test_write_type2_ndef_reports_progress(real_hal_with_writable_fake_tag):
+    hal = real_hal_with_writable_fake_tag
+    calls = []
+    reason = hal._write_type2_ndef(b"hello", capacity=48, on_progress=lambda d, t: calls.append((d, t)))
+    assert reason is None
+    assert calls
+    assert calls[-1][0] == calls[-1][1]
+```
+
+- [ ] **Step 0f: Run it, confirm it fails**
+
+Run: `FLINT_MOCK_HAL=1 .venv/bin/pytest tests/test_hal_real_nfc.py::test_write_type2_ndef_reports_progress -v`
+Expected: FAIL — `TypeError: _write_type2_ndef() got an unexpected keyword argument 'on_progress'`
+
+- [ ] **Step 0g: Add `on_progress` to `_write_type2_ndef` and thread it through `write_ndef`**
+
+In `flint/hal/real/nfc.py`, change `_write_type2_ndef`'s signature and loop body (the method
+already shown in the design spec excerpt):
+
+```python
+    def _write_type2_ndef(
+        self, message: bytes, capacity: int,
+        on_progress: "Callable[[int, int], None] | None" = None,
+    ) -> "str | None":
+        if len(message) < 0xFF:
+            header = bytes([_NDEF_TLV_MESSAGE, len(message)])
+        else:
+            header = bytes([_NDEF_TLV_MESSAGE, 0xFF]) + len(message).to_bytes(2, "big")
+        tlv = header + message + bytes([_NDEF_TLV_TERMINATOR])
+        if len(tlv) > capacity:
+            return f"message ({len(message)} B, {len(tlv)} B as NDEF TLV) exceeds tag capacity ({capacity} B)"
+        padded = tlv + bytes(-len(tlv) % 4)
+        total_pages = len(padded) // 4
+        for i, offset in enumerate(range(0, len(padded), 4), start=1):
+            page = 4 + offset // 4
+            if page > 0xFF:
+                return "message needs more pages than this tag's addressing supports"
+            expected = list(padded[offset:offset + 4])
+            self._write_type2_block(page, expected)
+            readback = self._read_type2_block(page)
+            if readback is None or list(readback[:4]) != expected:
+                return f"WRITE to page {page} could not be verified by reading it back"
+            if on_progress:
+                on_progress(i, total_pages)
+        return None
+```
+
+Update `write_ndef`'s call site (inside `_write_ndef_to_selected`, which the earlier HAL excerpt
+in the design spec shows calling `self._write_type2_ndef(message, ...)`) to accept and forward
+`on_progress`:
+
+```python
+    def write_ndef(self, message: bytes, timeout_s: float = 5.0,
+                    on_progress: "Callable[[int, int], None] | None" = None) -> "dict | None":
+        # ... unchanged setup above this line ...
+        return self._write_ndef_to_selected(found, message, on_progress)
+
+    def _write_ndef_to_selected(self, found: dict, message: bytes,
+                                 on_progress: "Callable[[int, int], None] | None" = None) -> dict:
+        # ... unchanged body, except the call to _write_type2_ndef becomes: ...
+        reason = self._write_type2_ndef(message, ndef_capacity, on_progress)
+        # ... unchanged rest ...
+```
+
+(Locate the exact unchanged lines with `grep -n "_write_type2_ndef\|_write_ndef_to_selected" flint/hal/real/nfc.py` and edit only the signatures/call sites shown above — the surrounding control flow in both methods is untouched.)
+
+- [ ] **Step 0h: Run the real-HAL progress test, confirm it passes**
+
+Run: `FLINT_MOCK_HAL=1 .venv/bin/pytest tests/test_hal_real_nfc.py::test_write_type2_ndef_reports_progress -v`
+Expected: PASS
+
+- [ ] **Step 0i: Run the full NFC HAL test files, confirm nothing regressed**
+
+Run: `FLINT_MOCK_HAL=1 .venv/bin/pytest tests/test_hal_nfc.py tests/test_hal_real_nfc.py -v`
+Expected: PASS (all)
+
+- [ ] **Step 0j: Commit**
+
+```bash
+git add flint/hal/ports.py flint/hal/base.py flint/hal/composite.py flint/hal/real/nfc.py flint/hal/mock/nfc.py tests/test_hal_nfc.py tests/test_hal_real_nfc.py
+git commit -m "feat(nfc): write_ndef() reports per-page write progress"
+```
+
+- [ ] **Step 1: Write the failing tests for the full Build → Place → Result flow**
 
 Append to `tests/test_nfc_tool.py`:
 
 ```python
-def test_write_flow_builds_and_writes_a_url_record(tool, ctx):
+def test_write_flow_build_place_result_url(tool, ctx):
     tool.init(ctx)
     tool._home_sel = 2
     tool.on_key(ctx, "OK")  # Home -> Write
     assert tool._screen == "write"
+    assert tool._write_step == 0   # Build
     tool._write_values["url"] = "https://flint.dev"
-    tool.on_key(ctx, "OK")  # start write
+    tool.on_key(ctx, "OK")   # Build -> Place, starts the write worker
+    assert tool._write_step == 1
     import time as _time
     for _ in range(50):
         if not tool._writing:
             break
         _time.sleep(0.02)
-    assert tool._write_outcome is not None
-    assert tool._write_outcome[0] == "ok"
+    assert tool._write_step == 2   # Result
+    assert tool._write_outcome is not None and tool._write_outcome[0] == "ok"
+    assert tool._write_progress == (tool._write_progress[1], tool._write_progress[1])  # 100%
     tool.deinit(ctx)
+
+
+def test_write_flow_kind_cycle_and_text_record(tool, ctx):
+    tool.init(ctx)
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    assert tool._write_values["kind"] == "URL"
+    tool.on_key(ctx, "RIGHT")   # cycle kind: URL -> TEXT
+    assert tool._write_values["kind"] == "TEXT"
+    tool._write_values["text"] = "hello"
+    tool.on_key(ctx, "OK")
+    import time as _time
+    for _ in range(50):
+        if not tool._writing:
+            break
+        _time.sleep(0.02)
+    assert tool._write_outcome[0] == "ok"
+
+
+def test_write_success_from_home_offers_save_as_nfc(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    tool.init(ctx)
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    tool._write_values["url"] = "https://flint.dev"
+    tool.on_key(ctx, "OK")
+    import time as _time
+    for _ in range(50):
+        if not tool._writing:
+            break
+        _time.sleep(0.02)
+    assert tool._write_offer_save is True
+    tool.on_key(ctx, "TAB")   # Save as .nfc
+    assert tool._lib.listing() != []
+
+
+def test_write_from_saved_file_skips_build_step(tool, ctx, tmp_path):
+    """Opening Write from a Saved NTAG/Ultralight file (its NDEF message
+    already known) starts straight at Place -- there is nothing to Build."""
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_ntag_ultralight
+    pages = [bytes(4)] * 4 + [bytes([0x03, 5]) + b"hello"[:2], b"llo\xfe", bytes(4), bytes(4)]
+    f = build_ntag_ultralight(bytes.fromhex("0485905412"), bytes.fromhex("0044"), 0x00,
+                               "NTAG213", pages, True)
+    tool._lib.save("From Saved", f)
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")       # Home -> Saved
+    tool.on_key(ctx, "OK")       # open the only file
+    # Its pad is [Write, Rename, Delete] (NTAG/Ultralight is writable); focus starts on Write.
+    assert tool._saved_pad.focused.key == "write"
+    tool.on_key(ctx, "OK")
+    assert tool._screen == "write"
+    assert tool._write_step == 1   # Place, not Build -- the message came from the file
 ```
 
-- [ ] **Step 2: Run it, confirm it fails**
+- [ ] **Step 2: Run them, confirm they fail**
 
-Run: `FLINT_MOCK_HAL=1 .venv/bin/pytest tests/test_nfc_tool.py::test_write_flow_builds_and_writes_a_url_record -v`
-Expected: FAIL — `AttributeError: 'NfcTool' object has no attribute '_write_values'`
+Run: `FLINT_MOCK_HAL=1 .venv/bin/pytest tests/test_nfc_tool.py -k write_flow -v`
+Expected: FAIL — `AttributeError: 'NfcTool' object has no attribute '_write_step'`
 
-- [ ] **Step 3: Implement the Write screen**
+- [ ] **Step 3: Implement the full Write screen**
 
-Add to imports: `from tools.nfc._ndef import NdefBuildError, build_uri_record`
+Add to imports: `from tools.nfc._ndef import (NdefBuildError, build_text_record, build_uri_record, build_vcard_record, build_wifi_record)`
+and `from pixie.widgets import ProgressBar, StepTracker` (alongside the other `pixie.widgets`
+imports already added in Tasks 5-6).
 
-Add to `__init__`:
+Replace the `__init__` fields from the earlier minimal version with:
 
 ```python
-        self._write_values = {"url": "https://"}
+        self._write_kinds = ("URL", "TEXT", "WIFI", "VCARD")
+        self._write_values: dict = {"kind": "URL", "url": "https://", "text": "", "ssid": "",
+                                     "password": "", "name": "", "phone": ""}
+        self._write_step = 0   # 0=Build, 1=Place, 2=Result
         self._writing = False
         self._write_outcome: "tuple[str, str] | None" = None
+        self._write_progress: tuple[int, int] = (0, 0)
+        self._write_started = 0.0
+        self._write_offer_save = False
+        self._write_preset_message: "bytes | None" = None   # set by Write-from-Saved
+        self._write_steps = ["Build", "Place", "Result"]
 ```
 
-Dispatch additions in `render`/`on_key`:
+`_build_write_message()` (the pure-logic equivalent of `nfc_ndef_writer.py`'s `_build_message`):
 
 ```python
-        elif self._screen == "write":
-            self._render_write(c, img, theme)
-```
-```python
-        if self._screen == "write":
-            return self._on_key_write(key)
+    def _build_write_message(self) -> bytes:
+        v = self._write_values
+        kind = v.get("kind", "URL")
+        if kind == "URL":
+            return build_uri_record(v.get("url", ""))
+        if kind == "TEXT":
+            return build_text_record(v.get("text", ""))
+        if kind == "WIFI":
+            return build_wifi_record(v.get("ssid", ""), v.get("password", ""), "WPA2-Personal")
+        return build_vcard_record(v.get("name", ""), v.get("phone", ""))
 ```
 
-New methods:
+`_render_write`:
 
 ```python
     def _render_write(self, c, img, theme) -> None:
@@ -1735,73 +2131,162 @@ New methods:
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
         draw_tool_header(c, img, "NFC - WRITE", title_color=t.accent, bg_color=t.status_bg)
-        body = (_PAD_X, HEADER_H + _PAD_Y, w - 2 * _PAD_X, h - HEADER_H - HINT_H - 2 * _PAD_Y)
+        top = HEADER_H + _PAD_Y
+        StepTracker(self._write_steps, self._write_step).render(c, img, (_PAD_X, top, w - 2 * _PAD_X, STEPS_H))
+        body = (_PAD_X, top + STEPS_H, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top - STEPS_H)
         small = _default_font(t.font_size_xs)
-        if self._writing:
-            draw_waiting(c, img, t, body, "Place a blank tag", ["Encoste a tag em branco", "para gravar."])
+
+        if self._write_step == 0:
+            kind = self._write_values["kind"]
+            c.text((body[0], body[1]), f"KIND: {kind}  (◄ ► to change)", font=small, fill=t.fg)
+            field = {"URL": "url", "TEXT": "text", "WIFI": "ssid", "VCARD": "name"}[kind]
+            c.text((body[0], body[1] + 14), f"{field.upper()}: {self._write_values.get(field, '')}",
+                    font=small, fill=t.fg)
+            render_key_hints(c, img, hints=[("◄►", "Kind"), ("OK", "Next"), ("BACK", "Home")], text_color=t.muted)
+            return
+
+        if self._write_step == 1:
+            if self._writing:
+                done, total = self._write_progress
+                CardGlyph(found=False, phase=anim_phase()).render(c, img, (body[0], body[1], 56, 36))
+                RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (body[0] + 2, body[1] + 38, 52, 40))
+                c.text((body[0] + 68, body[1] + 2), "Place a blank tag", font=_default_font(t.font_size_md), fill=t.fg)
+                if total:
+                    ProgressBar(fraction=done / total, color=t.accent).render(
+                        c, img, (body[0] + 68, body[1] + 24, body[2] - 68, 8))
+                    c.text((body[0] + 68, body[1] + 34), f"{done}/{total} pages", font=small, fill=t.muted)
+            else:
+                draw_waiting(c, img, t, body, "Place a blank tag", ["Hold it flat on the reader."])
             render_key_hints(c, img, hints=[("BACK", "Cancel")], text_color=t.muted)
             return
-        if self._write_outcome is not None:
-            label, detail = self._write_outcome
-            if label == "ok":
-                CardGlyph(found=True, phase=anim_phase()).render(c, img, (body[0], body[1], 72, 46))
-                c.text((body[0] + 84, body[1] + 8), "Written ✓", font=_default_font(t.font_size_md), fill=t.fg)
-                c.text((body[0] + 84, body[1] + 26), detail[:26], font=small, fill=t.muted)
-            else:
-                draw_error(c, img, t, body, detail)
-            render_key_hints(c, img, hints=[("OK", "Write another"), ("BACK", "Home")], text_color=t.muted)
-            return
-        c.text((body[0], body[1]), f"URL: {self._write_values.get('url', '')}", font=small, fill=t.fg)
-        render_key_hints(c, img, hints=[("OK", "Write"), ("BACK", "Home")], text_color=t.muted)
+
+        label, detail = self._write_outcome or ("error", "unknown")
+        if label == "ok":
+            CardGlyph(found=True, phase=anim_phase()).render(c, img, (body[0], body[1], 72, 46))
+            c.text((body[0] + 84, body[1] + 8), "Written ✓", font=_default_font(t.font_size_md), fill=t.fg)
+            c.text((body[0] + 84, body[1] + 26), detail[:26], font=small, fill=t.muted)
+            hints = [("OK", "Write another")]
+            if self._write_offer_save:
+                hints.append(("TAB", "Save as .nfc"))
+            hints.append(("BACK", "Home"))
+        else:
+            draw_error(c, img, t, body, detail)
+            hints = [("OK", "Retry"), ("BACK", "Home")]
+        render_key_hints(c, img, hints=hints, text_color=t.muted)
 
     def _on_key_write(self, key: str) -> "str | None":
-        if self._writing:
-            return None
-        if self._write_outcome is not None:
+        if self._write_step == 0:
+            if key in ("LEFT", "RIGHT"):
+                kinds = self._write_kinds
+                i = kinds.index(self._write_values["kind"])
+                self._write_values["kind"] = kinds[(i + (1 if key == "RIGHT" else -1)) % len(kinds)]
+                return None
             if key == "OK":
-                self._write_outcome = None
+                self._start_write()
                 return None
             if key == "BACK":
-                self._write_outcome = None
                 self._screen = "home"
                 return None
             return None
+        if self._write_step == 1:
+            if key == "BACK" and not self._writing:
+                self._write_step = 0
+                self._screen = "home"
+            return None
+        # Result
         if key == "OK":
-            self._start_write()
+            self._write_step, self._write_outcome = 0, None
+            self._write_preset_message = None
+            return None
+        if key == "TAB" and self._write_offer_save and self._write_outcome and self._write_outcome[0] == "ok":
+            self._save_last_write()
             return None
         if key == "BACK":
+            self._write_step, self._write_outcome = 0, None
+            self._write_preset_message = None
             self._screen = "home"
             return None
         return None
 
     def _start_write(self) -> None:
-        try:
-            message = build_uri_record(self._write_values.get("url", ""))
-        except NdefBuildError as exc:
-            self._write_outcome = ("error", str(exc))
-            return
+        if self._write_preset_message is not None:
+            message = self._write_preset_message
+        else:
+            try:
+                message = self._build_write_message()
+            except NdefBuildError as exc:
+                self._write_outcome = ("error", str(exc))
+                self._write_step = 2
+                return
+        self._write_step = 1
         self._writing = True
+        self._write_progress = (0, 0)
+        self._write_started = time.monotonic()
         threading.Thread(target=self._write_worker, args=(message,), daemon=True).start()
+
+    def _on_write_progress(self, done: int, total: int) -> None:
+        self._write_progress = (done, total)
 
     def _write_worker(self, message: bytes) -> None:
         try:
-            result = self._ctx.hal.nfc_write_ndef(message, timeout_s=15.0)
+            result = self._ctx.hal.nfc_write_ndef(message, timeout_s=15.0, on_progress=self._on_write_progress)
             if result is None:
                 self._write_outcome = ("error", "no tag found")
             elif result["written"]:
                 self._write_outcome = ("ok", f"UID {result['uid']}")
+                self._write_offer_save = self._write_preset_message is None   # only offer from Home -> Write
+                self._write_last_message = message
             else:
                 self._write_outcome = ("error", str(result["reason"]))
         except Exception as exc:
             self._write_outcome = ("error", str(exc))
         finally:
             self._writing = False
+            self._write_step = 2
+
+    def _save_last_write(self) -> None:
+        from tools.nfc._nfcfile import build_ntag_ultralight
+        tlv = bytes([0x03, len(self._write_last_message)]) + self._write_last_message + bytes([0xFE])
+        pages = [tlv[i:i + 4].ljust(4, b"\x00") for i in range(0, len(tlv), 4)]
+        f = build_ntag_ultralight(uid=b"\x00\x00\x00\x00", atqa=b"\x00\x00", sak=0x00,
+                                   ntag_type=None, pages=[bytes(4)] * 4 + pages, pages_complete=False)
+        try:
+            self._lib.save(f"NDEF {self._write_values.get('kind', 'URL')}", f)
+            self._write_offer_save = False
+        except Exception:
+            pass
+
+    def _start_write_from_saved(self, nfc_file) -> None:
+        """Entry point used by the Saved file view's Write button (Task 6):
+        replays the file's stored NDEF message instead of building a new
+        one, so the flow starts at Place, not Build."""
+        from tools.nfc._ndef import parse_message
+        page_entries = sorted(nfc_file.get_prefixed("Page "), key=lambda kv: int(kv[0].split()[1]))
+        memory = b"".join(bytes.fromhex(v.replace(" ", "")) for _, v in page_entries[4:])  # pages 4+ are data
+        message = None
+        offset = 0
+        while offset + 2 <= len(memory):
+            tlv_type, length = memory[offset], memory[offset + 1]
+            if tlv_type == 0x03:
+                message = memory[offset + 2:offset + 2 + length]
+                break
+            if tlv_type == 0x00:
+                offset += 1
+                continue
+            offset += 2 + length
+        self._write_preset_message = message or b""
+        self._write_step = 0
+        self._start_write()
 ```
 
-- [ ] **Step 4: Run the test, confirm it passes**
+(`STEPS_H` is already imported via `tools.nfc._visuals` in Task 5's imports — confirm with
+`grep -n "STEPS_H" tools/nfc/nfc.py` once this is written; if it is not yet imported, add it to
+the `from tools.nfc._visuals import ...` line.)
 
-Run: `FLINT_MOCK_HAL=1 .venv/bin/pytest tests/test_nfc_tool.py::test_write_flow_builds_and_writes_a_url_record -v`
-Expected: PASS
+- [ ] **Step 4: Run the Write tests, confirm they pass**
+
+Run: `FLINT_MOCK_HAL=1 .venv/bin/pytest tests/test_nfc_tool.py -k write -v`
+Expected: PASS (all)
 
 - [ ] **Step 5: Run the full `test_nfc_tool.py`**
 
@@ -1812,15 +2297,17 @@ Expected: PASS (all)
 
 ```bash
 git add tools/nfc/nfc.py tests/test_nfc_tool.py
-git commit -m "feat(nfc): add the Write screen (URL NDEF record, from nfc_ndef_writer.py)"
+git commit -m "feat(nfc): full Write screen (Build/Place/Result, all NDEF kinds, Save as .nfc, Write-from-Saved)"
 ```
 
-> **Note for the implementer:** This step ports only the URL record kind and drops the
-> `StepTracker`/`ProgressBar`-driven Build→Place→Result flow from the approved design, plus the
-> other NDEF kinds (Text/WIFI/VCARD) `nfc_ndef_writer.py` already supports, and the "Save as .nfc"
-> offer after a successful write. All of that is real, already-designed scope that a full
-> implementation must still add — this task only proves the write path end to end. Flag the gap
-> explicitly before calling subproject A done; do not let it pass as finished silently.
+> **Visual coverage:** this closes the gaps flagged earlier — `StepTracker` Build→Place→Result,
+> a `ProgressBar` driven by `write_ndef`'s new per-page `on_progress` callback, all four NDEF kinds
+> from `nfc_ndef_writer.py` (URL/Text/WIFI/vCard), the "Save as .nfc" offer after a Home→Write
+> success, and Write-from-Saved. `_save_last_write`'s reconstructed NTAG/Ultralight file only has
+> the pages it can derive from the NDEF TLV it just wrote (`pages_complete=False`, UID left as
+> zeros since a freshly-written blank tag's real UID was never read back here) — this is an honest
+> partial file, not a full re-scan; a full Save should instead trigger a fresh `scan()` after the
+> write; note this as a smaller follow-up rather than silently claiming parity with Read's Save.
 
 ---
 
@@ -2006,18 +2493,21 @@ Expected: prints `OK [...]` listing `nfc`, `emv_read`, `nfc_apdu`, `nfc_settings
 
 ## Explicitly out of scope for this plan (flag to the user, do not silently add)
 
-- The full `StatsGrid`/`CardGlyph`-flash/`ButtonPad` visual treatment from the approved design for
-  Read's detail screen and Saved's file view (Tasks 5 and 6 ship a functional but visually minimal
-  version — see their implementer notes).
-- The `StepTracker` Build→Place→Result flow, `ProgressBar`-driven write progress, the other NDEF
-  record kinds (Text/WIFI/VCARD), and the "Save as .nfc" offer after a Home→Write success (Task 7's
-  implementer note).
-- Rename, and Write-from-a-Saved-file (Task 6's implementer note).
-- A `ui-review` pass over every rendered state, as the design spec's Testing section requires.
-- On-device hardware validation (full page dump, RATS/APDU, Type 2 WRITE against real tags, and the
-  cross-device `.nfc` file exchange with a real Flipper/Momentum) — needs physical hardware, run by
-  the user, per the design spec's "On device" testing section.
+Tasks 1-9 now implement every screen/state and every widget named in the approved design
+(`StatsGrid`, `CardGlyph` flash, `ButtonPad`, `StepTracker`, `ProgressBar`, `StringEditor`
+Rename, all four NDEF kinds, Save-as-.nfc, Write-from-Saved). What remains out of scope for this
+plan is verification, not missing feature surface:
 
-These are real gaps between this plan and the approved design, not just nice-to-haves — surface
-them to the user once this plan's tasks are done, rather than letting "tests pass" read as "the
-design is fully implemented."
+- A `ui-review` pass over every rendered state (Home; Read in each phase; Saved empty/browser/
+  file view/rename; Write in each `StepTracker` phase), as the design spec's Testing section
+  requires. Task 10 runs `pytest`/`make lint`, not `ui-review` — that is a separate, deliberate
+  step to run before calling subproject A done.
+- On-device hardware validation (full page dump, RATS/APDU, Type 2 WRITE against real tags, and
+  the cross-device `.nfc` file exchange with a real Flipper/Momentum) — needs physical hardware,
+  run by the user, per the design spec's "On device" testing section.
+- `_save_last_write`'s reconstructed file after a Home→Write success is a partial, honestly-marked
+  dump (UID zeroed, `pages_complete=False`) rather than a fresh re-scan of the just-written tag —
+  flagged in Task 7's commit note as a smaller follow-up, not a blocker to running this plan.
+
+Surface these to the user once this plan's tasks are done, rather than letting "tests pass" read
+as "the design is fully validated, including on real hardware."
