@@ -1,8 +1,9 @@
 """Saved Sub-GHz signals: a browsable tree of Flipper ``.sub`` files (no drawing).
 
 Everything lives under ``~/.flint/subghz``. New captures are saved at the top level;
-sub-folders (e.g. files copied from a Flipper) are browsable. Files are plain Flipper
-``.sub``, so they can be copied to and from a Flipper or Momentum.
+sub-folders (e.g. files copied from a Flipper) are browsable. The downloaded community
+collection lives in ``UberGuidoZ/`` (read-only in the UI; re-download to update). Files
+are plain Flipper ``.sub``, so they can be copied to and from a Flipper or Momentum.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from pathlib import Path
 from tools.rf._subfile import SubFile, save
 
 USER_ROOT = Path.home() / ".flint" / "subghz"
+DB_DIRNAME = "UberGuidoZ"
 MAX_NAME = 32
 _SAFE = re.compile(r"[^A-Za-z0-9 ._()+-]")
 
@@ -33,6 +35,18 @@ class SubLibrary:
 
     def _inside(self, path: Path) -> bool:
         return self.user_root.resolve() in path.resolve().parents
+
+    @property
+    def db_dir(self) -> Path:
+        return self.user_root / DB_DIRNAME
+
+    def has_database(self) -> bool:
+        return self.db_dir.is_dir() and any(self.db_dir.iterdir())
+
+    def is_user_file(self, path: Path) -> bool:
+        """True for signals the user may edit: not part of the downloaded database."""
+        resolved = path.resolve()
+        return self._inside(path) and self.db_dir.resolve() not in resolved.parents
 
     def listing(self, rel: tuple[str, ...] = ()) -> tuple[list[str], list[str]]:
         """(folders, .sub files) at ``rel``, case-insensitively sorted."""
@@ -64,6 +78,8 @@ class SubLibrary:
         return path
 
     def rename(self, path: Path, name: str) -> Path:
+        if not self.is_user_file(path):
+            raise PermissionError("downloaded files can't be renamed")
         clean = clean_name(name)
         if not clean:
             raise ValueError("name must not be empty")
@@ -76,5 +92,5 @@ class SubLibrary:
         return new
 
     def delete(self, path: Path) -> None:
-        if self._inside(path):
+        if self.is_user_file(path):
             path.unlink(missing_ok=True)

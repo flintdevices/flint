@@ -19,7 +19,7 @@ from pixie.widgets import (
     StepTracker, draw_scrollbar,
 )
 from pixie.widgets.string_editor import StringEditor
-from tools.rf import _subsend
+from tools.rf import _subdb, _subsend
 from tools.rf._subfile import SubFile, SubFileError, from_signal, load
 from tools.rf._subhistory import HistoryEntry, SignalHistory, entry_label, entry_tag
 from tools.rf._sublibrary import SubLibrary, clean_name, suggest_name
@@ -44,8 +44,8 @@ _REC_MAX_S = 60.0                # provisional until GDO0 noise is measured on d
 _LIVE_TAIL = 400                 # pulses kept for the scrolling REC waveform
 _SENT_FLASH_S = 2.0
 
-_HOME, _READ, _DETAIL, _RAW, _BROWSE, _FILE, _NAME = (
-    "home", "read", "detail", "raw", "browse", "file", "name",
+_HOME, _READ, _DETAIL, _RAW, _BROWSE, _FILE, _NAME, _DOWNLOAD = (
+    "home", "read", "detail", "raw", "browse", "file", "name", "download",
 )
 _HOME_ROWS = ("Read", "Read RAW", "Saved")
 _HOME_BLURBS = (
@@ -55,6 +55,7 @@ _HOME_BLURBS = (
 )
 _READ_STEPS = ["Tune", "Listen", "Pick"]
 _RAW_STEPS = ["Tune", "Record", "Result"]
+_DL_STEPS = ["List", "Download", "Done"]
 
 
 @flint_tool
@@ -79,6 +80,9 @@ a few times while recording, then save or send the recording.
 Your .sub files in ~/.flint/subghz. Copy files from a Flipper there.
 A RAW recording flint recognizes offers Decode: save its protocol and
 key as a separate file instead of just the raw timing.
+"Download database" fetches the UberGuidoZ/Flipper community collection
+(GPL-3.0) into UberGuidoZ/, read-only. Files flint can't send yet are
+marked when you browse them.
 
 # Controls
 Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)
@@ -135,6 +139,9 @@ BACK     Back / stop / exit
         self._path: Path | None = None
         self._file: SubFile | None = None
         self._file_error: str | None = None
+        # saved: database download
+        self._dl: dict[str, Any] = {"state": "confirm", "stage": "", "done": 0,
+                                     "total": None, "files": 0, "error": None}
 
     # ------------------------------------------------------------------ #
     # Contract                                                            #
@@ -183,7 +190,7 @@ BACK     Back / stop / exit
             return None
         handler = {
             _HOME: self._key_home, _NAME: self._key_name,
-            _BROWSE: self._key_browse, _FILE: self._key_file,
+            _BROWSE: self._key_browse, _FILE: self._key_file, _DOWNLOAD: self._key_download,
             _RAW: self._key_raw, _READ: self._key_read, _DETAIL: self._key_detail,
         }[self._screen]
         return handler(key)
@@ -408,12 +415,18 @@ BACK     Back / stop / exit
     def _open_dir(self) -> None:
         self._folders, self._files = self._lib.listing(self._rel)
 
+    def _off(self) -> int:
+        """Rows before the folders: the database action row, shown at the root only."""
+        return 0 if self._rel else 1
+
     def _browse_rows(self) -> list[str]:
-        return [f + "/" for f in self._folders] + self._files
+        action = [] if self._rel else [
+            "Update database" if self._lib.has_database() else "Download database"]
+        return action + [f + "/" for f in self._folders] + self._files
 
     def _key_browse(self, key: str) -> str | None:
         rows = self._browse_rows()
-        nf = len(self._folders)
+        off, nf = self._off(), len(self._folders)
         if key in ("UP", "DOWN", "LEFT", "RIGHT"):
             self._move(key, len(rows))
         elif len(key) == 1 and key.isalpha() and rows:      # jump to next entry with that letter
@@ -421,24 +434,31 @@ BACK     Back / stop / exit
             self._sel = next((i for i in order if rows[i].lower().startswith(key.lower())),
                              self._sel)
         elif key == "OK" and rows:
-            if self._sel < nf:
-                self._rel += (self._folders[self._sel],)
+            if self._sel < off:
+                self._dl = {"state": "confirm", "stage": "", "done": 0, "total": None,
+                            "files": 0, "error": None}
+                self._goto(_DOWNLOAD)
+            elif self._sel < off + nf:
+                self._rel += (self._folders[self._sel - off],)
                 self._open_dir()
                 self._sel = 0
             else:
-                path = self._lib.resolve(self._rel, self._files[self._sel - nf])
+                path = self._lib.resolve(self._rel, self._files[self._sel - off - nf])
                 if path is not None:
                     self._open_file(path)
-        elif key in _DEL_KEYS and rows and self._sel >= nf:
-            path = self._lib.resolve(self._rel, self._files[self._sel - nf])
-            if path is not None:
+        elif key in _DEL_KEYS and rows and self._sel >= off + nf:
+            path = self._lib.resolve(self._rel, self._files[self._sel - off - nf])
+            if path is not None and self._lib.is_user_file(path):
                 self._confirm_delete(path)
+            else:
+                self._notice, self._notice_variant = "Downloaded files can't be deleted.", "error"
         elif key == "BACK":
             if self._rel:
                 prev = self._rel[-1]
                 self._rel = self._rel[:-1]
                 self._open_dir()
-                self._sel = self._folders.index(prev) if prev in self._folders else 0
+                self._sel = self._off() + (
+                    self._folders.index(prev) if prev in self._folders else 0)
             else:
                 self._goto(_HOME, 2)
         return None
@@ -468,7 +488,8 @@ BACK     Back / stop / exit
                 labels.append("Decode")
             if _subsend.signal_for(self._file)[0] is not None:
                 labels.append("Send")
-        labels += ["Rename", "Delete"]
+        if self._lib.is_user_file(path):
+            labels += ["Rename", "Delete"]
         self._set_actions(labels)
         self._sent_at = None
         self._goto(_FILE)
@@ -479,13 +500,16 @@ BACK     Back / stop / exit
             self._sending = False
             self._open_dir()
             name = self._path.name if self._path else ""
-            self._goto(_BROWSE, len(self._folders)
+            self._goto(_BROWSE, self._off() + len(self._folders)
                        + (self._files.index(name) if name in self._files else 0))
             return None
         if self._sending or self._path is None:
             return None
         if key in _DEL_KEYS:
-            self._confirm_delete(self._path)
+            if self._lib.is_user_file(self._path):
+                self._confirm_delete(self._path)
+            else:
+                self._notice, self._notice_variant = "Downloaded files can't be deleted.", "error"
             return None
         action = self._action_key(key)
         if action == "Send" and self._file is not None:
@@ -535,6 +559,49 @@ BACK     Back / stop / exit
         self._tags.pop(path, None)
         self._open_dir()
         self._goto(_BROWSE, min(self._sel, max(0, len(self._browse_rows()) - 1)))
+
+    # --- saved: database download -------------------------------------------
+
+    def _key_download(self, key: str) -> str | None:
+        state = self._dl["state"]
+        if key == "BACK":
+            self._orphan()
+            if state == "running":
+                self._dl["state"] = "confirm"
+                return None
+            self._rel = ()
+            self._open_dir()
+            self._goto(_BROWSE)
+        elif key == "OK" and state in ("confirm", "error"):
+            gen = self._orphan()
+            self._dl = {"state": "running", "stage": "list", "done": 0, "total": None,
+                        "files": 0, "error": None}
+            threading.Thread(target=self._download_worker, args=(gen,), daemon=True).start()
+        elif key == "OK" and state == "done":
+            self._rel = ()
+            self._open_dir()
+            self._goto(_BROWSE, 1)
+        return None
+
+    def _download_worker(self, gen: int) -> None:
+        def progress(stage: str, done: int, total: int | None) -> None:
+            with self._lock:
+                if gen == self._gen:
+                    self._dl.update(stage=stage, done=done, total=total)
+
+        try:
+            count = _subdb.download_database(
+                self._lib.db_dir, progress, should_stop=lambda: gen != self._gen)
+            result: dict[str, Any] = {"state": "done", "files": count}
+        except _subdb.Cancelled:
+            return
+        except _subdb.DownloadError as exc:
+            result = {"state": "error", "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001 — never leave the screen stuck on "running"
+            result = {"state": "error", "error": str(exc) or type(exc).__name__}
+        with self._lock:
+            if gen == self._gen:
+                self._dl.update(result)
 
     # --- naming (save / rename) -------------------------------------------
 
@@ -662,6 +729,7 @@ BACK     Back / stop / exit
         {
             _HOME: self._render_home, _NAME: self._render_name,
             _BROWSE: self._render_browse, _FILE: self._render_file,
+            _DOWNLOAD: self._render_download,
             _RAW: self._render_raw, _READ: self._render_read, _DETAIL: self._render_detail,
         }[self._screen](c, img, t, body)
         if self._modal is not None and self._modal.active:
@@ -748,26 +816,79 @@ BACK     Back / stop / exit
         x, y, w, h = body
         self._badge(c, img, t, clip("/".join(self._rel) or "Saved", 18))
         rows = self._browse_rows()
-        nf = len(self._folders)
-        if not rows:
+        off, nf = self._off(), len(self._folders)
+        tagged: list[tuple[str, str]] = []
+        for i, r in enumerate(rows):
+            if i < off + nf:
+                tagged.append((r, ""))
+                continue
+            p = self._lib.resolve(self._rel, r)
+            tagged.append((r[:-4], self._file_tag(p) if p is not None else ""))
+        nothing_saved = not self._rel and len(rows) == off   # only the action row
+        top = 0
+        if nothing_saved:
+            draw_alert(img, (x, y, x + w, y + 18), "No recordings yet.", draw=c, variant="info")
+            top = 22
+        elif self._rel and not rows:
+            draw_alert(img, (x, y, x + w, y + 18), "This folder is empty.", draw=c, variant="info")
+            top = 22
+        if rows:
+            lh = h - top - (18 if self._notice else 0)
+            self._render_list(c, t, (x, y + top, w, min(lh, 2 * (ROW_H + 2)) if top else lh),
+                              tagged, self._sel)
+        if nothing_saved:
             xs = _default_font(t.font_size_xs)
-            msg = "This folder is empty." if self._rel else "No recordings yet."
-            draw_alert(img, (x, y, x + w, y + 18), msg, draw=c, variant="info")
             for i, line in enumerate(("Use Read or Read RAW to catch a remote,",
-                                      "or copy .sub files from a Flipper",
-                                      "to ~/.flint/subghz.")):
-                c.text((x, y + 26 + i * 12), fit(xs, line, w), font=xs, fill=t.muted)
-        else:
-            tagged: list[tuple[str, str]] = []
-            for i, r in enumerate(rows):
-                if i < nf:
-                    tagged.append((r, ""))
-                    continue
-                p = self._lib.resolve(self._rel, r)
-                tagged.append((r[:-4], self._file_tag(p) if p is not None else ""))
-            self._render_list(c, t, (x, y, w, h - (18 if self._notice else 0)), tagged, self._sel)
+                                      "or download the community collection",
+                                      "below. Files live in ~/.flint/subghz.")):
+                c.text((x, y + 70 + i * 12), fit(xs, line, w), font=xs, fill=t.muted)
         self._notice_bar(c, img, t, body)
         self._hints(c, img, t, [("OK", "Open"), ("TAB", "Delete"), ("BACK", "Back")])
+
+    def _render_download(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        d = self._dl
+        small = _default_font(t.font_size_xs)
+        step = {"confirm": 0, "error": 0, "done": 2}.get(
+            d["state"], 1 if d["stage"] == "download" else 0)
+        StepTracker(_DL_STEPS, step).render(c, img, (x, y, w, _STEPS_H))
+        y += _STEPS_H
+        if d["state"] == "confirm":
+            draw_alert(img, (x, y, x + w, y + 18), "Needs Wi-Fi. ~150 MB, many files.",
+                       draw=c, variant="info")
+            c.text((x, y + 26), "Gets thousands of community Sub-GHz", font=small, fill=t.fg)
+            c.text((x, y + 38), "signals (UberGuidoZ/Flipper, GPL-3.0)", font=small, fill=t.muted)
+            c.text((x, y + 50), "into ~/.flint/subghz/UberGuidoZ.", font=small, fill=t.muted)
+            c.text((x, y + 62), "Unsendable files are marked later.", font=small, fill=t.muted)
+            self._hints(c, img, t, [("OK", "Download"), ("BACK", "Cancel")])
+        elif d["state"] == "running":
+            RadarPulse(anim_phase(), color=t.accent, bg=t.bg, outward=False).render(
+                c, img, (x, y, 56, 56))
+            tx = x + 68
+            listing = d["stage"] == "list"
+            c.text((tx, y + 2), "Listing files..." if listing else "Downloading...",
+                   font=_default_font(t.font_size_md), fill=WARNING)
+            total = d["total"]
+            if not listing:
+                c.text((tx, y + 22), f"{d['done']} of {total} files" if total
+                       else f"{d['done']} files", font=small, fill=t.fg)
+            frac = (d["done"] / total) if (total and not listing) else anim_phase(1.6)
+            ProgressBar(frac, color=t.accent).render(c, img, (tx, y + 40, w - 68, 8))
+            self._hints(c, img, t, [("BACK", "Cancel")])
+        elif d["state"] == "done":
+            draw_alert(img, (x, y, x + w, y + 18), f"Done! {d['files']} files saved.",
+                       draw=c, variant="success")
+            c.text((x, y + 26), "Open Saved > UberGuidoZ and pick a", font=small, fill=t.fg)
+            c.text((x, y + 38), "category. Unsupported files are marked.", font=small, fill=t.muted)
+            self._hints(c, img, t, [("OK", "Browse"), ("BACK", "Back")])
+        else:
+            draw_alert(img, (x, y, x + w, y + 18), clip(str(d["error"]), 40),
+                       draw=c, variant="error")
+            tips = ("Check the Wi-Fi connection (the device",
+                    "must reach github.com), then press OK.")
+            for i, line in enumerate(tips):
+                c.text((x, y + 26 + i * 12), line, font=small, fill=t.muted)
+            self._hints(c, img, t, [("OK", "Retry"), ("BACK", "Back")])
 
     def _render_file(self, c, img, t, body) -> None:
         x, y, w, h = body

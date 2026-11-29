@@ -78,3 +78,26 @@ def test_delete_only_touches_files_inside_the_root(tmp_path):
     lib.delete(outside)
     lib.delete(inside)
     assert outside.exists() and not inside.exists()
+
+
+def test_downloaded_database_is_detected_and_read_only(tmp_path):
+    lib = SubLibrary(tmp_path)
+    assert not lib.has_database()
+    db_file = lib.db_dir / "Garages" / "Honda.sub"
+    db_file.parent.mkdir(parents=True)
+    db_file.write_text("x")
+    user_file = lib.save(_sub(), "Mine")
+    assert lib.has_database()
+    assert lib.is_user_file(user_file)
+    assert not lib.is_user_file(db_file)
+
+
+def test_delete_and_rename_refuse_database_files(tmp_path):
+    lib = SubLibrary(tmp_path)
+    db_file = lib.db_dir / "Garages" / "Honda.sub"
+    db_file.parent.mkdir(parents=True)
+    db_file.write_text("x")
+    lib.delete(db_file)
+    assert db_file.exists()
+    with pytest.raises(PermissionError):
+        lib.rename(db_file, "Renamed")
