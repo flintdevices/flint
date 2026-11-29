@@ -121,6 +121,9 @@ _FRAME_IDLE_S    = 0.030   # silence on GDO0 that closes a frame
 _MIN_TRANSITIONS = 16      # fewer surviving pulses = noise burst
 _GLITCH_US       = 60      # pulses shorter than this are spikes
 _MAX_DURATIONS   = 8192
+_RECORD_GAP_CAP_US = 100_000   # Read RAW keeps silences between repeats, capped at 100 ms
+MAX_RECORD_PULSES  = 200_000   # Read RAW pulse cap; provisional until noise is measured on device
+_RECORD_POLL_S     = 0.05      # read_edges() wait per loop, so stop() is checked often
 _RSSI_THRESHOLD = -80  # dBm
 _MODEM_SETTLE_S = 0.002
 _FLOOR_SAMPLES = 5
@@ -172,6 +175,19 @@ def _antenna_switch(mhz: float) -> "tuple[bool, bool]":
 _BANDS = ((280, 348, 322.88), (378, 464, 430.5), (779, 899, 861.0), (900, 928, 0.0))
 
 
+def _merge_glitches(durations: "list[int]") -> "list[int]":
+    """Drop spikes shorter than _GLITCH_US and merge the same-level neighbours they split."""
+    merged: "list[int]" = []
+    for d in durations:
+        if -_GLITCH_US < d < _GLITCH_US:
+            continue
+        if merged and (merged[-1] > 0) == (d > 0):
+            merged[-1] += d
+        else:
+            merged.append(d)
+    return merged
+
+
 def _build_frames(events: "list[tuple[int, bool]]") -> "list[list[int]]":
     """Turn (timestamp_ns, is_rising) GDO0 edges into signed-duration frames
     (positive = high, negative = low, microseconds).
@@ -186,14 +202,7 @@ def _build_frames(events: "list[tuple[int, bool]]") -> "list[list[int]]":
     last_ns: "int | None" = None
 
     def finish() -> None:
-        merged: "list[int]" = []
-        for d in cur:
-            if -_GLITCH_US < d < _GLITCH_US:
-                continue
-            if merged and (merged[-1] > 0) == (d > 0):
-                merged[-1] += d
-            else:
-                merged.append(d)
+        merged = _merge_glitches(cur)
         if len(merged) >= _MIN_TRANSITIONS:
             frames.append(merged)
 
@@ -453,6 +462,60 @@ class RealRfHAL(RfPort):
             "te": te,
             "data": " ".join(str(d) for d in frame),
             "manufacturer": "Unknown",
+        }
+
+    def record(
+        self,
+        freq_mhz: float,
+        stop: "Callable[[], bool]",
+        on_pulses: "Callable[[list[int]], None]",
+        max_s: float = 60.0,
+    ) -> "dict | None":
+        """Read RAW: stream GDO0 edges as signed us durations until stop().
+
+        Frames are not split; silences are capped at _RECORD_GAP_CAP_US. Glitches are
+        merged once at the end (on_pulses gets the unfiltered batches, which is fine
+        for a live picture).
+        """
+        self._ensure_hw()
+        self._enter_rx(freq_mhz)
+        g0 = self._pins.g0_pin
+        self._gpio.request_input(g0, edge="both")  # drop edges queued before RX settled
+
+        raw: "list[int]" = []
+        last_ns: "int | None" = None
+        truncated = False
+        deadline = time.monotonic() + max_s
+        try:
+            while not stop():
+                if time.monotonic() >= deadline or len(raw) >= MAX_RECORD_PULSES:
+                    truncated = True
+                    break
+                batch: "list[int]" = []
+                for ts, rising in self._gpio.read_edges(g0, _RECORD_POLL_S):
+                    if last_ns is not None:
+                        us = min(max(1, (ts - last_ns) // 1000), _RECORD_GAP_CAP_US)
+                        batch.append(-us if rising else us)  # rising ends a LOW interval
+                    last_ns = ts
+                if batch:
+                    raw.extend(batch)
+                    on_pulses(batch)
+        finally:
+            self._strobe(_CMD_SIDLE)
+
+        frame = _merge_glitches(raw[:MAX_RECORD_PULSES])
+        if len(frame) < _MIN_TRANSITIONS:
+            return None
+        return {
+            "freq_hz": int(freq_mhz * 1e6),
+            "protocol": "RAW",
+            "preset": "FuriHalSubGhzPresetOok650Async",
+            "key": 0,
+            "bit_len": len(frame),
+            "te": _estimate_te(frame),
+            "data": " ".join(str(d) for d in frame),
+            "manufacturer": "Unknown",
+            "truncated": truncated,
         }
 
     def transmit(self, signal: dict, freq_mhz: float) -> None:

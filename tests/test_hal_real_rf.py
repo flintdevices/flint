@@ -375,3 +375,58 @@ def test_scan_freq_still_detects_when_a_signal_is_already_on_at_start(monkeypatc
     hal, *_ = _make_hal(rssi_raw=[184] * 8 + [20] * 80)  # quiet at first, then loud
     assert hal.scan_freq(433.92, timeout_s=0.01) is None   # learns the -110 floor
     assert hal.scan_freq(433.92, timeout_s=0.2) == 433.92  # signal now constant
+
+
+# --- record (Read RAW) ---------------------------------------------------------
+
+def _stop_after(n):
+    calls = iter([False] * n)
+    return lambda: next(calls, True)
+
+
+def test_merge_glitches_is_shared_with_build_frames():
+    assert rf_mod._merge_glitches([300, -290, 20, -290, 300]) == [300, -580, 300]
+
+
+def test_record_streams_every_edge_without_splitting_frames(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    a = _edges([350, 1050] * 20)
+    b = _edges([350, 1050] * 20, start_ns=a[-1][0] + 50_000_000)   # 50 ms gap
+    gpio.push_edges(15, a + b)
+    batches = []
+    sig = hal.record(433.92, stop=_stop_after(3), on_pulses=batches.append)
+    assert sig is not None and sig["protocol"] == "RAW"
+    parts = [int(x) for x in sig["data"].split()]
+    # the 50 ms gap is kept (merged with the 1050 us low before it), not split on
+    assert any(-52_000 < p < -50_000 for p in parts)
+    assert sum(len(b) for b in batches) >= len(parts)
+    assert sig["truncated"] is False
+    assert spi.marc == 0x01                                 # radio back to IDLE
+
+
+def test_record_caps_long_silences(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, *_ = _make_hal()
+    a = _edges([350, 1050] * 20)
+    b = _edges([350, 1050] * 20, start_ns=a[-1][0] + 2_000_000_000)  # 2 s gap
+    gpio.push_edges(15, a + b)
+    sig = hal.record(433.92, stop=_stop_after(3), on_pulses=lambda b: None)
+    # capped at 100 ms, then merged with the 1050 us low that precedes it
+    longest = min(int(x) for x in sig["data"].split())
+    assert -rf_mod._RECORD_GAP_CAP_US - 2_000 < longest <= -rf_mod._RECORD_GAP_CAP_US
+
+
+def test_record_stops_at_the_pulse_cap(monkeypatch):
+    _fast(monkeypatch)
+    monkeypatch.setattr(rf_mod, "MAX_RECORD_PULSES", 20)
+    hal, gpio, *_ = _make_hal()
+    gpio.push_edges(15, _edges([350, 1050] * 40))
+    sig = hal.record(433.92, stop=lambda: False, on_pulses=lambda b: None)
+    assert sig is not None and sig["truncated"] is True
+
+
+def test_record_returns_none_on_silence(monkeypatch):
+    _fast(monkeypatch)
+    hal, *_ = _make_hal()
+    assert hal.record(433.92, stop=_stop_after(2), on_pulses=lambda b: None) is None
