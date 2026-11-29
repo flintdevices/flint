@@ -498,9 +498,6 @@ BACK    Exit
     def _current_read_tag(self) -> "dict | None":
         return next((t for t in self._read_tags if t["uid"] == self._read_detail_uid), None)
 
-    def _detail_button_pad(self) -> "ButtonPad":
-        return ButtonPad(buttons=[PadButton(key="save", label="Save", glyph="text", col=0, row=0)])
-
     def _render_read_detail(self, c: Any, img: Any, theme: Any) -> None:
         t = theme or Theme()
         tag = self._current_read_tag()
@@ -524,23 +521,17 @@ BACK    Exit
         grid_h = 72
         StatsGrid(cards=cards).render(c, img, (0, content_top, w, grid_h))
 
-        pad_top = content_top + grid_h + _PAD_Y
-        # When a save message is shown, the ButtonPad gives up its own row
-        # for it -- drawing the message at a fixed Y below a full-height pad
-        # used to collide with the pad's bottom border and the footer
-        # (caught by rendering this state to PNG, not by a test, since no
-        # test asserted on pixel overlap).
-        msg_h = 14 if self._read_save_msg else 0
-        pad_h = h - HINT_H - _PAD_Y - pad_top - msg_h
-        pad = self._detail_button_pad()
-        pad.active = "save" if self._read_saving else None
-        pad.render(c, img, (_PAD_X, pad_top, w - 2 * _PAD_X, pad_h))
-
+        # Save has no on-screen button: OK already is the dedicated physical
+        # key for it (see the footer below), the same way emv_read.py's
+        # single-action Save works. A ButtonPad here would only wrap that
+        # one key in a redundant selectable box -- there is nothing else to
+        # choose between, so LEFT/RIGHT focus movement would do nothing.
         if self._read_save_msg:
             from flint.display.config import _default_font
             label, value = self._read_save_msg
             msg = "Saved: " + value if label == "SAVED" else value
-            c.text((_PAD_X, pad_top + pad_h + 2), msg[:40], font=_default_font(t.font_size_xs), fill=t.muted)
+            c.text((_PAD_X, content_top + grid_h + _PAD_Y), msg[:40],
+                    font=_default_font(t.font_size_xs), fill=t.muted)
 
         render_key_hints(c, img, hints=[("OK", "Save"), ("BACK", "Back")], text_color=t.muted)
 
