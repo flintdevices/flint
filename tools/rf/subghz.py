@@ -22,7 +22,7 @@ from pixie.widgets.string_editor import StringEditor
 from tools.rf import _subdb, _subsend
 from tools.rf._subfile import SubFile, SubFileError, from_signal, load
 from tools.rf._subhistory import HistoryEntry, SignalHistory, entry_label, entry_tag
-from tools.rf._sublibrary import SubLibrary, clean_name, suggest_name
+from tools.rf._sublibrary import DB_DIRNAME, SubLibrary, clean_name, suggest_name
 from tools.rf._visuals import anim_phase, clip, durations_of, fit, protocol_label, signal_detail
 from tools.rf.ism_frequencies import (
     DEFAULT_FREQ_MHZ, ISM_FREQUENCIES_MHZ, describe_frequency, next_preset,
@@ -43,6 +43,7 @@ _LISTEN_PACE_S = 0.05            # breather after each hit (mocks return instant
 _REC_MAX_S = 60.0                # provisional until GDO0 noise is measured on device
 _LIVE_TAIL = 400                 # pulses kept for the scrolling REC waveform
 _SENT_FLASH_S = 2.0
+_DB_LABEL = "Community database"  # friendly display name for DB_DIRNAME at the root
 
 _HOME, _READ, _DETAIL, _RAW, _BROWSE, _FILE, _NAME, _DOWNLOAD = (
     "home", "read", "detail", "raw", "browse", "file", "name", "download",
@@ -419,10 +420,13 @@ BACK     Back / stop / exit
         """Rows before the folders: the database action row, shown at the root only."""
         return 0 if self._rel else 1
 
+    def _folder_label(self, f: str) -> str:
+        return _DB_LABEL if (not self._rel and f == DB_DIRNAME) else f
+
     def _browse_rows(self) -> list[str]:
         action = [] if self._rel else [
             "Update database" if self._lib.has_database() else "Download database"]
-        return action + [f + "/" for f in self._folders] + self._files
+        return action + [self._folder_label(f) + "/" for f in self._folders] + self._files
 
     def _key_browse(self, key: str) -> str | None:
         rows = self._browse_rows()
@@ -814,7 +818,11 @@ BACK     Back / stop / exit
 
     def _render_browse(self, c, img, t, body) -> None:
         x, y, w, h = body
-        self._badge(c, img, t, clip("/".join(self._rel) or "Saved", 18))
+        if self._rel and self._rel[0] == DB_DIRNAME:
+            crumb = (_DB_LABEL,) + self._rel[1:]
+        else:
+            crumb = self._rel
+        self._badge(c, img, t, clip("/".join(crumb) or "Saved", 18))
         rows = self._browse_rows()
         off, nf = self._off(), len(self._folders)
         tagged: list[tuple[str, str]] = []

@@ -258,11 +258,11 @@ def _tag_export(tag: dict) -> dict:
 @flint_tool
 class NfcTool:
     id       = "nfc"
-    name     = "NFC"
+    name     = "Tags"
     category = "NFC"
     icon     = None
     help_text = """\
-# NFC
+# Tags
 Read, save and write NFC-A tags (ISO 14443-A), in the same .nfc file
 format as a Flipper Zero.
 

@@ -33,11 +33,11 @@ _COL_WIDTHS = [56, 96, 96, 68]
 @flint_tool
 class SubghzWardrivingTool:
     id       = "subghz_wardriving"
-    name     = "SubGHz Wardriving"
+    name     = "Sub-GHz Wardriving"
     category = "RF"
     icon     = ""  # fa-map-location-dot
-    help_text = """# SubGHz Wardriving
-Logs SubGHz transmitters (garage remotes, car keys, sensors) seen while
+    help_text = """# Sub-GHz Wardriving
+Logs Sub-GHz transmitters (garage remotes, car keys, sensors) seen while
 moving, tagged with GPS coordinates when a fix is available.
 
 # Controls

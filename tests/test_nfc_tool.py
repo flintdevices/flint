@@ -26,7 +26,7 @@ def test_nfc_tool_registered():
     reg.discover("tools")
     t = reg.get("nfc")
     assert t is not None
-    assert t.name == "NFC"
+    assert t.name == "Tags"
     assert t.category == "NFC"
 
 
