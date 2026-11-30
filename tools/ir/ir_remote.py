@@ -854,8 +854,12 @@ ESC      Back / stop / exit
             c.text((x, y + 36), clip(f"Remote: {self._remote_name}", 30),
                    font=_default_font(t.font_size_md), fill=t.fg)
             c.text((x, y + 52), signal_detail(data, self._captured["freq"]), font=small, fill=t.muted)
-            draw_alert(img, (x, y + 70, x + w, y + 88), "Got it! OK names it, 4 retries.",
-                       draw=c, variant="success")
+            # Anchored to the bottom of the remaining space (h - _STEPS_H,
+            # already consumed by the step tracker above) instead of a fixed
+            # offset from the top, so it never overlaps the action bar below
+            # it — same overflow bug as rf_scan's _render_captured.
+            draw_alert(img, (x, y + (h - _STEPS_H) - 18, x + w, y + (h - _STEPS_H)),
+                       "Got it! OK names it, 4 retries.", draw=c, variant="success")
             render_action_bar(c, img, ["Retry"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
         else:
             msg = "Nothing heard." if self._error == "nothing" else clip(f"Error: {self._error}", 34)
