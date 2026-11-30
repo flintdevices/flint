@@ -727,10 +727,21 @@ h        This help
         else:
             self._hints(c, img, t, [("ESC", "Back")])
 
-    def _badge(self, c, img, t, label: str) -> None:
+    def _badge(self, c, img, t, label: str, *, y: int, height: int = 14) -> int:
+        """Draw the right-aligned frequency/filename badge in the content
+        area and return its pixel width, so the caller can narrow whatever
+        else shares that row instead of overlapping it.
+
+        Not drawn in the header: AppShell paints the global status bar over
+        y < theme.status_bar_h *after* the tool renders (pixie/app_shell.py),
+        so a badge inside draw_tool_header's own HEADER_H strip is clipped
+        to a sliver. ``y``/``height`` place it on the caller's own first
+        content row instead.
+        """
         bw = int(_default_font(t.font_size_xs).getlength(label)) + 8
-        draw_badge(img, (img.width - bw - 4, 3, img.width - 4, HEADER_H - 3), label,
+        draw_badge(img, (img.width - bw - 4, y, img.width - 4, y + height), label,
                    draw=c, variant="cyan")
+        return bw
 
     def _render_list(self, c, t, body, rows: list[tuple[str, str]], sel: int) -> None:
         x, y, w, h = body
@@ -863,9 +874,11 @@ h        This help
     def _render_file(self, c, img, t, body) -> None:
         x, y, w, h = body
         sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
-        self._badge(c, img, t, clip(self._path.stem if self._path else "", 18))
+        label = clip(self._path.stem if self._path else "", 18)
+        bw = self._badge(c, img, t, label, y=y + 2)
+        row_w = w - bw - 6
         if self._file is None:
-            draw_alert(img, (x, y, x + w, y + 18), "Can't read this file.", draw=c, variant="error")
+            draw_alert(img, (x, y, x + row_w, y + 18), "Can't read this file.", draw=c, variant="error")
             c.text((x, y + 26), fit(xs, self._file_error or "", w), font=xs, fill=t.fg)
             c.text((x, y + 38), "Is it a Flipper Sub-GHz .sub file?", font=xs, fill=t.muted)
         else:
@@ -873,9 +886,9 @@ h        This help
             signal, reason = _subsend.signal_for(sub)
             preview = durations_of(signal) if signal is not None else sub.raw
             if preview:
-                PulseTrain(preview, color=t.accent).render(c, img, (x, y, w, 30))
+                PulseTrain(preview, color=t.accent).render(c, img, (x, y, row_w, 30))
             else:
-                c.text((x, y + 9), fit(xs, "No waveform for this protocol yet.", w),
+                c.text((x, y + 9), fit(xs, "No waveform for this protocol yet.", row_w),
                        font=xs, fill=t.muted)
             kind = "RAW recording" if sub.is_raw else f"{sub.protocol} · {sub.bits} bit"
             c.text((x, y + 34), fit(sm, f"{sub.freq_mhz:.2f} MHz · {kind}", w), font=sm, fill=t.fg)
@@ -895,9 +908,9 @@ h        This help
     def _render_raw(self, c, img, t, body) -> None:
         x, y, w, h = body
         sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
-        self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz")
+        bw = self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz", y=y + (_STEPS_H - 14) // 2)
         step = 1 if self._recording else (2 if self._recorded is not None else 0)
-        StepTracker(_RAW_STEPS, step).render(c, img, (x, y, w, _STEPS_H))
+        StepTracker(_RAW_STEPS, step).render(c, img, (x, y, w - bw - 6, _STEPS_H))
         y, h = y + _STEPS_H, h - _STEPS_H
         if self._recording:
             elapsed = time.monotonic() - self._rec_started
@@ -939,8 +952,8 @@ h        This help
     def _render_read(self, c, img, t, body) -> None:
         x, y, w, h = body
         sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
-        self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz")
-        StepTracker(_READ_STEPS, 1 if self._listening else 0).render(c, img, (x, y, w, _STEPS_H))
+        bw = self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz", y=y + (_STEPS_H - 14) // 2)
+        StepTracker(_READ_STEPS, 1 if self._listening else 0).render(c, img, (x, y, w - bw - 6, _STEPS_H))
         y, h = y + _STEPS_H, h - _STEPS_H
         if not self._listening:
             self._render_tune(c, img, t, x, y, w, "Press OK, then press your remote.")
@@ -965,8 +978,8 @@ h        This help
     def _render_detail(self, c, img, t, body) -> None:
         x, y, w, h = body
         sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
-        self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz")
-        StepTracker(_READ_STEPS, 2).render(c, img, (x, y, w, _STEPS_H))
+        bw = self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz", y=y + (_STEPS_H - 14) // 2)
+        StepTracker(_READ_STEPS, 2).render(c, img, (x, y, w - bw - 6, _STEPS_H))
         y, h = y + _STEPS_H, h - _STEPS_H
         e = self._detail
         if e is not None:
