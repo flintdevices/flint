@@ -13,17 +13,19 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from flint.display.theme import _REGULAR_TTF
-from pixie.action_bar import LABEL_MAX_W, SLOT_COUNT
-from pixie.tokens import TEXT_SIZE
+from pixie.action_bar import ACTION_BAR_FONT_SIZE, LABEL_TEXT_MAX_W, SLOT_COUNT
 
 _ROOT = Path(__file__).resolve().parent.parent
 _DIRS = ("tools", "pixie", "flint")
 
 
-# Measure with the font the device actually renders (JetBrains Mono, 12 px),
-# loaded directly — pixie.font's configured fonts are process-global and other
-# tests may reconfigure them, which made this check order-dependent.
-_FONT = ImageFont.truetype(_REGULAR_TTF, TEXT_SIZE["xs"])
+# Measure with the font the device actually renders (JetBrains Mono), loaded
+# directly at the action bar's own size — pixie.font's configured fonts are
+# process-global and other tests may reconfigure them, which made this check
+# order-dependent. Labels are checked against LABEL_TEXT_MAX_W, not the full
+# slot width: every slot also draws a dimmed digit ("4"…"8") before the
+# label, so the label itself only gets what's left of the slot after that.
+_FONT = ImageFont.truetype(_REGULAR_TTF, ACTION_BAR_FONT_SIZE)
 _MEASURE = ImageDraw.Draw(Image.new("1", (1, 1)))
 
 
@@ -94,9 +96,9 @@ def test_every_literal_label_fits_its_slot():
         f"{p}:{ln} {lab!r} = {label_width(lab)}px"
         for p, ln, arg in _calls()
         for lab in _literals(arg)
-        if label_width(lab) > LABEL_MAX_W
+        if label_width(lab) > LABEL_TEXT_MAX_W
     ]
-    assert not too_wide, f"labels wider than {LABEL_MAX_W}px: {too_wide}"
+    assert not too_wide, f"labels wider than {LABEL_TEXT_MAX_W}px: {too_wide}"
 
 
 def test_no_literal_list_exceeds_slot_count():
