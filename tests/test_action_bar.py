@@ -46,14 +46,13 @@ def test_fits_in_the_standard_footer_reservation():
     assert ACTION_BAR_H == HINT_H
 
 
-def test_tick_is_tall_enough_to_see():
+def test_box_reaches_the_screens_bottom_edge():
+    """ADR-0026: the tick is gone — the slot box itself is flush with the
+    bottom row, not a tick below it."""
     img, d = _img()
     render_action_bar(d, img, ["Save"])
     cx = SLOT_CENTERS[0]
-    tick_rows = [y for y in range(170 - ACTION_BAR_H, 170) if img.getpixel((cx, y)) != (0, 0, 0)]
-    # box bottom border + a tick of at least 5 px reaching the bottom edge
-    # (ADR-0022: 3px was invisible on a real CardputerZero panel)
-    assert 169 in tick_rows and len([y for y in tick_rows if y >= 165]) == 5
+    assert img.getpixel((cx, 169)) != (0, 0, 0)
 
 
 def test_slot_centers_scale_with_width():
@@ -86,13 +85,13 @@ def test_renders_only_in_footer_band():
     assert bbox[1] >= 170 - ACTION_BAR_H
 
 
-def test_unused_slots_still_draw_a_tick():
+def test_unused_slots_draw_nothing():
+    """ADR-0026: unused slots used to draw a dimmed tick; removing the tick
+    entirely means an unused slot now draws nothing at all."""
     img, d = _img()
     render_action_bar(d, img, ["Delete"])
-    # last slot unused → only its tick, in the bottom tick rows
     cx = SLOT_CENTERS[-1]
-    assert img.getpixel((cx, 169)) != (0, 0, 0)
-    assert img.getpixel((cx, 170 - ACTION_BAR_H + 6)) == (0, 0, 0)
+    assert img.getpixel((cx, 169)) == (0, 0, 0)
 
 
 def test_none_entries_leave_gaps_and_extra_entries_are_ignored():
@@ -125,8 +124,7 @@ def test_base_centers_none_keeps_default_cardputer_geometry():
     img, d = _img()
     render_action_bar(d, img, ["Save"])
     cx = SLOT_CENTERS[0]
-    tick_rows = [y for y in range(170 - ACTION_BAR_H, 170) if img.getpixel((cx, y)) != (0, 0, 0)]
-    assert 169 in tick_rows
+    assert img.getpixel((cx, 169)) != (0, 0, 0)
 
 
 def test_key_labels_none_keeps_default_digit_prefix():

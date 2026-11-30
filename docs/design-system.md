@@ -341,13 +341,14 @@ The central area must:
 A screen shows exactly one of two footers.
 
 **Positional action bar** — when the screen has secondary actions. The CardputerZero's
-number keys **4–8** sit directly below the display; each footer slot is drawn over its
-key with a short tick pointing down to it (slot centers x = 49, 105, 161, 217, 273,
-52 px wide, labels ≤ 48 px). `OK` and `ESC` are implicit.
+number keys **4–8** sit directly below the display; each footer slot is drawn directly
+over its key (slot centers x = 49, 105, 161, 217, 273, 52 px wide, labels ≤ 48 px) —
+horizontal alignment alone carries the mapping, flush with the screen's bottom edge
+(ADR-0026 removed the tick that used to point down to the key, to keep the shared
+footer height down). `OK` and `ESC` are implicit.
 
 ```text
  Save   Delete  Export    ·      ·
-   │       │       │      │      │
    4       5       6      7      8
 ```
 

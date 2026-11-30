@@ -154,11 +154,11 @@ def _render_hints(hints):
 
 
 def test_hint_h_is_unchanged():
-    """HINT_H equals ACTION_BAR_H (ADR-0024), itself HINT_LINE_H + 9 (ADR-0025)
-    where HINT_LINE_H is derived from TEXT_SIZE["xs"] (ADR-0020); pin the
-    current value so an accidental scale change doesn't silently reflow every
-    footer."""
-    assert HINT_H == 26
+    """HINT_H equals ACTION_BAR_H (ADR-0024), itself HINT_LINE_H + 4 (ADR-0026
+    removed the action bar's tick entirely) where HINT_LINE_H is derived from
+    TEXT_SIZE["xs"] (ADR-0020); pin the current value so an accidental scale
+    change doesn't silently reflow every footer."""
+    assert HINT_H == 21
 
 
 def test_key_hints_renders_without_error():

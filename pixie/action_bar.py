@@ -1,11 +1,13 @@
 """Positional action bar — one footer slot per physical action key (ADR-0022).
 
 Some hardware has a row of keys directly below the display (on the
-CardputerZero: the number keys 4–8). The action bar draws one fixed slot above
-each of those keys, with a short tick pointing down to it, so the label sits
-exactly over the key that fires it. Slots map to the ``KEY1``…``KEY5`` tokens
-left to right. Each slot label is prefixed with its dimmed physical digit
-("4 Save", "5 Delete"...) so the mapping is explicit, not just positional.
+CardputerZero: the number keys 4–8). The action bar draws one fixed slot
+directly above each of those keys, so the label sits over the key that fires
+it — horizontal alignment alone carries the mapping (ADR-0026 removed the
+tick that used to point down from the box to the key, to cut the footer's
+total height). Slots map to the ``KEY1``…``KEY5`` tokens left to right. Each
+slot label is prefixed with its dimmed physical digit ("4 Save", "5
+Delete"...) so the mapping is explicit even without the tick.
 
 Geometry is fixed, not derived from the number of actions: a slot's center and
 width never change, so slots cannot overlap however many are used. Only the
@@ -30,7 +32,6 @@ from pixie.tokens import (
     BG_ELEVATED,
     EINK_INK,
     FORM_RADIUS,
-    STONE_600,
     STONE_700,
     TEXT_PRIMARY,
     TEXT_SECONDARY,
@@ -72,13 +73,12 @@ _DIGIT_GAP = 3
 # ADR-0024: derived from HINT_LINE_H (the text-hint footer's raw one-line
 # height), not HINT_H, so this value stays fixed even though HINT_H now
 # equals it — see pixie/key_hints.py.
-# ADR-0025: the tick is 5px, not 7 — the box height is the lever that makes
-# the bar look substantial; the tick is only a pointer to the key and the
-# total footprint (box + tick) is what both footer kinds pay for. 5px is the
-# floor verified on a real CardputerZero panel (ADR-0022: 3px was invisible).
-ACTION_BAR_H = HINT_LINE_H + 9
-_TICK_H = 5
-_TICK_W = 2
+# ADR-0026: the tick (ADR-0025: 5px, the device-verified floor) is removed
+# entirely — the box sits flush with the screen's bottom edge. Horizontal
+# alignment with the key already carries the mapping; the tick was the last
+# lever left to cut the shared footer height further without shrinking the
+# 20px box.
+ACTION_BAR_H = HINT_LINE_H + 4
 _BOX_TOP_MARGIN = 1
 
 _ELLIPSIS = "…"
@@ -141,8 +141,8 @@ def render_action_bar(
     """Draw the positional action bar at the bottom of *img*.
 
     *actions* lists the labels for slots 1…N (``KEY1``…) left to right.
-    ``None`` (or a missing entry) leaves a slot unused: only its tick is
-    drawn, dimmed, so the key mapping stays visible.
+    ``None`` (or a missing entry) leaves a slot unused: nothing is drawn for
+    it (ADR-0026 removed the dimmed tick unused slots used to show).
 
     *base_centers* overrides the 5-slot Cardputer geometry with a board's own
     slot x-centers (e.g. Flipper One's 4 slots), defined at the ``_REF_W`` px
@@ -162,25 +162,19 @@ def render_action_bar(
     measure = ImageDraw.Draw(Image.new("1", (1, 1)))
 
     y0 = h - ACTION_BAR_H + _BOX_TOP_MARGIN
-    y1 = h - _TICK_H - 1
+    y1 = h - 1
     box_h = y1 - y0 + 1
     half = SLOT_W // 2
 
     border = EINK_INK if eink else STONE_700
     label_color = EINK_INK if eink else TEXT_PRIMARY
     digit_color = EINK_INK if eink else TEXT_SECONDARY
-    tick_on = EINK_INK if eink else TEXT_SECONDARY
-    tick_off = EINK_INK if eink else STONE_600
 
     centers = _scale_centers(base_centers if base_centers is not None else SLOT_CENTERS, w)
     digits = key_labels if key_labels is not None else _DIGIT_KEYS
     labels = list(actions)[:len(centers)]
     for i, cx in enumerate(centers):
         label = labels[i] if i < len(labels) else None
-        draw.rectangle(
-            [(cx - _TICK_W // 2, y1 + 1), (cx - _TICK_W // 2 + _TICK_W - 1, h - 1)],
-            fill=tick_on if label else tick_off,
-        )
         if not label:
             continue
 
