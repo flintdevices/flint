@@ -1,10 +1,11 @@
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Callable, TYPE_CHECKING, Any
+from typing import Callable, TYPE_CHECKING, Any, Sequence
 
 from pixie.focus import FocusRing
 from pixie.font import load_font, load_bold_font, load_icon_font
 from pixie.key_hints import render_key_hints, HINT_H
+from pixie.action_bar import render_action_bar
 from pixie.tokens import STONE_600, TEXT_ACCENT, TEXT_MUTED, TEXT_SECONDARY, BG_ELEVATED
 from pixie.primitives import draw_shadow
 from pixie.widgets.scrollbar import draw_scrollbar
@@ -39,7 +40,12 @@ class ListMenuScreen:
         on_select: Callable[[int], None],
         module_name: str = "",
         show_exit: bool = False,
+        actions: Sequence[str | None] | None = None,
     ) -> None:
+        # ADR-0022: when set, the footer is the positional action bar (labels
+        # over keys 4–8) instead of the text hints. The host may reassign
+        # ``actions`` between frames (e.g. Start/Stop) and handles KEY1…KEY5.
+        self.actions = actions
         self._on_select = on_select
         self._module_name = module_name
         self._show_exit = show_exit
@@ -242,13 +248,16 @@ class ListMenuScreen:
             accent=theme.accent,
         )
 
+        if self.actions is not None:
+            render_action_bar(draw, img, self.actions)
+            return
         focused_item = self._items[self._focus.index] if self._items else None
         if focused_item and focused_item.choices:
             hints = [("▲▼", "Scroll"), ("◄ ►", "Cycle")]
         else:
             hints = [("▲▼", "Scroll"), ("OK", "Open")]
         if self._show_exit:
-            hints.append(("BACK 1s", "Exit app"))
+            hints.append(("ESC 1s", "Exit app"))
         else:
-            hints.append(("BACK", "Back"))
+            hints.append(("ESC", "Back"))
         render_key_hints(draw, img, hints=hints)

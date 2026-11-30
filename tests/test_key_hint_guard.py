@@ -8,7 +8,7 @@ def test_check_file_clean_returns_empty(tmp_path):
     f = tmp_path / "clean.py"
     f.write_text(
         "def render(self, draw, img):\n"
-        '    render_key_hints(draw, img, [("OK", "Run"), ("BACK", "Exit")])\n'
+        '    render_key_hints(draw, img, [("OK", "Run"), ("ESC", "Exit")])\n'
     )
     assert _check_file(f) == []
 

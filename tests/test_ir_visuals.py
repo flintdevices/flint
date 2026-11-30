@@ -223,8 +223,8 @@ def test_saved_remote_from_database_sends_parsed_code(ctx, lib, monkeypatch):
     assert t._screen == "remote" and t._entries[0]["name"] == "Power"
     t.on_key(ctx, "OK")
     assert _wait(lambda: bool(sent)) and sent[0][1] == 40000
-    t.on_key(ctx, "F2")                        # built-in remotes are read-only
-    assert t._notice and "can't be edited" in t._notice
+    t.on_key(ctx, "KEY2")                      # built-in remotes are read-only:
+    assert t._modal is None                     # no Learn/Delete slots (ADR-0022)
 
 
 def test_each_screen_renders_and_differs(ctx, lib, monkeypatch):
@@ -390,7 +390,7 @@ def test_download_screen_flow_and_states_differ(ctx, lib, tmp_path, monkeypatch)
     t._sel = 1
     t.on_key(ctx, "OK")                         # Saved remotes (empty)
     shots = {"browse_empty": _shot(t)}
-    t.on_key(ctx, "F2")                         # "Download database"
+    t.on_key(ctx, "KEY1")                       # "Download database"
     assert t._screen == "download"
     shots["confirm"] = _shot(t)
     t.on_key(ctx, "OK")
@@ -402,7 +402,7 @@ def test_download_screen_flow_and_states_differ(ctx, lib, tmp_path, monkeypatch)
     t.on_key(ctx, "OK")
     assert t._screen == "browse" and t._browse_screen.cwd == lib.user_root
     assert f"{DB_DIRNAME}/" in t._browse_screen.entry_names
-    assert ("F2", "Update") in t._browse_hints()
+    assert t._browse_actions()[0][0] == "Update"
     t._screen, t._dl = "download", {"state": "error", "stage": "", "done": 0, "total": None,
                                     "files": 0, "error": "Could not download: offline"}
     shots["error"] = _shot(t)
@@ -410,3 +410,16 @@ def test_download_screen_flow_and_states_differ(ctx, lib, tmp_path, monkeypatch)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             assert _differs(shots[a], shots[b]), f"{a} and {b} look identical"
+
+
+def test_user_remote_slots_learn_and_delete(ctx, lib):
+    """ADR-0022: inside the user's own remote, slot 1 learns, slot 2 deletes."""
+    p = lib.save_button("Fan", "Power", 38000, b"\x00\x10\x00\x20")
+    t = _tool(ctx, lib)
+    t._open_remote(p)
+    t.on_key(ctx, "KEY2")                       # Delete -> asks first
+    assert t._modal is not None
+    t._modal = None
+    t.on_key(ctx, "KEY1")                       # Learn another button
+    assert t._screen == "learn"
+    t.on_key(ctx, "BACK")

@@ -15,7 +15,7 @@ GATT attribute protocol tool for BLE devices.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/ble/shell_tools/gatttool.yaml"
 

@@ -122,7 +122,7 @@ class VirtualKeyboardScreen:
                 char = k.upper() if self._shift else k
                 self._text += char
                 self._shift = False
-        elif key in ("KEY1", "F1"):
+        elif key == "TAB":  # ADR-0022: Shift moved off F1
             self._shift = not self._shift
 
         return None
@@ -182,5 +182,5 @@ class VirtualKeyboardScreen:
                     lw = len(label) * 5
                 draw.text((x + (key_w - lw) // 2, y + 1), label, fill=lc, font=lf)
 
-        hints = [("▲▼◄ ►", "Move"), ("OK", "Type"), ("F1", "Shift"), ("BACK", "Cancel")]
+        hints = [("▲▼◄ ►", "Move"), ("OK", "Type"), ("TAB", "Shift"), ("ESC", "Cancel")]
         render_key_hints(draw, img, hints, text_color=t.muted)

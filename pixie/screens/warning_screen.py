@@ -47,5 +47,5 @@ class WarningScreen:
 
         render_key_hints(draw, img, [
             ("OK", "Accept"),
-            ("BACK", "Exit"),
+            ("ESC", "Exit"),
         ], text_color=_t.muted)

@@ -13,6 +13,6 @@ NetBIOS name table scanner.
 
 # Controls
 OK      Run scan
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/nbtscan.yaml"

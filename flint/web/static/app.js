@@ -162,10 +162,11 @@ document.addEventListener('keydown', (e) => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   const map = {
     ArrowUp:'UP', ArrowDown:'DOWN', ArrowLeft:'LEFT', ArrowRight:'RIGHT',
-    Enter:'OK', Escape:'BACK', Backspace:'BACKSPACE', Tab:'TAB',
-    '1':'KEY1','2':'KEY2','3':'KEY3','4':'KEY4',
-    F1:'KEY1', F2:'KEY2', F3:'KEY3', F4:'KEY4', F5:'KEY5'
+    Enter:'OK', Escape:'BACK', Backspace:'BACKSPACE', Tab:'TAB'
   };
+  // Printable keys are sent as-is: the server-side input filter turns
+  // 4–8 into action slots, h into Help and f/x/z/c into arrows only when
+  // no text field is being edited — exactly like the device (ADR-0022).
   const key = map[e.key];
   if (key) { e.preventDefault(); ws.send(key); }
   else if (e.key.length === 1) { ws.send(e.key); }

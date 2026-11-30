@@ -34,10 +34,10 @@ from flint.display.theme import (
     ERROR,
     INFO,
 )
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.widgets import ROW_H
-from pixie.keys import KEY1
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
 
@@ -107,8 +107,9 @@ Creates a rogue AP with the same SSID as a target network.
 
 # Controls
 ▲▼      Select target AP
-OK      Start / stop
-BACK    Exit
+OK / 4  Select / start / stop
+5       Scan again (4 = Retry after an error)
+ESC     Exit
 """
     dependencies = [
         Dependency(name="hostapd", required=True),
@@ -294,7 +295,12 @@ BACK    Exit
     # ------------------------------------------------------------------
 
     def _on_key_scan(self, ctx: Any, key: str) -> None:
-        if key in (KEY1, "TAB"):
+        # Slots follow the footer (ADR-0022): error → [Retry]; list → [Select, Scan].
+        if key == KEY1:
+            key = "SCAN" if self._error else "OK"
+        elif key == KEY2:
+            key = "SCAN"
+        if key == "SCAN":
             threading.Thread(target=self._do_scan, daemon=True).start()
         elif key == "UP":
             self._scroll = max(0, self._scroll - 1)
@@ -350,7 +356,7 @@ BACK    Exit
 
         if self._error:
             c.text((_PAD_X, y), f"ERR: {self._error[:40]}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("TAB", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_action_bar(c, img, ["Retry"])   # key 4
             return
 
         content_bottom = img.height - HINT_H - _PAD_Y
@@ -371,7 +377,7 @@ BACK    Exit
         if not self._ap_list:
             c.text((_PAD_X, y + 8), "No APs. Press TAB to scan.", fill=_t.muted, font=font)
 
-        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("TAB", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
+        render_action_bar(c, img, ["Select", "Scan"])   # keys 4, 5
 
     def _render_attack(self, c: ScaledDraw, img, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
@@ -414,7 +420,7 @@ BACK    Exit
                       f"ERR: {self._error[:40]}", fill=ERROR, font=font)
 
         action = "Stop" if running else "Back"
-        render_key_hints(c, img, [("OK", action), ("►", "Creds"), ("BACK", "Stop")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", action), ("►", "Creds"), ("ESC", "Stop")], text_color=_t.muted)
 
     def _render_creds(self, c: ScaledDraw, img, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)

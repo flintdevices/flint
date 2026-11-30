@@ -124,9 +124,10 @@ def test_scroll_does_not_go_negative(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_key1_triggers_scan(tool, ctx):
+def test_scan_slot_triggers_scan(tool, ctx):
+    """ADR-0022: list footer is [Select, Scan] — slot 2 (key 5) scans."""
     tool.init(ctx)
-    tool.on_key(ctx, "KEY1")
+    tool.on_key(ctx, "KEY2")
     time.sleep(0.1)
     assert isinstance(tool._ap_list, list)
     tool.deinit(ctx)

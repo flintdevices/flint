@@ -28,7 +28,7 @@ Configure theme, display, and device preferences.
 ▲▼      Navigate
 ◄ ►     Change value
 OK      Save
-BACK    Exit
+ESC     Exit
 """
 
     def __init__(self) -> None:

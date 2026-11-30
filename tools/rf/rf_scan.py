@@ -6,7 +6,8 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import SUCCESS, WARNING
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
@@ -42,8 +43,8 @@ frequencies one by one, then records the first signal it hears.
 
 # Controls
 OK      Scan / Replay captured signal
-TAB     Re-scan
-BACK    Exit
+5       Re-scan (4 = Replay)
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = []
@@ -96,7 +97,7 @@ BACK    Exit
         if self._error:
             StepTracker(_STEPS, 0 if self._stage == "sweep" else 1).render(c, img, steps_rect)
             self._render_error(c, img, _t, body)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Back")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("ESC", "Back")], text_color=_t.muted)
             return
 
         if self._scanning:
@@ -105,7 +106,7 @@ BACK    Exit
                 self._render_sweep(c, img, _t, body)
             else:
                 self._render_capture(c, img, _t, body)
-            render_key_hints(c, img, hints=[("BACK", "Stop")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=_t.muted)
             return
 
         if self._signal is None:
@@ -115,16 +116,12 @@ BACK    Exit
             small = _default_font(_t.font_size_xs)
             c.text((body[0], body[1] + 32), "Checks 315 / 433 MHz and records", font=small, fill=_t.muted)
             c.text((body[0], body[1] + 46), "the first signal it hears.", font=small, fill=_t.muted)
-            render_key_hints(c, img, hints=[("OK", "Scan"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Scan"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         StepTracker(_STEPS, 3 if self._sent_recently() else 2).render(c, img, steps_rect)
         self._render_captured(c, img, _t, body)
-        render_key_hints(c, img, hints=[
-            ("OK",   "Replay"),
-            ("TAB",  "Re-scan"),
-            ("BACK", "Back"),
-        ], text_color=_t.muted)
+        render_action_bar(c, img, ["Replay", "Rescan"])   # keys 4, 5
 
     def _render_sweep(self, c, img, _t, body) -> None:
         x, y, w, h = body
@@ -188,7 +185,11 @@ BACK    Exit
 
     def on_key(self, ctx, key: str) -> str | None:
         busy = self._scanning or self._sending
-        if key == "TAB" and not busy:
+        # Slots exist only on the captured screen (footer: Replay, Re-scan).
+        captured = self._signal is not None and not self._error and not busy
+        if key == KEY1 and captured:    # slot 1 mirrors OK (Replay) — ADR-0022
+            key = "OK"
+        if key == KEY2 and captured:
             self._begin_scan()
             return None
 

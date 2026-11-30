@@ -143,5 +143,5 @@ class CarouselScreen:
 
         hints = [("◄ ►", "Navigate"), ("OK", "Select")]
         if self._show_exit:
-            hints.append(("BACK 1s", "Exit app"))
+            hints.append(("ESC 1s", "Exit app"))
         render_key_hints(draw, img, hints=hints)

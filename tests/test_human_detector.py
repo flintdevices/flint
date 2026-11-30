@@ -147,19 +147,21 @@ def test_deinit_idempotent(tool, ctx):
     tool.deinit(ctx)  # must not raise
 
 
-def test_on_key_f2_raises_threshold(tool, ctx):
+def test_on_key_f2_f3_are_not_action_slots(tool, ctx):
+    """ADR-0022: fn+F-keys are no longer actions; slots are KEY1–KEY5."""
     tool.init(ctx)
     before = tool._engine.threshold
     tool.on_key(ctx, "F2")
-    assert tool._engine.threshold == pytest.approx(before + _THRESHOLD_STEP)
+    tool.on_key(ctx, "F3")
+    assert tool._engine.threshold == pytest.approx(before)
     tool.deinit(ctx)
 
 
-def test_on_key_f3_lowers_threshold(tool, ctx):
+def test_slot4_toggles_view(tool, ctx):
     tool.init(ctx)
-    before = tool._engine.threshold
-    tool.on_key(ctx, "F3")
-    assert tool._engine.threshold == pytest.approx(before - _THRESHOLD_STEP)
+    mode = tool._mode
+    tool.on_key(ctx, "KEY4")
+    assert tool._mode != mode
     tool.deinit(ctx)
 
 
@@ -345,23 +347,23 @@ def test_sniff_loop_error_stored(tool, ctx):
 
 
 def test_on_key_key2_raises_threshold(tool, ctx):
-    """KEY2 must be accepted as an alias for F2 (raise threshold)."""
+    """Slot 2 (physical key 5) raises the threshold."""
     tool.init(ctx)
     before = tool._engine.threshold
     tool.on_key(ctx, "KEY2")
     assert tool._engine.threshold == pytest.approx(before + _THRESHOLD_STEP), (
-        "KEY2 must alias F2 and raise the threshold"
+        "KEY2 must raise the threshold"
     )
     tool.deinit(ctx)
 
 
 def test_on_key_key3_lowers_threshold(tool, ctx):
-    """KEY3 must be accepted as an alias for F3 (lower threshold)."""
+    """Slot 3 (physical key 6) lowers the threshold."""
     tool.init(ctx)
     before = tool._engine.threshold
     tool.on_key(ctx, "KEY3")
     assert tool._engine.threshold == pytest.approx(before - _THRESHOLD_STEP), (
-        "KEY3 must alias F3 and lower the threshold"
+        "KEY3 must lower the threshold"
     )
     tool.deinit(ctx)
 
@@ -595,16 +597,14 @@ def test_blip_radius_updated_on_subsequent_beacon(tool, ctx):
     tool.deinit(ctx)
 
 
-# Issue #9: F2/F3 missing from key hints
-def test_key_hints_include_threshold_controls(tool, ctx):
-    """Key hints must expose F2 and F3 (threshold raise/lower) in both modes."""
+# Issue #9: threshold controls missing from the footer
+def test_footer_slots_include_threshold_controls(tool, ctx):
+    """The positional footer exposes THR+/THR- on slots 2/3 in both modes."""
     tool.init(ctx)
     for mode in ("simple", "radar"):
         tool._mode = mode
-        hints = tool._key_hints()
-        keys = [k for k, _ in hints]
-        assert "F2" in keys, f"F2 must appear in key hints in {mode} mode"
-        assert "F3" in keys, f"F3 must appear in key hints in {mode} mode"
+        labels = tool._slot_labels()
+        assert labels[1:3] == ["THR+", "THR-"], f"threshold slots missing in {mode} mode"
     tool.deinit(ctx)
 
 

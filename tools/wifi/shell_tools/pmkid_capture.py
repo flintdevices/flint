@@ -15,7 +15,7 @@ Captures PMKID hashes from WPA2 APs without requiring a client.
 
 # Controls
 OK      Start / stop
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/wifi/shell_tools/pmkid_capture.yaml"
 

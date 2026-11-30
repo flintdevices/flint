@@ -96,7 +96,7 @@ System resource monitor — CPU, memory, temperature.
 
 # Controls
 TAB     Refresh
-BACK    Exit
+ESC     Exit
 """
 
     def __init__(self) -> None:
@@ -246,7 +246,7 @@ BACK    Exit
                 screen = self._build_net_info_list(iface_ips)
                 screen.render(c, img, _t)
 
-        render_key_hints(c, img, [("◄ ►", "Switch"), ("OK", "Refresh"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("◄ ►", "Switch"), ("OK", "Refresh"), ("ESC", "Exit")], text_color=_t.muted)
 
     def _paint_dashboard(
         self, c, rect,

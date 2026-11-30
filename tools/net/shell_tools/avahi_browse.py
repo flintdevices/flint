@@ -13,6 +13,6 @@ Discovers mDNS/DNS-SD services on the local network.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/avahi_browse.yaml"

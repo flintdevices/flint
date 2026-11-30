@@ -80,7 +80,7 @@ Responds to DNS queries with a spoofed IP address.
 
 # Controls
 OK      Start / stop
-BACK    Exit
+ESC     Exit
 """
 
     dependencies = [
@@ -214,7 +214,7 @@ BACK    Exit
             for chunk in [self._error[i : i + 44] for i in range(0, min(len(self._error), 88), 44)]:
                 c.text((_PAD_X, y), chunk, fill=ERROR, font=font_xs)
                 y += _ROW_H - 2
-            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         if self._param_screen is not None:

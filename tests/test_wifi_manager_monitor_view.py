@@ -22,11 +22,11 @@ def tool():
     return t
 
 
-def test_tab_from_status_navigates_to_monitor(tool, ctx):
+def test_sniff_slot_from_status_navigates_to_monitor(tool, ctx):
     tool.init(ctx)
     time.sleep(0.05)
     assert tool.current_view == "status"
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY3")
     assert tool.current_view == "monitor"
     tool.deinit(ctx)
 
@@ -34,7 +34,7 @@ def test_tab_from_status_navigates_to_monitor(tool, ctx):
 def test_monitor_view_renders_without_error(tool, ctx):
     tool.init(ctx)
     time.sleep(0.05)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY3")
 
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
@@ -45,7 +45,7 @@ def test_monitor_view_renders_without_error(tool, ctx):
 def test_back_from_monitor_returns_to_status(tool, ctx):
     tool.init(ctx)
     time.sleep(0.05)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY3")
     assert tool.current_view == "monitor"
     tool.on_key(ctx, "BACK")
     assert tool.current_view == "status"
@@ -58,7 +58,7 @@ def test_monitor_view_renders_when_dongle_connected(tool, ctx, monkeypatch):
 
     tool.init(ctx)
     time.sleep(0.05)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY3")
 
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
@@ -71,7 +71,7 @@ def test_monitor_view_renders_when_no_dongle(tool, ctx, monkeypatch):
 
     tool.init(ctx)
     time.sleep(0.05)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY3")
 
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
@@ -86,7 +86,7 @@ def test_monitor_view_renders_probe_error(tool, ctx, monkeypatch):
 
     tool.init(ctx)
     time.sleep(0.05)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY3")
 
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
@@ -98,7 +98,7 @@ def test_monitor_view_has_no_toggle_or_install_actions(tool, ctx):
     """Monitor Setup is a read-only dongle status view — OK is not wired to anything."""
     tool.init(ctx)
     time.sleep(0.05)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY3")
     result = tool.on_key(ctx, "OK")
     assert result is None
     tool.deinit(ctx)
@@ -107,7 +107,7 @@ def test_monitor_view_has_no_toggle_or_install_actions(tool, ctx):
 def test_up_down_in_monitor_scrolls_guide(tool, ctx):
     tool.init(ctx)
     time.sleep(0.05)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY3")
     tool.on_key(ctx, "DOWN")
     with tool._monitor_lock:
         assert tool._monitor_scroll == 1
@@ -257,11 +257,11 @@ def test_sync_icon_concurrent_calls_do_not_crash(tool, ctx, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Bug #6: _scanning TOCTOU — scan duplo em OK/TAB rápido
+# Bug #6: _scanning TOCTOU — double scan on rapid Scan-slot presses
 # ---------------------------------------------------------------------------
 
-def test_rapid_tab_in_networks_does_not_double_scan(tool, ctx, monkeypatch):
-    """Rapid TAB presses in networks view must not start more than one scan."""
+def test_rapid_scan_slot_in_networks_does_not_double_scan(tool, ctx, monkeypatch):
+    """Rapid Scan-slot (key 5) presses in networks view must not start more than one scan."""
     scan_calls = []
     original_scan = ctx.hal.wifi_scan
 
@@ -277,13 +277,13 @@ def test_rapid_tab_in_networks_does_not_double_scan(tool, ctx, monkeypatch):
     tool._nav_push("networks")
     tool._scanning = False
 
-    # Rapid double TAB
-    tool.on_key(ctx, "TAB")
-    tool.on_key(ctx, "TAB")
+    # Rapid double Scan (slot 2, key 5)
+    tool.on_key(ctx, "KEY2")
+    tool.on_key(ctx, "KEY2")
 
     time.sleep(0.2)
 
     assert len(scan_calls) <= 1, (
-        f"wifi_scan called {len(scan_calls)} times from rapid TAB — expected at most 1"
+        f"wifi_scan called {len(scan_calls)} times from rapid Scan presses — expected at most 1"
     )
     tool.deinit(ctx)

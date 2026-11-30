@@ -66,7 +66,7 @@ Classic Snake game.
 # Controls
 UP / DOWN / LEFT / RIGHT   Steer
 OK                         Pause / resume
-BACK                       Exit
+ESC                        Exit
 """
 
     def __init__(self) -> None:
@@ -153,7 +153,7 @@ BACK                       Exit
             draw, rect, score, game_over, _t
         )).render(c, img, panel_rect)
 
-        render_key_hints(c, img, hints=[("▲▼◄ ►", "Move"), ("OK", "Restart"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("▲▼◄ ►", "Move"), ("OK", "Restart"), ("ESC", "Exit")], text_color=_t.muted)
 
     def _paint_board(self, c, rect, snake, food, game_over, _t) -> None:
         x, y, w, h = rect

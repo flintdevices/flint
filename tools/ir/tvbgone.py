@@ -136,8 +136,8 @@ metres) and press OK. The TV switches off when it
 hears the code made for its brand.
 
 # Controls
-OK / TAB   Start; pause / resume while sending
-BACK       Cancel a running blast / leave the result screen; exit when idle
+OK         Start; pause / resume while sending
+ESC        Cancel a running blast / leave the result screen; exit when idle
 ▲▼         Switch focus (Region / Brand)
 ◄ ►        Change selection
 
@@ -419,13 +419,13 @@ keeps failing.
                     self._region_sel.on_key(key)
                 elif self._focus.is_focused(_FOCUS_BRAND) and _brand_list:
                     self._brand_sel.on_key(key)
-            elif key in ("OK", "TAB"):
+            elif key == "OK":
                 self._start()
             elif key == "BACK":
                 return "BACK"
 
         elif state in ("running", "paused"):
-            if key in ("OK", "TAB"):
+            if key == "OK":
                 with self._lock:
                     if self._state == "running":
                         self._state = "paused"
@@ -435,7 +435,7 @@ keeps failing.
                 self._cancel_run()
 
         elif state in ("done", "error"):
-            if key in ("OK", "TAB"):
+            if key == "OK":
                 self._start()            # "Again" / "Retry"
             elif key == "BACK":
                 self._cancel_run()       # back to the idle (region/brand) screen
@@ -493,7 +493,7 @@ keeps failing.
         y += _ROW_H
         draw_alert(img, (_PAD_X, y, w - _PAD_X, y + 18),
                    "Aim at the TV, then press OK.", draw=c, variant="info")
-        render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Focus"), ("◄ ►", "Select"), ("BACK", "Exit")], text_color=t.muted)
+        render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Focus"), ("◄ ►", "Select"), ("ESC", "Exit")], text_color=t.muted)
 
     def _render_running(self, c, img, t, w, h, font_sm, font_xs) -> None:
         paused = self._state == "paused"
@@ -510,7 +510,7 @@ keeps failing.
             c, img, (tx, y + 30, w - tx - _PAD_X, 24))
         ProgressBar(pct, color=t.accent).render(c, img, (_PAD_X, y + 60, w - _PAD_X * 2, 8))
         c.text((_PAD_X, y + 72), "Keep it aimed at the TV until it finishes.", fill=t.muted, font=font_xs)
-        render_key_hints(c, img, [("OK", "Resume" if paused else "Pause"), ("BACK", "Cancel")], text_color=t.muted)
+        render_key_hints(c, img, [("OK", "Resume" if paused else "Pause"), ("ESC", "Cancel")], text_color=t.muted)
 
     def _render_done(self, c, img, t, w, h, font_sm, font_xs) -> None:
         failed = self._failed
@@ -529,7 +529,7 @@ keeps failing.
         else:
             draw_alert(img, (_PAD_X, y, w - _PAD_X, y + 18),
                        "All sent. Did the TV turn off? OK = again.", draw=c, variant="success")
-        render_key_hints(c, img, [("OK", "Again"), ("BACK", "Back")], text_color=t.muted)
+        render_key_hints(c, img, [("OK", "Again"), ("ESC", "Back")], text_color=t.muted)
 
     def _render_error(self, c, img, t, w, h, font_sm, font_xs) -> None:
         self._status(c, w, "ERROR", ERROR, font_sm)
@@ -543,4 +543,4 @@ keeps failing.
             tips = ["That brand has no codes.", "Pick another brand or a region,", "then press OK."]
         for i, line in enumerate(tips):
             c.text((_PAD_X, y + i * 14), line, fill=t.fg if i == 0 else t.muted, font=font_xs)
-        render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Back")], text_color=t.muted)
+        render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Back")], text_color=t.muted)

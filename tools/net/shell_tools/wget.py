@@ -13,6 +13,6 @@ Non-interactive HTTP/FTP downloader.
 
 # Controls
 OK      Download
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/wget.yaml"

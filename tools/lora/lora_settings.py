@@ -16,7 +16,7 @@ Configure LoRa module frequency, spreading factor, and bandwidth.
 ▲▼      Navigate rows
 ◄ ►     Change value
 OK      Save
-BACK    Exit
+ESC     Exit
 """
     hw_category = "lora"
     pins_class = LoraPins

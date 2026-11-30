@@ -56,7 +56,7 @@ Runs JavaScript payloads via a Ducky-style HID attack.
 # Controls
 OK      Run selected script
 ▲▼      Navigate scripts
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = [
@@ -315,5 +315,5 @@ BACK    Exit
             color = ERROR if line.startswith("ERROR") else _t.fg
             c.text((_PAD_X, y + 1), line[:52], font=font, fill=color)
 
-        hints: list[tuple[str, str]] = [("▲▼", "Scroll"), ("OK", "Re-run"), ("BACK", "Exit")]
+        hints: list[tuple[str, str]] = [("▲▼", "Scroll"), ("OK", "Re-run"), ("ESC", "Exit")]
         render_key_hints(c, img, hints=hints, text_color=_t.muted)

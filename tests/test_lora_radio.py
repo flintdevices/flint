@@ -75,9 +75,11 @@ def test_on_key_back_does_not_raise(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_tab_starts_receive(tool, ctx):
+def test_receive_slot_starts_receive(tool, ctx):
+    """ADR-0022: footer is [Send, Receive] — slot 2 (key 5) receives."""
     tool.init(ctx)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY2")
+    assert tool._receiving
     time.sleep(0.05)
     tool.deinit(ctx)
     # after a short wait, history should have at least one entry or be receiving

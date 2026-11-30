@@ -16,7 +16,7 @@ Configure GPS module pins and baud rate.
 ▲▼      Navigate
 ◄ ►     Change value
 OK      Save
-BACK    Exit
+ESC     Exit
 """
     hw_category = "gps"
     pins_class = GpsPins

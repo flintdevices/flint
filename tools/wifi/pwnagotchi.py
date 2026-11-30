@@ -33,7 +33,7 @@ AI-driven WPA handshake harvester companion integration.
 
 # Controls
 OK      Start / stop
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = [
@@ -137,7 +137,7 @@ BACK    Exit
 
         if self._error:
             c.text((_PAD_X, _HEADER_H + 8), f"ERR: {self._error[:44]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         content_top = _HEADER_H + _PAD_Y
@@ -168,7 +168,7 @@ BACK    Exit
             table_rect = (_PAD_X, content_top, w - _PAD_X, content_bottom - content_top)
             self._table.render(c, img, table_rect)
 
-        hint = [("OK", "Stop"), ("BACK", "Exit")] if self._running else [("OK", "Scan"), ("BACK", "Exit")]
+        hint = [("OK", "Stop"), ("ESC", "Exit")] if self._running else [("OK", "Scan"), ("ESC", "Exit")]
         render_key_hints(c, img, hint, text_color=_t.muted)
 
     def _start_scan(self) -> None:

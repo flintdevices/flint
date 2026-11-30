@@ -7,7 +7,8 @@ from flint.display.config import _default_font
 from flint.display.theme import (
     WARNING, ERROR,
 )
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from pixie.keys import KEY1, KEY2
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
 from pixie.text_entry import open_text_entry
@@ -42,8 +43,8 @@ Exploits the MouseJack vulnerability in wireless mice (nRF24L01+).
 # Controls
 ▲▼      Select target device
 OK      Inject keystrokes
-TAB     Re-scan for devices
-BACK    Exit
+5       Re-scan for devices (4 = Inject)
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = [
@@ -129,13 +130,13 @@ BACK    Exit
 
         # Footer
         if self._state == _STATE_SCANNING:
-            render_key_hints(c, img, hints=[("BACK", "Stop")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=_t.muted)
         elif self._state == _STATE_TARGETS:
-            render_key_hints(c, img, hints=[("OK", "Inject"), ("TAB", "Rescan"), ("▲▼", "Move"), ("BACK", "Exit")], text_color=_t.muted)
+            render_action_bar(c, img, ["Inject", "Rescan"])   # keys 4, 5
         elif self._state == _STATE_INJECT:
-            render_key_hints(c, img, hints=[("OK", "Send"), ("BACK", "Cancel")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Send"), ("ESC", "Cancel")], text_color=_t.muted)
         else:
-            render_key_hints(c, img, hints=[("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Exit")], text_color=_t.muted)
 
     def _render_scanning(self, c, w, top, bottom, font_sm, _t) -> None:
         mid_y = top + (bottom - top) // 2 - 6
@@ -182,7 +183,7 @@ BACK    Exit
             if key == "BACK":
                 return "BACK"
 
-            elif key in ("OK",) and self._targets:
+            elif key in ("OK", KEY1) and self._targets:   # slot 1 mirrors OK (Inject)
                 self._selected_idx = self._table.scroll_offset if self._table else 0
                 push = open_text_entry(
                     "Payload", "",
@@ -195,7 +196,7 @@ BACK    Exit
                 self._editor = StringEditor(initial="")
                 self._state = _STATE_INJECT
 
-            elif key == "TAB":
+            elif key == KEY2:
                 self._targets = []
                 self._table = None
                 self._error = None

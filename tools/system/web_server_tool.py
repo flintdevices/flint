@@ -12,7 +12,6 @@ from flint.web.auth import AuthManager
 from flint.web.runtime import PORT_KEY, RUNTIME, configured_port, parse_port
 from flint.ui.key_hints import render_key_hints
 from flint.ui.focus import FocusRing
-from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets.text_input import TextInput
 from pixie.widgets.select_field import SelectField
@@ -46,7 +45,7 @@ the next time the server starts (also on autostart).
 
 # Controls
 OK      Start / stop server
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = []
@@ -195,7 +194,7 @@ BACK    Exit
             c.text((t.padding_x, y0 + 16), f"IP: {RUNTIME.ip}", fill=t.fg, font=font_base)
             c.text((t.padding_x, y0 + 32), f"PORT: {RUNTIME.port}", fill=t.fg, font=font_base)
             c.text((t.padding_x, y0 + 52), cred_label, fill=cred_color, font=font_mono)
-            render_key_hints(c, img, [("OK", "Stop"), ("BACK", "Exit")], text_color=t.muted)
+            render_key_hints(c, img, [("OK", "Stop"), ("ESC", "Exit")], text_color=t.muted)
             return
 
         if self._error_msg:
@@ -256,7 +255,7 @@ BACK    Exit
         else:
             c.text((t.padding_x, btn_y + 18), cred_label, fill=cred_color, font=font_mono)
 
-        render_key_hints(c, img, [("▲▼", "Focus"), ("OK", "Select"), ("BACK", "Exit")], text_color=t.muted)
+        render_key_hints(c, img, [("▲▼", "Focus"), ("OK", "Select"), ("ESC", "Exit")], text_color=t.muted)
 
     def is_text_editing(self, ctx) -> bool:
         return (
@@ -277,10 +276,6 @@ BACK    Exit
         # The on-screen keyboard writes the port via callback while this screen
         # is covered, so commit any pending edit before handling the next key.
         committed = self._commit_port()
-
-        if key == KEY1:  # quick-start shortcut (backend-only key, not shown)
-            self._start_server()
-            return None
 
         if self._focus.wrap(key):
             if not committed:

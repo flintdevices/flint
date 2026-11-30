@@ -16,7 +16,7 @@ Configure CC1101 RF module pins and frequency.
 ▲▼      Navigate
 ◄ ►     Change value
 OK      Save
-BACK    Exit
+ESC     Exit
 """
     hw_category = "rf"
     pins_class = RfPins

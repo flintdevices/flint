@@ -103,9 +103,9 @@ SCENES: list[Scene] = [
     Scene("sysmon",     "System Monitor", _TO_SYS  + ["RIGHT"] * 2 + ["OK"],                            3.0, "OK",  "carousel"),
     Scene("codegotchi", "CodeGotchi",     _TO_TOOLS + ["OK"],                                           3.0, "OK",  "carousel"),
     Scene("ping",       "Ping",           _TO_PING_RUN,                                                 6.0, "OK",  "carousel"),
-    Scene("nfc",        "NFC Scan",       _TO_NFC  + ["OK"] + ["TAB"],                                  5.0, "TAB", "carousel"),
-    Scene("rf",         "RF Scan",        _TO_RF   + ["OK"] + ["TAB"],                                  6.0, "TAB", "carousel"),
-    Scene("probe",      "Probe Scan",     _TO_WIFI + ["RIGHT"] * 12 + ["OK"] + ["TAB"],                 4.0, "TAB", "carousel"),
+    Scene("nfc",        "NFC Scan",       _TO_NFC  + ["OK"] + ["OK"],                                  5.0, "OK", "carousel"),
+    Scene("rf",         "RF Scan",        _TO_RF   + ["OK"] + ["OK"],                                  6.0, "OK", "carousel"),
+    Scene("probe",      "Probe Scan",     _TO_WIFI + ["RIGHT"] * 12 + ["OK"] + ["OK"],                 4.0, "OK", "carousel"),
 ]
 
 

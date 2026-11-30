@@ -22,7 +22,7 @@ Packet injection tool for 802.11 attacks.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/wifi/shell_tools/aireplay_ng.yaml"
 

@@ -7,11 +7,11 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
-from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
@@ -31,8 +31,9 @@ class EapolInjectTool:
 Injects EAPOL deauthentication frames to force handshakes.
 
 # Controls
-OK      Start / stop
-BACK    Exit
+OK / 4  Start / stop
+5       Switch mode
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = [
@@ -160,7 +161,7 @@ BACK    Exit
 
         if error:
             c.text((_PAD_X, content_top), f"ERR: {error[:42]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Restart"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         c.line([(0, content_top), (w, content_top)], fill=_t.muted)
@@ -200,12 +201,13 @@ BACK    Exit
             )
             table.render(c, img, table_rect)
 
-        hints = [("OK", "Start" if not running else "Stop"), ("TAB", "Mode"), ("BACK", "Exit")]
-        render_key_hints(c, img, hints=hints, text_color=_t.muted)
+        render_action_bar(c, img, ["Start" if not running else "Stop", "Mode"])   # keys 4, 5
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self._gate.blocked:
             return self._gate.on_key(ctx, key)
+        if key == KEY1:                 # slot 1 mirrors OK (Start/Stop) — ADR-0022
+            key = "OK"
         if key == "OK":
             if self._running:
                 self._stop_flag = True
@@ -214,7 +216,7 @@ BACK    Exit
                 self._stop_flag = False
                 self._running = True
                 threading.Thread(target=self._sniff_worker, daemon=True).start()
-        elif key in ("TAB", KEY1):
+        elif key == KEY2:
             idx = _MODES.index(self._mode)
             self._mode = _MODES[(idx + 1) % len(_MODES)]
         elif key == "DOWN":

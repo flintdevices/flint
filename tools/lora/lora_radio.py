@@ -8,7 +8,8 @@ from flint.display.config import _default_font
 from flint.display.theme import (
     SUCCESS, WARNING, ERROR,
 )
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, ROW_H
@@ -37,8 +38,8 @@ Point-to-point LoRa transceiver using the SX1262 module.
 
 # Controls
 OK      Transmit a test packet
-TAB     Start receiving
-BACK    Exit
+5       Listen: start receiving (4 = Send)
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = [
@@ -137,16 +138,14 @@ BACK    Exit
 
         # Key hints
         if self._receiving:
-            render_key_hints(c, img, hints=[("BACK", "Stop")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=_t.muted)
         else:
-            render_key_hints(c, img, hints=[
-                ("OK",  "Send"),
-                ("TAB", "Receive"),
-                ("BACK", "Exit"),
-            ], text_color=_t.muted)
+            render_action_bar(c, img, ["Send", "Listen"])   # keys 4, 5
 
     def on_key(self, ctx, key: str) -> str | None:
-        if key == "TAB" and not self._receiving:
+        if key == KEY1:                 # slot 1 mirrors OK (Send) — ADR-0022
+            key = "OK"
+        if key == KEY2 and not self._receiving:
             self._error = None
             self._tx_sent = False
             self._stop.clear()

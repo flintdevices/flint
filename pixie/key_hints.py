@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import threading
 from typing import TYPE_CHECKING
 
 from PIL import ImageDraw
@@ -32,17 +31,9 @@ _BTN_GAP = 3
 _BTN_PAD_X = 3
 _DIVIDER_PAD = 2
 
-_local = threading.local()
-
-
-def set_extra_hints(hints: list[tuple[str, str]]) -> None:
-    """Append extra hints to every render_key_hints call on this thread."""
-    _local.extra = hints
-
-
-def clear_extra_hints() -> None:
-    """Clear any pending extra hints for this thread."""
-    _local.extra = []
+# Maximum hints the text footer shows. Help no longer takes a slot
+# (ADR-0022), so all of them belong to the screen.
+MAX_HINTS = 4
 
 
 def render_key_hints(
@@ -54,13 +45,6 @@ def render_key_hints(
     text_color: tuple[int, int, int] = TEXT_MUTED,
     eink: bool = False,
 ) -> None:
-    extra: list[tuple[str, str]] = getattr(_local, "extra", [])
-    if extra:
-        existing_keys = {h[0] for h in hints}
-        to_add = [h for h in extra if h[0] not in existing_keys]
-        if to_add:
-            hints = list(hints) + to_add
-
     if not hints:
         return
 
@@ -83,10 +67,7 @@ def render_key_hints(
         total = _BTN_PAD_X + kw + _DIVIDER_PAD + 1 + _DIVIDER_PAD + lw + _BTN_PAD_X
         btn_widths.append(total)
 
-    # Allow 4 slots when extra hints were injected (e.g. F1=Help from ToolScreen),
-    # keep the original limit of 3 for tools that pass their own hints only.
-    max_slots = 4 if extra else 3
-    n = min(len(hints), max_slots)
+    n = min(len(hints), MAX_HINTS)
     available = w - 2 * _BTN_MARGIN_SIDE - (n - 1) * _BTN_GAP
     btn_w = available // n
 

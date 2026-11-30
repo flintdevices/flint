@@ -10,9 +10,9 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, ERROR, INFO
-from flint.ui.key_hints import render_key_hints, HINT_H
-from pixie.widgets import ROW_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
 from pixie.keys import KEY1
+from pixie.widgets import ROW_H
 from flint.ui.theme import Theme
 from pixie.layout import text_row_height
 from pixie.screens.param_screen import ParamScreen, ParamDef
@@ -42,8 +42,9 @@ Brute-forces WPS PINs to recover WPA passphrases.
 
 # Controls
 ▲▼      Select target AP
-OK      Start attack
-BACK    Exit
+OK      Start attack / stop
+4       Retry after it finishes
+ESC     Exit
 """
     dependencies = [Dependency(name="reaver", required=True)]
 
@@ -186,7 +187,7 @@ BACK    Exit
     def _on_key_status(self, ctx: Any, key: str) -> None:
         if key == "OK":
             self._running = False
-        elif key in (KEY1, "TAB") and not self._running:
+        elif key == KEY1 and not self._running:
             self._found_pin = ""
             self._found_psk = ""
             self._error = None
@@ -346,9 +347,6 @@ BACK    Exit
 
         # Footer hints
         if self._running:
-            hints = [("OK", "Stop")]
-        elif self._found_pin or self._found_psk:
-            hints = [("TAB", "Retry"), ("BACK", "Back")]
+            render_key_hints(c, img, [("OK", "Stop")], text_color=_t.muted)
         else:
-            hints = [("TAB", "Retry"), ("BACK", "Back")]
-        render_key_hints(c, img, hints, text_color=_t.muted)
+            render_action_bar(c, img, ["Retry"])   # key 4

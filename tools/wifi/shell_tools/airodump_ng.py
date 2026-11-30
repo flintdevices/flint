@@ -29,7 +29,7 @@ class AirodumpNgTool(ShellTool):
 
 # Controls
 OK      Run / stop
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/wifi/shell_tools/airodump_ng.yaml"
 
