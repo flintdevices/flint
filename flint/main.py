@@ -133,6 +133,21 @@ def _run_loop(shell, display, inputs, screen_cast) -> bool:
     return True
 
 
+def select_nav_filter(target: str, source, is_text_editing):
+    """Pick the right board-specific nav filter for *target*.
+
+    Defaults to CardputerNavFilter for every target except flipperone, since
+    that's today's only board with a different physical button layout
+    (no printable-key matrix, no is_text_editing gate needed there).
+    """
+    from flint.config import TARGET_FLIPPERONE
+    if target == TARGET_FLIPPERONE:
+        from flint.input.flipper_nav_filter import FlipperNavFilter
+        return FlipperNavFilter(source)
+    from flint.input.cardputer_nav_filter import CardputerNavFilter
+    return CardputerNavFilter(source, is_text_editing)
+
+
 def main():
     from flint.input.remote_input import RemoteInput
     remote_input = RemoteInput()
@@ -153,12 +168,11 @@ def main():
 
         shell    = Shell(ctx, registry)
 
-        # Shortcut keys (f/x/z/c arrows, 4–8 action slots, h help) are remapped
-        # on every target and every source, so the emulator and the web remote
-        # behave exactly like the device (ADR-0022).
-        from flint.input.cardputer_nav_filter import CardputerNavFilter
+        # Shortcut keys / action slots are remapped on every target and every
+        # source, so the emulator and the web remote behave like the device
+        # (ADR-0022; Flipper One gets its own filter, see select_nav_filter).
         inputs = [
-            CardputerNavFilter(inp, shell._app_shell.is_text_editing)
+            select_nav_filter(FLINT_TARGET, inp, shell._app_shell.is_text_editing)
             for inp in inputs
         ]
 
