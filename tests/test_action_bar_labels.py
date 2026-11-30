@@ -108,3 +108,21 @@ def test_no_literal_list_exceeds_slot_count():
         if isinstance(arg, (ast.List, ast.Tuple)) and len(arg.elts) > SLOT_COUNT
     ]
     assert not over, f"more than {SLOT_COUNT} actions: {over}"
+
+
+def test_tools_with_a_fifth_slot_order_it_as_least_important():
+    """ADR-0022 says slots are assigned left to right by importance. On a
+    4-slot board (Flipper One) the 5th entry is silently unreachable, so a
+    5-action tool's own ordering is the only thing protecting it from losing
+    an important action there. This test is a reminder, not an enforcement:
+    it lists every call site with exactly 5 literal actions so a reviewer
+    double-checks ordering by hand when one is added or changed."""
+    five_slot_calls = [
+        f"{p}:{ln}"
+        for p, ln, arg in _calls()
+        if isinstance(arg, (ast.List, ast.Tuple)) and len(arg.elts) == 5
+    ]
+    # No 5-action tool exists today — this documents that baseline and will
+    # need updating, with a manual importance-ordering check, the day one is
+    # added.
+    assert five_slot_calls == []
