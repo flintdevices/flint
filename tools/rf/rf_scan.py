@@ -83,15 +83,27 @@ ESC     Exit
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
         draw_tool_header(c, img, "RF SCAN & COPY", title_color=_t.accent, bg_color=_t.status_bg)
-        freq_label = f"{self._freq_mhz:.2f} MHz"
-        # draw_badge defaults to font_size_xs internally — measure with the
-        # same font instead of a flat "6px per char" guess (ADR-0020).
-        badge_w = int(_default_font(_t.font_size_xs).getlength(freq_label)) + 8
-        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), freq_label, variant="cyan")
 
         top = _HEADER_H + _PAD_Y
         bottom = h - HINT_H - _PAD_Y
-        steps_rect = (_PAD_X, top, w - 2 * _PAD_X, _STEPS_H)
+
+        # Drawn beside the step tracker, in the content area (y >= top), not
+        # the header: AppShell paints the global status bar over
+        # y < theme.status_bar_h *after* the tool renders
+        # (pixie/app_shell.py), so a badge inside draw_tool_header's own
+        # HEADER_H strip is clipped to a sliver. The step tracker is
+        # narrowed to leave room instead of overlapping it (draw_badge
+        # defaults to font_size_xs internally — measure with the same font
+        # instead of a flat "6px per char" guess, ADR-0020; draw=c is
+        # required for correct scaling under the emulator's HiDPI scale,
+        # flint/config.py EMULATOR_SCALE=2).
+        freq_label = f"{self._freq_mhz:.2f} MHz"
+        badge_w = int(_default_font(_t.font_size_xs).getlength(freq_label)) + 8
+        badge_y = top + (_STEPS_H - 14) // 2
+        draw_badge(img, (w - badge_w - 4, badge_y, w - 4, badge_y + 14), freq_label,
+                   draw=c, variant="cyan")
+
+        steps_rect = (_PAD_X, top, w - 2 * _PAD_X - badge_w - 6, _STEPS_H)
         body = (_PAD_X, top + _STEPS_H, w - 2 * _PAD_X, bottom - top - _STEPS_H)
 
         if self._error:
