@@ -113,3 +113,85 @@ def test_mock_nfc_scan_unknown_chip_reports_partial_dump():
     # Only the header pages (0-3: UID/lock/CC) plus the NDEF-area pages it
     # could derive from the Capability Container -- nothing past that.
     assert len(tag["pages"]) * 4 == 16 + tag["ndef"]["capacity"]
+
+
+def test_mifare_classic_auth_abstract_on_base():
+    assert hasattr(FlintHAL, "nfc_mifare_classic_auth")
+    assert getattr(inspect.getattr_static(FlintHAL, "nfc_mifare_classic_auth"), "__isabstractmethod__", False)
+
+
+def test_mock_mifare_classic_auth_rejects_bad_key_length():
+    from flint.hal.mock.nfc import MockNfcHAL
+    import pytest
+    hal = MockNfcHAL()
+    with pytest.raises(ValueError):
+        hal.mifare_classic_auth(0, b"\x00" * 5, "A")
+
+
+def test_mock_mifare_classic_auth_rejects_bad_key_type():
+    from flint.hal.mock.nfc import MockNfcHAL
+    import pytest
+    hal = MockNfcHAL()
+    with pytest.raises(ValueError):
+        hal.mifare_classic_auth(0, b"\x00" * 6, "C")
+
+
+def test_mock_mifare_classic_auth_succeeds_with_the_default_key():
+    hal = get_hal()
+    assert hal.nfc_mifare_classic_auth(0, bytes.fromhex("FFFFFFFFFFFF"), "A") is True
+
+
+def test_mock_mifare_classic_auth_fails_with_the_wrong_key():
+    hal = get_hal()
+    assert hal.nfc_mifare_classic_auth(0, bytes.fromhex("000000000000"), "A") is False
+
+
+def test_mock_mifare_classic_read_block_without_auth_raises():
+    import pytest
+    hal = get_hal()
+    with pytest.raises(RuntimeError):
+        hal.nfc_mifare_classic_read_block(0)
+
+
+def test_mock_mifare_classic_read_block_after_auth_returns_16_bytes():
+    hal = get_hal()
+    assert hal.nfc_mifare_classic_auth(1, bytes.fromhex("FFFFFFFFFFFF"), "A") is True
+    block = hal.nfc_mifare_classic_read_block(1)
+    assert block is not None
+    assert len(block) == 16
+
+
+def test_mock_mifare_classic_read_block_outside_authenticated_sector_raises():
+    import pytest
+    hal = get_hal()
+    assert hal.nfc_mifare_classic_auth(0, bytes.fromhex("FFFFFFFFFFFF"), "A") is True
+    with pytest.raises(RuntimeError):
+        hal.nfc_mifare_classic_read_block(4)  # sector 1, not sector 0
+
+
+def test_mock_mifare_classic_trailer_block_hides_the_key_on_read():
+    hal = get_hal()
+    assert hal.nfc_mifare_classic_auth(3, bytes.fromhex("FFFFFFFFFFFF"), "A") is True
+    trailer = hal.nfc_mifare_classic_read_block(3)
+    assert trailer[:6] == bytes(6)   # key A never comes back over the air
+    assert trailer[10:16] == bytes(6)  # neither does key B
+
+
+def test_mock_mifare_classic_a_sector_with_a_key_outside_the_dictionary_cannot_be_read():
+    hal = get_hal()
+    assert hal.nfc_mifare_classic_auth(8, bytes.fromhex("FFFFFFFFFFFF"), "A") is False
+    assert hal.nfc_mifare_classic_auth(8, bytes.fromhex("A0A1A2A3A4A5"), "A") is False
+
+
+def test_mock_mifare_classic_close_ends_the_session():
+    import pytest
+    hal = get_hal()
+    assert hal.nfc_mifare_classic_auth(0, bytes.fromhex("FFFFFFFFFFFF"), "A") is True
+    hal.nfc_mifare_classic_close()
+    with pytest.raises(RuntimeError):
+        hal.nfc_mifare_classic_read_block(0)
+
+
+def test_mock_mifare_classic_close_without_a_session_is_a_no_op():
+    hal = get_hal()
+    hal.nfc_mifare_classic_close()

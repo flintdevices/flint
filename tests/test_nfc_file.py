@@ -41,6 +41,26 @@ def test_mifare_classic_unknown_blocks_use_question_marks():
     assert len(parsed.get_prefixed("Block ")) == 256
 
 
+def test_mifare_classic_known_blocks_from_a_dictionary_attack_are_written_as_hex():
+    known = {0: bytes(range(16)), 3: bytes.fromhex("FFFFFFFFFFFFFF078069FFFFFFFFFFFF")[:16]}
+    f = build_mifare_classic(uid=bytes.fromhex("BAE27C9D"), atqa=bytes.fromhex("0002"),
+                              sak=0x08, classic_type="1K", block_count=64, blocks=known)
+    parsed = parse_text(f.to_text())
+    assert parsed.get("Block 0") == "00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F"
+    assert parsed.get("Block 3") == "FF FF FF FF FF FF FF 07 80 69 FF FF FF FF FF FF"
+    # Blocks the attack never read (or that weren't passed at all) stay
+    # unknown -- never invented from a partial read.
+    assert parsed.get("Block 1") == "??"
+    assert parsed.get("Block 63") == "??"
+
+
+def test_mifare_classic_without_blocks_argument_is_unchanged():
+    f = build_mifare_classic(uid=bytes.fromhex("BAE27C9D"), atqa=bytes.fromhex("0002"),
+                              sak=0x18, classic_type="4K", block_count=256)
+    parsed = parse_text(f.to_text())
+    assert parsed.get("Block 0") == "??"
+
+
 def test_mifare_desfire_round_trip():
     f = build_mifare_desfire(uid=bytes.fromhex("042F190ACD6680"), atqa=bytes.fromhex("0344"),
                               sak=0x20, ats=bytes.fromhex("067577810280"))

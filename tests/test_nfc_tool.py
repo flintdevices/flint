@@ -575,3 +575,93 @@ def test_write_form_esc_returns_home(tool, ctx):
     tool.on_key(ctx, "BACK")
     assert tool._screen == "home"
     tool.deinit(ctx)
+
+
+# --------------------------------------------------------------------------- #
+# Read detail -> Key Attack (MIFARE Classic dictionary attack, issue #224)    #
+# --------------------------------------------------------------------------- #
+
+def _wait_for_attack(tool, attempts=200):
+    for _ in range(attempts):
+        if not tool._classic_attack_running:
+            return
+        time.sleep(0.02)
+
+
+def _open_classic_tag_detail(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")  # Home -> Read
+    tool._read_tags = [{"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8}]
+    tool.on_key(ctx, "OK")  # open detail
+    assert tool._screen == "read_detail"
+
+
+def test_read_detail_shows_key_attack_action_bar_for_classic_tags(tool, ctx):
+    _open_classic_tag_detail(tool, ctx)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)   # must not crash with the action bar path
+    tool.deinit(ctx)
+
+
+def test_key1_on_a_non_classic_tag_detail_does_nothing(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")  # Home -> Read
+    tool._read_tags = [{"uid": "04:11:22:33", "type": "NFC-A", "atqa": "00:44", "sak": 0x00}]
+    tool.on_key(ctx, "OK")  # open detail
+    tool.on_key(ctx, "KEY1")
+    assert tool._screen == "read_detail"
+    tool.deinit(ctx)
+
+
+def test_key1_starts_the_attack_and_cracks_the_default_key_sectors(tool, ctx):
+    _open_classic_tag_detail(tool, ctx)
+    tool.on_key(ctx, "KEY1")
+    assert tool._screen == "read_classic_attack"
+    _wait_for_attack(tool)
+    result = tool._classic_attack_result
+    assert result is not None
+    assert result.sectors_found >= 1   # the bundled system dictionary knows FFFFFFFFFFFF
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)   # result state must not crash
+    tool.deinit(ctx)
+
+
+def test_attack_result_save_writes_an_nfc_file(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    _open_classic_tag_detail(tool, ctx)
+    tool.on_key(ctx, "KEY1")
+    _wait_for_attack(tool)
+    assert tool._classic_attack_result.sectors_found >= 1
+    tool.on_key(ctx, "KEY1")   # Save
+    assert tool._lib.listing() != []
+    tool.deinit(ctx)
+
+
+def test_back_while_attack_running_cancels_it(tool, ctx):
+    _open_classic_tag_detail(tool, ctx)
+    tool.on_key(ctx, "KEY1")
+    tool.on_key(ctx, "BACK")
+    _wait_for_attack(tool)
+    assert tool._classic_attack_result.truncated is True
+    assert tool._screen == "read_classic_attack"
+    tool.deinit(ctx)
+
+
+def test_back_after_attack_result_returns_to_read_detail(tool, ctx):
+    _open_classic_tag_detail(tool, ctx)
+    tool.on_key(ctx, "KEY1")
+    _wait_for_attack(tool)
+    tool.on_key(ctx, "BACK")
+    assert tool._screen == "read_detail"
+    tool.deinit(ctx)
+
+
+def test_render_attack_screen_before_any_run_does_not_crash(tool, ctx):
+    tool.init(ctx)
+    tool._screen = "read_classic_attack"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)

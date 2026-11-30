@@ -133,17 +133,25 @@ def build_iso14443_4a(uid: bytes, atqa: bytes, sak: int, ats: bytes) -> NfcFile:
     return f
 
 
-def build_mifare_classic(uid: bytes, atqa: bytes, sak: int, classic_type: str, block_count: int) -> NfcFile:
+def build_mifare_classic(
+    uid: bytes, atqa: bytes, sak: int, classic_type: str, block_count: int,
+    blocks: "dict[int, bytes] | None" = None,
+) -> NfcFile:
     """`block_count` is the card's full block count (256 for 4K, 64 for 1K,
-    20 for Mini) -- every block is written as '??' (unknown), exactly as a
-    real Flipper writes a Classic card it has no keys for. No sector data
-    is ever read in subproject A -- see issue #224."""
+    20 for Mini). Every block is written as '??' (unknown), exactly as a
+    real Flipper writes a Classic card it has no keys for, except the
+    blocks a dictionary attack actually read (issue #224) -- those come
+    from `blocks` ({block index: 16 raw bytes}, as
+    tools/nfc/_classic.run_dictionary_attack() returns) and are written as
+    real hex. A block missing from `blocks` stays '??': never invented."""
     f = build_iso14443_3a(uid, atqa, sak)
     f.set("Device type", "Mifare Classic")
     f.set("Mifare Classic type", classic_type)
     f.set("Data format version", "2")
+    known = blocks or {}
     for i in range(block_count):
-        f.set(f"Block {i}", "??")
+        data = known.get(i)
+        f.set(f"Block {i}", _hex(data) if data is not None else "??")
     return f
 
 

@@ -2,6 +2,7 @@ import copy
 import time
 from typing import Any
 
+from flint.hal import _mifare_classic
 from flint.hal.ports import NfcPort
 
 # NDEF message: one short well-known URI record (MB|ME|SR, type "U", prefix 0x04 = "https://").
@@ -36,6 +37,63 @@ def _ndef_tag_pages() -> list[bytes]:
     return pages[:_NDEF_TAG_TOTAL_PAGES]
 
 
+_CLASSIC_TAG_UID = "04:3E:7A:19"
+_CLASSIC_BLOCK_COUNT = 64  # 1K
+
+
+def _classic_trailer(key_a: "bytes | None", key_b: "bytes | None") -> bytes:
+    """A real MIFARE Classic card always reads back 0x00 for both key
+    fields regardless of the key used to authenticate -- the chip never
+    discloses either key over the air. Access bits are the common factory
+    default (FF 07 80), byte 9 is a user-data byte (0x69, arbitrary)."""
+    return bytes(6) + bytes([0xFF, 0x07, 0x80, 0x69]) + bytes(6)
+
+
+def _classic_blocks() -> dict[int, bytes]:
+    """Illustrative 1K layout, not captured from a real card: sector 0
+    (key A = the factory-default FFFFFFFFFFFF) holds the standard
+    manufacturer block 0 plus two arbitrary data blocks; sector 1 (key A =
+    the NFC Forum MAD key) holds different illustrative data; sector 2
+    uses a key outside the bundled system dictionary, so a dictionary
+    attack cannot read it; every other sector is left at the factory
+    default key A, matching how most real consumer Classic cards ship."""
+    uid_bytes = bytes(int(b, 16) for b in _CLASSIC_TAG_UID.split(":"))
+    bcc = 0
+    for b in uid_bytes:
+        bcc ^= b
+    blocks: dict[int, bytes] = {
+        0: uid_bytes + bytes([bcc, 0x08, 0x04, 0x00]) + bytes(8),
+        1: b"flint demo data!",
+        2: bytes(16),
+        3: _classic_trailer(bytes.fromhex("FFFFFFFFFFFF"), None),
+        4: b"MAD sector 1 dat",
+        5: bytes(16),
+        6: bytes(16),
+        7: _classic_trailer(bytes.fromhex("A0A1A2A3A4A5"), None),
+        8: bytes(16),  # sector 2: never read -- its key is not in the dictionary
+        9: bytes(16),
+        10: bytes(16),
+        11: _classic_trailer(bytes.fromhex("112233445566"), None),
+    }
+    for sector in range(3, _mifare_classic.sector_count(_CLASSIC_BLOCK_COUNT)):
+        if sector == 2:
+            continue
+        first = _mifare_classic.sector_first_block(sector, _CLASSIC_BLOCK_COUNT)
+        trailer = _mifare_classic.sector_trailer_block(sector, _CLASSIC_BLOCK_COUNT)
+        for block in range(first, trailer):
+            blocks[block] = bytes(16)
+        blocks[trailer] = _classic_trailer(bytes.fromhex("FFFFFFFFFFFF"), None)
+    return blocks
+
+
+_CLASSIC_SECTOR_KEYS = {
+    0: {"A": bytes.fromhex("FFFFFFFFFFFF"), "B": None},
+    1: {"A": bytes.fromhex("A0A1A2A3A4A5"), "B": None},
+    2: {"A": bytes.fromhex("112233445566"), "B": None},
+    **{s: {"A": bytes.fromhex("FFFFFFFFFFFF"), "B": None} for s in range(3, 16)},
+}
+
+
 _MOCK_TAGS: list[dict[str, Any]] = [
     {"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8},
     # ISO-DEP (14443-4) tag, e.g. a DESFire/EMV card: only reachable via RATS,
@@ -54,6 +112,15 @@ _MOCK_TAGS: list[dict[str, Any]] = [
             "message": _NDEF_URI_FLINT,
         },
         "_all_pages": _ndef_tag_pages(),
+    },
+    {
+        "uid": _CLASSIC_TAG_UID,
+        "type": "NFC-A",
+        "atqa": "00:04",
+        "sak": 0x08,  # MIFARE Classic 1K
+        "_classic_block_count": _CLASSIC_BLOCK_COUNT,
+        "_classic_sector_keys": _CLASSIC_SECTOR_KEYS,
+        "_classic_blocks": _classic_blocks(),
     },
 ]
 
@@ -122,6 +189,7 @@ class MockNfcHAL(NfcPort):
         # never leak into another's tag list.
         self._tags = copy.deepcopy(_MOCK_TAGS)
         self._apdu_active = False
+        self._classic_session: "dict | None" = None  # {"tag": dict, "sector": int}
 
     def capabilities(self) -> dict:
         # Only NFC-A (ISO 14443-A) is implemented by RealNfcHAL today — see
@@ -178,3 +246,36 @@ class MockNfcHAL(NfcPort):
                 on_progress(page, total_pages)
         ndef["message"] = bytes(message)
         return {"uid": tag["uid"], "written": True, "reason": None}
+
+    # -- MIFARE Classic auth/read ------------------------------------------ #
+
+    def mifare_classic_auth(self, block: int, key: bytes, key_type: str, timeout_s: float = 3.0) -> bool:
+        if len(key) != 6:
+            raise ValueError("key must be exactly 6 bytes")
+        if key_type not in ("A", "B"):
+            raise ValueError("key_type must be 'A' or 'B'")
+        time.sleep(0.001)
+        self._classic_session = None
+        tag = next((t for t in self._tags if "_classic_block_count" in t), None)
+        if tag is None:
+            return False
+        sector = _mifare_classic.sector_for_block(block, tag["_classic_block_count"])
+        real_key = tag["_classic_sector_keys"].get(sector, {}).get(key_type)
+        # A real tag never discloses whether it was the key *type* that was
+        # wrong or the key *bytes* -- both just fail to authenticate.
+        if real_key is None or key != real_key:
+            return False
+        self._classic_session = {"tag": tag, "sector": sector}
+        return True
+
+    def mifare_classic_read_block(self, block: int) -> "bytes | None":
+        if self._classic_session is None:
+            raise RuntimeError("no sector authenticated -- call mifare_classic_auth() first")
+        tag = self._classic_session["tag"]
+        if _mifare_classic.sector_for_block(block, tag["_classic_block_count"]) != self._classic_session["sector"]:
+            raise RuntimeError("block is outside the currently authenticated sector")
+        time.sleep(0.001)
+        return tag["_classic_blocks"].get(block)
+
+    def mifare_classic_close(self) -> None:
+        self._classic_session = None
