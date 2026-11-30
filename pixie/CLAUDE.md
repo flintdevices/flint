@@ -150,7 +150,7 @@ render_key_hints(draw, img, hints=[("OK", "Run"), ("ESC", "Cancel")])
 render_action_bar(draw, img, ["Save", "Delete"])
 ```
 
-Reserve `HINT_H` px plus a 4 px pad at the bottom of every screen; the action bar (`ACTION_BAR_H = HINT_H + 3`) rises into that pad so its tick to the key is visible on the panel. Action-bar slots have fixed geometry (`SLOT_CENTERS`, 52 px wide) so they never overlap; labels must fit `LABEL_MAX_W` (48 px). Never hardcode `"[OK] ..."` strings in `render()`.
+`HINT_H` and `ACTION_BAR_H` are equal (ADR-0024) — both footers reserve the same total height, so a screen's content area never resizes when it switches between the two. Reserve whichever constant matches the footer actually drawn that frame for your content-bottom boundary (see `ListMenuScreen`/`FileBrowserScreen`/`FormScreenBase` for screens that pick per instance/state). Action-bar slots have fixed geometry (`SLOT_CENTERS`, 52 px wide) so they never overlap; labels must fit `LABEL_MAX_W` (48 px). Never hardcode `"[OK] ..."` strings in `render()`.
 
 A screen may expose `has_help` (bool); `AppShell` then shows the `h:help` marker in the status bar.
 

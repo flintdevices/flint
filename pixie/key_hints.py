@@ -22,8 +22,13 @@ if TYPE_CHECKING:
 
 # Hint labels are drawn in TEXT_SIZE["xs"]; height derived from font metrics,
 # tuned tighter than a regular row (ADR-0020).
-_HINT_H = text_row_height(TEXT_SIZE["xs"], pad=HINT_PAD)
-HINT_H = _HINT_H
+HINT_LINE_H = text_row_height(TEXT_SIZE["xs"], pad=HINT_PAD)
+
+# ADR-0024: the text-hint footer reserves the same total height as the
+# positional action bar (ACTION_BAR_H, ADR-0023), which also derives from
+# HINT_LINE_H + 11 — so a screen's content area never resizes when it swaps
+# between the two footer kinds.
+HINT_H = HINT_LINE_H + 11
 
 _BTN_MARGIN_TOP = 1
 _BTN_MARGIN_SIDE = 3
@@ -49,8 +54,8 @@ def render_key_hints(
         return
 
     w, h = img.width, img.height
-    btn_h = _HINT_H - _BTN_MARGIN_TOP
-    y0 = h - _HINT_H + _BTN_MARGIN_TOP
+    btn_h = HINT_H - _BTN_MARGIN_TOP
+    y0 = h - HINT_H + _BTN_MARGIN_TOP
     y1 = y0 + btn_h - 1
 
     font = load_font(TEXT_SIZE["xs"])

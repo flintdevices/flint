@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Sequence
 from PIL import ImageDraw
 
 from pixie.font import load_font
-from pixie.key_hints import HINT_H
+from pixie.key_hints import HINT_LINE_H
 from pixie.tokens import (
     BG_ELEVATED,
     EINK_INK,
@@ -69,7 +69,10 @@ _DIGIT_GAP = 3
 # (14px -> 20px) and a clearly visible 7px tick down to the key. Every render
 # path that draws this bar must reserve ACTION_BAR_H (not HINT_H) for its
 # content area — see tools/system/file_manager.py for the reference pattern.
-ACTION_BAR_H = HINT_H + 11
+# ADR-0024: derived from HINT_LINE_H (the text-hint footer's raw one-line
+# height), not HINT_H, so this value stays fixed even though HINT_H now
+# equals it — see pixie/key_hints.py.
+ACTION_BAR_H = HINT_LINE_H + 11
 _TICK_H = 7
 _TICK_W = 2
 _BOX_TOP_MARGIN = 1

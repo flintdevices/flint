@@ -39,8 +39,11 @@ def test_fits_in_the_standard_footer_reservation():
     """ADR-0023: the bar now deliberately reaches past the screens' standard
     4 px footer padding into content space (box 14px -> 20px). Every render
     path drawing this bar must reserve ACTION_BAR_H, not HINT_H, for its
-    content area — this just pins the bar to its documented height."""
-    assert ACTION_BAR_H == HINT_H + 11
+    content area — this just pins the bar to its documented height.
+
+    ADR-0024: HINT_H (the text-hint footer) was raised to the same total so
+    the two footer kinds always reserve equal space."""
+    assert ACTION_BAR_H == HINT_H
 
 
 def test_tick_is_tall_enough_to_see():
