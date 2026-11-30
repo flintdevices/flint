@@ -82,6 +82,21 @@ test-pixie:
 lint:
 	$(RUFF) check . && $(MYPY) flint/ tools/ && $(VENV)/bin/lint-imports && $(VENV)/bin/draw-guard && $(VENV)/bin/shell-override-guard && $(VENV)/bin/key-hint-guard && $(VENV)/bin/raw-color-guard && $(VENV)/bin/daemon-guard
 
+# Two things are required below, not cosmetic, to keep /opt/flint/tools in
+# sync with what the running flint actually imports:
+# 1. --force-reinstall on the pip step: without it, pip treats a same-version
+#    reinstall as already satisfied and skips copying files into
+#    site-packages entirely — a module removed from source (e.g.
+#    tools/nfc/nfc_ndef_writer.py after it was absorbed into nfc.py) would
+#    otherwise keep running from a stale site-packages copy indefinitely,
+#    silently shadowing the rsynced source tree with no error to notice.
+# 2. Removing build/ and *.egg-info before reinstalling: setuptools' legacy
+#    build_py command caches a copy of every package under build/lib/ and
+#    does not prune files that no longer exist in source on a later build —
+#    so even --force-reinstall alone re-packages orphaned modules straight
+#    out of that stale cache. Confirmed on hardware 2026-11-30: nfc_ndef_writer.py
+#    and nfc_scan.py kept reappearing in site-packages after --force-reinstall
+#    until build/ was deleted first.
 deploy:
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make deploy HOST=pi@<ip>"; exit 1; }
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync && mkdir -p /tmp/flint_sync/tools /tmp/flint_sync/flint /tmp/flint_sync/pixie"
@@ -94,7 +109,8 @@ deploy:
 	  rsync -a --delete /tmp/flint_sync/flint/ /opt/flint/flint/ && \
 	  rsync -a --delete /tmp/flint_sync/pixie/ /opt/flint/pixie/ && \
 	  cp /tmp/flint_sync/pyproject.toml /opt/flint/pyproject.toml && \
-	  /opt/flint/.venv/bin/pip install --quiet --no-deps /opt/flint'"
+	  rm -rf /opt/flint/build /opt/flint/*.egg-info && \
+	  /opt/flint/.venv/bin/pip install --quiet --no-deps --force-reinstall /opt/flint'"
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync"
 	@echo "Deployed to $(HOST):/opt/flint. APPLaunch left running; relaunch flint to pick up changes."
 
@@ -144,6 +160,8 @@ run-dev:
 # Also forces the backlight to 50% (ADR-0008: raw sysfs write, same path as
 # FlintHAL.sys_backlight()) — with APPLaunch stopped, nothing else is driving
 # it and the panel goes black until flint is started manually.
+# pip step uses --force-reinstall and clears build/ + *.egg-info first for the
+# same reasons as `deploy` above.
 sync-live:
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make sync-live HOST=flint@<ip> [SSH_PASS=xxx]"; exit 1; }
 	$(_SSH) $(HOST) "systemctl --user stop APPLaunch.service 2>/dev/null || true"
@@ -158,7 +176,8 @@ sync-live:
 	  rsync -a --delete /tmp/flint_sync/flint/ /opt/flint/flint/ && \
 	  rsync -a --delete /tmp/flint_sync/pixie/ /opt/flint/pixie/ && \
 	  cp /tmp/flint_sync/pyproject.toml /opt/flint/pyproject.toml && \
-	  /opt/flint/.venv/bin/pip install --quiet --no-deps /opt/flint'"
+	  rm -rf /opt/flint/build /opt/flint/*.egg-info && \
+	  /opt/flint/.venv/bin/pip install --quiet --no-deps --force-reinstall /opt/flint'"
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync"
 	@echo "Synced to $(HOST):/opt/flint. Backlight set to 50%. APPLaunch is stopped — start flint manually to test, then:"
 	@echo "  ssh $(HOST) 'systemctl --user start APPLaunch.service'"
