@@ -7,7 +7,7 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.key_hints import render_action_bar, render_key_hints
 from pixie.keys import KEY1, KEY2
-from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
+from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from flint.ui.primitives import draw_alert
 from pixie.widgets import FreqDial, ProgressBar, SignalMeter, SpectrumBars
@@ -105,9 +105,10 @@ ESC     Exit
             return
 
         if self._locked and self._locked_freq is not None:
-            label = f"{self._locked_freq:.3f} MHz"
-            badge_w = int(_default_font(_t.font_size_xs).getlength(label)) + 8
-            draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), label, variant="cyan")
+            # No header badge here (AppShell's status bar would clip it to a
+            # sliver, see other commits in this series) — FreqDial already
+            # shows this exact frequency, big and centered, so there is
+            # nothing to add rather than reposition.
             FreqDial(self._locked_freq, 10.0, list(BAND_PRESETS_MHZ)).render(
                 c, img, (_PAD_X, content_top + 2, body_w, 52))
             SignalMeter(self._locked_rssi).render(
@@ -118,10 +119,9 @@ ESC     Exit
             render_action_bar(c, img, ["Unlock", "Reset"])   # keys 4, 5
             return
 
-        if self._peak_idx is not None:
-            peak_label = f"{ISM_FREQUENCIES_MHZ[self._peak_idx]:.3f} MHz"
-            badge_w = int(_default_font(_t.font_size_xs).getlength(peak_label)) + 8
-            draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), peak_label, variant="cyan")
+        # No header badge for the peak frequency (AppShell's status bar
+        # would clip it to a sliver, see other commits in this series) —
+        # the "Peak ... MHz" text below the bars already shows it.
 
         n = len(ISM_FREQUENCIES_MHZ)
         SpectrumBars(
