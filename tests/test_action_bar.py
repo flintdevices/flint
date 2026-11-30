@@ -36,9 +36,11 @@ def test_slots_never_overlap_and_stay_on_screen():
 
 
 def test_fits_in_the_standard_footer_reservation():
-    """Screens reserve HINT_H + 4 px padding; the bar may use up to 3 px of it
-    (leaving a 1 px gap) so the tick to the key is visible on the panel."""
-    assert HINT_H < ACTION_BAR_H <= HINT_H + 3
+    """ADR-0023: the bar now deliberately reaches past the screens' standard
+    4 px footer padding into content space (box 14px -> 20px). Every render
+    path drawing this bar must reserve ACTION_BAR_H, not HINT_H, for its
+    content area — this just pins the bar to its documented height."""
+    assert ACTION_BAR_H == HINT_H + 11
 
 
 def test_tick_is_tall_enough_to_see():
@@ -46,8 +48,8 @@ def test_tick_is_tall_enough_to_see():
     render_action_bar(d, img, ["Save"])
     cx = SLOT_CENTERS[0]
     tick_rows = [y for y in range(170 - ACTION_BAR_H, 170) if img.getpixel((cx, y)) != (0, 0, 0)]
-    # box bottom border + a tick of at least 5 px reaching the bottom edge
-    assert 169 in tick_rows and len([y for y in tick_rows if y >= 165]) == 5
+    # box bottom border + a tick of at least 7 px reaching the bottom edge
+    assert 169 in tick_rows and len([y for y in tick_rows if y >= 163]) == 7
 
 
 def test_slot_centers_scale_with_width():

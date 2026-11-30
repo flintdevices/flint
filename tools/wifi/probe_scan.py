@@ -11,7 +11,7 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
-from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
 from flint.ui.primitives import draw_tool_header, HEADER_H
@@ -291,7 +291,9 @@ ESC     Exit
     def _render_devices(self, c: ScaledDraw, img, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
         content_top = _HEADER_H + _PAD_Y
-        content_bottom = img.height - _FOOTER_H - _PAD_Y
+        # ADR-0023: unlike _render_detail (text footer, _FOOTER_H), this view
+        # always draws the (taller) action bar below.
+        content_bottom = img.height - ACTION_BAR_H - 1
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)

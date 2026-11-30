@@ -11,7 +11,7 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import WARNING
-from flint.ui.key_hints import HINT_H, render_action_bar, render_key_hints
+from flint.ui.key_hints import ACTION_BAR_H, HINT_H, render_action_bar, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2, KEY3, KEY4, KEY5
@@ -707,7 +707,10 @@ h        This help
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
         draw_tool_header(c, img, "SUB-GHZ", title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
-        body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
+        # ADR-0023: self._action_labels is already set for this frame by the
+        # time render() dispatches, matching _action_footer's own condition.
+        footer_reserve = ACTION_BAR_H + 1 if self._action_labels else HINT_H + _PAD_Y
+        body = (_PAD_X, top, w - 2 * _PAD_X, h - footer_reserve - top)
         {
             _HOME: self._render_home, _NAME: self._render_name,
             _BROWSE: self._render_browse, _FILE: self._render_file,

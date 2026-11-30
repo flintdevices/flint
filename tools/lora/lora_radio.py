@@ -8,7 +8,7 @@ from flint.display.config import _default_font
 from flint.display.theme import (
     SUCCESS, WARNING, ERROR,
 )
-from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.screens.param_screen import ParamDef
@@ -95,7 +95,8 @@ ESC     Exit
         c.text((w - 110, 4), freq_label, font=font_sm, fill=_t.accent)
 
         content_top    = _HEADER_H + _PAD_Y
-        content_bottom = h - HINT_H - _PAD_Y
+        # ADR-0023: the action bar is drawn only while not receiving.
+        content_bottom = h - (HINT_H + _PAD_Y if receiving else ACTION_BAR_H + 1)
 
         # Status row
         status_y = content_top + 2

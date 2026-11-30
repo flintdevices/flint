@@ -15,7 +15,7 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
-from flint.ui.key_hints import HINT_H, render_action_bar, render_key_hints
+from flint.ui.key_hints import ACTION_BAR_H, HINT_H, render_action_bar, render_key_hints
 from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import HEADER_H, draw_tool_header
 from flint.ui.theme import Theme
@@ -228,7 +228,10 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         draw_tool_header(c, img, "NFC APDU", title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top = _HEADER_H + _PAD_Y
-        content_bottom = h - HINT_H - _PAD_Y
+        # ADR-0023: matches _render_footer's own condition for drawing the
+        # (taller) action bar instead of the text-hint footer.
+        shows_action_bar = self._selected is not None and self._editor is None
+        content_bottom = h - (ACTION_BAR_H + 1 if shows_action_bar else HINT_H + _PAD_Y)
 
         if self._selected is None:   # nothing selected yet: wait for a tag, or explain why not
             body = (_PAD_X, content_top, w - 2 * _PAD_X, content_bottom - content_top)

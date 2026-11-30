@@ -24,7 +24,7 @@ from flint.display.theme import (
     WARNING, SUCCESS,
 )
 from flint.ui.theme import Theme
-from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import HEADER_H
 from pixie.screens.param_screen import ParamDef
@@ -789,7 +789,7 @@ ESC     Exit / go back
         font_xs = _default_font(_t.font_size_xs)
 
         content_top = _HEADER_H + _PAD_Y
-        footer_y    = h - HINT_H
+        footer_y    = h - ACTION_BAR_H - 1  # ADR-0023: this view always draws the action bar
 
         # Mode badge + scanning dot
         dot_color = WARNING if scanning else _t.muted

@@ -5,7 +5,7 @@ from typing import Callable, TYPE_CHECKING, Any, Sequence
 from pixie.focus import FocusRing
 from pixie.font import load_font, load_bold_font, load_icon_font
 from pixie.key_hints import render_key_hints, HINT_H
-from pixie.action_bar import render_action_bar
+from pixie.action_bar import ACTION_BAR_H, render_action_bar
 from pixie.tokens import STONE_600, TEXT_ACCENT, TEXT_MUTED, TEXT_SECONDARY, BG_ELEVATED
 from pixie.primitives import draw_shadow
 from pixie.widgets.scrollbar import draw_scrollbar
@@ -130,7 +130,10 @@ class ListMenuScreen:
         row_h = (theme.font_size_sm + theme.padding_y + 4) + (theme.font_size_sm - 2 if has_sublabel else 0)
 
         top = theme.status_bar_h + theme.padding_y
-        bottom = h - HINT_H - theme.padding_y
+        # ADR-0023: the action bar is taller than the text-hint footer, so a
+        # screen with slot actions must reserve the larger footprint.
+        footer_reserve = ACTION_BAR_H + 1 if self.actions is not None else HINT_H + theme.padding_y
+        bottom = h - footer_reserve
         content_h = bottom - top
         visible = max(1, content_h // row_h)
 

@@ -11,7 +11,7 @@ from functools import partial
 from typing import Any, Callable
 
 from flint.core.tool import flint_tool
-from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2, KEY3, KEY4, KEY5
@@ -644,7 +644,9 @@ h       This help
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
         draw_tool_header(c, img, "NFC - SAVED", title_color=t.accent, bg_color=t.status_bg)
         content_top = HEADER_H + _PAD_Y
-        content_bottom = h - HINT_H - _PAD_Y
+        # ADR-0023: a non-empty list draws the (taller) action bar ("Delete");
+        # the empty state draws the text-hint footer instead.
+        content_bottom = h - (ACTION_BAR_H + 1 if self._saved_files else HINT_H + _PAD_Y)
         if not self._saved_files:
             # One line overflowed past the screen edge at 320px (caught by
             # rendering this state to PNG, not by a test); draw_alert does
@@ -747,7 +749,7 @@ h       This help
 
         if self._saved_msg:
             from flint.display.config import _default_font
-            c.text((_PAD_X, h - HINT_H - 12), self._saved_msg[1][:40],
+            c.text((_PAD_X, h - ACTION_BAR_H - 12), self._saved_msg[1][:40],
                     font=_default_font(t.font_size_xs), fill=t.muted)
         render_action_bar(c, img, [label for label, _ in self._saved_actions])
 

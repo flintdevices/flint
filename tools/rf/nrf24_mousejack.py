@@ -7,7 +7,7 @@ from flint.display.config import _default_font
 from flint.display.theme import (
     WARNING, ERROR,
 )
-from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from pixie.keys import KEY1, KEY2
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
@@ -119,7 +119,8 @@ ESC     Exit
         c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=_t.muted)
 
         content_top    = _HEADER_H + _PAD_Y
-        content_bottom = h - HINT_H - _PAD_Y
+        # ADR-0023: only _STATE_TARGETS draws the (taller) action bar below.
+        content_bottom = h - (ACTION_BAR_H + 1 if self._state == _STATE_TARGETS else HINT_H + _PAD_Y)
 
         if self._state == _STATE_SCANNING:
             self._render_scanning(c, w, content_top, content_bottom, font_sm, _t)

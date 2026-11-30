@@ -9,7 +9,7 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, WARNING
-from flint.ui.key_hints import render_action_bar, HINT_H, render_key_hints
+from flint.ui.key_hints import render_action_bar, ACTION_BAR_H, HINT_H, render_key_hints
 from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.screens.param_screen import ParamDef
@@ -24,7 +24,11 @@ _HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X = 4
 _PAD_Y = 2
 _CONTENT_TOP = _HEADER_H + _PAD_Y
+# ADR-0023: the list view draws the (taller) positional action bar; the
+# detail view draws the text-hint footer. Each reserves its own footer's
+# actual height, not a shared constant.
 _CONTENT_BOTTOM_OFFSET = HINT_H + _PAD_Y
+_ACTION_BAR_BOTTOM_OFFSET = ACTION_BAR_H + 1
 
 _OUI_TABLE: dict[str, str] = {
     "00:50:F2": "Microsoft",
@@ -321,7 +325,8 @@ ESC     Exit
         c.text((w - 60, 3), f"{count} clients", font=font_xs, fill=_t.muted)
 
         content_top = _CONTENT_TOP
-        content_h = h - content_top - _CONTENT_BOTTOM_OFFSET
+        bottom_offset = _CONTENT_BOTTOM_OFFSET if self.current_view == "detail" else _ACTION_BAR_BOTTOM_OFFSET
+        content_h = h - content_top - bottom_offset
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", font=font_xs, fill=ERROR)

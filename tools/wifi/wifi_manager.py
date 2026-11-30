@@ -8,7 +8,7 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.theme import Theme
-from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from pixie.keys import KEY1, KEY2, KEY3
 from pixie.widgets.modal import Modal
 from pixie.widgets.scrollable_table import ScrollableTable
@@ -166,8 +166,12 @@ ESC     Back to Status
             self._render_monitor(c, img, t, y, font_sm, font_xs)
 
         if self._error:
+            # ADR-0023: "status" always draws the action bar and "networks"
+            # usually does too; reserve the taller footprint for both so this
+            # line never lands under the bar. "monitor" never shows it.
+            footer_h = HINT_H if self.current_view == "monitor" else ACTION_BAR_H
             c.text(
-                (t.padding_x, img.height - HINT_H - 14),
+                (t.padding_x, img.height - footer_h - 14),
                 self._error[:50],
                 fill=ERROR,
                 font=font_xs,
@@ -277,7 +281,7 @@ ESC     Back to Status
             return
 
         if self._ap_table is not None:
-            rect = (x, y, img.width - x * 2, img.height - y - HINT_H - 4)
+            rect = (x, y, img.width - x * 2, img.height - y - ACTION_BAR_H - 1)  # ADR-0023: always draws the action bar below
             self._ap_table.render(c, img, rect)
 
         render_action_bar(c, img, ["Join", "Scan"])   # keys 4, 5
@@ -440,11 +444,12 @@ ESC     Back to Status
             return
         t = self._ap_table
         # Mirror the visible-row calculation used by ScrollableTable.render():
-        # rect height = img.height - y - HINT_H - 4, header row = 14 px, row height = 14 px.
-        # Use a conservative estimate; scroll only when cursor leaves the window.
+        # rect height = img.height - y - ACTION_BAR_H - 1 (ADR-0023), header
+        # row = 14 px, row height = 14 px. Use a conservative estimate; scroll
+        # only when cursor leaves the window.
         _row_h = 14
-        # rect height mirrors _render_networks: img.height(170) - y(22) - HINT_H(13) - 4
-        rect_h = 131
+        # rect height mirrors _render_networks: img.height(170) - y(22) - ACTION_BAR_H(28) - 1
+        rect_h = 119
         max_rows = max(1, (rect_h - _row_h) // _row_h)
         offset = t.scroll_offset
         if self._cursor < offset:

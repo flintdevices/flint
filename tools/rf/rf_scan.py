@@ -6,7 +6,7 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import SUCCESS, WARNING
-from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
 from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
@@ -85,7 +85,10 @@ ESC     Exit
         draw_tool_header(c, img, "RF SCAN & COPY", title_color=_t.accent, bg_color=_t.status_bg)
 
         top = _HEADER_H + _PAD_Y
-        bottom = h - HINT_H - _PAD_Y
+        # ADR-0023: only the final (action-bar) branch below reaches `body`'s
+        # bottom edge; the earlier text-footer branches just get a little
+        # extra slack, which is harmless.
+        bottom = h - ACTION_BAR_H - 1
 
         # Drawn beside the step tracker, in the content area (y >= top), not
         # the header: AppShell paints the global status bar over

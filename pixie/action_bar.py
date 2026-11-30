@@ -29,6 +29,7 @@ from pixie.key_hints import HINT_H
 from pixie.tokens import (
     BG_ELEVATED,
     EINK_INK,
+    FORM_RADIUS,
     STONE_600,
     STONE_700,
     TEXT_PRIMARY,
@@ -63,13 +64,13 @@ ACTION_BAR_FONT_SIZE = 10
 _DIGIT_KEYS = ("4", "5", "6", "7", "8")
 _DIGIT_GAP = 3
 
-# The bar rises 3 px into the standard 4 px padding that screens leave above
-# the footer (content_bottom = h - HINT_H - 4), so the tick down to the key is
-# long enough to see on the real panel: 3 px at HINT_H height was invisible
-# on a CardputerZero (verified on device 2026-11-29). Vendor guidance centers
-# the slot at y = 153 with a line down to the bezel.
-ACTION_BAR_H = HINT_H + 3
-_TICK_H = 5
+# ADR-0023: the bar deliberately reaches past the screens' standard 4 px
+# footer padding into content space, for a more substantial-looking slot box
+# (14px -> 20px) and a clearly visible 7px tick down to the key. Every render
+# path that draws this bar must reserve ACTION_BAR_H (not HINT_H) for its
+# content area — see tools/system/file_manager.py for the reference pattern.
+ACTION_BAR_H = HINT_H + 11
+_TICK_H = 7
 _TICK_W = 2
 _BOX_TOP_MARGIN = 1
 
@@ -159,8 +160,8 @@ def render_action_bar(
 
         x0, x1 = cx - half, cx + half - 1
         if not eink:
-            draw.rectangle([(x0, y0), (x1, y1)], fill=BG_ELEVATED)
-        draw.rectangle([(x0, y0), (x1, y1)], outline=border, width=1)
+            draw.rounded_rectangle([(x0, y0), (x1, y1)], radius=FORM_RADIUS, fill=BG_ELEVATED)
+        draw.rounded_rectangle([(x0, y0), (x1, y1)], radius=FORM_RADIUS, outline=border, width=1)
 
         digit = _DIGIT_KEYS[i]
         full = f"{digit} {label}"

@@ -5,7 +5,7 @@ import time
 from flint.core.context import FlintContext
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.ui.key_hints import render_action_bar, render_key_hints
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
 from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
@@ -94,6 +94,10 @@ ESC     Exit
         draw_tool_header(c, img, "RF SPECTRUM", title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top    = _HEADER_H + _PAD_Y
+        # ADR-0023: both branches below always draw the action bar; their
+        # fixed-from-top layouts assumed the old, shorter bar and clipped
+        # into the new one (found by rendering this screen, not a test).
+        content_bottom = h - ACTION_BAR_H - 1
         body_w = w - _PAD_X * 2
 
         if self._error:
@@ -113,8 +117,8 @@ ESC     Exit
                 c, img, (_PAD_X, content_top + 2, body_w, 52))
             SignalMeter(self._locked_rssi).render(
                 c, img, (_PAD_X, content_top + 62, body_w, 24))
-            c.text((_PAD_X, content_top + 90), "Locked on the strongest signal.", font=small, fill=_t.fg)
-            c.text((_PAD_X, content_top + 103), "Press your remote: the bar should jump.",
+            c.text((_PAD_X, content_bottom - 28), "Locked on the strongest signal.", font=small, fill=_t.fg)
+            c.text((_PAD_X, content_bottom - 15), "Press your remote: the bar should jump.",
                    font=small, fill=_t.muted)
             render_action_bar(c, img, ["Unlock", "Reset"])   # keys 4, 5
             return
@@ -124,14 +128,16 @@ ESC     Exit
         # the "Peak ... MHz" text below the bars already shows it.
 
         n = len(ISM_FREQUENCIES_MHZ)
+        info_h = 28  # two text rows + a little breathing room
+        bars_h = content_bottom - content_top - 2 - info_h
         SpectrumBars(
             values=list(self._rssi_by_freq),
             peak_idx=self._peak_idx,
             cursor_idx=self._probe_idx,
             x_labels=_axis_labels(),
-        ).render(c, img, (_PAD_X, content_top, body_w, 92))
+        ).render(c, img, (_PAD_X, content_top, body_w, bars_h))
 
-        info_y = content_top + 94
+        info_y = content_top + bars_h + 2
         if self._peak_idx is None or self._peak_rssi is None:
             ProgressBar(self._sweep_progress(n), color=_t.accent).render(
                 c, img, (_PAD_X, info_y + 4, body_w, 8))

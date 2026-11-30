@@ -7,7 +7,7 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO
-from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
 from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
@@ -132,7 +132,7 @@ ESC     Exit
         draw_tool_header(c, img, "EAPOL INJECT", title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top = HEADER_H + _PAD_Y + 2
-        content_bottom = h - HINT_H - _PAD_Y
+        content_bottom = h - ACTION_BAR_H - 1  # ADR-0023: only reached by the always-action-bar path
 
         # Drawn in the content area (y >= content_top), not the header:
         # AppShell paints the global status bar over y < theme.status_bar_h

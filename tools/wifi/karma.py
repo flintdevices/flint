@@ -36,7 +36,7 @@ from flint.display.theme import (
 from flint.ui.theme import Theme
 from pixie.layout import text_row_height
 from flint.ui.monitor_unavailable import MonitorGate
-from flint.ui.key_hints import HINT_H, render_action_bar, render_key_hints
+from flint.ui.key_hints import ACTION_BAR_H, HINT_H, render_action_bar, render_key_hints
 from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef, ParamScreen
 from pixie.widgets import ScrollableTable, ROW_H
@@ -354,7 +354,7 @@ ESC     Exit
         c.text((img.width - 80, 4), status, fill=status_color, font=font_sm)
 
         content_top = _HEADER_H + _PAD_Y
-        content_bottom = img.height - HINT_H - _PAD_Y
+        content_bottom = img.height - ACTION_BAR_H - 1  # ADR-0023: this view always draws the action bar
 
         ssids = self._sorted_ssids()
         if not ssids:

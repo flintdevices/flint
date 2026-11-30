@@ -7,7 +7,7 @@ from PIL import Image
 
 from pixie.font import load_font
 from pixie.key_hints import HINT_H, render_key_hints
-from pixie.action_bar import render_action_bar
+from pixie.action_bar import ACTION_BAR_H, render_action_bar
 from pixie.keys import KEY1
 from pixie.layout import text_row_height
 from pixie.primitives import HEADER_H, draw_tool_header
@@ -121,7 +121,11 @@ class FormScreenBase:
     def _follow_selection(self, visible: int = 0) -> None:
         if visible == 0:
             btn_reserve = (_ROW_H + _PAD_Y * 2) if self._show_button else 0
-            content_h = self._canvas_h - HEADER_H - HINT_H - _PAD_Y * 2 - btn_reserve
+            # ADR-0023: when slot actions are shown, the action bar replaces
+            # the text footer and is taller — and _show_button (hence
+            # btn_reserve) is never true at the same time as slot actions.
+            footer_reserve = (ACTION_BAR_H + 1) if self._action_labels() else (HINT_H + _PAD_Y * 2 + btn_reserve)
+            content_h = self._canvas_h - HEADER_H - footer_reserve
             visible = max(1, content_h // _ROW_H)
         row_idx = min(self._index, max(0, len(self._rows) - 1))
         if row_idx < self._scroll_offset:
@@ -251,9 +255,13 @@ class FormScreenBase:
         font_sm = load_font(t.font_size_sm)
         font_xs = load_font(t.font_size_xs)
 
+        labels = self._action_labels()
         btn_reserve = (_ROW_H + _PAD_Y * 2) if self._show_button else 0
         content_top = HEADER_H + _PAD_Y
-        content_h = h - content_top - HINT_H - btn_reserve
+        # ADR-0023: slot actions (action bar) and the on-screen button
+        # (btn_reserve) are mutually exclusive — see _action_labels().
+        footer_reserve = (ACTION_BAR_H + 1) if labels else (HINT_H + btn_reserve)
+        content_h = h - content_top - footer_reserve
         visible_count = max(1, content_h // _ROW_H)
         self._follow_selection(visible_count)
 
@@ -365,7 +373,6 @@ class FormScreenBase:
                 tw = len(label) * 6
             draw.text((w // 2 - tw // 2, by + 2), label, fill=btn_color, font=font_sm)
 
-        labels = self._action_labels()
         if labels:
             render_action_bar(draw, img, labels)
         else:

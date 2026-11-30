@@ -17,7 +17,7 @@ from flint.display.theme import (
     SUCCESS,
     WARNING,
 )
-from flint.ui.key_hints import HINT_H, render_action_bar
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2, KEY3, KEY4, KEY5
@@ -337,7 +337,7 @@ ESC     Exit
                 c.rectangle([(bx, _HEADER_H - 2), (bx + label_w, _HEADER_H - 1)], fill=_t.accent)
 
         content_top = _HEADER_H + _PAD_Y
-        content_bottom = h - HINT_H - _PAD_Y
+        content_bottom = h - ACTION_BAR_H - 1  # ADR-0023: this tool always draws the action bar
 
         view = _VIEWS[self._view_idx]
         if view == "Live":

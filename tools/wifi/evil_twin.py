@@ -34,7 +34,7 @@ from flint.display.theme import (
     ERROR,
     INFO,
 )
-from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.widgets import ROW_H
@@ -359,7 +359,7 @@ ESC     Exit
             render_action_bar(c, img, ["Retry"])   # key 4
             return
 
-        content_bottom = img.height - HINT_H - _PAD_Y
+        content_bottom = img.height - ACTION_BAR_H - 1  # ADR-0023: this view always draws the action bar
         max_rows = max(1, (content_bottom - y) // _ROW_H)
         visible = self._ap_list[self._scroll: self._scroll + max_rows]
 

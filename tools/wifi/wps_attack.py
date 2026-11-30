@@ -10,7 +10,7 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, ERROR, INFO
-from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from pixie.keys import KEY1
 from pixie.widgets import ROW_H
 from flint.ui.theme import Theme
@@ -306,7 +306,8 @@ ESC     Exit
         self._render_header(c, img, "WPS ATTACK", _t)
 
         y = _HEADER_H + _PAD_Y + 4
-        content_bottom = img.height - HINT_H - _PAD_Y
+        # ADR-0023: matches the footer branch below (action bar only when stopped).
+        content_bottom = img.height - (HINT_H + _PAD_Y if self._running else ACTION_BAR_H + 1)
 
         # Status line
         if self._running:

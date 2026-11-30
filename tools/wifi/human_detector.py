@@ -14,8 +14,8 @@ from flint.ui.monitor_unavailable import MonitorGate
 from pixie.keys import KEY1, KEY2, KEY3, KEY4
 from pixie.screens.param_screen import ParamDef
 from pixie.primitives import HEADER_H as _HEADER_H, draw_tool_header, draw_badge
-from pixie.key_hints import render_key_hints, HINT_H
-from pixie.action_bar import render_action_bar
+from pixie.key_hints import render_key_hints
+from pixie.action_bar import ACTION_BAR_H, render_action_bar
 from pixie.tokens import WARNING, ERROR
 from pixie.widgets import LineChart, Canvas
 
@@ -415,7 +415,7 @@ Radar view:
         y += (_HEADER_H - 6) + _PAD_Y
 
         # ── LineChart ──────────────────────────────────────────────────────
-        chart_bottom = h - HINT_H - _PAD_Y
+        chart_bottom = h - ACTION_BAR_H - 1  # ADR-0023: this view always draws the action bar
         chart_h = chart_bottom - y
         history = snap["history"]
         if chart_h > 20:
@@ -434,7 +434,7 @@ Radar view:
 
     def _render_radar(self, c: Any, img: Any, snap: dict, _t: Any) -> None:
         h = img.height
-        content_h = h - HINT_H - _PAD_Y - _HEADER_H
+        content_h = h - ACTION_BAR_H - 1 - _HEADER_H  # ADR-0023: this view always draws the action bar
 
         with self._blips_lock:
             blips = dict(self._blips)
@@ -455,9 +455,9 @@ Radar view:
             self._draw_ripples(d, new_ripples, now, _t)
             self._draw_blips(d, blips, cx, cy, R, now, _t)
             self._draw_sweep(d, cx, cy, R, sweep, snap["motion_now"], _t)
-            self._draw_radar_status(d, im, snap, last_bearing, _t)
+            self._draw_radar_status(d, im, snap, last_bearing, _t, rect)
 
-        content_rect = (0, _HEADER_H, img.width, h - HINT_H - _PAD_Y - _HEADER_H)
+        content_rect = (0, _HEADER_H, img.width, h - ACTION_BAR_H - 1 - _HEADER_H)  # ADR-0023
         Canvas(painter=_paint_radar).render(c, img, content_rect)
         render_action_bar(c, img, self._slot_labels())
 
@@ -543,11 +543,15 @@ Radar view:
         snap: dict,
         last_bearing: float | None,
         _t: Any,
+        rect: tuple[int, int, int, int],
     ) -> None:
         from pixie.tokens import SUCCESS
         font = _default_font(_t.font_size_xs)
-        h = img.height if hasattr(img, "height") else 100
-        sy = h - HINT_H - 14
+        # `d` is a Canvas-clipped draw target already offset to rect's
+        # top-left, so this must be rect-local, not derived from img.height —
+        # using an absolute coordinate here double-counts the offset and (at
+        # the taller ADR-0023 action bar) pushed this text under the bar.
+        sy = rect[3] - 14
 
         if snap["presence"]:
             blink_on = int(time.monotonic() * 2) % 2 == 0

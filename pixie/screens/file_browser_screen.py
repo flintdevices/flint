@@ -7,7 +7,7 @@ from typing import Callable, TYPE_CHECKING, Any, Sequence
 from pixie.focus import FocusRing
 from pixie.font import load_font, load_icon_font
 from pixie.key_hints import render_key_hints, HINT_H
-from pixie.action_bar import render_action_bar
+from pixie.action_bar import ACTION_BAR_H, render_action_bar
 from pixie.primitives import draw_tool_header, draw_alert, HEADER_H
 from pixie.tokens import BG_ELEVATED, STONE_700
 from pixie.widgets.scrollbar import draw_scrollbar
@@ -169,7 +169,10 @@ class FileBrowserScreen:
 
         row_h = _t.font_size_sm + _t.padding_y + 4
         top = HEADER_H + crumb_h + _t.padding_y
-        bottom = h - HINT_H - _t.padding_y
+        # ADR-0023: the action bar is taller than the text-hint footer, so a
+        # call with slot actions must reserve the larger footprint.
+        footer_reserve = ACTION_BAR_H + 1 if actions is not None else HINT_H + _t.padding_y
+        bottom = h - footer_reserve
         content_h = bottom - top
         visible = max(1, content_h // row_h)
 
