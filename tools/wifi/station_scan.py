@@ -380,7 +380,7 @@ ESC     Exit
         sort_label = "Pkts" if self._sort_mode == "packets" else "Probes"
         c.text((w - 40, _HEADER_H + 2), f"[{sort_label}]", font=font_xs, fill=_t.accent)
 
-        render_action_bar(c, img, ["Detail", "Sort"])   # keys 4, 5
+        render_action_bar(c, img, ["Detail", "Sort"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def _render_detail(
         self,

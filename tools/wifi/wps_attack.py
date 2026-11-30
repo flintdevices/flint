@@ -350,4 +350,4 @@ ESC     Exit
         if self._running:
             render_key_hints(c, img, [("OK", "Stop")], text_color=_t.muted)
         else:
-            render_action_bar(c, img, ["Retry"])   # key 4
+            render_action_bar(c, img, ["Retry"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # key 4

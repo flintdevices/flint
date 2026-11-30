@@ -199,6 +199,21 @@ def test_render_empty_dir_does_not_raise(tmp_path):
     screen.render(draw, img, Theme())
 
 
+def test_slot_centers_override_is_forwarded_to_render_action_bar(tmp_tree):
+    from unittest.mock import patch
+    screen, _ = _make_browser(tmp_tree, mode="file", filter=".js")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    with patch("pixie.screens.file_browser_screen.render_action_bar") as bar:
+        screen.render(
+            draw, img, Theme(), actions=["Menu"],
+            slot_centers=(49, 105, 161, 217), slot_key_labels=("", "", "", ""),
+        )
+    bar.assert_called_once()
+    assert bar.call_args.kwargs["base_centers"] == (49, 105, 161, 217)
+    assert bar.call_args.kwargs["key_labels"] == ("", "", "", "")
+
+
 def test_render_error_state_does_not_raise(tmp_path):
     screen, _ = _make_browser(tmp_path, mode="file")
     screen._error = "Permission denied"

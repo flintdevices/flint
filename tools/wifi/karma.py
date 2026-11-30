@@ -370,7 +370,7 @@ ESC     Exit
             rect = (0, content_top, img.width, content_bottom - content_top)
             self._table.render(c, img, rect)
 
-        render_action_bar(c, img, ["Stop" if monitoring else "Watch", "Launch"])   # keys 4, 5
+        render_action_bar(c, img, ["Stop" if monitoring else "Watch", "Launch"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     # ------------------------------------------------------------------
     # ATTACK

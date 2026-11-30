@@ -117,11 +117,16 @@ def _digit_budget() -> int:
 LABEL_TEXT_MAX_W = LABEL_MAX_W - _digit_budget()
 
 
-def slot_centers(width: int) -> tuple[int, ...]:
-    """Slot x-centers for a canvas *width* px wide."""
+def _scale_centers(centers: Sequence[int], width: int) -> tuple[int, ...]:
+    """Scale *centers* (defined at the ``_REF_W`` px reference canvas) to *width*."""
     if width == _REF_W:
-        return SLOT_CENTERS
-    return tuple(round(c * width / _REF_W) for c in SLOT_CENTERS)
+        return tuple(centers)
+    return tuple(round(c * width / _REF_W) for c in centers)
+
+
+def slot_centers(width: int) -> tuple[int, ...]:
+    """Slot x-centers for a canvas *width* px wide (the Cardputer's 5 slots)."""
+    return _scale_centers(SLOT_CENTERS, width)
 
 
 def render_action_bar(
@@ -129,14 +134,26 @@ def render_action_bar(
     img: "ImageType",
     actions: Sequence[str | None],
     *,
+    base_centers: Sequence[int] | None = None,
+    key_labels: Sequence[str] | None = None,
     eink: bool = False,
 ) -> None:
     """Draw the positional action bar at the bottom of *img*.
 
-    *actions* lists the labels for slots 1…5 (``KEY1``…``KEY5``) left to
-    right. ``None`` (or a missing entry) leaves a slot unused: only its tick is
-    drawn, dimmed, so the key mapping stays visible. At most
-    :data:`SLOT_COUNT` entries are used.
+    *actions* lists the labels for slots 1…N (``KEY1``…) left to right.
+    ``None`` (or a missing entry) leaves a slot unused: only its tick is
+    drawn, dimmed, so the key mapping stays visible.
+
+    *base_centers* overrides the 5-slot Cardputer geometry with a board's own
+    slot x-centers (e.g. Flipper One's 4 slots), defined at the ``_REF_W`` px
+    reference canvas like :data:`SLOT_CENTERS`. ``None`` (the default) keeps
+    today's exact Cardputer behavior. Extra entries in *actions* beyond
+    ``len(base_centers)`` are silently dropped, never drawn.
+
+    *key_labels* overrides the dimmed physical-key prefix (``"4"``…``"8"`` by
+    default) drawn before each label. A board whose slot buttons have no
+    printed digit (e.g. Flipper One) passes empty strings — an empty label
+    for a slot draws that slot's label alone, with no prefix or gap.
     """
     w, h = img.width, img.height
     font = load_font(ACTION_BAR_FONT_SIZE)
@@ -155,8 +172,10 @@ def render_action_bar(
     tick_on = EINK_INK if eink else TEXT_SECONDARY
     tick_off = EINK_INK if eink else STONE_600
 
-    labels = list(actions)[:SLOT_COUNT]
-    for i, cx in enumerate(slot_centers(w)):
+    centers = _scale_centers(base_centers if base_centers is not None else SLOT_CENTERS, w)
+    digits = key_labels if key_labels is not None else _DIGIT_KEYS
+    labels = list(actions)[:len(centers)]
+    for i, cx in enumerate(centers):
         label = labels[i] if i < len(labels) else None
         draw.rectangle(
             [(cx - _TICK_W // 2, y1 + 1), (cx - _TICK_W // 2 + _TICK_W - 1, h - 1)],
@@ -170,17 +189,20 @@ def render_action_bar(
             draw.rounded_rectangle([(x0, y0), (x1, y1)], radius=FORM_RADIUS, fill=BG_ELEVATED)
         draw.rounded_rectangle([(x0, y0), (x1, y1)], radius=FORM_RADIUS, outline=border, width=1)
 
-        digit = _DIGIT_KEYS[i]
-        full = f"{digit} {label}"
+        digit = digits[i] if i < len(digits) else ""
+        full = f"{digit} {label}" if digit else label
         text = _fit(measure, full, LABEL_MAX_W, font)
         tw = int(measure.textlength(text, font=font))
         ty = y0 + (box_h - ACTION_BAR_FONT_SIZE) // 2 - 1
         tx = cx - tw // 2
 
-        # The digit prefix always survives _fit's truncation (it clips from
-        # the end), so the first len(digit) chars are always the digit.
-        digit_part = text[:len(digit)]
-        rest_part = text[len(digit):]
-        draw.text((tx, ty), digit_part, fill=digit_color, font=font)
-        dw = int(measure.textlength(digit_part, font=font))
-        draw.text((tx + dw, ty), rest_part, fill=label_color, font=font)
+        if digit and text[:len(digit)] == digit:
+            # The digit prefix always survives _fit's truncation (it clips
+            # from the end), so the first len(digit) chars are always it.
+            digit_part = text[:len(digit)]
+            rest_part = text[len(digit):]
+            draw.text((tx, ty), digit_part, fill=digit_color, font=font)
+            dw = int(measure.textlength(digit_part, font=font))
+            draw.text((tx + dw, ty), rest_part, fill=label_color, font=font)
+        else:
+            draw.text((tx, ty), text, fill=label_color, font=font)

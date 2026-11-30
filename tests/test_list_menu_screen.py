@@ -280,3 +280,18 @@ def test_no_actions_keeps_text_hints():
     with patch("pixie.screens.list_menu_screen.render_key_hints") as hints:
         screen.render(ImageDraw.Draw(img), img, MockThemeProvider())
     hints.assert_called_once()
+
+
+def test_slot_centers_override_is_forwarded_to_render_action_bar():
+    from unittest.mock import patch
+    from PIL import Image, ImageDraw
+    screen, _ = _make_screen(3)
+    screen.actions = ["Detect"]
+    screen.slot_centers = (49, 105, 161, 217)
+    screen.slot_key_labels = ("", "", "", "")
+    img = Image.new("RGB", (320, 170))
+    with patch("pixie.screens.list_menu_screen.render_action_bar") as bar:
+        screen.render(ImageDraw.Draw(img), img, MockThemeProvider())
+    bar.assert_called_once()
+    assert bar.call_args.kwargs["base_centers"] == (49, 105, 161, 217)
+    assert bar.call_args.kwargs["key_labels"] == ("", "", "", "")

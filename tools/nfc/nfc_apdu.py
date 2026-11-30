@@ -289,7 +289,7 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         elif self._selected is None:
             render_key_hints(c, img, [("OK", "Select"), ("ESC", "Exit")], text_color=_t.muted)
         else:
-            render_action_bar(c, img, ["Send", "Clear"])
+            render_action_bar(c, img, ["Send", "Clear"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     # -- CLI support (Track 2) ------------------------------------------------ #
 

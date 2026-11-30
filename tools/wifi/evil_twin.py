@@ -356,7 +356,7 @@ ESC     Exit
 
         if self._error:
             c.text((_PAD_X, y), f"ERR: {self._error[:40]}", fill=ERROR, font=font)
-            render_action_bar(c, img, ["Retry"])   # key 4
+            render_action_bar(c, img, ["Retry"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # key 4
             return
 
         content_bottom = img.height - ACTION_BAR_H - 1  # ADR-0023: this view always draws the action bar
@@ -377,7 +377,7 @@ ESC     Exit
         if not self._ap_list:
             c.text((_PAD_X, y + 8), "No APs. Press TAB to scan.", fill=_t.muted, font=font)
 
-        render_action_bar(c, img, ["Select", "Scan"])   # keys 4, 5
+        render_action_bar(c, img, ["Select", "Scan"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def _render_attack(self, c: ScaledDraw, img, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)

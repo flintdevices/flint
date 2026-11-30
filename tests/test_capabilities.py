@@ -70,3 +70,21 @@ def test_pixel_format_enum_values():
     assert PixelFormat.RGB565.value == "rgb565"
     assert PixelFormat.MONO1BIT.value == "mono1bit"
     assert PixelFormat.GREY4BIT.value == "grey4bit"
+
+
+def test_device_capabilities_default_action_slot_centers_is_cardputer_geometry():
+    from flint.hal.capabilities import DeviceCapabilities
+    caps = DeviceCapabilities(has_keyboard=True, display_width=320, display_height=170)
+    assert caps.action_slot_centers == (49, 105, 161, 217, 273)
+    assert caps.action_slot_key_labels == ("4", "5", "6", "7", "8")
+
+
+def test_device_capabilities_action_slot_fields_override():
+    from flint.hal.capabilities import DeviceCapabilities
+    caps = DeviceCapabilities(
+        has_keyboard=False, display_width=320, display_height=170,
+        action_slot_centers=(49, 105, 161, 217),
+        action_slot_key_labels=("", "", "", ""),
+    )
+    assert caps.action_slot_centers == (49, 105, 161, 217)
+    assert caps.action_slot_key_labels == ("", "", "", "")

@@ -36,3 +36,23 @@ def test_mock_capabilities_dpad_true():
     caps = MockCapabilities(has_dpad=True, soft_key_count=0)
     assert caps.has_dpad is True
     assert caps.soft_key_count == 0
+
+
+def test_mock_capabilities_action_slot_centers_default_is_cardputer_geometry():
+    caps = MockCapabilities()
+    assert caps.action_slot_centers == (49, 105, 161, 217, 273)
+
+
+def test_mock_capabilities_action_slot_centers_override():
+    caps = MockCapabilities(action_slot_centers=(49, 105, 161, 217))
+    assert caps.action_slot_centers == (49, 105, 161, 217)
+
+
+def test_mock_capabilities_action_slot_key_labels_default_is_cardputer_digits():
+    caps = MockCapabilities()
+    assert caps.action_slot_key_labels == ("4", "5", "6", "7", "8")
+
+
+def test_mock_capabilities_action_slot_key_labels_override():
+    caps = MockCapabilities(action_slot_key_labels=("", "", "", ""))
+    assert caps.action_slot_key_labels == ("", "", "", "")

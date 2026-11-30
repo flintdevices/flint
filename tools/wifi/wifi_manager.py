@@ -250,7 +250,7 @@ ESC     Back to Status
         else:
             c.text((x + 4, y), "OFF", fill=ERROR, font=font_xs)
 
-        render_action_bar(c, img, ["Radio", "Nets", "Sniff"])   # keys 4, 5, 6
+        render_action_bar(c, img, ["Radio", "Nets", "Sniff"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5, 6
 
     def _render_networks(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
@@ -284,7 +284,7 @@ ESC     Back to Status
             rect = (x, y, img.width - x * 2, img.height - y - ACTION_BAR_H - 1)  # ADR-0023: always draws the action bar below
             self._ap_table.render(c, img, rect)
 
-        render_action_bar(c, img, ["Join", "Scan"])   # keys 4, 5
+        render_action_bar(c, img, ["Join", "Scan"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def _render_monitor(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x

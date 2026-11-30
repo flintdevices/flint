@@ -15,6 +15,8 @@ class _Caps:
     has_keyboard = True
     display_width = 320
     display_height = 170
+    action_slot_centers = (49, 105, 161, 217, 273)
+    action_slot_key_labels = ("4", "5", "6", "7", "8")
 
 
 class _HAL:

@@ -430,7 +430,7 @@ Radar view:
 
                 c.line([(plot_x, thr_y), (plot_x + plot_w, thr_y)], fill=_t.muted, width=1)
 
-        render_action_bar(c, img, self._slot_labels())
+        render_action_bar(c, img, self._slot_labels(), base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _render_radar(self, c: Any, img: Any, snap: dict, _t: Any) -> None:
         h = img.height
@@ -459,7 +459,7 @@ Radar view:
 
         content_rect = (0, _HEADER_H, img.width, h - ACTION_BAR_H - 1 - _HEADER_H)  # ADR-0023
         Canvas(painter=_paint_radar).render(c, img, content_rect)
-        render_action_bar(c, img, self._slot_labels())
+        render_action_bar(c, img, self._slot_labels(), base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _draw_grid(self, d: Any, cx: int, cy: int, R: int, _t: Any) -> None:
         for frac in (0.33, 0.66, 1.00):

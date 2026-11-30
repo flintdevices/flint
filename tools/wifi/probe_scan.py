@@ -304,7 +304,7 @@ ESC     Exit
             msg = "OK: start capture" if not self._running else "Scanning..."
             color = _t.muted if not self._running else WARNING
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
-            render_action_bar(c, img, ["Start", "Export"])
+            render_action_bar(c, img, ["Start", "Export"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
             return
 
         # 4th element is a height, not content_bottom's absolute y — the
@@ -314,7 +314,7 @@ ESC     Exit
         rect = (0, content_top, img.width, content_bottom - content_top)
         self._table.render(c, img, rect)
 
-        render_action_bar(c, img, ["Stop" if self._running else "Start", "Export"])
+        render_action_bar(c, img, ["Stop" if self._running else "Start", "Export"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _render_detail(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_sm)

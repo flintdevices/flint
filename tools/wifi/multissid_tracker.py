@@ -327,7 +327,7 @@ ESC     Exit
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
             c.text((_PAD_X, content_top + 36),
                       f"Alert at {_MULTISSID_THRESHOLD}+ SSIDs", fill=_t.muted, font=font)
-            render_action_bar(c, img, ["Start", "Export"])
+            render_action_bar(c, img, ["Start", "Export"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
             return
 
         # Same slots as the empty state, so Export stays visible (ADR-0022).

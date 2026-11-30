@@ -660,7 +660,7 @@ h       This help
         _follow_table_selection(self._table, self._saved_sel, len(self._saved_files),
                                  content_bottom - content_top)
         self._table.render(c, img, (0, content_top, w, content_bottom - content_top))
-        render_action_bar(c, img, ["Delete"])
+        render_action_bar(c, img, ["Delete"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _on_delete_result(self, confirmed: bool, *, name: str) -> None:
         if confirmed:
@@ -751,7 +751,7 @@ h       This help
             from flint.display.config import _default_font
             c.text((_PAD_X, h - ACTION_BAR_H - 12), self._saved_msg[1][:40],
                     font=_default_font(t.font_size_xs), fill=t.muted)
-        render_action_bar(c, img, [label for label, _ in self._saved_actions])
+        render_action_bar(c, img, [label for label, _ in self._saved_actions], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _on_key_saved_file(self, key: str) -> "str | None":
         action: str | None = None
@@ -855,7 +855,7 @@ h       This help
             c.text((body[0] + 84, body[1] + 8), "Written ✓", font=_default_font(t.font_size_md), fill=t.fg)
             c.text((body[0] + 84, body[1] + 26), detail[:26], font=small, fill=t.muted)
             if self._write_offer_save:
-                render_action_bar(c, img, ["Save"])
+                render_action_bar(c, img, ["Save"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
                 return
             hints = [("OK", "New"), ("ESC", "Home")]
         else:

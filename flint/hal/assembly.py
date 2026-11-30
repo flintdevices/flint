@@ -155,6 +155,10 @@ def mock_caps(target: str) -> "DeviceCapabilities":
         display_height=base.display_height,
         pixel_format=base.pixel_format,
         display_refresh_interval_ms=base.display_refresh_interval_ms,
+        has_dpad=base.has_dpad,
+        soft_key_count=base.soft_key_count,
+        action_slot_centers=base.action_slot_centers,
+        action_slot_key_labels=base.action_slot_key_labels,
     )
 
 
@@ -171,4 +175,6 @@ def build_real_caps(profile: "Any") -> "DeviceCapabilities":
         display_refresh_interval_ms=base.display_refresh_interval_ms,
         has_dpad=base.has_dpad,
         soft_key_count=base.soft_key_count,
+        action_slot_centers=base.action_slot_centers,
+        action_slot_key_labels=base.action_slot_key_labels,
     )

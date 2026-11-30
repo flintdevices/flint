@@ -170,3 +170,9 @@ def test_deinit_is_idempotent_and_late_results_are_safe(tool, ctx):
     tool.deinit(ctx)
     time.sleep(0.05)
     _render(tool)
+
+
+def test_screen_uses_board_slot_geometry(tool, ctx):
+    tool.init(ctx)
+    assert tool._screen.slot_centers == ctx.capabilities.action_slot_centers
+    assert tool._screen.slot_key_labels == ctx.capabilities.action_slot_key_labels

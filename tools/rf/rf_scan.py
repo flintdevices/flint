@@ -136,7 +136,7 @@ ESC     Exit
 
         StepTracker(_STEPS, 3 if self._sent_recently() else 2).render(c, img, steps_rect)
         self._render_captured(c, img, _t, body)
-        render_action_bar(c, img, ["Replay", "Rescan"])   # keys 4, 5
+        render_action_bar(c, img, ["Replay", "Rescan"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def _render_sweep(self, c, img, _t, body) -> None:
         x, y, w, h = body
@@ -173,9 +173,9 @@ ESC     Exit
         small = _default_font(_t.font_size_xs)
         c.text((x, y + 36), protocol_label(sig), font=font, fill=_t.fg)
         c.text((x, y + 52), signal_detail(sig), font=small, fill=_t.muted)
-        # Anchored to the bottom of `body` (not a fixed offset from the top):
-        # `body`'s height already accounts for the actual footer in use, so
-        # this never drifts into it when that footer's height changes.
+        # Anchored to the bottom of `body` (ADR-0023 grew ACTION_BAR_H, which
+        # shrank body's available height) instead of a fixed offset from the
+        # top, so the box never overlaps the action bar below it.
         box = (x, y + h - 18, x + w, y + h)
         if self._sending:
             draw_alert(img, box, "Sending...", draw=c, variant="warning")

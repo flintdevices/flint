@@ -74,7 +74,7 @@ ESC     Exit
         self._closed = False
         self._busy = False
         self._items = None
-        self._screen = self._placeholder("Detecting...")
+        self._screen = self._placeholder("Detecting...", ctx=ctx)
         self._start_load()
 
     def deinit(self, ctx) -> None:
@@ -154,13 +154,17 @@ ESC     Exit
         self._screen = ListMenuScreen(
             items=items, on_select=lambda i: None, module_name="Monitor Mode",
             actions=["Detect"],          # key 4 (ADR-0022)
+            slot_centers=self._ctx.capabilities.action_slot_centers,
+            slot_key_labels=self._ctx.capabilities.action_slot_key_labels,
         )
 
     @staticmethod
-    def _placeholder(text: str) -> ListMenuScreen:
+    def _placeholder(text: str, ctx=None) -> ListMenuScreen:
         return ListMenuScreen(
             items=[ListItem(label=text)], on_select=lambda i: None, module_name="Monitor Mode",
             actions=["Detect"],          # key 4 (ADR-0022)
+            slot_centers=ctx.capabilities.action_slot_centers if ctx is not None else None,
+            slot_key_labels=ctx.capabilities.action_slot_key_labels if ctx is not None else None,
         )
 
     def _on_mode_change(self, item: _IfaceItem, target: str) -> None:
@@ -186,7 +190,7 @@ ESC     Exit
             return "BACK"
         if key == KEY1:                 # slot 1: Detect (re-scan adapters)
             if not self._busy:
-                self._screen = self._placeholder("Detecting...")
+                self._screen = self._placeholder("Detecting...", ctx=ctx)
                 self._items = None
                 self._start_load()
             return None

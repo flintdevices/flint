@@ -14,6 +14,10 @@ class Capabilities(Protocol):
     def has_dpad(self) -> bool: ...
     @property
     def soft_key_count(self) -> int: ...
+    @property
+    def action_slot_centers(self) -> tuple[int, ...]: ...
+    @property
+    def action_slot_key_labels(self) -> tuple[str, ...]: ...
 
 
 class MockCapabilities:
@@ -24,12 +28,16 @@ class MockCapabilities:
         display_height: int = 170,
         has_dpad: bool = False,
         soft_key_count: int = 4,
+        action_slot_centers: tuple[int, ...] = (49, 105, 161, 217, 273),
+        action_slot_key_labels: tuple[str, ...] = ("4", "5", "6", "7", "8"),
     ) -> None:
         self._has_keyboard = has_keyboard
         self._display_width = display_width
         self._display_height = display_height
         self._has_dpad = has_dpad
         self._soft_key_count = soft_key_count
+        self._action_slot_centers = action_slot_centers
+        self._action_slot_key_labels = action_slot_key_labels
 
     @property
     def has_keyboard(self) -> bool:
@@ -50,3 +58,11 @@ class MockCapabilities:
     @property
     def soft_key_count(self) -> int:
         return self._soft_key_count
+
+    @property
+    def action_slot_centers(self) -> tuple[int, ...]:
+        return self._action_slot_centers
+
+    @property
+    def action_slot_key_labels(self) -> tuple[str, ...]:
+        return self._action_slot_key_labels
