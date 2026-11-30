@@ -10,6 +10,7 @@ from flint.display.theme import ERROR, WARNING
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
+from pixie.layout import text_row_height
 from pixie.widgets import RadarPulse, ScrollableTable
 from tools.rf._visuals import anim_phase
 from tools.rf.ism_frequencies import DEFAULT_FREQ_MHZ, find_active_frequency
@@ -18,6 +19,12 @@ from tools.rf.protocols import try_decode
 _HEADER_H = HEADER_H
 _PAD_X    = 4
 _PAD_Y    = 4
+# Reserved strip, below the header, for the log-count badge. AppShell draws
+# the global status bar *after* the tool renders (pixie/app_shell.py),
+# painting over y < theme.status_bar_h — a badge inside draw_tool_header's
+# own HEADER_H strip used to be clipped to a sliver. Reserving a row below
+# the header keeps it in the content area the status bar never touches.
+_BADGE_ROW_H = text_row_height(Theme().font_size_xs)
 
 _STORAGE_KEY = "log"
 _RECEIVE_TIMEOUT_S = 2.0
@@ -81,9 +88,16 @@ ESC      Exit
 
         count_label = str(len(self._log))
         badge_w = int(_default_font(_t.font_size_xs).getlength(count_label)) + 8
-        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), count_label, variant="cyan")
+        badge_h = _BADGE_ROW_H - 4
+        badge_y0 = _HEADER_H + _PAD_Y + 2
+        # draw=c is required: without it draw_badge draws straight onto the
+        # physical canvas in logical coordinates, which only looks right at
+        # scale=1 — under the emulator's HiDPI scale (flint/config.py,
+        # EMULATOR_SCALE=2) it lands at the wrong position/size.
+        draw_badge(img, (w - badge_w - 4, badge_y0, w - 4, badge_y0 + badge_h),
+                   count_label, draw=c, variant="cyan")
 
-        content_top    = _HEADER_H + _PAD_Y
+        content_top    = _HEADER_H + _PAD_Y + _BADGE_ROW_H
         content_bottom = h - HINT_H - _PAD_Y
 
         if self._error:
