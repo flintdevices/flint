@@ -7,83 +7,45 @@ from flint.input.evdev_input import _EVDEV_KEY_MAP
 
 # ---------------------------------------------------------------------------
 # SYM_LAYER: Linux keycode → printable character
-# Source: tca8418 linux,keymap1 + cardputerzero XKB symbols
+# Source of truth (verified against the live device tree on 2026-11-29):
+#   m5stack-linux-dtoverlays origin/main
+#     modules/CardputerZero/cardputerzero-v5-overlay.dts  (linux,keymap1)
+#     modules/tca8418-1.0/tca8418_keypad_m5stack_keymap.map
 # ---------------------------------------------------------------------------
 
-def test_sym_layer_digit_row_maps_to_symbols():
-    # 1-key (row=0x04 col=0x04) → Sym → KEY_F13 (0xb7=183) → '!'
-    assert evdev_to_char(183) == "!"
-    # 2-key (row=0x00 col=0x00) → KEY_F14 (0xb8=184) → '@'
-    assert evdev_to_char(184) == "@"
-    # 3 → KEY_F15 (185) → '#'
-    assert evdev_to_char(185) == "#"
-    # 4 → KEY_F16 (186) → '$'
-    assert evdev_to_char(186) == "$"
-    # 5 → KEY_F17 (187) → '%'
-    assert evdev_to_char(187) == "%"
-    # 6 → KEY_F18 (188) → '^'
-    assert evdev_to_char(188) == "^"
-    # 7 → KEY_F19 (189) → '&'
-    assert evdev_to_char(189) == "&"
-    # 8 → KEY_F20 (190) → '*'
-    assert evdev_to_char(190) == "*"
-    # 9 → KEY_F21 (191) → '('
-    assert evdev_to_char(191) == "("
-    # 0 → KEY_F22 (192) → ')'
-    assert evdev_to_char(192) == ")"
+# physical key → (keycode emitted with Sym held, character)
+_SYM_EXPECTED = {
+    "1": (26, "!"), "2": (27, "@"), "3": (39, "#"), "4": (40, "$"),
+    "5": (41, "%"), "6": (43, "^"), "7": (51, "&"), "8": (52, "*"),
+    "9": (53, "("), "0": (94, ")"),
+    "q": (55, "~"), "w": (69, "`"), "e": (70, "_"), "r": (71, "-"),
+    "t": (72, "+"), "y": (73, "="), "u": (74, "["), "i": (75, "]"),
+    "o": (76, "{"), "p": (77, "}"),
+    "a": (79, ";"), "s": (80, ":"), "d": (81, "'"), "g": (82, '"'),
+    "h": (83, "<"), "j": (85, ">"), "k": (86, "\\"), "l": (89, "|"),
+    "v": (90, ","), "b": (91, "."), "n": (92, "/"), "m": (93, "?"),
+}
 
 
-def test_sym_layer_qwerty_row_maps_to_symbols():
-    # Q-key Sym → KEY_F23 (193) → '~'
-    assert evdev_to_char(193) == "~"
-    # W-key Sym → KEY_F24 (194) → '`'
-    assert evdev_to_char(194) == "`"
-    # E-key Sym → KEY_PLAYCD (195) → '+'
-    assert evdev_to_char(195) == "+"
-    # R-key Sym → KEY_PAUSECD (196) → '-'
-    assert evdev_to_char(196) == "-"
-    # T-key Sym → KEY_PROG3 (197) → '/'
-    assert evdev_to_char(197) == "/"
-    # Y-key Sym → KEY_PROG4 (198) → '\\'
-    assert evdev_to_char(198) == "\\"
-    # U-key Sym → KEY_DASHBOARD (199) → '{'
-    assert evdev_to_char(199) == "{"
-    # I-key Sym → KEY_SUSPEND (200) → '}'
-    assert evdev_to_char(200) == "}"
-    # O-key Sym → KEY_CLOSE (201) → '['
-    assert evdev_to_char(201) == "["
-    # P-key Sym → KEY_PLAY (202) → ']'
-    assert evdev_to_char(202) == "]"
+def test_sym_layer_matches_device_keymap():
+    for phys, (code, char) in _SYM_EXPECTED.items():
+        assert evdev_to_char(code) == char, f"Sym+{phys} (keycode {code})"
+    assert len(SYM_LAYER) == len(_SYM_EXPECTED)
 
 
-def test_sym_layer_home_row_maps_to_symbols():
-    # A-key Sym → KEY_SEND (231) → ','
-    assert evdev_to_char(231) == ","
-    # S-key Sym → KEY_REPLY (232) → '.'
-    assert evdev_to_char(232) == "."
-    # D-key Sym → KEY_FORWARDMAIL (233) → '|'
-    assert evdev_to_char(233) == "|"
-    # G-key Sym → KEY_BASSBOOST (209) → '='
-    assert evdev_to_char(209) == "="
-    # H-key Sym → KEY_PRINT (210) → ':'
-    assert evdev_to_char(210) == ":"
-    # J-key Sym → KEY_HP (211) → ';'
-    assert evdev_to_char(211) == ";"
-    # K-key Sym → KEY_CAMERA (212) → '_'
-    assert evdev_to_char(212) == "_"
-    # L-key Sym → KEY_SOUND (213) → '?'
-    assert evdev_to_char(213) == "?"
+def test_sym_layer_codes_resolve_through_evdev_reader():
+    """Sym keycodes overlap US punctuation keycodes; the Sym meaning must win."""
+    import queue
+    from flint.input.evdev_input import _process_key_event
 
+    class _Ev:
+        def __init__(self, code, value):
+            self.type, self.code, self.value = 1, code, value
 
-def test_sym_layer_bottom_row_maps_to_symbols():
-    # Z-key Sym → KEY_QUESTION (214) → '<'
-    assert evdev_to_char(214) == "<"
-    # X-key Sym → KEY_EMAIL (215) → '>'
-    assert evdev_to_char(215) == ">"
-    # C-key Sym → KEY_CHAT (216) → "'"
-    assert evdev_to_char(216) == "'"
-    # V-key Sym → KEY_SEARCH (217) → '"'
-    assert evdev_to_char(217) == '"'
+    for phys, (code, char) in _SYM_EXPECTED.items():
+        q: queue.SimpleQueue = queue.SimpleQueue()
+        _process_key_event(q, {}, _Ev(code, 1), 1000.0)
+        assert q.get_nowait() == char, f"Sym+{phys} (keycode {code})"
 
 
 def test_fn_layer_digit_row_maps_to_function_keys():
@@ -112,11 +74,6 @@ def test_fn_layer_page_navigation_keys():
 
 def test_evdev_to_char_returns_none_for_unknown_code():
     assert evdev_to_char(999) is None
-
-
-def test_sym_layer_dict_exported():
-    assert isinstance(SYM_LAYER, dict)
-    assert len(SYM_LAYER) >= 20
 
 
 def test_fn_layer_dict_exported():

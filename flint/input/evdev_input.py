@@ -29,7 +29,9 @@ _EVDEV_KEY_MAP = {
     16: "q", 17: "w", 18: "e", 19: "r", 20: "t", 21: "y", 22: "u", 23: "i", 24: "o", 25: "p",
     30: "a", 31: "s", 32: "d", 33: "f", 34: "g", 35: "h", 36: "j", 37: "k", 38: "l",
     44: "z", 45: "x", 46: "c", 47: "v", 48: "b", 49: "n", 50: "m",
-    52: ".", 12: "-", 13: "=", 26: "[", 27: "]", 39: ";", 40: "'", 41: "`", 43: "\\", 51: ",", 53: "/",
+    # No punctuation here: the CardputerZero base layer has none, and the
+    # driver reuses the US punctuation keycodes (26, 27, 39, …) as Sym-layer
+    # carriers — see SYM_LAYER in keycodes.py.
     # Modifier and special keys from DTS cardputerzero-overlay.dts
     29:  "LCTRL",
     42:  "LSHIFT",
@@ -38,6 +40,27 @@ _EVDEV_KEY_MAP = {
     102: "HOME",
     110: "INSERT",
 }
+
+_KEY_LEFTSHIFT = 42
+_KEY_CAPSLOCK = 58
+
+# Modifier keys consumed by the reader itself — never emitted as tokens.
+_CONSUMED_MODIFIERS = {_KEY_LEFTSHIFT, _KEY_CAPSLOCK}
+
+# US-layout shifted characters. The tca8418 driver reports Shift as a plain
+# KEY_LEFTSHIFT event and letters with unshifted keycodes; under Wayland, XKB
+# us(basic) applies Shift. flint reads raw evdev, so it mirrors that here.
+_SHIFTED = dict(zip("1234567890", "!@#$%^&*()"))
+
+
+def _apply_modifiers(key: str, shift: bool, caps: bool) -> str:
+    if len(key) != 1:
+        return key
+    if key.isalpha():
+        return key.upper() if shift != caps else key
+    if shift:
+        return _SHIFTED.get(key, key)
+    return key
 
 
 def _auto_detect_device() -> str:
@@ -65,8 +88,25 @@ def _process_key_event(
     press_times: dict[int, float],
     event,
     now: float,
+    locks: set[str] | None = None,
 ) -> None:
-    """Process one evdev EV_KEY event. Mutates press_times, appends to q."""
+    """Process one evdev EV_KEY event. Mutates press_times/locks, appends to q.
+
+    Shift state is derived from press_times (KEY_LEFTSHIFT is present while
+    held). *locks* holds the CapsLock toggle across calls.
+    """
+    if locks is None:
+        locks = set()
+
+    if event.code in _CONSUMED_MODIFIERS:
+        if event.value == 0:
+            press_times.pop(event.code, None)
+        elif event.value == 1:
+            press_times[event.code] = now
+            if event.code == _KEY_CAPSLOCK:
+                locks.symmetric_difference_update({"CAPSLOCK"})
+        return
+
     def _resolve(code: int) -> str | None:
         return _EVDEV_KEY_MAP.get(code) or SYM_LAYER.get(code) or FN_LAYER.get(code)
 
@@ -94,6 +134,10 @@ def _process_key_event(
     if event.value == 1:
         press_times[event.code] = now
         if key not in _LONG_PRESS_KEYS:
+            if event.code in _EVDEV_KEY_MAP:
+                key = _apply_modifiers(
+                    key, _KEY_LEFTSHIFT in press_times, "CAPSLOCK" in locks
+                )
             q.put(key)
     else:
         # key-repeat (value == 2): only emit for repeat-eligible keys
@@ -107,6 +151,7 @@ class EvdevInput(Input):
     def __init__(self):
         self._q: queue.SimpleQueue = queue.SimpleQueue()
         self._press_times: dict[int, float] = {}
+        self._locks: set[str] = set()
         self._device_path = _auto_detect_device()
         self._thread = threading.Thread(target=self._reader, daemon=True)
         self._thread.start()
@@ -124,7 +169,9 @@ class EvdevInput(Input):
                 for event in device.read_loop():
                     if event.type != evdev.ecodes.EV_KEY:
                         continue
-                    _process_key_event(self._q, self._press_times, event, time.monotonic())
+                    _process_key_event(
+                        self._q, self._press_times, event, time.monotonic(), self._locks
+                    )
             except Exception:
                 device = None
                 time.sleep(0.5)

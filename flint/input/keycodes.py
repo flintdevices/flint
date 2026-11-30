@@ -4,57 +4,57 @@ The tca8418 driver emits keycodes from keymap1 (Sym active) or keymap2 (Fn
 active) directly via EV_KEY events. These tables map those Linux keycodes to
 the characters or navigation token strings that flint uses internally.
 
-Sources:
-  ~/git/cardputer-official/m5stack-linux-dtoverlays/modules/tca8418-1.0/tca8418_m5stack.dts
-  ~/git/cardputer-zero-os/files/usr/share/X11/xkb/symbols/cardputerzero
+Sources (m5stack-linux-dtoverlays, origin/main; keymap1/keymap2 verified
+against the live device tree of a CardputerZero on 2026-11-29):
+  modules/CardputerZero/cardputerzero-v5-overlay.dts
+  modules/tca8418-1.0/tca8418_keypad_m5stack_keymap.map
+
+The Sym layer reuses existing Linux keycodes as carriers; the keycode name
+(e.g. KEY_NUMLOCK) is unrelated to the character it stands for.
 """
 from __future__ import annotations
 
 # Sym-layer: Linux keycode (from keymap1) → printable character string
-# Row 0 (digit row): F13–F22 (183–192)
-# Row 1 (QWERTY row): F23–F24 (193–194), 195–202
-# Row 2 (home row): 209–213, 231–233
-# Row 3 (bottom row): 214–217
 SYM_LAYER: dict[int, str] = {
     # Digit row (1–0 with Sym)
-    183: "!",   # KEY_F13  — 1
-    184: "@",   # KEY_F14  — 2
-    185: "#",   # KEY_F15  — 3
-    186: "$",   # KEY_F16  — 4
-    187: "%",   # KEY_F17  — 5
-    188: "^",   # KEY_F18  — 6
-    189: "&",   # KEY_F19  — 7
-    190: "*",   # KEY_F20  — 8
-    191: "(",   # KEY_F21  — 9
-    192: ")",   # KEY_F22  — 0
+    26: "!",    # KEY_LEFTBRACE   — 1
+    27: "@",    # KEY_RIGHTBRACE  — 2
+    39: "#",    # KEY_SEMICOLON   — 3
+    40: "$",    # KEY_APOSTROPHE  — 4
+    41: "%",    # KEY_GRAVE       — 5
+    43: "^",    # KEY_BACKSLASH   — 6
+    51: "&",    # KEY_COMMA       — 7
+    52: "*",    # KEY_DOT         — 8
+    53: "(",    # KEY_SLASH       — 9
+    94: ")",    # KEY_MUHENKAN    — 0
 
     # QWERTY row with Sym
-    193: "~",   # KEY_F23  — Q
-    194: "`",   # KEY_F24  — W
-    195: "+",   # KEY_PLAYCD   — E
-    196: "-",   # KEY_PAUSECD  — R
-    197: "/",   # KEY_PROG3    — T
-    198: "\\",  # KEY_PROG4    — Y
-    199: "{",   # KEY_DASHBOARD — U
-    200: "}",   # KEY_SUSPEND  — I
-    201: "[",   # KEY_CLOSE    — O
-    202: "]",   # KEY_PLAY     — P
+    55: "~",    # KEY_KPASTERISK  — Q
+    69: "`",    # KEY_NUMLOCK     — W
+    70: "_",    # KEY_SCROLLLOCK  — E
+    71: "-",    # KEY_KP7         — R
+    72: "+",    # KEY_KP8         — T
+    73: "=",    # KEY_KP9         — Y
+    74: "[",    # KEY_KPMINUS     — U
+    75: "]",    # KEY_KP4         — I
+    76: "{",    # KEY_KP5         — O
+    77: "}",    # KEY_KP6         — P
 
-    # Home row with Sym
-    231: ",",   # KEY_SEND         — A
-    232: ".",   # KEY_REPLY        — S
-    233: "|",   # KEY_FORWARDMAIL  — D
-    209: "=",   # KEY_BASSBOOST    — G
-    210: ":",   # KEY_PRINT        — H
-    211: ";",   # KEY_HP           — J
-    212: "_",   # KEY_CAMERA       — K
-    213: "?",   # KEY_SOUND        — L
+    # Home row with Sym (F is disabled on this layer)
+    79: ";",    # KEY_KP1         — A
+    80: ":",    # KEY_KP2         — S
+    81: "'",    # KEY_KP3         — D
+    82: '"',    # KEY_KP0         — G
+    83: "<",    # KEY_KPDOT       — H
+    85: ">",    # KEY_ZENKAKUHANKAKU — J
+    86: "\\",   # KEY_102ND       — K
+    89: "|",    # KEY_RO          — L
 
-    # Bottom row with Sym
-    214: "<",   # KEY_QUESTION — Z
-    215: ">",   # KEY_EMAIL    — X
-    216: "'",   # KEY_CHAT     — C
-    217: '"',   # KEY_SEARCH   — V
+    # Bottom row with Sym (Z/X/C are disabled on this layer)
+    90: ",",    # KEY_KATAKANA    — V
+    91: ".",    # KEY_HIRAGANA    — B
+    92: "/",    # KEY_HENKAN      — N
+    93: "?",    # KEY_KATAKANAHIRAGANA — M
 }
 
 # Fn-layer: Linux keycode (from keymap2) → flint navigation token or name
