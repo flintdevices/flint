@@ -15,6 +15,7 @@ from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.screens.file_browser_screen import FileBrowserScreen
+from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.widgets import (
     ROW_H, ButtonPad, Modal, ProgressBar, PulseTrain, RadarPulse, StepTracker, draw_scrollbar,
 )
@@ -43,6 +44,11 @@ _FAIL_LIMIT = 3                 # abort a blast after this many consecutive send
 )
 _DL_STEPS = ["Download", "Unpack", "Done"]
 _HOME_ROWS = ("Universal remotes", "Saved remotes", "Learn new remote")
+_HOME_BLURBS = (
+    "Try every known code for a device type",
+    "Open .ir files, learned or from a database",
+    "Teach a button from your real remote",
+)
 
 
 def _describe(entry: dict[str, str]) -> str:
@@ -98,6 +104,10 @@ BACK     Back / stop / exit
         self._gen = 0                       # bumped to orphan a running worker
         self._screen = _HOME
         self._sel = 0                       # selection in the current list
+        self._home_items = [ListItem(label=label, sublabel=blurb)
+                            for label, blurb in zip(_HOME_ROWS, _HOME_BLURBS)]
+        self._home_menu = ListMenuScreen(
+            items=self._home_items, on_select=self._home_select, module_name="IR Remote")
         self._modal: Modal | None = None
         self._notice: str | None = None     # one-line error/info shown by the current screen
         self._notice_variant = "error"
@@ -190,20 +200,22 @@ BACK     Back / stop / exit
     # --- home --------------------------------------------------------------
 
     def _key_home(self, key: str) -> str | None:
-        if key in ("UP", "DOWN"):
-            self._move(key, len(_HOME_ROWS))
-        elif key == "OK":
-            if self._sel == 0:
-                self._goto(_UNI_LIST)
-            elif self._sel == 1:
-                self._browse_screen.open_path(self._lib.user_root)
-                self._goto(_BROWSE)
-            else:
-                self._editor = StringEditor("")
-                self._goto(_NAME_REMOTE)
-        elif key == "BACK":
-            return "BACK"
-        return None
+        self._home_menu.select(self._sel)
+        result = self._home_menu.on_key(key)
+        if self._screen == _HOME:            # OK may have left Home; _sel is now
+            self._sel = self._home_menu.index  # the new screen's own selection
+        return result
+
+    def _home_select(self, i: int) -> None:
+        self._sel = i
+        if i == 0:
+            self._goto(_UNI_LIST)
+        elif i == 1:
+            self._browse_screen.open_path(self._lib.user_root)
+            self._goto(_BROWSE)
+        else:
+            self._editor = StringEditor("")
+            self._goto(_NAME_REMOTE)
 
     # --- universal ---------------------------------------------------------
 
@@ -575,16 +587,13 @@ BACK     Back / stop / exit
     # --- home / universal list --------------------------------------------
 
     def _render_home(self, c, img, t, body) -> None:
-        saved = "browse" if self._lib.has_database() else "get DB"
-        tags = (f"{len(universal.CATEGORIES)} types", saved, "")
-        self._render_list(c, t, body, list(zip(_HOME_ROWS, tags)), self._sel)
-        x, y, w, h = body
-        blurbs = ("Try every known code for a device type",
-                  "Open .ir files, learned or from a database",
-                  "Teach a button from your real remote")
-        c.text((x + 4, y + 3 * (ROW_H + 2) + 6), blurbs[self._sel],
-               font=_default_font(t.font_size_xs), fill=t.muted)
-        self._hints(c, img, t, [("OK", "Open"), ("BACK", "Exit")])
+        self._home_items[0].right_text = f"{len(universal.CATEGORIES)} types"
+        self._home_items[1].right_text = "browse" if self._lib.has_database() else "get DB"
+        self._home_menu.select(self._sel)
+        # same vertical rhythm as every other screen in this tool: reserve
+        # HEADER_H (not ListMenuScreen's own default status_bar_h) below the
+        # (dead, painted-over-by-the-shell) header this tool draws in render().
+        self._home_menu.render(c, img, replace(t, status_bar_h=HEADER_H))
 
     def _render_uni_list(self, c, img, t, body) -> None:
         rows = [(cat.title, "") for cat in universal.CATEGORIES]
