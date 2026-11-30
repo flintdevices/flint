@@ -13,9 +13,11 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.ui.primitives import HEADER_H, draw_badge
 from flint.ui.theme import Theme
 from pixie.keys import KEY1
+from pixie.layout import text_row_height
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from pixie.screens.param_screen import ParamDef
 from pixie.screens.warning_screen import WarningScreen
+from pixie.tokens import SPACE
 from pixie.widgets import RadarPulse
 
 MODES = ["Apple", "Samsung", "Google", "Windows", "ALL"]
@@ -133,10 +135,19 @@ _MODE_TARGETS = {
     "ALL":     "multi-platform",
 }
 
-# Phase speed (cycles/sec) of the "on-air" radar pulse in the header while
-# spam is running — a fast, fixed cadence (not tied to packet speed) so the
-# animation reads as "device is transmitting" rather than as a progress bar.
+# Phase speed (cycles/sec) of the "on-air" radar pulse while transmitting —
+# a fast, fixed cadence (not tied to packet speed) so the animation reads as
+# "device is transmitting" rather than as a progress bar.
 _PULSE_HZ = 0.9
+
+# Row 0's y — mirrors FormScreenBase's own content_top (HEADER_H + one pad
+# unit). AppShell draws the global status bar *after* the tool renders
+# (pixie/app_shell.py), painting over y < theme.status_bar_h (18px) — so
+# anything drawn inside draw_tool_header's own HEADER_H strip (y 0..24, see
+# pixie/primitives.py) is partly or fully clipped. The status/pulse
+# indicator below lives in the scrollable content area instead
+# (y >= HEADER_H), never in the header.
+_STATUS_ROW_Y = HEADER_H + SPACE[1]
 
 
 @flint_tool
@@ -164,6 +175,10 @@ ESC     Exit
 
     def __init__(self) -> None:
         rows = [
+            # Value left blank — the ACTIVE/IDLE badge is painted over this
+            # row by _draw_status_overlay() instead of plain text, since it
+            # needs color and (while running) the live radar pulse.
+            FormRow("status",  "STATUS",  "readonly", ""),
             FormRow("mode",    "MODE",    "enum",     MODES[0],
                      choices=list(MODES)),
             FormRow("speed",   "SPEED",   "enum",     SPEED_LABELS[2],
@@ -173,6 +188,7 @@ ESC     Exit
             FormRow("last",    "LAST",    "readonly", "--"),
         ]
         super().__init__("BLE SPAM", rows, button_label=None)
+        self._index = 1  # default focus on MODE — STATUS (row 0) is read-only display
         self._running = False
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
@@ -263,36 +279,50 @@ ESC     Exit
             return
 
         super().render(c, img, _t)
-        self._draw_status_badge(img, _t)
-        if self._running:
-            self._draw_pulse(c, img, _t)
+        self._draw_status_overlay(c, img, _t)
 
-    # --- header overlays ---------------------------------------------------
+    # --- content-area overlays ----------------------------------------------
+    #
+    # Deliberately NOT drawn in the tool header: AppShell paints the global
+    # status bar on top of whatever the tool renders (pixie/app_shell.py), so
+    # anything placed inside draw_tool_header's strip (y < HEADER_H) is
+    # partly or fully clipped by it — this previously hid the ACTIVE/IDLE
+    # badge entirely. See _STATUS_ROW_Y above.
 
-    def _draw_status_badge(self, img, _t: Theme) -> None:
+    def _draw_status_overlay(self, c: ScaledDraw, img, _t: Theme) -> None:
         active = self._running
         label = "ACTIVE" if active else "IDLE"
         variant = "success" if active else "muted"
         # draw_badge defaults to font_size_xs internally — measure with the
         # same font instead of a flat "6px per char" guess (ADR-0020).
         badge_w = int(_default_font(_t.font_size_xs).getlength(label)) + 8
+        # Derived from the theme's own row font (ADR-0020), not a hand-picked
+        # literal — mirrors FormScreenBase's own row-height formula.
+        badge_h = text_row_height(_t.font_size_sm) - 4
         w = img.width
-        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), label, variant=variant)
+        y0 = _STATUS_ROW_Y + 2
+        x1 = w - 4
+        x0 = x1 - badge_w
+        # draw= is required: without it draw_badge draws straight onto the
+        # physical canvas in logical coordinates, which only looks right at
+        # scale=1 — under the emulator's HiDPI scale (flint/config.py,
+        # EMULATOR_SCALE=2) it lands at the wrong position/size. Several
+        # other tools' header badges have this same gap (see conversation);
+        # ble_spam's own content-area badge must not repeat it.
+        draw_badge(img, (x0, y0, x1, y0 + badge_h), label, draw=c, variant=variant)
 
-    def _draw_pulse(self, c: ScaledDraw, img, _t: Theme) -> None:
-        # Small "on-air" radar animation to the left of the status badge —
-        # live feedback that the radio is actively transmitting, distinct
-        # from the static ACTIVE text (ADR product requirement: show what
-        # the device is doing right now, not a frozen label).
-        w = img.width
-        badge_w = int(_default_font(_t.font_size_xs).getlength("ACTIVE")) + 8
-        size = HEADER_H - 6
-        x1 = w - badge_w - 8
-        x0 = x1 - size
-        phase = (time.monotonic() * _PULSE_HZ) % 1.0
-        RadarPulse(phase=phase, color=_t.accent, bg=_t.status_bg).render(
-            c, img, (x0, 3, size, size)
-        )
+        if active:
+            # Live "on-air" radar animation beside the badge — feedback that
+            # the radio is actively transmitting, distinct from the static
+            # ACTIVE text (rich-visuals requirement: show what the device is
+            # doing right now, not a frozen label).
+            size = badge_h
+            px1 = x0 - 6
+            px0 = px1 - size
+            phase = (time.monotonic() * _PULSE_HZ) % 1.0
+            RadarPulse(phase=phase, color=_t.accent, bg=_t.bg).render(
+                c, img, (px0, y0, size, size)
+            )
 
     # --- spam lifecycle ----------------------------------------------------
 
