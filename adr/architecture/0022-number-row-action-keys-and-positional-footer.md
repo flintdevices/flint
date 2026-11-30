@@ -68,11 +68,14 @@ When the active screen is **not editing text**, the bare digits map as follows:
 
 ### 2. Help moves to `h`
 
-- `ToolScreen` intercepts `h` (outside text editing) to open the `InfoPanel`.
-  This replaces the F1/KEY1 interception from ADR-0014. The `help_text` /
-  `help_painter` contract from ADR-0014 is unchanged.
-- Help is indicated by a small marker in the header, not by a footer slot.
-  `set_extra_hints([("F1", "Help")])` injection is removed.
+- The input filter turns `h` into the `HELP` token (outside text editing), and
+  `ToolScreen` intercepts `HELP` to open the `InfoPanel`. This replaces the
+  KEY1 interception from ADR-0014. `F1` (fn+1) stays a harmless alias, since it
+  is not an action slot. The `help_text` / `help_painter` contract from ADR-0014
+  is unchanged.
+- Help is indicated by an `h:help` marker next to the module name in the
+  status bar, not by a footer slot. `AppShell` reads the screen's optional
+  `has_help` property; `set_extra_hints([("F1", "Help")])` injection is removed.
 - `h` was chosen over `?` because `?` needs the sym modifier, while `h` is a
   single key.
 
@@ -86,7 +89,8 @@ When the active screen is **not editing text**, the bare digits map as follows:
   cannot overlap by construction.
 - **Text labels only**, at `TEXT_SIZE["xs"]` (12 px per ADR-0020), with a short
   vertical tick pointing down to the key. A label may be at most **48 px** wide
-  (about 8 characters). Longer text is clipped with an ellipsis at render time.
+  — **6 characters** in the device font (JetBrains Mono 12 px is monospace,
+  7 px per character). Longer text is clipped with an ellipsis at render time.
 - Unused slots draw only a dimmed tick, so the physical mapping stays visible.
 - Bar height is derived from font metrics (ADR-0020), plus the tick. The 22×22
   icons from the vendor guidance are **not** adopted now, because they would take
@@ -114,6 +118,14 @@ letter keys. This is the existing `render_key_hints`, with these changes:
 4. Secondary actions take slots `KEY1` → `KEY5`, left to right, in order of
    importance. No gaps: slot *n+1* is not used while slot *n* is free.
 5. A screen has at most 5 slot actions.
+6. Labels and key dispatch come from **one** list per screen state (e.g. a
+   `_slot_actions()` method returning `(label, action)` pairs), so the label
+   over key *n* is always what key *n* does.
+7. When the positional bar would hide the primary action (e.g. Start/Stop on a
+   capture screen), slot 1 mirrors `OK`.
+8. A slot action that deletes saved data (files, remotes, tags) asks for
+   confirmation: a single bare key now fires it, where fn+2 used to need two
+   hands. Clearing an on-screen log or session counters does not need one.
 
 ### 5. Out of scope for this decision
 
@@ -124,6 +136,26 @@ letter keys. This is the existing `render_key_hints`, with these changes:
   not decided. They need their own decision.
 
 ## Consequences
+
+Found during implementation:
+
+- Until this change `KEY1` never reached a tool (ToolScreen consumed it as
+  Help), so about a dozen `key in (KEY1, "TAB")` aliases were dead code. They
+  were removed rather than left to fire hidden actions on key 4. One of them
+  would have started the web server from a single unlabeled key press.
+- subghz, ir_remote, nfc and nfc_apdu host text fields but did not implement
+  `is_text_editing()`. On the device, typed f/x/z/c were already turned into
+  arrows in their name fields. The new contract test now enforces the predicate.
+- Besides the tools listed above, eleven more used `TAB` for actions (Rescan,
+  Retry, Receive, Clear, Restart, Monitor…), which rule 3 forbids: gps_info,
+  lora_radio, nfc_apdu, nrf24_mousejack, rf_scan, rf_spectrum, evil_twin, karma,
+  wifi_manager (Scan), wps_attack. They moved to slots. `TAB` stays where it
+  switches view or mode (station_scan Sort, eapol_inject/cctv_scanner Mode,
+  rf_signal_gen Switch, wifi_manager Monitor view), and in games, where it is a
+  gameplay key (tetris Rotate, pong Reset).
+- The web remote mapped the browser's `1`–`4` to `KEY1`–`KEY4` unconditionally,
+  so those digits could not be typed into a text field from the web. It now
+  sends raw characters and lets the server-side filter decide, like the device.
 
 - **Every** tool that binds `F2`/`F3`/`KEY2`+ or overloads `TAB` with
   Save/Delete must migrate. Today that is ir_remote, nfc, subghz, file_manager,

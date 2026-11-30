@@ -59,25 +59,41 @@ Then manually review the generated YAML (especially `args_order` and types).
 
 **Never copy-paste `_start_run`.** Override `_build_argv` to customise the command line. Copy-pasting `_start_run` silently bypasses `process_runner` injection and breaks integration tests. `OutputScreen` and `RichOutputScreen` own their own footers — do not add a second `render_key_hints` call in tool `render()`. (ADR-0011)
 
-## Key assignment order (ADR-0012)
+## Key assignment (ADR-0022)
 
-Assign actions to keys in strict priority order — no skipping:
+| Key (physical) | Token | Use |
+|---|---|---|
+| Enter / ok | `OK` | Primary action (start, confirm, run). Every screen must work with `OK` + `ESC` + arrows alone. |
+| ESC | `BACK` | Exit / cancel — always. Held = return HOME (`LONG_BACK`). |
+| TAB | `TAB` | Switch view or mode only (Mode, Sort, next field). **Never** Save or a destructive action. |
+| 4 5 6 7 8 | `KEY1`…`KEY5` | Secondary actions, left to right by importance. No gaps, at most 5. |
+| h | `HELP` | Reserved — `ToolScreen` opens your `help_text`. Never handle it in a tool. |
 
-| Priority | Key | Typical use |
-|----------|-----|-------------|
-| 1 | `OK` | Primary action (start, confirm, run) |
-| 2 | `BACK` | Exit / cancel (always reserved) |
-| 3 | `TAB` | Secondary action (toggle, alternate view) |
-| 4 | `F1` / `KEY1` | **Help (reserved)** — intercepted by `ToolScreen`; do not use for other actions |
-| 5 | `F2` / `KEY2` | Additional action |
-| 6 | `F3` / `KEY3` | Additional action |
-| 7 | `F4` / `KEY4` | Additional action |
+The number keys and `h` are remapped by the input filter only while no text field is being edited, so they never steal typed characters. **A tool that hosts a `StringEditor`/`TextInput` must implement `is_text_editing(self, ctx)`** returning `True` while the field has focus (enforced by `tests/test_text_editing_contract.py`).
 
-`OK` must always be the entry point to the primary action. A tool may not use `TAB` for an action while `OK` is idle.
+fn+F-keys are **not** action keys (they need two hands). Never bind `"F2"` etc.; bind the slot constants from `pixie.keys` (`KEY1`…`KEY5`) — `key-hint-guard` rejects `"KEYn"` string literals.
 
-Physically: `OK` = Enter, `BACK` = the **ESC** key (long-press already surfaces as `LONG_BACK`, handled by the shell as "return to home"), `TAB` = the **TAB** key. `KEY1`–`KEY4` are not yet confirmed against physical scancodes — see the root [CLAUDE.md](../CLAUDE.md#physical-keyboard-reference) and the official [CardputerZero key specification](https://cardputer.cc/#/documents/cp0-keys).
+### Footer: one of two modes per screen, never both
 
-## Help text (mandatory, ADR-0014)
+**Positional action bar** — when the screen binds any slot. One label per slot, drawn over its physical key; `OK`/`ESC` are implicit:
+
+```python
+from flint.ui.key_hints import render_action_bar
+render_action_bar(draw, img, ["Save", "Delete"])   # keys 4 and 5
+```
+
+- Labels must fit **48 px** — **6 characters** in the device font (JetBrains Mono 12 px, monospace). `tests/test_action_bar_labels.py` measures every label literal in `render_action_bar(...)`, `actions=` and `*slot*`/`*_actions` methods with the real TTF. Overflow is clipped with "…" as a safety net, not as a design.
+- When the primary action would otherwise be invisible (e.g. Start/Stop on a capture screen), mirror it on slot 1 and accept both `OK` and `KEY1`.
+- A slot action that deletes saved data (files, remotes, tags) must ask for confirmation (`Modal`) — a single bare key fires it.
+- Keep the slot list and the key dispatch in **one** place (e.g. a `_slot_actions()` method returning `(label, action)` pairs) so the label on screen and the key that fires it can never drift apart.
+
+**Text hint footer** — when the screen only uses `OK`, `ESC`, `TAB` or letters. Up to 4 hints, physical key names:
+
+```python
+render_key_hints(draw, img, [("OK", "Open"), ("TAB", "Sort"), ("ESC", "Back")])
+```
+
+## Help text (mandatory, ADR-0014 contract, ADR-0022 key)
 
 Every tool must define `help_text` as a class attribute immediately after `icon`:
 
@@ -88,16 +104,17 @@ One-line description of what the tool does.
 
 # Controls
 OK      Primary action
-TAB     Secondary action (if any)
-BACK    Exit
+4       Secondary action (if any)
+TAB     Switch view (if any)
+ESC     Exit
 """
 ```
 
 - Lines starting with `#` are rendered as headings (accent color).
 - All other lines are body text (muted color). Scroll is automatic.
-- F1 is **reserved for help**. Never use F1 / KEY1 for any other action.
+- Help opens with **`h`** (fn+1 / `F1` stays as an alias). The status bar shows `h:help` — no footer slot is used.
 - For rich help (custom layout), define `help_painter` instead or alongside `help_text`.
-- Display labels in `help_text` must use human-readable tokens (`F1`–`F4`, `TAB`) — never `KEY1`–`KEY5`.
+- Name keys in `help_text` as printed on the keyboard (`4`, `TAB`, `ESC`) — never `KEY1`–`KEY5` or `F2`.
 
 ## UI rules (enforced at PR review)
 
@@ -105,7 +122,7 @@ See [flint/ui/CLAUDE.md](../flint/ui/CLAUDE.md) for the full widget and screen r
 
 Non-negotiable rules for tool code:
 
-- **Key hints:** Always use `render_key_hints(draw, img, hints)` from `flint.ui.key_hints`. Never write `"[OK] ..."` strings directly in `render()`.
+- **Footer:** Always use `render_action_bar` or `render_key_hints` from `flint.ui.key_hints` (see Key assignment above). Never write `"[OK] ..."` strings directly in `render()`.
 - **Widgets:** Use `Button`, `TextInput`, `SelectField`, `Modal` from `flint.ui.widgets`. Do not reimplement these inline.
 - **Focus:** Use `FocusRing` from `flint.ui.focus` for any screen with more than one interactive element.
 - **Drawing primitives:** Import `draw_button`, `draw_badge`, `draw_card`, `draw_alert` from `flint.ui.primitives`. Never from `flint.display.theme`.

@@ -124,7 +124,7 @@ class MyTool:
     def init(self, ctx): pass      # must return in < 16 ms — no blocking I/O
     def deinit(self, ctx): pass    # idempotent
     def render(self, draw, img): pass
-    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/KEY1-5/BACK
+    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/TAB/KEY1-5 (keys 4–8)/BACK
 ```
 
 For tools that wrap a Linux binary (nmap, aircrack-ng, etc.), use `ShellTool` — far less boilerplate:
@@ -159,7 +159,7 @@ Full guide: [tool-development.md](tool-development.md)
 
 ### UI rules (non-negotiable)
 
-- **Key hints** — use `render_key_hints()` from `flint.ui.key_hints` for all footer action hints. No hardcoded `"[OK] ..."` strings in tool render methods.
+- **Footer** — use `render_action_bar()` (screens with number-key actions 4–8) or `render_key_hints()` from `flint.ui.key_hints`, never both (ADR-0022). No hardcoded `"[OK] ..."` strings in tool render methods.
 - **Widgets** — use `Button`, `TextInput`, `SelectField`, `Modal` from `flint.ui.widgets`. Do not re-implement these inline.
 - **Focus** — use `FocusRing` from `flint.ui.focus` for any screen with more than one interactive element.
 - **Device capabilities** — check `ctx.capabilities.has_keyboard` before assuming keyboard input is available. Pass `has_keyboard` to widgets that adapt their behavior (`TextInput`).

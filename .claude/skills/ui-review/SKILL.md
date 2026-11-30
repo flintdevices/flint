@@ -51,11 +51,8 @@ Read tool. Do not launch the pygame app. Put a throwaway script in the scratchpa
 ```python
 # SDL_VIDEODRIVER=dummy FLINT_MOCK_HAL=1 .venv/bin/python <scratchpad>/render_states.py
 from PIL import Image, ImageDraw
-from pixie.key_hints import set_extra_hints
 from tools.<cat>.<tool_id> import <ToolClass>
 
-set_extra_hints([("F1", "Help")])   # ToolScreen injects this in the real app — without it
-                                    # the footer has 3 slots instead of 4 and lies to you
 tool = <ToolClass>(...)             # inject fakes (temp dirs, fake HAL) as tests do
 def shot(name):
     img = Image.new("RGB", (320, 170))
@@ -143,8 +140,8 @@ in the state that needs it.
 | L4 | Content area starts at `header_h + padding_y` (or equivalent) — no unexplained Y offsets | |
 | L5 | Spacing between elements is a multiple of 4px (`SPACE` dict or explicit 4/8/12/16/20/24) | |
 | L6 | Footer rendered via `render_key_hints()` — no hand-drawn custom footer | |
-| L7 | Tool passes **≤ 3** hint pairs per state. `ToolScreen` injects `F1 Help` and `render_key_hints` shows at most 4 slots, so a 4th tool hint silently pushes Help (or, standalone, the last hint) off the bar. Verify in the Step 2b PNGs | |
-| L8 | Key name shown in hints is hardware-agnostic and intuitive: use `TAB` (primary action alternate), `F1`–`F4` (secondary/tertiary actions), `OK`, `BACK`, `◄ ►` (horizontal nav), `▲▼` (vertical nav), `▲▼◄ ►` (all-dir nav) — never `KEY1`…`KEY5` in display labels (those are backend-only), never `↑ ↓ ← →` Unicode arrows, never plain English words like "left" or "right" | |
+| L7 | Text footer: **≤ 4** hint pairs per state (`render_key_hints` drops extras). Action bar: **≤ 5** labels, each ≤ 48 px (`tests/test_action_bar_labels.py`). Verify in the Step 2b PNGs | |
+| L8 | Text-footer key names are the physical keys: `OK`, `ESC`, `TAB`, `◄ ►`, `▲▼`, `▲▼◄ ►` — never `BACK`, `F1`…`F4` or `KEY1`…`KEY5`, never `↑ ↓ ← →`, never plain words. Action-bar slots carry no key name — the slot sits over its key (4–8) | |
 | L9 | Hint descriptions are verb, title-case, ≤ 10 chars (e.g. `Run`, `Exit`, `Scroll`, `Cancel`) | |
 
 ### 3E — Widget reuse
@@ -168,22 +165,22 @@ in the state that needs it.
 | D4 | `Canvas` painter uses local coordinates (0-based), not screen coordinates | |
 | D5 | Colors/fonts inside `Canvas` painter still use theme tokens — `Canvas` is not a token bypass | |
 
-### 3E3 — Keyboard-optional flows and key priority (ADR-0012)
+### 3E3 — Keyboard-optional flows and key assignment (ADR-0022)
 
-Key priority order is **mandatory**: `OK → BACK → TAB → F1 → F2 → F3 → F4`. No action may claim a lower-priority key while a higher-priority key is unassigned.
+`OK` = primary action · `ESC` (`BACK`) = exit · `TAB` = switch view/mode only · number keys **4–8** (`KEY1`–`KEY5`) = secondary actions, left to right, no gaps · `h` (`HELP`) = help, owned by `ToolScreen`. A screen draws **either** the action bar **or** the text footer, never both.
 
 | # | Check | Result |
 |---|-------|--------|
-| K1 | Primary action reachable via `OK` (web-button baseline) — not only via `TAB` or `KEY1`/`F1` | |
+| K1 | Primary action reachable via `OK` (web-button baseline) — not only via `TAB` or a slot key | |
 | K2 | `BACK` exits the screen in all states (including mid-flow, editing, scanning) | |
 | K3 | Navigation reachable via `UP`/`DOWN`/`LEFT`/`RIGHT` — not only via hardware keyboard | |
-| K4 | `TAB`/`KEY1`–`KEY5` used as enhancements, not the sole path to any core action | |
-| K5 | No key priority skipping: `TAB` is not bound while `OK` is idle; `F2` is not bound while `TAB` is idle | |
-| K6 | `on_key` handlers accept both `KEYx` and `Fx` tokens for the same action (e.g. `key in ("KEY2", "F2")`) | |
-| K7 | Footer hint bar uses human-readable tokens (`TAB`, `F1`, `F2` …) — never `KEY1`…`KEY5` | |
-| K8 | **F1 / KEY1 is reserved for help** — tool does not bind any other action to F1/KEY1 (ADR-0014) | |
+| K4 | `TAB`/slot keys used as enhancements, not the sole path to any core action | |
+| K5 | `TAB` only switches view/mode — never Save or a destructive action. Slots fill left to right with no gaps | |
+| K6 | Every bound slot key (`KEY1`…`KEY5`) is shown in the action bar, and every action-bar label has a slot binding — labels and dispatch come from **one** list (e.g. `_slot_actions()`). No `"F2"`-style bindings | |
+| K7 | Slot actions that delete saved data (files, remotes, tags) ask for confirmation — a single bare key fires them | |
+| K8 | Tool does not handle `HELP`/`h` itself; a tool hosting a `StringEditor`/`TextInput` implements `is_text_editing()` (`tests/test_text_editing_contract.py`) | |
 | K9 | Tool defines `help_text` class attribute — mandatory on all tools (ADR-0014) | |
-| K10 | `help_text` display labels use human-readable tokens (`F1`–`F4`, `TAB`) — never `KEY1`–`KEY5` (caught by key-hint-guard CI) | |
+| K10 | `help_text` names keys as printed on the keyboard (`4`, `TAB`, `ESC`) — never `KEY1`–`KEY5` or `F2` | |
 
 ### 3F — Code hygiene
 
@@ -201,7 +198,7 @@ Key priority order is **mandatory**: `OK → BACK → TAB → F1 → F2 → F3 �
 | F1 | Any tool screen with key-value rows + a submit action extends `FormScreenBase` from `flint.ui.screens.form_screen_base` (re-exports `pixie.screens.form_screen_base`) — custom row rendering in `render()` is a violation | |
 | F2 | No hardcoded `"[OK] RUN"`, `"[  SAVE  ]"`, or similar inline button strings in `render()` — button row comes from `button_label` param | |
 | F3 | No direct `render_key_hints()` call inside a `FormScreenBase` subclass `render()` — call `super().render()` and override `_key_hints()` instead | |
-| F4 | `button_label=None` used when action is triggered by a key hint (TAB, KEY1) rather than a focused submit row | |
+| F4 | `button_label=None` used when action is triggered by a key (TAB, a slot key) rather than a focused submit row | |
 | F5 | `readonly` FormRow type used for display-only fields that must not respond to LEFT/RIGHT | |
 
 ---
@@ -224,7 +221,7 @@ USER-VISIBLE
 FAIL  FT2  uni_done: "Did it react? Press ag…" cut at 320 px → wrap to 2 lines
 FAIL  RV1  StepTracker step "Save" never reached → show step 2 after save
 CONTRACT
-FAIL  K6   only "F2" accepted → key in ("F2", "KEY2")
+FAIL  K6   KEY2 deletes but the action bar shows no "Delete" → build both from _slot_actions()
 HYGIENE
 FAIL  L5   y+27, y+38 off the 4 px grid → 12 px line step
 PASS  TH1–TH10, C1–C3, …

@@ -304,7 +304,7 @@ class MyTool:
     def init(self, ctx): pass
     def deinit(self, ctx): pass
     def render(self, draw, img): pass
-    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/KEY1-5/BACK
+    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/TAB/KEY1-5 (keys 4–8)/BACK
 ```
 
 See [docs/tool-development.md](docs/tool-development.md) for the full guide.

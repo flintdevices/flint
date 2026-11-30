@@ -70,7 +70,7 @@ Common gaps to check:
 | Stream detection | RTSP and MJPEG paths both exercised |
 | Training / ML | Model save/load roundtrip; training worker guards min sample count |
 | Stop / abort | Stop flag exits ALL loops (nested loops must each check it) |
-| Keyboard-less device | Key actions available via OK/KEY1–5, not only alpha keys |
+| Keyboard-less device | Every action reachable via OK + arrows (slot keys 4–8 are shortcuts), not only alpha keys |
 
 ### 7. Dead code
 
@@ -96,11 +96,14 @@ Common gaps to check:
 - Keys handled in `on_key` that are NOT in the hints (invisible actions)?
 - Hints updated when mode/state changes the set of valid keys?
 
-### 11. F1 / help_text (ADR-0014)
+### 11. Help, slot keys and text editing (ADR-0014 contract, ADR-0022 keys)
 
 - Does the tool define `help_text`? If not, flag it — mandatory for all tools.
-- Does the tool use F1 / KEY1 for any action other than help? If so, flag it — F1 is reserved by `ToolScreen` (ADR-0014). Remove the KEY1/F1 binding from `on_key`.
-- Does `help_text` contain `KEY1`–`KEY5` as display labels? If so, flag it — use `F1`–`F4` or `TAB` instead (the key-hint guard will catch this in CI).
+- Does the tool handle `HELP` / `h` itself? Flag it — `ToolScreen` owns help.
+- Are slot keys (`KEY1`…`KEY5`, the number keys 4–8) bound without a matching action-bar label, or vice versa? Flag it — build both from one list (`_slot_actions()`). `"F2"`-style bindings are dead code: flag them.
+- Does a slot key delete saved data (files, remotes, tags) without confirmation? Flag it — a single bare key triggers it.
+- Does the tool host a `StringEditor`/`TextInput` without `is_text_editing()`? Flag it — typed f/x/z/c, 4–8 and h would be remapped.
+- Does `help_text` name keys as `KEY1`–`KEY5` or `F2`? Flag it — use the printed key (`4`, `TAB`, `ESC`).
 
 ---
 

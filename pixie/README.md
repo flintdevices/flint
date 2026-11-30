@@ -104,7 +104,7 @@ Widget protocol: `render(draw, img, rect)`. Interactive widgets add `on_key(key)
 ## Input model
 
 ```
-UP  DOWN  LEFT  RIGHT  OK  BACK  TAB  KEY1  KEY2  KEY3  [KEY4  KEY5]
+UP  DOWN  LEFT  RIGHT  OK  BACK  TAB  KEY1…KEY5 (action slots)  HELP
 ```
 
 Keyboard is optional. Check `caps.has_keyboard` before rendering text-entry widgets.

@@ -68,7 +68,7 @@ class MyTool:
     def init(self, ctx): pass          # < 16ms, no blocking I/O
     def deinit(self, ctx): pass        # idempotent
     def render(self, draw, img): pass  # draw to PIL image
-    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/TAB/KEY1-5/BACK
+    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/TAB/KEY1-5/BACK (HELP is handled by ToolScreen)
 ```
 
 See [tools/CLAUDE.md](tools/CLAUDE.md) for the full tool development guide.
@@ -79,8 +79,9 @@ Source of truth: [CardputerZero key specification](https://cardputer.cc/#/docume
 
 - **BACK** = physical **ESC** key. Short press → `BACK`. Long press is the device's "return to HOME" gesture — flint already surfaces this as `LONG_BACK` (see `tools/system/home.py`, `pixie/screens/list_menu_screen.py`).
 - **TAB** = physical **TAB** key. Short press → `TAB`. Long press is reserved by the OS for AI voice input (not yet implemented upstream); flint does not currently treat a held `TAB` as a distinct event.
-- **KEY1–KEY5** are not yet confirmed against physical evdev scancodes (see the TODO in `flint/input/evdev_input.py`). The manufacturer's own UI guidance recommends the five number keys below the display (**4 5 6 7 8**) as the primary action row, with icon centers at x = `180, 236, 292, 348, 404`, y = `153`. Treat this as the working assumption, not a confirmed mapping — per the "do not fill hardware gaps with assumptions" rule below.
-- **fn** combinations expose `F1`–`F12` (fn+1‑9 = F1‑F9, fn+0 = F10, fn+O = F11, fn+P = F12) plus media/brightness/navigation shortcuts (fn+Z/X/C/F = arrow keys, recommended to also work *without* fn outside text-input mode). [ADR-0012](adr/architecture/0012-action-key-priority-order.md) deliberately exposes only `F1`–`F4` in the footer — the rest of the fn row is unused by flint today.
+- **KEY1–KEY5** are the action slots: the bare number keys **4 5 6 7 8** directly below the display, per the manufacturer's [Recommended Key Mapping Design](https://cardputer.cc/#/documents/cp0-dev). The input filter (`flint/input/cardputer_nav_filter.py`) turns `4`–`8` into `KEY1`–`KEY5` whenever no text field is being edited ([ADR-0022](adr/architecture/0022-number-row-action-keys-and-positional-footer.md)). The positional footer (`pixie/action_bar.py`) draws one slot above each key, centered at x = `49, 105, 161, 217, 273` on the 320 px canvas. **Still needs on-device verification:** that bare 4–8 reach flint as plain `'4'`–`'8'` with no driver-level remap.
+- **h** = Help (`HELP` token) outside text editing; `ToolScreen` opens the tool's `help_text`. The status bar shows `h:help` when help is available.
+- **fn** combinations expose `F1`–`F12` (fn+1‑9 = F1‑F9, fn+0 = F10, fn+O = F11, fn+P = F12) plus media/brightness/navigation shortcuts. flint does **not** use fn+F-keys for actions (they need two hands); `F1` is only kept as a Help alias. fn+Z/X/C/F arrows also work **without** fn outside text input.
 
 ## Default device credentials
 
@@ -153,7 +154,7 @@ All documentation must be written in English. This applies to all files under `d
 - `hal_sys_exec` / subprocess calls receive only `argv[]`. No shell string interpolation, ever.
 - `make lint` and `make test` must pass clean before any PR.
 - **ShellTool subclasses must override `_build_argv`, not `_start_run`.** Copy-pasting `_start_run` silently bypasses `process_runner` injection and breaks integration tests. `OutputScreen` and `RichOutputScreen` own their footers — tools must not add a second `render_key_hints` call on top. (ADR-0011)
-- **Key priority order:** `OK` → `BACK` → `TAB` → `F1` → `F2` → `F3` → `F4`. No action may claim a lower-priority key while a higher-priority key is idle. `BACK` always exits/cancels. (ADR-0012)
+- **Key assignment (ADR-0022):** `OK` = primary action (every screen must stay operable with `OK` + `ESC` + arrows); `ESC` (`BACK`) always exits/cancels; `TAB` only switches view/mode, never Save or a destructive action; secondary actions go to the action slots `KEY1`→`KEY5` (number keys 4–8), left to right by importance, no gaps, at most 5. A screen draws **either** the positional action bar (`render_action_bar`, when it binds any slot) **or** the text hint footer (`render_key_hints`, physical key names: `OK`, `ESC`, `TAB`) — never both. Action-bar labels must fit 48 px (`tests/test_action_bar_labels.py`). A tool hosting a text field must implement `is_text_editing()` (`tests/test_text_editing_contract.py`).
 - **`img` in `render()` always carries logical dimensions (320×170).** Use `img.width`/`img.height` for layout. Never call raw PIL ops (`tobytes`, `getpixel`, `putpixel`, direct array access) on `img` — pass through `draw.*` or use the safe overlay pattern: `img.paste(rgba_overlay, (0,0), rgba_overlay)`. Never `img.paste(rgb_image)` without a mask — that replaces the entire canvas and blurs all prior ScaledDraw content. (ADR-0013)
 
 ## Architect role
