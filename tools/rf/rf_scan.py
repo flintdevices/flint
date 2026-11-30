@@ -173,7 +173,10 @@ ESC     Exit
         small = _default_font(_t.font_size_xs)
         c.text((x, y + 36), protocol_label(sig), font=font, fill=_t.fg)
         c.text((x, y + 52), signal_detail(sig), font=small, fill=_t.muted)
-        box = (x, y + 74, x + w, y + 92)
+        # Anchored to the bottom of `body` (ADR-0023 grew ACTION_BAR_H, which
+        # shrank body's available height) instead of a fixed offset from the
+        # top, so the box never overlaps the action bar below it.
+        box = (x, y + h - 18, x + w, y + h)
         if self._sending:
             draw_alert(img, box, "Sending...", draw=c, variant="warning")
         elif self._sent_recently():
