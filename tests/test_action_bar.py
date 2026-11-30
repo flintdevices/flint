@@ -51,8 +51,9 @@ def test_tick_is_tall_enough_to_see():
     render_action_bar(d, img, ["Save"])
     cx = SLOT_CENTERS[0]
     tick_rows = [y for y in range(170 - ACTION_BAR_H, 170) if img.getpixel((cx, y)) != (0, 0, 0)]
-    # box bottom border + a tick of at least 7 px reaching the bottom edge
-    assert 169 in tick_rows and len([y for y in tick_rows if y >= 163]) == 7
+    # box bottom border + a tick of at least 5 px reaching the bottom edge
+    # (ADR-0022: 3px was invisible on a real CardputerZero panel)
+    assert 169 in tick_rows and len([y for y in tick_rows if y >= 165]) == 5
 
 
 def test_slot_centers_scale_with_width():

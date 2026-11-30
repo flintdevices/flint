@@ -26,9 +26,10 @@ HINT_LINE_H = text_row_height(TEXT_SIZE["xs"], pad=HINT_PAD)
 
 # ADR-0024: the text-hint footer reserves the same total height as the
 # positional action bar (ACTION_BAR_H, ADR-0023), which also derives from
-# HINT_LINE_H + 11 — so a screen's content area never resizes when it swaps
-# between the two footer kinds.
-HINT_H = HINT_LINE_H + 11
+# HINT_LINE_H — so a screen's content area never resizes when it swaps
+# between the two footer kinds. ADR-0025 shrank the action bar's tick from
+# 7px to 5px, bringing the shared total down from +11 to +9.
+HINT_H = HINT_LINE_H + 9
 
 _BTN_MARGIN_TOP = 1
 _BTN_MARGIN_SIDE = 3

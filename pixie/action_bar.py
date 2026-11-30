@@ -66,14 +66,18 @@ _DIGIT_GAP = 3
 
 # ADR-0023: the bar deliberately reaches past the screens' standard 4 px
 # footer padding into content space, for a more substantial-looking slot box
-# (14px -> 20px) and a clearly visible 7px tick down to the key. Every render
-# path that draws this bar must reserve ACTION_BAR_H (not HINT_H) for its
-# content area — see tools/system/file_manager.py for the reference pattern.
+# (14px -> 20px). Every render path that draws this bar must reserve
+# ACTION_BAR_H (not HINT_H) for its content area — see
+# tools/system/file_manager.py for the reference pattern.
 # ADR-0024: derived from HINT_LINE_H (the text-hint footer's raw one-line
 # height), not HINT_H, so this value stays fixed even though HINT_H now
 # equals it — see pixie/key_hints.py.
-ACTION_BAR_H = HINT_LINE_H + 11
-_TICK_H = 7
+# ADR-0025: the tick is 5px, not 7 — the box height is the lever that makes
+# the bar look substantial; the tick is only a pointer to the key and the
+# total footprint (box + tick) is what both footer kinds pay for. 5px is the
+# floor verified on a real CardputerZero panel (ADR-0022: 3px was invisible).
+ACTION_BAR_H = HINT_LINE_H + 9
+_TICK_H = 5
 _TICK_W = 2
 _BOX_TOP_MARGIN = 1
 
