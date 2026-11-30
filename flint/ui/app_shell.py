@@ -87,6 +87,14 @@ class _FlintCapabilities:
     def soft_key_count(self) -> int:
         return self._ctx.capabilities.soft_key_count
 
+    @property
+    def action_slot_centers(self) -> tuple[int, ...]:
+        return self._ctx.capabilities.action_slot_centers
+
+    @property
+    def action_slot_key_labels(self) -> tuple[str, ...]:
+        return self._ctx.capabilities.action_slot_key_labels
+
 
 def _scaled_draw_factory(scale: int):
     def _factory(img: Image.Image):

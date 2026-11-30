@@ -40,6 +40,13 @@ def theme():
     return Theme()
 
 
+def test_flint_capabilities_exposes_action_slot_fields(ctx):
+    from flint.ui.app_shell import _FlintCapabilities
+    caps = _FlintCapabilities(ctx)
+    assert caps.action_slot_centers == ctx.capabilities.action_slot_centers
+    assert caps.action_slot_key_labels == ctx.capabilities.action_slot_key_labels
+
+
 def test_render_returns_image(ctx, theme):
     from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT, EMULATOR_SCALE, FLINT_TARGET, TARGET_EMULATOR
     stack = NavStack()
