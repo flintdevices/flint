@@ -27,9 +27,10 @@ from pixie.key_hints import HINT_H
 from pixie.tokens import (
     BG_ELEVATED,
     EINK_INK,
+    STONE_600,
     STONE_700,
-    TEXT_MUTED,
     TEXT_PRIMARY,
+    TEXT_SECONDARY,
     TEXT_SIZE,
 )
 
@@ -49,10 +50,14 @@ SLOT_W = 52
 # Label budget inside a slot: 2 px side padding each way.
 LABEL_MAX_W = SLOT_W - 4
 
-# Same total height as the text hint footer, so screens reserve the same space
-# whichever footer they draw: a box plus a tick down to the bezel.
-ACTION_BAR_H = HINT_H
-_TICK_H = 3
+# The bar rises 3 px into the standard 4 px padding that screens leave above
+# the footer (content_bottom = h - HINT_H - 4), so the tick down to the key is
+# long enough to see on the real panel: 3 px at HINT_H height was invisible
+# on a CardputerZero (verified on device 2026-11-29). Vendor guidance centers
+# the slot at y = 153 with a line down to the bezel.
+ACTION_BAR_H = HINT_H + 3
+_TICK_H = 5
+_TICK_W = 2
 _BOX_TOP_MARGIN = 1
 
 _ELLIPSIS = "…"
@@ -109,16 +114,15 @@ def render_action_bar(
 
     border = EINK_INK if eink else STONE_700
     label_color = EINK_INK if eink else TEXT_PRIMARY
-    tick_on = EINK_INK if eink else TEXT_MUTED
-    tick_off = EINK_INK if eink else STONE_700
+    tick_on = EINK_INK if eink else TEXT_SECONDARY
+    tick_off = EINK_INK if eink else STONE_600
 
     labels = list(actions)[:SLOT_COUNT]
     for i, cx in enumerate(slot_centers(w)):
         label = labels[i] if i < len(labels) else None
-        draw.line(
-            [(cx, y1 + 1), (cx, h - 1)],
+        draw.rectangle(
+            [(cx - _TICK_W // 2, y1 + 1), (cx - _TICK_W // 2 + _TICK_W - 1, h - 1)],
             fill=tick_on if label else tick_off,
-            width=1,
         )
         if not label:
             continue

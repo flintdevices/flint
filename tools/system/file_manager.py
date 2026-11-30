@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.focus import FocusRing
-from flint.ui.key_hints import render_key_hints, render_action_bar, HINT_H as _HINT_H
+from flint.ui.key_hints import render_key_hints, render_action_bar, ACTION_BAR_H, HINT_H as _HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H, draw_alert
 from pixie.screens.file_browser_screen import FileBrowserScreen
 from flint.ui.theme import Theme
@@ -352,7 +352,7 @@ ESC     Go up / exit
         font = _default_font(t.font_size_xs)
         top = HEADER_H + 2
         row_h = t.font_size_xs + 3
-        visible = max(1, (h - top - _HINT_H - 2) // row_h)
+        visible = max(1, (h - top - ACTION_BAR_H - 1) // row_h)   # editor draws the action bar
 
         if self._editor_error:
             draw_alert(img, (0, top, w, top + 16), self._editor_error, draw=c, variant="error")

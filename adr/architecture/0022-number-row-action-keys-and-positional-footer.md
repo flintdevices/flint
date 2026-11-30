@@ -92,7 +92,8 @@ When the active screen is **not editing text**, the bare digits map as follows:
   — **6 characters** in the device font (JetBrains Mono 12 px is monospace,
   7 px per character). Longer text is clipped with an ellipsis at render time.
 - Unused slots draw only a dimmed tick, so the physical mapping stays visible.
-- Bar height is derived from font metrics (ADR-0020), plus the tick. The 22×22
+- Bar height is the text-footer height (ADR-0020) plus 3 px taken from the
+  screens' standard 4 px footer padding, so a 5 px tick to the key fits. The 22×22
   icons from the vendor guidance are **not** adopted now, because they would take
   about 9 px of content height from every screen.
 - `OK`, `ESC` and `TAB` are not shown in this mode. `ESC` always exits; `OK`
@@ -180,9 +181,15 @@ Found during implementation:
   the KEY1–5 "working assumption" becomes this decision), the TODO in
   `flint/input/evdev_input.py`, `docs/design-system.md`, `tools/CLAUDE.md`, and
   the `ui-review` / `ui-implementation` skill checklists.
-- **Needs on-device verification:** that bare 4–8 reach flint as plain `'4'`–`'8'`
-  characters with no driver-level remap, and that `LONG_BACK` timing does not
-  clash with the OS ESC-hold → HOME gesture.
+- **Verified on device (2026-11-29, CardputerZero, kernel 6.18, APPLaunch):**
+  - bare 4–8 reach evdev as `KEY_4`…`KEY_8` (codes 5–9) with no driver remap,
+    and `h` opens Help through the filter;
+  - an ESC hold is owned by APPLaunch, which SIGTERMs flint's process group;
+    flint exits cleanly through its SIGTERM handler, so nothing fires twice.
+    flint's `LONG_BACK` only matters outside APPLaunch;
+  - the first 3 px tick was invisible on the panel. The bar now rises 3 px into
+    the screens' standard 4 px footer padding (`ACTION_BAR_H = HINT_H + 3`) with
+    a 5 px × 2 px tick in a brighter color.
 
 ## Alternatives Considered
 
