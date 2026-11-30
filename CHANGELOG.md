@@ -6,6 +6,31 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.63] - 2026-11-29
+
+### IR
+- **Improved:** IR Remote screens now fit properly with next-step guidance always visible, a scrollbar on long lists, and clearer errors when a code fails to send
+
+### Interface
+- **Fixed:** Cleaned up inconsistent naming across RF/NFC menus (Sub-GHz hyphenation, and the NFC tool renamed to "Tags" to stop it colliding with its own category)
+
+### NFC
+- **New:** New unified NFC tool (Home → Read/Saved/Write): read tags with a live listening indicator, browse and manage a Saved library of .nfc files, and write URL/Text/Wi-Fi/vCard/phone records with per-page progress
+- **New:** Read and write NFC tags from the command line via flint-cli
+- **Fixed:** Write's field editor now actually works — previously it wrote a placeholder value instead of what you entered
+- **Improved:** Saved and Read lists now scroll to follow your selection, Delete works with either footer key, unreadable files show a clear message, and EMV card reads are saved in the same .nfc format as other tags
+
+### RF
+- **New:** New Sub-GHz tool (replacing RF Listen): read and decode signals with history, record raw captures with REC/STOP and a live waveform, and browse, send, rename or delete saved .sub files
+- **New:** Download a community Sub-GHz signal database directly from Saved
+- **New:** Broader protocol support for reading and sending Sub-GHz signals (CAME, Nice FLO, Holtek, GateTX, Linear, Cham_Code, alongside the existing Princeton/EV1527)
+- **Fixed:** Sub-GHz screens now fit the display correctly, and the Delete hint no longer appears on downloaded read-only files
+
+### Web
+- **New:** The Web Server tool's port is now configurable in the app and persists across restarts
+
+---
+
 ## [0.0.62] - 2026-11-28
 
 ### Interface
