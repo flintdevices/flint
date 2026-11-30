@@ -6,6 +6,23 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.64] - 2026-11-30
+
+### Bluetooth
+- **Fixed:** FindMy Beacon no longer shows "active" while nothing is being transmitted — Bluetooth errors are now reported, and the Bluetooth radio is unblocked on install and at every boot
+- **New:** FindMy Beacon has Start/Stop on key 4 and "New ID" on key 5 to broadcast as a new device
+
+### Interface
+- **New:** Tool actions now live on the number keys 4–8 right under the screen, each labelled directly above its key — no more holding fn for F1–F4
+- **New:** Press h for help in any tool; an "h:help" marker in the status bar shows when help is available
+- **Improved:** Every screen now shows all its actions over keys 4–8 — Sub-GHz, NFC, Wi-Fi, CCTV, Monitor Mode and every command form (Run or Save on key 4 from any field), while TAB only moves between fields
+- **Fixed:** Typing names in Sub-GHz, IR and NFC no longer turns letters or digits into shortcuts, deleting saved NFC tags asks for confirmation first, and YES/NO buttons in dialogs are no longer cut off
+
+### Web
+- **Improved:** The web remote has buttons for keys 4–8 and help, and digits can now be typed into fields from the browser
+
+---
+
 ## [0.0.63] - 2026-11-29
 
 ### IR
