@@ -105,7 +105,7 @@ BACK     Exit
         self._table.highlight_last = True
         self._table.render(c, img, (_PAD_X, content_top, w - _PAD_X * 2, content_bottom - content_top))
 
-        render_key_hints(c, img, hints=[("UP/DOWN", "Scroll"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("▲▼", "Scroll"), ("BACK", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key in ("UP", "DOWN"):

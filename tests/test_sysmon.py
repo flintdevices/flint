@@ -88,7 +88,7 @@ def test_on_key_ok_triggers_refresh(tool, ctx):
 
 
 def test_on_key_up_down_does_not_raise(tool, ctx):
-    """UP/DOWN are now handled by ListMenuScreen internally; no crash expected."""
+    """▲▼ are now handled by ListMenuScreen internally; no crash expected."""
     tool.init(ctx)
     tool._view_idx = 2  # Network view
     tool.on_key(ctx, "DOWN")
