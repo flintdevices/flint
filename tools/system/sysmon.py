@@ -26,6 +26,14 @@ if TYPE_CHECKING:
 _HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 2
+# Reserved strip, below the header, for the view-name badge ("DASH", "CPU ",
+# ...). AppShell draws the global status bar *after* the tool renders
+# (pixie/app_shell.py), painting over y < theme.status_bar_h (18px) — a
+# badge drawn inside draw_tool_header's own HEADER_H strip (y 0..24,
+# pixie/primitives.py) used to be clipped down to a sliver by it. Reserving
+# a row below the header for every view keeps the badge in the untouched
+# content area without needing per-view layout math.
+_BADGE_ROW_H = text_row_height(Theme().font_size_xs)
 # The Dashboard view (_paint_dashboard) packs several short stat labels
 # ("BAT 69%", "Free 45.5G", ...) tightly stacked in three narrow columns —
 # this is bespoke compact-panel spacing, not pixie.widgets.scrollable_table's
@@ -190,12 +198,30 @@ ESC     Exit
 
         view_name = _VIEWS[self._view_idx]
         draw_tool_header(c, img, "SYSMON", title_color=_t.fg, bg_color=_t.status_bg)
-        # draw_badge defaults to font_size_xs internally — measure with the
-        # same font instead of a flat "6px per char" guess (ADR-0020).
-        badge_w = int(_default_font(Theme().font_size_xs).getlength(view_name[:4].upper())) + 8
-        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), view_name[:4].upper(), variant="muted")
 
-        content_top = _HEADER_H + _PAD_Y
+        # The Dashboard view's three columns are packed with zero vertical
+        # slack (see the ADR-0020 overflow comments on _paint_dashboard) —
+        # reserving a badge row would push its last stat line under the
+        # footer. Every other view has ample headroom (confirmed by
+        # rendering each through the real AppShell pipeline), so only those
+        # reserve the row.
+        show_badge = view_name != "Dashboard"
+        if show_badge:
+            # draw_badge defaults to font_size_xs internally — measure with
+            # the same font instead of a flat "6px per char" guess (ADR-0020).
+            badge_label = view_name[:4].upper()
+            badge_w = int(_default_font(_t.font_size_xs).getlength(badge_label)) + 8
+            badge_h = _BADGE_ROW_H - 4
+            badge_y0 = _HEADER_H + _PAD_Y + 2
+            # draw=c is required: without it draw_badge draws straight onto
+            # the physical canvas in logical coordinates, which only looks
+            # right at scale=1 — under the emulator's HiDPI scale
+            # (flint/config.py, EMULATOR_SCALE=2) it lands at the wrong
+            # position/size.
+            draw_badge(img, (w - badge_w - 4, badge_y0, w - 4, badge_y0 + badge_h),
+                       badge_label, draw=c, variant="muted")
+
+        content_top = _HEADER_H + _PAD_Y + (_BADGE_ROW_H if show_badge else 0)
         content_bottom = h - HINT_H - _PAD_Y
 
         with self._lock:
