@@ -38,7 +38,7 @@ def test_measures_with_the_real_monospace_font():
 
 def _is_slot_fn(name: str) -> bool:
     """Methods that build action-bar labels (ADR-0022 convention)."""
-    return "slot" in name or name.endswith("_actions")
+    return "slot" in name or name.endswith("_actions") or name == "_action_labels"
 
 
 def _calls():

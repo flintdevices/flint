@@ -7,6 +7,8 @@ from PIL import Image
 
 from pixie.font import load_font
 from pixie.key_hints import HINT_H, render_key_hints
+from pixie.action_bar import render_action_bar
+from pixie.keys import KEY1
 from pixie.layout import text_row_height
 from pixie.primitives import HEADER_H, draw_tool_header
 from pixie.text_entry import open_text_entry
@@ -117,7 +119,20 @@ class FormScreenBase:
             self._scroll_offset = row_idx - visible + 1
 
     def _key_hints(self) -> list[tuple[str, str]]:
-        return [("▲▼", "Scroll"), ("◄ ►", "Edit"), ("OK", "Run")]
+        """Text footer, used only when the form has no slot actions."""
+        return [("▲▼", "Scroll"), ("◄ ►", "Edit"), ("ESC", "Back")]
+
+    def _action_labels(self) -> list[str] | None:
+        """Positional footer labels for keys 4–8 (ADR-0022), or None.
+
+        By default the submit button sits on key 4 ("RUN" → "Run") so the
+        form runs from any field. The on-screen button stays as the
+        OK-plus-arrows path for devices without number keys. Subclasses
+        override this (and handle the extra slot keys) to add actions.
+        """
+        if self._button_label is None:
+            return None
+        return [self._button_label.title()]
 
     def on_key(self, key: str) -> str | tuple | None:
         if self._editor is not None:
@@ -132,6 +147,10 @@ class FormScreenBase:
 
         if key == "BACK":
             return "BACK"
+
+        # Slot 1 (key 4) submits from any field (ADR-0022).
+        if key == KEY1 and self._button_label is not None:
+            return "SUBMIT"
 
         n = self._total_items()
 
@@ -329,4 +348,8 @@ class FormScreenBase:
                 tw = len(self._button_label) * 6
             draw.text((w // 2 - tw // 2, by + 2), self._button_label, fill=btn_color, font=font_sm)
 
-        render_key_hints(draw, img, self._key_hints(), text_color=t.muted)
+        labels = self._action_labels()
+        if labels:
+            render_action_bar(draw, img, labels)
+        else:
+            render_key_hints(draw, img, self._key_hints(), text_color=t.muted)

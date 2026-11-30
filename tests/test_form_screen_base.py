@@ -319,3 +319,44 @@ def test_has_keyboard_defaults_to_true():
     s = FormScreenBase("T", ROWS)
     s.on_key("OK")
     assert s.is_text_editing()
+
+
+# --- ADR-0022: the form's submit action sits on key 4 ------------------------
+
+def test_key1_submits_from_any_row():
+    """Slot 1 (key 4) runs the form from any field — no need to reach the button."""
+    s = _screen()
+    assert s.on_key("KEY1") == "SUBMIT"
+    s.on_key("DOWN")
+    assert s.on_key("KEY1") == "SUBMIT"
+
+
+def test_key1_does_nothing_without_a_button():
+    s = _screen(button_label=None)
+    assert s.on_key("KEY1") is None
+
+
+def test_key1_goes_to_the_open_editor():
+    """While a text field is being edited, digits are typed, not slots."""
+    from pixie.widgets.string_editor import StringEditor
+    s = _screen()
+    s._editor = StringEditor("abc")
+    assert s.on_key("KEY1") != "SUBMIT"
+
+
+def test_action_labels_title_case_the_button():
+    assert _screen()._action_labels() == ["Run"]
+    assert _screen(button_label="SAVE")._action_labels() == ["Save"]
+    assert _screen(button_label=None)._action_labels() is None
+
+
+def test_render_draws_the_action_bar_when_there_is_a_button():
+    from unittest.mock import patch
+    s = _screen()
+    img = Image.new("RGB", (320, 170))
+    with patch("pixie.screens.form_screen_base.render_action_bar") as bar, \
+         patch("pixie.screens.form_screen_base.render_key_hints") as hints:
+        s.render(ScaledDraw(img), img)
+    bar.assert_called_once()
+    assert bar.call_args.args[2] == ["Run"]
+    hints.assert_not_called()

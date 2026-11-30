@@ -280,3 +280,37 @@ def test_cli_run_reports_error_when_keygen_fails(tool, ctx, monkeypatch):
     tool.cli_run(ctx, {}, events.append, lambda: True)
     assert any("error" in e["text"].lower() for e in events if e["type"] == "line")
     assert not FINDMY_RUNTIME.active
+
+
+def test_new_id_slot_regenerates_the_mac(tool, ctx):
+    """ADR-0022: New ID is slot 2 (key 5) — it no longer hides behind ◄ ► on the MAC row."""
+    tool.init(ctx)
+    time.sleep(0.15)
+    before = tool.values["mac"]
+    tool.on_key(ctx, "KEY2")
+    time.sleep(0.15)
+    assert tool.values["mac"] != before
+    assert tool._action_labels() == ["Start", "New ID"]
+    tool.deinit(ctx)
+
+
+def test_left_right_on_mac_row_no_longer_regenerates(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.15)
+    tool._cursor = 2   # MAC row (readonly)
+    before = tool.values["mac"]
+    tool.on_key(ctx, "RIGHT")
+    time.sleep(0.1)
+    assert tool.values["mac"] == before
+    tool.deinit(ctx)
+
+
+def test_start_slot_toggles_beacon(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.15)
+    tool.on_key(ctx, "KEY1")
+    assert FINDMY_RUNTIME.active
+    assert tool._action_labels()[0] == "Stop"
+    tool.on_key(ctx, "KEY1")
+    assert not FINDMY_RUNTIME.active
+    tool.deinit(ctx)

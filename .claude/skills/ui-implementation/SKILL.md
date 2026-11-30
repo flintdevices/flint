@@ -112,17 +112,19 @@ class MyTool(FormScreenBase):
         ]
         super().__init__("MY TOOL", rows, button_label="RUN")
 
-    def _key_hints(self):
-        return [("TAB", "Start")] + super()._key_hints()
+    # Footer (ADR-0022): by default the button label sits on key 4 ("Run").
+    # Override to add more slots — and handle their keys in on_key.
+    def _action_labels(self):
+        return ["Run", "Clear"]                 # keys 4, 5
 
     def init(self, ctx): pass
     def deinit(self, ctx): pass
 
     def on_key(self, ctx, key):
-        if key == "TAB":
-            self._start()
+        if key == KEY2:                         # from pixie.keys
+            self._clear()
             return None
-        result = super().on_key(key)   # passes only `key`, not `ctx`
+        result = super().on_key(key)   # passes only `key`, not `ctx`; KEY1 → "SUBMIT"
         if result == "SUBMIT":
             self._start()
         return result
@@ -134,7 +136,7 @@ class MyTool(FormScreenBase):
 
 **FormRow types:** `string` (StringEditor on OK), `int` (LEFT/RIGHT ±1, min/max), `bool` (LEFT/RIGHT toggle), `enum`/`iface` (LEFT/RIGHT cycle choices), `readonly` (display only, no LEFT/RIGHT).
 
-**`button_label=None`:** suppresses the submit row. Use when action is key-triggered (TAB/KEY1).
+**`button_label`:** the on-screen submit button stays as the OK-plus-arrows path (web remote, devices without number keys); key 4 (`KEY1`) submits from any field and `super().on_key` returns `"SUBMIT"` for it. `button_label=None` suppresses both — then override `_action_labels()` if the form has slot actions (see FindMy Beacon).
 
 **`on_key` signature note:** `FormScreenBase.on_key(key)` takes only `key`. Tool `on_key(ctx, key)` should call `super().on_key(key)` — not `super().on_key(ctx, key)`.
 

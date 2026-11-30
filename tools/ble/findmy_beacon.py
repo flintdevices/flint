@@ -7,10 +7,11 @@ from typing import Any, Callable
 
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import ERROR, WARNING
+from flint.display.theme import ERROR
 from flint.ui.key_hints import HINT_H
 from flint.ui.primitives import HEADER_H, draw_badge
 from flint.ui.theme import Theme
+from pixie.keys import KEY1, KEY2
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from pixie.screens.param_screen import ParamDef
 from flint.ble.findmy_runtime import FINDMY_RUNTIME
@@ -85,7 +86,8 @@ class FindMyBeaconTool(FormScreenBase):
 Broadcasts an Apple FindMy advertisement packet to appear as a lost device.
 
 # Controls
-OK         Toggle beacon on / off
+OK / 4     Start / stop the beacon
+5          New ID: generate a new MAC / key
 ◄ ►        Change setting
 ▲▼         Navigate rows
 ESC        Exit
@@ -181,10 +183,12 @@ ESC        Exit
         pass  # beacon outlives the tool screen by design
 
     def on_key(self, ctx: Any, key: str) -> str | tuple | None:  # type: ignore[override]
-        if key == "OK":
+        # Slots (ADR-0022): 4 mirrors OK (Start/Stop), 5 = New ID. Generating
+        # a new MAC used to hide behind ◄ ► on the MAC row.
+        if key in ("OK", KEY1):
             self._toggle_beacon()
             return None
-        if key in ("LEFT", "RIGHT") and self.at_row("mac"):
+        if key == KEY2:
             self._regen_key()
             return None
         # LEFT/RIGHT on enum rows — persist after change
@@ -202,10 +206,10 @@ ESC        Exit
         self._draw_status_badge(c, img)
         self._draw_hints_overlay(c, img)
 
-    # --- key hints -----------------------------------------------------------
+    # --- footer --------------------------------------------------------------
 
-    def _key_hints(self) -> list[tuple[str, str]]:
-        return [("OK", "Toggle"), ("◄ ►", "Change"), ("▲▼", "Move"), ("ESC", "Exit")]
+    def _action_labels(self) -> list[str] | None:
+        return ["Stop" if FINDMY_RUNTIME.active else "Start", "New ID"]   # keys 4, 5
 
     # --- internals -----------------------------------------------------------
 
@@ -225,8 +229,6 @@ ESC        Exit
         h = img.height
         if self._error:
             c.text((4, h - HINT_H - 14), self._error[:48], font=font_xs, fill=ERROR)
-        if self.at_row("mac"):
-            c.text((4, h - HINT_H - 28), "◄ ► regen key", font=font_xs, fill=WARNING)
 
     def _generate_key(self) -> None:
         try:

@@ -229,8 +229,8 @@ in the state that needs it.
 |---|-------|--------|
 | F1 | Any tool screen with key-value rows + a submit action extends `FormScreenBase` from `flint.ui.screens.form_screen_base` (re-exports `pixie.screens.form_screen_base`) — custom row rendering in `render()` is a violation | |
 | F2 | No hardcoded `"[OK] RUN"`, `"[  SAVE  ]"`, or similar inline button strings in `render()` — button row comes from `button_label` param | |
-| F3 | No direct `render_key_hints()` call inside a `FormScreenBase` subclass `render()` — call `super().render()` and override `_key_hints()` instead | |
-| F4 | `button_label=None` used when action is triggered by a key (TAB, a slot key) rather than a focused submit row | |
+| F3 | No direct `render_key_hints()`/`render_action_bar()` call inside a `FormScreenBase` subclass `render()` — call `super().render()` and override `_action_labels()` (slot actions; default = the button on key 4) or `_key_hints()` (forms with no actions) | |
+| F4 | A form's actions are visible over keys 4–8: the submit button is on key 4 by default; extra actions come from `_action_labels()`. No action hides behind ◄ ► on a row (FindMy's old "◄ ► regen key") | |
 | F5 | `readonly` FormRow type used for display-only fields that must not respond to LEFT/RIGHT | |
 
 ---
