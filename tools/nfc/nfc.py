@@ -23,7 +23,10 @@ from pixie.widgets import (
     CardGlyph, ProgressBar, RadarPulse, ScrollableTable, StatCard,
     StatsGrid, StringEditor, ROW_H,
 )
+from flint.hal import _mifare_classic
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
+from tools.nfc._classic import run_dictionary_attack
+from tools.nfc._keys import all_keys
 from tools.nfc._library import Library
 from tools.nfc._ndef import (
     NdefBuildError, NdefError, build_text_record, build_uri_record, build_vcard_record,
@@ -59,7 +62,11 @@ _SAK_FAMILY = {
     0x38: "MIFARE Classic 4K",
 }
 
-_MIFARE_CLASSIC_BLOCKS = {0x08: 64, 0x09: 20, 0x18: 256, 0x28: 64, 0x38: 256}
+# flint.hal._mifare_classic.SAK_BLOCK_COUNTS is the single source of truth
+# (RealNfcHAL's MIFARE Classic auth needs the exact same SAK -> block count
+# fact to size a sector); kept as an alias here since every call site below
+# predates issue #224 and already reads "_MIFARE_CLASSIC_BLOCKS".
+_MIFARE_CLASSIC_BLOCKS = _mifare_classic.SAK_BLOCK_COUNTS
 
 # GET_VERSION (product type, subtype, storage size) -> chip, from the NXP
 # NTAG21x / MIFARE Ultralight EV1 datasheets. (Ported unchanged from the
@@ -140,6 +147,10 @@ def _atqa_bytes(tag: dict) -> bytes:
     return bytes.fromhex(raw) if raw else b"\x00\x00"
 
 
+def _classic_type_name(block_count: int) -> str:
+    return "4K" if block_count == 256 else ("Mini" if block_count == 20 else "1K")
+
+
 def _nfc_file_for_tag(tag: dict):
     """Builds the right .nfc device type for a scanned tag, per the design
     spec's Write rules table: Type 2 gets a full dump when scan() provided
@@ -155,8 +166,7 @@ def _nfc_file_for_tag(tag: dict):
         return build_ntag_ultralight(uid, atqa, sak, chip, pages, bool(tag.get("pages_complete")))
     if family and "MIFARE Classic" in family:
         block_count = _MIFARE_CLASSIC_BLOCKS.get(sak, 64)
-        classic_type = "4K" if block_count == 256 else ("Mini" if block_count == 20 else "1K")
-        return build_mifare_classic(uid, atqa, sak, classic_type, block_count)
+        return build_mifare_classic(uid, atqa, sak, _classic_type_name(block_count), block_count)
     if tag.get("ats"):
         return build_iso14443_4a(uid, atqa, sak, tag["ats"])
     return build_iso14443_3a(uid, atqa, sak)
@@ -310,7 +320,8 @@ format as a Flipper Zero.
 OK      Open the selected item / primary action
 UP DOWN Move
 4       Write form: write the tag / Saved: delete (asks first) /
-        after writing: save the written tag
+        after writing: save the written tag / MIFARE Classic tag detail:
+        try the key dictionary against every sector
 LEFT RIGHT  Write form: change the KIND
 ESC     Exit
 h       This help
@@ -353,6 +364,14 @@ h       This help
         self._read_error: "str | None" = None
         self._read_flash_until = 0.0
 
+        # Read detail -> Key Attack (MIFARE Classic dictionary attack, issue #224)
+        self._classic_attack_result: "Any" = None
+        self._classic_attack_running = False
+        self._classic_attack_progress: "tuple[int, int]" = (0, 0)
+        self._classic_attack_stop = threading.Event()
+        self._classic_attack_thread: "threading.Thread | None" = None
+        self._classic_attack_save_msg: "tuple[str, str] | None" = None
+
         # Saved
         self._saved_files: list[str] = []
         self._saved_sel = 0
@@ -385,6 +404,7 @@ h       This help
 
     def deinit(self, ctx: Any) -> None:
         self._stop_read()
+        self._stop_classic_attack()
 
     # ------------------------------------------------------------------ #
     # Render / key dispatch                                               #
@@ -397,6 +417,8 @@ h       This help
             self._render_read(c, img, theme)
         elif self._screen == "read_detail":
             self._render_read_detail(c, img, theme)
+        elif self._screen == "read_classic_attack":
+            self._render_read_classic_attack(c, img, theme)
         elif self._screen == "saved":
             self._render_saved(c, img, theme)
         elif self._screen == "saved_file":
@@ -428,6 +450,8 @@ h       This help
             return self._on_key_read(key)
         if self._screen == "read_detail":
             return self._on_key_read_detail(key)
+        if self._screen == "read_classic_attack":
+            return self._on_key_read_classic_attack(key)
         if self._screen == "saved":
             return self._on_key_saved(key)
         if self._screen == "saved_file":
@@ -607,7 +631,18 @@ h       This help
             c.text((_PAD_X, content_top + grid_h + _PAD_Y), msg[:40],
                     font=_default_font(t.font_size_xs), fill=t.muted)
 
-        render_key_hints(c, img, hints=[("OK", "Save"), ("ESC", "Back")], text_color=t.muted)
+        # Key Attack (issue #224) only applies to MIFARE Classic -- every
+        # other family has no sector keys to try. OK stays Save either
+        # way, so this is the one screen in the tool where the primary
+        # action is on OK *and* a secondary action needs a slot; the
+        # action bar draws OK/ESC implicitly, same as the Write result
+        # screen's single "Save" slot above.
+        if tag.get("sak") in _MIFARE_CLASSIC_BLOCKS:
+            render_action_bar(c, img, ["Attack"],
+                               base_centers=self._ctx.capabilities.action_slot_centers,
+                               key_labels=self._ctx.capabilities.action_slot_key_labels)
+        else:
+            render_key_hints(c, img, hints=[("OK", "Save"), ("ESC", "Back")], text_color=t.muted)
 
     def _on_key_read_detail(self, key: str) -> "str | None":
         if key == "OK":
@@ -624,10 +659,121 @@ h       This help
                 finally:
                     self._read_saving = False
             return None
+        if key == KEY1:
+            tag = self._current_read_tag()
+            if tag is not None and tag.get("sak") in _MIFARE_CLASSIC_BLOCKS:
+                self._start_classic_attack(tag)
+            return None
         if key == "BACK":
             self._screen = "read"
             return None
         return None
+
+    # ------------------------------------------------------------------ #
+    # Read detail -> Key Attack (MIFARE Classic dictionary attack, #224)  #
+    # ------------------------------------------------------------------ #
+
+    def _start_classic_attack(self, tag: dict) -> None:
+        self._classic_attack_result = None
+        self._classic_attack_progress = (0, 0)
+        self._classic_attack_save_msg = None
+        self._classic_attack_stop.clear()
+        self._screen = "read_classic_attack"
+        block_count = _MIFARE_CLASSIC_BLOCKS.get(tag.get("sak") or 0, 64)
+        self._classic_attack_thread = threading.Thread(
+            target=self._classic_attack_worker, args=(block_count,), daemon=True)
+        self._classic_attack_thread.start()
+
+    def _stop_classic_attack(self) -> None:
+        self._classic_attack_stop.set()
+        thread = self._classic_attack_thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=_JOIN_TIMEOUT_S)
+
+    def _classic_attack_worker(self, block_count: int) -> None:
+        self._classic_attack_running = True
+        try:
+            self._classic_attack_result = run_dictionary_attack(
+                self._ctx.hal, block_count, all_keys(),
+                on_progress=lambda done, total: setattr(self, "_classic_attack_progress", (done, total)),
+                stop=self._classic_attack_stop.is_set,
+            )
+        finally:
+            self._classic_attack_running = False
+
+    def _render_read_classic_attack(self, c: Any, img: Any, theme: Any) -> None:
+        from flint.display.config import _default_font
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "KEY ATTACK", title_color=t.accent, bg_color=t.status_bg)
+        top = HEADER_H + _PAD_Y
+        small = _default_font(t.font_size_xs)
+        med = _default_font(t.font_size_md)
+
+        if self._classic_attack_running:
+            done, total = self._classic_attack_progress
+            c.text((_PAD_X, top), "Trying keys against each sector...", font=med, fill=t.fg)
+            if total:
+                ProgressBar(fraction=done / total, color=t.accent).render(
+                    c, img, (_PAD_X, top + 24, w - 2 * _PAD_X, 8))
+                c.text((_PAD_X, top + 36), f"Sector {done}/{total}", font=small, fill=t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Cancel")], text_color=t.muted)
+            return
+
+        result = self._classic_attack_result
+        if result is None:
+            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+            return
+
+        cards = [
+            StatCard("CRACKED", f"{result.sectors_found}/{result.sectors_total}"),
+            StatCard("STATUS", "Stopped early" if result.truncated else "Complete"),
+        ]
+        StatsGrid(cards=cards).render(c, img, (0, top, w, 72))
+        if self._classic_attack_save_msg:
+            label, value = self._classic_attack_save_msg
+            msg = "Saved: " + value if label == "SAVED" else value
+            c.text((_PAD_X, top + 76), msg[:40], font=small, fill=t.muted)
+
+        if result.sectors_found:
+            render_action_bar(c, img, ["Save"],
+                               base_centers=self._ctx.capabilities.action_slot_centers,
+                               key_labels=self._ctx.capabilities.action_slot_key_labels)
+        else:
+            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+
+    def _on_key_read_classic_attack(self, key: str) -> "str | None":
+        if self._classic_attack_running:
+            if key == "BACK":
+                self._classic_attack_stop.set()
+            return None
+        result = self._classic_attack_result
+        if key == KEY1 and result is not None and result.sectors_found:
+            self._save_classic_attack_result(result)
+            return None
+        if key == "BACK":
+            self._screen = "read_detail"
+            return None
+        return None
+
+    def _save_classic_attack_result(self, result) -> None:
+        tag = self._current_read_tag()
+        if tag is None:
+            return
+        blocks: dict[int, bytes] = {}
+        for sector in result.sectors.values():
+            blocks.update(sector.blocks)
+        try:
+            nfc_file = build_mifare_classic(
+                _uid_bytes(tag), _atqa_bytes(tag), tag.get("sak") or 0,
+                _classic_type_name(result.block_count), result.block_count, blocks=blocks,
+            )
+            name = f"Tag {tag['uid'].replace(':', '')}"
+            path = self._lib.save(name, nfc_file)
+            self._classic_attack_save_msg = ("SAVED", path.name)
+        except Exception as exc:
+            self._classic_attack_save_msg = ("SAVE", f"ERR: {exc}"[:48])
 
     # ------------------------------------------------------------------ #
     # Saved                                                               #
