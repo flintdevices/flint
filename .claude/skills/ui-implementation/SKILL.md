@@ -282,20 +282,22 @@ render_key_hints(draw, img, hints=[("OK", "Save"), ("ESC", "Cancel")],
 
 ## Step 6 — Layout constants
 
-Use these exact constants (shared across all tools):
+Import the shared constants — never copy the numbers; heights derive from font
+metrics (ADR-0020):
 
 ```python
-_HEADER_H = 18   # px
-_FOOTER_H = 14   # px — reserve for key hints (HINT_H = 13)
-_ROW_H    = 14   # px — table row height
-_PAD_X    = 4    # px — horizontal padding
-_PAD_Y    = 2    # px — vertical padding
+from flint.ui.primitives import HEADER_H          # tool header strip
+from flint.ui.key_hints import HINT_H             # footer (either kind)
+from pixie.widgets import ROW_H                   # table row height
+_PAD_X = 4    # px — horizontal padding
+_PAD_Y = 4    # px — vertical padding; the action bar (ACTION_BAR_H = HINT_H + 3)
+              #      rises 3 px into this pad, so never reserve less than 4 px
 ```
 
 Content area:
 ```python
-content_top    = _HEADER_H + _PAD_Y
-content_bottom = img.height - _FOOTER_H - _PAD_Y
+content_top    = HEADER_H + _PAD_Y
+content_bottom = img.height - HINT_H - _PAD_Y
 content_left   = _PAD_X
 content_right  = img.width - _PAD_X
 ```

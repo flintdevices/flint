@@ -22,7 +22,8 @@ Read these files to have the current ground truth in context:
 3. `pixie/widgets/__init__.py` — exported generic widgets
 4. `pixie/screens/rich_output_screen.py` — paginated layout helper
 5. `pixie/screens/form_screen_base.py` — FormRow types, FormScreenBase API, button_label semantics
-6. `tools/CLAUDE.md` section **"Rich visuals for beginners"** — the product requirement audited in 3R
+6. `tools/CLAUDE.md` sections **"Rich visuals for beginners"** (audited in 3R) and **"Key assignment (ADR-0022)"** (audited in 3E3)
+7. `pixie/action_bar.py` — positional footer geometry (`SLOT_CENTERS`, `LABEL_MAX_W`, `ACTION_BAR_H`)
 
 Do not skip any of these. They are the audit baseline.
 
@@ -46,27 +47,56 @@ done, error, empty, editing, modal open…). This list drives Step 2b and sectio
 ## Step 2b — Render every state (mandatory)
 
 Render each state from the list headlessly to PNG and **look at every image** with the
-Read tool. Do not launch the pygame app. Put a throwaway script in the scratchpad:
+Read tool. Do not launch the pygame app.
+
+Render **through the real shell**, not by calling `tool.render()` on a bare image: a bare
+render misses the status bar (and its `h:help` marker), modals drawn by the tool screen,
+and the device's render scale. Put a throwaway script in the scratchpad:
 
 ```python
-# SDL_VIDEODRIVER=dummy FLINT_MOCK_HAL=1 .venv/bin/python <scratchpad>/render_states.py
-from PIL import Image, ImageDraw
+# PYTHONPATH=$PWD SDL_VIDEODRIVER=dummy FLINT_MOCK_HAL=1 .venv/bin/python <scratchpad>/render_states.py
+from PIL import Image
+from flint.config import EMULATOR_SCALE
+from flint.core.context import FlintContext
+from flint.hal.factory import get_hal
+from flint.ui.app_shell import AppShell      # imports flint.display.theme → real fonts
+from flint.ui.nav_stack import NavStack
+from flint.ui.theme import Theme
+from flint.ui.tool_screen import ToolScreen
 from tools.<cat>.<tool_id> import <ToolClass>
 
-tool = <ToolClass>(...)             # inject fakes (temp dirs, fake HAL) as tests do
-def shot(name):
-    img = Image.new("RGB", (320, 170))
-    tool.render(ImageDraw.Draw(img), img)
-    img.resize((960, 510), Image.NEAREST).save(f"<scratchpad>/{name}.png")
+ctx = FlintContext(hal=get_hal())
 
-# drive the tool into each state via its on_key / internal state, then shot("<state>")
+def shot(name, tool, drive=lambda t: None):
+    stack = NavStack(); screen = ToolScreen(tool, ctx); stack.push(screen)
+    drive(tool)                                   # put the tool into the state
+    img = AppShell(stack, Theme(), ctx).render(scale=EMULATOR_SCALE)
+    img.resize((img.width * 2, img.height * 2), Image.NEAREST).save(f"<scratchpad>/{name}.png")
+    screen.destroy()
+
+shot("idle", <ToolClass>(...))                    # inject fakes (temp dirs, fake HAL) as tests do
+shot("deleting", <ToolClass>(...), lambda t: t.on_key(ctx, "KEY2"))
 ```
+
+Pass `scale=EMULATOR_SCALE`: `ScaledDraw` draws at that scale, so a 1× canvas only shows the
+top-left quarter of the screen.
 
 Use realistic worst-case data: long names (≥ 30 chars), long error messages, large lists.
 
-For each fixed string drawn into a bounded region, also **measure** it:
-`_default_font(size).getlength(text)` vs. the region width. Char-count clips
-(`clip(s, 26)`) are suspect — 26 chars of JetBrains Mono 12 px is 182 px.
+**Measure with the device font.** The panel font is JetBrains Mono 12 px — **monospace, 7 px
+per character**. Pillow's fallback font is proportional and much narrower; if fonts are not
+configured (`flint.display.theme` not imported, or another test reconfigured them), every
+width looks ~30 % smaller than on the device. Sanity check before trusting any measurement:
+`getlength("iiiiii") == getlength("MMMMMM")`. Then measure each fixed string drawn into a
+bounded region: `_default_font(size).getlength(text)` vs. the region width. Char-count clips
+(`clip(s, 26)`) are suspect — 26 chars is 182 px. Action-bar labels have 48 px: **6 characters**.
+
+**PNGs are not the panel.** Thin or low-contrast details (a 3 px tick, a 1 px separator, a
+muted colour on `bg`) can look fine in a 2× PNG and be invisible on the 320×170 LCD — the
+first action-bar tick was. When a finding depends on visibility, ask the developer to check
+it on the device. To install a branch there: `make deploy HOST=pi@<ip>` (or `make sync-live`),
+and **reboot** afterwards instead of restarting `APPLaunch.service` over SSH — a restarted
+launcher passes `WAYLAND_DISPLAY` to flint, which then draws off-panel and sits on "loading…".
 
 ---
 
@@ -86,7 +116,7 @@ in the state that needs it.
 | RV1 | **Where am I?** Multi-step flows show a `StepTracker`, and every step is reached by some state (map state → step index; a step no state ever reaches is a FAIL) | |
 | RV2 | **What is it doing?** Every waiting/working state has live motion (`RadarPulse`, `ProgressBar` with timeout or total) driven by `time.monotonic()` — never a frozen "Scanning..." string | |
 | RV3 | **What did I get?** Results are shown as a picture (`PulseTrain`, `SignalMeter`, `SpectrumBars`, `FreqDial`…); raw numbers are secondary detail | |
-| RV4 | **What do I do next?** Every state ends with a plain-language next-step sentence + key hints. Errors and empty states say what was tried and what to try (`draw_alert`), never a dead end | |
+| RV4 | **What do I do next?** Every state ends with a plain-language next-step sentence + its footer (action bar or key hints). Errors and empty states say what was tried and what to try (`draw_alert`), never a dead end | |
 | RV5 | Jargon named once in plain words | |
 | RV6 | Lists that can grow (files, scan results) show position — scrollbar (`draw_scrollbar`) or `n / total` | |
 
@@ -112,7 +142,7 @@ in the state that needs it.
 | TH7 | Dimmed/secondary text uses `_t.muted` — not raw `TEXT_MUTED` / `TEXT_SECONDARY` | |
 | TH8 | Accent/focus/active uses `_t.accent` — not raw `CYAN_500` / `CYAN_400` | |
 | TH9 | Semantic states (`SUCCESS`, `WARNING`, `ERROR`, `INFO`) imported directly — these are the exception | |
-| TH10 | `render_key_hints()` called with `text_color=_t.muted` | |
+| TH10 | `render_key_hints()` called with `text_color=_t.muted` (`render_action_bar()` takes no colour) | |
 
 ### 3B — Colors (legacy / raw tuple check)
 
@@ -136,13 +166,13 @@ in the state that needs it.
 |---|-------|--------|
 | L1 | Screen has header / content / footer structure as per design system | |
 | L2 | Header height uses a constant or `THEME.status_bar_h` — not a magic number unique to this file | |
-| L3 | Footer height uses a constant consistent with other tools — not a magic number unique to this file | |
+| L3 | Content stops at `h - HINT_H - 4` (the standard footer reservation). The action bar is `ACTION_BAR_H = HINT_H + 3` and rises into that 4 px pad — content that reserves less overlaps its top edge | |
 | L4 | Content area starts at `header_h + padding_y` (or equivalent) — no unexplained Y offsets | |
 | L5 | Spacing between elements is a multiple of 4px (`SPACE` dict or explicit 4/8/12/16/20/24) | |
-| L6 | Footer rendered via `render_key_hints()` — no hand-drawn custom footer | |
+| L6 | Footer rendered via `render_action_bar()` (screen binds slot keys) **or** `render_key_hints()` — exactly one, never both, never hand-drawn | |
 | L7 | Text footer: **≤ 4** hint pairs per state (`render_key_hints` drops extras). Action bar: **≤ 5** labels, each ≤ 48 px (`tests/test_action_bar_labels.py`). Verify in the Step 2b PNGs | |
 | L8 | Text-footer key names are the physical keys: `OK`, `ESC`, `TAB`, `◄ ►`, `▲▼`, `▲▼◄ ►` — never `BACK`, `F1`…`F4` or `KEY1`…`KEY5`, never `↑ ↓ ← →`, never plain words. Action-bar slots carry no key name — the slot sits over its key (4–8) | |
-| L9 | Hint descriptions are verb, title-case, ≤ 10 chars (e.g. `Run`, `Exit`, `Scroll`, `Cancel`) | |
+| L9 | Labels are a verb, title-case: text-footer descriptions ≤ 10 chars (`Run`, `Scroll`, `Cancel`); action-bar labels ≤ 6 chars (`Delete`, `Rescan`, `Get DB`) — measured with the monospace device font | |
 
 ### 3E — Widget reuse
 
@@ -181,6 +211,8 @@ in the state that needs it.
 | K8 | Tool does not handle `HELP`/`h` itself; a tool hosting a `StringEditor`/`TextInput` implements `is_text_editing()` (`tests/test_text_editing_contract.py`) | |
 | K9 | Tool defines `help_text` class attribute — mandatory on all tools (ADR-0014) | |
 | K10 | `help_text` names keys as printed on the keyboard (`4`, `TAB`, `ESC`) — never `KEY1`–`KEY5` or `F2` | |
+| K11 | No on-screen action row picked with ◄ ► + OK (e.g. a `ButtonPad` of Send/Save/Delete): actions are slots on the positional bar, and `OK` runs the first (primary) one. A `ButtonPad` is fine for **content** (remote-control buttons), not for a screen's actions | |
+| K12 | When the action bar would hide the primary action (Start/Stop, Scan, Send), slot 1 mirrors `OK` and both keys work | |
 
 ### 3F — Code hygiene
 
@@ -210,7 +242,7 @@ checklist section. A count of failures with equal weight hides the one that matt
 
 | Severity | What goes here |
 |----------|----------------|
-| **USER-VISIBLE** | Anything a user sees broken or missing in a PNG: RV*, FT*, L7, visual widget bugs |
+| **USER-VISIBLE** | Anything a user sees broken or missing in a PNG (or on the panel): RV*, FT*, L3, L7, L9, K6 (hidden/unlabelled action), K7, visual widget bugs |
 | **CONTRACT** | Key priority / key tokens / help (K*), draw-free (D*), forms (F*) |
 | **HYGIENE** | Tokens, spacing grid, widget reuse with no visible effect (TH*, C*, T*, L5, W*, H*) |
 
@@ -301,6 +333,7 @@ must be visibly fixed. Report the final result to the developer.
 from flint.ui.widgets import Widget, StatCard, StatsGrid, Sparkline, LineChart
 from flint.ui.widgets import ScrollableTable, Canvas
 from flint.ui.screens import RichOutputScreen, WarningScreen
+from flint.ui.key_hints import render_action_bar, render_key_hints
 # (all re-exported from pixie)
 ```
 
@@ -342,8 +375,10 @@ SUCCESS, WARNING, ERROR, INFO  # semantic state colors
 ```
 
 ### Screen layout constants
+Import them — never copy the numbers (heights derive from font metrics, ADR-0020):
 ```python
-_HEADER_H = 18   # px — must match across all tools
-_FOOTER_H = 14   # px — must match across all tools
-_ROW_H    = 14   # px — table row height
+from flint.ui.primitives import HEADER_H                      # tool header strip
+from flint.ui.key_hints import HINT_H, ACTION_BAR_H          # text footer; action bar = HINT_H + 3
+from pixie.widgets import ROW_H                               # table row height
+from pixie.action_bar import SLOT_CENTERS, LABEL_MAX_W        # x = 49…273; 48 px = 6 chars
 ```

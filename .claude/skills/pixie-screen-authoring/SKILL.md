@@ -213,7 +213,7 @@ Use these exact constants:
 
 ```python
 from pixie.primitives import HEADER_H   # 18 px
-from pixie.key_hints import HINT_H      # 13 px
+from pixie.key_hints import HINT_H      # footer height (derived from font metrics); keep a 4 px pad above it
 
 _PAD_X = 4   # horizontal padding
 _PAD_Y = 2   # vertical padding
