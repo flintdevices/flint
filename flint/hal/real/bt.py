@@ -21,11 +21,15 @@ class RealBtHAL(BtPort):
         argv = ["sudo", "hcitool", "-i", self._hci_dev, "cmd"] + list(args)
         if self._exec is not None:
             try:
-                self._exec(argv)
+                code, out = self._exec(argv)
             except Exception as e:
                 raise FlintHWUnavailableError(
                     f"hcitool cmd failed on {self._hci_dev}"
                 ) from e
+            if code != 0:
+                raise FlintHWUnavailableError(
+                    f"hcitool cmd failed on {self._hci_dev}: {out.strip()}"
+                )
             return
         try:
             subprocess.run(

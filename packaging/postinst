@@ -213,12 +213,29 @@ if command -v setcap >/dev/null 2>&1; then
   fi
 fi
 
-# Create flint-caps.service — reapplies capability bits on every boot,
-# surviving pip reinstalls that would otherwise strip setcap from python3.
+# Some images ship (or a prior rfkill toggle leaves) the Bluetooth radio
+# soft-blocked. bluetoothd then reports PowerState "off-blocked" and hci0
+# stays DOWN, so every HCI command — including the ones the BLE tools send
+# via hcitool — fails without flint ever seeing an error. Clear the soft
+# block on every rfkill device of type "bluetooth" directly via sysfs
+# (confirmed on hardware: this is also what persists the unblocked state
+# across reboots via systemd-rfkill's udev-triggered save).
+for _rfkill in /sys/class/rfkill/*; do
+  [ -f "$_rfkill/type" ] || continue
+  if [ "$(cat "$_rfkill/type" 2>/dev/null)" = "bluetooth" ]; then
+    echo 0 > "$_rfkill/soft" 2>/dev/null \
+      || echo "WARN: could not unblock $_rfkill (bluetooth)" >> "$INSTALL_LOG"
+  fi
+done
+
+# Create flint-caps.service — reapplies capability bits and unblocks the
+# Bluetooth radio on every boot, surviving pip reinstalls that would
+# otherwise strip setcap from python3 and images/overlays that persist a
+# soft rfkill block across reboots (systemd-rfkill save/restore).
 if command -v systemctl >/dev/null 2>&1; then
   cat > /etc/systemd/system/flint-caps.service << 'EOF'
 [Unit]
-Description=Reapply flint capability bits (survives venv reinstall)
+Description=Reapply flint capability bits and unblock Bluetooth rfkill
 DefaultDependencies=no
 After=local-fs.target
 Before=APPLaunch.service flint.service
@@ -227,6 +244,10 @@ Before=APPLaunch.service flint.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/bin/sh -c '\
+  for rk in /sys/class/rfkill/*; do \
+    [ -f "$rk/type" ] || continue; \
+    [ "$(cat "$rk/type" 2>/dev/null)" = "bluetooth" ] && { echo 0 > "$rk/soft" 2>/dev/null || echo "WARN: could not unblock $rk (bluetooth)" >&2; }; \
+  done; \
   command -v setcap >/dev/null || exit 0; \
   PY=/opt/flint/.venv/bin/python3; \
   [ -L "$PY" ] && PY=$(readlink -f "$PY"); \

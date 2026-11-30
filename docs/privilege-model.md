@@ -88,8 +88,19 @@ When adding a tool that wraps a binary needing `cap_net_raw` or `cap_net_admin`:
 
 ## What is NOT covered
 
-- **Bluetooth** — operations still require `netdev` group membership. Tracked separately.
 - **Web server process isolation** — `flint/web/` shares the flint process. Future work.
+
+## Bluetooth
+
+BLE tools (`findmy_beacon`, `ble_spam`, …) go through `RealBtHAL`, which runs `hcitool`
+via `sudo` (relies on the default `pi` user's passwordless sudo, not a capability bit).
+
+Some images/overlays leave the Bluetooth radio soft rfkill-blocked, which makes `hci0`
+stay `DOWN` (`bluetoothctl show` reports `PowerState: off-blocked`) — every HCI command
+then fails with no visible error reaching the user (confirmed on hardware, 2026-11-30).
+`postinst` clears the soft block on every rfkill device of type `bluetooth` at install
+time, and `flint-caps.service` reapplies it on every boot, since `systemd-rfkill` can
+otherwise restore a persisted blocked state across reboots.
 
 ## Capability reapplication
 
