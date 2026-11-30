@@ -209,7 +209,7 @@ ESC     Exit
             )
             table.render(c, img, table_rect)
 
-        render_action_bar(c, img, ["Start" if not running else "Stop", "Mode"])   # keys 4, 5
+        render_action_bar(c, img, ["Start" if not running else "Stop", "Mode"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self._gate.blocked:

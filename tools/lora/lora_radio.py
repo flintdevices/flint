@@ -141,7 +141,7 @@ ESC     Exit
         if self._receiving:
             render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=_t.muted)
         else:
-            render_action_bar(c, img, ["Send", "Listen"])   # keys 4, 5
+            render_action_bar(c, img, ["Send", "Listen"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def on_key(self, ctx, key: str) -> str | None:
         if key == KEY1:                 # slot 1 mirrors OK (Send) — ADR-0022

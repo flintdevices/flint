@@ -133,7 +133,7 @@ ESC     Exit
         if self._state == _STATE_SCANNING:
             render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=_t.muted)
         elif self._state == _STATE_TARGETS:
-            render_action_bar(c, img, ["Inject", "Rescan"])   # keys 4, 5
+            render_action_bar(c, img, ["Inject", "Rescan"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
         elif self._state == _STATE_INJECT:
             render_key_hints(c, img, hints=[("OK", "Send"), ("ESC", "Cancel")], text_color=_t.muted)
         else:

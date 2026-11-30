@@ -726,7 +726,7 @@ h        This help
     def _action_footer(self, c, img, t) -> None:
         """Positional footer for the current actions (keys 4–8), or ESC alone."""
         if self._action_labels:
-            render_action_bar(c, img, self._action_labels)
+            render_action_bar(c, img, self._action_labels, base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
         else:
             self._hints(c, img, t, [("ESC", "Back")])
 

@@ -120,7 +120,7 @@ ESC     Exit
             c.text((_PAD_X, content_bottom - 28), "Locked on the strongest signal.", font=small, fill=_t.fg)
             c.text((_PAD_X, content_bottom - 15), "Press your remote: the bar should jump.",
                    font=small, fill=_t.muted)
-            render_action_bar(c, img, ["Unlock", "Reset"])   # keys 4, 5
+            render_action_bar(c, img, ["Unlock", "Reset"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
             return
 
         # No header badge for the peak frequency (AppShell's status bar
@@ -147,7 +147,7 @@ ESC     Exit
             peak_freq = ISM_FREQUENCIES_MHZ[self._peak_idx]
             c.text((166, info_y), f"Peak {peak_freq:.3f} MHz", font=small, fill=_t.fg)
             c.text((166, info_y + 12), describe_frequency(peak_freq), font=small, fill=_t.muted)
-        render_action_bar(c, img, ["Lock", "Reset"])   # keys 4, 5
+        render_action_bar(c, img, ["Lock", "Reset"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def _sweep_progress(self, n: int) -> float:
         done = sum(1 for v in self._rssi_by_freq if v is not None)

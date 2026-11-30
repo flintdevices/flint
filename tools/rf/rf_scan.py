@@ -136,7 +136,7 @@ ESC     Exit
 
         StepTracker(_STEPS, 3 if self._sent_recently() else 2).render(c, img, steps_rect)
         self._render_captured(c, img, _t, body)
-        render_action_bar(c, img, ["Replay", "Rescan"])   # keys 4, 5
+        render_action_bar(c, img, ["Replay", "Rescan"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def _render_sweep(self, c, img, _t, body) -> None:
         x, y, w, h = body

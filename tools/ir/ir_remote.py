@@ -799,7 +799,7 @@ ESC      Back / stop / exit
 
         user = self._path is not None and self._lib.is_user_file(self._path)
         if user:
-            render_action_bar(c, img, ["Learn", "Delete"])
+            render_action_bar(c, img, ["Learn", "Delete"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
         else:
             self._hints(c, img, t, [("OK", "Send"), ("ESC", "Back")])
 
@@ -856,7 +856,7 @@ ESC      Back / stop / exit
             c.text((x, y + 52), signal_detail(data, self._captured["freq"]), font=small, fill=t.muted)
             draw_alert(img, (x, y + 70, x + w, y + 88), "Got it! OK names it, 4 retries.",
                        draw=c, variant="success")
-            render_action_bar(c, img, ["Retry"])
+            render_action_bar(c, img, ["Retry"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
         else:
             msg = "Nothing heard." if self._error == "nothing" else clip(f"Error: {self._error}", 34)
             draw_alert(img, (x, y, x + w, y + 18), msg, draw=c, variant="error")

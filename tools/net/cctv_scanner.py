@@ -847,7 +847,7 @@ ESC     Exit / go back
 
         c.text((_PAD_X, status_y), status[:42], font=font_xs, fill=_t.muted)
 
-        render_action_bar(c, img, ["Stop" if scanning else "Scan", "Mode"])   # keys 4, 5
+        render_action_bar(c, img, ["Stop" if scanning else "Scan", "Mode"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def _render_cameras(
         self,
