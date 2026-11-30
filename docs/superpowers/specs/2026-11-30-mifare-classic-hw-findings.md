@@ -1,9 +1,9 @@
 # MIFARE Classic (issue #224): real-hardware findings, 2026-11-30
 
-**Status:** partially confirmed, partially confirmed broken. Not a design spec —
+**Status:** working, confirmed end to end on real hardware. Not a design spec —
 a diagnostic record from the first real-hardware pass against a Cap CC1101+NFC
-+ a MIFARE Classic 1K card, so the next person debugging this doesn't repeat
-the same dead ends.
++ a MIFARE Classic 1K card, kept so the reasoning behind the final fix (and
+the dead end it replaced) isn't lost.
 
 ## What was tested
 
@@ -47,12 +47,13 @@ timing/accumulation detail of `_wait_for_interrupt`'s `_stored_interrupts`
 bookkeeping, not investigated further). Only narrow the *decision*, never the
 *wait* mask.
 
-## Confirmed NOT working: the raw-bit-with-parity path
+## Dead end: `antcl` (ISO14443A_SETTINGS=0x01) does not reach a selected tag
 
 `_transceive_raw_with_parity()` (used for the {NR,AR} auth response and every
-post-auth block read/write) reuses `ISO14443A_SETTINGS=0x01` +
-`TRANSMIT_WITHOUT_CRC`, the one register mode already proven on real hardware
-for anticollision's raw, non-CRC'd bit transmission. On the real card:
+post-auth block read/write) first reused `ISO14443A_SETTINGS=0x01` (the
+`antcl` bit) + `TRANSMIT_WITHOUT_CRC`, the register mode already proven on
+real hardware for anticollision's raw, non-CRC'd bit transmission. On the
+real card:
 
 - The full 9-byte {NR,AR} frame (8 data + 1 custom parity bit per byte, 72
   bits, 0 trailing bits): `_IRQ_NO_RESPONSE` every time (5/5 attempts).
@@ -65,28 +66,50 @@ for anticollision's raw, non-CRC'd bit transmission. On the real card:
   — **also** `_IRQ_NO_RESPONSE`.
 
 Ruling out length and parity-interleaving as the cause (the short, plain,
-2-byte case fails identically) points to a different conclusion than the one
-assumed when this path was written: `ISO14443A_SETTINGS=0x01` looks like an
-**anticollision-phase-only** mode — the chip doesn't treat it as "send
-whatever raw bits I put in the FIFO to a tag I already selected," only as
-part of the pre-SELECT anticollision exchange itself. Reaching an already-
-selected tag with a custom-parity (or even a plain) raw-bit frame needs a
-different, not-yet-identified ST25R3916 register sequence — out of scope to
-chase further without the datasheet.
+2-byte case fails identically) pointed to the right conclusion: `antcl` is
+**anticollision-phase-only** — the chip doesn't treat it as "send whatever
+raw bits I put in the FIFO to a tag I already selected," only as part of the
+pre-SELECT anticollision exchange itself.
 
-## Next steps for whoever picks this up
+## Fix: `no_tx_par` / `no_rx_par`, not `antcl`
 
-- Check the ST25R3916 datasheet for a register/mode meant for custom-parity
-  transmission to an *already-selected* tag (MIFARE Classic auth is a
-  documented standard use case for this chip family; there is likely a
-  dedicated path, possibly involving the Space-B registers or a direct
-  command not used anywhere in this driver yet).
-- Confirm whether the chip has a hardware Crypto1/MFC authentication engine at
-  all (some competing NFC front-ends do) — if so, the software Crypto1 cipher
-  in `flint/hal/_mifare_classic.py` (which is correct — verified reader/tag
-  symmetric behavior with known-key/wrong-key divergence, see
-  `tests/test_mifare_classic_crypto.py`) might not even be needed; the HAL
-  would hand the chip a key and block number directly.
-- The AUTH-command NT fetch and the Crypto1 cipher itself do not need
-  re-checking — both are confirmed correct. Only the raw-bit transmission to
-  an already-selected tag needs new groundwork.
+The ST25R3916 datasheet (DS12484 Rev 8, §4.5.6, Table 27 — "ISO14443A and NFC
+106kb/s settings register", address 0x05, the *same register* `antcl` lives
+in) documents two other bits on that register for exactly this case:
+
+- **bit 7, `no_tx_par`** — "No parity bit is generated during Tx. Data
+  stream is taken from FIFO, transmit to be done using command Transmit
+  Without CRC." The host supplies its own parity bit as the 9th bit of each
+  byte in the FIFO bitstream — i.e. exactly the `pack_bits_with_parity()`
+  encoding this method already built.
+- **bit 6, `no_rx_par`** — "Receive and put in FIFO also the parity bit...
+  no parity and CRC detection is done. Supported only for 106 kbit/s" (the
+  rate MIFARE Classic uses). The raw received bitstream, parity bits
+  included, lands straight in the FIFO for the host to decode.
+
+An ST support engineer, answering a separate "emulate a MIFARE 1K card"
+question on the ST community forum, confirmed this directly: *"Emulating a
+Mifare 1K card would require host-defined parity bits. This is not possible
+on ST25R39xx through the FIFO [via antcl / normal framing] ... [use]
+no_tx_par and no_rx_par."* The same engineer, in other threads, confirmed the
+alternative — the chip's undocumented "Transparent mode" (bypasses the FIFO
+entirely, drives MOSI/MISO/SCLK as raw digital signals) — is *"only used for
+prototyping inside our labs... internal documentation... not in a state we
+can share,"* and would need real-time bit-banging an MCU over Linux/SPI
+cannot reliably do. `no_tx_par`/`no_rx_par` avoids all of that: same FIFO,
+same `TRANSMIT_WITHOUT_CRC` command, same bit-packing this method already
+built — only the register value changes, from `0x01` (`antcl`) to `0xC0`
+(`no_tx_par | no_rx_par`).
+
+**Confirmed on the real card** (UID `47:19:44:3E`, SAK `0x08`, 1K): the
+correct key (`FFFFFFFFFFFF`) authenticates sector 0 and reads back real data
+on all 4 blocks, including the card's own manufacturer block 0 and the
+trailer's access bits; a wrong key (`000000000000`) and a key that doesn't
+apply to a different sector (`A0A1A2A3A4A5` tried against sector 1) both
+fail cleanly, with no corruption either way.
+
+## What didn't need fixing
+
+The AUTH-command NT fetch and the Crypto1 cipher itself never needed
+re-checking — both were already confirmed correct. Only the raw-bit
+transmission to an already-selected tag needed the register fix above.

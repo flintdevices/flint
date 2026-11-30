@@ -23,17 +23,21 @@ against a physical ISO-DEP tag or a Type 2 WRITE exchange in this
 environment — no Cap CC1101+NFC + a real DESFire/EMV/writable NTAG tag was
 available. Treat it as unproven on real silicon until confirmed on device.
 
-MIFARE Classic (mifare_classic_auth/read_block/close, issue #224) was tried
-against a real Cap CC1101+NFC + a MIFARE Classic 1K card on 2026-11-30: the
-AUTH command's NT response arrives reliably through the normal
-TRANSMIT_WITH_CRC path (crc_receive=False), but the ISO14443A_SETTINGS=0x01
-raw-bit path this needs for the {NR,AR} response and every post-auth block
-command gets _IRQ_NO_RESPONSE every time, even for a plain 2-byte frame in
-that mode. See _transceive_raw_with_parity()'s docstring: this mode appears
-to be anticollision-phase-only, not a general raw-bits-to-a-selected-tag
-bypass, and reaching it needs further ST25R3916 register research, not a
-logic fix. Treat mifare_classic_auth() as confirmed non-functional on real
-silicon, not merely unverified, until that is found.
+MIFARE Classic (mifare_classic_auth/read_block/close, issue #224) is
+validated end to end on real hardware (a Cap CC1101+NFC + a MIFARE
+Classic 1K card, 2026-11-30): auth with the correct key succeeds and
+reads back real block data (including the card's own manufacturer block
+0 and trailer access bits) on every sector tried, a wrong key correctly
+fails, and a key that doesn't apply to a given sector correctly fails
+without side effects. An earlier revision of _transceive_raw_with_parity()
+reused antcl (ISO14443A_SETTINGS=0x01, anticollision's own bit) and got
+_IRQ_NO_RESPONSE every time -- antcl is anticollision-phase-only, not a
+general raw-bits-to-a-selected-tag bypass. The fix was the bits the
+datasheet (DS12484 Rev 8, Table 27) actually documents for this:
+no_tx_par/no_rx_par on the same register, confirmed by an ST support
+engineer as the supported way to send/receive host-defined parity through
+the FIFO (not antcl, and not the undocumented "Transparent mode" that
+would need real-time SPI bit-banging).
 """
 from __future__ import annotations
 
@@ -130,6 +134,18 @@ _AUX_NO_CRC_RECEIVE        = 0x80
 _AUX_DISABLE_CORRELATOR    = 0x04
 _AUX_DISPLAY_TX_ON         = 0x20
 _AUX_DISPLAY_OSC_OK        = 0x10
+
+# ISO14443A and NFC 106kb/s settings register (0x05) bits used for MIFARE
+# Classic's custom-parity frames (datasheet DS12484 Rev 8, Table 27) --
+# distinct from _select_command()'s antcl (bit 0, anticollision-phase-only,
+# confirmed on real hardware not to carry bits to an already-selected tag):
+# no_tx_par (bit 7) stops the chip generating TX parity so the host can
+# supply its own per-byte parity bit via the FIFO bitstream (TX must use
+# TRANSMIT_WITHOUT_CRC); no_rx_par (bit 6) puts the raw received bitstream
+# (data + the tag's own parity bits) straight into the FIFO with no parity
+# or CRC checking, 106 kbit/s only -- exactly MIFARE Classic's rate.
+_ISO14443A_NO_TX_PAR = 0x80
+_ISO14443A_NO_RX_PAR = 0x40
 _TIMER_NRT_EMV             = 0x02
 
 # Interrupt bitmask (main<<16(16b) | error<<8(8b) | passive(8b), matches vendor's combined uint32)
@@ -703,35 +719,26 @@ class RealNfcHAL(NfcPort):
         per-byte parity bits the same way (flint never needs to check
         them -- see mifare_classic_auth()'s docstring).
 
-        HARDWARE WARNING: confirmed NOT working on real hardware (issue
-        #224 follow-up, 2026-11-30, a real Cap CC1101+NFC + a MIFARE
-        Classic 1K card -- see docs/superpowers/specs/2026-11-30-mifare-
-        classic-hw-findings.md for the full diagnostic trail). The
-        ISO14443A_SETTINGS=0x01 + TRANSMIT_WITHOUT_CRC register path is
-        proven on real hardware for anticollision, but confirmed on the
-        same hardware to NOT transmit anything to an already-selected tag
-        for a non-SELECT command: even a plain 2-byte raw frame carrying
-        AUTH bytes (the exact byte/bit shape anticollision's own first
-        attempt sends successfully) gets _IRQ_NO_RESPONSE every time. The
-        AUTH command's NT response, by contrast, arrives reliably through
-        the *normal* framed TRANSMIT_WITH_CRC path with crc_receive=False
-        (see _transceive_with_crc_upto -- this part works). ISO14443A_
-        SETTINGS=0x01 therefore appears to be specifically an anticollision-
-        phase mode (pre-SELECT discovery), not a general "send raw bits to
-        a selected tag" bypass -- reaching the {NR,AR}/block-read frames
-        this method builds needs a different, not-yet-identified ST25R3916
-        register sequence (a datasheet-level investigation out of scope
-        here), not a logic fix. Length and parity-interleaving were ruled
-        out as the cause (a 9-byte frame, a plain unparitied 9-byte frame,
-        and a 2-byte frame in this mode all got the identical no-response
-        result). A wrong key still fails the same way (no response), so
-        this cannot corrupt a read -- it just cannot succeed yet.
-        so it cannot corrupt a read, only make every auth attempt fail.
+        HARDWARE STATUS: validated on a real Cap CC1101+NFC + a MIFARE
+        Classic 1K card (issue #224, 2026-11-30): a correct key reads back
+        real block data on every sector tried, a wrong key fails cleanly,
+        no corruption either way. The register value is no_tx_par (0x80)
+        | no_rx_par (0x40) on ISO14443A_SETTINGS -- the datasheet (DS12484
+        Rev 8, Table 27) bits for host-defined parity through the FIFO, as
+        confirmed by an ST support engineer. An earlier revision reused
+        antcl (0x01, anticollision's own bit, proven on hardware for
+        anticollision only) and got _IRQ_NO_RESPONSE every time against
+        the same card -- antcl is anticollision-phase-only (pre-SELECT),
+        not a general raw-bits-to-a-selected-tag bypass; it is not the
+        undocumented, SPI-bit-banging-unfriendly "Transparent mode" ST
+        mentions elsewhere either. See docs/superpowers/specs/2026-11-30-
+        mifare-classic-hw-findings.md for the full diagnostic trail
+        (both the antcl dead end and the no_tx_par/no_rx_par fix).
         """
         fifo, full_bytes, trailing_bits = _mifare_classic.pack_bits_with_parity(data, parity)
         self._prepare_transceive()
         self._set_no_response_timeout(timeout_s)
-        self._write_reg(_REG_ISO14443A_SETTINGS, 0x01)
+        self._write_reg(_REG_ISO14443A_SETTINGS, _ISO14443A_NO_TX_PAR | _ISO14443A_NO_RX_PAR)
         self._modify_reg(_REG_AUX_DEFINITION, 0, _AUX_NO_CRC_RECEIVE)
         self._clear_interrupts()
         self._direct_command(_CMD_CLEAR_FIFO)

@@ -276,16 +276,15 @@ class FakeSt25r3916:
             return
 
     def _handle_classic_raw_frame(self) -> "bool | None":
-        """Dispatches a raw (ISO14443A_SETTINGS=0x01) TRANSMIT_WITHOUT_CRC
-        call to the MIFARE Classic simulation below, by the exact byte/bit
-        count RealNfcHAL asked to transmit (read back from the
-        TRANSMIT_BYTES1 register pair it wrote via _set_transmit_length) --
-        9 full bytes for the {NR,AR} auth response, 4 bytes + 4 trailing
-        bits for a READ_BLOCK command. Returns None (handle as ordinary
-        anticollision instead) for anything else, including a real
-        anticollision retry, which never produces either shape for the
-        single, non-colliding mock tag these tests use."""
-        if self.regs.get(0x05, 0) != 0x01:
+        """Dispatches a raw (ISO14443A_SETTINGS no_tx_par|no_rx_par = 0xC0)
+        TRANSMIT_WITHOUT_CRC call to the MIFARE Classic simulation below, by
+        the exact byte/bit count RealNfcHAL asked to transmit (read back
+        from the TRANSMIT_BYTES1 register pair it wrote via
+        _set_transmit_length) -- 9 full bytes for the {NR,AR} auth
+        response, 4 bytes + 4 trailing bits for a READ_BLOCK command.
+        Returns None (handle as ordinary anticollision instead, which uses
+        the antcl bit, 0x01, a different value) for anything else."""
+        if self.regs.get(0x05, 0) != 0xC0:
             return None
         raw16 = (self.regs.get(0x22, 0) << 8) | self.regs.get(0x23, 0)
         full_bytes, trailing_bits = raw16 >> 3, raw16 & 7
