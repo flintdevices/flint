@@ -1,7 +1,7 @@
 # ADR-0012
 
 Title: Action key priority order for tool screens — OK → BACK → TAB → F1 → F2 → F3 → F4
-Status: Accepted
+Status: Superseded by ADR-0022
 Category: Architecture
 Tags: [ui, input, keys, ux, tools, design-system]
 Keywords: key priority, button order, action key, TAB, F1, F2, OK, BACK, soft-key, key hints, footer

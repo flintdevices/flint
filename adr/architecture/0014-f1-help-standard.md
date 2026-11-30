@@ -1,7 +1,7 @@
 # ADR-0014
 
 Title: F1 as Universal Help Key — help_text / help_painter Contract
-Status: Accepted
+Status: Accepted — help key (F1) superseded by ADR-0022; help_text / help_painter contract still in force
 Category: Architecture
 Tags: [ui, input, keys, ux, tools, help]
 Keywords: F1, KEY1, help, InfoPanel, help_text, help_painter, ToolScreen

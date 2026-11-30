@@ -101,12 +101,13 @@ def test_on_key_back_does_not_raise(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_key2_clears_alerts(tool, ctx):
+def test_clear_slot_clears_alerts(tool, ctx):
     tool.init(ctx)
     tool._alerts.append({"time": "12:00:00", "score": "-0.1", "pps": "10",
                           "avg_size": "64", "syn_ratio": "0.1", "ports": "5"})
     tool._stats["anomalies"] = 1
-    tool.on_key(ctx, "KEY2")
+    assert [label for label, _ in tool._slot_actions()] == ["Start", "Clear"]
+    tool.on_key(ctx, "KEY2")    # not monitoring: slot 2 = Clear
     assert len(tool._alerts) == 0
     assert tool._stats["anomalies"] == 0
     tool.deinit(ctx)
@@ -177,7 +178,7 @@ def test_monitoring_cleared_on_socket_failure(tool, ctx, monkeypatch):
 # ── BUG 3: _scroll not reset on alert clear ──────────────────────────────────
 
 def test_scroll_reset_when_alerts_cleared(tool, ctx):
-    """F2/KEY2 must reset _scroll to 0."""
+    """The Clear slot must reset _scroll to 0."""
     tool.init(ctx)
     tool._view_idx = 1   # Alerts view
     tool._scroll = 15    # simulate user has scrolled down
@@ -292,4 +293,17 @@ def test_cli_run_reports_progress_and_final_stats(tool, ctx, monkeypatch):
     assert any("packets=7" in line for line in lines)
     result = next(e for e in events if e["type"] == "result")
     assert result["data"]["stats"]["packets"] == 7
+    tool.deinit(ctx)
+
+
+def test_slots_while_monitoring_are_stop_train_clear(tool, ctx):
+    """ADR-0022: slot order follows the footer — Stop, Train, Clear."""
+    tool.init(ctx)
+    tool._monitoring = True
+    assert [label for label, _ in tool._slot_actions()] == ["Stop", "Train", "Clear"]
+    tool._alerts.append({"time": "12:00", "score": "-0.1", "pps": "5",
+                          "avg_size": "64", "syn_ratio": "0.0", "ports": "2"})
+    tool.on_key(ctx, "KEY3")
+    assert len(tool._alerts) == 0
+    tool._monitoring = False
     tool.deinit(ctx)

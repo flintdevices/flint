@@ -120,7 +120,7 @@ def test_keys_ignored_while_switch_in_flight(tool, ctx, monkeypatch):
     assert calls == ["wlan1"]
 
 
-def test_tab_refreshes_list(tool, ctx, monkeypatch):
+def test_detect_slot_refreshes_list(tool, ctx, monkeypatch):
     seen = []
     real = ctx.hal.wifi_interfaces
 
@@ -131,7 +131,7 @@ def test_tab_refreshes_list(tool, ctx, monkeypatch):
     monkeypatch.setattr(ctx.hal, "wifi_interfaces", counting)
     tool.init(ctx)
     assert _wait(lambda: _loaded(tool))
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY1")
     assert _wait(lambda: (_render(tool), len(seen) >= 2)[1])
 
 

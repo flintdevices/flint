@@ -16,7 +16,7 @@ See [pixie/CLAUDE.md](../../pixie/CLAUDE.md) for the full kit reference: widget 
 | `nav_stack.py` | Re-export of `pixie.NavStack` |
 | `primitives.py` | Re-export of `pixie.primitives` |
 | `focus.py` | Re-export of `pixie.FocusRing` |
-| `key_hints.py` | Re-export of `pixie.render_key_hints` and `HINT_H` |
+| `key_hints.py` | Re-export of `pixie.render_key_hints`, `HINT_H`, `pixie.render_action_bar` and `ACTION_BAR_H` |
 | `status_bar.py` | Re-export of `pixie.StatusBar` |
 
 ## Render scale and LogicalImage (ADR-0013)
@@ -86,7 +86,7 @@ from pixie.widgets import Canvas, Button, TextInput
 
 # flint.ui adapters — for things that need FlintContext or flint-specific wiring
 from flint.ui.primitives import draw_tool_header, HEADER_H
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_key_hints, render_action_bar, HINT_H
 from flint.ui.theme import Theme
 from flint.ui.focus import FocusRing
 ```

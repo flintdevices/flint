@@ -5,7 +5,6 @@ import logging
 import textwrap
 from typing import Any, TYPE_CHECKING
 
-from pixie.key_hints import set_extra_hints, clear_extra_hints
 from pixie.tokens import BG_PRIMARY, ERROR, TEXT_SECONDARY, TEXT_MUTED, TEXT_SIZE, CYAN_500, STONE_400
 from pixie.font import load_font
 from pixie.widgets.info_panel import InfoPanel, Rect
@@ -18,7 +17,10 @@ if TYPE_CHECKING:
 
 _log = logging.getLogger(__name__)
 
-_F1_KEYS = {"KEY1", "F1"}   # both spellings resolve to the help action
+# ADR-0022: Help is the bare `h` key (HELP token). fn+1 (F1) is kept as a
+# harmless alias — it is no longer an action slot. KEY1 is action slot 1
+# (physical key 4) and is forwarded to the tool like any other key.
+_HELP_KEYS = {"HELP", "F1"}
 
 
 def _render_error(
@@ -83,27 +85,33 @@ class ToolScreen:
         if self._error is not None:
             _render_error(draw, img, self._tool.name, self._error)
             return
-        has_help = bool(
-            getattr(self._tool, "help_text", None)
-            or getattr(self._tool, "help_painter", None)
-        )
         help_panel_open = bool(self._help_panel and self._help_panel.active)
         try:
-            # Inject F1=Help into every render_key_hints call the tool makes,
-            # so the hint is included in layout calculations (not drawn on top).
-            if has_help and not help_panel_open:
-                set_extra_hints([("F1", "Help")])
             self._tool.render(draw, img, theme)
         except Exception as exc:
             _log.exception("tool %s render raised", self._tool.id)
             self._error = exc
             _render_error(draw, img, self._tool.name, exc)
             return
-        finally:
-            clear_extra_hints()
 
         if help_panel_open:
             self._help_panel.render(draw, img, theme)  # type: ignore[union-attr]
+
+    @property
+    def has_help(self) -> bool:
+        """True when the tool has help to show and the help panel is closed.
+
+        AppShell reads this to draw the help marker in the status bar
+        (ADR-0022) — Help no longer occupies a footer slot.
+        """
+        if self._error is not None:
+            return False
+        if self._help_panel and self._help_panel.active:
+            return False
+        return bool(
+            getattr(self._tool, "help_text", None)
+            or getattr(self._tool, "help_painter", None)
+        )
 
     def is_text_editing(self) -> bool:
         fn = getattr(self._tool, "is_text_editing", None)
@@ -127,8 +135,8 @@ class ToolScreen:
             self._help_panel.on_key(key)
             return None
 
-        # F1 / KEY1 is universally reserved for help
-        if key in _F1_KEYS:
+        # HELP (`h`) is universally reserved for help
+        if key in _HELP_KEYS:
             painter = getattr(self._tool, "help_painter", None)
             text = getattr(self._tool, "help_text", None)
             if painter or text:
@@ -136,7 +144,7 @@ class ToolScreen:
                     title=self._tool.name.upper(),
                     painter=painter if painter else _make_text_painter(text or ""),
                 )
-            return None  # consume F1 always
+            return None  # consume HELP always
 
         on_key = getattr(self._tool, "on_key", None)
         if callable(on_key):

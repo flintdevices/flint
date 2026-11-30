@@ -13,6 +13,6 @@ Ubertooth One Bluetooth sniffer.
 
 # Controls
 OK      Start capture
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/ble/shell_tools/ubertooth.yaml"

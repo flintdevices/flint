@@ -34,7 +34,7 @@ Wi-Fi signal monitor — tracks RSSI over time.
 # Controls
 OK      Start / stop
 ▲▼      Scroll
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = []
@@ -148,7 +148,7 @@ BACK    Exit
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error[:38]}", font=font_sm, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         samples = list(self._samples)
@@ -178,7 +178,7 @@ BACK    Exit
         if not samples or len(samples) < 2:
             msg = "COLLECTING DATA..." if self._running else "NO DATA"
             c.text((_PAD_X, content_top + 20), msg, font=font_sm, fill=_t.muted)
-            render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Restart"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         # LineChart occupies remaining content area
@@ -187,7 +187,7 @@ BACK    Exit
         chart = LineChart(samples=samples, label="dBm", color=_t.accent)
         chart.render(c, img, (_PAD_X, chart_top, w - _PAD_X * 2, chart_h))
 
-        render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("OK", "Restart"), ("ESC", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "OK":

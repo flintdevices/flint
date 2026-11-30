@@ -69,7 +69,7 @@ class AboutTool:
 Displays flint firmware version, hardware info, and license.
 
 # Controls
-BACK    Exit
+ESC     Exit
 """
 
     def __init__(self) -> None:

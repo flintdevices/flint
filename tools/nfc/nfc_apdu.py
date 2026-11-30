@@ -15,7 +15,8 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
-from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.ui.key_hints import HINT_H, render_action_bar, render_key_hints
+from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import HEADER_H, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
@@ -62,8 +63,8 @@ Only ISO 14443-4A is supported (this HAL's only implemented transport).
 
 # Controls
 OK      Select a tag; once selected, enter and send an APDU (hex)
-TAB     Clear the transcript
-BACK    Cancel text entry, else close the session and exit
+5       Clear the transcript (4 = Send)
+ESC     Cancel text entry, else close the session and exit
 
 APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
 """
@@ -182,6 +183,11 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         self._editor = StringEditor("")
         return None
 
+    def is_text_editing(self, ctx: Any) -> bool:
+        """True while the APDU hex field has focus, so the input filter leaves
+        f/x/z/c, 4–8 and h as typed characters (ADR-0022)."""
+        return self._editor is not None
+
     def on_key(self, ctx: Any, key: str) -> str | tuple | None:
         if self._editor is not None:
             result = self._editor.on_key(key)
@@ -196,7 +202,9 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         if key == "BACK":
             return "BACK"
 
-        if key == "TAB":
+        if key == KEY1:                 # slot 1 mirrors OK (Send APDU) — ADR-0022
+            key = "OK"
+        if key == KEY2:
             self._lines = []
             return None
 
@@ -230,7 +238,7 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
                 draw_waiting(c, img, _t, body, "Tap a tag",
                              ["Place an ISO-DEP card", "(bank card, DESFire...)", "flat on the reader."],
                              elapsed=time.monotonic() - self._started, timeout=_SELECT_TIMEOUT_S)
-            render_key_hints(c, img, hints=self._hints(), text_color=_t.muted)
+            self._render_footer(c, img, _t)
             return
 
         step = 2 if self._replied else 1
@@ -253,7 +261,7 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
             c, img, (0, entry_bottom, w, content_bottom - entry_bottom),
         )
 
-        render_key_hints(c, img, hints=self._hints(), text_color=_t.muted)
+        self._render_footer(c, img, _t)
 
     def _paint_entry(self, cc, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_sm)
@@ -270,12 +278,15 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         for i, (text, color) in enumerate(self._lines[-visible:]):
             cc.text((2, i * line_h), text[:56], font=font_xs, fill=color or _t.fg)
 
-    def _hints(self) -> list[tuple[str, str]]:
+    def _render_footer(self, c, img, _t: Theme) -> None:
+        # ADR-0022: the action bar (Send/Clear on keys 4/5) only once a tag is
+        # selected and no APDU is being typed; text hints otherwise.
         if self._editor is not None:
-            return [("OK", "Send"), ("BACK", "Cancel")]
-        if self._selected is None:
-            return [("OK", "Select"), ("BACK", "Exit")]
-        return [("OK", "Send APDU"), ("TAB", "Clear"), ("BACK", "Exit")]
+            render_key_hints(c, img, [("OK", "Send"), ("ESC", "Cancel")], text_color=_t.muted)
+        elif self._selected is None:
+            render_key_hints(c, img, [("OK", "Select"), ("ESC", "Exit")], text_color=_t.muted)
+        else:
+            render_action_bar(c, img, ["Send", "Clear"])
 
     # -- CLI support (Track 2) ------------------------------------------------ #
 

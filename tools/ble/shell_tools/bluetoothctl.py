@@ -15,7 +15,7 @@ Interactive Bluetooth controller shell.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/ble/shell_tools/bluetoothctl.yaml"
 

@@ -34,7 +34,7 @@ Send ICMP echo requests to a host.
 
 # Controls
 OK      Run / stop
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/ping.yaml"
 

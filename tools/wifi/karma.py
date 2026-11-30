@@ -36,8 +36,8 @@ from flint.display.theme import (
 from flint.ui.theme import Theme
 from pixie.layout import text_row_height
 from flint.ui.monitor_unavailable import MonitorGate
-from flint.ui.key_hints import HINT_H, render_key_hints
-from pixie.keys import KEY1
+from flint.ui.key_hints import HINT_H, render_action_bar, render_key_hints
+from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef, ParamScreen
 from pixie.widgets import ScrollableTable, ROW_H
 
@@ -126,8 +126,9 @@ class KarmaTool(NavigationMixin):
 Responds to probe requests with a matching AP to lure clients.
 
 # Controls
-OK      Start / stop
-BACK    Exit
+OK / 5  Launch the AP for the selected probe
+4       Watch: start / stop probe monitoring
+ESC     Exit
 """
     dependencies = [
         Dependency(name="hostapd", required=True),
@@ -302,7 +303,7 @@ BACK    Exit
             self._render_header(c, img, "KARMA ATTACK", _t)
             y = _HEADER_H + _PAD_Y + 4
             c.text((_PAD_X, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
             return
         if self._param_screen is not None:
             self._param_screen.render(c, img, _t)
@@ -312,7 +313,9 @@ BACK    Exit
     # ------------------------------------------------------------------
 
     def _on_key_probes(self, ctx: Any, key: str) -> str | None:
-        if key in (KEY1, "TAB"):
+        if key == KEY2:                 # slot 2 mirrors OK (Launch AP) — ADR-0022
+            key = "OK"
+        if key == KEY1:
             self._toggle_monitoring()
         elif key == "UP":
             self._selected_idx = max(0, self._selected_idx - 1)
@@ -367,11 +370,7 @@ BACK    Exit
             rect = (0, content_top, img.width, content_bottom - content_top)
             self._table.render(c, img, rect)
 
-        if monitoring:
-            hints = [("TAB", "Stop"), ("OK", "Launch AP"), ("▲▼", "Select")]
-        else:
-            hints = [("TAB", "Monitor"), ("OK", "Launch AP"), ("BACK", "Back")]
-        render_key_hints(c, img, hints, text_color=_t.muted)
+        render_action_bar(c, img, ["Stop" if monitoring else "Watch", "Launch"])   # keys 4, 5
 
     # ------------------------------------------------------------------
     # ATTACK

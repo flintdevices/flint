@@ -164,17 +164,21 @@ def test_saved_empty_state_does_not_crash(tool, ctx, tmp_path):
     tool.deinit(ctx)
 
 
-def test_saved_browser_delete_accepts_f2_display_token(tool, ctx, tmp_path):
-    """A ui-review finding (K6): the footer shows 'F2 Delete', but on_key
-    only matched the backend KEY2 token -- a real device sending the
-    display token would silently do nothing."""
+def test_saved_browser_delete_slot_asks_then_deletes(tool, ctx, tmp_path):
+    """ADR-0022: Delete is slot 1 (physical key 4) and, being a single bare
+    key, asks for confirmation first."""
     tool._lib.user_root = tmp_path / "nfc"
     from tools.nfc._nfcfile import build_iso14443_3a
     tool._lib.save("Office Badge", build_iso14443_3a(bytes.fromhex("04ABCDEF"), bytes.fromhex("0004"), 0x08))
     tool.init(ctx)
     tool._home_sel = 1
     tool.on_key(ctx, "OK")  # Home -> Saved
-    tool.on_key(ctx, "F2")
+    tool.on_key(ctx, "KEY1")
+    assert tool._modal is not None and tool._lib.listing() != []
+    tool.on_key(ctx, "BACK")  # NO
+    assert tool._lib.listing() != []
+    tool.on_key(ctx, "KEY1")
+    tool.on_key(ctx, "OK")    # YES
     assert tool._lib.listing() == []
 
 
@@ -186,12 +190,14 @@ def test_saved_file_delete(tool, ctx, tmp_path):
     tool._home_sel = 1
     tool.on_key(ctx, "OK")
     tool.on_key(ctx, "OK")  # open the file
-    # Plain ISO14443-3A: Write is blocked, so the pad is [Rename, Delete] and
-    # focus starts on the first button (Rename).
-    tool.on_key(ctx, "RIGHT")
-    assert tool._saved_pad.focused.key == "delete"
-    tool.on_key(ctx, "OK")
+    # Plain ISO14443-3A: Write is blocked, so the slots are [Rename, Delete]
+    # on keys 4, 5 (ADR-0022). Delete asks first.
+    assert [label for label, _ in tool._saved_actions] == ["Rename", "Delete"]
+    tool.on_key(ctx, "KEY2")
+    assert tool._modal is not None and tool._lib.listing() != []
+    tool.on_key(ctx, "OK")  # YES
     assert tool._lib.listing() == []
+    assert tool._screen == "saved"
 
 
 def test_saved_file_rename(tool, ctx, tmp_path):
@@ -202,9 +208,8 @@ def test_saved_file_rename(tool, ctx, tmp_path):
     tool._home_sel = 1
     tool.on_key(ctx, "OK")
     tool.on_key(ctx, "OK")  # open the file
-    # Plain ISO14443-3A: Write is blocked, so the pad is [Rename, Delete] and
-    # focus starts on the first button (Rename) with no navigation needed.
-    assert tool._saved_pad.focused.key == "rename"
+    # Plain ISO14443-3A: Write is blocked, so OK runs the first slot (Rename).
+    assert tool._saved_actions[0][1] == "rename"
     tool.on_key(ctx, "OK")
     assert tool._screen == "saved_rename"
     assert tool._saved_rename_editor.value == "Office Badge"
@@ -225,7 +230,7 @@ def test_saved_write_button_hidden_for_mifare_classic(tool, ctx, tmp_path):
     tool._home_sel = 1
     tool.on_key(ctx, "OK")
     tool.on_key(ctx, "OK")  # open the file
-    keys = [b.key for b in tool._saved_pad.buttons]
+    keys = [action for _, action in tool._saved_actions]
     assert "write" not in keys
     assert "rename" in keys and "delete" in keys
     img = Image.new("RGB", (320, 170))
@@ -356,7 +361,7 @@ def test_write_success_from_home_offers_save_as_nfc(tool, ctx, tmp_path):
             break
         time.sleep(0.02)
     assert tool._write_offer_save is True
-    tool.on_key(ctx, "TAB")   # Save as .nfc
+    tool.on_key(ctx, "KEY1")  # Save as .nfc
     assert tool._lib.listing() != []
 
 
@@ -558,8 +563,8 @@ def test_write_from_saved_file_skips_build_step(tool, ctx, tmp_path):
     tool._home_sel = 1
     tool.on_key(ctx, "OK")       # Home -> Saved
     tool.on_key(ctx, "OK")       # open the only file
-    # Its pad is [Write, Rename, Delete] (NTAG/Ultralight is writable); focus starts on Write.
-    assert tool._saved_pad.focused.key == "write"
+    # Its slots are [Write, Rename, Delete] (NTAG/Ultralight is writable); OK runs Write.
+    assert [a for _, a in tool._saved_actions] == ["write", "rename", "delete"]
     tool.on_key(ctx, "OK")
     assert tool._screen == "write"
     assert tool._write_step == 1   # Place, not Build -- the message came from the file

@@ -40,7 +40,7 @@ The flint home screen with D-pad shortcuts.
 # Controls
 OK      Open menu
 ▲▼◄►    Launch shortcut tool
-BACK    Exit
+ESC     Exit
 """
     hidden = True
 
@@ -206,4 +206,4 @@ BACK    Exit
         c.text((bx0 + 6, by0 + 5), msg, fill=t.fg, font=font_xs)
 
         # Key hints
-        render_key_hints(c, img, hints=[("OK", "Menu"), ("BACK 1s", "Exit")], text_color=t.muted, eink=_eink)
+        render_key_hints(c, img, hints=[("OK", "Menu"), ("ESC 1s", "Exit")], text_color=t.muted, eink=_eink)

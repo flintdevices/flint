@@ -2,7 +2,7 @@ import signal
 import threading
 import time
 
-from flint.config import FLINT_TARGET, TARGET_CARDPUTER, TARGET_EMULATOR, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT, EMULATOR_SCALE, TARGET_FPS
+from flint.config import FLINT_TARGET, TARGET_EMULATOR, HEADLESS, DISPLAY_WIDTH, DISPLAY_HEIGHT, EMULATOR_SCALE, TARGET_FPS
 from flint.core.context import FlintContext
 from flint.core.dependency import collect_deps
 from flint.core.registry import Registry
@@ -153,14 +153,14 @@ def main():
 
         shell    = Shell(ctx, registry)
 
-        if FLINT_TARGET == TARGET_CARDPUTER:
-            from flint.input.evdev_input import EvdevInput
-            from flint.input.cardputer_nav_filter import CardputerNavFilter
-            inputs = [
-                CardputerNavFilter(inp, shell._app_shell.is_text_editing)
-                if isinstance(inp, EvdevInput) else inp
-                for inp in inputs
-            ]
+        # Shortcut keys (f/x/z/c arrows, 4–8 action slots, h help) are remapped
+        # on every target and every source, so the emulator and the web remote
+        # behave exactly like the device (ADR-0022).
+        from flint.input.cardputer_nav_filter import CardputerNavFilter
+        inputs = [
+            CardputerNavFilter(inp, shell._app_shell.is_text_editing)
+            for inp in inputs
+        ]
 
         ctx.registry = registry
 

@@ -12,11 +12,6 @@ try:
         pygame.K_BACKSPACE: "BACKSPACE",
         pygame.K_ESCAPE:    "BACK",
         pygame.K_TAB:       "TAB",
-        pygame.K_F1:        "KEY1",
-        pygame.K_F2:        "KEY2",
-        pygame.K_F3:        "KEY3",
-        pygame.K_F4:        "KEY4",
-        pygame.K_F5:        "KEY5",
     }
     _KEYDOWN = pygame.KEYDOWN
     _KEYUP   = pygame.KEYUP

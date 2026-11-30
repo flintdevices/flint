@@ -14,7 +14,7 @@ Placeholder tool for testing and development.
 
 # Controls
 OK      No-op
-BACK    Exit
+ESC     Exit
 """
     hidden = True
 

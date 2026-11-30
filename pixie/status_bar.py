@@ -21,6 +21,10 @@ def _charge_color(pct: int) -> tuple[int, int, int]:
     return ERROR
 
 
+# Shown next to the module name when the active screen has help (`h` key).
+HELP_MARKER = "h:help"
+
+
 class StatusBar:
     @staticmethod
     def _draw_battery_pct(draw: "RenderTarget", theme: "ThemeProvider", battery: int, right_x: int) -> int:
@@ -66,6 +70,7 @@ class StatusBar:
         status_icons: list[str] | None = None,
         connectivity: list[str] | None = None,
         battery_style: Literal["text", "icon", "icon_pct"] = "icon_pct",
+        help_hint: bool = False,
     ) -> None:
         w = img.width
         draw.rectangle(
@@ -81,12 +86,23 @@ class StatusBar:
         font = load_font(theme.font_size_sm)
         icon_font = load_icon_font(theme.font_size_sm)
 
+        title = module_name.upper()
         draw.text(
             (theme.padding_x, theme.padding_y),
-            module_name.upper(),
+            title,
             fill=theme.fg,
             font=font,
         )
+
+        # Help marker (ADR-0022): the active screen has help on the `h` key.
+        if help_hint:
+            title_w = int(draw.textlength(title, font=font))
+            draw.text(
+                (theme.padding_x + title_w + theme.padding_x, theme.padding_y),
+                HELP_MARKER,
+                fill=theme.muted,
+                font=font,
+            )
 
         # Build right-side parts from right to left
         right_x = w - theme.padding_x

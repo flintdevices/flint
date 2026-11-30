@@ -59,7 +59,7 @@ Detects rogue APs impersonating known networks.
 
 # Controls
 OK      Start / stop scan
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = []
@@ -285,7 +285,7 @@ BACK    Exit
             self._table.render(c, img, table_rect)
 
         if self._running:
-            hints = [("OK", "Stop"), ("BACK", "Exit")]
+            hints = [("OK", "Stop"), ("ESC", "Exit")]
         else:
-            hints = [("OK", "Rescan"), ("▲▼", "Scroll"), ("BACK", "Exit")]
+            hints = [("OK", "Rescan"), ("▲▼", "Scroll"), ("ESC", "Exit")]
         render_key_hints(c, img, hints=hints, text_color=_t.muted)

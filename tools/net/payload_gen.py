@@ -283,7 +283,7 @@ Generates reverse-shell and exploitation payloads for various platforms.
 ▲▼      Navigate options
 ◄ ►     Change value
 OK      Generate
-BACK    Previous step (exit from the first screen)
+ESC     Previous step (exit from the first screen)
 """
 
     def __init__(self) -> None:
@@ -577,17 +577,17 @@ BACK    Previous step (exit from the first screen)
         hints: list[tuple[str, str]]
         if self._state == "RESULT":
             if self._error:
-                hints = [("BACK", "Back")]
+                hints = [("ESC", "Back")]
             else:
-                hints = [("OK", "Next"), ("BACK", "Back")]
+                hints = [("OK", "Next"), ("ESC", "Back")]
         elif self._state == "SERVE":
-            hints = [("OK", "Next"), ("BACK", "Stop")]
+            hints = [("OK", "Next"), ("ESC", "Stop")]
         elif self._state == "LISTEN_CONFIRM":
-            hints = [("OK", "Listen"), ("BACK", "Back")]
+            hints = [("OK", "Listen"), ("ESC", "Back")]
         elif self._state == "LISTEN":
-            hints = [("BACK", "Stop")]
+            hints = [("ESC", "Stop")]
         else:
-            hints = [("BACK", "Back")]
+            hints = [("ESC", "Back")]
         render_key_hints(draw, img, hints, text_color=t.muted)  # type: ignore[arg-type]
 
     def _generate(self) -> None:

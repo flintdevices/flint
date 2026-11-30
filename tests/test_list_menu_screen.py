@@ -1,5 +1,6 @@
 from __future__ import annotations
 from pixie.screens.list_menu_screen import ListMenuItem, ListMenuScreen
+from pixie.theme_provider import MockThemeProvider
 
 
 def _make_screen(n_items: int = 5) -> tuple[ListMenuScreen, list[int]]:
@@ -254,3 +255,28 @@ def test_cycling_render_does_not_crash():
     img = Image.new("RGB", (DISPLAY_WIDTH, DISPLAY_HEIGHT))
     draw = ScaledDraw(img)
     screen.render(draw, img, Theme())
+
+
+def test_actions_render_the_action_bar_instead_of_hints():
+    """ADR-0022: a host with slot actions (e.g. Export) shows them positionally."""
+    from unittest.mock import patch
+    from PIL import Image, ImageDraw
+    screen, _ = _make_screen(3)
+    screen.actions = ["Start", "Export"]
+    img = Image.new("RGB", (320, 170))
+    with patch("pixie.screens.list_menu_screen.render_action_bar") as bar, \
+         patch("pixie.screens.list_menu_screen.render_key_hints") as hints:
+        screen.render(ImageDraw.Draw(img), img, MockThemeProvider())
+    bar.assert_called_once()
+    assert bar.call_args.args[2] == ["Start", "Export"]
+    hints.assert_not_called()
+
+
+def test_no_actions_keeps_text_hints():
+    from unittest.mock import patch
+    from PIL import Image, ImageDraw
+    screen, _ = _make_screen(3)
+    img = Image.new("RGB", (320, 170))
+    with patch("pixie.screens.list_menu_screen.render_key_hints") as hints:
+        screen.render(ImageDraw.Draw(img), img, MockThemeProvider())
+    hints.assert_called_once()

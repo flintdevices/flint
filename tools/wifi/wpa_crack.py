@@ -10,7 +10,6 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, WARNING, ERROR, INFO
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.theme import Theme
-from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets.scrollable_table import ScrollableTable
 from pixie.layout import text_row_height
@@ -65,7 +64,7 @@ Offline WPA/WPA2 dictionary attack against a captured handshake.
 # Controls
 ▲▼      Select handshake / wordlist
 OK      Start crack
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = [
@@ -435,7 +434,7 @@ BACK    Exit
             self._start_crack()
 
     def _on_key_cracking(self, ctx: Any, key: str) -> None:
-        if key in ("OK", KEY1, "TAB", "BACK"):
+        if key in ("OK", "TAB", "BACK"):
             self._running = False  # stop_flag triggers sys_spawn to kill the proc
             with self._lock:
                 self._status = "Stopped"
@@ -535,7 +534,7 @@ BACK    Exit
 
         if not self._targets:
             c.text((_PAD_X, y + 4), self._status, fill=_t.muted, font=font)
-            render_key_hints(c, img, [("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
             return
 
         c.text((_PAD_X, y), self._status, fill=_t.muted, font=font)
@@ -544,14 +543,14 @@ BACK    Exit
         if self._file_table:
             self._file_table.render(c, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("ESC", "Exit")], text_color=_t.muted)
 
     def _render_analyzing(self, c: ScaledDraw, img, _t: Theme) -> None:
         self._render_header(c, img, "WPA CRACK", _t)
         font = _default_font(_t.font_size_xs)
         y = _HEADER_H + _PAD_Y + 4
         c.text((_PAD_X, y), self._status, fill=INFO, font=font)
-        render_key_hints(c, img, [("BACK", "Cancel")], text_color=_t.muted)
+        render_key_hints(c, img, [("ESC", "Cancel")], text_color=_t.muted)
 
     def _render_network_select(self, c: ScaledDraw, img, _t: Theme) -> None:
         self._render_header(c, img, "SELECT NETWORK", _t)
@@ -563,7 +562,7 @@ BACK    Exit
         if self._net_table:
             self._net_table.render(c, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("BACK", "Back")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("ESC", "Back")], text_color=_t.muted)
 
     def _render_wordlist(self, c: ScaledDraw, img, _t: Theme) -> None:
         self._render_header(c, img, "WORDLIST", _t)
@@ -577,13 +576,13 @@ BACK    Exit
 
         if not self._wordlists:
             c.text((_PAD_X, y), "No wordlists found", fill=ERROR, font=font)
-            render_key_hints(c, img, [("BACK", "Back")], text_color=_t.muted)
+            render_key_hints(c, img, [("ESC", "Back")], text_color=_t.muted)
             return
 
         if self._wl_table:
             self._wl_table.render(c, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Move"), ("BACK", "Back")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Move"), ("ESC", "Back")], text_color=_t.muted)
 
     def _render_cracking(self, c: ScaledDraw, img, _t: Theme) -> None:
         self._render_header(c, img, "WPA CRACK", _t)
@@ -599,7 +598,7 @@ BACK    Exit
 
         if err:
             c.text((_PAD_X, y), f"ERR: {err}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("BACK", "Back")], text_color=_t.muted)
+            render_key_hints(c, img, [("ESC", "Back")], text_color=_t.muted)
             return
 
         c.text((_PAD_X, y), f"● {status}", fill=INFO, font=font)
@@ -615,7 +614,7 @@ BACK    Exit
             c.text((_PAD_X, y), f"Speed: {speed[:20]}", fill=_t.muted, font=font)
             y += 12
 
-        render_key_hints(c, img, [("OK", "Stop"), ("BACK", "Stop")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", "Stop"), ("ESC", "Stop")], text_color=_t.muted)
 
     def _render_results(self, c: ScaledDraw, img, _t: Theme) -> None:
         self._render_header(c, img, "WPA CRACK", _t)
@@ -645,7 +644,7 @@ BACK    Exit
             self._save_loot()
             self._loot_saved = True
 
-        render_key_hints(c, img, [("OK", "Back"), ("BACK", "Back")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", "Back"), ("ESC", "Back")], text_color=_t.muted)
 
     # ------------------------------------------------------------------
     # Loot export

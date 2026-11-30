@@ -17,12 +17,14 @@ from flint.display.theme import (
     SUCCESS,
     WARNING,
 )
-from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.ui.key_hints import HINT_H, render_action_bar
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from pixie.keys import KEY2
+from pixie.keys import KEY1, KEY2, KEY3, KEY4, KEY5
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, StatCard, StatsGrid, ROW_H
+
+_SLOT_KEYS = (KEY1, KEY2, KEY3, KEY4, KEY5)   # number keys 4–8 (ADR-0022)
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -99,11 +101,11 @@ Monitors Wi-Fi traffic and flags deviations from a learned baseline.
 
 # Controls
 OK      Start / stop monitoring
-TAB     Start training on current traffic
-F2      Clear baseline and alerts
+4…8     The actions shown in the footer:
+        Start/Stop, Train on current traffic, Clear alerts
 ◄ ►     Switch view (Live / Alerts / Stats)
 ▲▼      Scroll alerts
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = []
@@ -345,18 +347,7 @@ BACK    Exit
         else:
             self._render_stats(c, img, content_top, content_bottom, font_xs)
 
-        if view == "Alerts":
-            render_key_hints(c, img, hints=[
-                ("OK", "Start/Stop"), ("F2", "Clear"), ("◄ ►", "Switch"), ("BACK", "Exit"),
-            ], text_color=_t.muted)
-        elif self._monitoring:
-            render_key_hints(c, img, hints=[
-                ("OK", "Stop"), ("TAB", "Train"), ("F2", "Clear"), ("◄ ►", "Switch"), ("BACK", "Exit"),
-            ], text_color=_t.muted)
-        else:
-            render_key_hints(c, img, hints=[
-                ("OK", "Start"), ("◄ ►", "Switch"), ("BACK", "Exit"),
-            ], text_color=_t.muted)
+        render_action_bar(c, img, [label for label, _ in self._slot_actions()])
 
     def _render_live(self, c, img, top, bottom, font_sm, font_xs, _t) -> None:
         with self._lock:
@@ -441,9 +432,28 @@ BACK    Exit
         rect_h = bottom - top
         grid.render(c, img, (_PAD_X, top, img.width - _PAD_X * 2, rect_h))
 
+    def _slot_actions(self) -> list[tuple[str, str]]:
+        """Footer slot labels (left to right) and the action each one runs.
+
+        Slot 1 mirrors OK (Start/Stop) so the primary action stays visible in
+        the positional footer (ADR-0022).
+        """
+        actions = [("Stop" if self._monitoring else "Start", "OK")]
+        if self._monitoring and not self._training:
+            actions.append(("Train", "TRAIN"))
+        actions.append(("Clear", "CLEAR"))
+        return actions
+
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":
             return "BACK"
+
+        if key in _SLOT_KEYS:
+            actions = self._slot_actions()
+            slot = _SLOT_KEYS.index(key)
+            if slot >= len(actions):
+                return None
+            key = actions[slot][1]
 
         if key == "OK":
             if self._monitoring:
@@ -459,10 +469,10 @@ BACK    Exit
                 threading.Thread(target=self._sniff_worker, daemon=True, name="flint-sniff").start()
                 threading.Thread(target=self._detect_worker, daemon=True, name="flint-detect").start()
 
-        elif key == "TAB" and self._monitoring and not self._training:
+        elif key == "TRAIN" and self._monitoring and not self._training:
             threading.Thread(target=self._train_worker, daemon=True).start()
 
-        elif key in (KEY2, "F2"):
+        elif key == "CLEAR":
             with self._lock:
                 self._alerts.clear()
                 self._stats["anomalies"] = 0

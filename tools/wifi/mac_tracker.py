@@ -36,7 +36,7 @@ Tracks device presence by monitoring 802.11 probe frames.
 # Controls
 OK      Start / stop
 ▲▼      Scroll list
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = []
@@ -185,7 +185,7 @@ BACK    Exit
 
         if self._error:
             c.text((_PAD_X, _HEADER_H + _PAD_Y + 4), f"ERR: {self._error[:42]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         content_top = _HEADER_H + _PAD_Y
@@ -222,7 +222,7 @@ BACK    Exit
             hints.append(("OK", "Scan"))
         else:
             hints.append(("OK", "Stop"))
-        hints += [("▲▼", "Scroll"), ("BACK", "Exit")]
+        hints += [("▲▼", "Scroll"), ("ESC", "Exit")]
         render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def on_key(self, ctx: Any, key: str) -> str | None:

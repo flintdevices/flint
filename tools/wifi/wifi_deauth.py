@@ -34,7 +34,7 @@ Sends 802.11 deauthentication frames to disconnect clients.
 # Controls
 ▲▼      Select target
 OK      Start / stop attack
-BACK    Exit
+ESC     Exit
 """
     dependencies = [Dependency(name="aireplay-ng", required=True)]
 

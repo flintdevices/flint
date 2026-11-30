@@ -160,7 +160,7 @@ def test_hint_h_is_unchanged():
 
 
 def test_key_hints_renders_without_error():
-    img, draw = _render_hints([("OK", "Run"), ("BACK", "Cancel")])
+    img, draw = _render_hints([("OK", "Run"), ("ESC", "Cancel")])
     # non-blank: some pixels in the footer area should differ from background
     footer_pixels = [img.getpixel((x, 160)) for x in range(10, 250, 20)]
     assert any(p != (13, 13, 26) for p in footer_pixels)
@@ -171,7 +171,7 @@ def test_key_hints_empty_list_does_not_raise():
 
 
 def test_key_hints_three_buttons_do_not_raise():
-    img, draw = _render_hints([("OK", "Run"), ("BACK", "Cancel"), ("KEY1", "Scan")])
+    img, draw = _render_hints([("OK", "Run"), ("ESC", "Cancel"), ("KEY1", "Scan")])
 
 
 def test_key_hints_button_area_has_elevated_bg():

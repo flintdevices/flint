@@ -1,6 +1,9 @@
-"""key_hint_guard — CI check: tool hint labels must not use KEY1…KEY5.
+"""key_hint_guard — CI check: tools must not spell KEY1…KEY5 as string literals.
 
-Per ADR-0012, display labels must use TAB / F1–F4, never KEY1–KEY5 (backend tokens only).
+KEY1–KEY5 are backend slot tokens (the number keys 4–8, ADR-0022). Tools bind
+them through the ``pixie.keys`` constants and never show them as labels: the
+text footer names physical keys (OK, ESC, TAB) and the action bar shows only
+the action, positioned over its key.
 Files in tools/key_hint_allowlist.txt are exempted (migration backlog).
 """
 from __future__ import annotations
@@ -40,7 +43,7 @@ def _check_file(path: Path) -> list[str]:
                 token = match.group()
                 violations.append(
                     f"line {node.lineno}: string {node.value!r} contains {token} — "
-                    "use TAB / F1–F4 as display labels, not KEY1–KEY5"
+                    "bind pixie.keys constants; never show KEY1–KEY5 as a label"
                 )
     return violations
 
@@ -75,7 +78,7 @@ def main(
             for v in violations:
                 print(f"  {rel}: {v}")
         print()
-        print("  Hint bar labels must use TAB / F1–F4. KEY1–KEY5 are backend-only tokens.")
+        print("  KEY1–KEY5 are backend slot tokens (keys 4–8, ADR-0022): bind pixie.keys constants, never show them as labels.")
         print("  Add to tools/key_hint_allowlist.txt only for existing backlog.")
         return 1
 

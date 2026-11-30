@@ -15,10 +15,10 @@
 Pixie is keyboard-optional. The baseline input surface is:
 
 ```
-UP  DOWN  LEFT  RIGHT  OK  BACK  TAB  KEY1  KEY2  KEY3
+UP  DOWN  LEFT  RIGHT  OK  BACK  TAB  KEY1…KEY5  HELP
 ```
 
-`KEY4` and `KEY5` exist in `pixie.keys` for hardware with extra buttons, but the UI baseline must work with `KEY1–KEY3` only. `TAB` advances focus when directional navigation is insufficient. Never assume a physical keyboard is present — check `caps.has_keyboard` when rendering text inputs.
+`KEY1`–`KEY5` are action slots: on the CardputerZero they are the number keys 4–8 under the display (ADR-0022). Every screen must remain operable with `OK` + `BACK` + arrows alone; slots are shortcuts. `HELP` is consumed by the host (Flint's `ToolScreen`). `TAB` advances focus between fields. Never assume a physical keyboard is present — check `caps.has_keyboard` when rendering text inputs.
 
 ## Render-scale and LogicalImage (ADR-0013)
 
@@ -136,14 +136,23 @@ ring.is_focused(0)
 
 `FormScreenBase` manages focus internally — do not layer a second `FocusRing` on top of it.
 
-## Key hints
+## Footer: key hints or action bar (ADR-0022)
+
+A screen draws exactly one footer:
 
 ```python
-from pixie import render_key_hints, HINT_H
-render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Cancel")], has_keyboard=False)
+from pixie import render_key_hints, render_action_bar, HINT_H
+
+# Text footer — physical key names (OK, ESC, TAB), up to 4 hints:
+render_key_hints(draw, img, hints=[("OK", "Run"), ("ESC", "Cancel")])
+
+# Positional action bar — one slot over each action key (KEY1…KEY5):
+render_action_bar(draw, img, ["Save", "Delete"])
 ```
 
-Reserve `HINT_H = 13` px at the bottom of every screen. Never hardcode `"[OK] ..."` strings in `render()`.
+Reserve `HINT_H` px plus a 4 px pad at the bottom of every screen; the action bar (`ACTION_BAR_H = HINT_H + 3`) rises into that pad so its tick to the key is visible on the panel. Action-bar slots have fixed geometry (`SLOT_CENTERS`, 52 px wide) so they never overlap; labels must fit `LABEL_MAX_W` (48 px). Never hardcode `"[OK] ..."` strings in `render()`.
+
+A screen may expose `has_help` (bool); `AppShell` then shows the `h:help` marker in the status bar.
 
 ## Tokens — `pixie/tokens.py`
 

@@ -28,7 +28,7 @@ Network diagnostic combining ping and traceroute.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/mtr.yaml"
 

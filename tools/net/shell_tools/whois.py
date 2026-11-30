@@ -13,6 +13,6 @@ Query domain and IP registration information.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/whois.yaml"

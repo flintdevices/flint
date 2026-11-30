@@ -11,7 +11,7 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
 from pixie.widgets import ROW_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.keys import KEY1, KEY2
@@ -42,9 +42,10 @@ class MultiSSIDTracker(NavigationMixin):
 Tracks clients across multiple SSIDs simultaneously.
 
 # Controls
-OK      Start / stop
+OK / 4  Start / stop
+5       Export to CSV
 ▲▼      Scroll
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = []
@@ -163,9 +164,11 @@ BACK    Exit
         if key == "OK" and self.current_view == "devices" and self._list_screen._items:
             self._list_screen.on_key(key)
             return None
-        if key in ("OK", KEY1, "TAB"):
+        # Slot 1 mirrors OK (Start/Stop) so the primary action stays visible
+        # in the positional footer; slot 2 exports (ADR-0022).
+        if key in ("OK", KEY1):
             self._toggle_capture()
-        elif key in (KEY2, "F2"):
+        elif key == KEY2:
             self._do_export()
         elif key == "LEFT" and self.current_view == "detail":
             self._nav_pop()
@@ -315,7 +318,7 @@ BACK    Exit
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         if not self._list_screen._items:
@@ -324,9 +327,11 @@ BACK    Exit
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
             c.text((_PAD_X, content_top + 36),
                       f"Alert at {_MULTISSID_THRESHOLD}+ SSIDs", fill=_t.muted, font=font)
-            render_key_hints(c, img, [("OK", "Start"), ("F2", "Export")], text_color=_t.muted)
+            render_action_bar(c, img, ["Start", "Export"])
             return
 
+        # Same slots as the empty state, so Export stays visible (ADR-0022).
+        self._list_screen.actions = ["Stop" if self._running else "Start", "Export"]
         self._list_screen.render(c, img, _t)
 
     def _render_detail(self, c: ScaledDraw, img, _t: Theme) -> None:

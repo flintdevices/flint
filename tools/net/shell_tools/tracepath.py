@@ -13,6 +13,6 @@ Trace the network path to a host without raw sockets.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/tracepath.yaml"

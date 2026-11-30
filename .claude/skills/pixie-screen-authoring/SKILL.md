@@ -213,7 +213,7 @@ Use these exact constants:
 
 ```python
 from pixie.primitives import HEADER_H   # 18 px
-from pixie.key_hints import HINT_H      # 13 px
+from pixie.key_hints import HINT_H      # footer height (derived from font metrics); keep a 4 px pad above it
 
 _PAD_X = 4   # horizontal padding
 _PAD_Y = 2   # vertical padding
@@ -236,13 +236,14 @@ content_right  = img.width - _PAD_X
 from pixie.key_hints import render_key_hints, HINT_H
 
 # Always the last draw call in render()
-render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Exit")], text_color=theme.muted)
+render_key_hints(draw, img, hints=[("OK", "Run"), ("ESC", "Exit")], text_color=theme.muted)
 ```
 
 Rules:
 - **Always** call `render_key_hints()` — never draw a custom footer by hand.
 - Hint count: 2–4 pairs. Bar overflows beyond 320 px.
-- Key names: `OK`, `BACK`, `TAB`, `F2`, `◄ ►`, `▲▼`, `▲▼◄ ►`. Never `KEY1`…`KEY5` as display labels. Never `↑ ↓ ← →` Unicode arrows.
+- Key names: `OK`, `ESC`, `TAB`, `◄ ►`, `▲▼`, `▲▼◄ ►`. Never `BACK`, `F1`…`F4` or `KEY1`…`KEY5` as display labels. Never `↑ ↓ ← →` Unicode arrows.
+- A screen that binds slot keys (`KEY1`…`KEY5`, the number keys 4–8) draws `render_action_bar(draw, img, labels)` **instead of** `render_key_hints` (ADR-0022).
 - Descriptions: verb, title-case, ≤ 10 chars. Example: `Run`, `Exit`, `Scroll`, `Select`.
 
 ---
@@ -298,7 +299,7 @@ class MyScreen:
         # ... render widgets or Canvas here ...
 
         # Footer — always last
-        render_key_hints(draw, img, hints=[("OK", "Select"), ("BACK", "Exit")], text_color=theme.muted)
+        render_key_hints(draw, img, hints=[("OK", "Select"), ("ESC", "Exit")], text_color=theme.muted)
 
     def on_key(self, key: str) -> str | None:
         if key == "BACK":

@@ -235,15 +235,15 @@ Every screen that accepts input **must** render a footer hint bar using `render_
 
 ### Rules
 
-1. **Always call `render_key_hints()`** — never draw a custom footer bar by hand.
-2. **Reserve space**: subtract `HINT_H` (13 px) from the content area bottom before drawing content.
-3. **Hint count**: 2–4 pairs maximum. The bar overflows at 320 px; `render_key_hints` silently drops extras — plan for the limit.
-4. **Key priority order (ADR-0012 — mandatory, non-negotiable):** Assign actions in this strict order: `OK → BACK → TAB → F1 → F2 → F3 → F4`. No action may claim a lower-priority key while a higher-priority key is unassigned. `OK` carries the primary action. `BACK` is exit/cancel (and may double as a stop trigger only when `OK` already handles stop). `TAB` is the first secondary action. `F1`–`F4` are tertiary and beyond.
-5. **Key names in hints**: use the human-readable token — `OK`, `BACK`, `TAB`, `F1`, `F2`, `F3`, `F4`, `◄ ►`, `▲▼`. **Never** use `KEY1`…`KEY5` as display labels (backend-only identifiers). **Never** use Unicode arrows `↑ ↓ ← →`. **Never** use plain English words. The `on_key` handler must accept both `KEYx` and `Fx` tokens for the same slot (e.g. `key in ("KEY2", "F2")`).
+1. **One footer per screen (ADR-0022):** `render_action_bar()` when the screen binds any slot key (`KEY1`…`KEY5` = number keys 4–8), otherwise `render_key_hints()`. Never both, never a hand-drawn bar.
+2. **Reserve space**: subtract `HINT_H` from the content area bottom before drawing content (the action bar has the same height).
+3. **Count**: text footer 2–4 pairs (`render_key_hints` drops extras); action bar ≤ 5 labels of ≤ 48 px each (6 chars in the monospace device font — `tests/test_action_bar_labels.py` measures them with the real TTF).
+4. **Key assignment (ADR-0022 — mandatory):** `OK` = primary action. `ESC` (`BACK`) = exit/cancel. `TAB` = move focus between fields only — every action, including mode/sort/view toggles, goes to a slot. Secondary actions → slots `KEY1`→`KEY5`, left to right by importance, no gaps. `h` = Help, owned by `ToolScreen`. Slot actions that delete saved data ask for confirmation. Build labels and key dispatch from one list (`_slot_actions()`); if the primary action would vanish from the footer, mirror it on slot 1.
+5. **Key names in the text footer** are the physical keys — `OK`, `ESC`, `TAB`, `◄ ►`, `▲▼`. **Never** `BACK`, `F1`…`F4` or `KEY1`…`KEY5`. **Never** Unicode arrows `↑ ↓ ← →`. **Never** plain English words. Bind slot constants from `pixie.keys`, never `"F2"`.
 6. **Descriptions**: verb, title-case, ≤ 10 chars each. Examples: `Run`, `Exit`, `Select`, `Scroll`, `Cancel`, `Save`, `Next`, `Prev`.
-7. **Ordering in hint bar**: priority order left-to-right — most important (usually `OK`) first, exit (`BACK`) last.
+7. **Ordering in hint bar**: priority order left-to-right — most important (usually `OK`) first, exit (`ESC`) last.
 8. **`has_keyboard`**: pass `ctx.capabilities.has_keyboard` when the screen adapts to keyboard presence. Omit (defaults to `False`) when the screen is navigation-only.
-9. **Keyboard-optional**: every screen must be fully usable with web buttons only (no physical keyboard). Primary action via `OK`; navigation via `UP`/`DOWN`/`LEFT`/`RIGHT`; exit via `BACK`. `TAB` and `F1`–`F4` are enhancements, never the only path.
+9. **Keyboard-optional**: every screen must be fully usable with `OK` + `ESC` + arrows alone. `TAB` and slot keys are enhancements, never the only path. A tool hosting a text field implements `is_text_editing()` so 4–8, `h` and f/x/z/c are typed, not remapped.
 
 ### What not to put in the footer
 
@@ -255,22 +255,26 @@ Every screen that accepts input **must** render a footer hint bar using `render_
 
 | Screen type | Hints |
 |-------------|-------|
-| Read-only / output | `[BACK] Exit` |
-| Scrollable content | `[UP/DOWN] Scroll`, `[BACK] Exit` |
-| Form / params | `[OK] Run`, `[BACK] Cancel` |
-| Confirmable action | `[OK] Confirm`, `[BACK] Cancel` |
-| Paginated (multi-page) | `[LEFT/RIGHT] Page`, `[BACK] Exit` |
-| Selectable list | `[OK] Select`, `[UP/DOWN] Move`, `[BACK] Exit` |
+| Read-only / output | `[ESC] Exit` |
+| Scrollable content | `[UP/DOWN] Scroll`, `[ESC] Exit` |
+| Form / params | `[OK] Run`, `[ESC] Cancel` |
+| Confirmable action | `[OK] Confirm`, `[ESC] Cancel` |
+| Paginated (multi-page) | `[LEFT/RIGHT] Page`, `[ESC] Exit` |
+| Selectable list | `[OK] Select`, `[UP/DOWN] Move`, `[ESC] Exit` |
+| List with item actions | action bar: `["Delete", "Export"]` (keys 4, 5) |
 
 ```python
 # Reserve footer space in content layout
 content_bottom = img.height - HINT_H - _PAD_Y
 
 # Render — always the last draw call in render()
-render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Exit")], text_color=_t.muted)
+render_key_hints(draw, img, hints=[("OK", "Run"), ("ESC", "Exit")], text_color=_t.muted)
+
+# Screen with slot actions (number keys 4, 5) — instead of render_key_hints
+render_action_bar(draw, img, ["Save", "Delete"])
 
 # With keyboard awareness
-render_key_hints(draw, img, hints=[("OK", "Save"), ("BACK", "Cancel")],
+render_key_hints(draw, img, hints=[("OK", "Save"), ("ESC", "Cancel")],
                  has_keyboard=ctx.capabilities.has_keyboard, text_color=_t.muted)
 ```
 
@@ -278,20 +282,22 @@ render_key_hints(draw, img, hints=[("OK", "Save"), ("BACK", "Cancel")],
 
 ## Step 6 — Layout constants
 
-Use these exact constants (shared across all tools):
+Import the shared constants — never copy the numbers; heights derive from font
+metrics (ADR-0020):
 
 ```python
-_HEADER_H = 18   # px
-_FOOTER_H = 14   # px — reserve for key hints (HINT_H = 13)
-_ROW_H    = 14   # px — table row height
-_PAD_X    = 4    # px — horizontal padding
-_PAD_Y    = 2    # px — vertical padding
+from flint.ui.primitives import HEADER_H          # tool header strip
+from flint.ui.key_hints import HINT_H             # footer (either kind)
+from pixie.widgets import ROW_H                   # table row height
+_PAD_X = 4    # px — horizontal padding
+_PAD_Y = 4    # px — vertical padding; the action bar (ACTION_BAR_H = HINT_H + 3)
+              #      rises 3 px into this pad, so never reserve less than 4 px
 ```
 
 Content area:
 ```python
-content_top    = _HEADER_H + _PAD_Y
-content_bottom = img.height - _FOOTER_H - _PAD_Y
+content_top    = HEADER_H + _PAD_Y
+content_bottom = img.height - HINT_H - _PAD_Y
 content_left   = _PAD_X
 content_right  = img.width - _PAD_X
 ```
@@ -335,7 +341,7 @@ class MyTool:
         # ...
 
         # Footer hints — always pass text_color=_t.muted
-        render_key_hints(draw, img, hints=[("OK", "Run"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(draw, img, hints=[("OK", "Run"), ("ESC", "Exit")], text_color=_t.muted)
 
     def _render_something(self, draw: ScaledDraw, img, _t: Theme) -> None:
         # Helpers always receive _t as a parameter — never re-resolve theme here
@@ -371,15 +377,15 @@ Run the ui-review checklist mentally before `make lint && make test`:
 - [ ] No decoration (no gradients, no heavy shadows, radius ≤ 2px)
 - [ ] Labels are short, uppercase or title-case
 - [ ] No direct `draw.text()` / `draw.rectangle()` / `draw.line()` / `draw.ellipse()` in tool code — use existing widgets or `Canvas`
-- [ ] Key priority order followed (ADR-0012): `OK → BACK → TAB → F1(reserved) → F2 → F3 → F4` — no skipping, no lower-priority key bound while higher is idle
-- [ ] **F1 / KEY1 is reserved for help (ADR-0014)** — tool must NOT use F1 for any other action; `ToolScreen` intercepts it
+- [ ] Key assignment follows ADR-0022: `OK` primary, `ESC` exit, `TAB` focus only, slots `KEY1`→`KEY5` (keys 4–8) left to right without gaps
+- [ ] Tool never handles `HELP`/`h` (`ToolScreen` owns it); text-field tools implement `is_text_editing()`
 - [ ] Tool defines `help_text` (or `help_painter` for rich content) — mandatory (ADR-0014)
 - [ ] Primary action reachable via OK (keyboard-optional); BACK exits in all states
-- [ ] `on_key` accepts both `KEYx` and `Fx` tokens for the same slot starting at F2 (e.g. `key in ("KEY2", "F2")`)
-- [ ] Footer uses `render_key_hints()` — not a hand-drawn bar
+- [ ] Slot labels and slot dispatch come from one list; slot actions that delete saved data confirm first; no `"F2"` bindings
+- [ ] Footer uses `render_action_bar()` or `render_key_hints()` (never both) — not a hand-drawn bar
 - [ ] `render_key_hints()` called with `text_color=_t.muted`
 - [ ] Footer `HINT_H` space is subtracted from content bottom
-- [ ] Key labels are hardware-agnostic: `OK`, `BACK`, `TAB`, `F1`, `F2`, `▲▼`, `◄ ►` — never `KEY1`…`KEY5`, never `↑↓←→`, never plain words
+- [ ] Text-footer key names are physical: `OK`, `ESC`, `TAB`, `▲▼`, `◄ ►` — never `BACK`, `F1`…`F4`, `KEY1`…`KEY5`, never `↑↓←→`, never plain words
 - [ ] Hint descriptions are verb, title-case, ≤ 10 chars
 
 ---

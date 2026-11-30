@@ -336,21 +336,34 @@ The central area must:
 
 ---
 
-## Footer Actions
+## Footer Actions (ADR-0022)
 
-Important actions should be placed:
+A screen shows exactly one of two footers.
 
-* bottom-right corner
-* compact
-* short labels
-
-### Examples
+**Positional action bar** — when the screen has secondary actions. The CardputerZero's
+number keys **4–8** sit directly below the display; each footer slot is drawn over its
+key with a short tick pointing down to it (slot centers x = 49, 105, 161, 217, 273,
+52 px wide, labels ≤ 48 px). `OK` and `ESC` are implicit.
 
 ```text
-[OK] Run
-[OK] Save
-[OK] Connect
+ Save   Delete  Export    ·      ·
+   │       │       │      │      │
+   4       5       6      7      8
 ```
+
+**Text hint footer** — when the screen only uses `OK`, `ESC`, `TAB` or letters. Physical
+key names, up to 4 hints:
+
+```text
+OK Open │ ▲▼ Move │ ESC Back
+```
+
+Rules:
+
+* short labels — a verb, title case, ≤ 6 characters in the action bar (monospace 12 px)
+* the most important action on the left
+* `ESC` always exits; `TAB` only moves focus between fields — mode, sort and view toggles are actions too and go to a slot
+* help is the `h` key, flagged by `h:help` in the status bar — it never takes a footer slot
 
 ---
 

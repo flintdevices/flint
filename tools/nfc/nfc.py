@@ -7,18 +7,20 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import replace
+from functools import partial
 from typing import Any, Callable
 
 from flint.core.tool import flint_tool
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from pixie.keys import KEY2
+from pixie.keys import KEY1, KEY2, KEY3, KEY4, KEY5
+from pixie.widgets.modal import Modal
 from pixie.screens.detail_screen import DetailField, DetailScreen  # noqa: F401 (kept for parity/future use)
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import (
-    ButtonPad, CardGlyph, PadButton, ProgressBar, RadarPulse, ScrollableTable, StatCard,
+    CardGlyph, ProgressBar, RadarPulse, ScrollableTable, StatCard,
     StatsGrid, StepTracker, StringEditor, ROW_H,
 )
 from tools.nfc._library import Library
@@ -257,6 +259,8 @@ def _tag_export(tag: dict) -> dict:
     }
 
 
+_SLOT_KEYS = (KEY1, KEY2, KEY3, KEY4, KEY5)   # number keys 4–8 (ADR-0022)
+
 @flint_tool
 class NfcTool:
     id       = "nfc"
@@ -271,7 +275,9 @@ format as a Flipper Zero.
 # Controls
 OK      Open the selected item / primary action
 UP DOWN Move
-BACK    Exit
+4       Delete a saved tag (asks first) / Save a written tag
+ESC     Exit
+h       This help
 """
 
     cli_params: list[ParamDef] = [
@@ -290,6 +296,7 @@ BACK    Exit
 
     def __init__(self, library: "Library | None" = None) -> None:
         self._lib = library or Library()
+        self._modal: Modal | None = None
         self._ctx: Any = None
         self._screen = "home"
         self._home_sel = 0
@@ -315,7 +322,9 @@ BACK    Exit
         self._saved_sel = 0
         self._saved_open: "str | None" = None
         self._saved_msg: "tuple[str, str] | None" = None
-        self._saved_pad: "ButtonPad" = ButtonPad(buttons=[])
+        # (label, action) pairs for the saved-file view, left to right on keys
+        # 4–8 (ADR-0022); OK runs the first one.
+        self._saved_actions: list[tuple[str, str]] = []
         self._saved_blocked_reason: "str | None" = None
         self._saved_rename_editor: "StringEditor | None" = None
 
@@ -364,8 +373,21 @@ BACK    Exit
             self._render_write(c, img, theme)
         else:
             self._render_home(c, img, theme)
+        if self._modal is not None and self._modal.active:
+            self._modal.render(c, img)
+
+    def is_text_editing(self, ctx: Any) -> bool:
+        """True while a text field has focus, so the input filter leaves
+        f/x/z/c, 4–8 and h as typed characters (ADR-0022)."""
+        return (
+            (self._screen == "saved_rename" and self._saved_rename_editor is not None)
+            or self._write_editor is not None
+        )
 
     def on_key(self, ctx: Any, key: str) -> "str | None":
+        if self._modal is not None and self._modal.active:
+            self._modal.on_key(key)
+            return None
         if self._screen == "home":
             return self._on_key_home(key)
         if self._screen == "read":
@@ -465,11 +487,11 @@ BACK    Exit
 
         if self._read_error:
             draw_error(c, img, t, body, self._read_error)
-            render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
             return
         if not self._read_tags:
             draw_waiting(c, img, t, body, "Place a tag on the reader", ["Hold a tag or card flat", "on the reader."])
-            render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
             return
 
         self._read_table.rows = [
@@ -495,7 +517,7 @@ BACK    Exit
             # shifted left of the RadarPulse spot above so the two don't
             # overlap.
             CardGlyph(found=True, phase=anim_phase()).render(c, img, (w - 56, 2, 30, 18))
-        render_key_hints(c, img, hints=[("OK", "Details"), ("BACK", "Back")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("OK", "Details"), ("ESC", "Back")], text_color=t.muted)
 
     def _on_key_read(self, key: str) -> "str | None":
         if key in ("UP", "DOWN") and self._read_tags:
@@ -524,7 +546,7 @@ BACK    Exit
         draw_tool_header(c, img, "TAG DETAILS", title_color=t.accent, bg_color=t.status_bg)
         content_top = HEADER_H + _PAD_Y
         if tag is None:
-            render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
             return
 
         pages = tag.get("pages")
@@ -551,7 +573,7 @@ BACK    Exit
             c.text((_PAD_X, content_top + grid_h + _PAD_Y), msg[:40],
                     font=_default_font(t.font_size_xs), fill=t.muted)
 
-        render_key_hints(c, img, hints=[("OK", "Save"), ("BACK", "Back")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("OK", "Save"), ("ESC", "Back")], text_color=t.muted)
 
     def _on_key_read_detail(self, key: str) -> "str | None":
         if key == "OK":
@@ -595,14 +617,29 @@ BACK    Exit
             # not wrap, so the break is explicit here.
             draw_alert(img, (_PAD_X, content_top, w - _PAD_X, content_top + 40),
                        "No saved tags yet. Use Read, or copy\n.nfc files to ~/.flint/nfc.", draw=c)
-            render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
             return
         self._table.rows = [[name] for name in self._saved_files]
         self._table.selected_index = self._saved_sel
         _follow_table_selection(self._table, self._saved_sel, len(self._saved_files),
                                  content_bottom - content_top)
         self._table.render(c, img, (0, content_top, w, content_bottom - content_top))
-        render_key_hints(c, img, hints=[("OK", "Open"), ("F2", "Delete"), ("BACK", "Back")], text_color=t.muted)
+        render_action_bar(c, img, ["Delete"])
+
+    def _on_delete_result(self, confirmed: bool, *, name: str) -> None:
+        if confirmed:
+            self._delete_saved(name)
+
+    def _on_saved_file_delete(self, confirmed: bool, *, name: str) -> None:
+        if confirmed:
+            self._delete_saved(name)
+            self._screen = "saved"
+
+    def _delete_saved(self, name: str) -> None:
+        path = self._lib.resolve(name)
+        if path is not None:
+            self._lib.delete(path)
+        self._enter_saved()
 
     def _on_key_saved(self, key: str) -> "str | None":
         if key in ("UP", "DOWN") and self._saved_files:
@@ -613,11 +650,11 @@ BACK    Exit
             self._enter_saved_file(self._saved_files[self._saved_sel])
             self._screen = "saved_file"
             return None
-        if key in (KEY2, "F2") and self._saved_files:
-            path = self._lib.resolve(self._saved_files[self._saved_sel])
-            if path is not None:
-                self._lib.delete(path)
-            self._enter_saved()
+        if key == KEY1 and self._saved_files:
+            # A single bare key (4) now deletes, so ask first (ADR-0022).
+            name = self._saved_files[self._saved_sel]
+            self._modal = Modal("Delete tag?", name[:24],
+                                on_result=partial(self._on_delete_result, name=name))
             return None
         if key == "BACK":
             self._screen = "home"
@@ -632,15 +669,11 @@ BACK    Exit
             blocked = _saved_write_blocked_reason(nfc_file)
         except Exception:
             blocked = "unreadable"
-        buttons = []
-        col = 0
+        actions: list[tuple[str, str]] = []
         if blocked is None:
-            buttons.append(PadButton(key="write", label="Write", glyph="text", col=col, row=0))
-            col += 1
-        buttons.append(PadButton(key="rename", label="Rename", glyph="text", col=col, row=0))
-        col += 1
-        buttons.append(PadButton(key="delete", label="Delete", glyph="text", col=col, row=0))
-        self._saved_pad = ButtonPad(buttons=buttons)
+            actions.append(("Write", "write"))
+        actions += [("Rename", "rename"), ("Delete", "delete")]
+        self._saved_actions = actions
         self._saved_blocked_reason = blocked
 
     def _render_saved_file(self, c: Any, img: Any, theme: Any) -> None:
@@ -674,30 +707,30 @@ BACK    Exit
         if unreadable_reason:
             draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), unreadable_reason, draw=c)
             pad_top += 20
-        elif self._saved_blocked_reason and "write" not in [b.key for b in self._saved_pad.buttons]:
+        elif self._saved_blocked_reason and "write" not in [a for _, a in self._saved_actions]:
             draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), self._saved_blocked_reason, draw=c)
             pad_top += 20
-        pad_h = h - HINT_H - _PAD_Y - pad_top
-        self._saved_pad.render(c, img, (_PAD_X, pad_top, w - 2 * _PAD_X, pad_h))
 
         if self._saved_msg:
             from flint.display.config import _default_font
             c.text((_PAD_X, h - HINT_H - 12), self._saved_msg[1][:40],
                     font=_default_font(t.font_size_xs), fill=t.muted)
-        render_key_hints(c, img, hints=[("◄ ►", "Select"), ("OK", "Run"), ("BACK", "Back")], text_color=t.muted)
+        render_action_bar(c, img, [label for label, _ in self._saved_actions])
 
     def _on_key_saved_file(self, key: str) -> "str | None":
-        if key in ("LEFT", "RIGHT", "UP", "DOWN"):
-            self._saved_pad.move(key)
-            return None
-        if key == "OK":
-            action = self._saved_pad.focused.key if self._saved_pad.focused else None
-            if action == "delete":
-                path = self._lib.resolve(self._saved_open) if self._saved_open else None
-                if path is not None:
-                    self._lib.delete(path)
-                self._screen = "saved"
-                self._enter_saved()
+        action: str | None = None
+        if key == "OK" and self._saved_actions:          # OK = first slot
+            action = self._saved_actions[0][1]
+        elif key in _SLOT_KEYS:
+            slot = _SLOT_KEYS.index(key)
+            if slot < len(self._saved_actions):
+                action = self._saved_actions[slot][1]
+        if action is not None:
+            if action == "delete" and self._saved_open:
+                # A single bare key fires this, so ask first (ADR-0022).
+                name = self._saved_open
+                self._modal = Modal("Delete tag?", name[:24],
+                                    on_result=partial(self._on_saved_file_delete, name=name))
             elif action == "rename":
                 current = (self._saved_open or "").removesuffix(".nfc")
                 self._saved_rename_editor = StringEditor(current)
@@ -722,7 +755,7 @@ BACK    Exit
         if editor is not None:
             c.text((_PAD_X, HEADER_H + 10), editor.display,
                     font=_default_font(t.font_size_md), fill=t.fg)
-        render_key_hints(c, img, hints=[("OK", "Confirm"), ("BACK", "Cancel")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("OK", "Confirm"), ("ESC", "Cancel")], text_color=t.muted)
 
     def _on_key_saved_rename(self, key: str) -> "str | None":
         editor = self._saved_rename_editor
@@ -798,7 +831,7 @@ BACK    Exit
                 hints.append(("◄ ►", "Kind"))
             else:
                 hints.append(("OK", "Edit"))
-            hints.append(("BACK", "Home"))
+            hints.append(("ESC", "Home"))
             render_key_hints(c, img, hints=hints, text_color=t.muted)
             return
 
@@ -814,7 +847,7 @@ BACK    Exit
                     c.text((body[0] + 68, body[1] + 34), f"{done}/{total} pages", font=small, fill=t.muted)
             else:
                 draw_waiting(c, img, t, body, "Place a blank tag", ["Hold it flat on the reader."])
-            render_key_hints(c, img, hints=[("BACK", "Cancel")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Cancel")], text_color=t.muted)
             return
 
         label, detail = self._write_outcome or ("error", "unknown")
@@ -822,17 +855,13 @@ BACK    Exit
             CardGlyph(found=True, phase=anim_phase()).render(c, img, (body[0], body[1], 72, 46))
             c.text((body[0] + 84, body[1] + 8), "Written ✓", font=_default_font(t.font_size_md), fill=t.fg)
             c.text((body[0] + 84, body[1] + 26), detail[:26], font=small, fill=t.muted)
-            # Short labels: 3 tool hints + the ToolScreen-injected F1 fill
-            # the 4-slot footer exactly; "Write another"/"Save as .nfc"
-            # overflowed their slots (caught by rendering this state to
-            # PNG, not by a test -- nothing measured the footer text).
-            hints = [("OK", "New")]
             if self._write_offer_save:
-                hints.append(("TAB", "Save"))
-            hints.append(("BACK", "Home"))
+                render_action_bar(c, img, ["Save"])
+                return
+            hints = [("OK", "New"), ("ESC", "Home")]
         else:
             draw_error(c, img, t, body, detail)
-            hints = [("OK", "Retry"), ("BACK", "Home")]
+            hints = [("OK", "Retry"), ("ESC", "Home")]
         render_key_hints(c, img, hints=hints, text_color=t.muted)
 
     def _on_key_write(self, key: str) -> "str | None":
@@ -850,7 +879,7 @@ BACK    Exit
             self._write_preset_message = None
             self._write_focus = 0
             return None
-        if key == "TAB" and self._write_offer_save and self._write_outcome and self._write_outcome[0] == "ok":
+        if key == KEY1 and self._write_offer_save and self._write_outcome and self._write_outcome[0] == "ok":
             self._save_last_write()
             return None
         if key == "BACK":

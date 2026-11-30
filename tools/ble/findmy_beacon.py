@@ -85,10 +85,10 @@ class FindMyBeaconTool(FormScreenBase):
 Broadcasts an Apple FindMy advertisement packet to appear as a lost device.
 
 # Controls
-OK / TAB   Toggle beacon on / off
+OK         Toggle beacon on / off
 ◄ ►        Change setting
 ▲▼         Navigate rows
-BACK       Exit
+ESC        Exit
 """
 
     cli_params: list[ParamDef] = [
@@ -181,7 +181,7 @@ BACK       Exit
         pass  # beacon outlives the tool screen by design
 
     def on_key(self, ctx: Any, key: str) -> str | tuple | None:  # type: ignore[override]
-        if key in ("OK", "TAB"):
+        if key == "OK":
             self._toggle_beacon()
             return None
         if key in ("LEFT", "RIGHT") and self.at_row("mac"):
@@ -205,7 +205,7 @@ BACK       Exit
     # --- key hints -----------------------------------------------------------
 
     def _key_hints(self) -> list[tuple[str, str]]:
-        return [("OK", "Toggle"), ("◄ ►", "Change"), ("▲▼", "Move"), ("BACK", "Exit")]
+        return [("OK", "Toggle"), ("◄ ►", "Change"), ("▲▼", "Move"), ("ESC", "Exit")]
 
     # --- internals -----------------------------------------------------------
 

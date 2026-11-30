@@ -150,7 +150,7 @@ hardware.
 
 # Controls
 OK      Retry the read; in the details, save the result
-BACK    Exit; in the details, back to the retry screen
+ESC     Exit; in the details, back to the retry screen
 """
 
     cli_params: list[ParamDef] = []
@@ -213,7 +213,7 @@ BACK    Exit; in the details, back to the retry screen
             self._result = result
             self._detail = DetailScreen(
                 "EMV CARD", _result_fields(result, found), module_name="emv_read",
-                key_hints=[("OK", "Save"), ("▲▼", "Scroll"), ("BACK", "Back")],
+                key_hints=[("OK", "Save"), ("▲▼", "Scroll"), ("ESC", "Back")],
             )
         except Exception as exc:
             self._error = str(exc) or type(exc).__name__
@@ -258,18 +258,18 @@ BACK    Exit; in the details, back to the retry screen
         if self._error:
             StepTracker(_STEPS, 0 if self._found is None else 1).render(c, img, tracker)
             draw_error(c, img, _t, body, self._error)
-            hints = [("OK", "Retry"), ("BACK", "Exit")]
+            hints = [("OK", "Retry"), ("ESC", "Exit")]
         elif self._reading and self._found is None:
             StepTracker(_STEPS, 0).render(c, img, tracker)
             draw_waiting(c, img, _t, body, "Tap your card",
                          ["Place a contactless bank", "card flat on the reader."],
                          elapsed=time.monotonic() - self._started, timeout=_SELECT_TIMEOUT_S)
-            hints = [("BACK", "Exit")]
+            hints = [("ESC", "Exit")]
         elif self._reading:
             StepTracker(_STEPS, 1).render(c, img, tracker)
             draw_waiting(c, img, _t, body, "Reading...",
                          ["Card found. Keep it still", "until the read finishes."], found=True)
-            hints = [("BACK", "Exit")]
+            hints = [("ESC", "Exit")]
         elif self._result is not None:
             StepTracker(_STEPS, 3).render(c, img, tracker)
             x, y, bw, _bh = body
@@ -287,9 +287,9 @@ BACK    Exit; in the details, back to the retry screen
                 msg = "Saved to your loot folder." if saved else "Save failed. Try OK again."
                 variant = "success" if saved else "error"
             draw_alert(img, (x, y + 58, x + bw, y + 76), msg, draw=c, variant=variant)
-            hints = [("OK", "Save"), ("▼", "Details"), ("BACK", "Back")]
+            hints = [("OK", "Save"), ("▼", "Details"), ("ESC", "Back")]
         else:
-            hints = [("OK", "Retry"), ("BACK", "Exit")]
+            hints = [("OK", "Retry"), ("ESC", "Exit")]
         render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def on_key(self, ctx: Any, key: str) -> "str | None":

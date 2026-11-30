@@ -86,10 +86,9 @@ def test_on_key_key1_toggles_capture(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_tab_toggles_capture(tool, ctx):
+def test_on_key_tab_no_longer_toggles_capture(tool, ctx):
+    """ADR-0022: TAB only switches view/mode; start/stop is OK or slot 1."""
     tool.init(ctx)
-    tool.on_key(ctx, "TAB")
-    assert tool._running
     tool.on_key(ctx, "TAB")
     assert not tool._running
     tool.deinit(ctx)

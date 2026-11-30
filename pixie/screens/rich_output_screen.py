@@ -86,4 +86,4 @@ class RichOutputScreen:
             layout.widget.render(draw, img, layout.rect)
 
     def _render_footer(self, draw: "RenderTarget", img: "Image.Image") -> None:
-        render_key_hints(draw, img, [("◄ ►", "Screens"), ("BACK", "Back")])
+        render_key_hints(draw, img, [("◄ ►", "Screens"), ("ESC", "Back")])

@@ -37,7 +37,7 @@ you're authorized to test.
 TAB          Switch between KEY and FREQ
 LEFT/RIGHT   Adjust the focused field
 OK           Send
-BACK         Exit
+ESC          Exit
 """
 
     def __init__(self) -> None:
@@ -105,7 +105,7 @@ BACK         Exit
             draw_alert(img, box, f"Sent 0x{self._last_sent:06X}", draw=c, variant="success")
 
         render_key_hints(c, img, hints=[
-            ("OK", "Send"), ("TAB", "Switch"), ("BACK", "Exit"),
+            ("OK", "Send"), ("TAB", "Switch"), ("ESC", "Exit"),
         ], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:

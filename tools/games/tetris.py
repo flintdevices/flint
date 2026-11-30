@@ -14,7 +14,6 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from pixie.keys import KEY1
 from pixie.widgets.canvas import Canvas
 
 if TYPE_CHECKING:
@@ -105,7 +104,7 @@ LEFT / RIGHT   Move piece
 UP             Rotate
 DOWN           Drop faster
 OK             Pause / resume
-BACK           Exit
+ESC            Exit
 """
 
     def __init__(self) -> None:
@@ -217,7 +216,7 @@ BACK           Exit
             draw, rect, score, level, lines, nidx, nshape, _t
         )).render(c, img, panel_rect)
 
-        render_key_hints(c, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("ESC", "Exit")], text_color=_t.muted)
 
     def _paint_board(self, c, rect, board, piece, px, py, pcolor, game_over, _t) -> None:
         x, y, w, h = rect
@@ -316,7 +315,7 @@ BACK           Exit
                     ny += 1
                 self._piece_y = ny
                 self._lock_piece()
-            elif key in (KEY1, "TAB"):
+            elif key == "TAB":
                 rotated = _rotate(self._piece)
                 if _can_place(self._board, rotated, self._piece_x, self._piece_y):
                     self._piece = rotated

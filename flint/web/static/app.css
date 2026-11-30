@@ -185,8 +185,8 @@ body {
 
 /* ── Function buttons (F1/F2/F3) ── */
 #fn-buttons {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
   gap: 2px;
 }
 
@@ -213,7 +213,7 @@ body {
 @media (max-width: 480px) {
   #panel-device { padding: 12px 8px; gap: 12px; }
   #controls { flex-wrap: wrap; justify-content: center; }
-  #fn-buttons { flex-direction: row; }
+  #fn-buttons { grid-template-columns: repeat(6, 44px); }
 }
 
 /* ── Terminal panel ── */

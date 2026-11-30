@@ -15,7 +15,7 @@ nl80211-based wireless interface configuration tool.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/wifi/shell_tools/iw.yaml"
 

@@ -28,7 +28,7 @@ class MyTool:
         draw.text((4, 4), self.name, fill="white")
 
     def on_key(self, ctx, key: str) -> str | None:
-        # Keys: UP, DOWN, LEFT, RIGHT, OK, KEY1..KEY5, BACK
+        # Keys: UP, DOWN, LEFT, RIGHT, OK, TAB, KEY1..KEY5 (number keys 4–8), BACK
         # Return "BACK" to signal the shell to pop the navigation stack.
         if key == "BACK":
             return "BACK"
@@ -61,23 +61,35 @@ def init(self, ctx) -> None:
 
 The interface must be fully usable on both. Pass `has_keyboard` to widgets that adapt their behavior.
 
-## Key hints footer
+## Keys and footer (ADR-0022)
 
-Every tool must render key hints using the standard footer bar — never hardcode hint strings inline:
+`OK` runs the primary action, `ESC` (`BACK`) exits, `TAB` moves focus between fields, and the bare number keys **4–8** under the display are the action slots `KEY1`–`KEY5`. `h` opens help. See [tools/CLAUDE.md](../tools/CLAUDE.md#key-assignment-adr-0022) for the full rules.
+
+A screen draws **one** of two footers — never hardcode hint strings inline:
 
 ```python
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from pixie.keys import KEY1, KEY2
 
 def render(self, draw, img):
     # ... draw content above img.height - HINT_H ...
-    render_key_hints(draw, img, [("OK", "Run"), ("BACK", "Cancel")])
+    # Screen with action slots: one label above each physical key (4, 5, …)
+    render_action_bar(draw, img, ["Save", "Delete"])
+    # …or, for a screen with no slot actions, the text footer:
+    # render_key_hints(draw, img, [("OK", "Run"), ("ESC", "Cancel")])
+
+def on_key(self, ctx, key):
+    if key == KEY1:
+        self._save()
+    elif key == KEY2:
+        self._delete()
 ```
 
-`HINT_H = 13` is the height of the footer bar. Subtract it from your content area to avoid overlap.
+`HINT_H` is the height of either footer. Subtract it from your content area to avoid overlap. Action-bar labels must fit 48 px — 6 characters in the device's monospace font.
 
 ## Help text (mandatory)
 
-Every tool must define a `help_text` class attribute immediately after `icon`. It is shown when the user presses F1:
+Every tool must define a `help_text` class attribute immediately after `icon`. It is shown when the user presses `h`:
 
 ```python
     help_text = """\
@@ -86,14 +98,15 @@ One-line description of what the tool does.
 
 # Controls
 OK      Primary action
-TAB     Secondary action (if any)
-BACK    Exit
+4       Secondary action (if any)
+ESC     Exit
 """
 ```
 
 - Lines starting with `#` are rendered as headings (accent color).
 - All other lines are body text. Content scrolls automatically with UP/DOWN.
-- **F1 is reserved for help** — never use F1 / KEY1 for any other action (ADR-0014).
+- **`h` is reserved for help** — `ToolScreen` handles it; never bind it in a tool (ADR-0022).
+- A tool with a text field must implement `is_text_editing(self, ctx)` so `h`, 4–8 and f/x/z/c are typed instead of remapped.
 - For a rich custom layout, define `help_painter(draw, img, rect) -> int | None` instead.
 
 ## Focus management

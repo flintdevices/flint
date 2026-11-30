@@ -16,7 +16,7 @@ Metasploit payload generator.
 
 # Controls
 OK      Generate
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/msfvenom.yaml"
     # Optional: Metasploit is ~1.5GB and not in Debian/RPi OS repos, so it must

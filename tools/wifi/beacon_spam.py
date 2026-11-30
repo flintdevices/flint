@@ -39,7 +39,7 @@ Broadcasts hundreds of fake Wi-Fi network names.
 # Controls
 OK      Start / stop
 TAB     Change mode
-BACK    Exit
+ESC     Exit
 """
     dependencies = [Dependency(name="mdk4", required=True)]
 

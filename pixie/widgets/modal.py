@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import Callable, TYPE_CHECKING
 
 from pixie.font import load_font, load_icon_font
+from pixie.layout import text_row_height
 from pixie.tokens import BG_ELEVATED, STONE_600, TEXT_INVERSE, TEXT_PRIMARY, VOID, TEXT_SIZE, CYAN_500, TEXT_MUTED
 
 if TYPE_CHECKING:
@@ -9,6 +10,9 @@ if TYPE_CHECKING:
     from pixie.render_target import RenderTarget
     from pixie.theme_provider import ThemeProvider
 
+
+_BTN_PAD = 4      # vertical padding inside a YES/NO button
+_BTN_MARGIN = 6   # gap between the buttons and the box bottom edge
 
 class Modal:
     """Confirmation overlay drawn on top of the current screen."""
@@ -75,22 +79,32 @@ class Modal:
 
         title_x = box_x0 + 8
         if self._sprite:
-            draw.text((title_x, box_y0 + 6), self._sprite, fill=accent, font=icon_font)
+            draw.text((title_x, box_y0 + text_row_height(TEXT_SIZE["sm"], pad=_BTN_PAD) // 2),
+                      self._sprite, fill=accent, font=icon_font, anchor="lm")
             try:
                 sw = int(draw.textlength(self._sprite, font=icon_font))
             except Exception:
                 sw = TEXT_SIZE["sm"]
             title_x += sw + 4
 
-        draw.text((title_x, box_y0 + 6), self._title, fill=accent, font=font_sm)
-        draw.line([(box_x0, box_y0 + 18), (box_x1, box_y0 + 18)], fill=STONE_600, width=1)
+        # Row heights from font metrics (ADR-0020) so descenders never touch
+        # the separator line.
+        title_h = text_row_height(TEXT_SIZE["sm"], pad=_BTN_PAD)
+        draw.text((title_x, box_y0 + title_h // 2), self._title, fill=accent, font=font_sm, anchor="lm")
+        draw.line([(box_x0, box_y0 + title_h), (box_x1, box_y0 + title_h)], fill=STONE_600, width=1)
 
-        msg_y = box_y0 + 22
+        msg_y = box_y0 + title_h + 4
+        msg_step = text_row_height(TEXT_SIZE["xs"], pad=0)
         for line in self._message.split("\n"):
             draw.text((box_x0 + 8, msg_y), line, fill=TEXT_PRIMARY, font=font_xs)
-            msg_y += 12
+            msg_y += msg_step
 
-        btn_y = box_y1 - 20
+        # Button height comes from the font metrics (ADR-0020); a hand-tuned
+        # 14 px box clipped the 12 px labels at the bottom edge.
+        btn_h = text_row_height(TEXT_SIZE["xs"], pad=_BTN_PAD)
+        btn_y = box_y1 - _BTN_MARGIN - btn_h
+        btn_y1 = btn_y + btn_h - 1
+        btn_cy = (btn_y + btn_y1) // 2
         mid_x = (box_x0 + box_x1) // 2
 
         confirm_fill = accent if self._focus == 0 else None
@@ -98,8 +112,10 @@ class Modal:
         cancel_fill  = accent if self._focus == 1 else None
         cancel_text  = TEXT_INVERSE if self._focus == 1 else muted
 
-        draw.rectangle([box_x0 + 8, btn_y, mid_x - 4, btn_y + 14], fill=confirm_fill, outline=accent, width=1)
-        draw.text((box_x0 + 14, btn_y + 2), self._confirm, fill=confirm_text, font=font_xs)
+        cx0, cx1 = box_x0 + 8, mid_x - 4
+        draw.rectangle([cx0, btn_y, cx1, btn_y1], fill=confirm_fill, outline=accent, width=1)
+        draw.text(((cx0 + cx1) // 2, btn_cy), self._confirm, fill=confirm_text, font=font_xs, anchor="mm")
 
-        draw.rectangle([mid_x + 4, btn_y, box_x1 - 8, btn_y + 14], fill=cancel_fill, outline=muted, width=1)
-        draw.text((mid_x + 10, btn_y + 2), self._cancel, fill=cancel_text, font=font_xs)
+        nx0, nx1 = mid_x + 4, box_x1 - 8
+        draw.rectangle([nx0, btn_y, nx1, btn_y1], fill=cancel_fill, outline=muted, width=1)
+        draw.text(((nx0 + nx1) // 2, btn_cy), self._cancel, fill=cancel_text, font=font_xs, anchor="mm")

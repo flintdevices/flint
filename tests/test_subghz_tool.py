@@ -144,7 +144,7 @@ def test_saved_open_send_and_back(tool, ctx, lib):
     before = _render(tool).tobytes()
     tool.on_key(ctx, "OK")
     assert tool._screen == subghz._FILE
-    assert tool._actions.focus == "Send"
+    assert tool._action_labels[0] == "Send"         # OK = first slot = Send
     assert _render(tool).tobytes() != before
     tool.on_key(ctx, "OK")
     assert _wait(lambda: tool._sent_at is not None)
@@ -156,7 +156,7 @@ def test_saved_unsupported_file_has_no_send_and_explains_why(tool, ctx, lib):
     lib.save(SubFile(frequency=433_920_000, protocol="KeeLoq", bits=66, key=5), "Keeloq")
     _open_saved(tool, ctx)
     tool.on_key(ctx, "OK")
-    assert tool._actions.focus == "Rename"
+    assert tool._action_labels == ["Rename", "Delete"]   # no Send slot
     _render(tool)
 
 
@@ -171,8 +171,8 @@ def test_saved_decode_raw_offers_to_save_the_protocol_key(tool, ctx, lib, tmp_pa
     _open_saved(tool, ctx)
     tool.on_key(ctx, "OK")
     assert tool._screen == subghz._FILE
-    assert tool._actions.focus == "Decode"
-    tool.on_key(ctx, "OK")
+    assert tool._action_labels[:2] == ["Send", "Decode"]
+    tool.on_key(ctx, "KEY2")                        # Decode is slot 2 (key 5)
     assert tool._screen == subghz._NAME
     tool.on_key(ctx, "OK")                          # accept the suggested name
     assert tool._screen == subghz._FILE
@@ -188,7 +188,7 @@ def test_saved_decode_is_absent_for_an_undecodable_raw_file(tool, ctx, lib):
     lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Noise")
     _open_saved(tool, ctx)
     tool.on_key(ctx, "OK")
-    assert tool._actions.focus != "Decode"
+    assert "Decode" not in tool._action_labels
 
 
 def test_saved_unreadable_file_opens_with_the_reason(tool, ctx, tmp_path):
@@ -200,14 +200,16 @@ def test_saved_unreadable_file_opens_with_the_reason(tool, ctx, tmp_path):
     _render(tool)
 
 
-def test_saved_delete_with_tab_asks_first(tool, ctx, lib, tmp_path):
+def test_saved_delete_slot_asks_first(tool, ctx, lib, tmp_path):
     lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Gate")
     _open_saved(tool, ctx)
-    tool.on_key(ctx, "TAB")
+    # Saved root: slot 1 = Download, slot 2 = Delete (ADR-0022)
+    assert [label for label, _ in tool._browse_actions()] == ["Get DB", "Delete"]
+    tool.on_key(ctx, "KEY2")
     assert tool._modal is not None
     tool.on_key(ctx, "BACK")                        # NO
     assert (tmp_path / "Gate.sub").exists()
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY2")
     tool.on_key(ctx, "OK")                          # YES
     assert not (tmp_path / "Gate.sub").exists()
 
@@ -218,8 +220,7 @@ def test_saved_rename_from_the_file_view(tool, ctx, lib, tmp_path):
     lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Gate")
     _open_saved(tool, ctx)
     tool.on_key(ctx, "OK")
-    tool.on_key(ctx, "RIGHT")                       # Send -> Rename
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY2")                        # Rename is slot 2 (key 5)
     assert tool._screen == subghz._NAME
     tool._editor = StringEditor("Front gate")
     tool.on_key(ctx, "OK")
@@ -240,8 +241,8 @@ def test_saved_folders_navigate(tool, ctx, lib, tmp_path):
 def test_saved_root_download_row_opens_confirm_screen(tool, ctx):
     from tools.rf import subghz
     _open_saved(tool, ctx)
-    assert ("F2", "Download") in tool._browse_hints()
-    tool.on_key(ctx, "F2")
+    assert tool._browse_actions()[0][0] == "Get DB"
+    tool.on_key(ctx, "KEY1")
     assert tool._screen == subghz._DOWNLOAD
     assert tool._dl["state"] == "confirm"
 
@@ -252,7 +253,7 @@ def test_saved_download_row_says_update_once_database_exists(tool, ctx, lib):
     db_file.parent.mkdir(parents=True)
     save_sub(db_file, SubFile(frequency=433_920_000, raw=[1, -1]))
     _open_saved(tool, ctx)
-    assert ("F2", "Update") in tool._browse_hints()
+    assert tool._browse_actions()[0][0] == "Update"
 
 
 def test_download_flow_confirm_running_done(tool, ctx, lib, monkeypatch, tmp_path):
@@ -267,7 +268,7 @@ def test_download_flow_confirm_running_done(tool, ctx, lib, monkeypatch, tmp_pat
 
     monkeypatch.setattr(_subdb, "download_database", fake_download)
     _open_saved(tool, ctx)
-    tool.on_key(ctx, "F2")                          # "Download database"
+    tool.on_key(ctx, "KEY1")                        # "Download database"
     assert tool._screen == subghz._DOWNLOAD and tool._dl["state"] == "confirm"
     _render(tool)
     tool.on_key(ctx, "OK")                          # start
@@ -287,7 +288,7 @@ def test_download_error_lets_the_user_retry(tool, ctx, monkeypatch):
 
     monkeypatch.setattr(_subdb, "download_database", failing)
     _open_saved(tool, ctx)
-    tool.on_key(ctx, "F2")
+    tool.on_key(ctx, "KEY1")
     tool.on_key(ctx, "OK")
     assert _wait(lambda: tool._dl["state"] == "error")
     _render(tool)
@@ -304,9 +305,10 @@ def test_downloaded_file_has_no_rename_or_delete(tool, ctx, lib):
     _open_saved(tool, ctx)
     tool.on_key(ctx, "OK")                          # open "Community Database/" (only entry)
     tool.on_key(ctx, "DOWN")                        # ".." -> "Honda.sub"
-    tool.on_key(ctx, "TAB")
+    assert tool._browse_actions() == []            # no Delete slot for read-only files
+    tool.on_key(ctx, "KEY1")
     assert tool._modal is None
-    assert tool._notice and "can't be deleted" in tool._notice
+    assert db_file.exists()
 
 
 def test_downloaded_file_opened_hides_rename_and_delete_actions(tool, ctx, lib):
@@ -317,10 +319,10 @@ def test_downloaded_file_opened_hides_rename_and_delete_actions(tool, ctx, lib):
     save_sub(db_file, SubFile(frequency=433_920_000, raw=[1, -1]))
     tool._open_file(db_file)
     assert tool._screen == subghz._FILE
-    labels = [b.key for b in tool._actions.buttons]
+    labels = list(tool._action_labels)
     assert "Rename" not in labels and "Delete" not in labels
-    tool.on_key(ctx, "TAB")
-    assert tool._notice and "can't be deleted" in tool._notice
+    tool.on_key(ctx, "KEY1")                        # no slot actions on the file view
+    assert tool._modal is None and db_file.exists()
 
 
 def _open_raw(tool, ctx):
@@ -341,10 +343,10 @@ def test_raw_tune_record_stop_and_save(tool, ctx, tmp_path):
     tool.on_key(ctx, "OK")                           # STOP
     assert _wait(lambda: not tool._recording)
     assert tool._recorded is not None and tool._recorded.is_raw
-    assert tool._actions.focus == "Send"
+    assert tool._action_labels == ["Send", "Save", "New"]
     done = _render(tool).tobytes()
     assert len({idle, rec, done}) == 3
-    tool.on_key(ctx, "TAB")                          # Save shortcut
+    tool.on_key(ctx, "KEY2")                         # Save is slot 2 (key 5)
     assert tool._screen == subghz._NAME
     tool.on_key(ctx, "OK")
     assert tool._screen == subghz._RAW and tool._rec_saved
@@ -422,7 +424,7 @@ def test_read_detail_save_marks_entry_saved(tool, ctx, tmp_path):
     _wait(lambda: len(tool._history) >= 1)
     tool.on_key(ctx, "OK")
     entry = tool._detail
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY2")                        # Save is slot 2 (key 5)
     assert tool._screen == subghz._NAME
     tool.on_key(ctx, "OK")
     assert tool._screen == subghz._DETAIL and entry.saved
@@ -434,3 +436,13 @@ def test_read_ignores_tuning_while_listening(tool, ctx):
     before = tool._freq_mhz
     tool.on_key(ctx, "RIGHT")
     assert tool._freq_mhz == before
+
+
+def test_saved_file_slot_delete_asks_first(tool, ctx, lib, tmp_path):
+    """ADR-0022: the file view's actions sit on keys 4–7; Delete confirms."""
+    lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Gate")
+    _open_saved(tool, ctx)
+    tool.on_key(ctx, "OK")
+    assert tool._action_labels == ["Send", "Rename", "Delete"]
+    tool.on_key(ctx, "KEY3")
+    assert tool._modal is not None and (tmp_path / "Gate.sub").exists()

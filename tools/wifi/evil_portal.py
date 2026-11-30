@@ -57,7 +57,7 @@ Serves a captive portal page to capture credentials.
 
 # Controls
 OK      Start / stop
-BACK    Exit
+ESC     Exit
 """
     dependencies = [
         Dependency(name="hostapd", required=True),
@@ -233,7 +233,7 @@ BACK    Exit
             ey = img.height - HINT_H - 14
             c.rectangle([0, ey, img.width, img.height - HINT_H], fill=_t.status_bg)
             c.text((4, ey + 1), error[:44], fill=ERROR, font=font_sm)
-            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
 
     def _render_status(self, c: ScaledDraw, img, _t: Theme) -> None:
         if self._screen_idx == 0:
@@ -284,7 +284,7 @@ BACK    Exit
             c.text((4, y), f"{first_field[0]}: {truncated}", fill=WARNING, font=font_sm)
 
         action = "Stop" if running else "Back"
-        render_key_hints(c, img, [("◄ ►", "Screens"), ("OK", action), ("BACK", "Exit")],
+        render_key_hints(c, img, [("◄ ►", "Screens"), ("OK", action), ("ESC", "Exit")],
                          text_color=_t.muted)
 
     def _render_creds_table(self, c: ScaledDraw, img, _t: Theme) -> None:

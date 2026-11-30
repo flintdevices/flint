@@ -100,19 +100,22 @@ def test_on_key_back_signals_exit(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_tab_triggers_repoll(tool, ctx):
-    """TAB must trigger a new poll cycle without raising."""
+def test_on_key_ok_triggers_repoll(tool, ctx):
+    """OK must trigger a new poll cycle without raising."""
     tool.init(ctx)
-    tool.on_key(ctx, "TAB")
+    tool._repoll.clear()
+    tool.on_key(ctx, "OK")
     time.sleep(0.05)
     tool.deinit(ctx)
 
 
-def test_on_key_key1_also_triggers_repoll(tool, ctx):
-    """KEY1 is the hardware equivalent of TAB — must also trigger re-poll."""
+def test_on_key_tab_is_not_a_repoll_alias(tool, ctx):
+    """ADR-0022: TAB only switches view/mode — re-poll lives on OK."""
     tool.init(ctx)
-    tool.on_key(ctx, "KEY1")
-    time.sleep(0.05)
+    tool._repoll.clear()
+    tool._error = "boom"
+    tool.on_key(ctx, "TAB")
+    assert tool._error == "boom"
     tool.deinit(ctx)
 
 

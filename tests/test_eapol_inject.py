@@ -78,10 +78,10 @@ def test_on_key_back_does_not_raise(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_tab_toggles_mode(tool, ctx):
+def test_mode_slot_toggles_mode(tool, ctx):
     tool.init(ctx)
     initial_mode = tool._mode
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY2")
     assert tool._mode != initial_mode
     tool.deinit(ctx)
 
@@ -89,7 +89,7 @@ def test_on_key_tab_toggles_mode(tool, ctx):
 def test_on_key_key1_toggles_mode(tool, ctx):
     tool.init(ctx)
     initial_mode = tool._mode
-    tool.on_key(ctx, "KEY1")
+    tool.on_key(ctx, "KEY2")
     assert tool._mode != initial_mode
     tool.deinit(ctx)
 

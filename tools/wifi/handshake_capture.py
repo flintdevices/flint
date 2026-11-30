@@ -52,7 +52,7 @@ Captures WPA/WPA2 4-way handshakes via deauth + sniff.
 # Controls
 ▲▼      Select target AP
 OK      Start / stop capture
-BACK    Exit
+ESC     Exit
 """
     dependencies = [
         Dependency(name="airodump-ng", required=True),

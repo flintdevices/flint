@@ -15,7 +15,7 @@ NetworkManager command-line interface.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/wifi/shell_tools/nmcli.yaml"
 

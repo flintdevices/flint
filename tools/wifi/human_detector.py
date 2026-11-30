@@ -11,10 +11,11 @@ from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
-from pixie.keys import KEY2, KEY3
+from pixie.keys import KEY1, KEY2, KEY3, KEY4
 from pixie.screens.param_screen import ParamDef
 from pixie.primitives import HEADER_H as _HEADER_H, draw_tool_header, draw_badge
 from pixie.key_hints import render_key_hints, HINT_H
+from pixie.action_bar import render_action_bar
 from pixie.tokens import WARNING, ERROR
 from pixie.widgets import LineChart, Canvas
 
@@ -141,7 +142,10 @@ class HumanDetector:
     help_text = """\
 Human Detector uses Wi-Fi beacon RSSI variance to detect motion.
 
-TAB: Toggle between simple view and radar view
+OK / 4: Calib — calibrate (stand still, room empty)
+5 / 6:  Raise / lower the detection threshold
+TAB / 7: Toggle between simple view and radar view
+ESC:    Exit
 
 Simple view:
 - Bar: current motion level (red = above threshold)
@@ -153,9 +157,6 @@ Radar view:
 - Blips: each AP as a contact (strong = close, weak = far)
 - Ripples: ping effect when sweep crosses a contact
 
-OK: Calibrate (reset baseline)
-F2/F3: Raise/lower detection threshold
-BACK: Exit
 """
 
     cli_params: list[ParamDef] = []
@@ -276,17 +277,17 @@ BACK: Exit
                 return "BACK"
             return None
 
-        if key == "OK":
+        if key in ("OK", KEY1):         # slot 1 mirrors OK (ADR-0022)
             self._engine.calibrate()
             self._calibrating = True
             self._calibrate_until = time.monotonic() + _CALIBRATE_SECS
         elif key == "BACK":
             return "BACK"
-        elif key == "TAB":
+        elif key in ("TAB", KEY4):
             self._mode = "radar" if self._mode == "simple" else "simple"
-        elif key in ("F2", KEY2):
+        elif key == KEY2:
             self._engine.adjust_threshold(+_THRESHOLD_STEP)
-        elif key in ("F3", KEY3):
+        elif key == KEY3:
             self._engine.adjust_threshold(-_THRESHOLD_STEP)
         return None
 
@@ -362,7 +363,7 @@ BACK: Exit
             font_sm = _default_font(_t.font_size_sm)
             y = _HEADER_H + _PAD_Y
             c.text((_PAD_X, y + 10), self._error, font=font_sm, fill=ERROR)
-            render_key_hints(c, img, [("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
             return
 
         if self._mode == "radar":
@@ -370,15 +371,10 @@ BACK: Exit
         else:
             self._render_simple(c, img, snap, _t)
 
-    def _key_hints(self) -> list[tuple[str, str]]:
-        tab_label = "Simple" if self._mode == "radar" else "Radar"
-        return [
-            ("OK", "Calibrate"),
-            ("TAB", tab_label),
-            ("F2", "THR+"),
-            ("F3", "THR-"),
-            ("BACK", "Exit"),
-        ]
+    def _slot_labels(self) -> list[str]:
+        """Positional footer: keys 4–7 = Calibrate, THR+, THR-, view toggle."""
+        view_label = "Simple" if self._mode == "radar" else "Radar"
+        return ["Calib", "THR+", "THR-", view_label]
 
     def _render_simple(self, c: Any, img: Any, snap: dict, _t: Any) -> None:
         w, h = img.width, img.height
@@ -434,7 +430,7 @@ BACK: Exit
 
                 c.line([(plot_x, thr_y), (plot_x + plot_w, thr_y)], fill=_t.muted, width=1)
 
-        render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
+        render_action_bar(c, img, self._slot_labels())
 
     def _render_radar(self, c: Any, img: Any, snap: dict, _t: Any) -> None:
         h = img.height
@@ -463,7 +459,7 @@ BACK: Exit
 
         content_rect = (0, _HEADER_H, img.width, h - HINT_H - _PAD_Y - _HEADER_H)
         Canvas(painter=_paint_radar).render(c, img, content_rect)
-        render_key_hints(c, img, self._key_hints(), text_color=_t.muted)
+        render_action_bar(c, img, self._slot_labels())
 
     def _draw_grid(self, d: Any, cx: int, cy: int, R: int, _t: Any) -> None:
         for frac in (0.33, 0.66, 1.00):

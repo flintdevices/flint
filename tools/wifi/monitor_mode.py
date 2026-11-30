@@ -7,6 +7,7 @@ from typing import Any
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.ui.theme import Theme
+from pixie.keys import KEY1
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 
 _MODES = ["managed", "monitor"]
@@ -38,8 +39,8 @@ Switch a monitor-capable Wi-Fi adapter between managed and monitor mode.
 ▲▼      Select adapter
 OK      Switch mode
 ◄ ►     Switch mode
-TAB     Refresh list
-BACK    Exit
+4       Detect: refresh the adapter list
+ESC     Exit
 """
 
     def __init__(self) -> None:
@@ -151,13 +152,15 @@ BACK    Exit
     def _set_rows(self, items: list[ListItem]) -> None:
         self._items = items
         self._screen = ListMenuScreen(
-            items=items, on_select=lambda i: None, module_name="Monitor Mode"
+            items=items, on_select=lambda i: None, module_name="Monitor Mode",
+            actions=["Detect"],          # key 4 (ADR-0022)
         )
 
     @staticmethod
     def _placeholder(text: str) -> ListMenuScreen:
         return ListMenuScreen(
-            items=[ListItem(label=text)], on_select=lambda i: None, module_name="Monitor Mode"
+            items=[ListItem(label=text)], on_select=lambda i: None, module_name="Monitor Mode",
+            actions=["Detect"],          # key 4 (ADR-0022)
         )
 
     def _on_mode_change(self, item: _IfaceItem, target: str) -> None:
@@ -181,7 +184,7 @@ BACK    Exit
         self._drain()
         if key == "BACK":
             return "BACK"
-        if key == "TAB":
+        if key == KEY1:                 # slot 1: Detect (re-scan adapters)
             if not self._busy:
                 self._screen = self._placeholder("Detecting...")
                 self._items = None

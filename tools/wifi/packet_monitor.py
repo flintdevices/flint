@@ -37,7 +37,7 @@ Live capture and display of 802.11 packets in monitor mode.
 # Controls
 OK      Start / stop
 ▲▼      Scroll
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = [
@@ -160,7 +160,7 @@ BACK    Exit
 
         if self._error:
             c.text((_PAD_X, content_top + 6), f"ERR: {self._error[:44]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         if self._mode == _MODE_RATE:
@@ -169,7 +169,7 @@ BACK    Exit
             self._render_sweep(c, img, font_xs, content_top, content_bottom, w, _t)
 
         ok_label = "Stop" if self._running else "Start"
-        render_key_hints(c, img, hints=[("OK", ok_label), ("←/→", "Mode"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("OK", ok_label), ("←/→", "Mode"), ("ESC", "Exit")], text_color=_t.muted)
 
     # ------------------------------------------------------------------
 

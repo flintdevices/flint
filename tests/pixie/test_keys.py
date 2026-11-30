@@ -27,3 +27,12 @@ def test_all_keys_are_strings():
             K.KEY1, K.KEY2, K.KEY3, K.KEY4, K.KEY5]
     for k in keys:
         assert isinstance(k, str)
+
+
+def test_help_key_token():
+    assert K.HELP == "HELP"
+
+
+def test_f1_alias_removed():
+    """ADR-0022: KEY1 is action slot 1 (physical key 4), no longer Help."""
+    assert not hasattr(K, "F1")

@@ -24,7 +24,8 @@ from flint.display.theme import (
     WARNING, SUCCESS,
 )
 from flint.ui.theme import Theme
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import HEADER_H
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import StatCard, StatsGrid, ROW_H
@@ -91,11 +92,11 @@ class CctvScannerTool:
 Discovers IP cameras on the local network and attempts default credentials.
 
 # Controls
-OK      Scan / select camera
-TAB     Switch scan mode (LAN / Single)
+OK / 4  Scan / stop; select camera
+5       Switch scan mode (LAN / Single)
 ▲▼      Navigate camera list
 ▶       Camera list view
-BACK    Exit / go back
+ESC     Exit / go back
 """
 
     _MODES = _MODES
@@ -645,6 +646,11 @@ BACK    Exit / go back
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         view = self._get("view")
+        # Stats view slots (ADR-0022): 4 mirrors OK (Scan/Stop), 5 = Mode.
+        if view == _VIEW_STATS and key == KEY1:
+            key = "OK"
+        elif view == _VIEW_STATS and key == KEY2:
+            key = "MODE"
 
         if key == "LEFT":
             if view == _VIEW_CAMERAS:
@@ -691,7 +697,7 @@ BACK    Exit / go back
                         target=self._stream_worker,
                         args=(url, creds), daemon=True,
                     ).start()
-        elif key == "TAB":
+        elif key == "MODE":
             if view == _VIEW_STATS:
                 with self._lock:
                     self._mode_idx = (self._mode_idx + 1) % len(_MODES)
@@ -841,16 +847,7 @@ BACK    Exit / go back
 
         c.text((_PAD_X, status_y), status[:42], font=font_xs, fill=_t.muted)
 
-        render_key_hints(
-            c, img,
-            hints=[
-                ("OK", "Stop" if scanning else "Scan"),
-                ("TAB", "Mode"),
-                ("▶", "Cams"),
-                ("BACK", "Exit"),
-            ],
-            text_color=_t.muted,
-        )
+        render_action_bar(c, img, ["Stop" if scanning else "Scan", "Mode"])   # keys 4, 5
 
     def _render_cameras(
         self,
@@ -905,7 +902,7 @@ BACK    Exit / go back
 
         render_key_hints(
             c, img,
-            hints=[("OK", "Detail"), ("▲▼", "Move"), ("◀", "Stats"), ("BACK", "Exit")],
+            hints=[("OK", "Detail"), ("▲▼", "Move"), ("◀", "Stats"), ("ESC", "Exit")],
             text_color=_t.muted,
         )
 
@@ -970,7 +967,7 @@ BACK    Exit / go back
         hints = [("▲▼", "Scroll")]
         if cam["mjpeg_urls"]:
             hints.append(("OK", "Live"))
-        hints.append(("BACK", "List"))
+        hints.append(("ESC", "List"))
         render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def _render_stream(
@@ -995,4 +992,4 @@ BACK    Exit / go back
             c.text(((w - tw) // 2, h // 2 - 6), msg,
                       font=font_sm, fill=_t.muted)
 
-        render_key_hints(c, img, hints=[("BACK", "Detail")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("ESC", "Detail")], text_color=_t.muted)

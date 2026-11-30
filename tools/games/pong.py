@@ -14,7 +14,6 @@ from flint.display.theme import (
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_banner, draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from pixie.keys import KEY1
 from pixie.widgets.canvas import Canvas
 
 if TYPE_CHECKING:
@@ -149,7 +148,7 @@ Classic two-paddle Pong game.
 # Controls
 UP / DOWN   Move paddle
 OK          Pause / resume
-BACK        Exit
+ESC         Exit
 """
 
     def __init__(self) -> None:
@@ -198,7 +197,7 @@ BACK        Exit
             c, img, (_GX, _GY, _GW, _GH)
         )
 
-        render_key_hints(c, img, hints=[("▲▼", "Move"), ("OK", "Start"), ("TAB", "Reset"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("▲▼", "Move"), ("OK", "Start"), ("TAB", "Reset"), ("ESC", "Exit")], text_color=_t.muted)
 
     def _paint_game(self, c, rect, s, _t) -> None:
         x, y, w, h = rect
@@ -242,7 +241,7 @@ BACK        Exit
             return "BACK"
         with self._lock:
             s = self._state
-            if key in (KEY1, "TAB"):
+            if key == "TAB":
                 self._state = _make_state()
                 return None
             if key == "OK":

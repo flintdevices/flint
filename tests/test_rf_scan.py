@@ -68,10 +68,11 @@ def test_on_key_back_does_not_raise(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_tab_starts_scan(tool, ctx):
+def test_on_key_tab_does_not_start_scan(tool, ctx):
+    """ADR-0022: TAB is not an action key; Re-scan is slot 2 on the capture screen."""
     tool.init(ctx)
     tool.on_key(ctx, "TAB")
-    time.sleep(0.05)
+    assert not tool._scanning
     tool.deinit(ctx)
 
 

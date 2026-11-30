@@ -13,6 +13,6 @@ Wi-Fi signal strength and quality monitor.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/wifi/shell_tools/wavemon.yaml"

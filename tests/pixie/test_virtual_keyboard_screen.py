@@ -59,7 +59,7 @@ def test_navigate_down_right_ok():
 def test_shift_uppercases_next_char():
     screen = _make()
     screen.on_key("DOWN")   # row 1 q...
-    screen.on_key("KEY1")   # enable shift
+    screen.on_key("TAB")    # enable shift
     assert screen._shift is True
     screen.on_key("OK")     # should type 'Q'
     assert screen.text == "Q"
