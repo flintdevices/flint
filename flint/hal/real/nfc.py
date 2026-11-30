@@ -22,6 +22,18 @@ and unit-tested against a scripted fake chip, but has NOT been exercised
 against a physical ISO-DEP tag or a Type 2 WRITE exchange in this
 environment — no Cap CC1101+NFC + a real DESFire/EMV/writable NTAG tag was
 available. Treat it as unproven on real silicon until confirmed on device.
+
+MIFARE Classic (mifare_classic_auth/read_block/close, issue #224) was tried
+against a real Cap CC1101+NFC + a MIFARE Classic 1K card on 2026-11-30: the
+AUTH command's NT response arrives reliably through the normal
+TRANSMIT_WITH_CRC path (crc_receive=False), but the ISO14443A_SETTINGS=0x01
+raw-bit path this needs for the {NR,AR} response and every post-auth block
+command gets _IRQ_NO_RESPONSE every time, even for a plain 2-byte frame in
+that mode. See _transceive_raw_with_parity()'s docstring: this mode appears
+to be anticollision-phase-only, not a general raw-bits-to-a-selected-tag
+bypass, and reaching it needs further ST25R3916 register research, not a
+logic fix. Treat mifare_classic_auth() as confirmed non-functional on real
+silicon, not merely unverified, until that is found.
 """
 from __future__ import annotations
 
@@ -625,6 +637,18 @@ class RealNfcHAL(NfcPort):
         spurious CRC error on a CRC-less frame and drop it exactly like a
         timeout -- the root cause of WRITE always failing regardless of
         message size on real hardware (issue #73 follow-up, 2026-09-26).
+
+        `_AUX_NO_CRC_RECEIVE` only changes whether the chip *expects* a
+        trailing CRC to strip/validate -- confirmed on a real CardputerZero
+        + MIFARE Classic card (issue #224 follow-up, 2026-11-30) that the
+        chip still raises `_IRQ_CRC_ERROR` for a reply long enough to look
+        like it should carry one (e.g. a 4-byte NT), even with
+        `crc_receive=False` and the real bytes sitting in the FIFO exactly
+        as sent. Type 2 WRITE's ACK never surfaced this because that call
+        site already treats a failed ACK read as informational only (same
+        issue #73 follow-up) -- it never depended on this return value.
+        `crc_receive=False` therefore also drops `_IRQ_CRC_ERROR` from the
+        failure gate below; parity/hard errors still fail the exchange.
         """
         self._prepare_transceive()
         self._set_no_response_timeout(timeout_s)
@@ -639,8 +663,14 @@ class RealNfcHAL(NfcPort):
         self._set_transmit_length(len(frame))
         self._direct_command(_CMD_TRANSMIT_WITH_CRC)
 
+        # Wait on the full error mask regardless of crc_receive: confirmed on
+        # real hardware (issue #224 follow-up, 2026-11-30) that narrowing the
+        # _wait_for_interrupt() mask itself to drop _IRQ_CRC_ERROR made RX_END
+        # stop being reported as matched at all, not just CRC_ERROR -- only
+        # the pass/fail *decision* below should ignore CRC_ERROR.
         flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_NO_RESPONSE | _IRQ_RX_ERRORS, timeout_s + 0.002)
-        if (flags & (_IRQ_NO_RESPONSE | _IRQ_RX_ERRORS)) or not (flags & _IRQ_RX_END):
+        error_mask = _IRQ_RX_ERRORS if crc_receive else (_IRQ_RX_ERRORS & ~_IRQ_CRC_ERROR)
+        if (flags & (_IRQ_NO_RESPONSE | error_mask)) or not (flags & _IRQ_RX_END):
             return None
 
         for _ in range(3):
@@ -673,19 +703,29 @@ class RealNfcHAL(NfcPort):
         per-byte parity bits the same way (flint never needs to check
         them -- see mifare_classic_auth()'s docstring).
 
-        HARDWARE WARNING: logic-complete, unverified on real hardware. This
-        reuses the exact ISO14443A_SETTINGS=0x01 + TRANSMIT_WITHOUT_CRC
-        register path already proven on a real Cap CC1101+NFC for
-        anticollision (_anticollision_level) -- the one register mode this
-        driver has that transmits/receives raw, non-CRC'd bits -- but for a
-        full 9-bit-per-byte (8 data + 1 custom parity) frame instead of
-        anticollision's one partial trailing byte. Whether the ST25R3916
-        really carries custom parity bits transparently in this mode for a
-        *full* frame, rather than stripping/regenerating them the way it
-        would for a normal framed command, is exactly the hardware unknown
-        issue #224 calls out; confirm against a real MIFARE Classic card
-        before trusting this path in the field. A wrong assumption here
-        fails the same way a wrong key does -- no response, caught below --
+        HARDWARE WARNING: confirmed NOT working on real hardware (issue
+        #224 follow-up, 2026-11-30, a real Cap CC1101+NFC + a MIFARE
+        Classic 1K card -- see docs/superpowers/specs/2026-11-30-mifare-
+        classic-hw-findings.md for the full diagnostic trail). The
+        ISO14443A_SETTINGS=0x01 + TRANSMIT_WITHOUT_CRC register path is
+        proven on real hardware for anticollision, but confirmed on the
+        same hardware to NOT transmit anything to an already-selected tag
+        for a non-SELECT command: even a plain 2-byte raw frame carrying
+        AUTH bytes (the exact byte/bit shape anticollision's own first
+        attempt sends successfully) gets _IRQ_NO_RESPONSE every time. The
+        AUTH command's NT response, by contrast, arrives reliably through
+        the *normal* framed TRANSMIT_WITH_CRC path with crc_receive=False
+        (see _transceive_with_crc_upto -- this part works). ISO14443A_
+        SETTINGS=0x01 therefore appears to be specifically an anticollision-
+        phase mode (pre-SELECT discovery), not a general "send raw bits to
+        a selected tag" bypass -- reaching the {NR,AR}/block-read frames
+        this method builds needs a different, not-yet-identified ST25R3916
+        register sequence (a datasheet-level investigation out of scope
+        here), not a logic fix. Length and parity-interleaving were ruled
+        out as the cause (a 9-byte frame, a plain unparitied 9-byte frame,
+        and a 2-byte frame in this mode all got the identical no-response
+        result). A wrong key still fails the same way (no response), so
+        this cannot corrupt a read -- it just cannot succeed yet.
         so it cannot corrupt a read, only make every auth attempt fail.
         """
         fifo, full_bytes, trailing_bits = _mifare_classic.pack_bits_with_parity(data, parity)
