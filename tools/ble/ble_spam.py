@@ -10,12 +10,13 @@ from typing import Any, Callable
 from flint.core.dependency import Dependency
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import SUCCESS
-from flint.ui.key_hints import render_key_hints
-from flint.ui.primitives import HEADER_H, draw_badge, draw_tool_header
+from flint.ui.primitives import HEADER_H, draw_badge
+from flint.ui.theme import Theme
+from pixie.keys import KEY1
+from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from pixie.screens.param_screen import ParamDef
 from pixie.screens.warning_screen import WarningScreen
-from flint.ui.theme import Theme
+from pixie.widgets import RadarPulse
 
 MODES = ["Apple", "Samsung", "Google", "Windows", "ALL"]
 SPEEDS = [150, 80, 30, 10, 0]
@@ -132,9 +133,14 @@ _MODE_TARGETS = {
     "ALL":     "multi-platform",
 }
 
+# Phase speed (cycles/sec) of the "on-air" radar pulse in the header while
+# spam is running — a fast, fixed cadence (not tied to packet speed) so the
+# animation reads as "device is transmitting" rather than as a progress bar.
+_PULSE_HZ = 0.9
+
 
 @flint_tool
-class BleSpamTool:
+class BleSpamTool(FormScreenBase):
     id = "ble_spam"
     name = "BLE Spam"
     category = "Bluetooth"
@@ -143,9 +149,9 @@ class BleSpamTool:
 Floods nearby devices with Bluetooth Low Energy advertisement packets.
 
 # Controls
-OK      Start / stop spam
-◄ ►     Switch target type
-▲▼      Change speed
+OK / 4  Start / stop spam
+◄ ►     Change setting
+▲▼      Navigate rows
 ESC     Exit
 """
     dependencies = [Dependency(name="hcitool", required=True)]
@@ -157,15 +163,69 @@ ESC     Exit
     ]
 
     def __init__(self) -> None:
-        self._mode_idx = 0
-        self._speed_idx = 2
+        rows = [
+            FormRow("mode",    "MODE",    "enum",     MODES[0],
+                     choices=list(MODES)),
+            FormRow("speed",   "SPEED",   "enum",     SPEED_LABELS[2],
+                     choices=list(SPEED_LABELS)),
+            FormRow("target",  "TARGETS", "readonly", _MODE_TARGETS.get(MODES[0], "")),
+            FormRow("packets", "PACKETS", "readonly", "0"),
+            FormRow("last",    "LAST",    "readonly", "--"),
+        ]
+        super().__init__("BLE SPAM", rows, button_label=None)
         self._running = False
-        self._packets = 0
-        self._last_device = ""
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._ctx: Any = None
         self._warning = WarningScreen()
+
+    # --- compat properties (tests + CLI access these directly) ---------------
+
+    @property
+    def _mode_idx(self) -> int:
+        mode = self.values.get("mode", MODES[0])
+        try:
+            return MODES.index(mode)
+        except ValueError:
+            return 0
+
+    @_mode_idx.setter
+    def _mode_idx(self, v: int) -> None:
+        self._set_mode(MODES[v % len(MODES)])
+
+    @property
+    def _speed_idx(self) -> int:
+        speed = self.values.get("speed", SPEED_LABELS[2])
+        try:
+            return SPEED_LABELS.index(speed)
+        except ValueError:
+            return 2
+
+    @_speed_idx.setter
+    def _speed_idx(self, v: int) -> None:
+        self.set_value("speed", SPEED_LABELS[v % len(SPEED_LABELS)])
+
+    @property
+    def _packets(self) -> int:
+        return int(self.values.get("packets", "0"))
+
+    @_packets.setter
+    def _packets(self, v: int) -> None:
+        self.set_value("packets", str(v))
+
+    @property
+    def _last_device(self) -> str:
+        return str(self.values.get("last", ""))
+
+    @_last_device.setter
+    def _last_device(self, v: str) -> None:
+        self.set_value("last", v)
+
+    def _set_mode(self, mode: str) -> None:
+        self.set_value("mode", mode)
+        self.set_value("target", _MODE_TARGETS.get(mode, ""))
+
+    # --- tool contract ---------------------------------------------------
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
@@ -178,43 +238,23 @@ ESC     Exit
             self._thread.join(timeout=0.3)
             self._thread = None
 
-    def on_key(self, ctx: Any, key: str) -> str | None:
+    def on_key(self, ctx: Any, key: str) -> str | tuple | None:  # type: ignore[override]
         if not self._warning.acknowledged:
             return self._warning.on_key(key)
 
-        if key == "BACK":
-            if self._running:
-                self._running = False
-            return "BACK"
-
-        if key == "OK":
-            if self._running:
-                self._running = False
-            else:
-                self._start_spam()
+        # Slot 1 (key 4) mirrors OK (ADR-0022): start/stop from any field.
+        if key in ("OK", KEY1):
+            self._toggle_spam()
             return None
 
-        if key == "RIGHT":
-            with self._lock:
-                self._mode_idx = (self._mode_idx + 1) % len(MODES)
-            return None
+        prev_mode = self.values.get("mode")
+        result = super().on_key(key)
+        if self.values.get("mode") != prev_mode:
+            self.set_value("target", _MODE_TARGETS.get(self.values["mode"], ""))
+        return result
 
-        if key == "LEFT":
-            with self._lock:
-                self._mode_idx = (self._mode_idx - 1) % len(MODES)
-            return None
-
-        if key == "UP":
-            with self._lock:
-                self._speed_idx = max(0, self._speed_idx - 1)
-            return None
-
-        if key == "DOWN":
-            with self._lock:
-                self._speed_idx = min(len(SPEEDS) - 1, self._speed_idx + 1)
-            return None
-
-        return None
+    def _action_labels(self) -> list[str] | None:
+        return ["Stop" if self._running else "Start"]   # key 4
 
     def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
         _t = theme or Theme()
@@ -222,91 +262,63 @@ ESC     Exit
             self._warning.render(c, img, _t)
             return
 
-        c.rectangle([(0, 0), (img.width, img.height)], fill=_t.bg)
-        draw_tool_header(c, img, "BLE SPAM", title_color=_t.accent, bg_color=_t.status_bg)
-
+        super().render(c, img, _t)
+        self._draw_status_badge(img, _t)
         if self._running:
-            self._draw_running_layout(c, img, _t)
-        else:
-            self._draw_idle_layout(c, img, _t)
+            self._draw_pulse(c, img, _t)
 
-    def _draw_idle_layout(self, c: ScaledDraw, img, _t: Theme) -> None:
-        y = HEADER_H + 4
-        font_sm = _default_font(_t.font_size_sm)
-        font_xs = _default_font(_t.font_size_xs)
+    # --- header overlays ---------------------------------------------------
 
-        mode_label = MODES[self._mode_idx]
-        speed_label = f"{SPEED_LABELS[self._speed_idx]} ({SPEEDS[self._speed_idx]}ms)"
-        target = _MODE_TARGETS.get(MODES[self._mode_idx], "")
-
-        c.text((4, y), f"MODE   [{mode_label}  ◄ ►]", fill=_t.fg, font=font_sm)
-        y += 16
-        c.text((4, y), f"SPEED  [{speed_label}  ▲▼]", fill=_t.fg, font=font_sm)
-        y += 16
-
-        if target:
-            c.text((4, y + 4), f"Targets: {target}", fill=_t.muted, font=font_xs)
-            y += 16
-
-        c.text((4, y + 4), "[OK Start]", fill=SUCCESS, font=font_sm)
-
-        render_key_hints(c, img, [
-            ("◄ ►", "Mode"),
-            ("▲▼", "Speed"),
-            ("OK", "Start"),
-            ("ESC", "Exit"),
-        ], text_color=_t.muted)
-
-    def _draw_running_layout(self, c: ScaledDraw, img, _t: Theme) -> None:
-        with self._lock:
-            packets = self._packets
-            last_device = self._last_device
-
-        w = img.width
-        y = HEADER_H + 4
-        font_sm = _default_font(_t.font_size_sm)
-
+    def _draw_status_badge(self, img, _t: Theme) -> None:
+        active = self._running
+        label = "ACTIVE" if active else "IDLE"
+        variant = "success" if active else "muted"
         # draw_badge defaults to font_size_xs internally — measure with the
         # same font instead of a flat "6px per char" guess (ADR-0020).
+        badge_w = int(_default_font(_t.font_size_xs).getlength(label)) + 8
+        w = img.width
+        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), label, variant=variant)
+
+    def _draw_pulse(self, c: ScaledDraw, img, _t: Theme) -> None:
+        # Small "on-air" radar animation to the left of the status badge —
+        # live feedback that the radio is actively transmitting, distinct
+        # from the static ACTIVE text (ADR product requirement: show what
+        # the device is doing right now, not a frozen label).
+        w = img.width
         badge_w = int(_default_font(_t.font_size_xs).getlength("ACTIVE")) + 8
-        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), "ACTIVE", variant="success")
+        size = HEADER_H - 6
+        x1 = w - badge_w - 8
+        x0 = x1 - size
+        phase = (time.monotonic() * _PULSE_HZ) % 1.0
+        RadarPulse(phase=phase, color=_t.accent, bg=_t.status_bg).render(
+            c, img, (x0, 3, size, size)
+        )
 
-        mode_label = MODES[self._mode_idx]
-        speed_label = f"{SPEED_LABELS[self._speed_idx]} ({SPEEDS[self._speed_idx]}ms)"
-
-        c.text((4, y), f"Mode:   {mode_label}", fill=_t.fg, font=font_sm)
-        y += 14
-        c.text((4, y), f"Speed:  {speed_label}", fill=_t.fg, font=font_sm)
-        y += 14
-        c.text((4, y), f"Pkts:   {packets}", fill=_t.fg, font=font_sm)
-        y += 14
-        c.text((4, y), f"Last:   {last_device}", fill=_t.muted, font=font_sm)
-
-        render_key_hints(c, img, [
-            ("OK", "Stop"),
-            ("◄ ►", "Mode"),
-            ("▲▼", "Speed"),
-            ("ESC", "Exit"),
-        ], text_color=_t.muted)
+    # --- spam lifecycle ----------------------------------------------------
 
     def _start_spam(self) -> None:
         self._running = True
-        self._packets = 0
-        self._last_device = ""
+        self.set_value("packets", "0")
+        self.set_value("last", "--")
         self._thread = threading.Thread(target=self._worker, daemon=True)
         self._thread.start()
+
+    def _toggle_spam(self) -> None:
+        if self._running:
+            self._running = False
+        else:
+            self._start_spam()
 
     def _worker(self) -> None:
         while self._running:
             try:
-                with self._lock:
-                    mode_idx = self._mode_idx
-                    speed_idx = self._speed_idx
+                mode_idx = self._mode_idx
+                speed_idx = self._speed_idx
                 adv, label, connectable = self._pick_payload(mode_idx)
                 if self._ctx is not None:
                     self._ctx.hal.bt_ble_adv_once(adv, connectable)
                 with self._lock:
-                    self._packets += 1
+                    self._packets = self._packets + 1
                     self._last_device = label
                 delay = SPEEDS[speed_idx] / 1000.0
                 if delay > 0:
@@ -355,13 +367,13 @@ ESC     Exit
         self._ctx = ctx
         mode = str(args.get("mode", MODES[0]))
         speed = str(args.get("speed", SPEED_LABELS[2]))
-        self._mode_idx = MODES.index(mode) if mode in MODES else 0
-        self._speed_idx = SPEED_LABELS.index(speed) if speed in SPEED_LABELS else 2
+        self._set_mode(mode if mode in MODES else MODES[0])
+        self.set_value("speed", speed if speed in SPEED_LABELS else SPEED_LABELS[2])
 
         self._start_spam()
         emit({"type": "line",
-              "text": f"ble spam started: mode={MODES[self._mode_idx]} "
-                      f"speed={SPEED_LABELS[self._speed_idx]}"})
+              "text": f"ble spam started: mode={self.values['mode']} "
+                      f"speed={self.values['speed']}"})
 
         while self._running and not should_stop():
             time.sleep(0.5)
@@ -371,7 +383,6 @@ ESC     Exit
             self._thread.join(timeout=0.3)
             self._thread = None
 
-        with self._lock:
-            packets = self._packets
-            last_device = self._last_device
+        packets = self._packets
+        last_device = self._last_device
         emit({"type": "result", "data": {"packets": packets, "last_device": last_device}})

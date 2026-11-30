@@ -90,14 +90,18 @@ def test_right_cycles_mode(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_key1_does_not_change_mode(tool, ctx):
-    # KEY1/F1 is reserved for help and is intercepted by ToolScreen before
-    # reaching the tool; at the tool level it must be a no-op.
+def test_key1_toggles_spam(tool, ctx):
+    # ADR-0022: slot 1 (key 4) mirrors OK — starts/stops spam from any field.
     tool.init(ctx)
     tool._warning.acknowledged = True
-    m0 = tool._mode_idx
+    assert not tool._running
     tool.on_key(ctx, "KEY1")
-    assert tool._mode_idx == m0
+    time.sleep(0.05)
+    assert tool._running
+    assert tool._action_labels() == ["Stop"]
+    tool.on_key(ctx, "KEY1")
+    time.sleep(0.05)
+    assert not tool._running
     tool.deinit(ctx)
 
 
