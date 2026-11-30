@@ -64,8 +64,7 @@ def test_on_key_back_before_run_does_not_raise(tool, ctx):
 def test_run_starts_subprocess_and_produces_output(tool, ctx):
     tool.init(ctx)
     # echo_tool.yaml has 1 param: message; navigate to Run button
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")   # trigger RUN
+    tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     time.sleep(0.3)
     assert len(tool._output_screens[0].lines) > 0
     tool.deinit(ctx)
@@ -73,8 +72,7 @@ def test_run_starts_subprocess_and_produces_output(tool, ctx):
 
 def test_deinit_while_running_does_not_hang(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     tool.deinit(ctx)  # must return within 2s
 
 
@@ -120,8 +118,7 @@ def test_deinit_before_spawn_starts_leaves_stop_flag_set(ctx, monkeypatch):
 
     tool = EchoTool()
     tool.init(ctx)
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")   # starts worker thread
+    tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
 
     # Wait until thread is blocked at spawn_gate
     spawn_reached.wait(timeout=2.0)
@@ -180,8 +177,7 @@ def test_build_argv_override_is_used_instead_of_param_screen(ctx):
 
     tool = CustomArgvTool()
     tool.init(ctx2)
-    tool.on_key(ctx2, "DOWN")
-    tool.on_key(ctx2, "OK")
+    tool.on_key(ctx2, "KEY1")   # key 4 = Run (ADR-0022)
     time.sleep(0.3)
     assert len(captured) == 1
     assert captured[0] == ["echo", "custom_arg"]
@@ -202,8 +198,7 @@ def test_build_argv_default_falls_back_to_param_screen(ctx):
 
     tool = EchoTool()
     tool.init(ctx2)
-    tool.on_key(ctx2, "DOWN")
-    tool.on_key(ctx2, "OK")
+    tool.on_key(ctx2, "KEY1")   # key 4 = Run (ADR-0022)
     time.sleep(0.3)
     assert len(captured) == 1
     assert captured[0][0] == "echo"
@@ -228,8 +223,7 @@ def test_process_runner_used_when_build_argv_overridden(ctx):
 
     tool = CustomArgvTool()
     tool.init(ctx2)
-    tool.on_key(ctx2, "DOWN")
-    tool.on_key(ctx2, "OK")
+    tool.on_key(ctx2, "KEY1")   # key 4 = Run (ADR-0022)
     assert runner_called.wait(timeout=2.0), "process_runner.run was never called"
     tool.deinit(ctx2)
 
@@ -278,8 +272,7 @@ def test_build_output_screens_hook_replaces_default_output_screen(ctx):
 
     tool = RichArgvTool()
     tool.init(ctx2)
-    tool.on_key(ctx2, "DOWN")
-    tool.on_key(ctx2, "OK")
+    tool.on_key(ctx2, "KEY1")   # key 4 = Run (ADR-0022)
     time.sleep(0.3)
     assert len(tool._output_screens) == 1
     assert isinstance(tool._output_screens[0], _FakeScreen)
@@ -292,8 +285,7 @@ def test_build_output_screens_receives_output_lines(ctx):
 
     tool = RichArgvTool()
     tool.init(ctx2)
-    tool.on_key(ctx2, "DOWN")
-    tool.on_key(ctx2, "OK")
+    tool.on_key(ctx2, "KEY1")   # key 4 = Run (ADR-0022)
     time.sleep(0.3)
     screen = tool._output_screens[0]
     assert isinstance(screen, _FakeScreen)

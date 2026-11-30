@@ -222,12 +222,10 @@ def test_evil_twin_back_from_config_exits(ctx):
 
 
 def test_evil_twin_ok_from_config_advances_to_scan(ctx):
-    """Confirming the param screen (TAB to button, then OK) advances to SCAN."""
+    """Confirming the param screen (key 4 = Run, ADR-0022) advances to SCAN."""
     from tools.wifi.evil_twin import EvilTwinTool
     t = EvilTwinTool()
     t.init(ctx)
-    # TAB jumps focus to the RUN button; OK submits
-    t.on_key(ctx, "TAB")
-    t.on_key(ctx, "OK")
+    t.on_key(ctx, "KEY1")
     assert t.current_view == "SCAN"
     t.deinit(ctx)

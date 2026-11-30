@@ -154,14 +154,10 @@ def test_config_down_moves_selection(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_config_ok_on_run_button_transitions_to_status(tool, ctx):
+def test_config_run_slot_transitions_to_status(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")   # dismiss warn
-    # Navigate to RUN button
-    for _ in range(10):
-        tool.on_key(ctx, "DOWN")
-    assert tool._param_screen.at_run_button
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")  # key 4 = Run (ADR-0022)
     assert tool.current_view == "STATUS"
     tool.deinit(ctx)
 
@@ -235,9 +231,7 @@ def test_attack_argv_bssid_defaults_to_broadcast(tool, ctx):
 def test_ok_in_status_stops_attack(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")   # dismiss warn
-    for _ in range(10):
-        tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")   # start attack → STATUS
+    tool.on_key(ctx, "KEY1")  # key 4 = Run → STATUS
     assert tool.current_view == "STATUS"
     tool.on_key(ctx, "OK")   # stop
     assert not tool._running
@@ -273,9 +267,7 @@ def test_render_config_screen_does_not_raise(tool, ctx):
 def test_render_status_screen_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")
-    for _ in range(10):
-        tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")  # key 4 = Run
     assert tool.current_view == "STATUS"
     _render(tool)
     tool.deinit(ctx)

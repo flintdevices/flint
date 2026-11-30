@@ -75,8 +75,19 @@ class FormScreenBase:
         return self._index
 
     @property
+    def _show_button(self) -> bool:
+        """Draw the on-screen submit button only without a keyboard.
+
+        With a keyboard the submit action lives on key 4 (ADR-0022) and the
+        footer shows it, so an on-screen RUN/SAVE row would just repeat it.
+        Without one (e.g. Flipper One: no number keys), the button is the
+        only OK-plus-arrows way to submit, since OK edits the focused field.
+        """
+        return self._button_label is not None and not self._has_keyboard
+
+    @property
     def at_button(self) -> bool:
-        if self._button_label is None:
+        if not self._show_button:
             return False
         return self._index == len(self._rows)
 
@@ -105,11 +116,11 @@ class FormScreenBase:
         self._editor = None
 
     def _total_items(self) -> int:
-        return len(self._rows) + (1 if self._button_label is not None else 0)
+        return len(self._rows) + (1 if self._show_button else 0)
 
     def _follow_selection(self, visible: int = 0) -> None:
         if visible == 0:
-            btn_reserve = (_ROW_H + _PAD_Y * 2) if self._button_label is not None else 0
+            btn_reserve = (_ROW_H + _PAD_Y * 2) if self._show_button else 0
             content_h = self._canvas_h - HEADER_H - HINT_H - _PAD_Y * 2 - btn_reserve
             visible = max(1, content_h // _ROW_H)
         row_idx = min(self._index, max(0, len(self._rows) - 1))
@@ -120,17 +131,20 @@ class FormScreenBase:
 
     def _key_hints(self) -> list[tuple[str, str]]:
         """Text footer, used only when the form has no slot actions."""
+        if self._show_button:
+            return [("▲▼", "Scroll"), ("◄ ►", "Edit"), ("OK", self._button_label.title() if self._button_label else "Run")]
         return [("▲▼", "Scroll"), ("◄ ►", "Edit"), ("ESC", "Back")]
 
     def _action_labels(self) -> list[str] | None:
         """Positional footer labels for keys 4–8 (ADR-0022), or None.
 
-        By default the submit button sits on key 4 ("RUN" → "Run") so the
-        form runs from any field. The on-screen button stays as the
-        OK-plus-arrows path for devices without number keys. Subclasses
-        override this (and handle the extra slot keys) to add actions.
+        By default the submit action sits on key 4 ("RUN" → "Run") so the
+        form runs from any field. Without a keyboard there is no key 4: the
+        on-screen button is drawn instead and the text footer is used.
+        Subclasses override this (and handle the extra slot keys) to add
+        actions.
         """
-        if self._button_label is None:
+        if self._button_label is None or not self._has_keyboard:
             return None
         return [self._button_label.title()]
 
@@ -163,7 +177,9 @@ class FormScreenBase:
             self._follow_selection()
             return None
         if key == "TAB":
-            if self.at_button:
+            if not self._show_button:
+                self._index = (self._index + 1) % max(1, n)   # next field
+            elif self.at_button:
                 self._index = 0
             else:
                 self._index = n - 1
@@ -235,7 +251,7 @@ class FormScreenBase:
         font_sm = load_font(t.font_size_sm)
         font_xs = load_font(t.font_size_xs)
 
-        btn_reserve = (_ROW_H + _PAD_Y * 2) if self._button_label else 0
+        btn_reserve = (_ROW_H + _PAD_Y * 2) if self._show_button else 0
         content_top = HEADER_H + _PAD_Y
         content_h = h - content_top - HINT_H - btn_reserve
         visible_count = max(1, content_h // _ROW_H)
@@ -335,18 +351,19 @@ class FormScreenBase:
             accent=t.accent,
         )
 
-        if self._button_label:
+        if self._show_button:
             by = h - HINT_H - btn_reserve + _PAD_Y
             btn_color = t.accent if self.at_button else t.muted
             btn_outline = t.accent if self.at_button else STONE_700
             bx0 = w // 4
             bx1 = w * 3 // 4
             draw.rounded_rectangle([bx0, by, bx1, by + _ROW_H], radius=FORM_RADIUS, fill=None, outline=btn_outline, width=1)
+            label = self._button_label or ""
             try:
-                tw = int(draw.textlength(self._button_label, font=font_sm))
+                tw = int(draw.textlength(label, font=font_sm))
             except Exception:
-                tw = len(self._button_label) * 6
-            draw.text((w // 2 - tw // 2, by + 2), self._button_label, fill=btn_color, font=font_sm)
+                tw = len(label) * 6
+            draw.text((w // 2 - tw // 2, by + 2), label, fill=btn_color, font=font_sm)
 
         labels = self._action_labels()
         if labels:

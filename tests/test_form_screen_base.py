@@ -53,21 +53,21 @@ def test_up_clamps_at_zero():
 
 
 def test_down_reaches_button():
-    s = _screen()
+    s = _screen(has_keyboard=False)   # on-screen button only without a keyboard
     for _ in range(len(ROWS)):
         s.on_key("DOWN")
     assert s.at_button
 
 
 def test_down_does_not_pass_button():
-    s = _screen()
+    s = _screen(has_keyboard=False)   # on-screen button only without a keyboard
     for _ in range(len(ROWS) + 10):
         s.on_key("DOWN")
     assert s.at_button
 
 
 def test_up_from_button_reaches_last_row():
-    s = _screen()
+    s = _screen(has_keyboard=False)   # on-screen button only without a keyboard
     for _ in range(len(ROWS)):
         s.on_key("DOWN")
     s.on_key("UP")
@@ -76,13 +76,13 @@ def test_up_from_button_reaches_last_row():
 
 
 def test_tab_jumps_to_button():
-    s = _screen()
+    s = _screen(has_keyboard=False)   # on-screen button only without a keyboard
     s.on_key("TAB")
     assert s.at_button
 
 
 def test_tab_from_button_jumps_to_first():
-    s = _screen()
+    s = _screen(has_keyboard=False)   # on-screen button only without a keyboard
     for _ in range(len(ROWS)):
         s.on_key("DOWN")
     s.on_key("TAB")
@@ -102,7 +102,7 @@ def test_no_button_down_clamps_at_last_row():
 # --- on_key signals ----------------------------------------------------------
 
 def test_submit_returned_on_ok_at_button():
-    s = _screen()
+    s = _screen(has_keyboard=False)   # on-screen button only without a keyboard
     for _ in range(len(ROWS)):
         s.on_key("DOWN")
     assert s.on_key("OK") == "SUBMIT"
@@ -360,3 +360,24 @@ def test_render_draws_the_action_bar_when_there_is_a_button():
     bar.assert_called_once()
     assert bar.call_args.args[2] == ["Run"]
     hints.assert_not_called()
+
+
+def test_with_keyboard_there_is_no_on_screen_button():
+    """ADR-0022: Run lives on key 4, so the RUN row would only repeat it."""
+    s = _screen()
+    for _ in range(len(ROWS) + 3):
+        s.on_key("DOWN")
+    assert not s.at_button
+    assert s.selected_index == len(ROWS) - 1
+
+
+def test_with_keyboard_tab_moves_to_the_next_field():
+    s = _screen()
+    s.on_key("TAB")
+    assert s.selected_index == 1
+
+
+def test_without_keyboard_footer_is_text_with_ok_run():
+    s = _screen(has_keyboard=False)
+    assert s._action_labels() is None
+    assert ("OK", "Run") in s._key_hints()

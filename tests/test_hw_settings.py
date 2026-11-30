@@ -89,14 +89,12 @@ def test_on_key_back_returns_back(tmp_path, monkeypatch):
     assert result == "BACK"
 
 
-def test_on_key_ok_saves_and_returns_back(tmp_path, monkeypatch):
+def test_save_slot_saves_and_returns_back(tmp_path, monkeypatch):
     monkeypatch.setattr("flint.core.hw_config._config_path", lambda: tmp_path / "hw_config.json")
     tool = _TestSettings()
     ctx = _make_ctx()
     tool.init(ctx)
-    # Navigate to Save button
-    tool._index = tool._total_items() - 1
-    result = tool.on_key(ctx, "OK")
+    result = tool.on_key(ctx, "KEY1")   # key 4 = Save (ADR-0022)
     assert result == "BACK"
     loaded = HwConfigStore.load()
     assert loaded.ir.source == tool._slot.source

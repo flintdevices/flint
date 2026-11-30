@@ -164,9 +164,10 @@ Found during implementation:
   gained an optional `actions` footer for list screens with slot actions.
 - Forms (`FormScreenBase`: ~32 shell tools, 9 `ParamScreen` tools, 5 hardware
   settings screens) had their submit action only on an on-screen RUN/SAVE row.
-  Key 4 now submits from any field and the footer shows it; the on-screen
-  button stays because it is the only OK-plus-arrows path in a form, where OK
-  edits the focused field. FindMy Beacon's "◄ ► on the MAC row" regenerate
+  Key 4 now submits from any field and the footer shows it. With a keyboard
+  the on-screen button is no longer drawn (it only repeated the footer);
+  without one (`has_keyboard=False`) it comes back, because in a form OK
+  edits the focused field and the button is the only OK-plus-arrows path. FindMy Beacon's "◄ ► on the MAC row" regenerate
   action became the "New ID" slot.
 - The web remote mapped the browser's `1`–`4` to `KEY1`–`KEY4` unconditionally,
   so those digits could not be typed into a text field from the web. It now

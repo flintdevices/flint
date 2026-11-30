@@ -136,7 +136,7 @@ class MyTool(FormScreenBase):
 
 **FormRow types:** `string` (StringEditor on OK), `int` (LEFT/RIGHT ±1, min/max), `bool` (LEFT/RIGHT toggle), `enum`/`iface` (LEFT/RIGHT cycle choices), `readonly` (display only, no LEFT/RIGHT).
 
-**`button_label`:** the on-screen submit button stays as the OK-plus-arrows path (web remote, devices without number keys); key 4 (`KEY1`) submits from any field and `super().on_key` returns `"SUBMIT"` for it. `button_label=None` suppresses both — then override `_action_labels()` if the form has slot actions (see FindMy Beacon).
+**`button_label`:** with a keyboard, the submit action is **key 4 only** (`KEY1` submits from any field, `super().on_key` returns `"SUBMIT"`, the action bar shows the label) — no on-screen button is drawn, since it would only repeat the footer. With `has_keyboard=False` (no number keys) the on-screen button and the text footer come back as the OK-plus-arrows path. Pass `ctx.capabilities.has_keyboard` through. `button_label=None` suppresses both — then override `_action_labels()` if the form has slot actions (see FindMy Beacon).
 
 **`on_key` signature note:** `FormScreenBase.on_key(key)` takes only `key`. Tool `on_key(ctx, key)` should call `super().on_key(key)` — not `super().on_key(ctx, key)`.
 

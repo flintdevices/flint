@@ -73,7 +73,7 @@ All widgets follow the `Widget` protocol: `render(draw, img, rect)`. Interactive
 
 | Screen | Description |
 |--------|-------------|
-| `FormScreenBase` | Base class for key-value forms: header, scrollable rows, button row, scrollbar, footer. The submit button also sits on key 4 (`KEY1` → `"SUBMIT"` from any field); override `_action_labels()` to add slot actions. Subclass — do not duplicate. |
+| `FormScreenBase` | Base class for key-value forms: header, scrollable rows, button row, scrollbar, footer. With a keyboard the submit action is key 4 only (`KEY1` → `"SUBMIT"` from any field, shown on the action bar) and no on-screen button is drawn; without one (`has_keyboard=False`) the on-screen button and a text footer are used instead. Override `_action_labels()` to add slot actions. Subclass — do not duplicate. |
 | `ParamScreen` | Form with typed `ParamDef` fields and a RUN button (thin wrapper over `FormScreenBase`). |
 | `OutputScreen` | Scrollable text output from a subprocess. |
 | `RichOutputScreen` | Multi-page widget layout for structured data. |

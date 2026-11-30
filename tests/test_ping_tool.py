@@ -23,10 +23,7 @@ def tool():
 def test_ping_tool_has_three_output_screens_after_run(tool, ctx):
     tool.init(ctx)
     # navigate past "host" param and "count" and "timeout" to RUN button
-    tool.on_key(ctx, "DOWN")  # count
-    tool.on_key(ctx, "DOWN")  # timeout
-    tool.on_key(ctx, "DOWN")  # RUN button
-    tool.on_key(ctx, "OK")    # trigger RUN
+    tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     time.sleep(0.1)
     assert len(tool._output_screens) == 3
     tool.deinit(ctx)
@@ -34,10 +31,7 @@ def test_ping_tool_has_three_output_screens_after_run(tool, ctx):
 
 def test_ping_tool_render_does_not_raise(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     time.sleep(0.1)
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
@@ -47,10 +41,7 @@ def test_ping_tool_render_does_not_raise(tool, ctx):
 
 def test_ping_tool_left_right_cycles_screens(tool, ctx):
     tool.init(ctx)
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     time.sleep(0.1)
     assert tool._screen_idx == 0
     tool.on_key(ctx, "RIGHT")

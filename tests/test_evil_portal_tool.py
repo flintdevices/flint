@@ -121,28 +121,20 @@ def test_on_key_up_does_not_go_below_zero(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_on_key_down_stops_at_run_button(tool, ctx):
+def test_on_key_down_stops_at_last_field(tool, ctx):
+    """ADR-0022: no on-screen RUN row with a keyboard — Run is key 4."""
     tool.init(ctx)
     for _ in range(10):
         tool.on_key(ctx, "DOWN")
-    assert tool._param_screen.at_run_button
+    assert not tool._param_screen.at_run_button
+    assert tool._param_screen.selected_index == len(tool._param_screen._rows) - 1
     tool.deinit(ctx)
 
 
-def test_tab_jumps_to_run_button(tool, ctx):
-    tool.init(ctx)
-    assert not tool._param_screen.at_run_button
-    tool.on_key(ctx, "TAB")
-    assert tool._param_screen.at_run_button
-    tool.deinit(ctx)
-
-
-def test_tab_from_run_button_goes_to_first_field(tool, ctx):
+def test_tab_moves_to_the_next_field(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "TAB")
-    tool.on_key(ctx, "TAB")
-    assert tool._param_screen.selected_index == 0
-    assert not tool._param_screen.at_run_button
+    assert tool._param_screen.selected_index == 1
     tool.deinit(ctx)
 
 
@@ -212,12 +204,9 @@ def test_render_shows_cursor_in_edit_mode(tool, ctx):
 
 def test_ok_on_run_button_starts_portal(tool, ctx):
     tool.init(ctx)
-    for _ in range(4):
-        tool.on_key(ctx, "DOWN")
-    assert tool._param_screen.at_run_button
     with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
         mock_start.side_effect = lambda **kw: setattr(EVIL_PORTAL_RUNTIME, "_running", True)
-        tool.on_key(ctx, "OK")
+        tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     assert EVIL_PORTAL_RUNTIME.running
     tool.deinit(ctx)
 
@@ -225,15 +214,13 @@ def test_ok_on_run_button_starts_portal(tool, ctx):
 def test_ssid_used_from_param_screen_values_when_starting(tool, ctx):
     tool.init(ctx)
     tool._param_screen.values["ssid"] = "TestNet"
-    for _ in range(4):
-        tool.on_key(ctx, "DOWN")
     with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
         captured: dict = {}
         def capture(**kw):
             captured.update(kw)
             EVIL_PORTAL_RUNTIME._running = True
         mock_start.side_effect = capture
-        tool.on_key(ctx, "OK")
+        tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     assert captured.get("ssid") == "TestNet"
     tool.deinit(ctx)
 
@@ -242,15 +229,13 @@ def test_template_used_from_param_screen_values_when_starting(tool, ctx):
     tool.init(ctx)
     from tools.wifi.evil_portal import _TEMPLATE_KEYS
     tool._param_screen.values["template"] = _TEMPLATE_KEYS[0]
-    for _ in range(4):
-        tool.on_key(ctx, "DOWN")
     with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
         captured: dict = {}
         def capture(**kw):
             captured.update(kw)
             EVIL_PORTAL_RUNTIME._running = True
         mock_start.side_effect = capture
-        tool.on_key(ctx, "OK")
+        tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     assert captured.get("template_key") == _TEMPLATE_KEYS[0]
     tool.deinit(ctx)
 
@@ -261,22 +246,18 @@ def test_template_used_from_param_screen_values_when_starting(tool, ctx):
 
 def test_active_switches_to_status_after_start(tool, ctx):
     tool.init(ctx)
-    for _ in range(4):
-        tool.on_key(ctx, "DOWN")
     with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
         mock_start.side_effect = lambda **kw: setattr(EVIL_PORTAL_RUNTIME, "_running", True)
-        tool.on_key(ctx, "OK")
+        tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     assert tool.current_view == "STATUS"
     tool.deinit(ctx)
 
 
 def test_left_right_switches_screen_in_status(tool, ctx):
     tool.init(ctx)
-    for _ in range(4):
-        tool.on_key(ctx, "DOWN")
     with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
         mock_start.side_effect = lambda **kw: setattr(EVIL_PORTAL_RUNTIME, "_running", True)
-        tool.on_key(ctx, "OK")
+        tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     assert tool._screen_idx == 0
     tool.on_key(ctx, "RIGHT")
     assert tool._screen_idx == 1
@@ -290,11 +271,9 @@ def test_up_down_scrolls_creds_table(tool, ctx):
     EVIL_PORTAL_RUNTIME.add_credential("10.0.0.1", {"user": "a", "pass": "b"}, ctx)
     EVIL_PORTAL_RUNTIME.add_credential("10.0.0.2", {"user": "c", "pass": "d"}, ctx)
     EVIL_PORTAL_RUNTIME.add_credential("10.0.0.3", {"user": "e", "pass": "f"}, ctx)
-    for _ in range(4):
-        tool.on_key(ctx, "DOWN")
     with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
         mock_start.side_effect = lambda **kw: setattr(EVIL_PORTAL_RUNTIME, "_running", True)
-        tool.on_key(ctx, "OK")
+        tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     tool.on_key(ctx, "RIGHT")
     assert tool._screen_idx == 1
     initial_offset = tool._creds_scroll
@@ -305,11 +284,9 @@ def test_up_down_scrolls_creds_table(tool, ctx):
 
 def test_ok_in_status_stops_portal(tool, ctx):
     tool.init(ctx)
-    for _ in range(4):
-        tool.on_key(ctx, "DOWN")
     with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "start") as mock_start:
         mock_start.side_effect = lambda **kw: setattr(EVIL_PORTAL_RUNTIME, "_running", True)
-        tool.on_key(ctx, "OK")
+        tool.on_key(ctx, "KEY1")   # key 4 = Run (ADR-0022)
     assert EVIL_PORTAL_RUNTIME.running
     with unittest.mock.patch.object(EVIL_PORTAL_RUNTIME, "stop") as mock_stop:
         tool.on_key(ctx, "OK")

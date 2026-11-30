@@ -19,14 +19,14 @@ def test_down_moves_to_next_field():
 
 
 def test_down_past_last_field_reaches_run_button():
-    screen = ParamScreen("Ping", PARAMS)
+    screen = ParamScreen("Ping", PARAMS, has_keyboard=False)
     for _ in range(len(PARAMS)):
         screen.on_key("DOWN")
     assert screen.at_run_button
 
 
 def test_up_from_run_button_goes_to_last_field():
-    screen = ParamScreen("Ping", PARAMS)
+    screen = ParamScreen("Ping", PARAMS, has_keyboard=False)
     for _ in range(len(PARAMS)):
         screen.on_key("DOWN")
     screen.on_key("UP")
@@ -35,7 +35,7 @@ def test_up_from_run_button_goes_to_last_field():
 
 
 def test_down_does_not_go_past_run_button():
-    screen = ParamScreen("Ping", PARAMS)
+    screen = ParamScreen("Ping", PARAMS, has_keyboard=False)
     for _ in range(len(PARAMS) + 5):
         screen.on_key("DOWN")
     assert screen.at_run_button
@@ -78,7 +78,7 @@ def test_int_respects_max():
 
 
 def test_ok_on_run_button_returns_run_signal():
-    screen = ParamScreen("Ping", PARAMS)
+    screen = ParamScreen("Ping", PARAMS, has_keyboard=False)
     for _ in range(len(PARAMS)):
         screen.on_key("DOWN")
     result = screen.on_key("OK")
