@@ -4,6 +4,7 @@ from __future__ import annotations
 from PIL import Image, ImageDraw
 
 from pixie.action_bar import (
+    ACTION_BAR_FONT_SIZE,
     ACTION_BAR_H,
     LABEL_MAX_W,
     SLOT_CENTERS,
@@ -15,7 +16,6 @@ from pixie.action_bar import (
 )
 from pixie.font import load_font
 from pixie.key_hints import HINT_H
-from pixie.tokens import TEXT_SIZE
 
 
 def _img(w=320, h=170):
@@ -57,12 +57,12 @@ def test_slot_centers_scale_with_width():
 
 def test_fit_keeps_short_labels():
     m = ImageDraw.Draw(Image.new("1", (1, 1)))
-    assert _fit(m, "Save", LABEL_MAX_W, load_font(TEXT_SIZE["xs"])) == "Save"
+    assert _fit(m, "Save", LABEL_MAX_W, load_font(ACTION_BAR_FONT_SIZE)) == "Save"
 
 
 def test_fit_clips_long_labels_with_ellipsis():
     m = ImageDraw.Draw(Image.new("1", (1, 1)))
-    font = load_font(TEXT_SIZE["xs"])
+    font = load_font(ACTION_BAR_FONT_SIZE)
     out = _fit(m, "Configuration", LABEL_MAX_W, font)
     assert out.endswith("…")
     assert m.textlength(out, font=font) <= LABEL_MAX_W

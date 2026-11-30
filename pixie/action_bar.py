@@ -4,13 +4,15 @@ Some hardware has a row of keys directly below the display (on the
 CardputerZero: the number keys 4–8). The action bar draws one fixed slot above
 each of those keys, with a short tick pointing down to it, so the label sits
 exactly over the key that fires it. Slots map to the ``KEY1``…``KEY5`` tokens
-left to right.
+left to right. Each slot label is prefixed with its dimmed physical digit
+("4 Save", "5 Delete"...) so the mapping is explicit, not just positional.
 
 Geometry is fixed, not derived from the number of actions: a slot's center and
 width never change, so slots cannot overlap however many are used. Only the
 label text can overflow; it is clipped with an ellipsis at render time, and
 ``tests/test_action_bar_labels.py`` rejects any literal label wider than
-:data:`LABEL_MAX_W` so overflow is caught in CI rather than on the device.
+:data:`LABEL_TEXT_MAX_W` (the slot budget minus the digit prefix) so overflow
+is caught in CI rather than on the device.
 
 Use this footer *instead of* :func:`pixie.key_hints.render_key_hints` on screens
 that bind any of ``KEY1``…``KEY5``; never draw both. ``OK`` and ``ESC`` are
@@ -31,7 +33,6 @@ from pixie.tokens import (
     STONE_700,
     TEXT_PRIMARY,
     TEXT_SECONDARY,
-    TEXT_SIZE,
 )
 
 if TYPE_CHECKING:
@@ -49,6 +50,18 @@ SLOT_COUNT = len(SLOT_CENTERS)
 SLOT_W = 52
 # Label budget inside a slot: 2 px side padding each way.
 LABEL_MAX_W = SLOT_W - 4
+
+# Number-row hint (2026-11-30): each slot shows the physical key ("4"…"8")
+# dimmed in front of its label, so a user can map a slot to its key without
+# memorizing left-to-right position. This is a deliberate, scoped exception
+# to the ADR-0020 12px text floor for this component only — the M5Stack
+# footer reference renders smaller than 12px for secondary labels, and at
+# 12px there is no room left for the digit without truncating every label.
+# Keep this font a documented exception, not a precedent for dropping the
+# floor elsewhere.
+ACTION_BAR_FONT_SIZE = 10
+_DIGIT_KEYS = ("4", "5", "6", "7", "8")
+_DIGIT_GAP = 3
 
 # The bar rises 3 px into the standard 4 px padding that screens leave above
 # the footer (content_bottom = h - HINT_H - 4), so the tick down to the key is
@@ -77,7 +90,23 @@ def label_width(text: str) -> int:
     from PIL import Image
 
     measure = ImageDraw.Draw(Image.new("1", (1, 1)))
-    return int(measure.textlength(text, font=load_font(TEXT_SIZE["xs"])))
+    return int(measure.textlength(text, font=load_font(ACTION_BAR_FONT_SIZE)))
+
+
+def _digit_budget() -> int:
+    """Width reserved for the widest digit ("4"-"8") plus the gap before the label."""
+    from PIL import Image
+
+    measure = ImageDraw.Draw(Image.new("1", (1, 1)))
+    font = load_font(ACTION_BAR_FONT_SIZE)
+    widest = max(int(measure.textlength(d, font=font)) for d in _DIGIT_KEYS)
+    return widest + _DIGIT_GAP
+
+
+# Budget left for the label text alone once the digit + gap are drawn first.
+# Literal labels in call sites (tools/pixie/flint) are checked against this,
+# not the full slot width — see tests/test_action_bar_labels.py.
+LABEL_TEXT_MAX_W = LABEL_MAX_W - _digit_budget()
 
 
 def slot_centers(width: int) -> tuple[int, ...]:
@@ -102,7 +131,7 @@ def render_action_bar(
     :data:`SLOT_COUNT` entries are used.
     """
     w, h = img.width, img.height
-    font = load_font(TEXT_SIZE["xs"])
+    font = load_font(ACTION_BAR_FONT_SIZE)
     from PIL import Image
 
     measure = ImageDraw.Draw(Image.new("1", (1, 1)))
@@ -114,6 +143,7 @@ def render_action_bar(
 
     border = EINK_INK if eink else STONE_700
     label_color = EINK_INK if eink else TEXT_PRIMARY
+    digit_color = EINK_INK if eink else TEXT_SECONDARY
     tick_on = EINK_INK if eink else TEXT_SECONDARY
     tick_off = EINK_INK if eink else STONE_600
 
@@ -132,7 +162,17 @@ def render_action_bar(
             draw.rectangle([(x0, y0), (x1, y1)], fill=BG_ELEVATED)
         draw.rectangle([(x0, y0), (x1, y1)], outline=border, width=1)
 
-        text = _fit(measure, label, LABEL_MAX_W, font)
+        digit = _DIGIT_KEYS[i]
+        full = f"{digit} {label}"
+        text = _fit(measure, full, LABEL_MAX_W, font)
         tw = int(measure.textlength(text, font=font))
-        ty = y0 + (box_h - TEXT_SIZE["xs"]) // 2 - 1
-        draw.text((cx - tw // 2, ty), text, fill=label_color, font=font)
+        ty = y0 + (box_h - ACTION_BAR_FONT_SIZE) // 2 - 1
+        tx = cx - tw // 2
+
+        # The digit prefix always survives _fit's truncation (it clips from
+        # the end), so the first len(digit) chars are always the digit.
+        digit_part = text[:len(digit)]
+        rest_part = text[len(digit):]
+        draw.text((tx, ty), digit_part, fill=digit_color, font=font)
+        dw = int(measure.textlength(digit_part, font=font))
+        draw.text((tx + dw, ty), rest_part, fill=label_color, font=font)
