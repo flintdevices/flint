@@ -11,7 +11,7 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import SUCCESS, WARNING
-from flint.ui.key_hints import HINT_H, render_action_bar, render_key_hints
+from flint.ui.key_hints import ACTION_BAR_H, HINT_H, render_action_bar, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.screens.file_browser_screen import FileBrowserScreen
@@ -557,7 +557,12 @@ ESC      Back / stop / exit
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
         draw_tool_header(c, img, "IR REMOTE", title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
-        body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
+        # ADR-0023: _REMOTE/_LEARN sometimes draw the (taller) action bar
+        # depending on runtime state (a loaded user file, a captured signal);
+        # reserve for that worst case rather than plumbing the exact
+        # condition through to here.
+        footer_reserve = ACTION_BAR_H + 1 if self._screen in (_REMOTE, _LEARN) else HINT_H + _PAD_Y
+        body = (_PAD_X, top, w - 2 * _PAD_X, h - footer_reserve - top)
         {
             _HOME: self._render_home, _UNI_LIST: self._render_uni_list,
             _UNI_PAD: self._render_uni_pad, _BROWSE: self._render_browse,
@@ -744,19 +749,32 @@ ESC      Back / stop / exit
     def _render_remote(self, c, img, t, body) -> None:
         x, y, w, h = body
         entries = self._entries
-        label = clip(self._path.stem if self._path else "", 16)
-        bw = int(_default_font(t.font_size_xs).getlength(label)) + 8
-        draw_badge(img, (img.width - bw - 4, 3, img.width - 4, HEADER_H - 3), label,
-                   draw=c, variant="cyan")
         left_w = w * 11 // 20
         self._render_list(c, t, (x, y, left_w, h - (18 if self._notice else 0)),
                           [(e["name"], "") for e in entries], self._sel)
         px, pw = x + left_w + 6, w - left_w - 6
         small = _default_font(t.font_size_xs)
+
+        # The loaded remote's filename gets its own strip above the radar
+        # pulse, inside the content area (y >= top), not the header:
+        # AppShell paints the global status bar over y < theme.status_bar_h
+        # *after* the tool renders (pixie/app_shell.py), so a badge drawn in
+        # draw_tool_header's own HEADER_H strip used to be clipped to a
+        # sliver. This view has no vertical slack to spare (the right pane
+        # already reaches y+110 of a ~121px-tall body), so instead of adding
+        # a row, the radar shrinks by the same amount and keeps the same
+        # bottom edge (y+52) — every offset below it (PulseTrain, labels)
+        # is unchanged.
+        label = clip(self._path.stem if self._path else "", 16)
+        bw = int(_default_font(t.font_size_xs).getlength(label)) + 8
+        badge_h = 14
+        draw_badge(img, (img.width - bw - 4, y + 1, img.width - 4, y + 1 + badge_h), label,
+                   draw=c, variant="cyan")
+        radar_size = 52 - badge_h - 2
         RadarPulse(
             anim_phase(0.9) if self._sending else 0.0,
             color=t.accent if (self._sending or self._sent_recently()) else t.muted, bg=t.bg,
-        ).render(c, img, (px + (pw - 52) // 2, y, 52, 52))
+        ).render(c, img, (px + (pw - radar_size) // 2, y + badge_h + 2, radar_size, radar_size))
         sm = _default_font(t.font_size_sm)
         if entries:
             e = entries[min(self._sel, len(entries) - 1)]
@@ -768,7 +786,9 @@ ESC      Back / stop / exit
             if not self._notice:        # the notice bar covers the bottom of the panel
                 c.text((px, y + 98), _fit(small, _describe(e), pw), font=small, fill=t.muted)
         else:
-            draw_alert(img, (x, y, x + w, y + 18), "Empty remote. 4 to learn.",
+            # Stop short of the badge drawn above instead of running under
+            # it full-width (that would paint over and hide it again).
+            draw_alert(img, (x, y, img.width - bw - 8, y + 18), "Empty remote. 4 to learn.",
                        draw=c, variant="info")
         if not self._notice:
             if self._sending:
@@ -776,6 +796,7 @@ ESC      Back / stop / exit
             elif self._sent_recently():
                 c.text((px, y + 110), "Sent!", font=small, fill=SUCCESS)
         self._notice_bar(c, img, t, body)
+
         user = self._path is not None and self._lib.is_user_file(self._path)
         if user:
             render_action_bar(c, img, ["Learn", "Delete"])
