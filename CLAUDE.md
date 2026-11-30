@@ -87,6 +87,16 @@ Source of truth: [CardputerZero key specification](https://cardputer.cc/#/docume
 
 The default username and password on the device (SSH, `make deploy`, etc.) are both `pi`. The default hostname is `cpz`.
 
+## Real-hardware verification order
+
+When checking whether something works on real hardware, go CLI-first, screen-last — analyzing a photo of the device screen costs far more tokens than reading text:
+
+1. **`flint-cli`** ([docs/flint-cli.md](docs/flint-cli.md)) over SSH — drives a tool's logic/HAL behavior and reads results as text, with no screen or keyboard involved. Covers most "does this actually work" questions (tool output, HAL calls, data correctness).
+2. **Headless real-HAL run** (`make run-real`, or `flint` from an interactive SSH shell with `FLINT_WEB=1`) when the question is about the running process itself (crashes, timing, logs) rather than visual layout.
+3. **Real screen photo/navigation** only when the question is specifically about rendering or layout (does this fit, does this overlap, does this look right) — something CLI and logs cannot answer. Only then take a photo and spend the image-analysis tokens.
+
+Don't jump to step 3 to confirm something step 1 or 2 already answers.
+
 ## Threading model
 
 - **Main thread:** input poll → `shell.on_key` → `shell.render` → `display.show`
