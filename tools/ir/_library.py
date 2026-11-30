@@ -1,8 +1,8 @@
 """Saved IR remotes: a browsable tree of Flipper ``.ir`` files (no drawing).
 
 Everything lives under ``~/.flint/ir``: learned remotes at the top level and the
-downloaded Flipper-IRDB in ``IRDB/`` (read-only in the UI; re-download to update).
-Files are plain Flipper ``.ir`` so they can be copied to/from a Flipper.
+downloaded Flipper-IRDB in ``Community Database/`` (read-only in the UI; re-download
+to update). Files are plain Flipper ``.ir`` so they can be copied to/from a Flipper.
 """
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ from pathlib import Path
 from tools.ir._parser import raw_entry, read_entries, write_entries
 
 USER_ROOT = Path.home() / ".flint" / "ir"
-DB_DIRNAME = "IRDB"
+DB_DIRNAME = "Community Database"
+_LEGACY_DB_DIRNAME = "IRDB"  # pre-rename name; migrated on first load
 MAX_NAME = 24
 _SAFE = re.compile(r"[^A-Za-z0-9 ._()+-]")
 
@@ -31,6 +32,14 @@ def timings_of(data: bytes) -> list[int]:
 class Library:
     def __init__(self, user_root: Path | None = None) -> None:
         self.user_root = USER_ROOT if user_root is None else user_root
+        self.user_root.mkdir(parents=True, exist_ok=True)
+        self._migrate_legacy_db_dir()
+
+    def _migrate_legacy_db_dir(self) -> None:
+        legacy = self.user_root / _LEGACY_DB_DIRNAME
+        current = self.user_root / DB_DIRNAME
+        if legacy.is_dir() and not current.exists():
+            legacy.rename(current)
 
     @property
     def db_dir(self) -> Path:

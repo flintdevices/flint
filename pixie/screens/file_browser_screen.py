@@ -35,12 +35,14 @@ class FileBrowserScreen:
         mode: str = "file",
         filter: str | None = None,
         title: str = "FILES",
+        bounded: bool = False,
     ) -> None:
         self._root = root
         self._on_select = on_select
         self._mode = mode
         self._filter = filter
         self._title = title
+        self._bounded = bounded
         self._cwd = root
         self._entries: list[_Entry] = []
         self._focus = FocusRing(1)
@@ -72,7 +74,8 @@ class FileBrowserScreen:
                 files = [_Entry(p.name, p, False) for p in children if p.is_file() and p.suffix == self._filter]
             entries = dirs + files
 
-        if self._cwd != Path("/"):
+        at_boundary = self._bounded and self._cwd == self._root
+        if self._cwd != Path("/") and not at_boundary:
             entries = [_Entry("..", self._cwd.parent, True)] + entries
 
         self._entries = entries
@@ -84,6 +87,29 @@ class FileBrowserScreen:
         if not self._entries:
             return None
         return self._entries[self._focus.index]
+
+    @property
+    def entry_names(self) -> list[str]:
+        """Current directory's listing, folders suffixed with '/' — mainly for tests."""
+        return [e.name + ("/" if e.is_dir else "") for e in self._entries]
+
+    @property
+    def cwd(self) -> Path:
+        return self._cwd
+
+    def open_path(self, path: Path) -> None:
+        """Jump directly to `path` (a directory under root) and reload it.
+
+        For a caller that needs to return to a specific folder from outside
+        the normal OK/BACK navigation — e.g. after closing a file opened from
+        here, or after a delete/download that may have changed its contents.
+        """
+        self._cwd = path
+        self._load_entries()
+
+    def refresh(self) -> None:
+        """Reload the current directory's entries in place."""
+        self._load_entries()
 
     def on_key(self, key: str) -> str | None:
         if key in ("KEY2", "LONG_OK"):

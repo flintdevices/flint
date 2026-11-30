@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from flint.display.theme import SUCCESS, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
+from pixie.screens.file_browser_screen import FileBrowserScreen
 from pixie.widgets import (
     ROW_H, ButtonPad, Modal, ProgressBar, PulseTrain, RadarPulse, StepTracker, draw_scrollbar,
 )
@@ -69,8 +71,8 @@ Pick a device type, then press a button. The device tries every known
 code for it, one after another, until something in the room reacts.
 
 # Saved remotes
-Browse .ir files (Flipper format). Pick "Download database" (needs Wi-Fi) to
-get thousands of ready-made remotes, or copy files to ~/.flint/ir. Open a
+Browse .ir files (Flipper format). Press F2 at the top (needs Wi-Fi) to get
+thousands of ready-made remotes, or copy files to ~/.flint/ir. Open a
 remote and press a button to send it.
 
 # Learn new remote
@@ -83,6 +85,7 @@ OK       Open / send / confirm
 TAB      Delete the selected remote (list)
 TAB      Learn another button (inside a remote)
 TAB      Listen again (after a capture)
+F2       Download/update the database (list, top level)
 F2       Delete the selected button (inside a remote)
 A-Z      Jump to the next entry with that letter
 BACK     Back / stop / exit
@@ -104,9 +107,9 @@ BACK     Back / stop / exit
         self._blast: dict[str, Any] = {"state": "idle", "i": 0, "n": 0, "ok": 0, "data": b"",
                                        "name": ""}
         # library browsing / remote view
-        self._rel: tuple[str, ...] = ()
-        self._folders: list[str] = []
-        self._files: list[str] = []
+        self._browse_screen = FileBrowserScreen(
+            root=self._lib.user_root, on_select=self._open_remote, mode="file",
+            filter=".ir", title="Saved remotes", bounded=True)
         self._dl: dict[str, Any] = {"state": "confirm", "stage": "", "done": 0, "total": None,
                                     "files": 0, "error": None}
         self._path: Path | None = None
@@ -193,8 +196,7 @@ BACK     Back / stop / exit
             if self._sel == 0:
                 self._goto(_UNI_LIST)
             elif self._sel == 1:
-                self._rel = ()
-                self._open_dir()
+                self._browse_screen.open_path(self._lib.user_root)
                 self._goto(_BROWSE)
             else:
                 self._editor = StringEditor("")
@@ -295,62 +297,48 @@ BACK     Back / stop / exit
 
     # --- saved remotes: browsing ------------------------------------------
 
-    def _open_dir(self) -> None:
-        self._folders, self._files = self._lib.listing(self._rel)
-
-    def _off(self) -> int:
-        """Rows before the folders: the database action row, shown at the root only."""
-        return 0 if self._rel else 1
-
-    def _browse_rows(self) -> list[str]:
-        action = [] if self._rel else [
-            "Update database" if self._lib.has_database() else "Download database"]
-        return action + [f"{f}/" for f in self._folders] + self._files
+    def _browse_hints(self) -> list[tuple[str, str]]:
+        # Capped at 3: ToolScreen adds F1=Help as a 4th slot (pixie/key_hints.py);
+        # TAB still deletes at the root even when F2's hint takes that slot.
+        if self._browse_screen.cwd == self._lib.user_root:
+            return [("OK", "Open"),
+                    ("F2", "Update" if self._lib.has_database() else "Download"),
+                    ("BACK", "Back")]
+        return [("OK", "Open"), ("TAB", "Delete"), ("BACK", "Back")]
 
     def _key_browse(self, key: str) -> str | None:
-        rows = self._browse_rows()
-        off, nf = self._off(), len(self._folders)
-        if key in ("UP", "DOWN", "LEFT", "RIGHT"):
-            self._move(key, len(rows))
-        elif len(key) == 1 and key.isalpha() and rows:      # jump to next entry starting with it
-            order = list(range(self._sel + 1, len(rows))) + list(range(0, self._sel + 1))
-            self._sel = next((i for i in order if rows[i].lower().startswith(key.lower())), self._sel)
-        elif key == "OK" and rows:
-            if self._sel < off:
-                self._dl = {"state": "confirm", "stage": "", "done": 0, "total": None,
-                            "files": 0, "error": None}
-                self._goto(_DOWNLOAD)
-            elif self._sel < off + nf:
-                self._rel += (self._folders[self._sel - off],)
-                self._open_dir()
-                self._sel = 0
-            else:
-                path = self._lib.resolve(self._rel, self._files[self._sel - off - nf])
-                if path is not None:
-                    self._open_remote(path)
-        elif key in ("TAB", *_DEL_KEYS) and rows and self._sel >= off + nf:
-            name = self._files[self._sel - off - nf]
-            path = self._lib.resolve(self._rel, name)
-            if path is not None and self._lib.is_user_file(path):
-                self._modal = Modal("Delete remote?", clip(name, 24),
-                                    on_result=partial(self._do_delete_remote, path=path))
-            else:
-                self._notice = "Downloaded remotes can't be deleted."
-        elif key == "BACK":
-            if self._rel:
-                prev = self._rel[-1]
-                self._rel = self._rel[:-1]
-                self._open_dir()
-                self._sel = self._off() + (self._folders.index(prev) if prev in self._folders else 0)
-            else:
-                self._goto(_HOME, 1)
+        # TAB (delete-the-focused-entry) and F2 (download/update, root only) are
+        # intercepted here rather than left to FileBrowserScreen's own KEY2/
+        # LONG_OK action trigger: neither is ever emitted by real hardware input
+        # (flint/input/keycodes.py), only by the pygame emulator's F2 mapping —
+        # same reason tools/system/file_manager.py intercepts TAB itself.
+        if key == "TAB":
+            self._browse_delete()
+            return None
+        if key == "F2" and self._browse_screen.cwd == self._lib.user_root:
+            self._dl = {"state": "confirm", "stage": "", "done": 0, "total": None,
+                        "files": 0, "error": None}
+            self._goto(_DOWNLOAD)
+            return None
+        result = self._browse_screen.on_key(key)
+        if result == "BACK":
+            self._goto(_HOME, 1)
         return None
+
+    def _browse_delete(self) -> None:
+        entry = self._browse_screen.focused_entry
+        if entry is None or entry.is_dir:
+            return
+        if self._lib.is_user_file(entry.path):
+            self._modal = Modal("Delete remote?", clip(entry.path.stem, 24),
+                                on_result=partial(self._do_delete_remote, path=entry.path))
+        else:
+            self._notice = "Downloaded remotes can't be deleted."
 
     def _do_delete_remote(self, yes: bool, *, path: Path) -> None:
         if yes:
             self._lib.delete_remote(path)
-            self._open_dir()
-            self._sel = min(self._sel, max(0, len(self._browse_rows()) - 1))
+            self._browse_screen.refresh()
 
     # --- saved remotes: database download ---------------------------------
 
@@ -361,8 +349,7 @@ BACK     Back / stop / exit
             if state in ("running",):
                 self._dl["state"] = "confirm"
                 return None
-            self._rel = ()
-            self._open_dir()
+            self._browse_screen.open_path(self._lib.user_root)
             self._goto(_BROWSE)
         elif key == "OK" and state in ("confirm", "error"):
             gen = self._orphan()
@@ -370,9 +357,8 @@ BACK     Back / stop / exit
                         "files": 0, "error": None}
             threading.Thread(target=self._download_worker, args=(gen,), daemon=True).start()
         elif key == "OK" and state == "done":
-            self._rel = ()
-            self._open_dir()
-            self._goto(_BROWSE, 1)
+            self._browse_screen.open_path(self._lib.user_root)
+            self._goto(_BROWSE)
         return None
 
     def _download_worker(self, gen: int) -> None:
@@ -421,10 +407,9 @@ BACK     Back / stop / exit
         elif key == "BACK":
             self._orphan()
             self._sending = False
-            self._open_dir()
-            name = self._path.name if self._path else ""
-            self._goto(_BROWSE, self._off() + len(self._folders)
-                       + (self._files.index(name) if name in self._files else 0))
+            if self._path is not None:
+                self._browse_screen.open_path(self._path.parent)
+            self._goto(_BROWSE)
         return None
 
     def _do_delete_button(self, yes: bool, *, name: str) -> None:
@@ -434,7 +419,7 @@ BACK     Back / stop / exit
                 self._entries = self._lib.entries(self._path)
                 self._sel = min(self._sel, len(self._entries) - 1)
             else:
-                self._open_dir()
+                self._browse_screen.open_path(self._path.parent)
                 self._goto(_BROWSE)
 
     def _send_entry(self, entry: dict[str, str]) -> None:
@@ -502,7 +487,6 @@ BACK     Back / stop / exit
             self._listening = False
             path = self._lib.remote_path(self._remote_name) if self._remote_name else None
             if path is not None and path.exists():
-                self._rel = ()
                 self._open_remote(path)
             else:
                 self._goto(_HOME, 2)
@@ -528,7 +512,6 @@ BACK     Back / stop / exit
                     self._notice = f"Could not save: {exc}"
                     return None
                 self._captured = None
-                self._rel = ()                 # learned files live at the user root
                 self._open_remote(path)
                 self._sel = next((i for i, e in enumerate(self._entries) if e["name"] == name), 0)
                 self._notice, self._notice_variant = f"Saved: {name}. TAB learns another.", "success"
@@ -669,31 +652,12 @@ BACK     Back / stop / exit
     # --- saved remotes -----------------------------------------------------
 
     def _render_browse(self, c, img, t, body) -> None:
-        x, y, w, h = body
-        rows = [(r, "") for r in self._browse_rows()]
-        rows = [(n[:-3] if n.endswith(".ir") else n, tag) for n, tag in rows]
-        label = clip("/".join(self._rel) or "Saved remotes", 18)
-        bw = int(_default_font(t.font_size_xs).getlength(label)) + 8
-        draw_badge(img, (img.width - bw - 4, 3, img.width - 4, HEADER_H - 3), label,
-                   draw=c, variant="cyan")
-        top = 0
-        if not self._rel and len(rows) == 1:           # only the download row: nothing saved yet
-            draw_alert(img, (x, y, x + w, y + 18), "No remotes yet.", draw=c, variant="info")
-            small = _default_font(t.font_size_xs)
-            c.text((x, y + 70), "Download thousands of ready-made", font=small, fill=t.muted)
-            c.text((x, y + 82), "remotes, or learn your own. Files", font=small, fill=t.muted)
-            c.text((x, y + 94), "live in ~/.flint/ir (Flipper .ir).", font=small, fill=t.muted)
-            top = 22
-        elif self._rel and not rows:
-            draw_alert(img, (x, y, x + w, y + 18), "This folder is empty.", draw=c, variant="info")
-            top = 22
-        if rows:
-            lh = h - top - (18 if self._notice else 0)
-            self._render_list(c, t, (x, y + top, w, min(lh, 2 * (ROW_H + 2)) if top else lh),
-                              rows, self._sel)
+        # same vertical rhythm as every other screen in this tool: reserve HEADER_H
+        # (not FileBrowserScreen's own default status_bar_h) below the (dead,
+        # painted-over-by-the-shell) header this tool draws in render().
+        self._browse_screen.render(c, img, replace(t, status_bar_h=HEADER_H),
+                                   hints=self._browse_hints())
         self._notice_bar(c, img, t, body, "warning")
-        # ≤ 3 hints: ToolScreen adds F1 Help as the 4th slot. A-Z jump lives in help_text.
-        self._hints(c, img, t, [("OK", "Open"), ("TAB", "Delete"), ("BACK", "Back")])
 
     def _render_download(self, c, img, t, body) -> None:
         x, y, w, h = body
@@ -708,7 +672,8 @@ BACK     Back / stop / exit
                        draw=c, variant="info")
             c.text((x, y + 26), "Gets thousands of ready-made remotes", font=small, fill=t.fg)
             c.text((x, y + 38), "(Flipper-IRDB, CC0) from GitHub and", font=small, fill=t.muted)
-            c.text((x, y + 50), "saves them in ~/.flint/ir/IRDB", font=small, fill=t.muted)
+            c.text((x, y + 50), "saves them in ~/.flint/ir/Community Database",
+                   font=small, fill=t.muted)
             c.text((x, y + 62), "(about 100 MB of storage).", font=small, fill=t.muted)
             self._hints(c, img, t, [("OK", "Download"), ("BACK", "Cancel")])
         elif d["state"] == "running":
@@ -732,8 +697,10 @@ BACK     Back / stop / exit
         elif d["state"] == "done":
             draw_alert(img, (x, y, x + w, y + 18), f"Done! {d['files']} remotes saved.",
                        draw=c, variant="success")
-            c.text((x, y + 26), "Open Saved remotes > IRDB and pick", font=small, fill=t.fg)
-            c.text((x, y + 38), "your device's brand, then the model.", font=small, fill=t.muted)
+            c.text((x, y + 26), "Open Saved remotes > Community Database and",
+                   font=small, fill=t.fg)
+            c.text((x, y + 38), "pick your device's brand, then the model.",
+                   font=small, fill=t.muted)
             self._hints(c, img, t, [("OK", "Browse"), ("BACK", "Back")])
         else:
             draw_alert(img, (x, y, x + w, y + 18), clip(str(d["error"]), 40),

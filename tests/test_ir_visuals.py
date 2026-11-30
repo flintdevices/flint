@@ -12,7 +12,7 @@ from PIL import Image, ImageChops
 from flint.core.context import FlintContext
 from flint.display.config import ScaledDraw
 from flint.hal.factory import get_hal
-from tools.ir._library import Library
+from tools.ir._library import DB_DIRNAME, Library
 from tools.ir import _universal as universal
 from tools.ir._visuals import durations_of, signal_detail
 from tools.ir.ir_remote import IrRemoteTool
@@ -200,7 +200,7 @@ def test_remote_learn_save_send_flow(ctx, lib, monkeypatch):
     assert _wait(lambda: bool(sent))
     assert sent[0] == (b"\x00\x23\x00\xff\x00\x23", 38000)
     t.on_key(ctx, "BACK")                     # back to the library, file listed
-    assert t._screen == "browse" and "TV.ir" in t._files
+    assert t._screen == "browse" and "TV.ir" in t._browse_screen.entry_names
 
 
 def test_saved_remote_from_database_sends_parsed_code(ctx, lib, monkeypatch):
@@ -215,11 +215,11 @@ def test_saved_remote_from_database_sends_parsed_code(ctx, lib, monkeypatch):
     t = _tool(ctx, lib)
     t._sel = 1
     t.on_key(ctx, "OK")
-    assert t._screen == "browse" and t._folders == ["IRDB"]
-    t._sel = 1                                  # row 0 is "Update database"
-    for _ in range(4):
-        t.on_key(ctx, "OK")                     # IRDB > TVs > Sony > KD.ir
-        t._sel = 0 if t._screen == "browse" else t._sel
+    assert t._screen == "browse" and t._browse_screen.entry_names == [f"{DB_DIRNAME}/"]
+    t.on_key(ctx, "OK")                         # root has no ".." -> straight into "Community Database"
+    for _ in range(3):                          # nested levels show ".." first: TVs, Sony, KD.ir
+        t.on_key(ctx, "DOWN")
+        t.on_key(ctx, "OK")
     assert t._screen == "remote" and t._entries[0]["name"] == "Power"
     t.on_key(ctx, "OK")
     assert _wait(lambda: bool(sent)) and sent[0][1] == 40000
@@ -283,14 +283,13 @@ def test_library_names_cannot_escape_user_root(lib):
 
 
 def test_library_listing_ignores_junk_and_marks_database_read_only(lib):
-    (lib.user_root).mkdir(parents=True)
     (lib.db_dir / "TVs").mkdir(parents=True)
     (lib.db_dir / "TVs" / "x.ir").write_text("x")
     (lib.user_root / "Mine.ir").write_text("Filetype: IR signals file\n")
     (lib.user_root / "notes.txt").write_text("x")
     (lib.user_root / ".hidden.ir").write_text("x")
     folders, files = lib.listing()
-    assert folders == ["IRDB"] and files == ["Mine.ir"]
+    assert folders == [DB_DIRNAME] and files == ["Mine.ir"]
     assert lib.has_database()
     assert lib.is_user_file(lib.user_root / "Mine.ir")
     assert not lib.is_user_file(lib.db_dir / "TVs" / "x.ir")
@@ -391,7 +390,7 @@ def test_download_screen_flow_and_states_differ(ctx, lib, tmp_path, monkeypatch)
     t._sel = 1
     t.on_key(ctx, "OK")                         # Saved remotes (empty)
     shots = {"browse_empty": _shot(t)}
-    t.on_key(ctx, "OK")                         # "Download database"
+    t.on_key(ctx, "F2")                         # "Download database"
     assert t._screen == "download"
     shots["confirm"] = _shot(t)
     t.on_key(ctx, "OK")
@@ -401,8 +400,9 @@ def test_download_screen_flow_and_states_differ(ctx, lib, tmp_path, monkeypatch)
     shots["done"] = _shot(t)
     assert t._dl["files"] == 1 and lib.has_database()
     t.on_key(ctx, "OK")
-    assert t._screen == "browse" and t._rel == ()
-    assert "IRDB/" in t._browse_rows() and t._browse_rows()[0] == "Update database"
+    assert t._screen == "browse" and t._browse_screen.cwd == lib.user_root
+    assert f"{DB_DIRNAME}/" in t._browse_screen.entry_names
+    assert ("F2", "Update") in t._browse_hints()
     t._screen, t._dl = "download", {"state": "error", "stage": "", "done": 0, "total": None,
                                     "files": 0, "error": "Could not download: offline"}
     shots["error"] = _shot(t)

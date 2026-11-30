@@ -15,6 +15,7 @@ from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.keys import KEY2
+from pixie.screens.file_browser_screen import FileBrowserScreen
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.widgets import (
     ROW_H, ButtonPad, FreqDial, Modal, PadButton, ProgressBar, PulseTrain, RadarPulse,
@@ -24,7 +25,7 @@ from pixie.widgets.string_editor import StringEditor
 from tools.rf import _subdb, _subsend
 from tools.rf._subfile import SubFile, SubFileError, from_signal, load
 from tools.rf._subhistory import HistoryEntry, SignalHistory, entry_label, entry_tag
-from tools.rf._sublibrary import DB_DIRNAME, SubLibrary, clean_name, suggest_name
+from tools.rf._sublibrary import SubLibrary, clean_name, suggest_name
 from tools.rf._visuals import anim_phase, clip, durations_of, fit, protocol_label, signal_detail
 from tools.rf.ism_frequencies import (
     DEFAULT_FREQ_MHZ, ISM_FREQUENCIES_MHZ, describe_frequency, next_preset,
@@ -45,7 +46,6 @@ _LISTEN_PACE_S = 0.05            # breather after each hit (mocks return instant
 _REC_MAX_S = 60.0                # provisional until GDO0 noise is measured on device
 _LIVE_TAIL = 400                 # pulses kept for the scrolling REC waveform
 _SENT_FLASH_S = 2.0
-_DB_LABEL = "Community database"  # friendly display name for DB_DIRNAME at the root
 
 _HOME, _READ, _DETAIL, _RAW, _BROWSE, _FILE, _NAME, _DOWNLOAD = (
     "home", "read", "detail", "raw", "browse", "file", "name", "download",
@@ -84,8 +84,8 @@ Your .sub files in ~/.flint/subghz. Copy files from a Flipper there.
 A RAW recording flint recognizes offers Decode: save its protocol and
 key as a separate file instead of just the raw timing.
 "Download database" fetches the UberGuidoZ/Flipper community collection
-(GPL-3.0) into UberGuidoZ/, read-only. Files flint can't send yet are
-marked when you browse them.
+(GPL-3.0) into Community Database/, read-only. Files flint can't send yet
+are marked when you browse them.
 
 # Controls
 Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)
@@ -139,10 +139,9 @@ BACK     Back / stop / exit
         self._rec_truncated = False
         self._rec_saved = False
         # saved
-        self._rel: tuple[str, ...] = ()
-        self._folders: list[str] = []
-        self._files: list[str] = []
-        self._tags: dict[Path, str] = {}
+        self._browse_screen = FileBrowserScreen(
+            root=self._lib.user_root, on_select=self._open_file, mode="file",
+            filter=".sub", title="Saved", bounded=True)
         self._path: Path | None = None
         self._file: SubFile | None = None
         self._file_error: str | None = None
@@ -263,8 +262,7 @@ BACK     Back / stop / exit
         elif i == 1:
             self._enter_raw()
         else:
-            self._rel = ()
-            self._open_dir()
+            self._browse_screen.open_path(self._lib.user_root)
             self._goto(_BROWSE)
 
     # Filled in by Tasks 8-10. Kept as no-ops so Home is testable on its own.
@@ -421,72 +419,33 @@ BACK     Back / stop / exit
                 self._notice = "Nothing heard. Hold the remote closer."
                 self._notice_variant = "warning"
 
-    def _open_dir(self) -> None:
-        self._folders, self._files = self._lib.listing(self._rel)
-
-    def _off(self) -> int:
-        """Rows before the folders: the database action row, shown at the root only."""
-        return 0 if self._rel else 1
-
-    def _folder_label(self, f: str) -> str:
-        return _DB_LABEL if (not self._rel and f == DB_DIRNAME) else f
-
-    def _browse_rows(self) -> list[str]:
-        action = [] if self._rel else [
-            "Update database" if self._lib.has_database() else "Download database"]
-        return action + [self._folder_label(f) + "/" for f in self._folders] + self._files
-
     def _key_browse(self, key: str) -> str | None:
-        rows = self._browse_rows()
-        off, nf = self._off(), len(self._folders)
-        if key in ("UP", "DOWN", "LEFT", "RIGHT"):
-            self._move(key, len(rows))
-        elif len(key) == 1 and key.isalpha() and rows:      # jump to next entry with that letter
-            order = list(range(self._sel + 1, len(rows))) + list(range(0, self._sel + 1))
-            self._sel = next((i for i in order if rows[i].lower().startswith(key.lower())),
-                             self._sel)
-        elif key == "OK" and rows:
-            if self._sel < off:
-                self._dl = {"state": "confirm", "stage": "", "done": 0, "total": None,
-                            "files": 0, "error": None}
-                self._goto(_DOWNLOAD)
-            elif self._sel < off + nf:
-                self._rel += (self._folders[self._sel - off],)
-                self._open_dir()
-                self._sel = 0
-            else:
-                path = self._lib.resolve(self._rel, self._files[self._sel - off - nf])
-                if path is not None:
-                    self._open_file(path)
-        elif key in _DEL_KEYS and rows and self._sel >= off + nf:
-            path = self._lib.resolve(self._rel, self._files[self._sel - off - nf])
-            if path is not None and self._lib.is_user_file(path):
-                self._confirm_delete(path)
-            else:
-                self._notice, self._notice_variant = "Downloaded files can't be deleted.", "error"
-        elif key == "BACK":
-            if self._rel:
-                prev = self._rel[-1]
-                self._rel = self._rel[:-1]
-                self._open_dir()
-                self._sel = self._off() + (
-                    self._folders.index(prev) if prev in self._folders else 0)
-            else:
-                self._goto(_HOME, 2)
+        # TAB (delete-the-focused-entry) and F2 (download/update, root only) are
+        # intercepted here rather than left to FileBrowserScreen's own KEY2/
+        # LONG_OK action trigger: neither is ever emitted by real hardware input
+        # (flint/input/keycodes.py), only by the pygame emulator's F2 mapping —
+        # same reason tools/system/file_manager.py intercepts TAB itself.
+        if key == "TAB":
+            self._browse_delete()
+            return None
+        if key == "F2" and self._browse_screen.cwd == self._lib.user_root:
+            self._dl = {"state": "confirm", "stage": "", "done": 0, "total": None,
+                        "files": 0, "error": None}
+            self._goto(_DOWNLOAD)
+            return None
+        result = self._browse_screen.on_key(key)
+        if result == "BACK":
+            self._goto(_HOME, 2)
         return None
 
-    def _file_tag(self, path: Path) -> str:
-        tag = self._tags.get(path)
-        if tag is None:
-            try:
-                sub = load(path)
-                _, reason = _subsend.signal_for(sub)
-                kind = "RAW" if sub.is_raw else "KEY"
-                tag = f"{sub.freq_mhz:.2f} {kind}" + (" !" if reason else "")
-            except SubFileError:
-                tag = "unreadable"
-            self._tags[path] = tag
-        return tag
+    def _browse_delete(self) -> None:
+        entry = self._browse_screen.focused_entry
+        if entry is None or entry.is_dir:
+            return
+        if self._lib.is_user_file(entry.path):
+            self._confirm_delete(entry.path)
+        else:
+            self._notice, self._notice_variant = "Downloaded files can't be deleted.", "error"
 
     def _open_file(self, path: Path) -> None:
         self._path = path
@@ -510,10 +469,9 @@ BACK     Back / stop / exit
         if key == "BACK":
             self._orphan()
             self._sending = False
-            self._open_dir()
-            name = self._path.name if self._path else ""
-            self._goto(_BROWSE, self._off() + len(self._folders)
-                       + (self._files.index(name) if name in self._files else 0))
+            if self._path is not None:
+                self._browse_screen.open_path(self._path.parent)
+            self._goto(_BROWSE)
             return None
         if self._sending or self._path is None:
             return None
@@ -558,7 +516,6 @@ BACK     Back / stop / exit
 
     def _renamed(self, path: Path) -> None:
         self._path = path
-        self._tags.clear()
 
     def _confirm_delete(self, path: Path) -> None:
         self._modal = Modal("Delete file?", clip(path.stem, 24),
@@ -568,9 +525,8 @@ BACK     Back / stop / exit
         if not yes:
             return
         self._lib.delete(path)
-        self._tags.pop(path, None)
-        self._open_dir()
-        self._goto(_BROWSE, min(self._sel, max(0, len(self._browse_rows()) - 1)))
+        self._browse_screen.open_path(path.parent)
+        self._goto(_BROWSE)
 
     # --- saved: database download -------------------------------------------
 
@@ -581,8 +537,7 @@ BACK     Back / stop / exit
             if state == "running":
                 self._dl["state"] = "confirm"
                 return None
-            self._rel = ()
-            self._open_dir()
+            self._browse_screen.open_path(self._lib.user_root)
             self._goto(_BROWSE)
         elif key == "OK" and state in ("confirm", "error"):
             gen = self._orphan()
@@ -590,9 +545,8 @@ BACK     Back / stop / exit
                         "files": 0, "error": None}
             threading.Thread(target=self._download_worker, args=(gen,), daemon=True).start()
         elif key == "OK" and state == "done":
-            self._rel = ()
-            self._open_dir()
-            self._goto(_BROWSE, 1)
+            self._browse_screen.open_path(self._lib.user_root)
+            self._goto(_BROWSE)
         return None
 
     def _download_worker(self, gen: int) -> None:
@@ -827,42 +781,22 @@ BACK     Back / stop / exit
 
     # --- saved -------------------------------------------------------------
 
+    def _browse_hints(self) -> list[tuple[str, str]]:
+        # Capped at 3: ToolScreen adds F1=Help as a 4th slot (pixie/key_hints.py);
+        # TAB still deletes at the root even when F2's hint takes that slot.
+        if self._browse_screen.cwd == self._lib.user_root:
+            return [("OK", "Open"),
+                    ("F2", "Update" if self._lib.has_database() else "Download"),
+                    ("BACK", "Back")]
+        return [("OK", "Open"), ("TAB", "Delete"), ("BACK", "Back")]
+
     def _render_browse(self, c, img, t, body) -> None:
-        x, y, w, h = body
-        if self._rel and self._rel[0] == DB_DIRNAME:
-            crumb = (_DB_LABEL,) + self._rel[1:]
-        else:
-            crumb = self._rel
-        self._badge(c, img, t, clip("/".join(crumb) or "Saved", 18))
-        rows = self._browse_rows()
-        off, nf = self._off(), len(self._folders)
-        tagged: list[tuple[str, str]] = []
-        for i, r in enumerate(rows):
-            if i < off + nf:
-                tagged.append((r, ""))
-                continue
-            p = self._lib.resolve(self._rel, r)
-            tagged.append((r[:-4], self._file_tag(p) if p is not None else ""))
-        nothing_saved = not self._rel and len(rows) == off   # only the action row
-        top = 0
-        if nothing_saved:
-            draw_alert(img, (x, y, x + w, y + 18), "No recordings yet.", draw=c, variant="info")
-            top = 22
-        elif self._rel and not rows:
-            draw_alert(img, (x, y, x + w, y + 18), "This folder is empty.", draw=c, variant="info")
-            top = 22
-        if rows:
-            lh = h - top - (18 if self._notice else 0)
-            self._render_list(c, t, (x, y + top, w, min(lh, 2 * (ROW_H + 2)) if top else lh),
-                              tagged, self._sel)
-        if nothing_saved:
-            xs = _default_font(t.font_size_xs)
-            for i, line in enumerate(("Use Read or Read RAW to catch a remote,",
-                                      "or download the community collection",
-                                      "below. Files live in ~/.flint/subghz.")):
-                c.text((x, y + 70 + i * 12), fit(xs, line, w), font=xs, fill=t.muted)
+        # same vertical rhythm as every other screen in this tool: reserve HEADER_H
+        # (not FileBrowserScreen's own default status_bar_h) below the (dead,
+        # painted-over-by-the-shell) header this tool draws in render().
+        self._browse_screen.render(c, img, replace(t, status_bar_h=HEADER_H),
+                                   hints=self._browse_hints())
         self._notice_bar(c, img, t, body)
-        self._hints(c, img, t, [("OK", "Open"), ("TAB", "Delete"), ("BACK", "Back")])
 
     def _render_download(self, c, img, t, body) -> None:
         x, y, w, h = body
@@ -877,7 +811,7 @@ BACK     Back / stop / exit
                        draw=c, variant="info")
             c.text((x, y + 26), "Gets thousands of community Sub-GHz", font=small, fill=t.fg)
             c.text((x, y + 38), "signals (UberGuidoZ/Flipper, GPL-3.0)", font=small, fill=t.muted)
-            c.text((x, y + 50), "into ~/.flint/subghz/UberGuidoZ.", font=small, fill=t.muted)
+            c.text((x, y + 50), "into ~/.flint/subghz/Community Database.", font=small, fill=t.muted)
             c.text((x, y + 62), "Unsendable files are marked later.", font=small, fill=t.muted)
             self._hints(c, img, t, [("OK", "Download"), ("BACK", "Cancel")])
         elif d["state"] == "running":
@@ -897,8 +831,9 @@ BACK     Back / stop / exit
         elif d["state"] == "done":
             draw_alert(img, (x, y, x + w, y + 18), f"Done! {d['files']} files saved.",
                        draw=c, variant="success")
-            c.text((x, y + 26), "Open Saved > UberGuidoZ and pick a", font=small, fill=t.fg)
-            c.text((x, y + 38), "category. Unsupported files are marked.", font=small, fill=t.muted)
+            c.text((x, y + 26), "Open Saved > Community Database and", font=small, fill=t.fg)
+            c.text((x, y + 38), "pick a category. Unsupported files are marked.",
+                   font=small, fill=t.muted)
             self._hints(c, img, t, [("OK", "Browse"), ("BACK", "Back")])
         else:
             draw_alert(img, (x, y, x + w, y + 18), clip(str(d["error"]), 40),

@@ -2,8 +2,9 @@
 
 Everything lives under ``~/.flint/subghz``. New captures are saved at the top level;
 sub-folders (e.g. files copied from a Flipper) are browsable. The downloaded community
-collection lives in ``UberGuidoZ/`` (read-only in the UI; re-download to update). Files
-are plain Flipper ``.sub``, so they can be copied to and from a Flipper or Momentum.
+collection lives in ``Community Database/`` (read-only in the UI; re-download to
+update). Files are plain Flipper ``.sub``, so they can be copied to and from a Flipper
+or Momentum.
 """
 from __future__ import annotations
 
@@ -14,7 +15,8 @@ from pathlib import Path
 from tools.rf._subfile import SubFile, save
 
 USER_ROOT = Path.home() / ".flint" / "subghz"
-DB_DIRNAME = "UberGuidoZ"
+DB_DIRNAME = "Community Database"
+_LEGACY_DB_DIRNAME = "UberGuidoZ"  # pre-rename name; migrated on first load
 MAX_NAME = 32
 _SAFE = re.compile(r"[^A-Za-z0-9 ._()+-]")
 
@@ -32,6 +34,14 @@ def suggest_name(sub: SubFile, when: float | None = None) -> str:
 class SubLibrary:
     def __init__(self, user_root: Path | None = None) -> None:
         self.user_root = USER_ROOT if user_root is None else user_root
+        self.user_root.mkdir(parents=True, exist_ok=True)
+        self._migrate_legacy_db_dir()
+
+    def _migrate_legacy_db_dir(self) -> None:
+        legacy = self.user_root / _LEGACY_DB_DIRNAME
+        current = self.user_root / DB_DIRNAME
+        if legacy.is_dir() and not current.exists():
+            legacy.rename(current)
 
     def _inside(self, path: Path) -> bool:
         return self.user_root.resolve() in path.resolve().parents

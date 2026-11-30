@@ -141,7 +141,6 @@ def test_saved_open_send_and_back(tool, ctx, lib):
     from tools.rf import subghz
     lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Gate")
     _open_saved(tool, ctx)
-    tool._sel = 1                               # row 0 is "Download database"
     before = _render(tool).tobytes()
     tool.on_key(ctx, "OK")
     assert tool._screen == subghz._FILE
@@ -156,7 +155,6 @@ def test_saved_open_send_and_back(tool, ctx, lib):
 def test_saved_unsupported_file_has_no_send_and_explains_why(tool, ctx, lib):
     lib.save(SubFile(frequency=433_920_000, protocol="KeeLoq", bits=66, key=5), "Keeloq")
     _open_saved(tool, ctx)
-    tool._sel = 1                               # row 0 is "Download database"
     tool.on_key(ctx, "OK")
     assert tool._actions.focus == "Rename"
     _render(tool)
@@ -171,7 +169,6 @@ def test_saved_decode_raw_offers_to_save_the_protocol_key(tool, ctx, lib, tmp_pa
     raw = [int(p) for p in encode_came(0x6AB234, bits=24, te=320).split()]
     lib.save(SubFile(frequency=433_920_000, raw=raw), "Gate RAW")
     _open_saved(tool, ctx)
-    tool._sel = 1                               # row 0 is "Download database"
     tool.on_key(ctx, "OK")
     assert tool._screen == subghz._FILE
     assert tool._actions.focus == "Decode"
@@ -197,8 +194,7 @@ def test_saved_decode_is_absent_for_an_undecodable_raw_file(tool, ctx, lib):
 def test_saved_unreadable_file_opens_with_the_reason(tool, ctx, tmp_path):
     (tmp_path / "Broken.sub").write_text("Filetype: nope\n")
     _open_saved(tool, ctx)
-    tool._sel = 1                               # row 0 is "Download database"
-    _render(tool)                                   # tag shows "unreadable"
+    _render(tool)
     tool.on_key(ctx, "OK")
     assert tool._file is None and "Not a Sub-GHz file" in tool._file_error
     _render(tool)
@@ -207,7 +203,6 @@ def test_saved_unreadable_file_opens_with_the_reason(tool, ctx, tmp_path):
 def test_saved_delete_with_tab_asks_first(tool, ctx, lib, tmp_path):
     lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Gate")
     _open_saved(tool, ctx)
-    tool._sel = 1                               # row 0 is "Download database"
     tool.on_key(ctx, "TAB")
     assert tool._modal is not None
     tool.on_key(ctx, "BACK")                        # NO
@@ -222,7 +217,6 @@ def test_saved_rename_from_the_file_view(tool, ctx, lib, tmp_path):
     from tools.rf import subghz
     lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Gate")
     _open_saved(tool, ctx)
-    tool._sel = 1                               # row 0 is "Download database"
     tool.on_key(ctx, "OK")
     tool.on_key(ctx, "RIGHT")                       # Send -> Rename
     tool.on_key(ctx, "OK")
@@ -237,18 +231,17 @@ def test_saved_folders_navigate(tool, ctx, lib, tmp_path):
     (tmp_path / "Flipper").mkdir()
     lib.save(SubFile(frequency=433_920_000, raw=[1, -1]), "Top")
     _open_saved(tool, ctx)
-    tool._sel = 1                               # row 0 is "Download database"; folders next
-    tool.on_key(ctx, "OK")
-    assert tool._rel == ("Flipper",)
+    tool.on_key(ctx, "OK")                          # "Flipper/" (dirs sort before files)
+    assert tool._browse_screen.cwd == tmp_path / "Flipper"
     tool.on_key(ctx, "BACK")
-    assert tool._rel == () and tool._sel == 1   # back on the "Flipper" folder row
+    assert tool._browse_screen.cwd == tmp_path
 
 
 def test_saved_root_download_row_opens_confirm_screen(tool, ctx):
     from tools.rf import subghz
     _open_saved(tool, ctx)
-    assert tool._browse_rows()[0] == "Download database"
-    tool.on_key(ctx, "OK")
+    assert ("F2", "Download") in tool._browse_hints()
+    tool.on_key(ctx, "F2")
     assert tool._screen == subghz._DOWNLOAD
     assert tool._dl["state"] == "confirm"
 
@@ -259,7 +252,7 @@ def test_saved_download_row_says_update_once_database_exists(tool, ctx, lib):
     db_file.parent.mkdir(parents=True)
     save_sub(db_file, SubFile(frequency=433_920_000, raw=[1, -1]))
     _open_saved(tool, ctx)
-    assert tool._browse_rows()[0] == "Update database"
+    assert ("F2", "Update") in tool._browse_hints()
 
 
 def test_download_flow_confirm_running_done(tool, ctx, lib, monkeypatch, tmp_path):
@@ -274,7 +267,7 @@ def test_download_flow_confirm_running_done(tool, ctx, lib, monkeypatch, tmp_pat
 
     monkeypatch.setattr(_subdb, "download_database", fake_download)
     _open_saved(tool, ctx)
-    tool.on_key(ctx, "OK")                          # "Download database"
+    tool.on_key(ctx, "F2")                          # "Download database"
     assert tool._screen == subghz._DOWNLOAD and tool._dl["state"] == "confirm"
     _render(tool)
     tool.on_key(ctx, "OK")                          # start
@@ -294,7 +287,7 @@ def test_download_error_lets_the_user_retry(tool, ctx, monkeypatch):
 
     monkeypatch.setattr(_subdb, "download_database", failing)
     _open_saved(tool, ctx)
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "F2")
     tool.on_key(ctx, "OK")
     assert _wait(lambda: tool._dl["state"] == "error")
     _render(tool)
@@ -309,8 +302,8 @@ def test_downloaded_file_has_no_rename_or_delete(tool, ctx, lib):
     db_file.parent.mkdir(parents=True)
     save_sub(db_file, SubFile(frequency=433_920_000, raw=[1, -1]))
     _open_saved(tool, ctx)
-    tool.on_key(ctx, "DOWN")                        # past "Download database" to the folder
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "OK")                          # open "Community Database/" (only entry)
+    tool.on_key(ctx, "DOWN")                        # ".." -> "Honda.sub"
     tool.on_key(ctx, "TAB")
     assert tool._modal is None
     assert tool._notice and "can't be deleted" in tool._notice
