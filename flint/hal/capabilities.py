@@ -22,3 +22,5 @@ class DeviceCapabilities:
     display_refresh_interval_ms: int = 0   # 0 = no constraint (TFT ≥30 fps)
     has_dpad: bool = False
     soft_key_count: int = 4
+    action_slot_centers: tuple[int, ...] = (49, 105, 161, 217, 273)
+    action_slot_key_labels: tuple[str, ...] = ("4", "5", "6", "7", "8")
