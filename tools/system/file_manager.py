@@ -380,6 +380,7 @@ ESC     Go up / exit
         if self._line_editor:
             render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("ESC", "Cancel")], text_color=t.muted)
         else:
+            assert self._ctx is not None
             render_action_bar(c, img, ["Save"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _enter_details(self, path: Path) -> None:
@@ -567,6 +568,7 @@ ESC     Go up / exit
         t = theme or Theme()
         if self._state == _State.BROWSE:
             assert self._browser is not None
+            assert self._ctx is not None
             self._browser.render(c, img, t, actions=["Menu"], slot_centers=self._ctx.capabilities.action_slot_centers, slot_key_labels=self._ctx.capabilities.action_slot_key_labels)
         elif self._state == _State.ACTION_MENU:
             assert self._browser is not None
@@ -583,6 +585,7 @@ ESC     Go up / exit
             self._render_new_folder(c, img, t)
         elif self._state == _State.MOVE:
             assert self._move_browser is not None
+            assert self._ctx is not None
             self._move_browser.render(c, img, t, actions=["Move"], slot_centers=self._ctx.capabilities.action_slot_centers, slot_key_labels=self._ctx.capabilities.action_slot_key_labels)
         elif self._state == _State.DETAILS:
             self._render_details(c, img, t)

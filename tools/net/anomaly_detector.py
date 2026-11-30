@@ -347,6 +347,7 @@ ESC     Exit
         else:
             self._render_stats(c, img, content_top, content_bottom, font_xs)
 
+        assert self._ctx is not None
         render_action_bar(c, img, [label for label, _ in self._slot_actions()], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _render_live(self, c, img, top, bottom, font_sm, font_xs, _t) -> None:
