@@ -14,6 +14,8 @@ from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from pixie.screens.param_screen import ParamDef
+from pixie.layout import text_row_height
+from pixie.tokens import SPACE
 from flint.ble.findmy_runtime import FINDMY_RUNTIME
 
 _TAG_APPLE   = "AirTag"
@@ -75,6 +77,15 @@ def _generate_keypair() -> tuple[bytes, bytes]:
 _TAG_TYPES  = [_TAG_APPLE, _TAG_SAMSUNG, _TAG_TILE]
 _INTERVALS  = [1, 2, 5, 10]
 
+# Row 4 (STATUS)'s y — mirrors FormScreenBase's own content_top (HEADER_H +
+# one pad unit). AppShell draws the global status bar *after* the tool
+# renders (pixie/app_shell.py), painting over y < theme.status_bar_h (18px)
+# — drawing the badge inside draw_tool_header's own HEADER_H strip (y 0..24,
+# pixie/primitives.py) used to let it clip the badge almost entirely. The
+# badge now lives in the scrollable content area instead (y >= HEADER_H),
+# on its own readonly row, which the status bar never touches.
+_STATUS_ROW_Y = HEADER_H + SPACE[1]
+
 
 @flint_tool
 class FindMyBeaconTool(FormScreenBase):
@@ -105,6 +116,10 @@ ESC        Exit
             FormRow("tag_type",     "TAG TYPE", "enum",     _TAG_APPLE,  choices=list(_TAG_TYPES)),
             FormRow("interval_idx", "INTERVAL", "enum",     "2s",        choices=["1s", "2s", "5s", "10s"]),
             FormRow("mac",          "MAC",       "readonly", "GENERATING..."),
+            # Value left blank — the ACTIVE/IDLE badge is painted over this
+            # row by _draw_status_badge() instead of plain text, so it can
+            # use color (and live in the content area, not the header).
+            FormRow("status",       "STATUS",    "readonly", ""),
         ]
         super().__init__("FINDMY BEACON", rows, button_label=None)
         self._lock = threading.Lock()
@@ -217,11 +232,22 @@ ESC        Exit
         active = FINDMY_RUNTIME.active
         label = "ACTIVE" if active else "IDLE"
         variant = "success" if active else "muted"
+        _t = Theme()
         # draw_badge defaults to font_size_xs internally — measure with the
         # same font instead of a flat "6px per char" guess (ADR-0020).
-        badge_w = int(_default_font(Theme().font_size_xs).getlength(label)) + 8
+        badge_w = int(_default_font(_t.font_size_xs).getlength(label)) + 8
+        row_h = text_row_height(_t.font_size_sm)
+        badge_h = row_h - 4
+        row_idx = next(i for i, r in enumerate(self._rows) if r.key == "status")
+        y0 = _STATUS_ROW_Y + row_idx * row_h + 2
         w = img.width
-        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), label, variant=variant)
+        x1 = w - 4
+        x0 = x1 - badge_w
+        # draw= is required: without it draw_badge draws straight onto the
+        # physical canvas in logical coordinates, which only looks right at
+        # scale=1 — under the emulator's HiDPI scale (flint/config.py,
+        # EMULATOR_SCALE=2) it lands at the wrong position/size.
+        draw_badge(img, (x0, y0, x1, y0 + badge_h), label, draw=c, variant=variant)
 
     def _draw_hints_overlay(self, c: ScaledDraw, img) -> None:
         _t = Theme()
