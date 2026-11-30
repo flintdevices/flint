@@ -76,3 +76,25 @@ terse (`EFAULT`, `EINVAL`), so these rules were each confirmed on a CardputerZer
 - **Gaps beyond the uint16 pattern format** (> 65.5 ms inside a raw capture) are not representable in
   the HAL pattern; `tools/ir` splits such captures into `parts` and the caller sends each part and
   waits the exact gap in between.
+
+### ST25R3916 (NFC) — custom-parity frames
+
+`flint/hal/real/nfc.py`'s `_transceive_raw_with_parity()` needs to send/receive a bitstream whose
+per-byte parity bit is itself part of the protocol's data (MIFARE Classic's Crypto1-encrypted
+parity) rather than the chip's own automatic odd parity. Confirmed end to end on a real Cap
+CC1101+NFC + a MIFARE Classic card (ADR-0027, full trail in
+`docs/superpowers/specs/2026-11-30-mifare-classic-hw-findings.md`):
+
+- **Use `ISO14443A_SETTINGS`'s `no_tx_par` (0x80) / `no_rx_par` (0x40) bits**, not `antcl` (0x01). `antcl`
+  is proven on hardware but only for the pre-SELECT anticollision exchange (`_anticollision_level`) —
+  reusing it for a frame to an already-selected tag gets `_IRQ_NO_RESPONSE` every time, regardless of
+  frame length or whether parity bits are interleaved. `no_tx_par`/`no_rx_par` is the datasheet-documented
+  (DS12484 Rev 8, Table 27) and ST-support-confirmed path for host-defined parity through the FIFO.
+- **Do not attempt the chip's "Transparent mode"** for this or any future custom-framing need. ST
+  states it is undocumented outside their own labs, and it drives MOSI/MISO/SCLK as raw digital
+  signals needing real-time timing this Linux/SPI driver cannot provide.
+- `_transceive_with_crc_upto(..., crc_receive=False)` (used for a reply with no CRC of its own, e.g.
+  MIFARE Classic's NT or Type 2 WRITE's ACK) must still wait on the full `_IRQ_RX_ERRORS` mask in
+  `_wait_for_interrupt()` — only the pass/fail *decision* should drop `_IRQ_CRC_ERROR` when
+  `crc_receive=False`. Narrowing the *wait* mask itself made `_IRQ_RX_END` stop being reported as
+  matched at all (observed on device, cause not fully understood).
