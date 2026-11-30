@@ -13,6 +13,7 @@ RPI3B_PROFILE = BoardProfile(
         display_height=170,
         pixel_format=PixelFormat.RGB565,
         display_refresh_interval_ms=0,
+        soft_key_count=5,
     ),
     ir_pins=None,    # PENDING: no onboard IR on RPi3B
     gps_pins=None,   # PENDING: RPi3B GPS UART pinmap TBD
