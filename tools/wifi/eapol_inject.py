@@ -131,15 +131,23 @@ ESC     Exit
 
         draw_tool_header(c, img, "EAPOL INJECT", title_color=_t.accent, bg_color=_t.status_bg)
 
+        content_top = HEADER_H + _PAD_Y + 2
+        content_bottom = h - HINT_H - _PAD_Y
+
+        # Drawn in the content area (y >= content_top), not the header:
+        # AppShell paints the global status bar over y < theme.status_bar_h
+        # *after* the tool renders (pixie/app_shell.py), so a badge inside
+        # draw_tool_header's own HEADER_H strip is clipped to a sliver. The
+        # stats row below is short and left-aligned, leaving the top-right
+        # corner free — draw=c is required for correct scaling under the
+        # emulator's HiDPI scale (flint/config.py, EMULATOR_SCALE=2).
         mode_badge = "ACTIVE" if self._mode == "active" else "PASSIVE"
         badge_variant = "warning" if self._mode == "active" else "cyan"
         # draw_badge defaults to font_size_xs internally — measure with the
         # same font instead of a flat "6px per char" guess (ADR-0020).
         badge_w = int(font_xs.getlength(mode_badge)) + 8
-        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), mode_badge, variant=badge_variant)
-
-        content_top = HEADER_H + _PAD_Y + 2
-        content_bottom = h - HINT_H - _PAD_Y
+        draw_badge(img, (w - badge_w - 4, content_top, w - 4, content_top + 14),
+                   mode_badge, draw=c, variant=badge_variant)
 
         with self._lock:
             total = self._total_frames
