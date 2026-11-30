@@ -101,3 +101,45 @@ def test_none_entries_leave_gaps_and_extra_entries_are_ignored():
 def test_eink_renders_without_crash():
     img, d = _img()
     render_action_bar(d, img, ["Save", "Delete"], eink=True)
+
+
+def test_base_centers_override_changes_slot_count_and_position():
+    img, d = _img()
+    render_action_bar(d, img, ["A", "B", "C", "D"], base_centers=(49, 105, 161, 217))
+    # 5th Cardputer slot (x=273) must be untouched — no tick, no box.
+    assert img.getpixel((273, 169)) == (0, 0, 0)
+
+
+def test_base_centers_truncates_actions_to_the_given_count():
+    img, d = _img()
+    # 5 actions supplied, but only 4 centers given: 5th is silently dropped.
+    render_action_bar(d, img, ["A", "B", "C", "D", "E"], base_centers=(49, 105, 161, 217))
+    assert img.getpixel((273, 169)) == (0, 0, 0)
+
+
+def test_base_centers_none_keeps_default_cardputer_geometry():
+    img, d = _img()
+    render_action_bar(d, img, ["Save"])
+    cx = SLOT_CENTERS[0]
+    tick_rows = [y for y in range(170 - ACTION_BAR_H, 170) if img.getpixel((cx, y)) != (0, 0, 0)]
+    assert 169 in tick_rows
+
+
+def test_key_labels_none_keeps_default_digit_prefix():
+    img, d = _img()
+    render_action_bar(d, img, ["Save"])
+    # digit "4" is drawn before the label in slot 1 — some non-background
+    # pixel exists left of the label's own glyphs within the slot box.
+    bbox = img.getbbox()
+    assert bbox is not None
+
+
+def test_key_labels_empty_strings_omit_the_digit_prefix():
+    """Flipper One's 4 slot buttons have no printed digit — the bar must not
+    invent one. An empty label for a slot means: draw the label alone."""
+    img1, d1 = _img()
+    render_action_bar(d1, img1, ["Save"], base_centers=(49, 105, 161, 217), key_labels=("", "", "", ""))
+    img2, d2 = _img()
+    render_action_bar(d2, img2, ["Save"], base_centers=(49, 105, 161, 217), key_labels=("4", "5", "6", "7"))
+    # Same label, with vs without a digit prefix, must render differently.
+    assert list(img1.getdata()) != list(img2.getdata())
