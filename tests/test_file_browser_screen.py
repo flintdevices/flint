@@ -168,18 +168,18 @@ def test_up_moves_cursor(tmp_tree):
     assert screen._focus.index == 0
 
 
-def test_key2_in_dir_mode_returns_action(tmp_tree):
+def test_key1_in_dir_mode_returns_action(tmp_tree):
     screen, selected = _make_browser(tmp_tree, mode="dir")
-    result = screen.on_key("KEY2")
+    result = screen.on_key("KEY1")
     assert result == "ACTION"
     assert selected == []  # on_select NOT called — caller decides
 
 
-def test_key2_in_dir_mode_after_entering_subdir_returns_action(tmp_tree):
+def test_key1_in_dir_mode_after_entering_subdir_returns_action(tmp_tree):
     screen, selected = _make_browser(tmp_tree, mode="dir")
     screen.on_key("DOWN")  # move to alpha (index 1)
     screen.on_key("OK")  # enter alpha/
-    result = screen.on_key("KEY2")
+    result = screen.on_key("KEY1")
     assert result == "ACTION"
     assert selected == []
 
@@ -237,14 +237,13 @@ def test_file_browser_screen_importable_from_screens():
     assert FBS is not None
 
 
-def test_f1_maps_to_key1():
+def test_emulator_f_keys_are_not_action_slots():
+    """ADR-0022: the emulator mirrors the device — action slots come from the
+    bare 4–8 keys via the input filter, never from F1–F5."""
     try:
         import pygame
-        assert _PYGAME_KEY_MAP[pygame.K_F1] == "KEY1"
-        assert _PYGAME_KEY_MAP[pygame.K_F2] == "KEY2"
-        assert _PYGAME_KEY_MAP[pygame.K_F3] == "KEY3"
-        assert _PYGAME_KEY_MAP[pygame.K_F4] == "KEY4"
-        assert _PYGAME_KEY_MAP[pygame.K_F5] == "KEY5"
+        for k in (pygame.K_F1, pygame.K_F2, pygame.K_F3, pygame.K_F4, pygame.K_F5):
+            assert k not in _PYGAME_KEY_MAP
     except ImportError:
         pytest.skip("pygame not available")
 
@@ -264,9 +263,9 @@ def test_focused_entry_returns_none_on_truly_empty_dir(tmp_path):
     assert screen.focused_entry is None
 
 
-def test_key2_returns_action_in_file_mode(tmp_tree):
+def test_key1_returns_action_in_file_mode(tmp_tree):
     screen, _ = _make_browser(tmp_tree, mode="file")
-    result = screen.on_key("KEY2")
+    result = screen.on_key("KEY1")
     assert result == "ACTION"
 
 
@@ -276,9 +275,9 @@ def test_long_ok_returns_action(tmp_tree):
     assert result == "ACTION"
 
 
-def test_key2_returns_action_in_dir_mode(tmp_tree):
+def test_key1_returns_action_in_dir_mode(tmp_tree):
     screen, selected = _make_browser(tmp_tree, mode="dir")
-    result = screen.on_key("KEY2")
+    result = screen.on_key("KEY1")
     assert result == "ACTION"
     assert selected == []  # on_select NOT called — caller decides what to do
 
@@ -323,3 +322,15 @@ def test_render_info_panel_dir_does_not_raise(tmp_tree):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     screen.render(draw, img, Theme())  # must not raise with dir focused
+
+
+def test_key2_no_longer_opens_action_menu(tmp_tree):
+    """ADR-0022: the action menu lives on slot 1 (KEY1 = physical key 4)."""
+    screen = FileBrowserScreen(root=tmp_tree)
+    assert screen.on_key("KEY2") != "ACTION"
+
+
+def test_render_with_actions_draws_action_bar(tmp_tree):
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (320, 170))
+    FileBrowserScreen(root=tmp_tree).render(ImageDraw.Draw(img), img, actions=["Actions"])

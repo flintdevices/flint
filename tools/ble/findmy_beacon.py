@@ -88,7 +88,7 @@ Broadcasts an Apple FindMy advertisement packet to appear as a lost device.
 OK / TAB   Toggle beacon on / off
 ◄ ►        Change setting
 ▲▼         Navigate rows
-BACK       Exit
+ESC        Exit
 """
 
     cli_params: list[ParamDef] = [
@@ -205,7 +205,7 @@ BACK       Exit
     # --- key hints -----------------------------------------------------------
 
     def _key_hints(self) -> list[tuple[str, str]]:
-        return [("OK", "Toggle"), ("◄ ►", "Change"), ("▲▼", "Move"), ("BACK", "Exit")]
+        return [("OK", "Toggle"), ("◄ ►", "Change"), ("▲▼", "Move"), ("ESC", "Exit")]
 
     # --- internals -----------------------------------------------------------
 

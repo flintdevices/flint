@@ -13,6 +13,6 @@ Bidirectional data relay between two streams.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/socat.yaml"

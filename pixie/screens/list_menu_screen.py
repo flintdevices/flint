@@ -248,7 +248,7 @@ class ListMenuScreen:
         else:
             hints = [("▲▼", "Scroll"), ("OK", "Open")]
         if self._show_exit:
-            hints.append(("BACK 1s", "Exit app"))
+            hints.append(("ESC 1s", "Exit app"))
         else:
-            hints.append(("BACK", "Back"))
+            hints.append(("ESC", "Back"))
         render_key_hints(draw, img, hints=hints)

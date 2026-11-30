@@ -14,7 +14,6 @@ from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.widgets.modal import Modal
 from pixie.widgets.context_menu import ContextMenu
 from pixie.widgets.scrollable_table import ScrollableTable
-from pixie.keys import KEY1
 from flint.web import codegotchi as _codegotchi
 from flint.web.runtime import RUNTIME as WEB_RUNTIME
 
@@ -42,8 +41,8 @@ class CodeGotchiTool:
 Virtual hacking companion — keep it alive and level it up.
 
 # Controls
-OK / F1     Feed / interact
-BACK        Exit
+OK          Feed / interact
+ESC         Exit
 """
 
     def __init__(self) -> None:
@@ -162,7 +161,7 @@ BACK        Exit
         else:
             self._render_install(c, img, font_sm, font_base, _t)
 
-        hints = [("◄ ►", "Screen"), ("BACK", "Exit")]
+        hints = [("◄ ►", "Screen"), ("ESC", "Exit")]
         if self._screen == 0 and rt.error:
             hints.insert(0, ("OK", "Clear"))
         elif self._screen == 1:
@@ -310,7 +309,7 @@ BACK        Exit
         if self._sessions_menu and self._sessions_menu.active:
             self._sessions_menu.on_key(key)
             return None
-        if key in ("OK", KEY1):
+        if key == "OK":
             if self._screen == 0 and rt.error:
                 with rt._lock:
                     rt._error = None

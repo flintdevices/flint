@@ -16,7 +16,7 @@ Configure NFC module pins and protocol options.
 ▲▼      Navigate
 ◄ ►     Change value
 OK      Save
-BACK    Exit
+ESC     Exit
 """
     hw_category = "nfc"
     pins_class = NfcPins

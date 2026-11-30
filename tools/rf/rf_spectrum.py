@@ -5,7 +5,8 @@ import time
 from flint.core.context import FlintContext
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.ui.key_hints import render_key_hints
+from flint.ui.key_hints import render_action_bar, render_key_hints
+from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
 from flint.ui.primitives import draw_alert
@@ -52,8 +53,8 @@ Use it to find an active channel before recording with RF Scan.
 
 # Controls
 OK      Lock onto the strongest frequency / unlock
-TAB     Restart the live sweep
-BACK    Exit
+5       Reset: restart the live sweep (4 = Lock/Unlock)
+ESC     Exit
 """
 
     def __init__(self) -> None:
@@ -100,7 +101,7 @@ BACK    Exit
                    else f"Error: {self._error[:30]}")
             draw_alert(img, (_PAD_X, content_top + 4, _PAD_X + body_w, content_top + 22),
                        tip, draw=c, variant="error")
-            render_key_hints(c, img, hints=[("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Exit")], text_color=_t.muted)
             return
 
         if self._locked and self._locked_freq is not None:
@@ -114,9 +115,7 @@ BACK    Exit
             c.text((_PAD_X, content_top + 90), "Locked on the strongest signal.", font=small, fill=_t.fg)
             c.text((_PAD_X, content_top + 103), "Press your remote: the bar should jump.",
                    font=small, fill=_t.muted)
-            render_key_hints(c, img, hints=[
-                ("OK", "Unlock"), ("TAB", "Restart"), ("BACK", "Exit"),
-            ], text_color=_t.muted)
+            render_action_bar(c, img, ["Unlock", "Reset"])   # keys 4, 5
             return
 
         if self._peak_idx is not None:
@@ -142,9 +141,7 @@ BACK    Exit
             peak_freq = ISM_FREQUENCIES_MHZ[self._peak_idx]
             c.text((166, info_y), f"Peak {peak_freq:.3f} MHz", font=small, fill=_t.fg)
             c.text((166, info_y + 12), describe_frequency(peak_freq), font=small, fill=_t.muted)
-        render_key_hints(c, img, hints=[
-            ("OK", "Lock"), ("TAB", "Restart"), ("BACK", "Exit"),
-        ], text_color=_t.muted)
+        render_action_bar(c, img, ["Lock", "Reset"])   # keys 4, 5
 
     def _sweep_progress(self, n: int) -> float:
         done = sum(1 for v in self._rssi_by_freq if v is not None)
@@ -158,7 +155,9 @@ BACK    Exit
                 self._lock()
             return None
 
-        if key == "TAB":
+        if key == KEY1:                 # slot 1 mirrors OK (Lock/Unlock) — ADR-0022
+            key = "OK"
+        if key == KEY2:
             self._unlock()
             self._reset_sweep()
             if not self._running:

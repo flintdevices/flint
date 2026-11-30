@@ -13,6 +13,6 @@ HTTP/HTTPS request tool.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/curl.yaml"

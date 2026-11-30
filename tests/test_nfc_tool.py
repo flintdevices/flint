@@ -164,17 +164,21 @@ def test_saved_empty_state_does_not_crash(tool, ctx, tmp_path):
     tool.deinit(ctx)
 
 
-def test_saved_browser_delete_accepts_f2_display_token(tool, ctx, tmp_path):
-    """A ui-review finding (K6): the footer shows 'F2 Delete', but on_key
-    only matched the backend KEY2 token -- a real device sending the
-    display token would silently do nothing."""
+def test_saved_browser_delete_slot_asks_then_deletes(tool, ctx, tmp_path):
+    """ADR-0022: Delete is slot 1 (physical key 4) and, being a single bare
+    key, asks for confirmation first."""
     tool._lib.user_root = tmp_path / "nfc"
     from tools.nfc._nfcfile import build_iso14443_3a
     tool._lib.save("Office Badge", build_iso14443_3a(bytes.fromhex("04ABCDEF"), bytes.fromhex("0004"), 0x08))
     tool.init(ctx)
     tool._home_sel = 1
     tool.on_key(ctx, "OK")  # Home -> Saved
-    tool.on_key(ctx, "F2")
+    tool.on_key(ctx, "KEY1")
+    assert tool._modal is not None and tool._lib.listing() != []
+    tool.on_key(ctx, "BACK")  # NO
+    assert tool._lib.listing() != []
+    tool.on_key(ctx, "KEY1")
+    tool.on_key(ctx, "OK")    # YES
     assert tool._lib.listing() == []
 
 
@@ -356,7 +360,7 @@ def test_write_success_from_home_offers_save_as_nfc(tool, ctx, tmp_path):
             break
         time.sleep(0.02)
     assert tool._write_offer_save is True
-    tool.on_key(ctx, "TAB")   # Save as .nfc
+    tool.on_key(ctx, "KEY1")  # Save as .nfc
     assert tool._lib.listing() != []
 
 

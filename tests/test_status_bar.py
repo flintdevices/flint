@@ -80,3 +80,38 @@ def test_status_provider_with_mock_hal_returns_percent():
 
     pct = _FlintStatusProvider(FlintContext(hal=get_hal())).battery
     assert pct is None or 0 <= pct <= 100
+
+
+# --- ADR-0022: help marker ---------------------------------------------------
+
+class _Spy:
+    def __init__(self):
+        from pixie.render_target import MockRenderTarget
+        self._inner = MockRenderTarget(320, 170)
+        self.texts: list[str] = []
+
+    def text(self, xy, text, **kw):
+        self.texts.append(text)
+        self._inner.text(xy, text, **kw)
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
+def _render_spy(**kwargs):
+    spy = _Spy()
+    StatusBar().render(
+        spy, Image.new("RGB", (320, 170)), MockThemeProvider(),
+        time_str="13:37", battery=69, module_name="TEST", **kwargs,
+    )
+    return spy.texts
+
+
+def test_help_marker_drawn_when_help_available():
+    from pixie.status_bar import HELP_MARKER
+    assert HELP_MARKER in _render_spy(help_hint=True)
+
+
+def test_help_marker_absent_by_default():
+    from pixie.status_bar import HELP_MARKER
+    assert HELP_MARKER not in _render_spy()

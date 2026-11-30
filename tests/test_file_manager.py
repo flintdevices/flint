@@ -99,7 +99,7 @@ def test_action_signal_enters_action_menu(tmp_path):
     ctx = _make_ctx()
     t._root = tmp_path
     t.init(ctx)
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     assert t._state == _State.ACTION_MENU
 
 
@@ -109,7 +109,7 @@ def test_back_in_action_menu_returns_to_browse(tmp_path):
     ctx = _make_ctx()
     t._root = tmp_path
     t.init(ctx)
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     assert t._state == _State.ACTION_MENU
     t.on_key(ctx, "BACK")
     assert t._state == _State.BROWSE
@@ -123,7 +123,7 @@ def test_action_menu_for_dir_excludes_open_edit(tmp_path):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")   # focus subdir
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     assert t._context_menu is not None
     assert "Open/Edit" not in t._context_menu._items
 
@@ -136,7 +136,7 @@ def test_action_menu_for_file_includes_open_edit(tmp_path):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")   # focus hello.txt
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     assert t._context_menu is not None
     assert "Open/Edit" in t._context_menu._items
 
@@ -147,7 +147,7 @@ def test_render_action_menu_does_not_raise(tmp_path):
     ctx = _make_ctx()
     t._root = tmp_path
     t.init(ctx)
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     _render(t, ctx)  # must not raise
 
 
@@ -159,7 +159,7 @@ def _enter_rename(tmp_path, filename="hello.txt"):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")   # focus file
-    t.on_key(ctx, "KEY2")   # action menu
+    t.on_key(ctx, "KEY1")   # action menu
     # select Rename (index 2 — New Folder=0, Open/Edit=1)
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "DOWN")
@@ -227,7 +227,7 @@ def _enter_delete(tmp_path, is_dir=False):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")    # focus item
-    t.on_key(ctx, "KEY2")    # action menu
+    t.on_key(ctx, "KEY1")    # action menu
     # Delete is last item; navigate to it
     assert t._context_menu is not None
     for _ in range(len(t._context_menu._items) - 1):
@@ -267,7 +267,7 @@ def test_delete_non_empty_dir_shows_error(tmp_path):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")    # focus outer
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     assert t._context_menu is not None
     for _ in range(len(t._context_menu._items) - 1):
         t.on_key(ctx, "DOWN")
@@ -290,7 +290,7 @@ def test_move_enters_move_state(tmp_path):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     # Move is index 3 for files (New Folder=0, Open/Edit=1, Rename=2, Move=3)
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "DOWN")
@@ -310,7 +310,7 @@ def test_move_key1_moves_file(tmp_path):
     t._root = tmp_path / "src"
     t.init(ctx)
     t.on_key(ctx, "DOWN")   # focus hello.txt
-    t.on_key(ctx, "KEY2")   # open action menu
+    t.on_key(ctx, "KEY1")   # open action menu
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "DOWN")
@@ -319,7 +319,7 @@ def test_move_key1_moves_file(tmp_path):
     # Simulate selecting dest by directly setting it:
     t._move_browser._cwd = dest
     t._move_browser._load_entries()
-    t.on_key(ctx, "KEY2")   # "Move here"
+    t.on_key(ctx, "KEY1")   # "Move here"
     assert (dest / "hello.txt").exists()
     assert not (tmp_path / "src" / "hello.txt").exists()
     assert t._state == _State.BROWSE
@@ -333,7 +333,7 @@ def test_move_back_cancels(tmp_path):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "DOWN")
@@ -351,7 +351,7 @@ def test_move_render_does_not_raise(tmp_path):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "DOWN")
     t.on_key(ctx, "DOWN")
@@ -367,7 +367,7 @@ def _enter_details(tmp_path):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     # Details is index 4 for files (New Folder=0, Open/Edit=1, Rename=2, Move=3, Details=4)
     for _ in range(4):
         t.on_key(ctx, "DOWN")
@@ -413,7 +413,7 @@ def _enter_editor(tmp_path, content="line one\nline two\nline three"):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")   # focus edit_me.txt
-    t.on_key(ctx, "KEY2")   # action menu
+    t.on_key(ctx, "KEY1")   # action menu
     t.on_key(ctx, "DOWN")   # skip New Folder (index 0)
     t.on_key(ctx, "OK")     # Open/Edit (index 1)
     return t, ctx, tmp_path, f
@@ -449,7 +449,7 @@ def test_editor_binary_file_shows_error(tmp_path):
     t._root = tmp_path
     t.init(ctx)
     t.on_key(ctx, "DOWN")
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     t.on_key(ctx, "DOWN")   # skip New Folder (index 0)
     t.on_key(ctx, "OK")     # Open/Edit (index 1)
     deadline = time.time() + 2.0
@@ -478,7 +478,7 @@ def test_editor_key2_saves(tmp_path):
         time.sleep(0.05)
     t._lines[0] = "changed"
     t._editor_dirty = True
-    t.on_key(ctx, "KEY2")
+    t.on_key(ctx, "KEY1")
     assert f.read_text() == "changed"
     from tools.system.file_manager import _State
     assert t._state == _State.BROWSE

@@ -89,7 +89,7 @@ def test_on_key_tab_toggles_mode(tool, ctx):
 def test_on_key_key1_toggles_mode(tool, ctx):
     tool.init(ctx)
     initial_mode = tool._mode
-    tool.on_key(ctx, "KEY1")
+    tool.on_key(ctx, "TAB")
     assert tool._mode != initial_mode
     tool.deinit(ctx)
 

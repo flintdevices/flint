@@ -146,7 +146,7 @@ Floods nearby devices with Bluetooth Low Energy advertisement packets.
 OK      Start / stop spam
 ◄ ►     Switch target type
 ▲▼      Change speed
-BACK    Exit
+ESC     Exit
 """
     dependencies = [Dependency(name="hcitool", required=True)]
 
@@ -254,7 +254,7 @@ BACK    Exit
             ("◄ ►", "Mode"),
             ("▲▼", "Speed"),
             ("OK", "Start"),
-            ("BACK", "Exit"),
+            ("ESC", "Exit"),
         ], text_color=_t.muted)
 
     def _draw_running_layout(self, c: ScaledDraw, img, _t: Theme) -> None:
@@ -286,7 +286,7 @@ BACK    Exit
             ("OK", "Stop"),
             ("◄ ►", "Mode"),
             ("▲▼", "Speed"),
-            ("BACK", "Exit"),
+            ("ESC", "Exit"),
         ], text_color=_t.muted)
 
     def _start_spam(self) -> None:

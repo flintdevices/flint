@@ -11,7 +11,6 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
-from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
@@ -139,7 +138,7 @@ Discovers associated Wi-Fi client stations.
 # Controls
 OK      Start / stop
 ▲▼      Scroll
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = []
@@ -324,7 +323,7 @@ BACK    Exit
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, [("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
             return
 
         if self.current_view == "detail":
@@ -374,7 +373,7 @@ BACK    Exit
         sort_label = "Pkts" if self._sort_mode == "packets" else "Probes"
         c.text((w - 40, _HEADER_H + 2), f"[{sort_label}]", font=font_xs, fill=_t.accent)
 
-        hints = [("OK", "Detail"), ("TAB", "Sort"), ("BACK", "Exit")]
+        hints = [("OK", "Detail"), ("TAB", "Sort"), ("ESC", "Exit")]
         render_key_hints(c, img, hints, text_color=_t.muted)
 
     def _render_detail(
@@ -391,7 +390,7 @@ BACK    Exit
         clients = self._sorted_clients()
         if not clients or self._selected >= len(clients):
             c.text((_PAD_X, content_top + 4), "No client selected", font=font_xs, fill=_t.muted)
-            render_key_hints(c, img, [("OK", "Back"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", "Back"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         cli = clients[self._selected]
@@ -420,7 +419,7 @@ BACK    Exit
             c.text((_PAD_X + 4, y), probe[:30], font=font_xs, fill=WARNING)
             y += 12
 
-        render_key_hints(c, img, [("OK", "Back"), ("UP/DN", "Scroll"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", "Back"), ("UP/DN", "Scroll"), ("ESC", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         if self._gate.blocked:
@@ -437,7 +436,7 @@ BACK    Exit
         elif key == "BACK":
             return self._nav_pop()
 
-        elif key in (KEY1, "TAB") and self.current_view == "list":
+        elif key == "TAB" and self.current_view == "list":
             idx = _SORT_MODES.index(self._sort_mode)
             self._sort_mode = _SORT_MODES[(idx + 1) % len(_SORT_MODES)]
 

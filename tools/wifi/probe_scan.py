@@ -11,7 +11,7 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
 from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
 from flint.ui.primitives import draw_tool_header, HEADER_H
@@ -39,9 +39,11 @@ class ProbeScan(NavigationMixin):
 Captures Wi-Fi probe requests to reveal device histories.
 
 # Controls
-OK      Start / stop
+OK / 4  Start / stop
+5       Export to CSV
 ▲▼      Scroll list
-BACK    Exit
+▶ ◀     Device detail / back
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = []
@@ -163,9 +165,11 @@ BACK    Exit
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self._gate.blocked:
             return self._gate.on_key(ctx, key)
-        if key in ("OK", KEY1, "TAB"):
+        # Slot 1 mirrors OK (Start/Stop) so the primary action stays visible
+        # in the positional footer; slot 2 exports (ADR-0022).
+        if key in ("OK", KEY1):
             self._toggle_capture()
-        elif key in (KEY2, "F2"):
+        elif key == KEY2:
             self._do_export()
         elif key == "RIGHT" and self.current_view == "devices":
             self._nav_push("detail")
@@ -291,14 +295,14 @@ BACK    Exit
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("OK", "Retry"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         if not self._table.rows:
             msg = "OK: start capture" if not self._running else "Scanning..."
             color = _t.muted if not self._running else WARNING
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
-            render_key_hints(c, img, [("OK", "Start"), ("F2", "Export")], text_color=_t.muted)
+            render_action_bar(c, img, ["Start", "Export"])
             return
 
         # 4th element is a height, not content_bottom's absolute y — the
@@ -308,8 +312,7 @@ BACK    Exit
         rect = (0, content_top, img.width, content_bottom - content_top)
         self._table.render(c, img, rect)
 
-        hints = [("OK", "Stop" if self._running else "Start"), ("F2", "Export"), ("▶", "Detail")]
-        render_key_hints(c, img, hints, text_color=_t.muted)
+        render_action_bar(c, img, ["Stop" if self._running else "Start", "Export"])
 
     def _render_detail(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_sm)

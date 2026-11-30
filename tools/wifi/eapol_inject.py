@@ -11,7 +11,6 @@ from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
-from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
 
@@ -32,7 +31,7 @@ Injects EAPOL deauthentication frames to force handshakes.
 
 # Controls
 OK      Start / stop
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = [
@@ -160,7 +159,7 @@ BACK    Exit
 
         if error:
             c.text((_PAD_X, content_top), f"ERR: {error[:42]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Restart"), ("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Restart"), ("ESC", "Exit")], text_color=_t.muted)
             return
 
         c.line([(0, content_top), (w, content_top)], fill=_t.muted)
@@ -200,7 +199,7 @@ BACK    Exit
             )
             table.render(c, img, table_rect)
 
-        hints = [("OK", "Start" if not running else "Stop"), ("TAB", "Mode"), ("BACK", "Exit")]
+        hints = [("OK", "Start" if not running else "Stop"), ("TAB", "Mode"), ("ESC", "Exit")]
         render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def on_key(self, ctx: Any, key: str) -> str | None:
@@ -214,7 +213,7 @@ BACK    Exit
                 self._stop_flag = False
                 self._running = True
                 threading.Thread(target=self._sniff_worker, daemon=True).start()
-        elif key in ("TAB", KEY1):
+        elif key == "TAB":
             idx = _MODES.index(self._mode)
             self._mode = _MODES[(idx + 1) % len(_MODES)]
         elif key == "DOWN":

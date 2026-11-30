@@ -1,0 +1,108 @@
+"""CI guard: literal action-bar labels must fit their slot (ADR-0022).
+
+Scans every ``render_action_bar(...)`` call in tools/, pixie/ and flint/ and
+measures each string literal in its actions list with the real bar font. The
+renderer clips overflow with an ellipsis as a safety net; this test makes sure
+that never happens for labels we ship.
+"""
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from flint.display.theme import _REGULAR_TTF
+from pixie.action_bar import LABEL_MAX_W, SLOT_COUNT
+from pixie.tokens import TEXT_SIZE
+
+_ROOT = Path(__file__).resolve().parent.parent
+_DIRS = ("tools", "pixie", "flint")
+
+
+# Measure with the font the device actually renders (JetBrains Mono, 12 px),
+# loaded directly — pixie.font's configured fonts are process-global and other
+# tests may reconfigure them, which made this check order-dependent.
+_FONT = ImageFont.truetype(_REGULAR_TTF, TEXT_SIZE["xs"])
+_MEASURE = ImageDraw.Draw(Image.new("1", (1, 1)))
+
+
+def label_width(text: str) -> int:
+    return int(_MEASURE.textlength(text, font=_FONT))
+
+
+def test_measures_with_the_real_monospace_font():
+    """Guard against silently measuring with Pillow's proportional fallback."""
+    assert label_width("iiiiii") == label_width("MMMMMM")
+
+
+def _is_slot_fn(name: str) -> bool:
+    """Methods that build action-bar labels (ADR-0022 convention)."""
+    return "slot" in name or name.endswith("_actions")
+
+
+def _calls():
+    """Yield (path, line, node) for every place that supplies bar labels:
+
+    - the actions argument of ``render_action_bar(draw, img, actions)``;
+    - an ``actions=`` keyword (e.g. ``FileBrowserScreen.render(actions=...)``);
+    - list literals returned by, and ``(label, action)`` tuples built inside,
+      ``*slot*`` / ``*_actions`` methods.
+    """
+    for d in _DIRS:
+        for path in (_ROOT / d).rglob("*.py"):
+            if "tests" in path.parts:
+                continue
+            tree = ast.parse(path.read_text(), filename=str(path))
+            rel = path.relative_to(_ROOT)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call):
+                    fn = node.func
+                    name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", None)
+                    if name == "render_action_bar" and len(node.args) >= 3:
+                        yield rel, node.lineno, node.args[2]
+                    for kw in node.keywords:
+                        if kw.arg == "actions":
+                            yield rel, node.lineno, kw.value
+                elif isinstance(node, ast.FunctionDef) and _is_slot_fn(node.name):
+                    for sub in ast.walk(node):
+                        if isinstance(sub, ast.Return) and isinstance(sub.value, ast.List):
+                            yield rel, sub.lineno, sub.value
+                        elif isinstance(sub, ast.Tuple) and sub.elts:
+                            yield rel, sub.lineno, sub.elts[0]
+                        elif isinstance(sub, ast.Assign) and isinstance(sub.value, ast.IfExp):
+                            yield rel, sub.lineno, sub.value
+
+
+def _literals(node):
+    if isinstance(node, (ast.List, ast.Tuple)):
+        for elt in node.elts:
+            yield from _literals(elt)
+    elif isinstance(node, ast.IfExp):
+        yield from _literals(node.body)
+        yield from _literals(node.orelse)
+    elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+        yield node.value
+
+
+def test_scanner_finds_calls():
+    assert list(_calls()), "no render_action_bar calls found — scanner broken?"
+
+
+def test_every_literal_label_fits_its_slot():
+    too_wide = [
+        f"{p}:{ln} {lab!r} = {label_width(lab)}px"
+        for p, ln, arg in _calls()
+        for lab in _literals(arg)
+        if label_width(lab) > LABEL_MAX_W
+    ]
+    assert not too_wide, f"labels wider than {LABEL_MAX_W}px: {too_wide}"
+
+
+def test_no_literal_list_exceeds_slot_count():
+    over = [
+        f"{p}:{ln}"
+        for p, ln, arg in _calls()
+        if isinstance(arg, (ast.List, ast.Tuple)) and len(arg.elts) > SLOT_COUNT
+    ]
+    assert not over, f"more than {SLOT_COUNT} actions: {over}"

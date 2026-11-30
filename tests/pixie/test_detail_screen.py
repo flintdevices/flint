@@ -101,10 +101,10 @@ def _captured_hints(monkeypatch, screen):
 
 
 def test_default_footer_is_unchanged(monkeypatch):
-    assert _captured_hints(monkeypatch, _make()) == [("▲▼", "Scroll"), ("BACK", "Back")]
+    assert _captured_hints(monkeypatch, _make()) == [("▲▼", "Scroll"), ("ESC", "Back")]
 
 
 def test_custom_footer_hints_are_rendered(monkeypatch):
-    hints = [("OK", "Save"), ("▲▼", "Scroll"), ("BACK", "Back")]
+    hints = [("OK", "Save"), ("▲▼", "Scroll"), ("ESC", "Back")]
     screen = DetailScreen(title="T", fields=[], key_hints=hints)
     assert _captured_hints(monkeypatch, screen) == hints

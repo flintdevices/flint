@@ -39,7 +39,7 @@ Switch a monitor-capable Wi-Fi adapter between managed and monitor mode.
 OK      Switch mode
 ◄ ►     Switch mode
 TAB     Refresh list
-BACK    Exit
+ESC     Exit
 """
 
     def __init__(self) -> None:

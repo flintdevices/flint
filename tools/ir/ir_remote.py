@@ -6,12 +6,12 @@ import time
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import SUCCESS, WARNING
-from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.ui.key_hints import HINT_H, render_action_bar, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.screens.file_browser_screen import FileBrowserScreen
@@ -19,7 +19,7 @@ from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.widgets import (
     ROW_H, ButtonPad, Modal, ProgressBar, PulseTrain, RadarPulse, StepTracker, draw_scrollbar,
 )
-from pixie.keys import KEY2
+from pixie.keys import KEY1, KEY2, KEY3, KEY4, KEY5
 from pixie.widgets.string_editor import StringEditor
 from tools.ir import _irdb, _universal as universal
 from tools.ir._library import Library, clean_name
@@ -31,7 +31,7 @@ _PAD_Y = 4
 _STEPS_H = 30
 _LEARN_STEPS = ["Remote", "Listen", "Name", "Save"]
 _SCROLL_W = 4                   # room kept for the list scrollbar
-_DEL_KEYS = ("F2", KEY2)
+_SLOT_KEYS = (KEY1, KEY2, KEY3, KEY4, KEY5)   # number keys 4–8 (ADR-0022)
 _RECEIVE_TIMEOUT_S = 10.0
 _SENT_FLASH_S = 1.2
 _GAP_S = 0.205                  # pause between codes of a universal blast
@@ -77,8 +77,8 @@ Pick a device type, then press a button. The device tries every known
 code for it, one after another, until something in the room reacts.
 
 # Saved remotes
-Browse .ir files (Flipper format). Press F2 at the top (needs Wi-Fi) to get
-thousands of ready-made remotes, or copy files to ~/.flint/ir. Open a
+Browse .ir files (Flipper format). Press 4 (Get DB) at the top (needs
+Wi-Fi) to get thousands of ready-made remotes, or copy files to ~/.flint/ir. Open a
 remote and press a button to send it.
 
 # Learn new remote
@@ -88,13 +88,14 @@ Repeat for the other buttons.
 # Controls
 Arrows   Move
 OK       Open / send / confirm
-TAB      Delete the selected remote (list)
-TAB      Learn another button (inside a remote)
-TAB      Listen again (after a capture)
-F2       Download/update the database (list, top level)
-F2       Delete the selected button (inside a remote)
+4…8      The actions shown in the footer:
+         Download/Update the database, Delete a remote (list)
+         Learn another button, Delete a button (your remotes)
+         Retry listening (after a capture)
+ESC      Back / cancel
+h        This help
 A-Z      Jump to the next entry with that letter
-BACK     Back / stop / exit
+ESC      Back / stop / exit
 """
 
     def __init__(self, library: Library | None = None) -> None:
@@ -172,6 +173,11 @@ BACK     Back / stop / exit
     # Input                                                               #
     # ------------------------------------------------------------------ #
 
+    def is_text_editing(self, ctx: Any) -> bool:
+        """True while a text field has focus, so the input filter leaves
+        f/x/z/c, 4–8 and h as typed characters (ADR-0022)."""
+        return self._screen in (_NAME_REMOTE, _NAME_BUTTON)
+
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self._modal is not None and self._modal.active:
             self._modal.on_key(key)
@@ -247,7 +253,7 @@ BACK     Back / stop / exit
             else:
                 self._goto(_UNI_LIST, universal.CATEGORIES.index(self._cat) if self._cat else 0)
         elif running:
-            if key in ("OK", "TAB"):
+            if key == "OK":
                 self._orphan()
                 self._blast["state"] = "stopped"
         elif key in ("UP", "DOWN", "LEFT", "RIGHT"):
@@ -315,33 +321,39 @@ BACK     Back / stop / exit
 
     # --- saved remotes: browsing ------------------------------------------
 
-    def _browse_hints(self) -> list[tuple[str, str]]:
-        # Capped at 3: ToolScreen adds F1=Help as a 4th slot (pixie/key_hints.py);
-        # TAB still deletes at the root even when F2's hint takes that slot.
-        if self._browse_screen.cwd == self._lib.user_root:
-            return [("OK", "Open"),
-                    ("F2", "Update" if self._lib.has_database() else "Download"),
-                    ("BACK", "Back")]
-        return [("OK", "Open"), ("TAB", "Delete"), ("BACK", "Back")]
-
     def _key_browse(self, key: str) -> str | None:
-        # TAB (delete-the-focused-entry) and F2 (download/update, root only) are
-        # intercepted here rather than left to FileBrowserScreen's own KEY2/
-        # LONG_OK action trigger: neither is ever emitted by real hardware input
-        # (flint/input/keycodes.py), only by the pygame emulator's F2 mapping —
-        # same reason tools/system/file_manager.py intercepts TAB itself.
-        if key == "TAB":
-            self._browse_delete()
-            return None
-        if key == "F2" and self._browse_screen.cwd == self._lib.user_root:
-            self._dl = {"state": "confirm", "stage": "", "done": 0, "total": None,
-                        "files": 0, "error": None}
-            self._goto(_DOWNLOAD)
+        # Action slots (number keys 4–8) are handled here; everything else —
+        # navigation, OK, BACK — goes to FileBrowserScreen (ADR-0022).
+        if key in _SLOT_KEYS:
+            actions = self._browse_actions()
+            slot = _SLOT_KEYS.index(key)
+            if slot < len(actions):
+                actions[slot][1]()
             return None
         result = self._browse_screen.on_key(key)
         if result == "BACK":
             self._goto(_HOME, 1)
         return None
+
+    def _browse_actions(self) -> list[tuple[str, Callable[[], None]]]:
+        """Slot actions for the focused Saved entry, left to right.
+
+        Download/Update lives at the Saved root; Delete only appears for the
+        user's own remotes (downloaded database files are read-only).
+        """
+        actions: list[tuple[str, Callable[[], None]]] = []
+        if self._browse_screen.cwd == self._lib.user_root:
+            label = "Update" if self._lib.has_database() else "Get DB"
+            actions.append((label, self._open_download))
+        entry = self._browse_screen.focused_entry
+        if entry is not None and not entry.is_dir and self._lib.is_user_file(entry.path):
+            actions.append(("Delete", self._browse_delete))
+        return actions
+
+    def _open_download(self) -> None:
+        self._dl = {"state": "confirm", "stage": "", "done": 0, "total": None,
+                    "files": 0, "error": None}
+        self._goto(_DOWNLOAD)
 
     def _browse_delete(self) -> None:
         entry = self._browse_screen.focused_entry
@@ -412,16 +424,14 @@ BACK     Back / stop / exit
             self._move(key, len(self._entries))
         elif key == "OK" and self._entries and not self._sending:
             self._send_entry(self._entries[self._sel])
-        elif key == "TAB" and self._path is not None and self._lib.is_user_file(self._path):
-            self._remote_name = self._path.stem
-            self._begin_listen()
-        elif key in _DEL_KEYS and self._entries and self._path is not None:
-            if self._lib.is_user_file(self._path):
+        elif key in (KEY1, KEY2) and self._path is not None and self._lib.is_user_file(self._path):
+            if key == KEY1:                                   # Learn
+                self._remote_name = self._path.stem
+                self._begin_listen()
+            elif self._entries:                               # Delete
                 name = self._entries[self._sel]["name"]
                 self._modal = Modal("Delete button?", clip(name, 24),
                                     on_result=partial(self._do_delete_button, name=name))
-            else:
-                self._notice = "Downloaded remotes can't be edited."
         elif key == "BACK":
             self._orphan()
             self._sending = False
@@ -508,7 +518,7 @@ BACK     Back / stop / exit
                 self._open_remote(path)
             else:
                 self._goto(_HOME, 2)
-        elif key in ("OK", "TAB") and not self._listening:
+        elif key in ("OK", KEY1) and not self._listening:
             if self._captured is not None and key == "OK":
                 count = len(self._lib.entries(self._lib.remote_path(self._remote_name))) \
                     if self._lib.remote_path(self._remote_name).exists() else 0
@@ -532,7 +542,7 @@ BACK     Back / stop / exit
                 self._captured = None
                 self._open_remote(path)
                 self._sel = next((i for i, e in enumerate(self._entries) if e["name"] == name), 0)
-                self._notice, self._notice_variant = f"Saved: {name}. TAB learns another.", "success"
+                self._notice, self._notice_variant = f"Saved: {name}. 4 learns another.", "success"
         elif result is False:
             self._goto(_LEARN)
         return None
@@ -661,7 +671,7 @@ BACK     Back / stop / exit
             c.text((px, y + 68), "then press OK. Every", font=small, fill=t.muted)
             c.text((px, y + 80), "known code is tried.", font=small, fill=t.muted)
         self._hints(c, img, t, [("OK", "Stop" if running else "Send"),
-                                ("BACK", "Stop" if running else "Back")])
+                                ("ESC", "Stop" if running else "Back")])
 
     # --- saved remotes -----------------------------------------------------
 
@@ -669,8 +679,10 @@ BACK     Back / stop / exit
         # same vertical rhythm as every other screen in this tool: reserve HEADER_H
         # (not FileBrowserScreen's own default status_bar_h) below the (dead,
         # painted-over-by-the-shell) header this tool draws in render().
+        labels = [label for label, _ in self._browse_actions()]
         self._browse_screen.render(c, img, replace(t, status_bar_h=HEADER_H),
-                                   hints=self._browse_hints())
+                                   hints=[("OK", "Open"), ("ESC", "Back")],
+                                   actions=labels or None)
         self._notice_bar(c, img, t, body, "warning")
 
     def _render_download(self, c, img, t, body) -> None:
@@ -689,7 +701,7 @@ BACK     Back / stop / exit
             c.text((x, y + 50), "saves them in ~/.flint/ir/Community Database",
                    font=small, fill=t.muted)
             c.text((x, y + 62), "(about 100 MB of storage).", font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Download"), ("BACK", "Cancel")])
+            self._hints(c, img, t, [("OK", "Download"), ("ESC", "Cancel")])
         elif d["state"] == "running":
             RadarPulse(anim_phase(), color=t.accent, bg=t.bg, outward=False).render(
                 c, img, (x, y, 56, 56))
@@ -707,7 +719,7 @@ BACK     Back / stop / exit
                        font=small, fill=t.fg)
                 frac = d["done"] / tot if tot else anim_phase(1.6)
             ProgressBar(frac, color=t.accent).render(c, img, (tx, y + 40, w - 68, 8))
-            self._hints(c, img, t, [("BACK", "Cancel")])
+            self._hints(c, img, t, [("ESC", "Cancel")])
         elif d["state"] == "done":
             draw_alert(img, (x, y, x + w, y + 18), f"Done! {d['files']} remotes saved.",
                        draw=c, variant="success")
@@ -715,7 +727,7 @@ BACK     Back / stop / exit
                    font=small, fill=t.fg)
             c.text((x, y + 38), "pick your device's brand, then the model.",
                    font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Browse"), ("BACK", "Back")])
+            self._hints(c, img, t, [("OK", "Browse"), ("ESC", "Back")])
         else:
             draw_alert(img, (x, y, x + w, y + 18), clip(str(d["error"]), 40),
                        draw=c, variant="error")
@@ -724,7 +736,7 @@ BACK     Back / stop / exit
                     "Or copy .ir files to ~/.flint/ir.")
             for i, line in enumerate(tips):
                 c.text((x, y + 26 + i * 12), line, font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Retry"), ("BACK", "Back")])
+            self._hints(c, img, t, [("OK", "Retry"), ("ESC", "Back")])
 
     def _sent_recently(self) -> bool:
         return self._sent_at is not None and time.monotonic() - self._sent_at < _SENT_FLASH_S
@@ -756,7 +768,7 @@ BACK     Back / stop / exit
             if not self._notice:        # the notice bar covers the bottom of the panel
                 c.text((px, y + 98), _fit(small, _describe(e), pw), font=small, fill=t.muted)
         else:
-            draw_alert(img, (x, y, x + w, y + 18), "Empty remote. TAB to learn.",
+            draw_alert(img, (x, y, x + w, y + 18), "Empty remote. 4 to learn.",
                        draw=c, variant="info")
         if not self._notice:
             if self._sending:
@@ -765,9 +777,10 @@ BACK     Back / stop / exit
                 c.text((px, y + 110), "Sent!", font=small, fill=SUCCESS)
         self._notice_bar(c, img, t, body)
         user = self._path is not None and self._lib.is_user_file(self._path)
-        # ≤ 3 hints: ToolScreen adds F1 Help as the 4th slot. F2 Delete lives in help_text.
-        hints = [("OK", "Send")] + ([("TAB", "Learn")] if user else []) + [("BACK", "Back")]
-        self._hints(c, img, t, hints)
+        if user:
+            render_action_bar(c, img, ["Learn", "Delete"])
+        else:
+            self._hints(c, img, t, [("OK", "Send"), ("ESC", "Back")])
 
     # --- learning ----------------------------------------------------------
 
@@ -786,14 +799,14 @@ BACK     Back / stop / exit
         StepTracker(_LEARN_STEPS, 0).render(c, img, (x, y, w, _STEPS_H))
         self._render_editor(c, img, t, (x, y + _STEPS_H, w, h - _STEPS_H), "Name this remote",
                             ("e.g. Living room TV.", "Type, or UP/DOWN to pick letters."))
-        self._hints(c, img, t, [("OK", "Next"), ("BACK", "Cancel")])
+        self._hints(c, img, t, [("OK", "Next"), ("ESC", "Cancel")])
 
     def _render_name_button(self, c, img, t, body) -> None:
         x, y, w, h = body
         StepTracker(_LEARN_STEPS, 2).render(c, img, (x, y, w, _STEPS_H))
         self._render_editor(c, img, t, (x, y + _STEPS_H, w, h - _STEPS_H),
                             "What does this button do?", ("e.g. Power, Vol +, Mute",))
-        self._hints(c, img, t, [("OK", "Save"), ("BACK", "Re-listen")])
+        self._hints(c, img, t, [("OK", "Save"), ("ESC", "Re-listen")])
 
     def _render_learn(self, c, img, t, body) -> None:
         x, y, w, h = body
@@ -813,18 +826,16 @@ BACK     Back / stop / exit
             ProgressBar(elapsed / _RECEIVE_TIMEOUT_S, color=WARNING).render(
                 c, img, (tx, y + 50, w - 76, 8))
             c.text((tx, y + 60), f"{left}s left", font=small, fill=t.muted)
-            self._hints(c, img, t, [("BACK", "Cancel")])
+            self._hints(c, img, t, [("ESC", "Cancel")])
         elif self._captured is not None:
             data = self._captured["data"]
             PulseTrain(durations_of(data), color=t.accent).render(c, img, (x, y, w, 32))
             c.text((x, y + 36), clip(f"Remote: {self._remote_name}", 30),
                    font=_default_font(t.font_size_md), fill=t.fg)
             c.text((x, y + 52), signal_detail(data, self._captured["freq"]), font=small, fill=t.muted)
-            # Re-listen (TAB) is announced in the alert, not the footer: 3 tool hints + the
-            # injected F1 Help squeeze "TAB Re-listen" past its slot.
-            draw_alert(img, (x, y + 70, x + w, y + 88), "Got it! OK names it, TAB retries.",
+            draw_alert(img, (x, y + 70, x + w, y + 88), "Got it! OK names it, 4 retries.",
                        draw=c, variant="success")
-            self._hints(c, img, t, [("OK", "Name it"), ("BACK", "Cancel")])
+            render_action_bar(c, img, ["Retry"])
         else:
             msg = "Nothing heard." if self._error == "nothing" else clip(f"Error: {self._error}", 34)
             draw_alert(img, (x, y, x + w, y + 18), msg, draw=c, variant="error")
@@ -834,4 +845,4 @@ BACK     Back / stop / exit
                     "then press OK to try again.")
             for i, line in enumerate(tips):
                 c.text((x, y + 26 + i * 14), line, font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Retry"), ("BACK", "Cancel")])
+            self._hints(c, img, t, [("OK", "Retry"), ("ESC", "Cancel")])

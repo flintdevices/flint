@@ -74,7 +74,7 @@ Network mapper and port scanner.
 
 # Controls
 OK      Run scan
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/nmap.yaml"
 

@@ -8,7 +8,8 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.theme import Theme
-from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
+from pixie.keys import KEY1, KEY2
 from pixie.widgets.modal import Modal
 from pixie.widgets.scrollable_table import ScrollableTable
 from pixie.text_entry import open_text_entry
@@ -50,17 +51,17 @@ Connect to, disconnect from, and manage Wi-Fi networks.
 OK      Toggle radio on/off
 ►       Go to Networks
 TAB     Go to Monitor Setup
-BACK    Exit
+ESC     Exit
 
 # Controls — Networks
 ▲▼      Navigate APs
 OK      Connect / Disconnect
 ◄       Back to Status
-TAB     Rescan
+5       Rescan (4 = Join the selected network)
 
 # Controls — Monitor Setup
 ▲▼      Scroll guide
-BACK    Back to Status
+ESC     Back to Status
 """
 
     _STATUS_ICON = chr(0xF1EB)  # fa-wifi
@@ -247,7 +248,7 @@ BACK    Back to Status
 
         render_key_hints(
             c, img,
-            [("OK", "Radio"), ("►", "Networks"), ("TAB", "Monitor"), ("BACK", "Back")],
+            [("OK", "Radio"), ("►", "Networks"), ("TAB", "Monitor"), ("ESC", "Back")],
             text_color=t.muted,
         )
 
@@ -283,7 +284,7 @@ BACK    Back to Status
             rect = (x, y, img.width - x * 2, img.height - y - HINT_H - 4)
             self._ap_table.render(c, img, rect)
 
-        render_key_hints(c, img, [("OK", "Connect"), ("◀", "Status"), ("TAB", "Scan")], text_color=t.muted)
+        render_action_bar(c, img, ["Join", "Scan"])   # keys 4, 5
 
     def _render_monitor(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
@@ -334,7 +335,7 @@ BACK    Back to Status
             qr_y_base = t.status_bar_h + t.padding_y + 28
             img.paste(qr_img, (qr_x, qr_y_base))
 
-        render_key_hints(c, img, [("▲▼", "Scroll"), ("BACK", "Back")], text_color=t.muted)
+        render_key_hints(c, img, [("▲▼", "Scroll"), ("ESC", "Back")], text_color=t.muted)
 
     def _get_monitor_qr(self):
         if self._monitor_qr is not None:
@@ -413,7 +414,9 @@ BACK    Back to Status
     def _on_key_networks(self, ctx, key: str) -> str | tuple | None:
         if key in ("BACK", "LEFT"):
             return self._nav_pop()
-        if key == "TAB":
+        if key == KEY1:                 # slot 1 mirrors OK (Connect) — ADR-0022
+            key = "OK"
+        if key == KEY2:
             with self._scan_lock:
                 if self._scanning or not self._status.get("enabled"):
                     return None

@@ -42,7 +42,7 @@ moving, tagged with GPS coordinates when a fix is available.
 
 # Controls
 UP/DOWN  Scroll log
-BACK     Exit
+ESC      Exit
 """
 
     def __init__(self) -> None:
@@ -88,7 +88,7 @@ BACK     Exit
 
         if self._error:
             c.text((_PAD_X, content_top + 4), f"ERR: {self._error[:38]}", font=font_sm, fill=ERROR)
-            render_key_hints(c, img, hints=[("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Exit")], text_color=_t.muted)
             return
 
         if not self._log:
@@ -98,14 +98,14 @@ BACK     Exit
             c.text((_PAD_X + 76, content_top + 6), "Listening...", font=font_sm, fill=WARNING)
             c.text((_PAD_X + 76, content_top + 24), "Every signal heard is logged", font=small, fill=_t.fg)
             c.text((_PAD_X + 76, content_top + 36), "with GPS. Keep moving.", font=small, fill=_t.fg)
-            render_key_hints(c, img, hints=[("BACK", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Exit")], text_color=_t.muted)
             return
 
         self._table.rows = [self._row_for(entry) for entry in self._log]
         self._table.highlight_last = True
         self._table.render(c, img, (_PAD_X, content_top, w - _PAD_X * 2, content_bottom - content_top))
 
-        render_key_hints(c, img, hints=[("UP/DOWN", "Scroll"), ("BACK", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("UP/DOWN", "Scroll"), ("ESC", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key in ("UP", "DOWN"):

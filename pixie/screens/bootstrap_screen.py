@@ -191,5 +191,5 @@ class BootstrapScreen:
             draw.text((_PAD_X, y + 1), f"  {name}", font=font_xs, fill=TEXT_PRIMARY)
             y += _ROW_H
 
-        hints = [("OK", "Continue"), ("BACK", "Exit")]
+        hints = [("OK", "Continue"), ("ESC", "Exit")]
         render_key_hints(draw, img, hints=hints)

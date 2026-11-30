@@ -259,10 +259,11 @@ def test_send_apdu_handles_a_short_response_without_a_status_word(tool):
     tool.deinit(ctx)
 
 
-def test_tab_clears_the_transcript(tool, ctx):
+def test_clear_slot_clears_the_transcript(tool, ctx):
+    """ADR-0022: footer is [Send, Clear] — slot 2 (key 5) clears."""
     tool.init(ctx)
     assert _wait_for(lambda: len(tool._lines) > 0)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY2")
     assert tool._lines == []
     tool.deinit(ctx)
 

@@ -95,7 +95,7 @@ OK      Scan / select camera
 TAB     Switch scan mode (LAN / Single)
 ▲▼      Navigate camera list
 ▶       Camera list view
-BACK    Exit / go back
+ESC     Exit / go back
 """
 
     _MODES = _MODES
@@ -847,7 +847,7 @@ BACK    Exit / go back
                 ("OK", "Stop" if scanning else "Scan"),
                 ("TAB", "Mode"),
                 ("▶", "Cams"),
-                ("BACK", "Exit"),
+                ("ESC", "Exit"),
             ],
             text_color=_t.muted,
         )
@@ -905,7 +905,7 @@ BACK    Exit / go back
 
         render_key_hints(
             c, img,
-            hints=[("OK", "Detail"), ("▲▼", "Move"), ("◀", "Stats"), ("BACK", "Exit")],
+            hints=[("OK", "Detail"), ("▲▼", "Move"), ("◀", "Stats"), ("ESC", "Exit")],
             text_color=_t.muted,
         )
 
@@ -970,7 +970,7 @@ BACK    Exit / go back
         hints = [("▲▼", "Scroll")]
         if cam["mjpeg_urls"]:
             hints.append(("OK", "Live"))
-        hints.append(("BACK", "List"))
+        hints.append(("ESC", "List"))
         render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def _render_stream(
@@ -995,4 +995,4 @@ BACK    Exit / go back
             c.text(((w - tw) // 2, h // 2 - 6), msg,
                       font=font_sm, fill=_t.muted)
 
-        render_key_hints(c, img, hints=[("BACK", "Detail")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("ESC", "Detail")], text_color=_t.muted)

@@ -12,11 +12,11 @@ from typing import TYPE_CHECKING
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.focus import FocusRing
-from flint.ui.key_hints import render_key_hints, HINT_H as _HINT_H
+from flint.ui.key_hints import render_key_hints, render_action_bar, HINT_H as _HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H, draw_alert
 from pixie.screens.file_browser_screen import FileBrowserScreen
 from flint.ui.theme import Theme
-from pixie.keys import KEY2
+from pixie.keys import KEY1
 from pixie.widgets.modal import Modal
 from pixie.widgets.context_menu import ContextMenu
 from pixie.widgets.stat_card import StatCard
@@ -50,7 +50,11 @@ Browse, view, and manage files on the device storage.
 # Controls
 ▲▼      Navigate
 OK      Open / enter
-BACK    Go up / exit
+4       Menu: rename, move, delete…
+ESC     Go up / exit
+
+# Editor / Move
+4       Save the file / Move here
 """
 
     def __init__(self) -> None:
@@ -132,9 +136,8 @@ BACK    Go up / exit
             if result == "BACK":
                 return "BACK"
             return None
-        if key == "TAB":
-            self._enter_action_menu()
-            return None
+        # Slot 1 (KEY1, physical key 4) opens the action menu — handled by
+        # FileBrowserScreen, which returns "ACTION" (ADR-0022).
         result = self._browser.on_key(key)
         if result == "ACTION":
             self._enter_action_menu()
@@ -304,7 +307,7 @@ BACK    Go up / exit
             else:
                 self._state = _State.BROWSE
             return None
-        if key in ("TAB", KEY2):
+        if key == KEY1:
             self._save_editor()
             return None
         if key == "UP":
@@ -375,9 +378,9 @@ BACK    Go up / exit
                 c.text((26, y), line_text, fill=t.accent if focused else t.fg, font=font)
 
         if self._line_editor:
-            render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("BACK", "Cancel")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("ESC", "Cancel")], text_color=t.muted)
         else:
-            render_key_hints(c, img, hints=[("OK", "Edit"), ("TAB", "Save"), ("▲▼", "Line"), ("BACK", "Cancel")], text_color=t.muted)
+            render_action_bar(c, img, ["Save"])
 
     def _enter_details(self, path: Path) -> None:
         self._details_path = path
@@ -439,7 +442,7 @@ BACK    Go up / exit
         top = HEADER_H + t.font_size_sm + 8
         grid.render(c, img, rect=(4, top, w - 8, h - top - _HINT_H - 4))
 
-        render_key_hints(c, img, hints=[("BACK", "Back")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
 
     def _on_key_move(self, ctx: FlintContext, key: str) -> str | None:
         assert self._move_browser is not None
@@ -448,7 +451,7 @@ BACK    Go up / exit
             self._move_target = None
             self._state = _State.BROWSE
             return None
-        if key in ("TAB", KEY2, "ACTION"):
+        if key in (KEY1, "ACTION"):
             dest_dir = self._move_browser._cwd
             assert self._move_target is not None
             new_path = dest_dir / self._move_target.name
@@ -540,7 +543,7 @@ BACK    Go up / exit
         c.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=t.muted, width=1)
         c.text((box_x0 + 8, box_y0 + 22), self._mkdir_editor.display, fill=t.fg, font=font)
 
-        render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Create"), ("BACK", "Cancel")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Create"), ("ESC", "Cancel")], text_color=t.muted)
 
     def _render_rename(self, c: ScaledDraw, img, t: Theme) -> None:
         assert self._rename_editor is not None
@@ -558,13 +561,13 @@ BACK    Go up / exit
         c.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=t.muted, width=1)
         c.text((box_x0 + 8, box_y0 + 22), self._rename_editor.display, fill=t.fg, font=font)
 
-        render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Save"), ("BACK", "Cancel")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Save"), ("ESC", "Cancel")], text_color=t.muted)
 
     def render(self, c: ScaledDraw, img, theme: Theme | None = None) -> None:
         t = theme or Theme()
         if self._state == _State.BROWSE:
             assert self._browser is not None
-            self._browser.render(c, img, t, hints=[("OK", "Open"), ("TAB", "Actions"), ("▲▼", "Scroll"), ("BACK", "Back")])
+            self._browser.render(c, img, t, actions=["Menu"])
         elif self._state == _State.ACTION_MENU:
             assert self._browser is not None
             self._browser.render(c, img, t)
@@ -580,7 +583,7 @@ BACK    Go up / exit
             self._render_new_folder(c, img, t)
         elif self._state == _State.MOVE:
             assert self._move_browser is not None
-            self._move_browser.render(c, img, t, hints=[("OK", "Enter"), ("TAB", "Move here"), ("▲▼", "Scroll"), ("BACK", "Cancel")])
+            self._move_browser.render(c, img, t, actions=["Move"])
         elif self._state == _State.DETAILS:
             self._render_details(c, img, t)
         elif self._state == _State.EDITOR:

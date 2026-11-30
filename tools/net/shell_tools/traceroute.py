@@ -13,7 +13,7 @@ Trace the network route to a destination host.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/traceroute.yaml"
 

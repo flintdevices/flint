@@ -13,6 +13,6 @@ Bluetooth monitor — captures and displays HCI packets.
 
 # Controls
 OK      Start / stop capture
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/ble/shell_tools/btmon.yaml"

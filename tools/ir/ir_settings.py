@@ -16,7 +16,7 @@ Configure IR transmitter and receiver GPIO pins.
 ▲▼      Navigate rows
 ◄ ►     Change value
 OK      Save
-BACK    Exit
+ESC     Exit
 """
     hw_category = "ir"
     pins_class = IrPins

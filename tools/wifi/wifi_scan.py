@@ -23,7 +23,7 @@ Scans for nearby Wi-Fi access points and displays their details.
 # Controls
 OK      Scan
 ▲▼      Scroll results
-BACK    Exit
+ESC     Exit
 """
 
     cli_params: list[ParamDef] = []

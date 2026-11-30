@@ -99,5 +99,5 @@ class DetailScreen:
             draw.line([(0, y + _ROW_H - 1), (w, y + _ROW_H - 1)], fill=STONE_700, width=1)
             y += _ROW_H
 
-        hints = self._key_hints or [("▲▼", "Scroll"), ("BACK", "Back")]
+        hints = self._key_hints or [("▲▼", "Scroll"), ("ESC", "Back")]
         render_key_hints(draw, img, hints, text_color=t.muted)

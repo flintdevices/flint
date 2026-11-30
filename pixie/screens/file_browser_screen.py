@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, TYPE_CHECKING, Any
+from typing import Callable, TYPE_CHECKING, Any, Sequence
 
 from pixie.focus import FocusRing
 from pixie.font import load_font, load_icon_font
 from pixie.key_hints import render_key_hints, HINT_H
+from pixie.action_bar import render_action_bar
 from pixie.primitives import draw_tool_header, draw_alert, HEADER_H
 from pixie.tokens import BG_ELEVATED, STONE_700
 from pixie.widgets.scrollbar import draw_scrollbar
@@ -112,7 +113,9 @@ class FileBrowserScreen:
         self._load_entries()
 
     def on_key(self, key: str) -> str | None:
-        if key in ("KEY2", "LONG_OK"):
+        # Slot 1 (physical key 4, ADR-0022) or a long OK press opens the
+        # host's action menu for the focused entry.
+        if key in ("KEY1", "LONG_OK"):
             return "ACTION"
         if not self._entries:
             if key == "BACK":
@@ -151,6 +154,7 @@ class FileBrowserScreen:
         img: "Image.Image",
         theme: Any = None,
         hints: list[tuple[str, str]] | None = None,
+        actions: Sequence[str | None] | None = None,
     ) -> None:
         from pixie.theme_provider import MockThemeProvider
         _t = theme if theme is not None else MockThemeProvider()
@@ -195,8 +199,13 @@ class FileBrowserScreen:
                 accent=_t.accent,
             )
 
-        footer = hints if hints is not None else [("▲▼", "Scroll"), ("OK", "Open"), ("BACK", "Back")]
-        render_key_hints(draw, img, hints=footer, text_color=_t.muted)
+        # ADR-0022: a screen draws either the positional action bar (when it
+        # binds action slots) or the text hint footer — never both.
+        if actions is not None:
+            render_action_bar(draw, img, actions)
+        else:
+            footer = hints if hints is not None else [("▲▼", "Scroll"), ("OK", "Open"), ("ESC", "Back")]
+            render_key_hints(draw, img, hints=footer, text_color=_t.muted)
 
     def _render_breadcrumb(self, draw: "RenderTarget", font: Any, icon_font: Any, w: int, y_top: int, crumb_h: int, _t: Any) -> None:
         draw.rectangle([0, y_top, w, y_top + crumb_h], fill=_t.bg)

@@ -13,6 +13,6 @@ Fast ping tool — sends ICMP to multiple targets.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/fping.yaml"

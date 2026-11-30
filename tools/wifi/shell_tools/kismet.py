@@ -13,6 +13,6 @@ Wireless network detector, sniffer, and IDS.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/wifi/shell_tools/kismet.yaml"

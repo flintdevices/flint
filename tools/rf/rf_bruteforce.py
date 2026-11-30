@@ -52,7 +52,7 @@ The bar shows how far along it is.
 # Controls
 LEFT/RIGHT  Adjust bit count
 OK          Start
-BACK        Stop / Exit
+ESC         Stop / Exit
 """
 
     def __init__(self) -> None:
@@ -99,7 +99,7 @@ BACK        Stop / Exit
         if self._error:
             draw_alert(img, (_PAD_X, top + 4, _PAD_X + body_w, top + 22),
                        f"Error: {self._error[:28]}", draw=c, variant="error")
-            render_key_hints(c, img, hints=[("OK", "Start"), ("BACK", "Back")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", "Start"), ("ESC", "Back")], text_color=_t.muted)
             return
 
         if self._running:
@@ -114,7 +114,7 @@ BACK        Stop / Exit
             c.text((_PAD_X, top + 78), f"{int(frac * 100)}% done", font=font_xs, fill=_t.muted)
             code_wave = [int(p) for p in encode_princeton(self._current_code, te=_DEFAULT_TE).split()]
             PulseTrain(code_wave[:50], color=_t.accent).render(c, img, (_PAD_X, top + 94, body_w, 24))
-            render_key_hints(c, img, hints=[("BACK", "Stop")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=_t.muted)
             return
 
         # Idle: show the size of the job before it starts.
@@ -129,7 +129,7 @@ BACK        Stop / Exit
                    variant="warning" if eta_s >= 3600 else "info")
         c.text((_PAD_X, top + 84), "Fewer bits = faster. 12 is a good start.", font=font_xs, fill=_t.muted)
         render_key_hints(c, img, hints=[
-            ("◄ ►", "Bits"), ("OK", "Start"), ("BACK", "Exit"),
+            ("◄ ►", "Bits"), ("OK", "Start"), ("ESC", "Exit"),
         ], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:

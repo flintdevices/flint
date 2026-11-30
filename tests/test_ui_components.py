@@ -276,7 +276,7 @@ def test_primitives_draw_alert():
 def test_key_hints_renders():
     from flint.ui.key_hints import render_key_hints
     draw, img = _make_canvas()
-    hints = [("OK", "Run"), ("BACK", "Cancel"), ("TAB", "Next")]
+    hints = [("OK", "Run"), ("ESC", "Cancel"), ("TAB", "Next")]
     render_key_hints(draw, img, hints, has_keyboard=False)
     render_key_hints(draw, img, hints, has_keyboard=True)
 

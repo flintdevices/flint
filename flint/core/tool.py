@@ -31,7 +31,9 @@ class FlintTool(Protocol):
         ...
 
     def on_key(self, ctx: FlintContext, key: str) -> str | tuple | None:
-        """Optional. Keys: UP, DOWN, LEFT, RIGHT, OK, KEY1..KEY5, BACK"""
+        """Optional. Keys: UP, DOWN, LEFT, RIGHT, OK, TAB, BACK, KEY1..KEY5
+        (action slots — the number keys 4–8, ADR-0022). HELP is handled by
+        ToolScreen and never reaches the tool."""
         ...
 
 

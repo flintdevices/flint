@@ -32,7 +32,7 @@ Discovers hosts on the LAN using ARP requests.
 
 # Controls
 OK      Run scan
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/net/shell_tools/arp_scan.yaml"
 

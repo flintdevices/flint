@@ -13,6 +13,6 @@ Swiss-army knife for network attacks and monitoring.
 
 # Controls
 OK      Run
-BACK    Exit
+ESC     Exit
 """
     tool_yaml = "tools/wifi/shell_tools/bettercap.yaml"

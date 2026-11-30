@@ -200,14 +200,16 @@ def test_saved_unreadable_file_opens_with_the_reason(tool, ctx, tmp_path):
     _render(tool)
 
 
-def test_saved_delete_with_tab_asks_first(tool, ctx, lib, tmp_path):
+def test_saved_delete_slot_asks_first(tool, ctx, lib, tmp_path):
     lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Gate")
     _open_saved(tool, ctx)
-    tool.on_key(ctx, "TAB")
+    # Saved root: slot 1 = Download, slot 2 = Delete (ADR-0022)
+    assert [label for label, _ in tool._browse_actions()] == ["Get DB", "Delete"]
+    tool.on_key(ctx, "KEY2")
     assert tool._modal is not None
     tool.on_key(ctx, "BACK")                        # NO
     assert (tmp_path / "Gate.sub").exists()
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY2")
     tool.on_key(ctx, "OK")                          # YES
     assert not (tmp_path / "Gate.sub").exists()
 
@@ -240,8 +242,8 @@ def test_saved_folders_navigate(tool, ctx, lib, tmp_path):
 def test_saved_root_download_row_opens_confirm_screen(tool, ctx):
     from tools.rf import subghz
     _open_saved(tool, ctx)
-    assert ("F2", "Download") in tool._browse_hints()
-    tool.on_key(ctx, "F2")
+    assert tool._browse_actions()[0][0] == "Get DB"
+    tool.on_key(ctx, "KEY1")
     assert tool._screen == subghz._DOWNLOAD
     assert tool._dl["state"] == "confirm"
 
@@ -252,7 +254,7 @@ def test_saved_download_row_says_update_once_database_exists(tool, ctx, lib):
     db_file.parent.mkdir(parents=True)
     save_sub(db_file, SubFile(frequency=433_920_000, raw=[1, -1]))
     _open_saved(tool, ctx)
-    assert ("F2", "Update") in tool._browse_hints()
+    assert tool._browse_actions()[0][0] == "Update"
 
 
 def test_download_flow_confirm_running_done(tool, ctx, lib, monkeypatch, tmp_path):
@@ -267,7 +269,7 @@ def test_download_flow_confirm_running_done(tool, ctx, lib, monkeypatch, tmp_pat
 
     monkeypatch.setattr(_subdb, "download_database", fake_download)
     _open_saved(tool, ctx)
-    tool.on_key(ctx, "F2")                          # "Download database"
+    tool.on_key(ctx, "KEY1")                        # "Download database"
     assert tool._screen == subghz._DOWNLOAD and tool._dl["state"] == "confirm"
     _render(tool)
     tool.on_key(ctx, "OK")                          # start
@@ -287,7 +289,7 @@ def test_download_error_lets_the_user_retry(tool, ctx, monkeypatch):
 
     monkeypatch.setattr(_subdb, "download_database", failing)
     _open_saved(tool, ctx)
-    tool.on_key(ctx, "F2")
+    tool.on_key(ctx, "KEY1")
     tool.on_key(ctx, "OK")
     assert _wait(lambda: tool._dl["state"] == "error")
     _render(tool)
@@ -304,9 +306,10 @@ def test_downloaded_file_has_no_rename_or_delete(tool, ctx, lib):
     _open_saved(tool, ctx)
     tool.on_key(ctx, "OK")                          # open "Community Database/" (only entry)
     tool.on_key(ctx, "DOWN")                        # ".." -> "Honda.sub"
-    tool.on_key(ctx, "TAB")
+    assert tool._browse_actions() == []            # no Delete slot for read-only files
+    tool.on_key(ctx, "KEY1")
     assert tool._modal is None
-    assert tool._notice and "can't be deleted" in tool._notice
+    assert db_file.exists()
 
 
 def test_downloaded_file_opened_hides_rename_and_delete_actions(tool, ctx, lib):
@@ -319,8 +322,8 @@ def test_downloaded_file_opened_hides_rename_and_delete_actions(tool, ctx, lib):
     assert tool._screen == subghz._FILE
     labels = [b.key for b in tool._actions.buttons]
     assert "Rename" not in labels and "Delete" not in labels
-    tool.on_key(ctx, "TAB")
-    assert tool._notice and "can't be deleted" in tool._notice
+    tool.on_key(ctx, "KEY1")                        # no slot actions on the file view
+    assert tool._modal is None and db_file.exists()
 
 
 def _open_raw(tool, ctx):
@@ -344,7 +347,8 @@ def test_raw_tune_record_stop_and_save(tool, ctx, tmp_path):
     assert tool._actions.focus == "Send"
     done = _render(tool).tobytes()
     assert len({idle, rec, done}) == 3
-    tool.on_key(ctx, "TAB")                          # Save shortcut
+    tool.on_key(ctx, "RIGHT")                        # Send -> Save
+    tool.on_key(ctx, "OK")
     assert tool._screen == subghz._NAME
     tool.on_key(ctx, "OK")
     assert tool._screen == subghz._RAW and tool._rec_saved
@@ -422,7 +426,8 @@ def test_read_detail_save_marks_entry_saved(tool, ctx, tmp_path):
     _wait(lambda: len(tool._history) >= 1)
     tool.on_key(ctx, "OK")
     entry = tool._detail
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "RIGHT")                       # Send -> Save
+    tool.on_key(ctx, "OK")
     assert tool._screen == subghz._NAME
     tool.on_key(ctx, "OK")
     assert tool._screen == subghz._DETAIL and entry.saved

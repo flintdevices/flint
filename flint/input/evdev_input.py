@@ -9,9 +9,9 @@ _REPEAT_KEYS = {"UP", "DOWN"}
 _LONG_PRESS_KEYS = {"OK", "BACK"}
 _LONG_PRESS_THRESHOLDS: dict[str, float] = {"OK": 0.5, "BACK": 1.0}
 
-# TODO(cardputer): map KEY1–KEY5 to physical TCA8418 keys on Cardputer hardware.
-# The evdev keycodes depend on which physical keys are wired; update _EVDEV_KEY_MAP
-# with the correct codes once the hardware mapping is confirmed.
+# Action slots KEY1–KEY5 are NOT mapped here: they are the plain digit keys 4–8
+# (keycodes 5–9 below), promoted to KEY1–KEY5 by the input filter only while no
+# text field is being edited (flint/input/cardputer_nav_filter.py, ADR-0022).
 _EVDEV_KEY_MAP = {
     103: "UP",
     108: "DOWN",

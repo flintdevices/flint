@@ -93,4 +93,4 @@ def render_no_monitor(draw: ScaledDraw, img, theme, checking: bool = False) -> N
         draw.text((4, y), line, fill=color, font=font)
         y += 12
 
-    render_key_hints(draw, img, [("OK", "Check again"), ("BACK", "Exit")], text_color=t.muted)
+    render_key_hints(draw, img, [("OK", "Check again"), ("ESC", "Exit")], text_color=t.muted)

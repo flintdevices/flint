@@ -119,4 +119,4 @@ class OutputScreen:
             )
 
         back_label = "Stop" if self.status == "RUNNING" else "Back"
-        render_key_hints(draw, img, [("BACK", back_label)], text_color=t.muted)
+        render_key_hints(draw, img, [("ESC", back_label)], text_color=t.muted)
