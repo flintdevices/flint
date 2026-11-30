@@ -89,7 +89,7 @@ BACK         Exit
             c.text((_PAD_X + 8, row_y), f"{label}:", font=font_md, fill=_t.muted)
             c.text((_PAD_X + 56, row_y), value, font=font_md, fill=_t.accent if focused else _t.fg)
             if focused:
-                hint = "LEFT/RIGHT to change"
+                hint = "◄ ► to change"
                 c.text((w - _PAD_X - int(font_xs.getlength(hint)), row_y + 2), hint,
                        font=font_xs, fill=_t.muted)
             row_y += 18

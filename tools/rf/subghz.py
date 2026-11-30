@@ -231,7 +231,7 @@ BACK     Back / stop / exit
                                    for i, lbl in enumerate(labels)])
 
     def _action_key(self, key: str) -> str | None:
-        """LEFT/RIGHT move the action bar; OK returns the focused action."""
+        """◄ ► move the action bar; OK returns the focused action."""
         if key in ("LEFT", "RIGHT"):
             self._actions.move(key)
             return None

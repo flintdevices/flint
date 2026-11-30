@@ -112,6 +112,9 @@ BACK     Back / stop / exit
         self._notice: str | None = None     # one-line error/info shown by the current screen
         self._notice_variant = "error"
         # universal
+        self._uni_menu = ListMenuScreen(
+            items=[ListItem(label=cat.title, sublabel=cat.blurb) for cat in universal.CATEGORIES],
+            on_select=self._uni_select, module_name="IR Remote")
         self._cat: universal.Category | None = None
         self._pad = ButtonPad()
         self._blast: dict[str, Any] = {"state": "idle", "i": 0, "n": 0, "ok": 0, "data": b"",
@@ -220,17 +223,20 @@ BACK     Back / stop / exit
     # --- universal ---------------------------------------------------------
 
     def _key_uni_list(self, key: str) -> str | None:
-        n = len(universal.CATEGORIES)
-        if key in ("UP", "DOWN", "LEFT", "RIGHT"):
-            self._move(key, n)
-        elif key == "OK":
-            self._cat = universal.CATEGORIES[self._sel]
-            self._pad = ButtonPad(list(self._cat.buttons), title=self._cat.title)
-            self._blast = {"state": "idle", "i": 0, "n": 0, "ok": 0, "data": b"", "name": ""}
-            self._goto(_UNI_PAD)
-        elif key == "BACK":
+        self._uni_menu.select(self._sel)
+        result = self._uni_menu.on_key(key)
+        if result == "BACK":
             self._goto(_HOME)
-        return None
+            return None
+        if self._screen == _UNI_LIST:            # same handoff as _key_home
+            self._sel = self._uni_menu.index
+        return result
+
+    def _uni_select(self, i: int) -> None:
+        self._cat = universal.CATEGORIES[i]
+        self._pad = ButtonPad(list(self._cat.buttons), title=self._cat.title)
+        self._blast = {"state": "idle", "i": 0, "n": 0, "ok": 0, "data": b"", "name": ""}
+        self._goto(_UNI_PAD)
 
     def _key_uni_pad(self, key: str) -> str | None:
         running = self._blast["state"] == "running"
@@ -596,9 +602,8 @@ BACK     Back / stop / exit
         self._home_menu.render(c, img, replace(t, status_bar_h=HEADER_H))
 
     def _render_uni_list(self, c, img, t, body) -> None:
-        rows = [(cat.title, "") for cat in universal.CATEGORIES]
-        self._render_list(c, t, body, rows, self._sel)
-        self._hints(c, img, t, [("OK", "Open"), ("BACK", "Back")])
+        self._uni_menu.select(self._sel)
+        self._uni_menu.render(c, img, replace(t, status_bar_h=HEADER_H))   # see _render_home
 
     # --- universal pad -----------------------------------------------------
 

@@ -129,7 +129,7 @@ BACK        Stop / Exit
                    variant="warning" if eta_s >= 3600 else "info")
         c.text((_PAD_X, top + 84), "Fewer bits = faster. 12 is a good start.", font=font_xs, fill=_t.muted)
         render_key_hints(c, img, hints=[
-            ("LEFT/RIGHT", "Bits"), ("OK", "Start"), ("BACK", "Exit"),
+            ("◄ ►", "Bits"), ("OK", "Start"), ("BACK", "Exit"),
         ], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
