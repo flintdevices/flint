@@ -161,6 +161,7 @@ class AppShell:
             module_name=module_name,
             status_icons=list(icons),
             help_hint=bool(getattr(screen, "has_help", False)),
+            charging=self._status.charging,
         )
 
         return physical

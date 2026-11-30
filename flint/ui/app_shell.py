@@ -45,6 +45,13 @@ class _FlintStatusProvider:
         return min(pct, 100)
 
     @property
+    def charging(self) -> bool:
+        try:
+            return bool(self._ctx.hal.sys_battery_charging())
+        except Exception:
+            return False
+
+    @property
     def status_icons(self) -> list[str]:
         return list(self._ctx.status_icons)
 

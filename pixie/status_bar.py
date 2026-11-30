@@ -13,8 +13,11 @@ if TYPE_CHECKING:
 _FA_BATTERY = ["", "", "", "", ""]  # 0%→100%
 
 
-def _charge_color(pct: int) -> tuple[int, int, int]:
-    if pct > 60:
+_FA_BOLT = ""  # fa-bolt — charging indicator
+
+
+def _charge_color(pct: int, charging: bool = False) -> tuple[int, int, int]:
+    if charging or pct > 60:
         return SUCCESS
     if pct > 20:
         return WARNING
@@ -27,36 +30,47 @@ HELP_MARKER = "h:help"
 
 class StatusBar:
     @staticmethod
-    def _draw_battery_pct(draw: "RenderTarget", theme: "ThemeProvider", battery: int, right_x: int) -> int:
+    def _draw_battery_pct(
+        draw: "RenderTarget", theme: "ThemeProvider", battery: int, right_x: int, charging: bool = False,
+    ) -> int:
         """Draw a battery outline with the percentage inside. Returns width used."""
         pct = max(0, min(100, battery))
         font = load_font(10)
         label = str(pct)
         body_w, body_h, term_w = 30, 12, 2
         total_w = body_w + term_w
-        x = right_x - total_w
+        body_x = right_x - total_w
         y = (theme.status_bar_h - body_h) // 2
-        base = _charge_color(pct)
+        base = _charge_color(pct, charging)
         color = tuple(int(c * 0.55 + b * 0.45) for c, b in zip(STONE_800, base))  # dimmed so white text stays legible
 
         # Terminal bump + body
         th = 5
         ty = y + (body_h - th) // 2
-        draw.rectangle([(x + body_w, ty), (x + total_w - 1, ty + th - 1)], fill=STONE_500)
-        draw.rectangle([(x, y), (x + body_w - 1, y + body_h - 1)], fill=STONE_800, outline=STONE_500, width=1)
+        draw.rectangle([(body_x + body_w, ty), (body_x + total_w - 1, ty + th - 1)], fill=STONE_500)
+        draw.rectangle([(body_x, y), (body_x + body_w - 1, y + body_h - 1)], fill=STONE_800, outline=STONE_500, width=1)
 
         # Proportional fill inside the outline
         inner_w = body_w - 4
         fw = max(1 if pct > 0 else 0, inner_w * pct // 100)
         if fw:
-            draw.rectangle([(x + 2, y + 2), (x + 1 + fw, y + body_h - 3)], fill=color)
+            draw.rectangle([(body_x + 2, y + 2), (body_x + 1 + fw, y + body_h - 3)], fill=color)
 
         # Percentage centered, always white
         tw = int(draw.textlength(label, font=font))
-        tx = x + (body_w - tw) // 2
+        tx = body_x + (body_w - tw) // 2
         ty_text = y + (body_h - 10) // 2 - 1
         draw.text((tx, ty_text), label, fill=(255, 255, 255), font=font)
-        return total_w
+
+        left_edge = body_x
+        if charging:
+            icon_font = load_icon_font(theme.font_size_sm)
+            glyph_w = int(draw.textlength(_FA_BOLT, font=icon_font))
+            gx = body_x - glyph_w - 2
+            draw.text((gx, theme.padding_y), _FA_BOLT, fill=SUCCESS, font=icon_font)
+            left_edge = gx
+
+        return right_x - left_edge
 
     def render(
         self,
@@ -71,6 +85,7 @@ class StatusBar:
         connectivity: list[str] | None = None,
         battery_style: Literal["text", "icon", "icon_pct"] = "icon_pct",
         help_hint: bool = False,
+        charging: bool = False,
     ) -> None:
         w = img.width
         draw.rectangle(
@@ -116,7 +131,7 @@ class StatusBar:
         # Battery
         if battery is not None:
             if battery_style == "icon_pct":
-                right_x -= self._draw_battery_pct(draw, theme, battery, right_x)
+                right_x -= self._draw_battery_pct(draw, theme, battery, right_x, charging)
             elif battery_style == "icon":
                 idx = min(4, battery * 5 // 100)
                 glyph = _FA_BATTERY[idx]
