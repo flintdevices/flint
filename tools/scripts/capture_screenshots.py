@@ -25,6 +25,7 @@ from pathlib import Path
 from flint.core.registry import Registry
 from flint.display.image_utils import jpeg_to_rgb, resize_nearest
 from flint.shell.shell_tool import ShellTool
+from pixie.keys import KEY2
 
 try:
     from websockets.asyncio.client import connect as ws_connect
@@ -141,7 +142,7 @@ _TO_DEAUTH_STATUS = nav_to("WiFi", "wifi_deauth") + ["OK"] + ["DOWN"] * 4 + ["OK
 # Handshake Capture: open→WARN→OK→CONFIG(5 params)→DOWN×5→OK(RUN)
 _TO_HANDSHAKE_STATUS = nav_to("WiFi", "handshake_capture") + ["OK"] + ["DOWN"] * 5 + ["OK"]
 # PROBE SCAN: open then TAB to start capture
-_TO_PROBE_SCAN = nav_to("WiFi", "probe_scan") + ["TAB"]
+_TO_PROBE_SCAN = nav_to("WiFi", "probe_scan") + ["OK"]       # OK starts capture
 
 _TO_TETRIS = nav_to("Games", "tetris")
 # Signal Monitor / Station Scan: auto-start on open
@@ -156,8 +157,8 @@ _START_CCTV = nav_to("Network", "cctv_scanner") + ["OK"]
 _START_NFC_READ = nav_to("NFC", "nfc") + ["OK"]
 
 # TAB to start on LoRa Radio / RF Scan
-_START_LORA_RX = nav_to("LoRa", "lora_radio") + ["TAB"]
-_START_RF_SCAN = nav_to("RF", "rf_scan") + ["TAB"]
+_START_LORA_RX = nav_to("LoRa", "lora_radio") + [KEY2]       # slot 2 (key 5) = Listen
+_START_RF_SCAN = nav_to("RF", "rf_scan") + ["OK"]            # OK starts the scan
 
 
 SHOTS: list[tuple[Shot, list[str]]] = [

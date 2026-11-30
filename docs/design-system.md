@@ -355,14 +355,14 @@ key with a short tick pointing down to it (slot centers x = 49, 105, 161, 217, 2
 key names, up to 4 hints:
 
 ```text
-OK Open │ TAB Sort │ ESC Back
+OK Open │ ▲▼ Move │ ESC Back
 ```
 
 Rules:
 
 * short labels — a verb, title case, ≤ 6 characters in the action bar (monospace 12 px)
 * the most important action on the left
-* `ESC` always exits; `TAB` only switches view or mode
+* `ESC` always exits; `TAB` only moves focus between fields — mode, sort and view toggles are actions too and go to a slot
 * help is the `h` key, flagged by `h:help` in the status bar — it never takes a footer slot
 
 ---

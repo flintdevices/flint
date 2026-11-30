@@ -63,7 +63,7 @@ The interface must be fully usable on both. Pass `has_keyboard` to widgets that 
 
 ## Keys and footer (ADR-0022)
 
-`OK` runs the primary action, `ESC` (`BACK`) exits, `TAB` switches view/mode, and the bare number keys **4–8** under the display are the action slots `KEY1`–`KEY5`. `h` opens help. See [tools/CLAUDE.md](../tools/CLAUDE.md#key-assignment-adr-0022) for the full rules.
+`OK` runs the primary action, `ESC` (`BACK`) exits, `TAB` moves focus between fields, and the bare number keys **4–8** under the display are the action slots `KEY1`–`KEY5`. `h` opens help. See [tools/CLAUDE.md](../tools/CLAUDE.md#key-assignment-adr-0022) for the full rules.
 
 A screen draws **one** of two footers — never hardcode hint strings inline:
 

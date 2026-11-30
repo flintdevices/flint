@@ -84,13 +84,13 @@ def test_on_key_back_returns_back(tool, ctx):
     assert result == "BACK"
 
 
-def test_on_key_tab_toggles_beacon(tool, ctx):
+def test_on_key_ok_toggles_beacon(tool, ctx):
     tool.init(ctx)
     time.sleep(0.15)  # wait for key generation
     assert not FINDMY_RUNTIME.active
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "OK")
     assert FINDMY_RUNTIME.active
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "OK")
     assert not FINDMY_RUNTIME.active
     tool.deinit(ctx)
 
@@ -98,7 +98,7 @@ def test_on_key_tab_toggles_beacon(tool, ctx):
 def test_deinit_does_not_stop_beacon(tool, ctx):
     tool.init(ctx)
     time.sleep(0.15)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "OK")
     assert FINDMY_RUNTIME.active
     tool.deinit(ctx)
     assert FINDMY_RUNTIME.active  # radio keeps running
@@ -134,9 +134,9 @@ def test_config_loaded_on_reinit(tool, ctx):
 def test_beacon_active_persisted_on_toggle(tool, ctx):
     tool.init(ctx)
     time.sleep(0.15)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "OK")
     assert ctx.hal.storage_get(None, "findmy_beacon", "beacon_active") == "1"
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "OK")
     assert ctx.hal.storage_get(None, "findmy_beacon", "beacon_active") == "0"
     tool.deinit(ctx)
 
@@ -172,10 +172,10 @@ def test_reattach_shows_live_mac_not_a_fabricated_one(tool, ctx):
 def test_error_cleared_after_successful_stop(tool, ctx):
     tool.init(ctx)
     time.sleep(0.15)
-    tool.on_key(ctx, "TAB")  # start
+    tool.on_key(ctx, "OK")  # start
     assert FINDMY_RUNTIME.active
     tool._error = "stale error from a previous failure"
-    tool.on_key(ctx, "TAB")  # stop
+    tool.on_key(ctx, "OK")  # stop
     assert not FINDMY_RUNTIME.active
     assert tool._error is None
     tool.deinit(ctx)
@@ -185,7 +185,7 @@ def test_status_icon_bound_on_init(tool, ctx):
     ctx.status_icons = []
     tool.init(ctx)
     time.sleep(0.15)
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "OK")
     assert chr(0xF3C5) in ctx.status_icons
     tool.deinit(ctx)
 

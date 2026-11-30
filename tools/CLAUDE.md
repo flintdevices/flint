@@ -65,7 +65,7 @@ Then manually review the generated YAML (especially `args_order` and types).
 |---|---|---|
 | Enter / ok | `OK` | Primary action (start, confirm, run). Every screen must work with `OK` + `ESC` + arrows alone. |
 | ESC | `BACK` | Exit / cancel — always. Held = return HOME (`LONG_BACK`). |
-| TAB | `TAB` | Switch view or mode only (Mode, Sort, next field). **Never** Save or a destructive action. |
+| TAB | `TAB` | Move focus to the next field only (forms, multi-field screens; gameplay key in games). **Every** other action — including Mode, Sort and view toggles — goes to a slot. |
 | 4 5 6 7 8 | `KEY1`…`KEY5` | Secondary actions, left to right by importance. No gaps, at most 5. |
 | h | `HELP` | Reserved — `ToolScreen` opens your `help_text`. Never handle it in a tool. |
 
@@ -90,7 +90,7 @@ render_action_bar(draw, img, ["Save", "Delete"])   # keys 4 and 5
 **Text hint footer** — when the screen only uses `OK`, `ESC`, `TAB` or letters. Up to 4 hints, physical key names:
 
 ```python
-render_key_hints(draw, img, [("OK", "Open"), ("TAB", "Sort"), ("ESC", "Back")])
+render_key_hints(draw, img, [("OK", "Open"), ("▲▼", "Move"), ("ESC", "Back")])
 ```
 
 ## Help text (mandatory, ADR-0014 contract, ADR-0022 key)
@@ -105,7 +105,7 @@ One-line description of what the tool does.
 # Controls
 OK      Primary action
 4       Secondary action (if any)
-TAB     Switch view (if any)
+5       Another action (if any)
 ESC     Exit
 """
 ```

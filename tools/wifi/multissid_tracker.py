@@ -330,6 +330,8 @@ ESC     Exit
             render_action_bar(c, img, ["Start", "Export"])
             return
 
+        # Same slots as the empty state, so Export stays visible (ADR-0022).
+        self._list_screen.actions = ["Stop" if self._running else "Start", "Export"]
         self._list_screen.render(c, img, _t)
 
     def _render_detail(self, c: ScaledDraw, img, _t: Theme) -> None:

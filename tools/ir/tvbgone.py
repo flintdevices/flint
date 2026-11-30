@@ -136,7 +136,7 @@ metres) and press OK. The TV switches off when it
 hears the code made for its brand.
 
 # Controls
-OK / TAB   Start; pause / resume while sending
+OK         Start; pause / resume while sending
 ESC        Cancel a running blast / leave the result screen; exit when idle
 ▲▼         Switch focus (Region / Brand)
 ◄ ►        Change selection
@@ -419,13 +419,13 @@ keeps failing.
                     self._region_sel.on_key(key)
                 elif self._focus.is_focused(_FOCUS_BRAND) and _brand_list:
                     self._brand_sel.on_key(key)
-            elif key in ("OK", "TAB"):
+            elif key == "OK":
                 self._start()
             elif key == "BACK":
                 return "BACK"
 
         elif state in ("running", "paused"):
-            if key in ("OK", "TAB"):
+            if key == "OK":
                 with self._lock:
                     if self._state == "running":
                         self._state = "paused"
@@ -435,7 +435,7 @@ keeps failing.
                 self._cancel_run()
 
         elif state in ("done", "error"):
-            if key in ("OK", "TAB"):
+            if key == "OK":
                 self._start()            # "Again" / "Retry"
             elif key == "BACK":
                 self._cancel_run()       # back to the idle (region/brand) screen

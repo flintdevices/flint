@@ -107,9 +107,9 @@ def test_on_key_ok_toggles_detail(tool, ctx):
 def test_on_key_key1_cycles_sort(tool, ctx):
     tool.init(ctx)
     initial = tool._sort_mode
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY2")
     assert tool._sort_mode != initial
-    tool.on_key(ctx, "TAB")
+    tool.on_key(ctx, "KEY2")
     assert tool._sort_mode == initial
     tool.deinit(ctx)
 

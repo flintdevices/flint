@@ -167,7 +167,7 @@ in the state that needs it.
 
 ### 3E3 — Keyboard-optional flows and key assignment (ADR-0022)
 
-`OK` = primary action · `ESC` (`BACK`) = exit · `TAB` = switch view/mode only · number keys **4–8** (`KEY1`–`KEY5`) = secondary actions, left to right, no gaps · `h` (`HELP`) = help, owned by `ToolScreen`. A screen draws **either** the action bar **or** the text footer, never both.
+`OK` = primary action · `ESC` (`BACK`) = exit · `TAB` = focus between fields only · number keys **4–8** (`KEY1`–`KEY5`) = secondary actions, left to right, no gaps · `h` (`HELP`) = help, owned by `ToolScreen`. A screen draws **either** the action bar **or** the text footer, never both.
 
 | # | Check | Result |
 |---|-------|--------|
@@ -175,7 +175,7 @@ in the state that needs it.
 | K2 | `BACK` exits the screen in all states (including mid-flow, editing, scanning) | |
 | K3 | Navigation reachable via `UP`/`DOWN`/`LEFT`/`RIGHT` — not only via hardware keyboard | |
 | K4 | `TAB`/slot keys used as enhancements, not the sole path to any core action | |
-| K5 | `TAB` only switches view/mode — never Save or a destructive action. Slots fill left to right with no gaps | |
+| K5 | `TAB` only moves focus between fields — no action (Mode, Sort, view toggle, Save…) is bound to it. Slots fill left to right with no gaps | |
 | K6 | Every bound slot key (`KEY1`…`KEY5`) is shown in the action bar, and every action-bar label has a slot binding — labels and dispatch come from **one** list (e.g. `_slot_actions()`). No `"F2"`-style bindings | |
 | K7 | Slot actions that delete saved data (files, remotes, tags) ask for confirmation — a single bare key fires them | |
 | K8 | Tool does not handle `HELP`/`h` itself; a tool hosting a `StringEditor`/`TextInput` implements `is_text_editing()` (`tests/test_text_editing_contract.py`) | |

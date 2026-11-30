@@ -9,7 +9,8 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, WARNING
-from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.ui.key_hints import render_action_bar, HINT_H, render_key_hints
+from pixie.keys import KEY1, KEY2
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.screens.param_screen import ParamDef
 from flint.ui.theme import Theme
@@ -136,7 +137,8 @@ class StationScanTool(NavigationMixin):
 Discovers associated Wi-Fi client stations.
 
 # Controls
-OK      Start / stop
+OK / 4  Open the selected client
+5       Change sort order
 ▲▼      Scroll
 ESC     Exit
 """
@@ -373,8 +375,7 @@ ESC     Exit
         sort_label = "Pkts" if self._sort_mode == "packets" else "Probes"
         c.text((w - 40, _HEADER_H + 2), f"[{sort_label}]", font=font_xs, fill=_t.accent)
 
-        hints = [("OK", "Detail"), ("TAB", "Sort"), ("ESC", "Exit")]
-        render_key_hints(c, img, hints, text_color=_t.muted)
+        render_action_bar(c, img, ["Detail", "Sort"])   # keys 4, 5
 
     def _render_detail(
         self,
@@ -419,12 +420,14 @@ ESC     Exit
             c.text((_PAD_X + 4, y), probe[:30], font=font_xs, fill=WARNING)
             y += 12
 
-        render_key_hints(c, img, [("OK", "Back"), ("UP/DN", "Scroll"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", "Back"), ("▲▼", "Scroll"), ("ESC", "Exit")], text_color=_t.muted)
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         if self._gate.blocked:
             return self._gate.on_key(ctx, key)
         clients = self._sorted_clients()
+        if key == KEY1 and self.current_view == "list":   # slot 1 mirrors OK (Detail)
+            key = "OK"
 
         if key == "OK":
             if self.current_view == "detail":
@@ -436,7 +439,7 @@ ESC     Exit
         elif key == "BACK":
             return self._nav_pop()
 
-        elif key == "TAB" and self.current_view == "list":
+        elif key == KEY2 and self.current_view == "list":
             idx = _SORT_MODES.index(self._sort_mode)
             self._sort_mode = _SORT_MODES[(idx + 1) % len(_SORT_MODES)]
 

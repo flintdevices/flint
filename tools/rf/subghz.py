@@ -11,14 +11,14 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import WARNING
-from flint.ui.key_hints import HINT_H, render_key_hints
+from flint.ui.key_hints import HINT_H, render_action_bar, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_badge, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2, KEY3, KEY4, KEY5
 from pixie.screens.file_browser_screen import FileBrowserScreen
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.widgets import (
-    ROW_H, ButtonPad, FreqDial, Modal, PadButton, ProgressBar, PulseTrain, RadarPulse,
+    ROW_H, FreqDial, Modal, ProgressBar, PulseTrain, RadarPulse,
     StepTracker, draw_scrollbar,
 )
 from pixie.widgets.string_editor import StringEditor
@@ -117,7 +117,7 @@ h        This help
         self._sending = False
         self._sent_at: float | None = None
         # one-row action bar (detail / raw result / file view)
-        self._actions = ButtonPad([])
+        self._action_labels: list[str] = []   # slot actions, left to right (ADR-0022)
         # save / rename
         self._editor = StringEditor("")
         self._pending: SubFile | None = None
@@ -234,15 +234,21 @@ h        This help
         return False
 
     def _set_actions(self, labels: list[str]) -> None:
-        self._actions = ButtonPad([PadButton(key=lbl, label=lbl, col=i)
-                                   for i, lbl in enumerate(labels)])
+        self._action_labels = list(labels)
 
     def _action_key(self, key: str) -> str | None:
-        """◄ ► move the action bar; OK returns the focused action."""
-        if key in ("LEFT", "RIGHT"):
-            self._actions.move(key)
-            return None
-        return self._actions.focus if key == "OK" else None
+        """Map a key to the screen's action (ADR-0022).
+
+        Slot keys 4–8 pick the action under them in the footer; OK runs the
+        first one, which every screen orders as its primary action (Send).
+        """
+        labels = self._action_labels
+        if key == "OK":
+            return labels[0] if labels else None
+        if key in _SLOT_KEYS:
+            slot = _SLOT_KEYS.index(key)
+            return labels[slot] if slot < len(labels) else None
+        return None
 
     def _leave_unsaved(self, unsaved: bool, then: Callable[[], None]) -> None:
         if not unsaved:
@@ -471,10 +477,10 @@ h        This help
             self._file, self._file_error = None, str(exc)
         labels: list[str] = []
         if self._file is not None:
+            if _subsend.signal_for(self._file)[0] is not None:
+                labels.append("Send")          # first = OK = primary action
             if self._decode_candidate(self._file) is not None:
                 labels.append("Decode")
-            if _subsend.signal_for(self._file)[0] is not None:
-                labels.append("Send")
         if self._lib.is_user_file(path):
             labels += ["Rename", "Delete"]
         self._set_actions(labels)
@@ -714,6 +720,13 @@ h        This help
     def _hints(self, c, img, t, hints) -> None:
         render_key_hints(c, img, hints=hints, text_color=t.muted)
 
+    def _action_footer(self, c, img, t) -> None:
+        """Positional footer for the current actions (keys 4–8), or ESC alone."""
+        if self._action_labels:
+            render_action_bar(c, img, self._action_labels)
+        else:
+            self._hints(c, img, t, [("ESC", "Back")])
+
     def _badge(self, c, img, t, label: str) -> None:
         bw = int(_default_font(t.font_size_xs).getlength(label)) + 8
         draw_badge(img, (img.width - bw - 4, 3, img.width - 4, HEADER_H - 3), label,
@@ -855,7 +868,6 @@ h        This help
             draw_alert(img, (x, y, x + w, y + 18), "Can't read this file.", draw=c, variant="error")
             c.text((x, y + 26), fit(xs, self._file_error or "", w), font=xs, fill=t.fg)
             c.text((x, y + 38), "Is it a Flipper Sub-GHz .sub file?", font=xs, fill=t.muted)
-            self._actions.render(c, img, (x, y + 60, w, 22), accent=t.accent)
         else:
             sub = self._file
             signal, reason = _subsend.signal_for(sub)
@@ -868,14 +880,15 @@ h        This help
             kind = "RAW recording" if sub.is_raw else f"{sub.protocol} · {sub.bits} bit"
             c.text((x, y + 34), fit(sm, f"{sub.freq_mhz:.2f} MHz · {kind}", w), font=sm, fill=t.fg)
             c.text((x, y + 50), fit(xs, describe_frequency(sub.freq_mhz), w), font=xs, fill=t.muted)
-            self._actions.render(c, img, (x, y + 66, w, 22), accent=t.accent)
+            # Status sits where the on-screen action row used to be: the
+            # actions now live on the positional footer (ADR-0022).
             if reason:
-                draw_alert(img, (x, y + 92, x + w, y + 110), fit(sm, reason, w - 8),
+                draw_alert(img, (x, y + 68, x + w, y + 86), fit(sm, reason, w - 8),
                            draw=c, variant="warning")
             else:
-                self._send_status(c, img, t, x, y + 92, w, "OK sends it. Stand near the receiver.")
+                self._send_status(c, img, t, x, y + 68, w, "OK sends it. Stand near the receiver.")
         self._notice_bar(c, img, t, body)
-        self._hints(c, img, t, [("OK", "Run"), ("ESC", "Back")])
+        self._action_footer(c, img, t)
 
     # --- read raw ----------------------------------------------------------
 
@@ -904,20 +917,22 @@ h        This help
             PulseTrain(rec.raw, color=t.accent).render(c, img, (x, y, w, 24))
             c.text((x, y + 27), fit(sm, f"{self._rec_elapsed:.1f} s · {len(rec.raw):,} pulses", w),
                    font=sm, fill=t.fg)
-            self._actions.render(c, img, (x, y + 53, w, 20), accent=t.accent)
             if self._rec_saved:
                 idle = "Saved."
             elif self._rec_truncated:
                 idle = "Limit reached. Send it, or save it."
             else:
                 idle = "Send it now, or save it for later."
-            self._send_status(c, img, t, x, y + 76, w, idle)
-            hints = [("OK", "Run"), ("ESC", "Back")]
+            self._send_status(c, img, t, x, y + 53, w, idle)
+            hints = None                  # action bar (Send / Save / New)
         else:
             self._render_tune(c, img, t, x, y, w, "OK records. Press the remote a few times.")
             hints = [("OK", "Record"), ("ESC", "Back")]
         self._notice_bar(c, img, t, (x, y, w, h))
-        self._hints(c, img, t, hints)
+        if hints is None:
+            self._action_footer(c, img, t)
+        else:
+            self._hints(c, img, t, hints)
 
     # --- read --------------------------------------------------------------
 
@@ -960,11 +975,10 @@ h        This help
             c.text((x, y + 20), fit(sm, protocol_label(sig), w), font=sm, fill=t.fg)
             more = f"  heard x{e.count}" if e.count > 1 else ""
             c.text((x, y + 34), fit(xs, signal_detail(sig) + more, w), font=xs, fill=t.muted)
-            self._actions.render(c, img, (x, y + 52, w, 20), accent=t.accent)
             idle = "Saved." if e.saved else "Send it, or save it for later."
-            self._send_status(c, img, t, x, y + 75, w, idle)
+            self._send_status(c, img, t, x, y + 52, w, idle)
         self._notice_bar(c, img, t, (x, y, w, h))
-        self._hints(c, img, t, [("OK", "Run"), ("ESC", "List")])
+        self._action_footer(c, img, t)
 
     # --- naming ------------------------------------------------------------
 

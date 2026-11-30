@@ -114,8 +114,12 @@ letter keys. This is the existing `render_key_hints`, with these changes:
    Flipper One baseline.
 2. `ESC` (`BACK`) always exits or cancels. Holding it returns HOME
    (`LONG_BACK`).
-3. `TAB` switches view or mode only (Mode, Sort, Switch, next field). It never
-   carries Save or a destructive action.
+3. `TAB` only moves focus to the next field (forms, multi-field screens). It
+   is also Shift on the virtual keyboard and a gameplay key in games. Every
+   other action — including Mode, Sort and view toggles — goes to a slot, so
+   everything a screen can do is shown over keys 4–8. (Amended 2026-11-30:
+   the first version let `TAB` keep mode/view toggles, which users read as
+   "some screens still don't use 4–8".)
 4. Secondary actions take slots `KEY1` → `KEY5`, left to right, in order of
    importance. No gaps: slot *n+1* is not used while slot *n* is free.
 5. A screen has at most 5 slot actions.
@@ -147,13 +151,17 @@ Found during implementation:
 - subghz, ir_remote, nfc and nfc_apdu host text fields but did not implement
   `is_text_editing()`. On the device, typed f/x/z/c were already turned into
   arrows in their name fields. The new contract test now enforces the predicate.
-- Besides the tools listed above, eleven more used `TAB` for actions (Rescan,
-  Retry, Receive, Clear, Restart, Monitor…), which rule 3 forbids: gps_info,
+- Besides the tools listed above, more tools used `TAB` for actions (Rescan,
+  Retry, Receive, Clear, Restart, Monitor, Mode, Sort, Detect…): gps_info,
   lora_radio, nfc_apdu, nrf24_mousejack, rf_scan, rf_spectrum, evil_twin, karma,
-  wifi_manager (Scan), wps_attack. They moved to slots. `TAB` stays where it
-  switches view or mode (station_scan Sort, eapol_inject/cctv_scanner Mode,
-  rf_signal_gen Switch, wifi_manager Monitor view), and in games, where it is a
-  gameplay key (tetris Rotate, pong Reset).
+  wifi_manager, wps_attack, cctv_scanner, eapol_inject, station_scan and
+  monitor_mode. They moved to slots; findmy_beacon and tvbgone just lose a
+  redundant `TAB` alias of `OK`. `TAB` remains only for field focus
+  (rf_signal_gen, forms), Shift on the virtual keyboard, and games.
+- On-screen action rows (subghz Send/Save/New/Decode/Rename/Delete, nfc saved
+  file Write/Rename/Delete) were picked with ◄ ► + OK. They are now slots on
+  the positional bar; OK runs the first (primary) action. `ListMenuScreen`
+  gained an optional `actions` footer for list screens with slot actions.
 - The web remote mapped the browser's `1`–`4` to `KEY1`–`KEY4` unconditionally,
   so those digits could not be typed into a text field from the web. It now
   sends raw characters and lets the server-side filter decide, like the device.

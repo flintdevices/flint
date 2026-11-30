@@ -238,7 +238,7 @@ Every screen that accepts input **must** render a footer hint bar using `render_
 1. **One footer per screen (ADR-0022):** `render_action_bar()` when the screen binds any slot key (`KEY1`…`KEY5` = number keys 4–8), otherwise `render_key_hints()`. Never both, never a hand-drawn bar.
 2. **Reserve space**: subtract `HINT_H` from the content area bottom before drawing content (the action bar has the same height).
 3. **Count**: text footer 2–4 pairs (`render_key_hints` drops extras); action bar ≤ 5 labels of ≤ 48 px each (6 chars in the monospace device font — `tests/test_action_bar_labels.py` measures them with the real TTF).
-4. **Key assignment (ADR-0022 — mandatory):** `OK` = primary action. `ESC` (`BACK`) = exit/cancel. `TAB` = switch view/mode only — never Save or destructive. Secondary actions → slots `KEY1`→`KEY5`, left to right by importance, no gaps. `h` = Help, owned by `ToolScreen`. Slot actions that delete saved data ask for confirmation. Build labels and key dispatch from one list (`_slot_actions()`); if the primary action would vanish from the footer, mirror it on slot 1.
+4. **Key assignment (ADR-0022 — mandatory):** `OK` = primary action. `ESC` (`BACK`) = exit/cancel. `TAB` = move focus between fields only — every action, including mode/sort/view toggles, goes to a slot. Secondary actions → slots `KEY1`→`KEY5`, left to right by importance, no gaps. `h` = Help, owned by `ToolScreen`. Slot actions that delete saved data ask for confirmation. Build labels and key dispatch from one list (`_slot_actions()`); if the primary action would vanish from the footer, mirror it on slot 1.
 5. **Key names in the text footer** are the physical keys — `OK`, `ESC`, `TAB`, `◄ ►`, `▲▼`. **Never** `BACK`, `F1`…`F4` or `KEY1`…`KEY5`. **Never** Unicode arrows `↑ ↓ ← →`. **Never** plain English words. Bind slot constants from `pixie.keys`, never `"F2"`.
 6. **Descriptions**: verb, title-case, ≤ 10 chars each. Examples: `Run`, `Exit`, `Select`, `Scroll`, `Cancel`, `Save`, `Next`, `Prev`.
 7. **Ordering in hint bar**: priority order left-to-right — most important (usually `OK`) first, exit (`ESC`) last.
@@ -375,7 +375,7 @@ Run the ui-review checklist mentally before `make lint && make test`:
 - [ ] No decoration (no gradients, no heavy shadows, radius ≤ 2px)
 - [ ] Labels are short, uppercase or title-case
 - [ ] No direct `draw.text()` / `draw.rectangle()` / `draw.line()` / `draw.ellipse()` in tool code — use existing widgets or `Canvas`
-- [ ] Key assignment follows ADR-0022: `OK` primary, `ESC` exit, `TAB` view/mode only, slots `KEY1`→`KEY5` (keys 4–8) left to right without gaps
+- [ ] Key assignment follows ADR-0022: `OK` primary, `ESC` exit, `TAB` focus only, slots `KEY1`→`KEY5` (keys 4–8) left to right without gaps
 - [ ] Tool never handles `HELP`/`h` (`ToolScreen` owns it); text-field tools implement `is_text_editing()`
 - [ ] Tool defines `help_text` (or `help_painter` for rich content) — mandatory (ADR-0014)
 - [ ] Primary action reachable via OK (keyboard-optional); BACK exits in all states

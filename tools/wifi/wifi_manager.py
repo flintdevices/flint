@@ -9,7 +9,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.theme import Theme
 from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
-from pixie.keys import KEY1, KEY2
+from pixie.keys import KEY1, KEY2, KEY3
 from pixie.widgets.modal import Modal
 from pixie.widgets.scrollable_table import ScrollableTable
 from pixie.text_entry import open_text_entry
@@ -50,7 +50,7 @@ Connect to, disconnect from, and manage Wi-Fi networks.
 # Controls — Status
 OK      Toggle radio on/off
 ►       Go to Networks
-TAB     Go to Monitor Setup
+6       Sniff: go to monitor-mode setup (4 = Radio, 5 = Networks)
 ESC     Exit
 
 # Controls — Networks
@@ -246,11 +246,7 @@ ESC     Back to Status
         else:
             c.text((x + 4, y), "OFF", fill=ERROR, font=font_xs)
 
-        render_key_hints(
-            c, img,
-            [("OK", "Radio"), ("►", "Networks"), ("TAB", "Monitor"), ("ESC", "Back")],
-            text_color=t.muted,
-        )
+        render_action_bar(c, img, ["Radio", "Nets", "Sniff"])   # keys 4, 5, 6
 
     def _render_networks(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
@@ -386,6 +382,9 @@ ESC     Back to Status
     def _on_key_status(self, ctx, key: str) -> str | None:
         if key == "BACK":
             return self._nav_pop()
+        # Slots (ADR-0022): 4 mirrors OK (Radio), 5 mirrors ► (Networks),
+        # 6 opens the monitor-mode (sniffing) setup view.
+        key = {KEY1: "OK", KEY2: "RIGHT", KEY3: "SNIFF"}.get(key, key)
         if key == "OK":
             self._error = None
             if self._status.get("enabled"):
@@ -404,7 +403,7 @@ ESC     Back to Status
                 if should_scan:
                     self._error = None
                     threading.Thread(target=self._do_scan, args=(ctx,), daemon=True).start()
-        elif key == "TAB":
+        elif key == "SNIFF":
             self._nav_push("monitor")
             with self._monitor_lock:
                 self._monitor_scroll = 0

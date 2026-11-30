@@ -14,13 +14,13 @@ from flint.core.tool import flint_tool
 from flint.ui.key_hints import render_action_bar, render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from pixie.keys import KEY1
+from pixie.keys import KEY1, KEY2, KEY3, KEY4, KEY5
 from pixie.widgets.modal import Modal
 from pixie.screens.detail_screen import DetailField, DetailScreen  # noqa: F401 (kept for parity/future use)
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import (
-    ButtonPad, CardGlyph, PadButton, ProgressBar, RadarPulse, ScrollableTable, StatCard,
+    CardGlyph, ProgressBar, RadarPulse, ScrollableTable, StatCard,
     StatsGrid, StepTracker, StringEditor, ROW_H,
 )
 from tools.nfc._library import Library
@@ -259,6 +259,8 @@ def _tag_export(tag: dict) -> dict:
     }
 
 
+_SLOT_KEYS = (KEY1, KEY2, KEY3, KEY4, KEY5)   # number keys 4–8 (ADR-0022)
+
 @flint_tool
 class NfcTool:
     id       = "nfc"
@@ -320,7 +322,9 @@ h       This help
         self._saved_sel = 0
         self._saved_open: "str | None" = None
         self._saved_msg: "tuple[str, str] | None" = None
-        self._saved_pad: "ButtonPad" = ButtonPad(buttons=[])
+        # (label, action) pairs for the saved-file view, left to right on keys
+        # 4–8 (ADR-0022); OK runs the first one.
+        self._saved_actions: list[tuple[str, str]] = []
         self._saved_blocked_reason: "str | None" = None
         self._saved_rename_editor: "StringEditor | None" = None
 
@@ -626,6 +630,11 @@ h       This help
         if confirmed:
             self._delete_saved(name)
 
+    def _on_saved_file_delete(self, confirmed: bool, *, name: str) -> None:
+        if confirmed:
+            self._delete_saved(name)
+            self._screen = "saved"
+
     def _delete_saved(self, name: str) -> None:
         path = self._lib.resolve(name)
         if path is not None:
@@ -660,15 +669,11 @@ h       This help
             blocked = _saved_write_blocked_reason(nfc_file)
         except Exception:
             blocked = "unreadable"
-        buttons = []
-        col = 0
+        actions: list[tuple[str, str]] = []
         if blocked is None:
-            buttons.append(PadButton(key="write", label="Write", glyph="text", col=col, row=0))
-            col += 1
-        buttons.append(PadButton(key="rename", label="Rename", glyph="text", col=col, row=0))
-        col += 1
-        buttons.append(PadButton(key="delete", label="Delete", glyph="text", col=col, row=0))
-        self._saved_pad = ButtonPad(buttons=buttons)
+            actions.append(("Write", "write"))
+        actions += [("Rename", "rename"), ("Delete", "delete")]
+        self._saved_actions = actions
         self._saved_blocked_reason = blocked
 
     def _render_saved_file(self, c: Any, img: Any, theme: Any) -> None:
@@ -702,30 +707,30 @@ h       This help
         if unreadable_reason:
             draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), unreadable_reason, draw=c)
             pad_top += 20
-        elif self._saved_blocked_reason and "write" not in [b.key for b in self._saved_pad.buttons]:
+        elif self._saved_blocked_reason and "write" not in [a for _, a in self._saved_actions]:
             draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), self._saved_blocked_reason, draw=c)
             pad_top += 20
-        pad_h = h - HINT_H - _PAD_Y - pad_top
-        self._saved_pad.render(c, img, (_PAD_X, pad_top, w - 2 * _PAD_X, pad_h))
 
         if self._saved_msg:
             from flint.display.config import _default_font
             c.text((_PAD_X, h - HINT_H - 12), self._saved_msg[1][:40],
                     font=_default_font(t.font_size_xs), fill=t.muted)
-        render_key_hints(c, img, hints=[("◄ ►", "Select"), ("OK", "Run"), ("ESC", "Back")], text_color=t.muted)
+        render_action_bar(c, img, [label for label, _ in self._saved_actions])
 
     def _on_key_saved_file(self, key: str) -> "str | None":
-        if key in ("LEFT", "RIGHT", "UP", "DOWN"):
-            self._saved_pad.move(key)
-            return None
-        if key == "OK":
-            action = self._saved_pad.focused.key if self._saved_pad.focused else None
-            if action == "delete":
-                path = self._lib.resolve(self._saved_open) if self._saved_open else None
-                if path is not None:
-                    self._lib.delete(path)
-                self._screen = "saved"
-                self._enter_saved()
+        action: str | None = None
+        if key == "OK" and self._saved_actions:          # OK = first slot
+            action = self._saved_actions[0][1]
+        elif key in _SLOT_KEYS:
+            slot = _SLOT_KEYS.index(key)
+            if slot < len(self._saved_actions):
+                action = self._saved_actions[slot][1]
+        if action is not None:
+            if action == "delete" and self._saved_open:
+                # A single bare key fires this, so ask first (ADR-0022).
+                name = self._saved_open
+                self._modal = Modal("Delete tag?", name[:24],
+                                    on_result=partial(self._on_saved_file_delete, name=name))
             elif action == "rename":
                 current = (self._saved_open or "").removesuffix(".nfc")
                 self._saved_rename_editor = StringEditor(current)

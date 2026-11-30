@@ -18,7 +18,7 @@ Pixie is keyboard-optional. The baseline input surface is:
 UP  DOWN  LEFT  RIGHT  OK  BACK  TAB  KEY1…KEY5  HELP
 ```
 
-`KEY1`–`KEY5` are action slots: on the CardputerZero they are the number keys 4–8 under the display (ADR-0022). Every screen must remain operable with `OK` + `BACK` + arrows alone; slots are shortcuts. `HELP` is consumed by the host (Flint's `ToolScreen`). `TAB` switches view/mode or advances focus. Never assume a physical keyboard is present — check `caps.has_keyboard` when rendering text inputs.
+`KEY1`–`KEY5` are action slots: on the CardputerZero they are the number keys 4–8 under the display (ADR-0022). Every screen must remain operable with `OK` + `BACK` + arrows alone; slots are shortcuts. `HELP` is consumed by the host (Flint's `ToolScreen`). `TAB` advances focus between fields. Never assume a physical keyboard is present — check `caps.has_keyboard` when rendering text inputs.
 
 ## Render-scale and LogicalImage (ADR-0013)
 

@@ -78,7 +78,7 @@ def main(
             for v in violations:
                 print(f"  {rel}: {v}")
         print()
-        print("  Hint bar labels must use TAB / F1–F4. KEY1–KEY5 are backend-only tokens.")
+        print("  KEY1–KEY5 are backend slot tokens (keys 4–8, ADR-0022): bind pixie.keys constants, never show them as labels.")
         print("  Add to tools/key_hint_allowlist.txt only for existing backlog.")
         return 1
 
