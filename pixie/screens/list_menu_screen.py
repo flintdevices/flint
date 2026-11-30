@@ -41,11 +41,18 @@ class ListMenuScreen:
         module_name: str = "",
         show_exit: bool = False,
         actions: Sequence[str | None] | None = None,
+        slot_centers: Sequence[int] | None = None,
+        slot_key_labels: Sequence[str] | None = None,
     ) -> None:
         # ADR-0022: when set, the footer is the positional action bar (labels
         # over keys 4–8) instead of the text hints. The host may reassign
         # ``actions`` between frames (e.g. Start/Stop) and handles KEY1…KEY5.
+        # slot_centers/slot_key_labels let a board without 5 Cardputer-style
+        # number-row keys (e.g. Flipper One) override the bar's geometry and
+        # key-label prefix; None keeps today's exact Cardputer behavior.
         self.actions = actions
+        self.slot_centers = slot_centers
+        self.slot_key_labels = slot_key_labels
         self._on_select = on_select
         self._module_name = module_name
         self._show_exit = show_exit
@@ -252,7 +259,10 @@ class ListMenuScreen:
         )
 
         if self.actions is not None:
-            render_action_bar(draw, img, self.actions)
+            render_action_bar(
+                draw, img, self.actions,
+                base_centers=self.slot_centers, key_labels=self.slot_key_labels,
+            )
             return
         focused_item = self._items[self._focus.index] if self._items else None
         if focused_item and focused_item.choices:
