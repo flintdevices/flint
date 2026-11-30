@@ -249,15 +249,15 @@ def test_write_build_url_field_is_editable_via_the_ui(tool, ctx):
     tool.init(ctx)
     tool._home_sel = 2
     tool.on_key(ctx, "OK")  # Home -> Write
-    assert tool._write_focus == 0   # kind row
+    assert tool._write_form.at_row("kind")
     tool.on_key(ctx, "DOWN")
-    assert tool._write_focus == 1   # url field
+    assert tool._write_form.at_row("url")
     tool.on_key(ctx, "OK")   # open the editor
-    assert tool._write_editor is not None
+    assert tool.is_text_editing(ctx)
     for ch in "flint.dev":
         tool.on_key(ctx, ch)
     tool.on_key(ctx, "OK")   # confirm
-    assert tool._write_editor is None
+    assert not tool.is_text_editing(ctx)
     assert tool._write_values["url"] == "https://flint.dev"
     tool.deinit(ctx)
 
@@ -271,7 +271,7 @@ def test_write_build_editing_url_cancel_keeps_the_original_value(tool, ctx):
     for ch in "garbage":
         tool.on_key(ctx, ch)
     tool.on_key(ctx, "BACK")   # cancel the edit, not the whole screen
-    assert tool._write_editor is None
+    assert not tool.is_text_editing(ctx)
     assert tool._write_values["url"] == "https://"
     assert tool._screen == "write"
     tool.deinit(ctx)
@@ -291,15 +291,13 @@ def test_write_build_wifi_has_two_editable_fields(tool, ctx):
     tool.on_key(ctx, "OK")
     assert tool._write_values["ssid"] == "HomeNet"
     tool.on_key(ctx, "DOWN")    # ssid -> password
-    assert tool._write_focus == 2
+    assert tool._write_form.at_row("password")
     tool.on_key(ctx, "OK")
     for ch in "s3cret!!":
         tool.on_key(ctx, ch)
     tool.on_key(ctx, "OK")
     assert tool._write_values["password"] == "s3cret!!"
-    tool.on_key(ctx, "DOWN")    # password -> Write row
-    assert tool._write_focus == 3
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")    # Write
     for _ in range(50):
         if not tool._writing:
             break
@@ -315,9 +313,7 @@ def test_write_flow_build_place_result_url(tool, ctx):
     assert tool._screen == "write"
     assert tool._write_step == 0   # Build
     tool._write_values["url"] = "https://flint.dev"
-    tool.on_key(ctx, "DOWN")  # kind row -> url field
-    tool.on_key(ctx, "DOWN")  # url field -> Write row
-    tool.on_key(ctx, "OK")   # Build -> Place, starts the write worker
+    tool.on_key(ctx, "KEY1")   # Build -> Place, starts the write worker
     assert tool._write_step == 1
     for _ in range(50):
         if not tool._writing:
@@ -337,9 +333,7 @@ def test_write_flow_kind_cycle_and_text_record(tool, ctx):
     tool.on_key(ctx, "RIGHT")   # cycle kind: URL -> TEXT
     assert tool._write_values["kind"] == "TEXT"
     tool._write_values["text"] = "hello"
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")   # Write
     for _ in range(50):
         if not tool._writing:
             break
@@ -353,9 +347,7 @@ def test_write_success_from_home_offers_save_as_nfc(tool, ctx, tmp_path):
     tool._home_sel = 2
     tool.on_key(ctx, "OK")
     tool._write_values["url"] = "https://flint.dev"
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")   # Write
     for _ in range(50):
         if not tool._writing:
             break
@@ -376,9 +368,7 @@ def test_write_rejects_empty_url_without_touching_the_hal(tool, ctx):
     tool._home_sel = 2
     tool.on_key(ctx, "OK")
     tool._write_values["url"] = ""
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")   # Write
     assert tool._write_outcome is not None and tool._write_outcome[0] == "error"
     assert not tool._writing
     tool.deinit(ctx)
@@ -393,9 +383,7 @@ def test_write_shows_no_tag_presented(tool, ctx):
     tool._home_sel = 2
     tool.on_key(ctx, "OK")
     tool._write_values["url"] = "https://example.com"
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")   # Write
     for _ in range(50):
         if not tool._writing:
             break
@@ -413,9 +401,7 @@ def test_write_shows_the_hal_refusal_reason(tool, ctx):
     tool._home_sel = 2
     tool.on_key(ctx, "OK")
     tool._write_values["url"] = "https://example.com"
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")   # Write
     for _ in range(50):
         if not tool._writing:
             break
@@ -433,9 +419,7 @@ def test_write_shows_an_unexpected_exception(tool, ctx):
     tool._home_sel = 2
     tool.on_key(ctx, "OK")
     tool._write_values["url"] = "https://example.com"
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "KEY1")   # Write
     for _ in range(50):
         if not tool._writing:
             break
@@ -458,9 +442,7 @@ def test_double_write_does_not_start_a_second_worker(tool, ctx):
     tool._home_sel = 2
     tool.on_key(ctx, "OK")
     tool._write_values["url"] = "https://example.com"
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "DOWN")
-    tool.on_key(ctx, "OK")   # starts the worker, _write_step becomes 1 (Place)
+    tool.on_key(ctx, "KEY1")   # Write   # starts the worker, _write_step becomes 1 (Place)
     tool.on_key(ctx, "OK")   # ignored while step == 1 / _writing
     for _ in range(50):
         if not tool._writing:
@@ -568,3 +550,28 @@ def test_write_from_saved_file_skips_build_step(tool, ctx, tmp_path):
     tool.on_key(ctx, "OK")
     assert tool._screen == "write"
     assert tool._write_step == 1   # Place, not Build -- the message came from the file
+
+
+def test_write_form_kind_switch_rebuilds_rows_and_keeps_values(tool, ctx):
+    tool.init(ctx)
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")   # Home -> Write
+    keys = lambda: [r.key for r in tool._write_form._rows]  # noqa: E731
+    assert keys() == ["kind", "url"]
+    tool.on_key(ctx, "RIGHT")
+    tool.on_key(ctx, "RIGHT")   # URL -> TEXT -> WIFI
+    assert keys() == ["kind", "ssid", "password"]
+    tool.on_key(ctx, "LEFT")
+    tool.on_key(ctx, "LEFT")    # back to URL
+    assert keys() == ["kind", "url"]
+    assert tool._write_values["url"] == "https://"
+    tool.deinit(ctx)
+
+
+def test_write_form_esc_returns_home(tool, ctx):
+    tool.init(ctx)
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, "BACK")
+    assert tool._screen == "home"
+    tool.deinit(ctx)

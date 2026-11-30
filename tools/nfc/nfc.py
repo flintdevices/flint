@@ -21,8 +21,9 @@ from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import (
     CardGlyph, ProgressBar, RadarPulse, ScrollableTable, StatCard,
-    StatsGrid, StepTracker, StringEditor, ROW_H,
+    StatsGrid, StringEditor, ROW_H,
 )
+from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from tools.nfc._library import Library
 from tools.nfc._ndef import (
     NdefBuildError, NdefError, build_text_record, build_uri_record, build_vcard_record,
@@ -31,7 +32,7 @@ from tools.nfc._ndef import (
 from tools.nfc._nfcfile import (
     build_iso14443_3a, build_iso14443_4a, build_mifare_classic, build_ntag_ultralight,
 )
-from tools.nfc._visuals import STEPS_H, anim_phase, draw_error, draw_waiting
+from tools.nfc._visuals import anim_phase, draw_error, draw_waiting
 
 _HOME_ROWS = (
     ("Read", "Scan any tag"),
@@ -174,8 +175,9 @@ def _saved_write_blocked_reason(nfc_file) -> "str | None":
     return "Can't write this tag type yet"
 
 
-# Editable rows per Write kind, in display order. ("kind" itself is a
-# separate, always-present row handled by LEFT/RIGHT, not listed here.)
+# Editable rows per Write kind, in display order, after the always-present
+# KIND enum row.
+_WRITE_KINDS = ["URL", "TEXT", "WIFI", "VCARD"]
 _WRITE_FIELD_ROWS = {
     "URL": ["url"],
     "TEXT": ["text"],
@@ -186,6 +188,38 @@ _WRITE_FIELD_LABELS = {
     "url": "URL", "text": "TEXT", "ssid": "SSID", "password": "PASSWORD",
     "name": "NAME", "phone": "PHONE",
 }
+
+
+class _WriteForm(FormScreenBase):
+    """The Write tab's Build form: a KIND enum row plus that kind's text
+    fields. Shares the tool's ``values`` dict, so every field keeps its
+    value across kind switches; the rows are rebuilt when KIND changes.
+    Key 4 ("Write") submits from any row (ADR-0022)."""
+
+    def __init__(self, values: dict, has_keyboard: bool) -> None:
+        super().__init__("NFC - WRITE", self._rows_for(values["kind"]),
+                         button_label="WRITE", has_keyboard=has_keyboard)
+        self._values = values
+
+    @staticmethod
+    def _rows_for(kind: str) -> "list[FormRow]":
+        rows = [FormRow("kind", "KIND", "enum", kind, choices=list(_WRITE_KINDS))]
+        rows += [FormRow(k, _WRITE_FIELD_LABELS[k], "string", "") for k in _WRITE_FIELD_ROWS[kind]]
+        return rows
+
+    def on_key(self, key: str) -> "str | tuple | None":
+        before = self._values["kind"]
+        result = super().on_key(key)
+        if self._values["kind"] != before:
+            self._rows = self._rows_for(self._values["kind"])
+        return result
+
+
+def _has_keyboard(ctx: Any) -> bool:
+    try:
+        return bool(ctx.capabilities.has_keyboard)
+    except Exception:
+        return True
 
 
 def _build_ndef_message(values: dict) -> bytes:
@@ -275,7 +309,9 @@ format as a Flipper Zero.
 # Controls
 OK      Open the selected item / primary action
 UP DOWN Move
-4       Delete a saved tag (asks first) / Save a written tag
+4       Write form: write the tag / Saved: delete (asks first) /
+        after writing: save the written tag
+LEFT RIGHT  Write form: change the KIND
 ESC     Exit
 h       This help
 """
@@ -329,12 +365,10 @@ h       This help
         self._saved_rename_editor: "StringEditor | None" = None
 
         # Write
-        self._write_kinds = ("URL", "TEXT", "WIFI", "VCARD")
         self._write_values: dict = {"kind": "URL", "url": "https://", "text": "", "ssid": "",
                                      "password": "", "name": "", "phone": ""}
-        self._write_focus = 0   # 0 = kind row; 1.. = that kind's field rows; last = the Write row
-        self._write_editor: "StringEditor | None" = None
-        self._write_step = 0   # 0=Build, 1=Place, 2=Result
+        self._write_form = _WriteForm(self._write_values, has_keyboard=True)
+        self._write_step = 0   # 0=Build (form), 1=Place, 2=Result
         self._writing = False
         self._write_outcome: "tuple[str, str] | None" = None
         self._write_progress: "tuple[int, int]" = (0, 0)
@@ -342,12 +376,12 @@ h       This help
         self._write_offer_save = False
         self._write_preset_message: "bytes | None" = None
         self._write_last_message: "bytes | None" = None
-        self._write_steps = ["Build", "Place", "Result"]
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
         self._screen = "home"
         self._home_sel = 0
+        self._write_form = _WriteForm(self._write_values, has_keyboard=_has_keyboard(ctx))
 
     def deinit(self, ctx: Any) -> None:
         self._stop_read()
@@ -381,10 +415,10 @@ h       This help
         f/x/z/c, 4–8 and h as typed characters (ADR-0022)."""
         return (
             (self._screen == "saved_rename" and self._saved_rename_editor is not None)
-            or self._write_editor is not None
+            or (self._screen == "write" and self._write_step == 0 and self._write_form.is_text_editing())
         )
 
-    def on_key(self, ctx: Any, key: str) -> "str | None":
+    def on_key(self, ctx: Any, key: str) -> "str | tuple | None":
         if self._modal is not None and self._modal.active:
             self._modal.on_key(key)
             return None
@@ -785,55 +819,18 @@ h       This help
         return _build_ndef_message(self._write_values)
 
     def _render_write(self, c: Any, img: Any, theme: Any) -> None:
+        if self._write_step == 0:
+            self._write_form.render(c, img, theme)
+            return
+
         from flint.display.config import _default_font
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
         draw_tool_header(c, img, "NFC - WRITE", title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
-        StepTracker(self._write_steps, self._write_step).render(c, img, (_PAD_X, top, w - 2 * _PAD_X, STEPS_H))
-        body = (_PAD_X, top + STEPS_H, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top - STEPS_H)
+        body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
         small = _default_font(t.font_size_xs)
-
-        if self._write_step == 0:
-            kind = self._write_values["kind"]
-            field_keys = _WRITE_FIELD_ROWS[kind]
-            write_row = len(field_keys) + 1   # kind row (0) + field rows + this one
-
-            kind_selected = self._write_focus == 0
-            kind_color = t.accent if kind_selected else t.fg
-            kind_suffix = "  (◄ ► to change)" if kind_selected else ""
-            c.text((body[0], body[1]), f"KIND: {kind}{kind_suffix}", font=small, fill=kind_color)
-
-            for i, field_key in enumerate(field_keys, start=1):
-                selected = self._write_focus == i
-                y = body[1] + 14 * i
-                label = _WRITE_FIELD_LABELS[field_key]
-                if self._write_editor is not None and selected:
-                    value_text = self._write_editor.display
-                else:
-                    raw = str(self._write_values.get(field_key, ""))
-                    value_text = ("*" * len(raw)) if field_key == "password" and raw else raw
-                color = t.accent if selected else t.fg
-                c.text((body[0], y), f"{label}: {value_text}", font=small, fill=color)
-
-            button_selected = self._write_focus == write_row
-            button_color = t.accent if button_selected else t.muted
-            c.text((body[0], body[1] + 14 * (write_row + 1)),
-                    ("► Write" if button_selected else "  Write"), font=small, fill=button_color)
-
-            hints = [("▲▼", "Move")]
-            if self._write_editor is not None:
-                hints.append(("OK", "Confirm"))
-            elif button_selected:
-                hints.append(("OK", "Next"))
-            elif kind_selected:
-                hints.append(("◄ ►", "Kind"))
-            else:
-                hints.append(("OK", "Edit"))
-            hints.append(("ESC", "Home"))
-            render_key_hints(c, img, hints=hints, text_color=t.muted)
-            return
 
         if self._write_step == 1:
             if self._writing:
@@ -864,20 +861,18 @@ h       This help
             hints = [("OK", "Retry"), ("ESC", "Home")]
         render_key_hints(c, img, hints=hints, text_color=t.muted)
 
-    def _on_key_write(self, key: str) -> "str | None":
+    def _on_key_write(self, key: str) -> "str | tuple | None":
         if self._write_step == 0:
             return self._on_key_write_build(key)
         if self._write_step == 1:
             if key == "BACK" and not self._writing:
                 self._write_step = 0
-                self._write_focus = 0
                 self._screen = "home"
             return None
         # Result
         if key == "OK":
             self._write_step, self._write_outcome = 0, None
             self._write_preset_message = None
-            self._write_focus = 0
             return None
         if key == KEY1 and self._write_offer_save and self._write_outcome and self._write_outcome[0] == "ok":
             self._save_last_write()
@@ -885,50 +880,19 @@ h       This help
         if key == "BACK":
             self._write_step, self._write_outcome = 0, None
             self._write_preset_message = None
-            self._write_focus = 0
             self._screen = "home"
             return None
         return None
 
-    def _on_key_write_build(self, key: str) -> "str | None":
-        kind = self._write_values["kind"]
-        field_keys = _WRITE_FIELD_ROWS[kind]
-        write_row = len(field_keys) + 1
-
-        if self._write_editor is not None:
-            done = self._write_editor.on_key(key)
-            if done is True:
-                self._write_values[field_keys[self._write_focus - 1]] = self._write_editor.value
-                self._write_editor = None
-            elif done is False:
-                self._write_editor = None
+    def _on_key_write_build(self, key: str) -> "str | tuple | None":
+        result = self._write_form.on_key(key)
+        if result == "SUBMIT":
+            self._start_write()
             return None
-
-        if key == "UP":
-            self._write_focus = max(0, self._write_focus - 1)
-            return None
-        if key == "DOWN":
-            self._write_focus = min(write_row, self._write_focus + 1)
-            return None
-        if key in ("LEFT", "RIGHT") and self._write_focus == 0:
-            kinds = self._write_kinds
-            i = kinds.index(kind)
-            self._write_values["kind"] = kinds[(i + (1 if key == "RIGHT" else -1)) % len(kinds)]
-            self._write_focus = 0
-            return None
-        if key == "OK":
-            if self._write_focus == 0:
-                return None   # kind row: nothing to "enter", only LEFT/RIGHT applies
-            if self._write_focus == write_row:
-                self._start_write()
-                return None
-            field_key = field_keys[self._write_focus - 1]
-            self._write_editor = StringEditor(str(self._write_values.get(field_key, "")))
-            return None
-        if key == "BACK":
+        if result == "BACK":
             self._screen = "home"
             return None
-        return None
+        return result   # ("PUSH", VirtualKeyboardScreen) without a keyboard
 
     def _start_write(self) -> None:
         if self._write_preset_message is not None:
