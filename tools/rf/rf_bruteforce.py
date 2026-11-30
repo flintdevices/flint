@@ -88,16 +88,27 @@ ESC         Stop / Exit
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
         draw_tool_header(c, img, "RF BRUTEFORCE", title_color=_t.accent, bg_color=_t.status_bg)
 
-        freq_label = f"{self._freq_mhz:.2f} MHz"
-        badge_w = int(_default_font(_t.font_size_xs).getlength(freq_label)) + 8
-        draw_badge(img, (w - badge_w - 4, 3, w - 4, HEADER_H - 3), freq_label, variant="cyan")
-
         top = _HEADER_H + _PAD_Y
         body_w = w - _PAD_X * 2
         total = 1 << self._bits
 
+        # Drawn in the content area (y >= top), not the header: AppShell
+        # paints the global status bar over y < theme.status_bar_h *after*
+        # the tool renders (pixie/app_shell.py), so a badge inside
+        # draw_tool_header's own HEADER_H strip is clipped to a sliver.
+        # Every state's first row leaves the top-right corner free (the
+        # "running" state's progress text ends well before the right edge),
+        # so no extra vertical space needs to be reserved — draw=c is
+        # required for correct scaling under the emulator's HiDPI scale
+        # (flint/config.py, EMULATOR_SCALE=2).
+        freq_label = f"{self._freq_mhz:.2f} MHz"
+        badge_w = int(_default_font(_t.font_size_xs).getlength(freq_label)) + 8
+        draw_badge(img, (w - badge_w - 4, top + 2, w - 4, top + 16), freq_label,
+                   draw=c, variant="cyan")
+
         if self._error:
-            draw_alert(img, (_PAD_X, top + 4, _PAD_X + body_w, top + 22),
+            # Stop short of the badge above instead of running under it.
+            draw_alert(img, (_PAD_X, top + 4, w - badge_w - 10, top + 22),
                        f"Error: {self._error[:28]}", draw=c, variant="error")
             render_key_hints(c, img, hints=[("OK", "Start"), ("ESC", "Back")], text_color=_t.muted)
             return
