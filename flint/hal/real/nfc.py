@@ -29,6 +29,9 @@ import logging
 import time
 from typing import Any, Callable
 
+import os
+
+from flint.hal import _mifare_classic
 from flint.hal.cap_descriptor import CapSpiDescriptor
 from flint.hal.ports import NfcPort
 from flint.hal.real.cap_power import make_power_strategy
@@ -190,6 +193,19 @@ _MAX_APDU_LEN   = 254   # single-frame C-APDU limit; chaining a C-APDU is not im
 _APDU_MAX_EXCHANGE_S = 20.0
 _APDU_TRACE_LEN = 12    # frames kept for the error message if the budget runs out
 
+# MIFARE Classic Crypto1 authentication + block read (issue #224). AUTH is a
+# normal CRC'd frame (the chip's standard TRANSMIT_WITH_CRC path, like every
+# other command in this file); the {NR,AR} reader response and every block
+# read/write after a successful auth are NOT -- their parity bits are
+# themselves keystream-encrypted, not the chip's automatic odd parity, so
+# they go through _transceive_raw_with_parity() instead. See that method's
+# docstring for the hardware caveat this issue explicitly calls for.
+_CMD_MF_AUTH_KEY_A = 0x60
+_CMD_MF_AUTH_KEY_B = 0x61
+_CMD_MF_READ_BLOCK = 0x30
+_MF_CLASSIC_AUTH_TIMEOUT_S = 0.012
+_MF_CLASSIC_READ_TIMEOUT_S = 0.02
+
 _POWER_SETTLE_S = 0.1   # confirmed on device: ~100ms between power-configured and SPI-open log lines
 _SPI_SETTLE_S   = 0.05  # vendor St25r3916Driver::initialize() sleeps 50ms before probing identity
 _PROBE_ATTEMPTS = 5
@@ -240,6 +256,14 @@ class RealNfcHAL(NfcPort):
         # apdu_transceive() and released by apdu_close().
         self._apdu_active: bool = False
         self._apdu_block_num: int = 0
+        # MIFARE Classic session opened by mifare_classic_auth(),
+        # consumed by mifare_classic_read_block() and released by
+        # mifare_classic_close(). _classic_cipher is the running
+        # Crypto1 keystream state for this sector (flint/hal/_mifare_classic.py).
+        self._classic_auth_active: bool = False
+        self._classic_cipher: "Any" = None
+        self._classic_sector: "int | None" = None
+        self._classic_block_count: "int | None" = None
 
     def _default_spi(self) -> Any:
         import spidev
@@ -638,6 +662,137 @@ class RealNfcHAL(NfcPort):
         response = self._transceive_with_crc(frame, 3, timeout_s=0.008)
         return response[0] if response is not None else None
 
+    def _transceive_raw_with_parity(
+        self, data: bytes, parity: "list[bool]", response_data_bytes: int, timeout_s: float,
+    ) -> "list[int] | None":
+        """Sends `data` with one custom parity bit after each byte (MIFARE
+        Classic's {NR,AR} auth response and every post-auth block command
+        need this -- their parity is itself keystream-encrypted, not the
+        chip's automatic odd parity) and returns up to `response_data_bytes`
+        decoded data bytes from the reply, discarding the tag's own
+        per-byte parity bits the same way (flint never needs to check
+        them -- see mifare_classic_auth()'s docstring).
+
+        HARDWARE WARNING: logic-complete, unverified on real hardware. This
+        reuses the exact ISO14443A_SETTINGS=0x01 + TRANSMIT_WITHOUT_CRC
+        register path already proven on a real Cap CC1101+NFC for
+        anticollision (_anticollision_level) -- the one register mode this
+        driver has that transmits/receives raw, non-CRC'd bits -- but for a
+        full 9-bit-per-byte (8 data + 1 custom parity) frame instead of
+        anticollision's one partial trailing byte. Whether the ST25R3916
+        really carries custom parity bits transparently in this mode for a
+        *full* frame, rather than stripping/regenerating them the way it
+        would for a normal framed command, is exactly the hardware unknown
+        issue #224 calls out; confirm against a real MIFARE Classic card
+        before trusting this path in the field. A wrong assumption here
+        fails the same way a wrong key does -- no response, caught below --
+        so it cannot corrupt a read, only make every auth attempt fail.
+        """
+        fifo, full_bytes, trailing_bits = _mifare_classic.pack_bits_with_parity(data, parity)
+        self._prepare_transceive()
+        self._set_no_response_timeout(timeout_s)
+        self._write_reg(_REG_ISO14443A_SETTINGS, 0x01)
+        self._modify_reg(_REG_AUX_DEFINITION, 0, _AUX_NO_CRC_RECEIVE)
+        self._clear_interrupts()
+        self._direct_command(_CMD_CLEAR_FIFO)
+        self._write_fifo(fifo)
+        self._set_transmit_length(full_bytes, trailing_bits)
+        self._direct_command(_CMD_TRANSMIT_WITHOUT_CRC)
+
+        flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_NO_RESPONSE | _IRQ_RX_ERRORS, timeout_s + 0.002)
+        if (flags & (_IRQ_NO_RESPONSE | _IRQ_RX_ERRORS)) or not (flags & _IRQ_RX_END):
+            return None
+
+        needed_fifo_bytes = (response_data_bytes * 9 + 7) // 8
+        for _ in range(3):
+            if self._fifo_size() >= needed_fifo_bytes:
+                break
+            time.sleep(0.001)
+        raw = self._read_fifo_bytes(needed_fifo_bytes)
+        if len(raw) < needed_fifo_bytes:
+            return None
+        out = _mifare_classic.unpack_data_bytes(raw, response_data_bytes)
+        return out if len(out) == response_data_bytes else None
+
+    def mifare_classic_auth(
+        self, block: int, key: bytes, key_type: str, timeout_s: float = 3.0,
+    ) -> bool:
+        if len(key) != 6:
+            raise ValueError("key must be exactly 6 bytes")
+        if key_type not in ("A", "B"):
+            raise ValueError("key_type must be 'A' or 'B'")
+        self._apdu_active = False
+        self._classic_auth_active = False
+        self._ensure_hw()
+        try:
+            self._start_nfc_a()
+            found = self._select_any_tag()
+            if found is None:
+                return False
+            block_count = _mifare_classic.block_count_for_sak(found["sak"])
+            if block_count is None:
+                self._halt_selected_tag()
+                return False
+            uid_bytes = bytes(int(b, 16) for b in found["uid"].split(":"))
+            cuid = int.from_bytes(uid_bytes[-4:], "big")
+            cmd = _CMD_MF_AUTH_KEY_A if key_type == "A" else _CMD_MF_AUTH_KEY_B
+            nt_list = self._transceive_with_crc_upto(
+                [cmd, block], 4, _MF_CLASSIC_AUTH_TIMEOUT_S, crc_receive=False)
+            if nt_list is None or len(nt_list) != 4:
+                self._halt_selected_tag()
+                return False
+            nt = bytes(nt_list)
+            nr = os.urandom(4)
+            enc8, parity8, cipher = _mifare_classic.encrypt_reader_nonce(key, cuid, nt, nr)
+            at = self._transceive_raw_with_parity(enc8, parity8, 4, _MF_CLASSIC_AUTH_TIMEOUT_S)
+            if at is None:
+                self._halt_selected_tag()
+                return False
+            # AT's content is never checked (flint never decrypts it, same
+            # as Momentum's poller -- a wrong key is already caught by the
+            # tag going silent at the auth-response exchange above); this
+            # mirrors Momentum's own extra crypto1_word(crypto, 0, 0) call
+            # right after that exchange, advancing the keystream by the 32
+            # bits AT occupied on the wire before any block read reuses it.
+            _mifare_classic.crypto1_word(cipher, 0, False)
+            self._classic_cipher = cipher
+            self._classic_block_count = block_count
+            self._classic_sector = _mifare_classic.sector_for_block(block, block_count)
+            self._classic_auth_active = True
+            return True
+        finally:
+            if not self._classic_auth_active:
+                self._stop_nfc_a()
+
+    def mifare_classic_read_block(self, block: int) -> "bytes | None":
+        if not self._classic_auth_active or self._classic_cipher is None or self._classic_block_count is None:
+            raise RuntimeError("no sector authenticated -- call mifare_classic_auth() first")
+        if _mifare_classic.sector_for_block(block, self._classic_block_count) != self._classic_sector:
+            raise RuntimeError("block is outside the currently authenticated sector")
+        plain_cmd = bytes([_CMD_MF_READ_BLOCK, block])
+        plain = plain_cmd + _mifare_classic.crc_a(plain_cmd)
+        enc, parity = _mifare_classic.encrypt_plain_frame(self._classic_cipher, plain)
+        resp = self._transceive_raw_with_parity(enc, parity, 18, _MF_CLASSIC_READ_TIMEOUT_S)
+        if resp is None:
+            return None
+        decrypted = _mifare_classic.decrypt_bytes(self._classic_cipher, bytes(resp))
+        data, crc = decrypted[:16], decrypted[16:]
+        if _mifare_classic.crc_a(data) != crc:
+            return None
+        return data
+
+    def mifare_classic_close(self) -> None:
+        if not self._classic_auth_active:
+            return
+        try:
+            self._halt_selected_tag()
+        finally:
+            self._classic_auth_active = False
+            self._classic_cipher = None
+            self._classic_sector = None
+            self._classic_block_count = None
+            self._stop_nfc_a()
+
     def _read_type2_block(self, page: int) -> "list[int] | None":
         """Type 2 READ command: returns 16 bytes (4 pages) starting at `page`."""
         return self._transceive_with_crc([_CMD_TYPE2_READ, page], 16, timeout_s=0.012)
@@ -969,10 +1124,12 @@ class RealNfcHAL(NfcPort):
         self._discovery_enabled = True
 
     def scan(self, timeout_s: float = 3.0) -> list[dict]:
-        # A stale ISO-DEP session (a caller that skipped apdu_close()) must
-        # not leak into a plain scan; the fresh WUPA below re-arbitrates the
-        # field regardless, so dropping the flag is enough.
+        # A stale ISO-DEP or MIFARE Classic session (a caller that skipped
+        # apdu_close()/mifare_classic_close()) must not leak into a
+        # plain scan; the fresh WUPA below re-arbitrates the field
+        # regardless, so dropping the flags is enough.
         self._apdu_active = False
+        self._classic_auth_active = False
         self._ensure_hw()
 
         try:
@@ -991,6 +1148,7 @@ class RealNfcHAL(NfcPort):
 
     def apdu_select(self, timeout_s: float = 5.0) -> "dict | None":
         self._apdu_active = False
+        self._classic_auth_active = False
         self._ensure_hw()
         try:
             self._start_nfc_a()
@@ -1101,6 +1259,7 @@ class RealNfcHAL(NfcPort):
     def write_ndef(self, message: bytes, timeout_s: float = 5.0,
                     on_progress: "Callable[[int, int], None] | None" = None) -> "dict | None":
         self._apdu_active = False
+        self._classic_auth_active = False
         self._ensure_hw()
         # Remembers the last non-Type-2 tag seen, so a timeout with nothing
         # writable in range still reports *why* instead of a bare "no tag":

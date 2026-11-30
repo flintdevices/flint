@@ -16,6 +16,7 @@ import time
 
 import pytest
 
+from flint.hal import _mifare_classic
 from flint.hal.boards.profile import NfcPins
 from flint.hal.cap_descriptor import CapOverlay
 from flint.hal.mock.ext5v import MockExt5vPower
@@ -73,6 +74,12 @@ class FakeSt25r3916:
         # succeeded for this session, same as a real tag would only accept
         # blocks after RATS.
         self._iso_dep_active = False
+        # MIFARE Classic simulation: set once AUTH (0x60/0x61) is answered,
+        # consumed by the raw 9-byte {NR,AR} frame and every READ_BLOCK
+        # frame after it. tag["classic_key"] (6 bytes) and
+        # tag["classic_blocks"] ({block: 16 bytes}) opt a tag into this.
+        self._mf_nt: "bytes | None" = None
+        self._mf_tag_cipher: "_mifare_classic.Crypto1 | None" = None
         self.write_aux_def_snapshots: list[int] = []
         self.opened_with: "tuple[int, int] | None" = None
         self.mode = -1
@@ -181,7 +188,11 @@ class FakeSt25r3916:
             self._fifo_read = list(self.tag["atqa"])
             self._set_irq(_IRQ_RX_END)
             return
-        if op == 0xC5:  # TRANSMIT_WITHOUT_CRC (anticollision)
+        if op == 0xC5:  # TRANSMIT_WITHOUT_CRC: anticollision, or (settings=0x01
+                         # raw mode reused for) a MIFARE Classic custom-parity frame.
+            classic = self._handle_classic_raw_frame()
+            if classic is not None:
+                return
             if self.tag is None:
                 self._set_irq(_IRQ_NO_RESPONSE)
                 return
@@ -193,6 +204,16 @@ class FakeSt25r3916:
             self._set_irq(_IRQ_RX_END)
             return
         if op == 0xC4:  # TRANSMIT_WITH_CRC (select, halt, Type2 READ/WRITE, ISO-DEP)
+            if self._last_tx[:1] in ([0x60], [0x61]) and len(self._last_tx) == 2:  # MF AUTH
+                key = (self.tag or {}).get("classic_key")
+                if not key:
+                    self._set_irq(_IRQ_NO_RESPONSE)
+                    return
+                self._mf_nt = bytes([0x12, 0x34, 0x56, 0x78])  # fixed for determinism
+                self._mf_tag_cipher = None
+                self._fifo_read = list(self._mf_nt)
+                self._set_irq(_IRQ_RX_END)
+                return
             if self._last_tx[:2] == [0x50, 0x00]:
                 self._iso_dep_active = False
                 self._set_irq(_IRQ_TX_END)
@@ -253,6 +274,86 @@ class FakeSt25r3916:
             self._fifo_read = [self.tag["sak"], 0x00, 0x00]
             self._set_irq(_IRQ_RX_END)
             return
+
+    def _handle_classic_raw_frame(self) -> "bool | None":
+        """Dispatches a raw (ISO14443A_SETTINGS=0x01) TRANSMIT_WITHOUT_CRC
+        call to the MIFARE Classic simulation below, by the exact byte/bit
+        count RealNfcHAL asked to transmit (read back from the
+        TRANSMIT_BYTES1 register pair it wrote via _set_transmit_length) --
+        9 full bytes for the {NR,AR} auth response, 4 bytes + 4 trailing
+        bits for a READ_BLOCK command. Returns None (handle as ordinary
+        anticollision instead) for anything else, including a real
+        anticollision retry, which never produces either shape for the
+        single, non-colliding mock tag these tests use."""
+        if self.regs.get(0x05, 0) != 0x01:
+            return None
+        raw16 = (self.regs.get(0x22, 0) << 8) | self.regs.get(0x23, 0)
+        full_bytes, trailing_bits = raw16 >> 3, raw16 & 7
+        if full_bytes == 9 and trailing_bits == 0:
+            self._mf_handle_auth_response()
+            return True
+        if full_bytes == 4 and trailing_bits == 4:
+            self._mf_handle_read_block()
+            return True
+        return None
+
+    def _mf_handle_auth_response(self) -> None:
+        key = (self.tag or {}).get("classic_key")
+        if not key or self._mf_nt is None:
+            self._set_irq(_IRQ_NO_RESPONSE)
+            return
+        received = _mifare_classic.unpack_data_bytes(self._last_tx, 8)
+        if len(received) != 8:
+            self._set_irq(_IRQ_NO_RESPONSE)
+            return
+        cuid = int.from_bytes(bytes(self.tag["uid"][-4:]), "big")
+        tag_cipher = _mifare_classic.Crypto1()
+        _mifare_classic.crypto1_init(tag_cipher, int.from_bytes(key, "big"))
+        nt_num = int.from_bytes(self._mf_nt, "big")
+        _mifare_classic.crypto1_word(tag_cipher, nt_num ^ cuid, False)
+        # Bit-serial, data-coupled decrypt of NR -- see
+        # test_mifare_classic_crypto.py's _tag_side_decrypt_data_coupled
+        # for why this differs from the self-clocking decrypt used for
+        # everything after auth.
+        for enc_byte in received[:4]:
+            for bitpos in range(8):
+                ks_bit = _mifare_classic._filter(tag_cipher.odd)
+                plain_bit = ((enc_byte >> bitpos) & 1) ^ ks_bit
+                _mifare_classic.crypto1_bit(tag_cipher, plain_bit, False)
+        nt_succ = _mifare_classic.crypto1_prng_successor(nt_num, 32)
+        expected_ar = bytearray(4)
+        for i in range(4):
+            nt_succ = _mifare_classic.crypto1_prng_successor(nt_succ, 8)
+            expected_ar[i] = _mifare_classic.crypto1_byte(tag_cipher, 0, False) ^ (nt_succ & 0xFF)
+        if bytes(expected_ar) != bytes(received[4:]):
+            self._set_irq(_IRQ_NO_RESPONSE)  # wrong key: the tag stays silent
+            return
+        at_enc, at_parity = _mifare_classic.encrypt_plain_frame(tag_cipher, bytes(4))
+        fifo, _full, _trailing = _mifare_classic.pack_bits_with_parity(at_enc, at_parity)
+        self._mf_tag_cipher = tag_cipher
+        self._fifo_read = fifo
+        self._set_irq(_IRQ_RX_END)
+
+    def _mf_handle_read_block(self) -> None:
+        if self._mf_tag_cipher is None:
+            self._set_irq(_IRQ_NO_RESPONSE)
+            return
+        received = _mifare_classic.unpack_data_bytes(self._last_tx, 4)
+        if len(received) != 4:
+            self._set_irq(_IRQ_NO_RESPONSE)
+            return
+        plain_cmd = _mifare_classic.decrypt_bytes(self._mf_tag_cipher, bytes(received))
+        block = plain_cmd[1]
+        blocks = (self.tag or {}).get("classic_blocks", {})
+        data = blocks.get(block)
+        if data is None or _mifare_classic.crc_a(plain_cmd[:2]) != plain_cmd[2:]:
+            self._set_irq(_IRQ_NO_RESPONSE)
+            return
+        plain_reply = data + _mifare_classic.crc_a(data)
+        enc, parity = _mifare_classic.encrypt_plain_frame(self._mf_tag_cipher, plain_reply)
+        fifo, _full, _trailing = _mifare_classic.pack_bits_with_parity(enc, parity)
+        self._fifo_read = fifo
+        self._set_irq(_IRQ_RX_END)
 
     def _handle_iso_dep_block(self) -> None:
         """Simulates an ISO-DEP tag's side of an I/R/S-block exchange: for a
@@ -335,6 +436,18 @@ _BLANK_TAG = {
         1: [0x44, 0x55, 0x66, 0x00],
         2: [0x00, 0x00, 0x00, 0x00],
         3: [0x00, 0x00, 0x00, 0x00],  # no CC magic -- not NDEF-formatted
+    },
+}
+
+_CLASSIC_KEY = bytes.fromhex("FFFFFFFFFFFF")
+_CLASSIC_TAG = {
+    "uid": [0x04, 0x3E, 0x7A, 0x19],
+    "atqa": [0x00, 0x04],
+    "sak": 0x08,  # MIFARE Classic 1K
+    "classic_key": _CLASSIC_KEY,
+    "classic_blocks": {
+        0: bytes([0x04, 0x3E, 0x7A, 0x19, 0x55, 0x08, 0x04, 0x00] + [0] * 8),
+        1: b"flint real-hal! ",
     },
 }
 
@@ -891,3 +1004,84 @@ def test_write_ndef_reports_progress():
     assert calls
     assert calls[-1][0] == calls[-1][1]
     assert [d for d, _ in calls] == list(range(1, calls[-1][1] + 1))
+
+
+# ---------------------------------------------------------------------------
+# MIFARE Classic auth/read (issue #224). Logic-complete against
+# FakeSt25r3916's Crypto1 tag simulation -- NOT validated against a real
+# MIFARE Classic card; see _transceive_raw_with_parity()'s docstring in
+# flint/hal/real/nfc.py for the exact hardware assumption this cannot
+# confirm without a physical Cap CC1101+NFC + card.
+# ---------------------------------------------------------------------------
+
+def test_mifare_classic_auth_succeeds_with_the_correct_key():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_CLASSIC_TAG)
+    assert hal.mifare_classic_auth(0, _CLASSIC_KEY, "A") is True
+
+
+def test_mifare_classic_auth_fails_with_the_wrong_key():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_CLASSIC_TAG)
+    assert hal.mifare_classic_auth(0, bytes.fromhex("000000000000"), "A") is False
+
+
+def test_mifare_classic_auth_fails_when_no_tag_present():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=None)
+    assert hal.mifare_classic_auth(0, _CLASSIC_KEY, "A") is False
+
+
+def test_mifare_classic_auth_rejects_bad_key_length():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_CLASSIC_TAG)
+    with pytest.raises(ValueError):
+        hal.mifare_classic_auth(0, b"\x00" * 5, "A")
+
+
+def test_mifare_classic_read_block_without_auth_raises():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_CLASSIC_TAG)
+    with pytest.raises(RuntimeError):
+        hal.mifare_classic_read_block(0)
+
+
+def test_mifare_classic_read_block_returns_correct_plaintext():
+    """The real end-to-end proof: RealNfcHAL's own encrypted command must
+    decrypt, on the fake tag's independently-keyed cipher, to a valid
+    CRC_A-checked READ_BLOCK(1); RealNfcHAL must then correctly decrypt the
+    fake's encrypted reply back to the exact 16 bytes configured above."""
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_CLASSIC_TAG)
+    assert hal.mifare_classic_auth(0, _CLASSIC_KEY, "A") is True
+    block = hal.mifare_classic_read_block(1)
+    assert block == _CLASSIC_TAG["classic_blocks"][1]
+
+
+def test_mifare_classic_read_block_reads_block_0_too():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_CLASSIC_TAG)
+    assert hal.mifare_classic_auth(0, _CLASSIC_KEY, "A") is True
+    assert hal.mifare_classic_read_block(0) == _CLASSIC_TAG["classic_blocks"][0]
+
+
+def test_mifare_classic_read_block_outside_authenticated_sector_raises():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_CLASSIC_TAG)
+    assert hal.mifare_classic_auth(0, _CLASSIC_KEY, "A") is True
+    with pytest.raises(RuntimeError):
+        hal.mifare_classic_read_block(4)  # sector 1, not sector 0
+
+
+def test_mifare_classic_close_ends_the_session_and_stops_the_field():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_CLASSIC_TAG)
+    assert hal.mifare_classic_auth(0, _CLASSIC_KEY, "A") is True
+    hal.mifare_classic_close()
+    with pytest.raises(RuntimeError):
+        hal.mifare_classic_read_block(0)
+
+
+def test_mifare_classic_close_without_a_session_is_a_no_op():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_CLASSIC_TAG)
+    hal.mifare_classic_close()
+
+
+def test_scan_after_an_abandoned_classic_session_still_works():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_CLASSIC_TAG)
+    assert hal.mifare_classic_auth(0, _CLASSIC_KEY, "A") is True
+    tags = hal.scan(timeout_s=0.5)
+    assert len(tags) == 1
+    with pytest.raises(RuntimeError):
+        hal.mifare_classic_read_block(0)

@@ -509,6 +509,45 @@ class FlintHAL(ABC):
         """
         ...
 
+    @abstractmethod
+    def nfc_mifare_classic_auth(
+        self, block: int, key: bytes, key_type: str, timeout_s: float = 3.0,
+    ) -> bool:
+        """Selects a MIFARE Classic tag and authenticates for the sector
+        containing `block`, using `key` (6 bytes) and `key_type` ("A" or
+        "B"). On success the tag stays selected and authenticated for that
+        sector until nfc_mifare_classic_close() is called, a different
+        sector is authenticated (replacing the session), or the field is
+        otherwise dropped -- nfc_mifare_classic_read_block() can then be
+        called for any block in that sector.
+
+        Returns False (never raises) for: no tag present, a wrong key, or
+        any protocol-level failure -- a dictionary attack tries many keys
+        in a row and a failed attempt is the expected, common case, not an
+        error condition.
+
+        Raises ValueError if key is not 6 bytes or key_type is not "A"/"B".
+        """
+        ...
+
+    @abstractmethod
+    def nfc_mifare_classic_read_block(self, block: int) -> "bytes | None":
+        """Reads one 16-byte block from the sector last authenticated by
+        nfc_mifare_classic_auth(). Returns None on any failure (desync, a
+        CRC mismatch, the tag going silent) -- treat it the same as an
+        auth failure; the session may no longer be usable afterwards.
+
+        Raises RuntimeError if no sector is currently authenticated.
+        """
+        ...
+
+    @abstractmethod
+    def nfc_mifare_classic_close(self) -> None:
+        """Deselects the tag opened by nfc_mifare_classic_auth() and stops
+        the RF field. Safe to call when no session is open. Mirrors
+        nfc_apdu_close()."""
+        ...
+
     # LoRa (SX1262 via SPI — M5Stack Cap-LoRa-1262)
     @abstractmethod
     def lora_capabilities(self) -> dict:
