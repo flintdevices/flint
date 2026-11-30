@@ -513,3 +513,17 @@ def test_editor_render_does_not_raise(tmp_path):
     while time.time() < deadline and not t._lines_ready:
         time.sleep(0.05)
     _render(t, ctx)
+
+
+def test_browse_action_bar_uses_board_slot_geometry(tmp_path):
+    from unittest.mock import patch
+    from tools.system.file_manager import FileManagerTool
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    with patch.object(t._browser, "render", wraps=t._browser.render) as browser_render:
+        _render(t, ctx)
+    _, kwargs = browser_render.call_args
+    assert kwargs.get("slot_centers") == ctx.capabilities.action_slot_centers
+    assert kwargs.get("slot_key_labels") == ctx.capabilities.action_slot_key_labels
