@@ -635,14 +635,18 @@ ESC      Back / stop / exit
                    bg=t.bg).render(c, img, (px, y, 48, 48))
         tx = px + 54
         if running:
+            # The two info lines are anchored to the bottom of `body` (not a
+            # fixed y+96/+108): HINT_H has grown since this was tuned, and
+            # the fixed offsets ended up under the footer (found by
+            # rendering this screen, not a test).
             c.text((tx, y + 2), "Trying codes", font=sm, fill=WARNING)
             c.text((tx, y + 18), f"{b['i'] + 1} of {b['n']}", font=small, fill=t.fg)
             ProgressBar(b["i"] / max(b["n"], 1), color=t.accent).render(
                 c, img, (px, y + 54, pw, 8))
             PulseTrain(durations_of(b["data"]), color=t.accent).render(
-                c, img, (px, y + 68, pw, 24))
-            c.text((px, y + 96), "Watch the device.", font=small, fill=t.muted)
-            c.text((px, y + 108), "OK or BACK stops.", font=small, fill=t.muted)
+                c, img, (px, y + 68, pw, 18))
+            c.text((px, y + h - 24), "Watch the device.", font=small, fill=t.muted)
+            c.text((px, y + h - 12), "OK or BACK stops.", font=small, fill=t.muted)
         elif b["state"] in ("done", "stopped"):
             # Alert holds the short headline; the next step goes on its own line below
             # so it is never cut at the screen edge (the panel is only ~150 px wide).
@@ -783,7 +787,11 @@ ESC      Back / stop / exit
                 PulseTrain(durations_of(code["data"]), color=t.accent).render(
                     c, img, (px, y + 56, pw, 24))
             c.text((px, y + 84), _fit(sm, e["name"], pw), font=sm, fill=t.fg)
-            if not self._notice:        # the notice bar covers the bottom of the panel
+            # The description shares its row with the Sending/Sent status
+            # below (there's no room for both in a ~115px-tall body) — the
+            # notice bar covers the bottom of the panel, and an active/recent
+            # send is more useful to show than the static description.
+            if not self._notice and not (self._sending or self._sent_recently()):
                 c.text((px, y + 98), _fit(small, _describe(e), pw), font=small, fill=t.muted)
         else:
             # Stop short of the badge drawn above instead of running under
@@ -791,10 +799,15 @@ ESC      Back / stop / exit
             draw_alert(img, (x, y, img.width - bw - 8, y + 18), "Empty remote. 4 to learn.",
                        draw=c, variant="info")
         if not self._notice:
+            # Same row the description uses when idle (y+98) — the two are
+            # mutually exclusive above — rather than a fixed y+110, which
+            # drifted under the footer once HINT_H grew (found by rendering
+            # this screen, not a test).
+            status_y = y + 98
             if self._sending:
-                c.text((px, y + 110), "Sending...", font=small, fill=WARNING)
+                c.text((px, status_y), "Sending...", font=small, fill=WARNING)
             elif self._sent_recently():
-                c.text((px, y + 110), "Sent!", font=small, fill=SUCCESS)
+                c.text((px, status_y), "Sent!", font=small, fill=SUCCESS)
         self._notice_bar(c, img, t, body)
 
         user = self._path is not None and self._lib.is_user_file(self._path)

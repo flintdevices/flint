@@ -6,7 +6,7 @@ from flint.core.context import FlintContext
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import WARNING
-from flint.ui.key_hints import render_key_hints
+from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.primitives import draw_alert, draw_tool_header, draw_badge, HEADER_H
 from flint.ui.theme import Theme
 from pixie.widgets import ProgressBar, PulseTrain, RadarPulse
@@ -114,6 +114,12 @@ ESC         Stop / Exit
             return
 
         if self._running:
+            # The PulseTrain strip is anchored to the bottom of the content
+            # area (not a fixed offset from the top): HINT_H has grown twice
+            # since this was tuned, and a fixed top+94 ended up under the
+            # footer (found by rendering this screen, not a test).
+            content_bottom = h - HINT_H - 1
+            pulse_y = content_bottom - 24
             frac = self._current_code / total if total else 0.0
             RadarPulse(anim_phase(0.8), color=WARNING, bg=_t.bg, outward=True).render(
                 c, img, (_PAD_X, top + 2, 56, 56))
@@ -124,7 +130,7 @@ ESC         Stop / Exit
             ProgressBar(frac, color=WARNING).render(c, img, (_PAD_X, top + 64, body_w, 10))
             c.text((_PAD_X, top + 78), f"{int(frac * 100)}% done", font=font_xs, fill=_t.muted)
             code_wave = [int(p) for p in encode_princeton(self._current_code, te=_DEFAULT_TE).split()]
-            PulseTrain(code_wave[:50], color=_t.accent).render(c, img, (_PAD_X, top + 94, body_w, 24))
+            PulseTrain(code_wave[:50], color=_t.accent).render(c, img, (_PAD_X, pulse_y, body_w, 24))
             render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=_t.muted)
             return
 
