@@ -109,7 +109,9 @@ ESC          Exit
         ], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
-        if key == "TAB":
+        if key in ("TAB", "UP", "DOWN"):
+            # TAB has no physical equivalent on Flipper One; UP/DOWN do the
+            # same job here since this screen has no list to scroll.
             self._focus = "freq" if self._focus == "key" else "key"
             return None
 
