@@ -155,6 +155,8 @@ class FileBrowserScreen:
         theme: Any = None,
         hints: list[tuple[str, str]] | None = None,
         actions: Sequence[str | None] | None = None,
+        slot_centers: Sequence[int] | None = None,
+        slot_key_labels: Sequence[str] | None = None,
     ) -> None:
         from pixie.theme_provider import MockThemeProvider
         _t = theme if theme is not None else MockThemeProvider()
@@ -205,7 +207,7 @@ class FileBrowserScreen:
         # ADR-0022: a screen draws either the positional action bar (when it
         # binds action slots) or the text hint footer — never both.
         if actions is not None:
-            render_action_bar(draw, img, actions)
+            render_action_bar(draw, img, actions, base_centers=slot_centers, key_labels=slot_key_labels)
         else:
             footer = hints if hints is not None else [("▲▼", "Scroll"), ("OK", "Open"), ("ESC", "Back")]
             render_key_hints(draw, img, hints=footer, text_color=_t.muted)
