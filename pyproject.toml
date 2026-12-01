@@ -53,6 +53,7 @@ include = ["flint*", "tools*", "pixie*"]
 "tools.ir" = ["data/*.ir", "data/universal/*.ir"]
 "tools.js" = ["assets/scripts/*.js"]
 "tools.net" = ["assets/*.json", "assets/*.conf.tpl", "assets/sites/*", "shell_tools/*.yaml"]
+"tools.nfc" = ["assets/*.txt"]
 "tools.wifi" = ["assets/*.txt", "assets/*.conf.tpl", "assets/*.html", "assets/*.json", "shell_tools/*.yaml"]
 
 [tool.ruff]
