@@ -52,7 +52,12 @@ def test_nfc_tool_renders_home(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_nfc_tool_home_navigation_enters_read(tool, ctx):
+def test_nfc_tool_home_navigation_enters_read(tool, ctx, monkeypatch):
+    # The mock HAL always has a tag ready, so _read_worker's background
+    # thread can find one and leave "read" before this test's own next
+    # line runs -- irrelevant to what this test actually checks (menu
+    # navigation), so scanning finds nothing here instead of racing it.
+    monkeypatch.setattr(ctx.hal, "nfc_scan", lambda timeout_s=3.0: [])
     tool.init(ctx)
     assert tool._screen == "home"
     tool.on_key(ctx, "OK")   # Home's first row is Read
@@ -66,36 +71,57 @@ def test_nfc_tool_home_navigation_enters_read(tool, ctx):
 # Read
 # --------------------------------------------------------------------------- #
 
-def test_read_screen_waiting_then_lists_tags(tool, ctx):
+def test_read_screen_shows_waiting_state(tool, ctx, monkeypatch):
+    monkeypatch.setattr(ctx.hal, "nfc_scan", lambda timeout_s=3.0: [])
     tool.init(ctx)
     tool.on_key(ctx, "OK")  # Home -> Read
     assert tool._screen == "read"
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)   # waiting state must not crash before any tag is found
-    tool._read_tags = [{"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8}]
-    tool.render(draw, img)   # tag-list state
     tool.deinit(ctx)
 
 
-def test_read_table_scrolls_to_follow_the_selection(tool, ctx):
-    """A ui-review finding: selected_index alone does not scroll the table
-    -- without scroll_offset following it, DOWN past the first screenful
-    used to leave the highlighted row off-screen."""
-    tool.init(ctx)
-    tool.on_key(ctx, "OK")  # Home -> Read
-    tool._read_tags = [
-        {"uid": f"04:00:00:{i:02X}", "type": "NFC-A", "atqa": "00:04", "sak": 8} for i in range(20)
-    ]
-    for _ in range(19):
-        tool.on_key(ctx, "DOWN")
+def test_read_screen_shows_an_error(tool, ctx):
+    _enter_read_and_stop_scanning(tool, ctx)
+    tool._read_error = "No NFC hardware detected"
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
-    assert tool._read_table.scroll_offset > 0
-    visible_rows = tool._read_table.scroll_offset + len(tool._read_table.rows[tool._read_table.scroll_offset:])
-    assert tool._read_sel < tool._read_table.scroll_offset + max(1, visible_rows)  # on-screen
-    assert tool._read_sel >= tool._read_table.scroll_offset
+    tool.deinit(ctx)
+
+
+def _enter_read_and_stop_scanning(tool, ctx) -> None:
+    """Home -> Read starts the real `_read_worker` background thread, which
+    (in the mock HAL) finds a tag immediately and calls `_handle_found_tag`
+    itself. Tests that simulate discovery manually must stop that worker
+    first, or the real one races the manual call and re-triggers
+    `_start_classic_attack` (clearing the very stop/error state the test is
+    about to set up) -- caught as real, 100%-reproducible test flakiness
+    while writing these, not a product bug (the real `_read_worker` only
+    ever calls `_handle_found_tag` once per `_start_read()` in production)."""
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")  # Home -> Read
+    tool._stop_read()
+
+
+def test_handle_found_tag_routes_non_classic_straight_to_detail(tool, ctx):
+    """Read acts on the first tag it sees instead of building a browsable
+    list (issue #224 follow-up, 2026-12-01)."""
+    _enter_read_and_stop_scanning(tool, ctx)
+    tool._handle_found_tag({"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 0x00})
+    assert tool._screen == "read_detail"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_handle_found_tag_routes_mifare_classic_straight_to_attack(tool, ctx):
+    _enter_read_and_stop_scanning(tool, ctx)
+    tool._handle_found_tag({"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8})
+    assert tool._screen == "read_classic_attack"
+    assert tool._classic_attack_running is True
     tool.deinit(ctx)
 
 
@@ -119,16 +145,24 @@ def test_saved_browser_scrolls_to_follow_the_selection(tool, ctx, tmp_path):
 
 def test_read_detail_save_writes_an_nfc_file(tool, ctx, tmp_path):
     tool._lib.user_root = tmp_path / "nfc"
-    tool.init(ctx)
-    tool.on_key(ctx, "OK")  # Home -> Read
-    tool._read_tags = [{"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8}]
-    tool.on_key(ctx, "OK")  # open detail for the (only) selected tag
+    _enter_read_and_stop_scanning(tool, ctx)
+    tool._handle_found_tag({"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 0x00})
     assert tool._screen == "read_detail"
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
     tool.on_key(ctx, "OK")  # Save
     assert tool._lib.listing() != []
+    tool.deinit(ctx)
+
+
+def test_read_detail_back_restarts_scanning(tool, ctx):
+    _enter_read_and_stop_scanning(tool, ctx)
+    tool._handle_found_tag({"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 0x00})
+    assert tool._screen == "read_detail"
+    tool.on_key(ctx, "BACK")
+    assert tool._screen == "read"
+    assert tool._read_found_tag is None
     tool.deinit(ctx)
 
 
@@ -581,6 +615,9 @@ def test_write_form_esc_returns_home(tool, ctx):
 # Read detail -> Key Attack (MIFARE Classic dictionary attack, issue #224)    #
 # --------------------------------------------------------------------------- #
 
+_CLASSIC_TAG = {"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8}
+
+
 def _wait_for_attack(tool, attempts=200):
     for _ in range(attempts):
         if not tool._classic_attack_running:
@@ -588,50 +625,31 @@ def _wait_for_attack(tool, attempts=200):
         time.sleep(0.02)
 
 
-def _open_classic_tag_detail(tool, ctx):
-    tool.init(ctx)
-    tool.on_key(ctx, "OK")  # Home -> Read
-    tool._read_tags = [{"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 8}]
-    tool.on_key(ctx, "OK")  # open detail
-    assert tool._screen == "read_detail"
+def _find_classic_tag(tool, ctx):
+    """Mirrors what `_read_worker` does on a real scan: Read auto-starts
+    the attack the instant a MIFARE Classic tag is found, no manual step
+    (issue #224 follow-up, 2026-12-01)."""
+    _enter_read_and_stop_scanning(tool, ctx)
+    tool._handle_found_tag(dict(_CLASSIC_TAG))
+    assert tool._screen == "read_classic_attack"
 
 
-def test_read_detail_shows_key_attack_action_bar_for_classic_tags(tool, ctx):
-    _open_classic_tag_detail(tool, ctx)
+def test_classic_attack_auto_starts_and_cracks_the_default_key_sectors(tool, ctx):
+    _find_classic_tag(tool, ctx)
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
-    tool.render(draw, img)   # must not crash with the action bar path
-    tool.deinit(ctx)
-
-
-def test_key1_on_a_non_classic_tag_detail_does_nothing(tool, ctx):
-    tool.init(ctx)
-    tool.on_key(ctx, "OK")  # Home -> Read
-    tool._read_tags = [{"uid": "04:11:22:33", "type": "NFC-A", "atqa": "00:44", "sak": 0x00}]
-    tool.on_key(ctx, "OK")  # open detail
-    tool.on_key(ctx, "KEY1")
-    assert tool._screen == "read_detail"
-    tool.deinit(ctx)
-
-
-def test_key1_starts_the_attack_and_cracks_the_default_key_sectors(tool, ctx):
-    _open_classic_tag_detail(tool, ctx)
-    tool.on_key(ctx, "KEY1")
-    assert tool._screen == "read_classic_attack"
+    tool.render(draw, img)   # running state (with the "don't move it" message) must not crash
     _wait_for_attack(tool)
     result = tool._classic_attack_result
     assert result is not None
     assert result.sectors_found >= 1   # the bundled system dictionary knows FFFFFFFFFFFF
-    img = Image.new("RGB", (320, 170))
-    draw = ScaledDraw(img)
     tool.render(draw, img)   # result state must not crash
     tool.deinit(ctx)
 
 
 def test_attack_result_save_writes_an_nfc_file(tool, ctx, tmp_path):
     tool._lib.user_root = tmp_path / "nfc"
-    _open_classic_tag_detail(tool, ctx)
-    tool.on_key(ctx, "KEY1")
+    _find_classic_tag(tool, ctx)
     _wait_for_attack(tool)
     assert tool._classic_attack_result.sectors_found >= 1
     tool.on_key(ctx, "KEY1")   # Save
@@ -639,9 +657,18 @@ def test_attack_result_save_writes_an_nfc_file(tool, ctx, tmp_path):
     tool.deinit(ctx)
 
 
-def test_back_while_attack_running_cancels_it(tool, ctx):
-    _open_classic_tag_detail(tool, ctx)
-    tool.on_key(ctx, "KEY1")
+def test_back_while_attack_running_cancels_it(tool, ctx, monkeypatch):
+    # The mock HAL is fast enough that the real dictionary (which cracks
+    # sector 0 on its very first key) can finish before this test's own BACK
+    # keypress lands -- a huge list of keys that never match keeps the
+    # worker thread demonstrably still running when BACK arrives, so this
+    # actually exercises cancellation instead of racing it. Sequential
+    # values starting at 1 (not e.g. repeated-byte patterns) so this can
+    # never accidentally include a real default key like FFFFFFFFFFFF.
+    dummy_keys = [i.to_bytes(6, "big") for i in range(1, 5001)]
+    monkeypatch.setattr("tools.nfc.nfc.all_keys", lambda: dummy_keys)
+    _find_classic_tag(tool, ctx)
+    assert tool._classic_attack_running is True
     tool.on_key(ctx, "BACK")
     _wait_for_attack(tool)
     assert tool._classic_attack_result.truncated is True
@@ -649,12 +676,11 @@ def test_back_while_attack_running_cancels_it(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_back_after_attack_result_returns_to_read_detail(tool, ctx):
-    _open_classic_tag_detail(tool, ctx)
-    tool.on_key(ctx, "KEY1")
+def test_back_after_attack_result_restarts_scanning(tool, ctx):
+    _find_classic_tag(tool, ctx)
     _wait_for_attack(tool)
     tool.on_key(ctx, "BACK")
-    assert tool._screen == "read_detail"
+    assert tool._screen == "read"
     tool.deinit(ctx)
 
 
@@ -664,4 +690,59 @@ def test_render_attack_screen_before_any_run_does_not_crash(tool, ctx):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_classic_attack_worker_exception_shows_an_error_not_a_blank_screen(tool, ctx):
+    """The real bug this guards against (issue #224 follow-up, 2026-12-01,
+    found on a real device): an uncaught HAL exception mid-attack used to
+    leave `_classic_attack_result` permanently None with `_classic_attack_
+    running` already False, which rendered as nothing but the header and an
+    "ESC Back" footer -- indistinguishable from a frozen tool."""
+    _enter_read_and_stop_scanning(tool, ctx)
+
+    def _boom(*a, **k):
+        raise RuntimeError("simulated transient SPI/field hiccup")
+
+    import tools.nfc.nfc as nfc_module
+    original = nfc_module.run_dictionary_attack
+    nfc_module.run_dictionary_attack = _boom
+    try:
+        tool._handle_found_tag(dict(_CLASSIC_TAG))
+        _wait_for_attack(tool)
+    finally:
+        nfc_module.run_dictionary_attack = original
+
+    assert tool._classic_attack_result is None
+    assert tool._classic_attack_error is not None
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)   # error state must not crash
+    tool.deinit(ctx)
+
+
+def test_classic_attack_retry_after_error_starts_a_fresh_attempt(tool, ctx):
+    _enter_read_and_stop_scanning(tool, ctx)
+    tool._classic_attack_tag = dict(_CLASSIC_TAG)
+    tool._classic_attack_error = "simulated transient SPI/field hiccup"
+    tool._classic_attack_running = False
+    tool._screen = "read_classic_attack"
+
+    tool.on_key(ctx, "KEY1")   # Retry
+    assert tool._classic_attack_running is True
+    assert tool._classic_attack_error is None
+    _wait_for_attack(tool)
+    assert tool._classic_attack_result is not None
+    tool.deinit(ctx)
+
+
+def test_classic_attack_error_back_restarts_scanning(tool, ctx):
+    _enter_read_and_stop_scanning(tool, ctx)
+    tool._classic_attack_tag = dict(_CLASSIC_TAG)
+    tool._classic_attack_error = "simulated transient SPI/field hiccup"
+    tool._classic_attack_running = False
+    tool._screen = "read_classic_attack"
+
+    tool.on_key(ctx, "BACK")
+    assert tool._screen == "read"
     tool.deinit(ctx)

@@ -80,3 +80,56 @@ def test_attack_closes_the_session_when_done():
     run_dictionary_attack(hal, 64, _KEYS, timeout_s=10.0)
     with pytest.raises(RuntimeError):
         hal.nfc_mifare_classic_read_block(0)
+
+
+class _FlakyHal:
+    """Wraps the real mock HAL but raises on the first auth call to a given
+    sector's trailer, simulating a transient real-hardware hiccup (confirmed
+    intermittent even for a key known to work -- see
+    docs/superpowers/specs/2026-11-30-mifare-classic-hw-findings.md). The
+    attack must survive this, not die silently (the bug a real device hit:
+    issue #224 follow-up, 2026-12-01)."""
+
+    def __init__(self, hal, flaky_blocks):
+        self._hal = hal
+        self._flaky_blocks = set(flaky_blocks)
+
+    def nfc_mifare_classic_auth(self, block, key, key_type, timeout_s=3.0):
+        if block in self._flaky_blocks:
+            self._flaky_blocks.discard(block)
+            raise RuntimeError("simulated transient SPI/field hiccup")
+        return self._hal.nfc_mifare_classic_auth(block, key, key_type, timeout_s)
+
+    def nfc_mifare_classic_read_block(self, block):
+        return self._hal.nfc_mifare_classic_read_block(block)
+
+    def nfc_mifare_classic_close(self):
+        return self._hal.nfc_mifare_classic_close()
+
+
+def test_attack_survives_a_transient_auth_exception_on_another_sector():
+    # The hiccup hits sector 1's trailer (block 7), not sector 0's (block 3):
+    # a transient failure is indistinguishable from "wrong key" by design (no
+    # same-key retry), so this proves the *attack as a whole* survives one
+    # sector's hiccup and keeps going -- not that the exact key/attempt that
+    # hiccupped magically still succeeds.
+    flaky = _FlakyHal(get_hal(), flaky_blocks=[7])
+    result = run_dictionary_attack(flaky, 64, _KEYS, timeout_s=10.0)
+    assert result.sectors_total == 16
+    assert result.sectors[0].cracked is True
+    assert result.sectors[0].key == bytes.fromhex("FFFFFFFFFFFF")
+
+
+def test_attack_survives_close_raising():
+    class _CloseRaisesHal:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+        def nfc_mifare_classic_close(self):
+            raise RuntimeError("simulated close failure")
+
+    result = run_dictionary_attack(_CloseRaisesHal(get_hal()), 64, _KEYS, timeout_s=10.0)
+    assert result.sectors_found >= 1

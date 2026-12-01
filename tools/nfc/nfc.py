@@ -13,6 +13,7 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
+from flint.display.theme import SUCCESS
 from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2, KEY3, KEY4, KEY5
 from pixie.widgets.modal import Modal
@@ -352,21 +353,23 @@ h       This help
             on_select=self._home_select, module_name="Tags")
         self._table = ScrollableTable(columns=[""], col_widths=[200])
 
-        # Read
-        self._read_tags: list[dict] = []
-        self._read_table = ScrollableTable(columns=["TYPE", "UID", "NDEF"], col_widths=[50, 160, 90])
-        self._read_sel = 0
+        # Read: scans once, then acts on the first tag found immediately
+        # (no multi-tag list to browse -- see docs/superpowers/specs/
+        # 2026-12-01-nfc-read-auto-attack-flow.md for why).
+        self._read_found_tag: "dict | None" = None
         self._read_detail_uid: "str | None" = None
         self._read_save_msg: "tuple[str, str] | None" = None
         self._read_saving = False
         self._read_stop = threading.Event()
         self._read_thread: "threading.Thread | None" = None
         self._read_error: "str | None" = None
-        self._read_flash_until = 0.0
 
-        # Read detail -> Key Attack (MIFARE Classic dictionary attack, issue #224)
+        # Read -> Key Attack (MIFARE Classic dictionary attack, issue #224):
+        # auto-starts the instant a Classic tag is found, no manual step.
+        self._classic_attack_tag: "dict | None" = None
         self._classic_attack_result: "Any" = None
         self._classic_attack_running = False
+        self._classic_attack_error: "str | None" = None
         self._classic_attack_progress: "tuple[int, int]" = (0, 0)
         self._classic_attack_stop = threading.Event()
         self._classic_attack_thread: "threading.Thread | None" = None
@@ -499,8 +502,7 @@ h       This help
     # ------------------------------------------------------------------ #
 
     def _start_read(self) -> None:
-        self._read_tags = []
-        self._read_sel = 0
+        self._read_found_tag = None
         self._read_error = None
         self._read_stop.clear()
         self._read_thread = threading.Thread(target=self._read_worker, daemon=True)
@@ -513,6 +515,14 @@ h       This help
             thread.join(timeout=_JOIN_TIMEOUT_S)
 
     def _read_worker(self) -> None:
+        """Scans until exactly one tag answers, then hands it straight to
+        `_handle_found_tag` and stops -- Read acts on the first tag it sees
+        instead of building a browsable list (issue #224 follow-up,
+        2026-12-01: see docs/superpowers/specs/2026-12-01-nfc-read-auto-
+        attack-flow.md). `_handle_found_tag` runs on this worker thread,
+        same as every other field this tool already mutates from a worker
+        (e.g. `_write_outcome`) -- the main thread only reads `_screen` in
+        `render()`/`on_key()`."""
         try:
             caps = self._ctx.hal.nfc_capabilities()
             if not caps.get("has_nfc"):
@@ -522,17 +532,20 @@ h       This help
                 tags = self._ctx.hal.nfc_scan(timeout_s=_POLL_TIMEOUT_S)
                 if self._read_stop.is_set():
                     break
-                for tag in tags:
-                    if not any(t["uid"] == tag["uid"] for t in self._read_tags):
-                        self._read_tags.append(tag)
-                        self._read_flash_until = time.monotonic() + 1.0
-                    else:
-                        idx = next(i for i, t in enumerate(self._read_tags) if t["uid"] == tag["uid"])
-                        self._read_tags[idx] = tag
                 if tags:
-                    self._read_stop.wait(_POLL_PAUSE_S)
+                    self._handle_found_tag(tags[0])
+                    return
         except Exception as exc:
             self._read_error = str(exc) or type(exc).__name__
+
+    def _handle_found_tag(self, tag: dict) -> None:
+        self._read_found_tag = tag
+        if tag.get("sak") in _MIFARE_CLASSIC_BLOCKS:
+            self._start_classic_attack(tag)
+        else:
+            self._read_detail_uid = tag["uid"]
+            self._read_save_msg = None
+            self._screen = "read_detail"
 
     def _render_read(self, c: Any, img: Any, theme: Any) -> None:
         t = theme or Theme()
@@ -545,48 +558,11 @@ h       This help
 
         if self._read_error:
             draw_error(c, img, t, body, self._read_error)
-            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
-            return
-        if not self._read_tags:
+        else:
             draw_waiting(c, img, t, body, "Place a tag on the reader", ["Hold a tag or card flat", "on the reader."])
-            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
-            return
-
-        self._read_table.rows = [
-            [tag["type"], tag["uid"], _ndef_summary(tag)] for tag in self._read_tags
-        ]
-        self._read_table.selected_index = self._read_sel
-        _follow_table_selection(self._read_table, self._read_sel, len(self._read_tags),
-                                 content_bottom - content_top)
-        self._read_table.render(c, img, (0, content_top, w, content_bottom - content_top))
-        # A continuous "still listening" pulse, not just the per-tag flash
-        # below: once the list has its first row, nothing else on this
-        # screen moves, so without this the screen looks like a frozen
-        # table rather than an active scan (RV2 -- found during a ui-review
-        # pass, not by any test).
-        RadarPulse(anim_phase(), color=t.accent, bg=t.status_bg).render(c, img, (w - 18, 3, 14, 14))
-        if time.monotonic() < self._read_flash_until:
-            # Drawn after the table (not before): the table's header row
-            # fully repaints this corner, which used to hide the flash
-            # entirely -- caught by rendering this state to PNG, not by a
-            # test (nothing asserted the flash was actually visible).
-            # CardGlyph silently no-ops below its 24x16 minimum (also only
-            # caught visually) -- 30x18 is the smallest size that clears it,
-            # shifted left of the RadarPulse spot above so the two don't
-            # overlap.
-            CardGlyph(found=True, phase=anim_phase()).render(c, img, (w - 56, 2, 30, 18))
-        render_key_hints(c, img, hints=[("OK", "Details"), ("ESC", "Back")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
 
     def _on_key_read(self, key: str) -> "str | None":
-        if key in ("UP", "DOWN") and self._read_tags:
-            step = -1 if key == "UP" else 1
-            self._read_sel = max(0, min(self._read_sel + step, len(self._read_tags) - 1))
-            return None
-        if key == "OK" and self._read_tags:
-            self._read_detail_uid = self._read_tags[self._read_sel]["uid"]
-            self._read_save_msg = None
-            self._screen = "read_detail"
-            return None
         if key == "BACK":
             self._stop_read()
             self._screen = "home"
@@ -594,7 +570,8 @@ h       This help
         return None
 
     def _current_read_tag(self) -> "dict | None":
-        return next((t for t in self._read_tags if t["uid"] == self._read_detail_uid), None)
+        tag = self._read_found_tag
+        return tag if tag is not None and tag["uid"] == self._read_detail_uid else None
 
     def _render_read_detail(self, c: Any, img: Any, theme: Any) -> None:
         t = theme or Theme()
@@ -631,18 +608,10 @@ h       This help
             c.text((_PAD_X, content_top + grid_h + _PAD_Y), msg[:40],
                     font=_default_font(t.font_size_xs), fill=t.muted)
 
-        # Key Attack (issue #224) only applies to MIFARE Classic -- every
-        # other family has no sector keys to try. OK stays Save either
-        # way, so this is the one screen in the tool where the primary
-        # action is on OK *and* a secondary action needs a slot; the
-        # action bar draws OK/ESC implicitly, same as the Write result
-        # screen's single "Save" slot above.
-        if tag.get("sak") in _MIFARE_CLASSIC_BLOCKS:
-            render_action_bar(c, img, ["Attack"],
-                               base_centers=self._ctx.capabilities.action_slot_centers,
-                               key_labels=self._ctx.capabilities.action_slot_key_labels)
-        else:
-            render_key_hints(c, img, hints=[("OK", "Save"), ("ESC", "Back")], text_color=t.muted)
+        # MIFARE Classic tags never reach this screen -- _handle_found_tag()
+        # routes them straight into the Key Attack flow instead, so Save is
+        # the only action here now (issue #224 follow-up, 2026-12-01).
+        render_key_hints(c, img, hints=[("OK", "Save"), ("ESC", "Back")], text_color=t.muted)
 
     def _on_key_read_detail(self, key: str) -> "str | None":
         if key == "OK":
@@ -659,12 +628,8 @@ h       This help
                 finally:
                     self._read_saving = False
             return None
-        if key == KEY1:
-            tag = self._current_read_tag()
-            if tag is not None and tag.get("sak") in _MIFARE_CLASSIC_BLOCKS:
-                self._start_classic_attack(tag)
-            return None
         if key == "BACK":
+            self._start_read()
             self._screen = "read"
             return None
         return None
@@ -674,10 +639,24 @@ h       This help
     # ------------------------------------------------------------------ #
 
     def _start_classic_attack(self, tag: dict) -> None:
+        """Auto-starts the instant Read finds a MIFARE Classic tag -- no
+        manual step (issue #224 follow-up, 2026-12-01). `_classic_attack_tag`
+        (not the Read-list lookup `_current_read_tag()` used) is what Save
+        and Retry key off, since a Classic tag never populates
+        `_read_detail_uid`/`read_detail` in this flow. `_classic_attack_running`
+        is set here, synchronously on the caller's thread, before the worker
+        even starts -- not inside the worker's first line -- so there is no
+        render() in between where the screen is "read_classic_attack" but
+        both `_classic_attack_running` and `_classic_attack_result` are still
+        falsy; that window used to render as a blank screen indistinguishable
+        from a real error."""
+        self._classic_attack_tag = tag
         self._classic_attack_result = None
+        self._classic_attack_error = None
         self._classic_attack_progress = (0, 0)
         self._classic_attack_save_msg = None
         self._classic_attack_stop.clear()
+        self._classic_attack_running = True
         self._screen = "read_classic_attack"
         block_count = _MIFARE_CLASSIC_BLOCKS.get(tag.get("sak") or 0, 64)
         self._classic_attack_thread = threading.Thread(
@@ -691,13 +670,22 @@ h       This help
             thread.join(timeout=_JOIN_TIMEOUT_S)
 
     def _classic_attack_worker(self, block_count: int) -> None:
-        self._classic_attack_running = True
         try:
             self._classic_attack_result = run_dictionary_attack(
                 self._ctx.hal, block_count, all_keys(),
                 on_progress=lambda done, total: setattr(self, "_classic_attack_progress", (done, total)),
                 stop=self._classic_attack_stop.is_set,
             )
+        except Exception as exc:
+            # A real device has hit uncaught HAL exceptions mid-attack
+            # (transient SPI/field hiccups -- see docs/superpowers/specs/
+            # 2026-11-30-mifare-classic-hw-findings.md); tools/nfc/_classic.py
+            # now absorbs the ones it can anticipate per key/block, but this
+            # is the backstop so a surprise one reports an error screen
+            # instead of leaving _classic_attack_result permanently None,
+            # which rendered as a blank screen with only "ESC Back" --
+            # confirmed on device, 2026-12-01.
+            self._classic_attack_error = str(exc) or type(exc).__name__
         finally:
             self._classic_attack_running = False
 
@@ -713,20 +701,34 @@ h       This help
 
         if self._classic_attack_running:
             done, total = self._classic_attack_progress
-            c.text((_PAD_X, top), "Trying keys against each sector...", font=med, fill=t.fg)
+            c.text((_PAD_X, top), "Card found — don't move it.", font=med, fill=SUCCESS)
+            c.text((_PAD_X, top + 20), "Trying keys against each sector...", font=small, fill=t.muted)
             if total:
                 ProgressBar(fraction=done / total, color=t.accent).render(
-                    c, img, (_PAD_X, top + 24, w - 2 * _PAD_X, 8))
-                c.text((_PAD_X, top + 36), f"Sector {done}/{total}", font=small, fill=t.muted)
+                    c, img, (_PAD_X, top + 40, w - 2 * _PAD_X, 8))
+                c.text((_PAD_X, top + 52), f"Sector {done}/{total}", font=small, fill=t.muted)
             render_key_hints(c, img, hints=[("ESC", "Cancel")], text_color=t.muted)
+            return
+
+        if self._classic_attack_error:
+            body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
+            draw_error(c, img, t, body, self._classic_attack_error)
+            render_action_bar(c, img, ["Retry"],
+                               base_centers=self._ctx.capabilities.action_slot_centers,
+                               key_labels=self._ctx.capabilities.action_slot_key_labels)
             return
 
         result = self._classic_attack_result
         if result is None:
+            # Only reachable if this screen is shown with no attack ever
+            # started -- defensive, not a state the tool itself creates.
             render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
             return
 
+        tag = self._classic_attack_tag or {}
         cards = [
+            StatCard("UID", tag.get("uid", "-")),
+            StatCard("TYPE", _short_family(tag.get("sak")) or "Classic"),
             StatCard("CRACKED", f"{result.sectors_found}/{result.sectors_total}"),
             StatCard("STATUS", "Stopped early" if result.truncated else "Complete"),
         ]
@@ -748,17 +750,29 @@ h       This help
             if key == "BACK":
                 self._classic_attack_stop.set()
             return None
+        if self._classic_attack_error:
+            if key == KEY1:
+                tag = self._classic_attack_tag
+                if tag is not None:
+                    self._start_classic_attack(tag)
+                return None
+            if key == "BACK":
+                self._start_read()
+                self._screen = "read"
+                return None
+            return None
         result = self._classic_attack_result
         if key == KEY1 and result is not None and result.sectors_found:
             self._save_classic_attack_result(result)
             return None
         if key == "BACK":
-            self._screen = "read_detail"
+            self._start_read()
+            self._screen = "read"
             return None
         return None
 
     def _save_classic_attack_result(self, result) -> None:
-        tag = self._current_read_tag()
+        tag = self._classic_attack_tag
         if tag is None:
             return
         blocks: dict[int, bytes] = {}

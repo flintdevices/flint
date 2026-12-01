@@ -71,8 +71,20 @@ def run_dictionary_attack(
         if on_progress:
             on_progress(sector, sector_count)
         result.sectors[sector] = _attack_sector(hal, sector, block_count, keys, deadline, stop)
-    hal.nfc_mifare_classic_close()
+    _close_quietly(hal)
     return result
+
+
+def _close_quietly(hal) -> None:
+    """Real hardware can glitch mid-session (a transient SPI/field hiccup --
+    see docs/superpowers/specs/2026-11-30-mifare-classic-hw-findings.md);
+    closing the session is cleanup, not something that should turn into an
+    uncaught exception that kills the whole attack after real work was
+    already done."""
+    try:
+        hal.nfc_mifare_classic_close()
+    except Exception:
+        pass
 
 
 def _attack_sector(
@@ -84,21 +96,39 @@ def _attack_sector(
     for key in keys:
         if (stop and stop()) or time.monotonic() >= deadline:
             break
-        found_type = next(
-            (kt for kt in _KEY_TYPES if hal.nfc_mifare_classic_auth(trailer, key, kt)), None,
-        )
+        found_type = _try_auth(hal, trailer, key)
         if found_type is None:
             continue
         sr.key_type, sr.key = found_type, key
         first = _mifare_classic.sector_first_block(sector, block_count)
         for block in range(first, trailer + 1):
-            data = hal.nfc_mifare_classic_read_block(block)
+            try:
+                data = hal.nfc_mifare_classic_read_block(block)
+            except Exception:
+                # A mid-sector HAL hiccup loses that one block, not the
+                # sector's already-proven key or the rest of the attack.
+                data = None
             if data is not None:
                 sr.blocks[block] = data
         _reveal_trailer_key(sr, trailer, found_type, key)
-        hal.nfc_mifare_classic_close()
+        _close_quietly(hal)
         break
     return sr
+
+
+def _try_auth(hal, trailer: int, key: bytes) -> "str | None":
+    """One key against both key types. A real-hardware hiccup on a single
+    attempt (confirmed intermittent even for a key known to work -- see the
+    findings doc) must not abort the whole dictionary attack; it is
+    indistinguishable here from the key simply being wrong, which is the
+    expected, common outcome anyway."""
+    for key_type in _KEY_TYPES:
+        try:
+            if hal.nfc_mifare_classic_auth(trailer, key, key_type):
+                return key_type
+        except Exception:
+            continue
+    return None
 
 
 def _reveal_trailer_key(sr: SectorResult, trailer: int, key_type: str, key: bytes) -> None:
