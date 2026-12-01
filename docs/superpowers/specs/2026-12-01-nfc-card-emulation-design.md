@@ -15,34 +15,57 @@ has never implemented or exercised ST25R3916 listener/target mode. This subproje
 
 ## Hardware status (must be read first)
 
-Per #224's findings (`docs/superpowers/specs/2026-11-30-mifare-classic-hw-findings.md`,
-ADR-0027, `flint/hal/CLAUDE.md`), register-level NFC work on this chip has repeatedly diverged
-from first guesses once real hardware was involved (`antcl` looked right and wasn't; a
-`crc_receive=False` IRQ-mask narrowing broke `_IRQ_RX_END` for reasons not fully understood).
-Listener mode carries the same risk, one level up:
+**First attempt (2026-12-01) failed on real hardware, as expected for a never-exercised mode.**
+The original cut of this design assumed the ST25R3916 has no built-in target-mode protocol
+handling at all (reasoning by analogy with other chips) and hand-crafted REQA/WUPA/anticollision/
+SELECT frame-by-frame over the FIFO in software, with `MODE_DEFINITION`'s `targ` bit guessed at
+bit 1. On a real CardputerZero + a Flipper Zero as reader, this received **zero** frames — the
+Flipper stayed stuck waiting indefinitely. Root-caused by reading the actual datasheet (DS12484
+Rev 8, the same document ADR-0027 cites) rather than guessing further:
 
-- `_REG_MODE_DEFINITION`'s `targ` bit (bit 1) and the passive-target registers already written at
-  init (`_REG_NFCIP_PASSIVE_TARGET`, `_REG_PASSIVE_TARGET_MOD` — `_initialize_chip()`) have never
-  been exercised in listener mode. Only the initiator (reader) path has run against real tags.
-- The ST25R3916 does not run its own anticollision/SAK state machine in target mode — unlike
-  simpler chips (PN532's `TgInitAsTarget`), it only modulates/demodulates. The full ISO14443-A
-  Type A listener protocol (REQA/WUPA detection → ATQA → cascade levels → UID/BCC → SAK, then
-  Type 2 READ/WRITE against emulated memory) must be driven by this driver in software, frame by
-  frame, mirroring the already-validated initiator-side logic in reverse.
-- No ST25R3916 datasheet register table for the exact target-mode bring-up sequence is available
-  in this repo or conversation. The implementation below is built from: the chip's documented
-  separation of `om` (RF technology) from `targ` (role) in `MODE_DEFINITION`, the already-proven
-  initiator value (`0x08`) for NFC-A, and the existing low-level primitives (`_direct_command`,
-  `_write_fifo`/`_read_fifo_bytes`, `_wait_for_interrupt`, `_transmit_with_crc`/`_without_crc`).
-  **This is logic-complete against a scripted fake chip only, same tier as RATS/Type2 WRITE before
-  subproject A's on-device pass — not yet run against a real reader.** If on-device testing finds
-  the chip does not enter listener state as expected, the register sequence in
-  `_enter_listen_mode()`/`_configure_nfc_a_target()` is the suspect, not the protocol state machine
-  above it (which is independently testable against the mock).
-- Whether a real reader (a POS terminal, an access-control reader) accepts the timing this
-  Python/SPI-driven emulation can produce is unknown until tested — SPI/GPIO round-trip latency
-  for software-driven ATQA/UID/SAK responses may be too slow for a reader's ISO14443-A timing
-  budget (FDT). No workaround is implemented in advance of seeing a real failure.
+- `targ` is bit **7**, not bit 1 — the guessed value never actually switched the chip into target
+  role, so nothing about listener mode was ever really configured.
+- `_REG_NFCIP_PASSIVE_TARGET` was defined as `0x0A`, reusing `AUX_DEFINITION`'s address by mistake
+  (a transcription bug from the original HAL port, confirmed against the vendor driver
+  `Cap-CC1101-NFC/src/nfc/st25r3916_driver.cpp`, which defines `kRegNfcipPassiveTarget = 0x08`,
+  distinct from `kRegAuxiliaryDefinition = 0x0A`). Register 0x08 was never actually written.
+- **The chip has hardware-automatic REQA/WUPA/anticollision/SELECT for NFC-A card emulation** —
+  DS12484 Rev 8 Section 4.2.14: "Communication can be performed by the host (through FIFO) or also
+  by using automatic responses... These automatic responses include for NFC-A the complete
+  anti-collision including SAK. Handling of RATS and HLTA is up to the host." The host loads the
+  tag's NFCID1(UID)/SENS_RES(ATQA)/SEL_RES(SAK) into **PT_Memory**, a dedicated memory block
+  reachable through its own distinct SPI mode byte (`0xA0`, "PT_memory load A-config" — a different
+  address space from the normal 6-bit register map, Table 11), sets `Mode Definition` to
+  `targ=1 | om<3:0>=0001` ("ISO14443A passive target mode", Table 24), and issues the **"Go to
+  sense" (0xCD)** direct command. The chip then does the whole anticollision/SELECT exchange
+  autonomously and raises `I_wu_a` (or `I_wu_a*` for the two-cascade/7-byte-UID case) once a reader
+  has selected it (Passive target interrupt register, 0x1D, Table 65). The software-crafted
+  REQA/anticollision/SELECT responder from the first attempt is gone entirely — it was solving a
+  problem the chip already solves in hardware.
+
+This is now implemented against the datasheet directly (not a guess), confirmed by re-deriving
+every register/bit/command used from DS12484 Rev 8 Section 4.2.14 and Section 4.5's register
+tables (Mode Definition 0x03, Auxiliary Definition 0x0A's `nfc_id<1:0>` bits for 4- vs 7-byte UID,
+NFCIP-1 Passive Target Definition 0x08, Passive Target Interrupt 0x1D, PT_Memory address layout
+Table 7). **Still genuinely unvalidated**:
+
+- Whether this corrected sequence actually arms the automatic responder on real silicon — it is
+  only proven against a scripted fake chip that models the datasheet's described behavior, not a
+  real ST25R3916.
+- SENS_RES's exact byte order inside PT_Memory locations 10-11: the datasheet's own table
+  formatting ("SENS_RES2:1") was ambiguous on this point when extracted; stored in the same byte
+  order `atqa_bytes` already uses everywhere else in this file. If a real reader reports a reversed
+  ATQA, swap this order (`_build_pt_memory()` in `flint/hal/real/nfc.py`).
+- Whether a real reader (a POS terminal, an access-control reader) accepts the automatic
+  responder's own timing — this is now entirely the chip's own hardware timing, not
+  Python/SPI-driven, so the FDT-budget risk from the first design is largely moot, but unconfirmed.
+- Handling of RATS and HLTA is explicitly host-driven per the datasheet, matching this design's
+  existing post-selection FIFO loop (`_listen_serve_commands`) unchanged from the first attempt —
+  that part was never the suspect and needed no rework.
+
+If on-device testing still finds no `I_wu_a`/`I_wu_a*` interrupt, `_enter_listen_mode()`'s register
+sequence (not `_listen_serve_commands()`, which only runs after a hardware-confirmed selection) is
+the next thing to re-check against the datasheet.
 
 ## Scope
 
@@ -131,24 +154,28 @@ Automated (mock HAL, `make test`):
   `stop()` returning `True` immediately ends the call without processing the scripted sequence;
   a tag dict without `"pages"` still completes SELECT but errors cleanly (reported via `on_event`,
   not raised) on a Type 2 command.
-- `RealNfcHAL.emulate()`: scripted fake SPI/GPIO pair (same harness as
-  `tests/test_hal_real_nfc.py`) drives REQA/WUPA/SELECT/READ/WRITE/HLTA frames byte-for-byte and
-  asserts the driver's responses, independent of the chip bring-up sequence being unvalidated —
-  the protocol state machine and the listen-mode register setup are tested separately so a future
-  on-device fix to one does not require retesting the other from scratch.
+- `RealNfcHAL.emulate()` (`tests/test_hal_real_nfc_emulate.py`): a fake chip asserts the exact
+  PT_Memory payload (NFCID1/SENS_RES/SEL_RES placement for both 4- and 7-byte UIDs),
+  `Mode Definition`/`Auxiliary Definition` register values, and that "Go to sense"/"Go to sleep"
+  are issued at the right points; it fires `I_wu_a` itself (standing in for "a reader is present",
+  since hardware-automatic anticollision leaves nothing left to script in software for that phase)
+  and then drives scripted Type 2 READ/WRITE/HLTA frames over the FIFO exactly as before. This
+  proves the register/PT_Memory content and the post-selection protocol loop, not that a real
+  ST25R3916 actually arms its automatic responder from this sequence.
 - Tool: `EmulateScreen` worker starts/stops cleanly, orphaned after `deinit()`; Saved/Read wiring
   exposes **Emulate** for every `.nfc` device type the format already supports.
 - `make lint` clean; `ui-review` over Emulating/Stopped states.
 
-On device (needs real tags and a real reader, run by the user, not attempted here):
+On device (needs real tags and a real reader, run by the user):
 
-1. Does the chip actually enter and stay in listener state (`_enter_listen_mode()` register
-   sequence) — first real test of any target-mode register on this hardware.
-2. Does a real reader complete REQA/WUPA/SELECT against the emulated UID/ATQA/SAK at all, and
-   within its timing budget.
-3. Type 2 READ/WRITE against the emulated memory from a real reader.
+1. **First attempt (2026-12-01, Flipper Zero as reader): failed** — zero frames seen, root-caused
+   to the `targ`-bit and `_REG_NFCIP_PASSIVE_TARGET`-address bugs described above, and the whole
+   software anticollision-responder approach replaced with the datasheet's PT_Memory +
+   "Go to sense" mechanism. Not yet re-tested on device.
+2. Does `I_wu_a`/`I_wu_a*` actually fire on real silicon from this corrected sequence — first real
+   test of the PT_Memory/"Go to sense" mechanism on this hardware.
+3. Type 2 READ/WRITE against the emulated memory from a real reader, once selection itself works.
 
-If step 1 fails, the register sequence is the suspect, not the protocol logic above it (verified
-independently against the mock/fake-SPI harness). If steps 2–3 fail with the chip otherwise
-responding, timing (FDT budget under Python/SPI round-trip latency) is the next thing to measure,
-not the frame content.
+If step 2 still fails (no interrupt), `_enter_listen_mode()`'s register sequence is the suspect,
+not `_listen_serve_commands()` (unchanged from the first attempt, and only reachable after a
+hardware-confirmed selection).

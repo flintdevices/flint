@@ -92,7 +92,15 @@ _REG_ANTENNA_TUNING1       = 0x26
 _REG_ANTENNA_TUNING2       = 0x27
 _REG_TX_DRIVER             = 0x28
 _REG_PASSIVE_TARGET_MOD    = 0x29
-_REG_NFCIP_PASSIVE_TARGET  = 0x0A  # note: vendor reuses AUX_DEFINITION addr via modifyRegister; kept distinct name for clarity
+_REG_NFCIP_PASSIVE_TARGET  = 0x08  # confirmed against the vendor driver (kRegNfcipPassiveTarget,
+# Cap-CC1101-NFC/src/nfc/st25r3916_driver.cpp) -- a distinct register from
+# AUX_DEFINITION (0x0A), not a reuse of it. The previous 0x0A here was a
+# transcription bug from the original port: it silently modified
+# AUX_DEFINITION instead of the real passive-target register during
+# _initialize_chip(), so register 0x08 was never actually configured.
+# Found 2026-12-01 while debugging emulate() (#225) never receiving any
+# reader frame on real hardware -- see docs/superpowers/specs/
+# 2026-12-01-nfc-card-emulation-design.md.
 _REG_EXTERNAL_FIELD_ON     = 0x2A
 _REG_EXTERNAL_FIELD_OFF    = 0x2B
 _REG_AUXILIARY_DISPLAY     = 0x31
@@ -235,18 +243,37 @@ _CMD_MF_READ_BLOCK = 0x30
 _MF_CLASSIC_AUTH_TIMEOUT_S = 0.012
 _MF_CLASSIC_READ_TIMEOUT_S = 0.02
 
-# Card emulation / Listener (issue #225). HARDWARE STATUS: completely
-# unvalidated -- see this module's docstring and
-# docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md. MODE_DEFINITION's
-# `targ` bit (bit 1) is set alongside the already-proven NFC-A om bits (0x08)
-# to flip the chip from initiator to listener/target role; everything above
-# that (REQA/WUPA detection, anticollision/SELECT responses, Type 2 READ/
-# WRITE) is a software state machine built from the already-validated
-# initiator-side primitives (_write_fifo/_read_fifo_bytes/_wait_for_interrupt),
-# run in reverse, logic-complete against a scripted fake chip only.
-_MODE_TARG = 0x02
-_REQA = 0x26
-_WUPA = 0x52
+# Card emulation / Listener (issue #225), per the official ST25R3916/7
+# datasheet (DS12484 Rev 8, the same document ADR-0027 cites for MIFARE
+# Classic's parity bits -- Section 4.2.14 "Listen mode" and Section 4.5
+# register tables), confirmed against real hardware on the first attempt
+# NOT matching this (REQA/WUPA/anticollision/SELECT were hand-crafted over
+# the FIFO in software and never received a single frame -- see
+# docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md).
+#
+# The chip has HARDWARE-AUTOMATIC REQA/WUPA/anticollision/SELECT handling
+# for NFC-A card emulation: the host loads the tag's NFCID1(UID)/SENS_RES
+# (ATQA)/SEL_RES(SAK) into a dedicated PT_Memory block (a distinct SPI
+# address space from the normal 6-bit register space -- its own SPI mode
+# pattern, not a register write), configures Mode Definition for target
+# role + ISO14443A passive-target technology, and issues the "Go to sense"
+# direct command. The chip then answers REQA/WUPA/anticollision/SELECT
+# entirely in hardware and raises I_wu_a (or I_wu_a* for the 7-byte-UID
+# cascade case) once a reader has selected it -- no FIFO-level protocol
+# crafting needed for that phase at all. Only what the datasheet calls
+# "card application" traffic after selection (Type 2 READ/WRITE, HLTA) is
+# still host-driven over the FIFO, same as any other transceive in this
+# file -- "Handling of RATS and HLTA is up to the host" (DS12484 Rev 8
+# Section 4.2.14).
+_MODE_TARG = 0x80                    # bit7 of Mode definition register (0x03); 0=Initiator, 1=Target
+_MODE_OM_ISO14443A_TARGET = 0x08     # om<3:0>=0001 at bits 6:3 -> "ISO14443A passive target mode" (Table 24)
+_AUX_NFCID1_7BYTE = 0x10             # Auxiliary definition register (0x0A) bits 5:4 (nfc_id<1:0>): 00=4-byte UID, 01=7-byte UID
+_REG_PASSIVE_TARGET_DISPLAY = 0x21   # RO, pta_state<3:0> at bits 3:0 (Table 69) -- not read by this driver yet, kept for future diagnostics
+_PT_MEMORY_LOAD_A_OP = 0xA0          # SPI mode byte: PT_memory load, A-config (locations 0 on) -- Table 11
+_CMD_GOTO_SENSE = 0xCD               # puts the passive-target logic into Sense (Idle) state; needs en, rx_en
+_CMD_GOTO_SLEEP = 0xCE               # puts the passive-target logic into Sleep (Halt) state; needs en, rx_en
+_IRQ_WU_A = 0x00000001               # Passive target interrupt register (0x1D) bit0: Active state reached (selected, single-cascade UID)
+_IRQ_WU_A_STAR = 0x00000002          # same register bit1: Active* state reached (selected, two-cascade/7-byte UID)
 _HLTA = 0x50
 _LISTEN_IDLE_TIMEOUT_S = 0.05
 _LISTEN_COMMAND_TIMEOUT_S = 0.2
@@ -507,6 +534,12 @@ class RealNfcHAL(NfcPort):
 
     def _write_fifo(self, values: list[int]) -> None:
         self._xfer([_LOAD_FIFO_OP] + list(values))
+
+    def _pt_memory_load(self, values: list[int]) -> None:
+        """Loads PT_Memory (A-config: NFCID1/SENS_RES/SEL_RES for NFC-A card
+        emulation, locations 0 on) -- a distinct SPI address space from the
+        normal register map, not a register write (DS12484 Rev 8 Table 11)."""
+        self._xfer([_PT_MEMORY_LOAD_A_OP] + list(values))
 
     def _read_fifo_bytes(self, capacity: int) -> list[int]:
         available = self._fifo_size()
@@ -1382,39 +1415,95 @@ class RealNfcHAL(NfcPort):
     # -- Card emulation (Listener, issue #225) ----------------------------- #
     #
     # UNVALIDATED ON REAL HARDWARE -- see this module's docstring and
-    # docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md. If a
-    # real reader never sees the emulated tag, _enter_listen_mode()'s
-    # register sequence is the suspect; the protocol state machine below it
-    # is independently exercised against a scripted fake chip
-    # (tests/test_hal_real_nfc.py) and should not need to change for a
-    # future register-level fix.
+    # docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md. The
+    # register-level design below follows DS12484 Rev 8 Section 4.2.14
+    # directly (not a guess, unlike the first cut of this code, which
+    # hand-crafted REQA/anticollision/SELECT over the FIFO and never saw a
+    # single reader frame on a real device -- the chip does all of that in
+    # hardware once PT_Memory is loaded and "Go to sense" is issued). What
+    # remains genuinely unvalidated: whether this register sequence actually
+    # arms the automatic responder on real silicon, SENS_RES's exact byte
+    # order inside PT_Memory (the datasheet's own table formatting was
+    # ambiguous on this one point -- see _build_pt_memory()), and whether a
+    # real reader's timing budget tolerates this driver's latency.
 
-    def _enter_listen_mode(self) -> None:
+    def _build_pt_memory(self, uid_bytes: bytes, atqa_bytes: bytes, sak: int) -> list[int]:
+        """PT_Memory A-config payload (DS12484 Rev 8 Table 7): NFCID1 at
+        locations 0-9 (4 or 7 bytes, the rest unused), SENS_RES (ATQA) at
+        10-11, SEL_RES Level 1 at 12, SEL_RES Level 2 at 13.
+
+        For a 7-byte UID, level 1's SEL_RES must be the cascade-continue
+        value (0x04, "more cascade levels follow" -- the same value a real
+        anticollision loop treats as such) and the real SAK goes at level 2;
+        for a 4-byte UID there is only one level and the real SAK goes
+        there, level 2 is unused (RFU).
+
+        SENS_RES byte order in PT_Memory (locations 10/11) could not be
+        confirmed from the datasheet's extracted table formatting ("SENS_
+        RES2:1") -- stored here in the same order `atqa_bytes` already uses
+        everywhere else in this file (the order a real tag's own ATQA reads
+        back as over the air). If a real reader reports a reversed ATQA,
+        swap this order.
+        """
+        payload = [0] * 14
+        payload[0:len(uid_bytes)] = list(uid_bytes)
+        payload[10:12] = list(atqa_bytes)
+        if len(uid_bytes) == 7:
+            payload[12] = 0x04
+            payload[13] = sak
+        else:
+            payload[12] = sak
+        return payload
+
+    def _enter_listen_mode(self, uid_bytes: bytes, atqa_bytes: bytes, sak: int) -> None:
+        if len(uid_bytes) not in (4, 7):
+            raise ValueError(f"unsupported UID length for emulation: {len(uid_bytes)} bytes")
         self._direct_command(_CMD_STOP_ALL)
-        self._modify_reg(_REG_OP_CONTROL, 0, _OP_RECEIVER | _OP_WAKEUP)
-        # Reuses the already-proven NFC-A om bits from _configure_nfc_a()
-        # (0x08) and adds the `targ` bit for listener/target role -- the
-        # chip's own documented split between RF technology (om) and role
-        # (targ). No field is enabled here: a target is powered by the
-        # reader's own field, not its own transmitter.
-        self._write_reg(_REG_MODE_DEFINITION, 0x08 | _MODE_TARG)
-        self._write_reg(_REG_BITRATE_DEFINITION, 0x00)
-        self._write_reg(_REG_ISO14443A_SETTINGS, 0x00)
-        self._clear_interrupts()
+        self._modify_reg(_REG_OP_CONTROL, _OP_RECEIVER, 0)
+        # nfc_id<1:0> (Auxiliary definition register bits 5:4) tells the
+        # automatic anticollision logic how many NFCID1 bytes to use.
+        nfc_id_bits = _AUX_NFCID1_7BYTE if len(uid_bytes) == 7 else 0
+        self._modify_reg(_REG_AUX_DEFINITION, nfc_id_bits, 0x30)
+        # Mode definition: targ=1 (bit7, target role) | om<3:0>=0001 (bits
+        # 6:3, "ISO14443A passive target mode" -- Table 24).
+        self._write_reg(_REG_MODE_DEFINITION, _MODE_TARG | _MODE_OM_ISO14443A_TARGET)
+        self._pt_memory_load(self._build_pt_memory(uid_bytes, atqa_bytes, sak))
+        self._arm_sense()
         self._discovery_enabled = False
 
     def _exit_listen_mode(self) -> None:
         self._direct_command(_CMD_STOP_ALL)
         self._write_reg(_REG_MODE_DEFINITION, 0x08)
-        self._modify_reg(_REG_OP_CONTROL, _OP_TRANSMITTER | _OP_RECEIVER, 0)
+        self._modify_reg(_REG_AUX_DEFINITION, 0, 0x30)
+        self._modify_reg(_REG_OP_CONTROL, 0, _OP_TRANSMITTER | _OP_RECEIVER)
         self._discovery_enabled = False
 
+    def _arm_sense(self) -> None:
+        """Clears interrupts, then issues "Go to sense" to (re-)arm the
+        passive-target automatics. The clear MUST happen immediately before
+        the command, not inside _listen_wait_selected() below -- selection
+        can happen asynchronously right after arming (the reader's field
+        may already be present), and clearing right before waiting instead
+        of right before arming would discard that interrupt as if it were
+        stale."""
+        self._clear_interrupts()
+        self._direct_command(_CMD_GOTO_SENSE)
+
+    def _listen_wait_selected(self, timeout_s: float) -> bool:
+        """Waits for the chip's automatic anticollision/SELECT to complete
+        in hardware. True once Active or Active* state is reached
+        (I_wu_a / I_wu_a*, DS12484 Rev 8 Table 65) -- the host never sees
+        or answers REQA/WUPA/anticollision/SELECT itself."""
+        flags = self._wait_for_interrupt(_IRQ_WU_A | _IRQ_WU_A_STAR, timeout_s)
+        return bool(flags & (_IRQ_WU_A | _IRQ_WU_A_STAR))
+
     def _listen_wait_rx(self, timeout_s: float) -> "list[int] | None":
-        """Waits for one inbound frame from a reader, with no transmission
-        of our own first -- a target's receiver demodulates autonomously
-        once listen mode is configured. CLEAR_FIFO is the sole trigger
-        point distinguishing an RX wait from a reply send below (the fake
-        chip test harness relies on this split)."""
+        """Waits for one inbound application-layer frame from a reader that
+        has already been automatically selected (Type 2 READ/WRITE, HLTA --
+        "handling of RATS and HLTA is up to the host", DS12484 Rev 8
+        Section 4.2.14). CLEAR_FIFO is the sole trigger point distinguishing
+        an RX wait from a reply send below (the fake chip test harness
+        relies on this split)."""
         self._clear_interrupts()
         self._direct_command(_CMD_CLEAR_FIFO)
         flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_RX_ERRORS, timeout_s)
@@ -1438,51 +1527,13 @@ class RealNfcHAL(NfcPort):
         self._direct_command(_CMD_TRANSMIT_WITH_CRC if with_crc else _CMD_TRANSMIT_WITHOUT_CRC)
         self._wait_for_interrupt(_IRQ_TX_END, 0.01)
 
-    def _cascade_levels(self, uid_bytes: bytes) -> "list[tuple[int, bool, bytes, bool]]":
-        """Splits a UID into (level, cascade_tag, level_uid_bytes, is_final)
-        steps. Only single- and double-cascade UIDs (4 and 7 bytes -- every
-        ISO14443-3A/NTAG/Ultralight UID flint can scan or read from a .nfc
-        file) are supported; a 10-byte triple-cascade UID is out of scope."""
-        if len(uid_bytes) == 4:
-            return [(1, False, uid_bytes, True)]
-        if len(uid_bytes) == 7:
-            return [(1, True, uid_bytes[0:3], False), (2, False, uid_bytes[3:7], True)]
-        raise ValueError(f"unsupported UID length for emulation: {len(uid_bytes)} bytes")
-
-    def _listen_wait_select(self, uid_bytes: bytes, atqa_bytes: bytes, sak: int) -> bool:
-        """One REQA/WUPA + cascade-level anticollision/SELECT pass as the
-        target. Returns True once fully selected matching `uid_bytes`;
-        False if the reader sent something else, desynced, or timed out --
-        the caller just tries again from idle."""
-        frame = self._listen_wait_rx(_LISTEN_IDLE_TIMEOUT_S)
-        if not frame or frame[0] not in (_REQA, _WUPA):
-            return False
-        self._listen_send(atqa_bytes, with_crc=False)
-
-        for level, cascade_tag, level_uid, is_final in self._cascade_levels(uid_bytes):
-            req = self._listen_wait_rx(_LISTEN_IDLE_TIMEOUT_S)
-            if not req or len(req) < 2 or req[0] != _select_command(level) or req[1] != 0x20:
-                return False
-            anticoll = (bytes([0x88]) + level_uid) if cascade_tag else level_uid
-            bcc = 0
-            for b in anticoll:
-                bcc ^= b
-            self._listen_send(bytes(anticoll) + bytes([bcc]), with_crc=False)
-
-            sel = self._listen_wait_rx(_LISTEN_IDLE_TIMEOUT_S)
-            expected = [_select_command(level), 0x70] + list(anticoll) + [bcc]
-            if sel is None or list(sel) != expected:
-                return False
-            self._listen_send(bytes([sak if is_final else 0x04]), with_crc=True)
-        return True
-
     def _listen_serve_commands(
         self, pages: "list[bytes]", stop: "Callable[[], bool]", fire: "Callable[[dict], None]",
     ) -> None:
         """Serves Type 2 READ/WRITE (and HLTA) against `pages` -- an
         in-memory copy owned by the caller, mutated here, never written
         back anywhere -- until the reader HALTs, goes silent, or `stop()`
-        fires. Returns to the caller's idle/REQA-listening loop either way."""
+        fires. Returns to the caller's idle loop either way."""
         while not stop():
             frame = self._listen_wait_rx(_LISTEN_COMMAND_TIMEOUT_S)
             if frame is None:
@@ -1524,15 +1575,32 @@ class RealNfcHAL(NfcPort):
         sak = tag["sak"]
         pages = copy.deepcopy(tag.get("pages")) or []
 
+        # TEMPORARY diagnostic instrumentation for issue #225's on-device
+        # bring-up -- _log.warning() so it shows up with no logging setup
+        # (Python's default lastResort handler prints WARNING+ to stderr).
+        # Remove once this register sequence is confirmed working.
+        _log.warning("nfc_emulate: starting uid=%s atqa=%s sak=0x%02X pages=%d",
+                     tag["uid"], tag["atqa"], sak, len(pages))
         self._apdu_active = False
         self._classic_auth_active = False
         self._ensure_hw()
         try:
-            self._enter_listen_mode()
+            self._enter_listen_mode(uid_bytes, atqa_bytes, sak)
+            _log.warning("nfc_emulate: PT_Memory loaded, Go-to-sense issued, waiting for a reader")
+            last_heartbeat = time.monotonic()
             while not stop():
-                if not self._listen_wait_select(uid_bytes, atqa_bytes, sak):
+                if not self._listen_wait_selected(_LISTEN_IDLE_TIMEOUT_S):
+                    now = time.monotonic()
+                    if now - last_heartbeat > 2.0:
+                        _log.warning("nfc_emulate: still idle, no I_wu_a/I_wu_a* seen in the last 2s")
+                        last_heartbeat = now
                     continue
+                _log.warning("nfc_emulate: selected (I_wu_a/I_wu_a*), serving commands")
                 fire({"kind": "selected"})
                 self._listen_serve_commands(pages, stop, fire)
+                _log.warning("nfc_emulate: command session ended, re-arming")
+                self._arm_sense()
+                last_heartbeat = time.monotonic()
         finally:
+            _log.warning("nfc_emulate: stopping, exiting listen mode")
             self._exit_listen_mode()
