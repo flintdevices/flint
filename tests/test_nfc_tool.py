@@ -126,6 +126,9 @@ def test_handle_found_tag_routes_mifare_classic_straight_to_attack(tool, ctx):
 
 
 def test_saved_browser_scrolls_to_follow_the_selection(tool, ctx, tmp_path):
+    # Scrolling itself is FileBrowserScreen's own responsibility (pixie) --
+    # this just checks the selection still reaches the last entry past the
+    # first screenful, i.e. the tool isn't clamping or losing focus itself.
     tool._lib.user_root = tmp_path / "nfc"
     from tools.nfc._nfcfile import build_iso14443_3a
     for i in range(20):
@@ -138,8 +141,9 @@ def test_saved_browser_scrolls_to_follow_the_selection(tool, ctx, tmp_path):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
-    assert tool._table.scroll_offset > 0
-    assert tool._table.scroll_offset <= tool._saved_sel
+    assert tool._browse_screen.focused_entry is not None
+    assert tool._browse_screen.focused_entry.name == "Card 19.nfc"
+    assert tool._browse_screen._scroll > 0
     tool.deinit(ctx)
 
 
@@ -225,8 +229,8 @@ def test_saved_file_delete(tool, ctx, tmp_path):
     tool.on_key(ctx, "OK")
     tool.on_key(ctx, "OK")  # open the file
     # Plain ISO14443-3A: Write is blocked, so the slots are
-    # [Rename, Delete, Mimic] on keys 4, 5, 6 (ADR-0022). Delete asks first.
-    assert [label for label, _ in tool._saved_actions] == ["Rename", "Delete", "Mimic"]
+    # [Rename, Delete, Emule] on keys 4, 5, 6 (ADR-0022). Delete asks first.
+    assert [label for label, _ in tool._saved_actions] == ["Rename", "Delete", "Emule"]
     tool.on_key(ctx, "KEY2")
     assert tool._modal is not None and tool._lib.listing() != []
     tool.on_key(ctx, "OK")  # YES
@@ -579,7 +583,7 @@ def test_write_from_saved_file_skips_build_step(tool, ctx, tmp_path):
     tool._home_sel = 1
     tool.on_key(ctx, "OK")       # Home -> Saved
     tool.on_key(ctx, "OK")       # open the only file
-    # Its slots are [Write, Rename, Delete, Mimic] (NTAG/Ultralight is
+    # Its slots are [Write, Rename, Delete, Emule] (NTAG/Ultralight is
     # writable); OK runs Write.
     assert [a for _, a in tool._saved_actions] == ["write", "rename", "delete", "emulate"]
     tool.on_key(ctx, "OK")

@@ -8,6 +8,7 @@ import threading
 import time
 from dataclasses import replace
 from functools import partial
+from pathlib import Path
 from typing import Any, Callable
 
 from flint.core.tool import flint_tool
@@ -18,6 +19,7 @@ from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2, KEY3, KEY4, KEY5
 from pixie.widgets.modal import Modal
 from pixie.screens.detail_screen import DetailField, DetailScreen  # noqa: F401 (kept for parity/future use)
+from pixie.screens.file_browser_screen import FileBrowserScreen
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import (
@@ -369,7 +371,6 @@ h       This help
         self._home_menu = ListMenuScreen(
             items=[ListItem(label=label, sublabel=sub) for label, sub in _HOME_ROWS],
             on_select=self._home_select, module_name="Tags")
-        self._table = ScrollableTable(columns=[""], col_widths=[200])
 
         # Read: scans once, then acts on the first tag found immediately
         # (no multi-tag list to browse -- see docs/superpowers/specs/
@@ -399,9 +400,11 @@ h       This help
         self._classic_block_table = ScrollableTable(
             columns=["Blk", "Data", ""], col_widths=[28, 224, 40])
 
-        # Saved
-        self._saved_files: list[str] = []
-        self._saved_sel = 0
+        # Saved -- browsed via FileBrowserScreen (pixie), same as RF/IR's
+        # Saved screens (port of that pattern onto .nfc files).
+        self._browse_screen = FileBrowserScreen(
+            root=self._lib.user_root, on_select=self._open_saved_file, mode="file",
+            filter=".nfc", title="Saved tags", bounded=True)
         self._saved_open: "str | None" = None
         self._saved_msg: "tuple[str, str] | None" = None
         # (label, action) pairs for the saved-file view, left to right on keys
@@ -438,6 +441,12 @@ h       This help
         self._screen = "home"
         self._home_sel = 0
         self._write_form = _WriteForm(self._write_values, has_keyboard=_has_keyboard(ctx))
+        # Rebuilt here, not just __init__ -- self._lib.user_root can be
+        # swapped after construction (e.g. tests pointing at tmp_path), and
+        # FileBrowserScreen captures its root at construction time.
+        self._browse_screen = FileBrowserScreen(
+            root=self._lib.user_root, on_select=self._open_saved_file, mode="file",
+            filter=".nfc", title="Saved tags", bounded=True)
 
     def deinit(self, ctx: Any) -> None:
         self._stop_read()
@@ -650,7 +659,7 @@ h       This help
         # routes them straight into the Key Attack flow instead. Save stays
         # the primary action (OK, mirrored on slot 1 per ADR-0022); Emulate
         # (#225) is the second slot.
-        render_action_bar(c, img, ["Save", "Mimic"],
+        render_action_bar(c, img, ["Save", "Emule"],
                            base_centers=self._ctx.capabilities.action_slot_centers,
                            key_labels=self._ctx.capabilities.action_slot_key_labels)
 
@@ -911,68 +920,61 @@ h       This help
     # ------------------------------------------------------------------ #
 
     def _enter_saved(self) -> None:
-        self._saved_files = self._lib.listing()
-        self._saved_sel = 0
+        self._browse_screen.open_path(self._lib.user_root)
 
     def _render_saved(self, c: Any, img: Any, theme: Any) -> None:
-        from flint.ui.primitives import draw_alert
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "NFC - SAVED", title_color=t.accent, bg_color=t.status_bg)
-        content_top = HEADER_H + _PAD_Y
-        # ADR-0023: a non-empty list draws the (taller) action bar ("Delete");
-        # the empty state draws the text-hint footer instead.
-        content_bottom = h - (ACTION_BAR_H + 1 if self._saved_files else HINT_H + _PAD_Y)
-        if not self._saved_files:
-            # One line overflowed past the screen edge at 320px (caught by
-            # rendering this state to PNG, not by a test); draw_alert does
-            # not wrap, so the break is explicit here.
-            draw_alert(img, (_PAD_X, content_top, w - _PAD_X, content_top + 40),
-                       "No saved tags yet. Use Read, or copy\n.nfc files to ~/.flint/nfc.", draw=c)
-            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
-            return
-        self._table.rows = [[name] for name in self._saved_files]
-        self._table.selected_index = self._saved_sel
-        _follow_table_selection(self._table, self._saved_sel, len(self._saved_files),
-                                 content_bottom - content_top)
-        self._table.render(c, img, (0, content_top, w, content_bottom - content_top))
-        render_action_bar(c, img, ["Delete"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
+        labels = [label for label, _ in self._saved_root_actions()]
+        self._browse_screen.render(c, img, replace(t, status_bar_h=HEADER_H),
+                                   hints=[("OK", "Open"), ("ESC", "Back")],
+                                   actions=labels or None)
 
-    def _on_delete_result(self, confirmed: bool, *, name: str) -> None:
+    def _saved_root_actions(self) -> "list[tuple[str, Callable[[], None]]]":
+        entry = self._browse_screen.focused_entry
+        if entry is not None and not entry.is_dir:
+            return [("Delete", self._browse_delete)]
+        return []
+
+    def _browse_delete(self) -> None:
+        entry = self._browse_screen.focused_entry
+        if entry is None or entry.is_dir:
+            return
+        # A single bare key (4) now deletes, so ask first (ADR-0022).
+        self._modal = Modal("Delete tag?", entry.name[:24],
+                            on_result=partial(self._do_delete_saved, path=entry.path))
+
+    def _do_delete_saved(self, confirmed: bool, *, path: Path) -> None:
         if confirmed:
-            self._delete_saved(name)
+            self._lib.delete(path)
+            self._browse_screen.refresh()
 
     def _on_saved_file_delete(self, confirmed: bool, *, name: str) -> None:
         if confirmed:
-            self._delete_saved(name)
+            path = self._lib.resolve(name)
+            if path is not None:
+                self._lib.delete(path)
+            self._browse_screen.refresh()
             self._screen = "saved"
 
-    def _delete_saved(self, name: str) -> None:
-        path = self._lib.resolve(name)
-        if path is not None:
-            self._lib.delete(path)
-        self._enter_saved()
-
     def _on_key_saved(self, key: str) -> "str | None":
-        if key in ("UP", "DOWN") and self._saved_files:
-            step = -1 if key == "UP" else 1
-            self._saved_sel = max(0, min(self._saved_sel + step, len(self._saved_files) - 1))
+        # Action slots (number keys 4-8) are handled here; everything else --
+        # navigation, OK, BACK -- goes to FileBrowserScreen (ADR-0022).
+        if key in _SLOT_KEYS:
+            actions = self._saved_root_actions()
+            slot = _SLOT_KEYS.index(key)
+            if slot < len(actions):
+                actions[slot][1]()
             return None
-        if key == "OK" and self._saved_files:
-            self._enter_saved_file(self._saved_files[self._saved_sel])
-            self._screen = "saved_file"
-            return None
-        if key == KEY1 and self._saved_files:
-            # A single bare key (4) now deletes, so ask first (ADR-0022).
-            name = self._saved_files[self._saved_sel]
-            self._modal = Modal("Delete tag?", name[:24],
-                                on_result=partial(self._on_delete_result, name=name))
-            return None
-        if key == "BACK":
+        result = self._browse_screen.on_key(key)
+        if result == "BACK":
             self._screen = "home"
-            return None
         return None
+
+    def _open_saved_file(self, path: Path) -> None:
+        self._enter_saved_file(path.name)
+        self._screen = "saved_file"
 
     def _enter_saved_file(self, filename: str) -> None:
         self._saved_open = filename
@@ -991,7 +993,7 @@ h       This help
         if readable:
             # Emulate (#225) needs UID/ATQA/SAK, which every readable .nfc
             # device type has -- unlike Write, it is never blocked by type.
-            actions.append(("Mimic", "emulate"))
+            actions.append(("Emule", "emulate"))
         self._saved_actions = actions
         self._saved_blocked_reason = blocked
 
@@ -1063,6 +1065,7 @@ h       This help
                 self._start_emulate(_tag_from_nfc_file(nfc_file), "saved_file")
             return None
         if key == "BACK":
+            self._browse_screen.refresh()
             self._screen = "saved"
             return None
         return None
@@ -1091,6 +1094,7 @@ h       This help
                 try:
                     new_path = self._lib.rename(path, editor.value)
                     self._saved_open = new_path.name
+                    self._browse_screen.refresh()
                 except Exception as exc:
                     self._saved_msg = ("ERR", str(exc)[:48])
             self._screen = "saved_file"
