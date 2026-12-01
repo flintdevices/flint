@@ -97,6 +97,14 @@ lint:
 #    out of that stale cache. Confirmed on hardware 2026-11-30: nfc_ndef_writer.py
 #    and nfc_scan.py kept reappearing in site-packages after --force-reinstall
 #    until build/ was deleted first.
+# 3. A third gotcha in the same family, not fixed by rsync or the two points
+#    above: pip only copies non-.py files into site-packages when they match a
+#    glob in pyproject.toml's [tool.setuptools.package-data] for that package.
+#    rsync happily puts a new tools/<category>/assets/* file on disk, but pip
+#    silently drops it on install if that package has no matching entry —
+#    confirmed on hardware 2026-12-01 (tools/nfc/assets/mifare_classic_system_keys.txt,
+#    issue #224). tests/test_packaging_assets.py catches this for every
+#    tools/*/assets file; add a package-data entry when it fails.
 deploy:
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make deploy HOST=pi@<ip>"; exit 1; }
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync && mkdir -p /tmp/flint_sync/tools /tmp/flint_sync/flint /tmp/flint_sync/pixie"

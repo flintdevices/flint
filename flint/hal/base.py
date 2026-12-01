@@ -548,6 +548,29 @@ class FlintHAL(ABC):
         nfc_apdu_close()."""
         ...
 
+    @abstractmethod
+    def nfc_emulate(
+        self, tag: dict, stop: "Callable[[], bool]",
+        on_event: "Callable[[dict], None] | None" = None,
+    ) -> None:
+        """Configures the NFC-A radio as a passive target and replays
+        `tag`'s UID/ATQA/SAK (and, when `tag` carries a "pages" entry, its
+        Type 2 memory via live READ/WRITE) to a real reader, blocking until
+        `stop()` returns True.
+
+        Any Type 2 WRITE lands only on an in-memory copy of `tag["pages"]`
+        -- nothing is written back to `tag` itself or persisted anywhere.
+
+        `on_event`, when given, is called for each reader interaction:
+        {"kind": "selected"}, {"kind": "read"/"write", "page": int}, or
+        {"kind": "halted"}. A single malformed/misread reader frame is
+        swallowed, not raised -- a real reader retries on its own.
+
+        Returns normally once `stop()` fires. Raises only for a hard HAL
+        failure (the radio itself not responding), never for a normal stop.
+        """
+        ...
+
     # LoRa (SX1262 via SPI — M5Stack Cap-LoRa-1262)
     @abstractmethod
     def lora_capabilities(self) -> dict:

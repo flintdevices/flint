@@ -1,6 +1,6 @@
 import copy
 import time
-from typing import Any
+from typing import Any, Callable
 
 from flint.hal import _mifare_classic
 from flint.hal.ports import NfcPort
@@ -279,3 +279,41 @@ class MockNfcHAL(NfcPort):
 
     def mifare_classic_close(self) -> None:
         self._classic_session = None
+
+    # -- Card emulation (Listener) ------------------------------------------ #
+
+    def emulate(
+        self, tag: dict, stop: "Callable[[], bool]",
+        on_event: "Callable[[dict], None] | None" = None,
+    ) -> None:
+        """Deterministic scripted reader, no real timing: REQA/WUPA+SELECT,
+        then (when the tag carries page memory) one Type 2 READ and one
+        WRITE against an in-memory copy, then HLTA. `stop()` is polled
+        before each step so a test (or the tool's BACK handler) can end the
+        call at any point without waiting out the whole script."""
+        def fire(event: dict) -> None:
+            if on_event:
+                on_event(event)
+
+        pages = copy.deepcopy(tag.get("pages")) or []
+        script: "list[tuple[str, int]]" = []
+        if pages:
+            target_page = 4 if len(pages) > 4 else 0
+            script = [("read", target_page), ("write", target_page)]
+
+        if stop():
+            return
+        time.sleep(0.001)
+        fire({"kind": "selected"})
+
+        for kind, page in script:
+            if stop():
+                return
+            time.sleep(0.001)
+            if kind == "write" and page < len(pages):
+                pages[page] = bytes([0xAA, 0xBB, 0xCC, 0xDD])
+            fire({"kind": kind, "page": page})
+
+        if stop():
+            return
+        fire({"kind": "halted"})

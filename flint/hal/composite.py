@@ -128,6 +128,7 @@ class CompositeHAL(FlintHAL):
     def nfc_mifare_classic_auth(self, block, key, key_type, timeout_s=3.0): return self._nfc.mifare_classic_auth(block, key, key_type, timeout_s)
     def nfc_mifare_classic_read_block(self, block):                        return self._nfc.mifare_classic_read_block(block)
     def nfc_mifare_classic_close(self):                                    return self._nfc.mifare_classic_close()
+    def nfc_emulate(self, tag, stop, on_event=None):                      return self._nfc.emulate(tag, stop, on_event)
 
     # LoRa
     def lora_capabilities(self):                                           return self._lora.capabilities()

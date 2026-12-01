@@ -195,3 +195,75 @@ def test_mock_mifare_classic_close_ends_the_session():
 def test_mock_mifare_classic_close_without_a_session_is_a_no_op():
     hal = get_hal()
     hal.nfc_mifare_classic_close()
+
+
+def _tag_with_pages():
+    hal = get_hal()
+    tag = next(t for t in hal.nfc_scan(timeout_s=1.0) if t.get("sak") == 0)
+    assert "pages" in tag and len(tag["pages"]) > 4
+    return tag
+
+
+def _tag_without_pages():
+    hal = get_hal()
+    return next(t for t in hal.nfc_scan(timeout_s=1.0) if t.get("sak") == 0x08)
+
+
+def test_mock_emulate_stop_before_any_interaction_fires_nothing():
+    hal = get_hal()
+    events = []
+    hal.nfc_emulate(_tag_with_pages(), stop=lambda: True, on_event=events.append)
+    assert events == []
+
+
+def test_mock_emulate_uid_only_tag_selects_then_halts():
+    hal = get_hal()
+    events = []
+    calls = {"n": 0}
+
+    def stop():
+        calls["n"] += 1
+        return calls["n"] > 2  # let "selected" and "halted" both fire
+
+    hal.nfc_emulate(_tag_without_pages(), stop=stop, on_event=events.append)
+    assert events == [{"kind": "selected"}, {"kind": "halted"}]
+
+
+def test_mock_emulate_type2_tag_serves_read_and_write_then_halts():
+    hal = get_hal()
+    events = []
+    calls = {"n": 0}
+
+    def stop():
+        calls["n"] += 1
+        return calls["n"] > 4  # selected, read, write, halted
+
+    hal.nfc_emulate(_tag_with_pages(), stop=stop, on_event=events.append)
+    kinds = [e["kind"] for e in events]
+    assert kinds == ["selected", "read", "write", "halted"]
+    assert "page" in events[1] and "page" in events[2]
+
+
+def test_mock_emulate_write_does_not_mutate_callers_tag_dict():
+    hal = get_hal()
+    tag = _tag_with_pages()
+    original_pages = list(tag["pages"])
+    calls = {"n": 0}
+
+    def stop():
+        calls["n"] += 1
+        return calls["n"] > 10
+
+    hal.nfc_emulate(tag, stop=stop, on_event=None)
+    assert tag["pages"] == original_pages
+
+
+def test_mock_emulate_on_event_is_optional():
+    hal = get_hal()
+    calls = {"n": 0}
+
+    def stop():
+        calls["n"] += 1
+        return calls["n"] > 10
+
+    hal.nfc_emulate(_tag_with_pages(), stop=stop)  # must not raise with no on_event

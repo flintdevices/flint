@@ -186,6 +186,24 @@ def _saved_write_blocked_reason(nfc_file) -> "str | None":
     return "Can't write this tag type yet"
 
 
+def _tag_from_nfc_file(nfc_file) -> dict:
+    """Builds a scan()-shaped tag dict ({"uid","atqa","sak",["pages"]}) from
+    any readable .nfc file, for nfc_emulate() -- every device type carries
+    UID/ATQA/SAK; only NTAG/Ultralight also carries page memory."""
+    atqa_hex = (nfc_file.get("ATQA") or "").replace(" ", "")
+    tag: dict = {
+        "uid": nfc_file.uid.hex(":").upper(),
+        "atqa": ":".join(atqa_hex[i:i + 2] for i in range(0, len(atqa_hex), 2)).upper() if atqa_hex else "00:00",
+        "sak": int(nfc_file.get("SAK") or "00", 16),
+    }
+    if nfc_file.device_type == "NTAG/Ultralight":
+        page_entries = sorted(nfc_file.get_prefixed("Page "), key=lambda kv: int(kv[0].split()[1]))
+        pages = [bytes.fromhex(v.replace(" ", "")) for _, v in page_entries]
+        if pages:
+            tag["pages"] = pages
+    return tag
+
+
 # Editable rows per Write kind, in display order, after the always-present
 # KIND enum row.
 _WRITE_KINDS = ["URL", "TEXT", "WIFI", "VCARD"]
@@ -374,6 +392,12 @@ h       This help
         self._classic_attack_stop = threading.Event()
         self._classic_attack_thread: "threading.Thread | None" = None
         self._classic_attack_save_msg: "tuple[str, str] | None" = None
+        self._classic_sector_sel = 0
+        self._classic_sector_table = ScrollableTable(
+            columns=["Sec", "Key A", "Key B"], col_widths=[28, 90, 90])
+        self._classic_sector_detail = 0
+        self._classic_block_table = ScrollableTable(
+            columns=["Blk", "Data", ""], col_widths=[28, 224, 40])
 
         # Saved
         self._saved_files: list[str] = []
@@ -385,6 +409,16 @@ h       This help
         self._saved_actions: list[tuple[str, str]] = []
         self._saved_blocked_reason: "str | None" = None
         self._saved_rename_editor: "StringEditor | None" = None
+
+        # Emulate (Listener, #225)
+        self._emulate_tag: "dict | None" = None
+        self._emulate_return_screen = "read_detail"
+        self._emulate_running = False
+        self._emulate_selected = False
+        self._emulate_error: "str | None" = None
+        self._emulate_counts: dict = {"read": 0, "write": 0}
+        self._emulate_stop = threading.Event()
+        self._emulate_thread: "threading.Thread | None" = None
 
         # Write
         self._write_values: dict = {"kind": "URL", "url": "https://", "text": "", "ssid": "",
@@ -408,6 +442,7 @@ h       This help
     def deinit(self, ctx: Any) -> None:
         self._stop_read()
         self._stop_classic_attack()
+        self._stop_emulate()
 
     # ------------------------------------------------------------------ #
     # Render / key dispatch                                               #
@@ -422,6 +457,8 @@ h       This help
             self._render_read_detail(c, img, theme)
         elif self._screen == "read_classic_attack":
             self._render_read_classic_attack(c, img, theme)
+        elif self._screen == "read_classic_sector":
+            self._render_read_classic_sector(c, img, theme)
         elif self._screen == "saved":
             self._render_saved(c, img, theme)
         elif self._screen == "saved_file":
@@ -430,6 +467,8 @@ h       This help
             self._render_saved_rename(c, img, theme)
         elif self._screen == "write":
             self._render_write(c, img, theme)
+        elif self._screen == "emulate":
+            self._render_emulate(c, img, theme)
         else:
             self._render_home(c, img, theme)
         if self._modal is not None and self._modal.active:
@@ -455,6 +494,8 @@ h       This help
             return self._on_key_read_detail(key)
         if self._screen == "read_classic_attack":
             return self._on_key_read_classic_attack(key)
+        if self._screen == "read_classic_sector":
+            return self._on_key_read_classic_sector(key)
         if self._screen == "saved":
             return self._on_key_saved(key)
         if self._screen == "saved_file":
@@ -463,6 +504,8 @@ h       This help
             return self._on_key_saved_rename(key)
         if self._screen == "write":
             return self._on_key_write(key)
+        if self._screen == "emulate":
+            return self._on_key_emulate(key)
         if key == "BACK":
             self._screen = "home"
             return None
@@ -596,11 +639,6 @@ h       This help
         grid_h = 72
         StatsGrid(cards=cards).render(c, img, (0, content_top, w, grid_h))
 
-        # Save has no on-screen button: OK already is the dedicated physical
-        # key for it (see the footer below), the same way emv_read.py's
-        # single-action Save works. A ButtonPad here would only wrap that
-        # one key in a redundant selectable box -- there is nothing else to
-        # choose between, so LEFT/RIGHT focus movement would do nothing.
         if self._read_save_msg:
             from flint.display.config import _default_font
             label, value = self._read_save_msg
@@ -609,12 +647,15 @@ h       This help
                     font=_default_font(t.font_size_xs), fill=t.muted)
 
         # MIFARE Classic tags never reach this screen -- _handle_found_tag()
-        # routes them straight into the Key Attack flow instead, so Save is
-        # the only action here now (issue #224 follow-up, 2026-12-01).
-        render_key_hints(c, img, hints=[("OK", "Save"), ("ESC", "Back")], text_color=t.muted)
+        # routes them straight into the Key Attack flow instead. Save stays
+        # the primary action (OK, mirrored on slot 1 per ADR-0022); Emulate
+        # (#225) is the second slot.
+        render_action_bar(c, img, ["Save", "Mimic"],
+                           base_centers=self._ctx.capabilities.action_slot_centers,
+                           key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _on_key_read_detail(self, key: str) -> "str | None":
-        if key == "OK":
+        if key in ("OK", KEY1):
             tag = self._current_read_tag()
             if tag is not None:
                 self._read_saving = True
@@ -627,6 +668,11 @@ h       This help
                     self._read_save_msg = ("SAVE", f"ERR: {exc}"[:48])
                 finally:
                     self._read_saving = False
+            return None
+        if key == KEY2:
+            tag = self._current_read_tag()
+            if tag is not None:
+                self._start_emulate(tag, "read_detail")
             return None
         if key == "BACK":
             self._start_read()
@@ -655,6 +701,7 @@ h       This help
         self._classic_attack_error = None
         self._classic_attack_progress = (0, 0)
         self._classic_attack_save_msg = None
+        self._classic_sector_sel = 0
         self._classic_attack_stop.clear()
         self._classic_attack_running = True
         self._screen = "read_classic_attack"
@@ -726,24 +773,74 @@ h       This help
             return
 
         tag = self._classic_attack_tag or {}
-        cards = [
-            StatCard("UID", tag.get("uid", "-")),
-            StatCard("TYPE", _short_family(tag.get("sak")) or "Classic"),
-            StatCard("CRACKED", f"{result.sectors_found}/{result.sectors_total}"),
-            StatCard("STATUS", "Stopped early" if result.truncated else "Complete"),
-        ]
-        StatsGrid(cards=cards).render(c, img, (0, top, w, 72))
+        uid = tag.get("uid", "-")
+        family = _short_family(tag.get("sak")) or "Classic"
+        c.text((_PAD_X, top), f"{uid}   {family}", font=small, fill=t.fg)
+        all_cracked = result.sectors_found == result.sectors_total
+        status = f"{result.sectors_found}/{result.sectors_total} sectors cracked"
+        if result.truncated:
+            status += " · stopped early"
+        c.text((_PAD_X, top + 14), status, font=small, fill=SUCCESS if all_cracked else t.muted)
+        list_top = top + 28
         if self._classic_attack_save_msg:
             label, value = self._classic_attack_save_msg
             msg = "Saved: " + value if label == "SAVED" else value
-            c.text((_PAD_X, top + 76), msg[:40], font=small, fill=t.muted)
+            c.text((_PAD_X, list_top), msg[:40], font=small, fill=t.muted)
+            list_top += 14
+
+        content_bottom = h - (ACTION_BAR_H + 1 if result.sectors_found else HINT_H + _PAD_Y)
+        rows: list[list[str]] = []
+        for sector in range(result.sectors_total):
+            sr = result.sectors.get(sector)
+            key_hex = sr.key.hex().upper() if sr and sr.key else "-"
+            key_a = key_hex if sr and sr.key_type == "A" else "-"
+            key_b = key_hex if sr and sr.key_type == "B" else "-"
+            rows.append([f"{sector:02d}", key_a, key_b])
+        self._classic_sector_table.rows = rows
+        self._classic_sector_table.selected_index = self._classic_sector_sel
+        _follow_table_selection(self._classic_sector_table, self._classic_sector_sel,
+                                 result.sectors_total, content_bottom - list_top)
+        self._classic_sector_table.render(c, img, (0, list_top, w, content_bottom - list_top))
 
         if result.sectors_found:
             render_action_bar(c, img, ["Save"],
                                base_centers=self._ctx.capabilities.action_slot_centers,
                                key_labels=self._ctx.capabilities.action_slot_key_labels)
         else:
+            render_key_hints(c, img, hints=[("▲▼", "Scroll"), ("ESC", "Back")], text_color=t.muted)
+
+    def _render_read_classic_sector(self, c: Any, img: Any, theme: Any) -> None:
+        from flint.display.config import _default_font
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, f"SECTOR {self._classic_sector_detail:02d}",
+                          title_color=t.accent, bg_color=t.status_bg)
+        top = HEADER_H + _PAD_Y
+        small = _default_font(t.font_size_xs)
+        result = self._classic_attack_result
+        sr = result.sectors.get(self._classic_sector_detail) if result else None
+        if result is None or sr is None:
             render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+            return
+
+        key_line = f"Key {sr.key_type}  {sr.key.hex().upper()}" if sr.key else "Key not found"
+        c.text((_PAD_X, top), key_line, font=small, fill=t.muted)
+        list_top = top + 14
+        content_bottom = h - (HINT_H + _PAD_Y)
+        trailer = _mifare_classic.sector_trailer_block(sr.sector, result.block_count)
+        rows = []
+        for block in sorted(sr.blocks):
+            note = "Mfg" if (sr.sector == 0 and block == 0) else ("Trail" if block == trailer else "")
+            rows.append([f"{block:02d}", sr.blocks[block].hex().upper(), note])
+        self._classic_block_table.rows = rows
+        self._classic_block_table.render(c, img, (0, list_top, w, content_bottom - list_top))
+        render_key_hints(c, img, hints=[("▲▼", "Scroll"), ("ESC", "Back")], text_color=t.muted)
+
+    def _enter_classic_sector(self, sr) -> None:
+        self._classic_sector_detail = sr.sector
+        self._classic_block_table.scroll_offset = 0
+        self._screen = "read_classic_sector"
 
     def _on_key_read_classic_attack(self, key: str) -> "str | None":
         if self._classic_attack_running:
@@ -762,12 +859,32 @@ h       This help
                 return None
             return None
         result = self._classic_attack_result
+        if result is not None:
+            if key in ("UP", "DOWN"):
+                step = -1 if key == "UP" else 1
+                self._classic_sector_sel = max(
+                    0, min(self._classic_sector_sel + step, result.sectors_total - 1))
+                return None
+            if key == "OK":
+                sr = result.sectors.get(self._classic_sector_sel)
+                if sr is not None and sr.blocks:
+                    self._enter_classic_sector(sr)
+                return None
         if key == KEY1 and result is not None and result.sectors_found:
             self._save_classic_attack_result(result)
             return None
         if key == "BACK":
             self._start_read()
             self._screen = "read"
+            return None
+        return None
+
+    def _on_key_read_classic_sector(self, key: str) -> "str | None":
+        if key in ("UP", "DOWN"):
+            self._classic_block_table.on_key(key)
+            return None
+        if key == "BACK":
+            self._screen = "read_classic_attack"
             return None
         return None
 
@@ -860,15 +977,21 @@ h       This help
     def _enter_saved_file(self, filename: str) -> None:
         self._saved_open = filename
         self._saved_msg = None
+        readable = True
         try:
             nfc_file = self._lib.open(filename)
             blocked = _saved_write_blocked_reason(nfc_file)
         except Exception:
             blocked = "unreadable"
+            readable = False
         actions: list[tuple[str, str]] = []
         if blocked is None:
             actions.append(("Write", "write"))
         actions += [("Rename", "rename"), ("Delete", "delete")]
+        if readable:
+            # Emulate (#225) needs UID/ATQA/SAK, which every readable .nfc
+            # device type has -- unlike Write, it is never blocked by type.
+            actions.append(("Mimic", "emulate"))
         self._saved_actions = actions
         self._saved_blocked_reason = blocked
 
@@ -935,6 +1058,9 @@ h       This help
                 nfc_file = self._lib.open(self._saved_open or "")
                 self._start_write_from_saved(nfc_file)
                 self._screen = "write"
+            elif action == "emulate":
+                nfc_file = self._lib.open(self._saved_open or "")
+                self._start_emulate(_tag_from_nfc_file(nfc_file), "saved_file")
             return None
         if key == "BACK":
             self._screen = "saved"
@@ -1126,6 +1252,85 @@ h       This help
         self._write_preset_message = message
         self._write_step = 0
         self._start_write()
+
+    # ------------------------------------------------------------------ #
+    # Emulate (Listener, #225)                                            #
+    # ------------------------------------------------------------------ #
+
+    def _start_emulate(self, tag: dict, return_screen: str) -> None:
+        self._emulate_tag = tag
+        self._emulate_return_screen = return_screen
+        self._emulate_counts = {"read": 0, "write": 0}
+        self._emulate_selected = False
+        self._emulate_error = None
+        self._emulate_stop.clear()
+        self._emulate_running = True
+        self._screen = "emulate"
+        self._emulate_thread = threading.Thread(
+            target=self._emulate_worker, args=(tag,), daemon=True)
+        self._emulate_thread.start()
+
+    def _stop_emulate(self) -> None:
+        self._emulate_stop.set()
+        thread = self._emulate_thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=_JOIN_TIMEOUT_S)
+
+    def _emulate_worker(self, tag: dict) -> None:
+        def on_event(event: dict) -> None:
+            kind = event.get("kind")
+            if kind == "selected":
+                self._emulate_selected = True
+            elif kind in ("read", "write"):
+                self._emulate_counts[kind] = self._emulate_counts.get(kind, 0) + 1
+
+        try:
+            self._ctx.hal.nfc_emulate(tag, stop=self._emulate_stop.is_set, on_event=on_event)
+        except Exception as exc:
+            self._emulate_error = str(exc) or type(exc).__name__
+        finally:
+            self._emulate_running = False
+
+    def _render_emulate(self, c: Any, img: Any, theme: Any) -> None:
+        from flint.display.config import _default_font
+        from flint.ui.primitives import draw_alert
+        t = theme or Theme()
+        w, h = img.width, img.height
+        c.rectangle([(0, 0), (w, h)], fill=t.bg)
+        draw_tool_header(c, img, "EMULATE", title_color=t.accent, bg_color=t.status_bg)
+        top = HEADER_H + _PAD_Y
+        small = _default_font(t.font_size_xs)
+        med = _default_font(t.font_size_md)
+        counts = self._emulate_counts
+        summary = f"{counts.get('read', 0)} reads · {counts.get('write', 0)} writes"
+
+        if self._emulate_error:
+            body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
+            draw_error(c, img, t, body, self._emulate_error)
+            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+            return
+
+        if self._emulate_running:
+            CardGlyph(found=self._emulate_selected, phase=anim_phase()).render(c, img, (_PAD_X, top, 48, 48))
+            RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (_PAD_X, top, 48, 48))
+            c.text((_PAD_X + 56, top + 8), "Emulating", font=med, fill=t.fg)
+            c.text((_PAD_X + 56, top + 28), "Present to a reader", font=small, fill=t.muted)
+            c.text((_PAD_X, top + 56), summary, font=small, fill=t.muted)
+            render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=t.muted)
+            return
+
+        draw_alert(img, (_PAD_X, top, w - _PAD_X, top + 32), f"Emulation stopped — {summary}", draw=c)
+        render_key_hints(c, img, hints=[("OK", "Back"), ("ESC", "Back")], text_color=t.muted)
+
+    def _on_key_emulate(self, key: str) -> "str | None":
+        if self._emulate_running:
+            if key == "BACK":
+                self._stop_emulate()
+            return None
+        if key in ("OK", "BACK"):
+            self._screen = self._emulate_return_screen
+            return None
+        return None
 
     # ------------------------------------------------------------------ #
     # CLI support (Track 2) -- see docs/flint-cli.md                      #

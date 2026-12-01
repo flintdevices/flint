@@ -224,9 +224,9 @@ def test_saved_file_delete(tool, ctx, tmp_path):
     tool._home_sel = 1
     tool.on_key(ctx, "OK")
     tool.on_key(ctx, "OK")  # open the file
-    # Plain ISO14443-3A: Write is blocked, so the slots are [Rename, Delete]
-    # on keys 4, 5 (ADR-0022). Delete asks first.
-    assert [label for label, _ in tool._saved_actions] == ["Rename", "Delete"]
+    # Plain ISO14443-3A: Write is blocked, so the slots are
+    # [Rename, Delete, Mimic] on keys 4, 5, 6 (ADR-0022). Delete asks first.
+    assert [label for label, _ in tool._saved_actions] == ["Rename", "Delete", "Mimic"]
     tool.on_key(ctx, "KEY2")
     assert tool._modal is not None and tool._lib.listing() != []
     tool.on_key(ctx, "OK")  # YES
@@ -579,11 +579,70 @@ def test_write_from_saved_file_skips_build_step(tool, ctx, tmp_path):
     tool._home_sel = 1
     tool.on_key(ctx, "OK")       # Home -> Saved
     tool.on_key(ctx, "OK")       # open the only file
-    # Its slots are [Write, Rename, Delete] (NTAG/Ultralight is writable); OK runs Write.
-    assert [a for _, a in tool._saved_actions] == ["write", "rename", "delete"]
+    # Its slots are [Write, Rename, Delete, Mimic] (NTAG/Ultralight is
+    # writable); OK runs Write.
+    assert [a for _, a in tool._saved_actions] == ["write", "rename", "delete", "emulate"]
     tool.on_key(ctx, "OK")
     assert tool._screen == "write"
     assert tool._write_step == 1   # Place, not Build -- the message came from the file
+
+
+# --------------------------------------------------------------------------- #
+# Emulate (Listener, #225)
+# --------------------------------------------------------------------------- #
+
+def _wait_until_not_running(tool, timeout_s: float = 2.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    while tool._emulate_running and time.monotonic() < deadline:
+        time.sleep(0.005)
+
+
+def test_read_detail_emulate_starts_from_a_scanned_tag(tool, ctx):
+    _enter_read_and_stop_scanning(tool, ctx)
+    tool._handle_found_tag({"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 0x00})
+    assert tool._screen == "read_detail"
+    tool.on_key(ctx, "KEY2")  # Emulate
+    assert tool._screen == "emulate"
+    assert tool._emulate_tag["uid"] == "04:AB:CD:EF"
+    _wait_until_not_running(tool)
+    assert tool._emulate_error is None
+    tool.on_key(ctx, "OK")   # back to read_detail once stopped
+    assert tool._screen == "read_detail"
+    tool.deinit(ctx)
+
+
+def test_saved_file_emulate_serves_type2_read_and_write(tool, ctx, tmp_path):
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_ntag_ultralight
+    pages = [bytes(4)] * 8
+    f = build_ntag_ultralight(bytes.fromhex("04ABCDEF"), bytes.fromhex("0004"), 0x00,
+                               None, pages, True)
+    tool._lib.save("Blank Tag", f)
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")   # Home -> Saved
+    tool.on_key(ctx, "OK")   # open the only file
+    assert [a for _, a in tool._saved_actions] == ["write", "rename", "delete", "emulate"]
+    tool.on_key(ctx, "KEY4")  # Emulate is the 4th slot
+    assert tool._screen == "emulate"
+    _wait_until_not_running(tool)
+    assert tool._emulate_error is None
+    assert tool._emulate_selected is True
+    tool.on_key(ctx, "BACK")  # back to saved_file once stopped
+    assert tool._screen == "saved_file"
+    tool.deinit(ctx)
+
+
+def test_emulate_back_while_running_sets_stop_without_leaving_the_screen(tool):
+    """Exercises _on_key_emulate()'s branches directly, with no real worker
+    thread, so the mock's own (sub-millisecond) scripted sequence can never
+    race the assertion."""
+    tool._screen = "emulate"
+    tool._emulate_running = True
+    tool._emulate_return_screen = "read_detail"
+    tool._on_key_emulate("BACK")
+    assert tool._emulate_stop.is_set()
+    assert tool._screen == "emulate"  # stays until the worker actually finishes
 
 
 def test_write_form_kind_switch_rebuilds_rows_and_keeps_values(tool, ctx):
@@ -745,4 +804,98 @@ def test_classic_attack_error_back_restarts_scanning(tool, ctx):
 
     tool.on_key(ctx, "BACK")
     assert tool._screen == "read"
+    tool.deinit(ctx)
+
+
+# --------------------------------------------------------------------------- #
+# Key Attack result -> per-sector detail (richer than a 4-number summary,     #
+# issue #224 follow-up, 2026-12-01: real-hardware user feedback was that the  #
+# result screen showed far less than Flipper's own successful-read screen)   #
+# --------------------------------------------------------------------------- #
+
+
+def test_result_screen_lists_every_sector_with_its_discovered_key(tool, ctx):
+    _find_classic_tag(tool, ctx)
+    _wait_for_attack(tool)
+    result = tool._classic_attack_result
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    assert len(tool._classic_sector_table.rows) == result.sectors_total
+    cracked_row = next(r for r in tool._classic_sector_table.rows if r[0] == "00")
+    # exactly one of Key A / Key B is ever known (the attack stops at the
+    # first match, mirroring real Flipper behaviour -- see _classic.py)
+    assert {cracked_row[1], cracked_row[2]} != {"-"}
+    tool.deinit(ctx)
+
+
+def test_up_down_move_the_sector_selection_and_clamp_at_the_edges(tool, ctx):
+    _find_classic_tag(tool, ctx)
+    _wait_for_attack(tool)
+    total = tool._classic_attack_result.sectors_total
+    tool.on_key(ctx, "UP")
+    assert tool._classic_sector_sel == 0   # clamped, cannot go below 0
+    for _ in range(total + 5):
+        tool.on_key(ctx, "DOWN")
+    assert tool._classic_sector_sel == total - 1   # clamped at the last sector
+    tool.deinit(ctx)
+
+
+def test_ok_on_a_cracked_sector_opens_its_block_detail(tool, ctx):
+    _find_classic_tag(tool, ctx)
+    _wait_for_attack(tool)
+    tool._classic_sector_sel = 0   # sector 0 is always cracked (FFFFFFFFFFFF)
+    tool.on_key(ctx, "OK")
+    assert tool._screen == "read_classic_sector"
+    assert tool._classic_sector_detail == 0
+    sector0 = tool._classic_attack_result.sectors[0]
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)   # sector detail render must not crash
+    assert len(tool._classic_block_table.rows) == len(sector0.blocks)
+    tool.deinit(ctx)
+
+
+def test_ok_on_an_uncracked_sector_does_nothing(tool, ctx):
+    from tools.nfc._classic import SectorResult
+    _find_classic_tag(tool, ctx)
+    _wait_for_attack(tool)
+    result = tool._classic_attack_result
+    # The mock HAL's bundled keys are all crackable (issue #224 follow-up,
+    # 2026-12-01: the real system dictionary happens to include every demo
+    # key the mock uses), so force a sector to its real "key not found"
+    # shape instead of relying on one of the mock's sectors staying uncracked.
+    result.sectors[2] = SectorResult(sector=2)
+    tool._classic_sector_sel = 2
+    tool.on_key(ctx, "OK")
+    assert tool._screen == "read_classic_attack"   # stayed put, nothing to show
+    tool.deinit(ctx)
+
+
+def test_back_from_sector_detail_returns_to_the_result_list(tool, ctx):
+    _find_classic_tag(tool, ctx)
+    _wait_for_attack(tool)
+    tool._classic_sector_sel = 0
+    tool.on_key(ctx, "OK")
+    assert tool._screen == "read_classic_sector"
+    tool.on_key(ctx, "BACK")
+    assert tool._screen == "read_classic_attack"
+    tool.deinit(ctx)
+
+
+def test_sector_detail_blocks_show_the_real_bytes_and_trailer_key(tool, ctx):
+    _find_classic_tag(tool, ctx)
+    _wait_for_attack(tool)
+    tool._classic_sector_sel = 0
+    tool.on_key(ctx, "OK")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    sector0 = tool._classic_attack_result.sectors[0]
+    trailer_block = max(sector0.blocks)
+    rows_by_block = {r[0]: r for r in tool._classic_block_table.rows}
+    trailer_row = rows_by_block[f"{trailer_block:02d}"]
+    assert trailer_row[1] == sector0.blocks[trailer_block].hex().upper()
+    assert trailer_row[2] == "Trail"
+    assert rows_by_block["00"][2] == "Mfg"
     tool.deinit(ctx)

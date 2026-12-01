@@ -41,6 +41,7 @@ would need real-time SPI bit-banging).
 """
 from __future__ import annotations
 
+import copy
 import logging
 import time
 from typing import Any, Callable
@@ -233,6 +234,22 @@ _CMD_MF_AUTH_KEY_B = 0x61
 _CMD_MF_READ_BLOCK = 0x30
 _MF_CLASSIC_AUTH_TIMEOUT_S = 0.012
 _MF_CLASSIC_READ_TIMEOUT_S = 0.02
+
+# Card emulation / Listener (issue #225). HARDWARE STATUS: completely
+# unvalidated -- see this module's docstring and
+# docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md. MODE_DEFINITION's
+# `targ` bit (bit 1) is set alongside the already-proven NFC-A om bits (0x08)
+# to flip the chip from initiator to listener/target role; everything above
+# that (REQA/WUPA detection, anticollision/SELECT responses, Type 2 READ/
+# WRITE) is a software state machine built from the already-validated
+# initiator-side primitives (_write_fifo/_read_fifo_bytes/_wait_for_interrupt),
+# run in reverse, logic-complete against a scripted fake chip only.
+_MODE_TARG = 0x02
+_REQA = 0x26
+_WUPA = 0x52
+_HLTA = 0x50
+_LISTEN_IDLE_TIMEOUT_S = 0.05
+_LISTEN_COMMAND_TIMEOUT_S = 0.2
 
 _POWER_SETTLE_S = 0.1   # confirmed on device: ~100ms between power-configured and SPI-open log lines
 _SPI_SETTLE_S   = 0.05  # vendor St25r3916Driver::initialize() sleeps 50ms before probing identity
@@ -1361,3 +1378,161 @@ class RealNfcHAL(NfcPort):
             return {"uid": found["uid"], "written": True, "reason": None}
         finally:
             self._halt_selected_tag()
+
+    # -- Card emulation (Listener, issue #225) ----------------------------- #
+    #
+    # UNVALIDATED ON REAL HARDWARE -- see this module's docstring and
+    # docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md. If a
+    # real reader never sees the emulated tag, _enter_listen_mode()'s
+    # register sequence is the suspect; the protocol state machine below it
+    # is independently exercised against a scripted fake chip
+    # (tests/test_hal_real_nfc.py) and should not need to change for a
+    # future register-level fix.
+
+    def _enter_listen_mode(self) -> None:
+        self._direct_command(_CMD_STOP_ALL)
+        self._modify_reg(_REG_OP_CONTROL, 0, _OP_RECEIVER | _OP_WAKEUP)
+        # Reuses the already-proven NFC-A om bits from _configure_nfc_a()
+        # (0x08) and adds the `targ` bit for listener/target role -- the
+        # chip's own documented split between RF technology (om) and role
+        # (targ). No field is enabled here: a target is powered by the
+        # reader's own field, not its own transmitter.
+        self._write_reg(_REG_MODE_DEFINITION, 0x08 | _MODE_TARG)
+        self._write_reg(_REG_BITRATE_DEFINITION, 0x00)
+        self._write_reg(_REG_ISO14443A_SETTINGS, 0x00)
+        self._clear_interrupts()
+        self._discovery_enabled = False
+
+    def _exit_listen_mode(self) -> None:
+        self._direct_command(_CMD_STOP_ALL)
+        self._write_reg(_REG_MODE_DEFINITION, 0x08)
+        self._modify_reg(_REG_OP_CONTROL, _OP_TRANSMITTER | _OP_RECEIVER, 0)
+        self._discovery_enabled = False
+
+    def _listen_wait_rx(self, timeout_s: float) -> "list[int] | None":
+        """Waits for one inbound frame from a reader, with no transmission
+        of our own first -- a target's receiver demodulates autonomously
+        once listen mode is configured. CLEAR_FIFO is the sole trigger
+        point distinguishing an RX wait from a reply send below (the fake
+        chip test harness relies on this split)."""
+        self._clear_interrupts()
+        self._direct_command(_CMD_CLEAR_FIFO)
+        flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_RX_ERRORS, timeout_s)
+        if not (flags & _IRQ_RX_END):
+            return None
+        for _ in range(3):
+            if self._fifo_size() > 0:
+                break
+            time.sleep(0.001)
+        data = self._read_fifo_bytes(32)
+        return data if data else None
+
+    def _listen_send(self, frame: bytes, *, with_crc: bool) -> None:
+        """Sends our own reply as a listener. Deliberately skips
+        CLEAR_FIFO (unlike every initiator-side send in this file) so a
+        reply can never be mistaken for a fresh RX wait by
+        _listen_wait_rx()'s trigger point above."""
+        self._clear_interrupts()
+        self._write_fifo(list(frame))
+        self._set_transmit_length(len(frame))
+        self._direct_command(_CMD_TRANSMIT_WITH_CRC if with_crc else _CMD_TRANSMIT_WITHOUT_CRC)
+        self._wait_for_interrupt(_IRQ_TX_END, 0.01)
+
+    def _cascade_levels(self, uid_bytes: bytes) -> "list[tuple[int, bool, bytes, bool]]":
+        """Splits a UID into (level, cascade_tag, level_uid_bytes, is_final)
+        steps. Only single- and double-cascade UIDs (4 and 7 bytes -- every
+        ISO14443-3A/NTAG/Ultralight UID flint can scan or read from a .nfc
+        file) are supported; a 10-byte triple-cascade UID is out of scope."""
+        if len(uid_bytes) == 4:
+            return [(1, False, uid_bytes, True)]
+        if len(uid_bytes) == 7:
+            return [(1, True, uid_bytes[0:3], False), (2, False, uid_bytes[3:7], True)]
+        raise ValueError(f"unsupported UID length for emulation: {len(uid_bytes)} bytes")
+
+    def _listen_wait_select(self, uid_bytes: bytes, atqa_bytes: bytes, sak: int) -> bool:
+        """One REQA/WUPA + cascade-level anticollision/SELECT pass as the
+        target. Returns True once fully selected matching `uid_bytes`;
+        False if the reader sent something else, desynced, or timed out --
+        the caller just tries again from idle."""
+        frame = self._listen_wait_rx(_LISTEN_IDLE_TIMEOUT_S)
+        if not frame or frame[0] not in (_REQA, _WUPA):
+            return False
+        self._listen_send(atqa_bytes, with_crc=False)
+
+        for level, cascade_tag, level_uid, is_final in self._cascade_levels(uid_bytes):
+            req = self._listen_wait_rx(_LISTEN_IDLE_TIMEOUT_S)
+            if not req or len(req) < 2 or req[0] != _select_command(level) or req[1] != 0x20:
+                return False
+            anticoll = (bytes([0x88]) + level_uid) if cascade_tag else level_uid
+            bcc = 0
+            for b in anticoll:
+                bcc ^= b
+            self._listen_send(bytes(anticoll) + bytes([bcc]), with_crc=False)
+
+            sel = self._listen_wait_rx(_LISTEN_IDLE_TIMEOUT_S)
+            expected = [_select_command(level), 0x70] + list(anticoll) + [bcc]
+            if sel is None or list(sel) != expected:
+                return False
+            self._listen_send(bytes([sak if is_final else 0x04]), with_crc=True)
+        return True
+
+    def _listen_serve_commands(
+        self, pages: "list[bytes]", stop: "Callable[[], bool]", fire: "Callable[[dict], None]",
+    ) -> None:
+        """Serves Type 2 READ/WRITE (and HLTA) against `pages` -- an
+        in-memory copy owned by the caller, mutated here, never written
+        back anywhere -- until the reader HALTs, goes silent, or `stop()`
+        fires. Returns to the caller's idle/REQA-listening loop either way."""
+        while not stop():
+            frame = self._listen_wait_rx(_LISTEN_COMMAND_TIMEOUT_S)
+            if frame is None:
+                return
+            if len(frame) >= 2 and frame[0] == _HLTA and frame[1] == 0x00:
+                fire({"kind": "halted"})
+                return
+            if frame[0] == _CMD_TYPE2_READ and len(frame) >= 2 and pages:
+                page = frame[1]
+                reply = b"".join(pages[(page + i) % len(pages)] for i in range(4))
+                self._listen_send(reply, with_crc=True)
+                fire({"kind": "read", "page": page})
+                continue
+            if frame[0] == _CMD_TYPE2_WRITE and len(frame) >= 6 and pages:
+                page = frame[1] % len(pages)
+                pages[page] = bytes(frame[2:6])
+                self._listen_send(bytes([0x0A]), with_crc=False)
+                fire({"kind": "write", "page": page})
+                continue
+            # Unrecognized command (or a Type 2 command with no page memory
+            # to serve): ignore and keep listening -- a real reader retries
+            # or moves on on its own, same tolerance every other NFC HAL
+            # exchange in this file applies to a single bad frame.
+
+    def emulate(
+        self, tag: dict, stop: "Callable[[], bool]",
+        on_event: "Callable[[dict], None] | None" = None,
+    ) -> None:
+        def fire(event: dict) -> None:
+            if on_event is None:
+                return
+            try:
+                on_event(event)
+            except Exception:
+                _log.exception("nfc_emulate on_event callback raised")
+
+        uid_bytes = bytes(int(b, 16) for b in tag["uid"].split(":"))
+        atqa_bytes = bytes(int(b, 16) for b in tag["atqa"].split(":"))
+        sak = tag["sak"]
+        pages = copy.deepcopy(tag.get("pages")) or []
+
+        self._apdu_active = False
+        self._classic_auth_active = False
+        self._ensure_hw()
+        try:
+            self._enter_listen_mode()
+            while not stop():
+                if not self._listen_wait_select(uid_bytes, atqa_bytes, sak):
+                    continue
+                fire({"kind": "selected"})
+                self._listen_serve_commands(pages, stop, fire)
+        finally:
+            self._exit_listen_mode()
