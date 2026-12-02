@@ -32,6 +32,7 @@ def _make_subhals():
         wifi=MagicMock(),
         bt=MagicMock(),
         ir=MagicMock(),
+        sound=MagicMock(),
         storage=MagicMock(),
         sys=MagicMock(),
         hid=MagicMock(),
@@ -75,6 +76,13 @@ def test_composite_delegates_sys_exec():
     result = c.sys_exec(["echo", "hi"])
     subhals["sys"].exec.assert_called_once_with(["echo", "hi"])
     assert result == (0, "ok")
+
+
+def test_composite_delegates_sound_beep():
+    subhals = _make_subhals()
+    c = CompositeHAL(**subhals)
+    c.sound_beep(freq_hz=440, duration_ms=200)
+    subhals["sound"].beep.assert_called_once_with(440, 200)
 
 
 def test_composite_delegates_lora_send():

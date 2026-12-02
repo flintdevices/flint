@@ -12,7 +12,7 @@ from flint.hal.base import FlintHAL
 if TYPE_CHECKING:
     from flint.hal.capabilities import DeviceCapabilities
     from flint.hal.ports import (
-        WifiPort, BtPort, IrPort, StoragePort, SysPort,
+        WifiPort, BtPort, IrPort, SoundPort, StoragePort, SysPort,
         HidPort, RfPort, NfcPort, LoraPort, Nrf24Port,
     )
 
@@ -24,6 +24,7 @@ class CompositeHAL(FlintHAL):
         wifi: "WifiPort",
         bt: "BtPort",
         ir: "IrPort",
+        sound: "SoundPort",
         storage: "StoragePort",
         sys: "SysPort",
         hid: "HidPort",
@@ -36,6 +37,7 @@ class CompositeHAL(FlintHAL):
         self._wifi    = wifi
         self._bt      = bt
         self._ir      = ir
+        self._sound   = sound
         self._storage = storage
         self._sys     = sys
         self._hid     = hid
@@ -79,6 +81,9 @@ class CompositeHAL(FlintHAL):
     # IR
     def ir_send(self, pattern, freq_hz=38000, duty_cycle=None):            return self._ir.send(pattern, freq_hz, duty_cycle)
     def ir_receive(self, timeout):                                         return self._ir.receive(timeout)
+
+    # Sound
+    def sound_beep(self, freq_hz=880, duration_ms=300):                     return self._sound.beep(freq_hz, duration_ms)
 
     # Storage
     def storage_get(self, ctx, tool_id, key):                              return self._storage.get(ctx, tool_id, key)

@@ -51,6 +51,11 @@ class IrPort(Protocol):
 
 
 @runtime_checkable
+class SoundPort(Protocol):
+    def beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None: ...
+
+
+@runtime_checkable
 class StoragePort(Protocol):
     def get(self, ctx, tool_id: str, key: str) -> str | None: ...
     def set(self, ctx, tool_id: str, key: str, value: str) -> None: ...

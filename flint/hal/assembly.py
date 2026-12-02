@@ -20,6 +20,7 @@ def build_mock_subhals() -> dict:
     from flint.hal.mock.wifi    import MockWifiHAL
     from flint.hal.mock.bt      import MockBtHAL
     from flint.hal.mock.ir      import MockIrHAL
+    from flint.hal.mock.sound   import MockSoundHAL
     from flint.hal.mock.storage import MockStorageHAL
     from flint.hal.mock.sys_    import MockSysHAL
     from flint.hal.mock.hid     import MockHidHAL
@@ -32,6 +33,7 @@ def build_mock_subhals() -> dict:
         wifi    = MockWifiHAL(),
         bt      = MockBtHAL(),
         ir      = MockIrHAL(),
+        sound   = MockSoundHAL(),
         storage = MockStorageHAL(),
         sys     = MockSysHAL(),
         hid     = MockHidHAL(),
@@ -51,6 +53,7 @@ def build_real_subhals(profile) -> dict:
     from flint.hal.real.wifi    import RealWifiHAL
     from flint.hal.real.bt      import RealBtHAL
     from flint.hal.real.hid     import RealHidHAL
+    from flint.hal.real.sound   import RealSoundHAL
     from flint.hal.real.sys_    import RealSysHAL
     from flint.hal.real.rf      import RealRfHAL
     from flint.hal.real.nfc     import RealNfcHAL
@@ -127,6 +130,7 @@ def build_real_subhals(profile) -> dict:
         wifi    = RealWifiHAL(exec_fn=sys_hal.exec),
         bt      = RealBtHAL(exec_fn=sys_hal.exec),
         ir      = ir_hal,
+        sound   = RealSoundHAL(exec_fn=sys_hal.exec),
         storage = RealStorageHAL(),
         sys     = sys_hal,
         hid     = RealHidHAL(),

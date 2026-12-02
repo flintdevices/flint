@@ -250,6 +250,18 @@ class FlintHAL(ABC):
         """
         ...
 
+    # Sound
+    @abstractmethod
+    def sound_beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None:
+        """Plays a short single-tone beep. Blocks for roughly duration_ms.
+
+        duration_ms below ~200ms was inaudible/truncated on a real
+        CardputerZero (confirmed 2026-12-01): `aplay`'s own process/PCM
+        startup overhead eats into very short clips before any audible
+        playback starts.
+        """
+        ...
+
     # Storage -- scoped by tool_id
     @abstractmethod
     def storage_get(self, ctx: "FlintContext | None", tool_id: str, key: str) -> str | None: ...

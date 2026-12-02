@@ -21,8 +21,11 @@ sudo apt install python3.11 python3-pip python3-venv libsdl2-dev
 
 ## Deploy on device (CardputerZero / RPi 3B)
 ```bash
-sudo apt install python3-pip python3-venv python3-evdev aircrack-ng python3-scapy
+sudo apt install python3-pip python3-venv python3-evdev aircrack-ng python3-scapy alsa-utils
 ```
+
+`alsa-utils` provides the `aplay` binary used by `sound_beep()` (HAL audio port) — the package
+name differs from the binary name, so `apt install aplay` fails with "Unable to locate package".
 
 ### RPi 3B+ with Waveshare 2.13" V4 e-ink display
 

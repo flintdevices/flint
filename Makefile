@@ -18,7 +18,7 @@ _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 .PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
-TOOL_BINARIES := aireplay-ng airodump-ng arp-scan avahi-browse \
+TOOL_BINARIES := aireplay-ng airodump-ng aplay arp-scan avahi-browse \
   bettercap bleah bluetoothctl btmon curl dig dnsmasq ettercap fping \
   gatttool hcxdumptool hostapd iw kismet masscan mdk4 mtr nbtscan nc \
   nmap nmcli nslookup ping socat tracepath traceroute ubertooth-btle \

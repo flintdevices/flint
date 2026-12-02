@@ -887,6 +887,55 @@ antenna) or a different antenna/board to compare against -- not a software-debug
 what's available in this environment. The full-byte-reply fallback (confirmed ~50% acceptance by
 Proxmark on isolated tests, with zero adverse effects) remains in place and is not blocked by this.
 
+**Twenty-seventh round (2026-12-01): reopened by the first real positive result of this whole
+investigation.** The user noted the Cap CC1101+NFC module shares its CC1101 (Sub-1GHz radio) and
+ST25R3916 (NFC) chips on the same physical board, the same power-enable GPIO, and the same EXT5V
+rail (confirmed in `flint/hal/real/cap_power.py`'s `Cc1101NfcPower` strategy, docstring: "GPIO26
+gates the Cap's 3.3V rail *including the CC1101 SPI pins*, shared with ... CC1101"). Also confirmed:
+`flint/hal/real/rf.py`'s CC1101 driver never issues an `SPWD` (power-down, crystal oscillator off)
+strobe anywhere -- only `SIDLE`, which per the CC1101 datasheet leaves the crystal oscillator running.
+So the CC1101's own ~26-27 MHz crystal could plausibly be running continuously, physically adjacent
+to the NFC coil on the same compact module, any time the Cap is powered -- a real, physically
+plausible RF/noise source for a *short, weak* listener-mode reply specifically (vs. a long full-byte
+one with more total signal energy to survive noise).
+
+Wrote a standalone diagnostic script (not part of flint's tool contract) that brings up the CC1101
+via `RealRfHAL._ensure_hw()` (reset + VERSION probe, confirming the chip is actually present) and
+then explicitly strobes `SPWD` (`0x39`) to force its oscillator off, while leaving the shared
+GPIO26/EXT5V rail enabled so the NFC chip keeps working normally in a separately-started flint
+process in the same SSH session. Re-ran the exact isolated `hf 14a raw -sc 30 F0` + `trace list`
+test used throughout rounds 18-26 (all of which showed total silence) with the CC1101 explicitly
+asleep: **Proxmark printed `[+] 00` and the trace shows a genuine `Tag 00` reply** -- the first time
+any out-of-range-READ NAK has been observed reaching the reader via this exact isolated methodology,
+after four consecutive silent attempts across rounds 18/24/25/26.
+
+**Not yet confirmed as causal -- n=1, and the full-byte NAK's pre-round-18 baseline acceptance rate
+was already ~50% in less-controlled testing, so a single success doesn't yet rule out chance.** The
+trace also showed an unusually large (~270000-tick) gap mid-way through the automatic SELECT sequence
+itself (between the CL1 anticollision reply and the CL1 SELECT command) that hasn't appeared in any
+prior trace -- unclear whether this is a meaningful side effect of the CC1101 sleep state or an
+unrelated one-off timing anomaly. **Next step, in progress:** repeat `hf 14a raw -sc 30 F0` several
+more times in the same session (CC1101 still asleep) and compare the `[+] 00` hit rate against the
+0/4 baseline from rounds 18-26 with CC1101 left in its default (awake) state. A clearly higher hit
+rate would be the first real confirmed lead of the entire RF-level investigation.
+
+**Follow-up (2026-12-01): repeated 8 more isolated attempts in the same CC1101-asleep session --
+2 more successes (`[+] 00` twice), confirmed again via flint's log showing a clean `NAKed out-of-
+range READ page=240` for every one of the 8 selections.** Combined across both CC1101-asleep
+sessions: **3 successes out of 9 total attempts (~33%)**, versus **0 out of 4** across the
+CC1101-awake baseline (rounds 18, 24, 25, 26). This is a real, visible shift -- not likely to be
+sampling noise given it moved from a clean 0% baseline -- but still far from 100%, meaning CC1101's
+oscillator is plausibly a genuine *contributing* factor, not the sole cause: even with it asleep,
+most attempts still fail, consistent with burst-duration (or another RF-level factor) remaining a
+second, still-unaddressed limitation on top of it.
+
+**Decision point for whoever picks this up next:** this is now good enough evidence to consider
+making CC1101 power-down part of `RealNfcHAL.emulate()` itself (so Saved -> Mimic reliably puts the
+Cap's other radio to sleep without the user needing to run a separate diagnostic script), rather than
+just a manual workaround. That would be a genuine cross-HAL coordination change (NFC HAL reaching
+into RF HAL's power state) worth an ADR before implementing, not a quick register tweak like
+everything else in this document -- raised with the user rather than implemented unilaterally.
+
 **Twenty-fourth round (2026-12-01): a clean A/B reference point, and the bit-pattern hypothesis
 ruled out.** The user independently confirmed that emulating this same card *on a Flipper Zero
 itself* and reading it with the same Proxmark3 `hf mfu info` produces a complete, perfect result
