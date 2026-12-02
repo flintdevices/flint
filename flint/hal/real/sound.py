@@ -23,17 +23,21 @@ from flint.hal.ports import SoundPort
 _SAMPLE_RATE_HZ = 22050
 _AMPLITUDE = 20000  # of a signed 16-bit range (32767) — loud but not clipping
 
-# ALSA's default start_threshold equals the buffer size: `aplay` will not
-# start audible playback until that many frames are queued, and only
-# forces the rest out on close()/drain -- a clip shorter than the
-# requested buffer comes out as a quiet, rushed fragment instead of
-# playing normally. A previous version of this module explicitly asked
-# for a 1-second `--buffer-time` meaning to give beep() more slack against
-# scheduling jitter; it did the opposite; confirmed on real hardware,
-# 2026-12-01, that removing it (and using whatever buffer size `aplay`
-# negotiates on its own, which is already ~1s on this card per
-# `speaker-test`) is what makes a short beep audible. Do not add an
-# explicit --buffer-time back without re-testing on device.
+# ALSA's default start_threshold equals the buffer size, and on this card
+# `aplay` negotiates a ~1s buffer by default (confirmed via `speaker-test`,
+# 2026-12-01) regardless of whether an explicit --buffer-time is passed --
+# an earlier version of this module requested --buffer-time=1s explicitly,
+# assuming that was the cause of a quiet/truncated beep, and removing the
+# flag did NOT fix it: the same ~1s threshold is just aplay's own default on
+# this hardware. `aplay` will not start real playback until that many frames
+# are queued, and only forces the rest out on close()/drain -- any WAV
+# shorter than the negotiated buffer comes out as a quiet, rushed fragment
+# dumped at the end instead of playing normally. Confirmed on real hardware,
+# 2026-12-02, with a duration sweep: only a >=1s WAV plays correctly; nothing
+# shorter does, with or without --buffer-time. The fix is to always pad the
+# WAV out to _MIN_WAV_MS with trailing silence (see _tone_wav_bytes), so the
+# buffer threshold is met while the audible tone itself stays short.
+_MIN_WAV_MS = 1100
 
 # The CardputerZero exposes two ALSA cards: the SoC's built-in HDMI audio
 # (vc4hdmi, `dtparam=audio=on` fallback — nothing physically connected) and
@@ -51,12 +55,15 @@ _FALLBACK_DEVICE = "plughw:1,0"  # observed ES8389 card index; used only if the 
 
 
 def _tone_wav_bytes(freq_hz: int, duration_ms: int) -> bytes:
-    frame_count = int(_SAMPLE_RATE_HZ * duration_ms / 1000)
-    samples = (
+    tone_frame_count = int(_SAMPLE_RATE_HZ * duration_ms / 1000)
+    samples = [
         int(_AMPLITUDE * math.sin(2 * math.pi * freq_hz * i / _SAMPLE_RATE_HZ))
-        for i in range(frame_count)
-    )
-    frames = struct.pack(f"<{frame_count}h", *samples)
+        for i in range(tone_frame_count)
+    ]
+
+    total_frame_count = max(tone_frame_count, int(_SAMPLE_RATE_HZ * _MIN_WAV_MS / 1000))
+    samples.extend([0] * (total_frame_count - tone_frame_count))
+    frames = struct.pack(f"<{total_frame_count}h", *samples)
 
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav:

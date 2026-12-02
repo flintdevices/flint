@@ -6,6 +6,7 @@ from flint.config import FLINT_TARGET, TARGET_EMULATOR, HEADLESS, DISPLAY_WIDTH,
 from flint.core.context import FlintContext
 from flint.core.dependency import collect_deps
 from flint.core.registry import Registry
+from flint.frame_pacer import FramePacer
 from flint.hal.factory import get_hal
 from flint.shell.shell import Shell
 from flint.web.screen_cast import ScreenCast
@@ -87,14 +88,7 @@ def _run_bootstrap(display, inputs, registry, caps=None) -> bool:
     return not screen.aborted
 
 
-def _frame_time(ctx) -> float:
-    """Seconds per UI frame: 1/TARGET_FPS, or longer if a tool asked for a
-    lower rate through ctx.ui_fps_cap (never shorter, never nonsensical)."""
-    cap = getattr(ctx, "ui_fps_cap", None)
-    fps: float = TARGET_FPS
-    if isinstance(cap, (int, float)) and cap > 0:
-        fps = min(fps, cap)
-    return 1.0 / fps
+_INPUT_POLL_S = 0.01  # how often input is polled between frames
 
 
 def _run_loop(shell, display, inputs, screen_cast, ctx=None) -> bool:
@@ -108,18 +102,25 @@ def _run_loop(shell, display, inputs, screen_cast, ctx=None) -> bool:
     signal.signal(signal.SIGINT, _sigint)
     signal.signal(signal.SIGTERM, _sigint)
 
-    while not shutdown.is_set() and shell._running:
-        t0 = time.monotonic()
-        frame_time = _frame_time(ctx)
+    pacer = FramePacer(TARGET_FPS)
+    previous_frame: "bytes | None" = None
 
+    while not shutdown.is_set() and shell._running:
+        # Input is polled every _INPUT_POLL_S regardless of the frame rate, so a
+        # key press is never delayed by a low rate (idle mode, ctx.ui_fps_cap).
         for inp in inputs:
             key = inp.get_key()
             if key:
                 shell.on_key(key)
+                pacer.key_seen()
 
         if isinstance(display, PygameDisplay) and not HEADLESS:
             if not display.pump_events():
                 shutdown.set()
+
+        if not pacer.due(getattr(ctx, "ui_fps_cap", None)):
+            time.sleep(_INPUT_POLL_S)
+            continue
 
         img = shell.render()
         display.show(img)
@@ -135,10 +136,9 @@ def _run_loop(shell, display, inputs, screen_cast, ctx=None) -> bool:
         else:
             screen_cast.broadcast_sync(img)
 
-        elapsed = time.monotonic() - t0
-        sleep   = frame_time - elapsed
-        if sleep > 0:
-            time.sleep(sleep)
+        frame = img.tobytes()
+        pacer.frame_rendered(changed=frame != previous_frame)
+        previous_frame = frame
     return True
 
 

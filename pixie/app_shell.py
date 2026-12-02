@@ -191,7 +191,7 @@ class AppShell:
             self._status_bar.render(draw, img, theme, **bar)  # type: ignore[arg-type]
             return
 
-        key = (
+        key: tuple[object, ...] = (
             physical.size, id(theme), bar["time_str"], bar["battery"], bar["charging"],
             tuple(bar["status_icons"]), bar["module_name"], bar["help_hint"],  # type: ignore[arg-type]
         )

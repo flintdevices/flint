@@ -97,6 +97,7 @@ class FakeListenerChip:
         # listen configuration as it stands while the chip is armed, before
         # _exit_listen_mode() restores anything.
         self.command_log: list[int] = []
+        self.xfer_count = 0
         self.regs_at_sense: "dict[int, int] | None" = None
         self.regs_b_at_sense: "dict[int, int] | None" = None
         self.select_on_sense_number = select_on_sense_number
@@ -126,6 +127,7 @@ class FakeListenerChip:
         pass
 
     def xfer2(self, data: list[int]) -> list[int]:
+        self.xfer_count += 1
         op = data[0]
         if op == _PT_MEMORY_LOAD_A_OP:
             self.pt_memory = list(data[1:])
@@ -781,3 +783,186 @@ def test_emulate_a_reader_that_waits_for_our_reply_gets_the_next_command_served(
     events = []
     hal.emulate(tag, stop=_stop_after(len(script) + 3), on_event=events.append)
     assert [e["kind"] for e in events] == ["selected", "read", "write", "halted"]
+
+
+# ---------------------------------------------------------------------------
+# Flipper Zero compatibility (round 31, user report 2026-12-02)
+# ---------------------------------------------------------------------------
+# The real NTAG215 reads 135/135 pages on a Flipper; the emulation read as
+# "NTAG203" (42 pages) or stopped at 24/42. The app log of that session shows
+# why: after GET_VERSION the Flipper sends READ_SIG (3C 00 + CRC), which a real
+# NTAG21x answers with 32 bytes and we left unanswered; it then gave up on the
+# session after its timeout. When GET_VERSION itself arrived late it fell back
+# to the Ultralight-C probe (1A 00) and settled on NTAG203. Replies also need to
+# leave quickly: every SPI transaction between RX_END and TRANSMIT can lose the
+# GIL to the UI thread.
+
+_NTAG215_VERSION = bytes.fromhex("0004040201001103")
+
+
+def _ntag_tag(version=_NTAG215_VERSION):
+    tag = {"uid": "04:81:B9:52:D6:2A:81", "atqa": "44:00", "sak": 0x00, "pages": [bytes(4)] * 8}
+    if version is not None:
+        tag["version"] = version
+    return tag
+
+
+def test_read_sig_gets_a_32_byte_reply_like_a_real_ntag21x():
+    script = [[0x3C, 0x00, 0xA2, 0x01]]
+    hal, chip = _make_hal(reader_script=script)
+    events = []
+    hal.emulate(_ntag_tag(), stop=_stop_after(3), on_event=events.append)
+    assert chip.sent_frames == [[0] * 32]
+
+
+def test_read_cnt_gets_a_3_byte_reply():
+    script = [[0x39, 0x02, 0x00, 0x00]]
+    hal, chip = _make_hal(reader_script=script)
+    hal.emulate(_ntag_tag(), stop=_stop_after(3), on_event=None)
+    assert chip.sent_frames == [[0, 0, 0]]
+
+
+def test_read_sig_and_read_cnt_stay_silent_on_a_tag_that_never_had_a_version():
+    # plain Ultralight (no GET_VERSION) has neither command
+    script = [[0x3C, 0x00, 0xA2, 0x01], [0x39, 0x02, 0x00, 0x00]]
+    hal, chip = _make_hal(reader_script=script)
+    hal.emulate(_ntag_tag(version=None), stop=_stop_after(4), on_event=None)
+    assert chip.sent_frames == []
+
+
+# why: a real Flipper read of 135/135 pages (user report, 2026-12-02) still
+# showed "password-protected pages!" and docked 2 pages to 133/135. Its
+# basic read flow always finishes with PWD_AUTH (1B) using the factory
+# default password FF FF FF FF, then CHECK_TEARING (3E) on counter 2 if the
+# version claims single-counter support -- both unanswered here before this
+# fix. An unprotected NTAG21x (the only kind scan() can ever read a usable
+# page dump from) always accepts the factory default password, so matching
+# that is correct for every card this emulation can actually capture.
+
+def test_pwd_auth_with_the_factory_default_password_gets_the_default_pack():
+    script = [[0x1B, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00]]  # PWD_AUTH + CRC
+    hal, chip = _make_hal(reader_script=script)
+    hal.emulate(_ntag_tag(), stop=_stop_after(3), on_event=None)
+    assert chip.sent_frames == [[0x00, 0x00]]  # default PACK
+
+
+def test_pwd_auth_with_any_other_password_gets_naked():
+    script = [[0x1B, 0x11, 0x22, 0x33, 0x44, 0x00, 0x00]]
+    hal, chip = _make_hal(reader_script=script)
+    hal.emulate(_ntag_tag(), stop=_stop_after(3), on_event=None)
+    assert chip.sent_frames == [[0x00]]
+
+
+def test_check_tearing_gets_the_never_torn_flag():
+    script = [[0x3E, 0x02, 0x00, 0x00]]  # CHECK_TEARING counter 2 + CRC
+    hal, chip = _make_hal(reader_script=script)
+    hal.emulate(_ntag_tag(), stop=_stop_after(3), on_event=None)
+    assert chip.sent_frames == [[0xBD]]  # MF_ULTRALIGHT_TEARING_FLAG_DEFAULT
+
+
+def test_pwd_auth_and_check_tearing_stay_silent_on_a_tag_that_never_had_a_version():
+    script = [[0x1B, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00], [0x3E, 0x02, 0x00, 0x00]]
+    hal, chip = _make_hal(reader_script=script)
+    hal.emulate(_ntag_tag(version=None), stop=_stop_after(4), on_event=None)
+    assert chip.sent_frames == []
+
+
+# why: real hardware (2026-12-02) -- a Proxmark3's `hf mfu info` stalled on
+# every one of three tries, always right after READ_CNT, never reaching
+# Signature/Version/Configuration/Password the way the same read against a
+# Flipper Zero did. The device log showed a 1-byte frame (0x52 -- WUPA, per
+# ISO14443-3) arriving at exactly that point and being treated like any
+# other unrecognized short frame: logged and ignored, leaving the session's
+# 0.5s command-read timeout to run out before _arm_sense() got a chance to
+# re-arm the chip's automatic responder. ISO14443-3 says WUPA always
+# re-wakes a tag regardless of its current state, even already SELECTED --
+# a reader may send it instead of HLTA to start a fresh read phase, and
+# Proxmark's own retry window is far shorter than 0.5s.
+
+def test_a_mid_session_wupa_ends_the_session_so_sense_re_arms_promptly():
+    # Must assert on elapsed time, not just that sense_calls eventually
+    # reaches 2 -- the old "log and keep waiting" fallback also gets there
+    # eventually, via the 0.5s command-read timeout; that 0.5s real-time
+    # stall against a reader whose own retry window is much shorter is
+    # exactly the bug, so a test that doesn't measure time can't catch it
+    # (confirmed: it passed before this fix was written).
+    script = [[0x39, 0x02, 0x00, 0x00], [0x52]]  # READ_CNT, then WUPA (no CRC: 7-bit short frame)
+    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
+    events = []
+    t0 = time.monotonic()
+    hal.emulate(_ntag_tag(), stop=_stop_after(5), on_event=events.append)
+    elapsed = time.monotonic() - t0
+    assert [e["kind"] for e in events] == ["selected"]  # not "halted" -- this isn't HLTA
+    assert chip.sense_calls >= 2  # re-armed, not left waiting on the old automatic responder
+    assert elapsed < 0.3, f"took {elapsed:.3f}s -- still waiting out the 0.5s command timeout"
+
+
+def test_a_mid_session_reqa_ends_the_session_too():
+    script = [[0x39, 0x02, 0x00, 0x00], [0x26]]  # READ_CNT, then REQA
+    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
+    events = []
+    t0 = time.monotonic()
+    hal.emulate(_ntag_tag(), stop=_stop_after(5), on_event=events.append)
+    elapsed = time.monotonic() - t0
+    assert [e["kind"] for e in events] == ["selected"]
+    assert chip.sense_calls >= 2
+    assert elapsed < 0.3, f"took {elapsed:.3f}s -- still waiting out the 0.5s command timeout"
+
+
+def test_read_interrupts_is_a_single_spi_transaction():
+    # 0x1A..0x1D are contiguous and auto-increment: one burst instead of three
+    # separate reads, on every poll of the wait loops.
+    hal, chip = _make_hal()
+    hal._ensure_hw()
+    before = chip.xfer_count
+    hal._read_interrupts()
+    assert chip.xfer_count - before == 1
+
+
+def test_read_interrupts_keeps_the_same_bit_layout():
+    hal, chip = _make_hal()
+    hal._ensure_hw()
+    chip._set_irq(_IRQ_RX_END | _IRQ_WU_A | 0x0000A500)   # main, passive target, error byte
+    flags = hal._read_interrupts()
+    assert flags & _IRQ_RX_END and flags & _IRQ_WU_A and (flags >> 8) & 0xFF == 0xA5
+
+
+def test_the_reply_path_does_not_re_read_interrupt_registers_before_transmitting(monkeypatch):
+    # every SPI transaction on the RX_END -> TRANSMIT path is a GIL hand-off
+    script = [[0x30, 0x04, 0xAA, 0xBB]]
+    hal, chip = _make_hal(reader_script=script)
+
+    def forbidden():
+        raise AssertionError("_clear_interrupts() on the reply path")
+
+    monkeypatch.setattr(hal, "_clear_interrupts", lambda: None)  # allowed at (re-)arm time
+    calls = []
+    real_send = hal._listen_send
+
+    def spy(frame, *, with_crc):
+        monkeypatch.setattr(hal, "_clear_interrupts", forbidden)
+        try:
+            return real_send(frame, with_crc=with_crc)
+        finally:
+            monkeypatch.setattr(hal, "_clear_interrupts", lambda: None)
+        calls.append(1)
+
+    monkeypatch.setattr(hal, "_listen_send", spy)
+    hal.emulate(_ntag_tag(), stop=_stop_after(3), on_event=None)
+    assert chip.sent_frames and chip.sent_frames[0][:4] == [0, 0, 0, 0]
+
+
+def test_the_fifo_size_is_read_once_per_received_frame():
+    script = [[0x30, 0x04, 0xAA, 0xBB]]
+    hal, chip = _make_hal(reader_script=script)
+    status_reads = []
+    original = chip._read_reg_byte
+
+    def counting(addr):
+        if addr == _REG_FIFO_STATUS1:
+            status_reads.append(1)
+        return original(addr)
+
+    chip._read_reg_byte = counting
+    hal.emulate(_ntag_tag(), stop=_stop_after(3), on_event=None)
+    assert len(status_reads) == 1

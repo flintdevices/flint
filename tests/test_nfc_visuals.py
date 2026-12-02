@@ -93,18 +93,29 @@ def test_emv_states_all_differ(ctx):
 
 # ---------------------------------- nfc -------------------------------------
 
-def test_nfc_read_waiting_error_and_table_differ(ctx):
+def test_nfc_read_waiting_detected_and_error_differ(ctx):
+    # `_render_read` has exactly three states -- Read acts on the first tag
+    # it sees and jumps straight to read_detail instead of building a
+    # browsable list (issue #224 follow-up), so there is no fourth "table"
+    # state to render here. A `_read_tags` attribute used to be set in this
+    # test for a since-removed "table" case; `_render_read` never read it,
+    # and that old assertion only ever passed because the animated card/
+    # radar's time-based phase made two renders a moment apart differ by
+    # chance (found when round 32's static card -- no animation -- removed
+    # that chance difference, 2026-12-02). `_read_detected` ("Don't move")
+    # was added the same round: on_detected now fires once anticollision/
+    # SELECT succeeds, before the slower per-page reads.
     from tools.nfc.nfc import NfcTool
     t = NfcTool()
     t.init(ctx)
     t._screen = "read"
     waiting = _shot(t)
+    t._read_detected = True
+    detected = _shot(t)
+    t._read_detected = False
     t._read_error = "no tag found"
     error = _shot(t)
-    t._read_error = None
-    t._read_tags = [{"type": "NTAG", "uid": "04:AA", "sak": 0, "ndef": None}]
-    table = _shot(t)
-    assert len({waiting, error, table}) == 3
+    assert len({waiting, detected, error}) == 3
     t.deinit(ctx)
 
 

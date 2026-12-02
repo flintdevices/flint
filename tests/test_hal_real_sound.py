@@ -2,7 +2,7 @@
 import wave
 from io import BytesIO
 
-from flint.hal.real.sound import RealSoundHAL, _find_es8389_device, _tone_wav_bytes
+from flint.hal.real.sound import _MIN_WAV_MS, RealSoundHAL, _find_es8389_device, _tone_wav_bytes
 
 
 def test_tone_wav_bytes_is_a_valid_mono_16bit_wav():
@@ -13,11 +13,25 @@ def test_tone_wav_bytes_is_a_valid_mono_16bit_wav():
         assert wav.getnframes() > 0
 
 
-def test_tone_wav_bytes_duration_matches_frame_rate():
-    wav_bytes = _tone_wav_bytes(freq_hz=880, duration_ms=200)
+def test_tone_wav_bytes_is_padded_to_the_minimum_playable_length():
+    """Regression for a real-hardware bug: `aplay` negotiates a ~1s buffer
+    by default on this card, and ALSA's start_threshold equals that buffer
+    size -- any WAV shorter than it is dumped as a quiet, rushed fragment at
+    close()/drain instead of playing normally. Confirmed on real hardware,
+    2026-12-02, that this happens regardless of an explicit --buffer-time.
+    A short beep must be padded with trailing silence to reach _MIN_WAV_MS
+    so the buffer threshold is met during normal playback."""
+    wav_bytes = _tone_wav_bytes(freq_hz=880, duration_ms=100)
     with wave.open(BytesIO(wav_bytes), "rb") as wav:
         duration_s = wav.getnframes() / wav.getframerate()
-    assert abs(duration_s - 0.2) < 0.01
+    assert duration_s >= _MIN_WAV_MS / 1000
+
+
+def test_tone_wav_bytes_does_not_truncate_a_tone_longer_than_the_minimum():
+    wav_bytes = _tone_wav_bytes(freq_hz=880, duration_ms=_MIN_WAV_MS + 200)
+    with wave.open(BytesIO(wav_bytes), "rb") as wav:
+        duration_s = wav.getnframes() / wav.getframerate()
+    assert duration_s >= (_MIN_WAV_MS + 200) / 1000
 
 
 def test_beep_calls_aplay_with_a_wav_path_argv_only():
@@ -37,14 +51,11 @@ def test_beep_calls_aplay_with_a_wav_path_argv_only():
 
 
 def test_beep_does_not_request_an_explicit_buffer_time():
-    """Regression for a real-hardware bug: an explicit `--buffer-time`
-    bigger than the clip itself (tried: 1s) made ALSA wait for that much
-    data before starting playback, so any beep shorter than it came out
-    as a quiet, rushed fragment dumped at close()/drain instead of
-    playing normally. `aplay`'s own negotiated default buffer (already
-    ~1s on this card, confirmed via `speaker-test`) is what actually
-    works -- confirmed on real hardware, 2026-12-01. Do not re-add
-    --buffer-time without re-testing on device."""
+    """An explicit --buffer-time was tried and removed on 2026-12-01 as a
+    (wrong) fix attempt for a quiet/truncated beep; the real cause (ALSA's
+    own ~1s default buffer threshold) is instead handled by padding the WAV
+    itself -- see test_tone_wav_bytes_is_padded_to_the_minimum_playable_length.
+    Do not re-add --buffer-time without re-testing on device."""
     calls = []
     RealSoundHAL(exec_fn=lambda argv: calls.append(argv) or (0, "")).beep(duration_ms=300)
     assert "--buffer-time" not in calls[0]

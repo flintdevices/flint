@@ -179,6 +179,13 @@ _ST25R3916_IDENTITY_TYPE = 0x28
 _CMD_TYPE2_READ = 0x30
 _CMD_TYPE2_WRITE = 0xA2
 _CMD_TYPE2_GET_VERSION = 0x60   # NTAG21x / Ultralight EV1; older tags NAK it
+_CMD_TYPE2_READ_SIG = 0x3C      # NTAG21x / EV1: 32-byte originality signature (addr byte 0x00)
+_CMD_TYPE2_READ_CNT = 0x39      # NTAG21x / EV1: 24-bit NFC counter (addr byte 0x00-0x02)
+_CMD_TYPE2_CHECK_TEARING = 0x3E  # NTAG21x / EV1: 1-byte tearing flag for a counter
+_CMD_TYPE2_PWD_AUTH = 0x1B      # NTAG21x / EV1: 4-byte password -> 2-byte PACK or NAK
+_NTAG_TEARING_FLAG_DEFAULT = 0xBD  # never-torn sentinel (datasheet default)
+_NTAG_DEFAULT_PASSWORD = bytes([0xFF, 0xFF, 0xFF, 0xFF])  # factory default
+_NTAG_DEFAULT_PACK = bytes([0x00, 0x00])                  # factory default
 _NDEF_CC_MAGIC = 0xE1
 _NDEF_TLV_NULL = 0x00
 _NDEF_TLV_TERMINATOR = 0xFE
@@ -281,6 +288,8 @@ _PTA_STATE_NAMES = {                 # pta_state<3:0> (Table 69) -- diagnostic o
 _IRQ_WU_A = 0x00000001               # Passive target interrupt register (0x1D) bit0: Active state reached (selected, single-cascade UID)
 _IRQ_WU_A_STAR = 0x00000002          # same register bit1: Active* state reached (selected, two-cascade/7-byte UID)
 _HLTA = 0x50
+_SHORT_FRAME_REQA = 0x26   # ISO14443-3 7-bit short frame: wake from IDLE/READY only
+_SHORT_FRAME_WUPA = 0x52   # ISO14443-3 7-bit short frame: wakes from ANY state, HALT included
 
 # -- Round 31 (2026-12-02): opt-in listen-mode tweaks ------------------------
 # Each name below is one documented DIFFERENCE between flint's listen-mode
@@ -642,8 +651,9 @@ class RealNfcHAL(NfcPort):
         rx = self._xfer([_PT_MEMORY_READ_OP] + [0x00] * (count + 1))
         return rx[2:2 + count]
 
-    def _read_fifo_bytes(self, capacity: int) -> list[int]:
-        available = self._fifo_size()
+    def _read_fifo_bytes(self, capacity: int, available: "int | None" = None) -> list[int]:
+        if available is None:
+            available = self._fifo_size()
         if available == 0:
             return []
         n = min(available, capacity)
@@ -657,10 +667,13 @@ class RealNfcHAL(NfcPort):
         return self._gpio.get_value(self._pins.irq_pin)
 
     def _read_interrupts(self) -> int:
-        error = self._read_reg(_REG_ERROR_WAKEUP_IRQ)
-        main_and_timer = self._read_reg16(_REG_MAIN_INTERRUPT)
-        passive = self._read_reg(_REG_PASSIVE_TARGET_IRQ)
-        return (main_and_timer << 16) | (error << 8) | passive
+        # 0x1A main, 0x1B timer/NFC, 0x1C error/wake-up, 0x1D passive target are
+        # contiguous and auto-increment: one SPI transaction instead of three.
+        # Every transaction releases the GIL and has to win it back from the UI
+        # thread, so this also shortens the reply path (round 31). MOSI stays 0
+        # after the address byte, as ES0513 section 1.2.3 requires.
+        main, timer_nfc, error, passive = self._read_regs(_REG_MAIN_INTERRUPT, 4)
+        return (main << 24) | (timer_nfc << 16) | (error << 8) | passive
 
     def _clear_interrupts(self) -> None:
         self._stored_interrupts = 0
@@ -1233,7 +1246,9 @@ class RealNfcHAL(NfcPort):
         atqa_str = ":".join(f"{b:02X}" for b in atqa)
         return {"uid": uid, "atqa": atqa_str, "sak": sak}
 
-    def _poll_nfc_a(self) -> "dict | None":
+    def _poll_nfc_a(
+        self, on_detected: "Callable[[dict], None] | None" = None,
+    ) -> "dict | None":
         """_select_any_tag() plus the passive, read-only follow-ups a plain
         scan offers for the tag family found (Type 2 NDEF/GET_VERSION, or an
         opportunistic RATS for an ISO-DEP tag) before halting it.
@@ -1245,6 +1260,8 @@ class RealNfcHAL(NfcPort):
         if found is None:
             return None
         sak = found["sak"]
+        if on_detected is not None:
+            on_detected({"uid": found["uid"], "type": "NFC-A", "atqa": found["atqa"], "sak": sak})
 
         # SAK bit 0x00 (exactly) = Type 2 / Ultralight-compatible; NDEF read
         # is only meaningful for that family. Done while still selected,
@@ -1321,7 +1338,8 @@ class RealNfcHAL(NfcPort):
         self._configure_nfc_a()
         self._discovery_enabled = True
 
-    def scan(self, timeout_s: float = 3.0) -> list[dict]:
+    def scan(self, timeout_s: float = 3.0,
+             on_detected: "Callable[[dict], None] | None" = None) -> list[dict]:
         # A stale ISO-DEP or MIFARE Classic session (a caller that skipped
         # apdu_close()/mifare_classic_close()) must not leak into a
         # plain scan; the fresh WUPA below re-arbitrates the field
@@ -1334,7 +1352,7 @@ class RealNfcHAL(NfcPort):
             self._start_nfc_a()
             deadline = time.monotonic() + timeout_s
             while time.monotonic() < deadline:
-                tag = self._poll_nfc_a()
+                tag = self._poll_nfc_a(on_detected=on_detected)
                 if tag is not None:
                     return [tag]
                 time.sleep(0.05)
@@ -1455,7 +1473,8 @@ class RealNfcHAL(NfcPort):
     # -- NDEF write --------------------------------------------------------- #
 
     def write_ndef(self, message: bytes, timeout_s: float = 5.0,
-                    on_progress: "Callable[[int, int], None] | None" = None) -> "dict | None":
+                    on_progress: "Callable[[int, int], None] | None" = None,
+                    stop: "Callable[[], bool] | None" = None) -> "dict | None":
         self._apdu_active = False
         self._classic_auth_active = False
         self._ensure_hw()
@@ -1469,6 +1488,14 @@ class RealNfcHAL(NfcPort):
             self._start_nfc_a()
             deadline = time.monotonic() + timeout_s
             while time.monotonic() < deadline:
+                if stop is not None and stop():
+                    # A caller BACKing out of the wait (tools/nfc/nfc.py's
+                    # Write screen, issue found 2026-12-02: BACK was
+                    # previously ignored outright for up to the full 15s
+                    # timeout_s) -- same outcome as a plain timeout with no
+                    # mismatch seen, since there is nothing more useful to
+                    # report for a wait the caller itself gave up on.
+                    return None
                 found = self._select_any_tag()
                 if found is None:
                     time.sleep(0.05)
@@ -1778,11 +1805,13 @@ class RealNfcHAL(NfcPort):
                     timeout_s)
             return None
         self._listen_rx_end_t = time.perf_counter()
+        available = 0
         for _ in range(3):
-            if self._fifo_size() > 0:
+            available = self._fifo_size()
+            if available > 0:
                 break
             time.sleep(0.001)
-        data = self._read_fifo_bytes(32)
+        data = self._read_fifo_bytes(32, available)
         return data if data else None
 
     def _listen_send(self, frame: bytes, *, with_crc: bool) -> None:
@@ -1820,7 +1849,11 @@ class RealNfcHAL(NfcPort):
         without new RF-level evidence (e.g. a logic analyzer / spectrum
         capture on the antenna itself) that neither Proxmark's trace nor
         this driver's own register state can provide."""
-        self._clear_interrupts()
+        # Software-only: forget a TX_END left over from an earlier reply. The old
+        # _clear_interrupts() here cost up to a dozen SPI transactions (each one a
+        # GIL hand-off) on the RX_END -> TRANSMIT path, where the reader allows
+        # only a few milliseconds.
+        self._stored_interrupts &= ~_IRQ_TX_END
         # Safe point to empty the FIFO: the reader is waiting for this very
         # reply, so no frame can be arriving (see _listen_wait_rx()).
         self._direct_command(_CMD_CLEAR_FIFO)
@@ -1883,6 +1916,46 @@ class RealNfcHAL(NfcPort):
                 _log.warning("nfc_emulate: served GET_VERSION -> %s", list(version))
                 fire({"kind": "get_version"})
                 continue
+            if version and frame[0] == _CMD_TYPE2_READ_SIG and len(frame) >= 2 and frame[1] == 0x00:
+                # A real NTAG21x answers this; silence made a Flipper Zero give up on the
+                # whole session (its timeout), then misread the tag as NTAG203. The
+                # signature is not captured by scan()/.nfc, so it is all zeros -- the
+                # same stand-in M5Stack's own emulation uses.
+                self._listen_send(bytes(32), with_crc=True)
+                _log.warning("nfc_emulate: served READ_SIG (zeros)")
+                continue
+            if version and frame[0] == _CMD_TYPE2_READ_CNT and len(frame) >= 2 and frame[1] <= 0x02:
+                self._listen_send(bytes(3), with_crc=True)
+                _log.warning("nfc_emulate: served READ_CNT %d (zero)", frame[1])
+                continue
+            if version and frame[0] == _CMD_TYPE2_CHECK_TEARING and len(frame) >= 2:
+                # A real NTAG21x answers this with the counter's tearing flag;
+                # silence here is harmless by itself (the Flipper just moves on
+                # to PWD_AUTH after its own timeout) but still costs a timeout
+                # window during the session for nothing.
+                self._listen_send(bytes([_NTAG_TEARING_FLAG_DEFAULT]), with_crc=True)
+                _log.warning("nfc_emulate: served CHECK_TEARING %d -> never torn", frame[1])
+                continue
+            if version and frame[0] == _CMD_TYPE2_PWD_AUTH and len(frame) >= 5:
+                # Real hardware (2026-12-02, user report): a Flipper read all
+                # 135 pages but still showed "password-protected pages!" and
+                # docked 2 pages to 133/135 -- its basic read flow always ends
+                # with this command, tried with the factory default password,
+                # and treats silence as a failed/protected authentication. An
+                # unprotected NTAG21x (the only kind scan() can ever capture a
+                # usable page dump from) always accepts that default password,
+                # so answering it the same way matches the real card; any
+                # other password -- which we have no way to have learned from
+                # a read-only scan -- gets the same NAK stand-in as an
+                # out-of-range READ/WRITE.
+                password = bytes(frame[1:5])
+                if password == _NTAG_DEFAULT_PASSWORD:
+                    self._listen_send(_NTAG_DEFAULT_PACK, with_crc=True)
+                    _log.warning("nfc_emulate: served PWD_AUTH -> default PACK")
+                else:
+                    self._listen_send(bytes([0x00]), with_crc=False)
+                    _log.warning("nfc_emulate: NAKed PWD_AUTH with a non-default password")
+                continue
             if frame[0] == _CMD_TYPE2_READ and len(frame) >= 2 and pages:
                 page = frame[1]
                 if page >= len(pages):
@@ -1914,6 +1987,27 @@ class RealNfcHAL(NfcPort):
                 _log.warning("nfc_emulate: served WRITE page=%d <- %s", page, frame[2:6])
                 fire({"kind": "write", "page": page})
                 continue
+            if len(frame) == 1 and frame[0] in (_SHORT_FRAME_REQA, _SHORT_FRAME_WUPA):
+                # ISO14443-3: WUPA always re-wakes a tag regardless of its
+                # current state, even already SELECTED -- a reader may send
+                # it instead of HLTA to start a fresh read phase; REQA does
+                # the same outside HALT, which this chip never reaches
+                # mid-session (only _arm_sense()'s own GOTO_SLEEP does).
+                # Real hardware (2026-12-02): a Proxmark3's `hf mfu info`
+                # stalled on every one of three tries, always right here,
+                # right after READ_CNT, never reaching Signature/Version/
+                # Configuration/Password the way the same read against a
+                # Flipper Zero did. Falling through to the generic
+                # "too short, keep waiting" branch below left the chip's
+                # automatic responder unarmed for the rest of this
+                # function's 0.5s command timeout -- long after Proxmark's
+                # own much shorter retry window had already passed, so it
+                # gave up. Returning here instead lets the OUTER loop's
+                # _arm_sense() run right away, same as it does on HLTA.
+                _log.warning(
+                    "nfc_emulate: reader re-issued %s mid-session, ending it so sense re-arms now",
+                    "WUPA" if frame[0] == _SHORT_FRAME_WUPA else "REQA")
+                return
             # TEMPORARY diagnostic (2026-12-02): every real ISO14443-3/Type 2
             # full-byte command carries at least a 1-byte command plus its
             # own 2-byte CRC (3 bytes total) -- confirmed on real hardware

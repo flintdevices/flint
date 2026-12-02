@@ -530,6 +530,27 @@ def test_scan_reads_tag_uid_and_sak():
     assert tag["atqa"] == "00:44"
 
 
+def test_scan_fires_on_detected_before_the_slower_type2_reads():
+    # Feedback 2026-12-02: the Read screen had no way to tell "a tag is
+    # detected and being read" from "still waiting for one" until the whole
+    # scan() call returned -- which, for an NTAG215's full 135-page dump,
+    # can take a noticeable moment the person should be told to hold still
+    # for. on_detected fires right after anticollision/SELECT, before any
+    # of that.
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=_TEST_TAG)
+    detected = []
+    result = hal.scan(timeout_s=0.5, on_detected=detected.append)
+    assert detected == [{"uid": "04:81:B9:52", "type": "NFC-A", "atqa": "00:44", "sak": 0x00}]
+    assert result[0]["uid"] == "04:81:B9:52"
+
+
+def test_scan_does_not_fire_on_detected_when_no_tag_is_present():
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=None)
+    detected = []
+    hal.scan(timeout_s=0.05, on_detected=detected.append)
+    assert detected == []
+
+
 def test_scan_reads_ndef_text_record_from_type2_tag():
     """Issue #65 (NFC Tag Read), rescoped to the native onboard HAL: reading
     NDEF content from a Type 2 (Ultralight/NTAG-compatible, SAK=0x00) tag,
@@ -830,6 +851,19 @@ def test_scan_after_an_abandoned_apdu_session_still_works():
 def test_write_ndef_returns_none_when_no_tag_is_presented():
     hal, gpio, ext5v, fake_spi = _make_hal(tag=None)
     assert hal.write_ndef(b"hello", timeout_s=0.05) is None
+
+
+def test_write_ndef_stops_early_when_stop_fires():
+    # Bug found 2026-12-02: BACK did nothing while this call was waiting for
+    # a tag -- it blocks for up to timeout_s with no way out before `stop`
+    # existed. No tag ever presented here; `stop` fires on the very first
+    # check, so this must return near-instantly, not after `timeout_s`.
+    hal, gpio, ext5v, fake_spi = _make_hal(tag=None)
+    t0 = time.monotonic()
+    result = hal.write_ndef(b"hello", timeout_s=5.0, stop=lambda: True)
+    elapsed = time.monotonic() - t0
+    assert result is None
+    assert elapsed < 1.0, f"took {elapsed:.3f}s -- stop did not cut the wait short"
 
 
 def test_write_ndef_refuses_a_non_type2_tag():

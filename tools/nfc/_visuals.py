@@ -50,6 +50,41 @@ def draw_waiting(c, img, t, rect, title: str, lines: list[str], *,
         c.text((tx, by + 10), f"{left}s left", font=small, fill=t.muted)
 
 
+def draw_card_status(c, img, t, rect, title: str, lines: list[str], *,
+                      found: bool = False, title_color=None) -> tuple[int, int, int]:
+    """Static card (round 32, 2026-12-02) + plain-language status, sized to
+    fill most of the given rect -- no animation anywhere in it. A radar/
+    circle animation at the very low frame rate a Mimic session needs to
+    stay clear of reader timing (tools/nfc/nfc.py's `_EMULATE_UI_FPS`)
+    looked broken/choppy rather than alive, and the old small icon-plus-
+    caption corner left most of the screen blank; a Write-in-progress
+    screen had the same two problems independent of any FPS cap. Keep
+    `title` to a short word (it's drawn at `font_size_lg`) and `lines`
+    short enough to fit the remaining width at `font_size_sm`. Used by the
+    Read tab's wait state, the Write tab's in-progress and result states,
+    and the Mimic tab's active state.
+
+    Returns `(x, y, width)` of the text column right below the last line,
+    so a caller with one more thing to draw there (Write's ProgressBar)
+    doesn't have to redo this layout's math."""
+    x, y, w, h = rect
+    card_w = min(w * 2 // 5, 150)
+    card_h = min(h, int(card_w / 1.56))
+    card_w = int(card_h * 1.56)
+    card_y = y + (h - card_h) // 2
+    CardGlyph(found=found, phase=0.0).render(c, img, (x, card_y, card_w, card_h))
+    tx = x + card_w + 14
+    tw = (x + w) - tx
+    ty = y + max(0, (h - (t.font_size_lg + 8 + len(lines) * (t.font_size_sm + 6))) // 2)
+    c.text((tx, ty), title, font=_default_font(t.font_size_lg), fill=title_color or t.fg)
+    ty += t.font_size_lg + 10
+    small = _default_font(t.font_size_sm)
+    for line in lines:
+        c.text((tx, ty), line, font=small, fill=t.muted)
+        ty += t.font_size_sm + 6
+    return tx, ty, tw
+
+
 def draw_error(c, img, t, rect, error: "str | None") -> None:
     x, y, w, h = rect
     headline, tips = error_tips(error)

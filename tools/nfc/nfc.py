@@ -23,7 +23,7 @@ from pixie.screens.file_browser_screen import FileBrowserScreen
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import (
-    CardGlyph, ProgressBar, RadarPulse, ScrollableTable, StringEditor, ROW_H,
+    ProgressBar, ScrollableTable, StringEditor, ROW_H,
 )
 from flint.hal import _mifare_classic
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
@@ -37,7 +37,7 @@ from tools.nfc._ndef import (
 from tools.nfc._nfcfile import (
     build_iso14443_3a, build_iso14443_4a, build_mifare_classic, build_ntag_ultralight,
 )
-from tools.nfc._visuals import anim_phase, draw_error, draw_waiting
+from tools.nfc._visuals import draw_card_status, draw_error
 
 _HOME_ROWS = (
     ("Read", "Scan any tag"),
@@ -51,12 +51,15 @@ _POLL_TIMEOUT_S = 0.5
 _POLL_PAUSE_S = 0.3
 _JOIN_TIMEOUT_S = 1.0
 # UI frame rate while emulating (ctx.ui_fps_cap). A reader gives the emulation
-# thread ~5 ms to answer; the 30 FPS render loop (~62 ms of CPU per frame on
-# the device) starves it of the GIL, so replies reached the reader only ~20%
-# of the time. At 3 FPS the loop is ~19% busy and only the radar/card
-# animation gets choppy. Round 31, see docs/superpowers/specs/
-# 2026-12-01-nfc-card-emulation-design.md.
-_EMULATE_UI_FPS = 3.0
+# thread only a few milliseconds to answer, and one UI frame holds the GIL for
+# ~40 ms on this CPU, so any frame that overlaps a reader session can make a
+# reply late -- a Flipper Zero abandons a 135-page read at the first late reply
+# (it falls back to PWD_AUTH), which a rate of a few FPS made near-certain. At
+# 0.2 FPS about nine sessions in ten see no frame at all, and the main loop
+# polls keys independently of the frame rate, so BACK still stops emulation at
+# once. The cost: the radar animation and the live counters refresh every 5 s.
+# Round 31, see docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md.
+_EMULATE_UI_FPS = 0.2
 
 # ISO 14443-3 SAK -> tag family. A hint only: clones and re-programmed cards
 # can report a SAK that does not match their real silicon. (Ported
@@ -230,6 +233,42 @@ def _tag_from_nfc_file(nfc_file) -> dict:
         if version:
             tag["version"] = version
     return tag
+
+
+def _ndef_message_from_nfc_file(nfc_file) -> bytes:
+    """Extracts the raw NDEF message from a saved NTAG/Ultralight file's page
+    dump (pages 4+, past UID/Internal/Lock/CC), parsing the TLV the same way
+    a real Type 2 tag's memory is laid out. b"" if there is no Message TLV
+    (0x03) -- an unformatted or empty tag."""
+    page_entries = sorted(nfc_file.get_prefixed("Page "), key=lambda kv: int(kv[0].split()[1]))
+    memory = b"".join(bytes.fromhex(v.replace(" ", "")) for _, v in page_entries[4:])
+    offset = 0
+    while offset + 2 <= len(memory):
+        tlv_type, length = memory[offset], memory[offset + 1]
+        if tlv_type == 0x03:
+            return memory[offset + 2:offset + 2 + length]
+        if tlv_type == 0x00:
+            offset += 1
+            continue
+        offset += 2 + length
+    return b""
+
+
+def _saved_ndef_summary(nfc_file) -> str:
+    """Same plain-language summary `_ndef_summary()` shows for a freshly
+    scanned tag, derived from a saved file's own page dump instead of a
+    scan()-shaped tag dict's "ndef" key -- a Saved file detail view has no
+    such dict, only the pages it was saved with (found 2026-12-02: the data
+    was already on disk, the Saved view just never showed it)."""
+    message = _ndef_message_from_nfc_file(nfc_file)
+    if not message:
+        return "empty"
+    try:
+        records = parse_message(message)
+    except NdefError:
+        return f"{len(message)}B"
+    first = next((r for r in records if r.summary), None)
+    return (first.summary if first else f"{len(message)}B")[:40]
 
 
 # Editable rows per Write kind, in display order, after the always-present
@@ -408,6 +447,13 @@ h       This help
         self._read_stop = threading.Event()
         self._read_thread: "threading.Thread | None" = None
         self._read_error: "str | None" = None
+        # Set the instant nfc_scan()'s on_detected fires (anticollision/
+        # SELECT done, before the slower page-by-page dump that follows --
+        # an NTAG215's full 135 pages take a noticeable moment) so the Read
+        # screen can say "don't move" instead of a generic "place a tag"
+        # prompt right up to the point the whole scan() call returns
+        # (feedback 2026-12-02).
+        self._read_detected = False
 
         # Read -> Key Attack (MIFARE Classic dictionary attack, issue #224):
         # auto-starts the instant a Classic tag is found, no manual step.
@@ -465,6 +511,8 @@ h       This help
         self._write_outcome: "tuple[str, str] | None" = None
         self._write_progress: "tuple[int, int]" = (0, 0)
         self._write_started = 0.0
+        self._write_stop = threading.Event()
+        self._write_thread: "threading.Thread | None" = None
         self._write_offer_save = False
         self._write_preset_message: "bytes | None" = None
         self._write_last_message: "bytes | None" = None
@@ -485,6 +533,7 @@ h       This help
         self._stop_read()
         self._stop_classic_attack()
         self._stop_emulate()
+        self._stop_write()
         ctx.ui_fps_cap = None  # in case the worker outlived its join timeout
 
     # ------------------------------------------------------------------ #
@@ -590,9 +639,13 @@ h       This help
     def _start_read(self) -> None:
         self._read_found_tag = None
         self._read_error = None
+        self._read_detected = False
         self._read_stop.clear()
         self._read_thread = threading.Thread(target=self._read_worker, daemon=True)
         self._read_thread.start()
+
+    def _on_read_detected(self, tag: dict) -> None:
+        self._read_detected = True
 
     def _stop_read(self) -> None:
         self._read_stop.set()
@@ -615,7 +668,7 @@ h       This help
                 self._read_error = str(caps.get("error") or "No NFC hardware detected")
                 return
             while not self._read_stop.is_set():
-                tags = self._ctx.hal.nfc_scan(timeout_s=_POLL_TIMEOUT_S)
+                tags = self._ctx.hal.nfc_scan(timeout_s=_POLL_TIMEOUT_S, on_detected=self._on_read_detected)
                 if self._read_stop.is_set():
                     break
                 if tags:
@@ -645,8 +698,14 @@ h       This help
 
         if self._read_error:
             draw_error(c, img, t, body, self._read_error)
+        elif self._read_detected:
+            # Same wording and look as the Classic-attack screen's own
+            # "don't move" state (_render_read_classic_attack) -- shared
+            # vocabulary across every NFC screen that has a brief slow read
+            # right after detection (feedback 2026-12-02).
+            draw_card_status(c, img, t, body, "Don't move", ["Reading the tag..."], found=True)
         else:
-            draw_waiting(c, img, t, body, "Place a tag on the reader", ["Hold a tag or card flat", "on the reader."])
+            draw_card_status(c, img, t, body, "Waiting", ["Place a tag on the", "reader, flat and centered."])
         render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
 
     def _on_key_read(self, key: str) -> "str | None":
@@ -677,11 +736,27 @@ h       This help
         rows = [
             ["UID", tag["uid"]],
             ["TYPE", _short_family(tag.get("sak")) or tag["type"]],
+        ]
+        # The exact chip (e.g. "NTAG215") beats the generic Type 2/Ultralight
+        # family whenever GET_VERSION identified it -- scan() already carries
+        # this (it's what lets Saved -> Mimic answer GET_VERSION correctly),
+        # it was just never shown here (found 2026-12-02).
+        chip = _chip_name(tag.get("version"))
+        if chip:
+            rows.append(["CHIP", chip])
+        rows += [
             ["NDEF", _ndef_summary(tag)],
             ["PAGES", page_stat],
         ]
         self._read_detail_table.rows = rows
-        table_h = ROW_H * (len(rows) + 1)
+        # Bounded to the actual space above the action bar and scrollable
+        # (ScrollableTable already supports UP/DOWN + a scrollbar; this
+        # table just never gave it a rect smaller than "every row" before)
+        # -- CHIP/NDEF/PAGES above grew this past 4 rows (TYPE/UID/ATQA/SAK)
+        # for the first time, and an unbounded table_h drew straight over
+        # the action bar underneath it (found 2026-12-02).
+        reserve = 20 if self._read_save_msg else 0
+        table_h = min(ROW_H * (len(rows) + 1), h - ACTION_BAR_H - _PAD_Y - content_top - reserve)
         self._read_detail_table.render(c, img, (0, content_top, w, table_h))
 
         if self._read_save_msg:
@@ -700,6 +775,9 @@ h       This help
                            key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _on_key_read_detail(self, key: str) -> "str | None":
+        if key in ("UP", "DOWN"):
+            self._read_detail_table.on_key(key)
+            return None
         if key in ("OK", KEY1):
             tag = self._current_read_tag()
             if tag is not None:
@@ -789,16 +867,15 @@ h       This help
         draw_tool_header(c, img, "KEY ATTACK", title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
         small = _default_font(t.font_size_xs)
-        med = _default_font(t.font_size_md)
 
         if self._classic_attack_running:
             done, total = self._classic_attack_progress
-            c.text((_PAD_X, top), "Card found — don't move it.", font=med, fill=SUCCESS)
-            c.text((_PAD_X, top + 20), "Trying keys against each sector...", font=small, fill=t.muted)
+            body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
+            tx, ty, tw = draw_card_status(c, img, t, body, "Don't move",
+                                           ["Trying keys against", "each sector..."], found=True)
             if total:
-                ProgressBar(fraction=done / total, color=t.accent).render(
-                    c, img, (_PAD_X, top + 40, w - 2 * _PAD_X, 8))
-                c.text((_PAD_X, top + 52), f"Sector {done}/{total}", font=small, fill=t.muted)
+                ProgressBar(fraction=done / total, color=t.accent).render(c, img, (tx, ty, tw, 8))
+                c.text((tx, ty + 10), f"Sector {done}/{total}", font=small, fill=t.muted)
             render_key_hints(c, img, hints=[("ESC", "Cancel")], text_color=t.muted)
             return
 
@@ -1055,6 +1132,20 @@ h       This help
                 ["ATQA", nfc_file.get("ATQA") or "-"],
                 ["SAK", nfc_file.get("SAK") or "-"],
             ]
+            # The specific chip, page count and stored NDEF payload were
+            # already on disk but never shown here (found 2026-12-02) --
+            # every NTAG/Ultralight file carries them (_nfcfile.py's
+            # build_ntag_ultralight always sets "NTAG/Ultralight type",
+            # "Pages total" and "Pages read" when the chip/page dump is
+            # known from a real scan).
+            if nfc_file.device_type == "NTAG/Ultralight":
+                chip = nfc_file.get("NTAG/Ultralight type")
+                if chip:
+                    rows.append(["CHIP", chip])
+                total, read = nfc_file.get("Pages total"), nfc_file.get("Pages read")
+                if total:
+                    rows.append(["PAGES", f"{read}/{total}" if read else total])
+                rows.append(["NDEF", _saved_ndef_summary(nfc_file)])
         except Exception as exc:
             # The exception message can be arbitrarily long (it can quote
             # the malformed line) -- the full reason goes in the same
@@ -1063,7 +1154,13 @@ h       This help
             unreadable_reason = str(exc)[:40]
             rows = [["TYPE", "Unreadable"]]
         self._saved_file_table.rows = rows
-        table_h = ROW_H * (len(rows) + 1)
+        # Bounded and scrollable, same reasoning and fix as
+        # _render_read_detail's table just above (found 2026-12-02): CHIP/
+        # PAGES/NDEF grew this past 4 rows for the first time, and an
+        # unbounded table_h drew straight over the action bar underneath.
+        # 22px reserved for a possible one-line alert right below it
+        # (unreadable/blocked-write), whether or not one actually shows.
+        table_h = min(ROW_H * (len(rows) + 1), h - ACTION_BAR_H - _PAD_Y - content_top - 22)
         self._saved_file_table.render(c, img, (0, content_top, w, table_h))
 
         pad_top = content_top + table_h + _PAD_Y
@@ -1081,6 +1178,9 @@ h       This help
         render_action_bar(c, img, [label for label, _ in self._saved_actions], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _on_key_saved_file(self, key: str) -> "str | None":
+        if key in ("UP", "DOWN"):
+            self._saved_file_table.on_key(key)
+            return None
         action: str | None = None
         if key == "OK" and self._saved_actions:          # OK = first slot
             action = self._saved_actions[0][1]
@@ -1169,23 +1269,19 @@ h       This help
         if self._write_step == 1:
             if self._writing:
                 done, total = self._write_progress
-                CardGlyph(found=False, phase=anim_phase()).render(c, img, (body[0], body[1], 56, 36))
-                RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (body[0] + 2, body[1] + 38, 52, 40))
-                c.text((body[0] + 68, body[1] + 2), "Place a blank tag", font=_default_font(t.font_size_md), fill=t.fg)
+                tx, ty, tw = draw_card_status(c, img, t, body, "Writing",
+                                               ["Place a blank tag", "on the reader."])
                 if total:
-                    ProgressBar(fraction=done / total, color=t.accent).render(
-                        c, img, (body[0] + 68, body[1] + 24, body[2] - 68, 8))
-                    c.text((body[0] + 68, body[1] + 34), f"{done}/{total} pages", font=small, fill=t.muted)
+                    ProgressBar(fraction=done / total, color=t.accent).render(c, img, (tx, ty, tw, 8))
+                    c.text((tx, ty + 10), f"{done}/{total} pages", font=small, fill=t.muted)
             else:
-                draw_waiting(c, img, t, body, "Place a blank tag", ["Hold it flat on the reader."])
+                draw_card_status(c, img, t, body, "Waiting", ["Place a blank tag", "on the reader."])
             render_key_hints(c, img, hints=[("ESC", "Cancel")], text_color=t.muted)
             return
 
         label, detail = self._write_outcome or ("error", "unknown")
         if label == "ok":
-            CardGlyph(found=True, phase=anim_phase()).render(c, img, (body[0], body[1], 72, 46))
-            c.text((body[0] + 84, body[1] + 8), "Written ✓", font=_default_font(t.font_size_md), fill=t.fg)
-            c.text((body[0] + 84, body[1] + 26), detail[:26], font=small, fill=t.muted)
+            draw_card_status(c, img, t, body, "Written", [detail[:26]], found=True)
             if self._write_offer_save:
                 render_action_bar(c, img, ["Save"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
                 return
@@ -1199,7 +1295,15 @@ h       This help
         if self._write_step == 0:
             return self._on_key_write_build(key)
         if self._write_step == 1:
-            if key == "BACK" and not self._writing:
+            if key == "BACK":
+                # Previously ignored outright while self._writing (bug found
+                # 2026-12-02): the worker blocks on nfc_write_ndef()'s own
+                # up-to-15s wait for a tag, which BACK did nothing to
+                # shorten, so ESC only "worked" once that wait timed out on
+                # its own. _stop_write() now cancels it directly (ADR-0022:
+                # ESC always exits/cancels).
+                if self._writing:
+                    self._stop_write()
                 self._write_step = 0
                 self._screen = "home"
             return None
@@ -1242,14 +1346,30 @@ h       This help
         self._writing = True
         self._write_progress = (0, 0)
         self._write_started = time.monotonic()
-        threading.Thread(target=self._write_worker, args=(message,), daemon=True).start()
+        self._write_stop.clear()
+        self._write_thread = threading.Thread(target=self._write_worker, args=(message,), daemon=True)
+        self._write_thread.start()
 
     def _on_write_progress(self, done: int, total: int) -> None:
         self._write_progress = (done, total)
 
+    def _stop_write(self) -> None:
+        self._write_stop.set()
+        thread = self._write_thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=_JOIN_TIMEOUT_S)
+
     def _write_worker(self, message: bytes) -> None:
         try:
-            result = self._ctx.hal.nfc_write_ndef(message, timeout_s=15.0, on_progress=self._on_write_progress)
+            result = self._ctx.hal.nfc_write_ndef(
+                message, timeout_s=15.0, on_progress=self._on_write_progress,
+                stop=self._write_stop.is_set)
+            if self._write_stop.is_set():
+                # Cancelled via BACK (_on_key_write already moved the screen
+                # away) -- nothing to show, and setting an outcome now would
+                # otherwise race the key handler's own navigation and flash
+                # a stale "no tag found" result right after backing out.
+                return
             if result is None:
                 self._write_outcome = ("error", "no tag found")
             elif result["written"]:
@@ -1259,10 +1379,12 @@ h       This help
             else:
                 self._write_outcome = ("error", str(result["reason"]))
         except Exception as exc:
-            self._write_outcome = ("error", str(exc))
+            if not self._write_stop.is_set():
+                self._write_outcome = ("error", str(exc))
         finally:
             self._writing = False
-            self._write_step = 2
+            if not self._write_stop.is_set():
+                self._write_step = 2
 
     def _save_last_write(self) -> None:
         last_message = self._write_last_message
@@ -1282,20 +1404,7 @@ h       This help
         """Entry point used by the Saved file view's Write button: replays
         the file's stored NDEF message instead of building a new one, so
         the flow starts at Place, not Build."""
-        page_entries = sorted(nfc_file.get_prefixed("Page "), key=lambda kv: int(kv[0].split()[1]))
-        memory = b"".join(bytes.fromhex(v.replace(" ", "")) for _, v in page_entries[4:])
-        message = b""
-        offset = 0
-        while offset + 2 <= len(memory):
-            tlv_type, length = memory[offset], memory[offset + 1]
-            if tlv_type == 0x03:
-                message = memory[offset + 2:offset + 2 + length]
-                break
-            if tlv_type == 0x00:
-                offset += 1
-                continue
-            offset += 2 + length
-        self._write_preset_message = message
+        self._write_preset_message = _ndef_message_from_nfc_file(nfc_file)
         self._write_step = 0
         self._start_write()
 
@@ -1341,15 +1450,13 @@ h       This help
             self._ctx.ui_fps_cap = None
 
     def _render_emulate(self, c: Any, img: Any, theme: Any) -> None:
-        from flint.display.config import _default_font
         from flint.ui.primitives import draw_alert
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
         draw_tool_header(c, img, "EMULATE", title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
-        small = _default_font(t.font_size_xs)
-        med = _default_font(t.font_size_md)
+        body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
         counts = self._emulate_counts
         # "selected" (the reader completed anticollision/SELECT) is shown
         # even for tag types with no Type 2 memory (Classic/DESFire/plain
@@ -1361,18 +1468,16 @@ h       This help
                    f"{counts.get('read', 0)} reads · {counts.get('write', 0)} writes")
 
         if self._emulate_error:
-            body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
             draw_error(c, img, t, body, self._emulate_error)
             render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
             return
 
         if self._emulate_running:
-            CardGlyph(found=self._emulate_selected, phase=anim_phase()).render(c, img, (_PAD_X, top + 4, 56, 36))
-            RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (_PAD_X + 2, top + 42, 52, 40))
-            tx = _PAD_X + 68
-            c.text((tx, top + 2), "Emulating", font=med, fill=t.fg)
-            c.text((tx, top + 24), "Present to a reader", font=small, fill=t.muted)
-            c.text((tx, top + 40), summary, font=small, fill=t.muted)
+            draw_card_status(
+                c, img, t, body, "Emulating",
+                ["Present to a reader.", f"Selected {counts.get('selected', 0)}x",
+                 f"{counts.get('read', 0)} reads · {counts.get('write', 0)} writes"],
+                found=self._emulate_selected)
             render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=t.muted)
             return
 
@@ -1382,7 +1487,16 @@ h       This help
     def _on_key_emulate(self, key: str) -> "str | None":
         if self._emulate_running:
             if key == "BACK":
+                # Used to just stop and stay on an "Emulation stopped --
+                # Selected Nx..." screen, needing a second BACK/OK to
+                # actually leave (user feedback, 2026-12-02: go straight
+                # back to the tag details, from Read or from Saved, either
+                # way -- that summary screen isn't needed at all).
+                # _stop_emulate() joins the worker thread (with a timeout),
+                # so this is still synchronous and safe to follow with an
+                # immediate navigation.
                 self._stop_emulate()
+                self._screen = self._emulate_return_screen
             return None
         if key in ("OK", "BACK"):
             self._screen = self._emulate_return_screen

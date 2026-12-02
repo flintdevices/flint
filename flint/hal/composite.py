@@ -125,11 +125,11 @@ class CompositeHAL(FlintHAL):
 
     # NFC
     def nfc_capabilities(self):                                            return self._nfc.capabilities()
-    def nfc_scan(self, timeout_s=3.0):                                     return self._nfc.scan(timeout_s)
+    def nfc_scan(self, timeout_s=3.0, on_detected=None):                   return self._nfc.scan(timeout_s, on_detected)
     def nfc_apdu_select(self, timeout_s=5.0):                              return self._nfc.apdu_select(timeout_s)
     def nfc_apdu_transceive(self, apdu, timeout_s=3.0):                    return self._nfc.apdu_transceive(apdu, timeout_s)
     def nfc_apdu_close(self):                                              return self._nfc.apdu_close()
-    def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):     return self._nfc.write_ndef(message, timeout_s, on_progress)
+    def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None, stop=None): return self._nfc.write_ndef(message, timeout_s, on_progress, stop)
     def nfc_mifare_classic_auth(self, block, key, key_type, timeout_s=3.0): return self._nfc.mifare_classic_auth(block, key, key_type, timeout_s)
     def nfc_mifare_classic_read_block(self, block):                        return self._nfc.mifare_classic_read_block(block)
     def nfc_mifare_classic_close(self):                                    return self._nfc.mifare_classic_close()

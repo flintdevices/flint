@@ -443,7 +443,10 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
-    def nfc_scan(self, timeout_s: float = 3.0) -> "list[dict]":
+    def nfc_scan(
+        self, timeout_s: float = 3.0,
+        on_detected: "Callable[[dict], None] | None" = None,
+    ) -> "list[dict]":
         """Scan for NFC tags. Returns list of tag dicts.
 
         Each tag dict: {"uid": str, "type": str, "atqa": str | None, "sak": int | None}
@@ -453,6 +456,14 @@ class FlintHAL(ABC):
         GET_VERSION reply identifying the exact chip); both are omitted when the
         tag does not provide them. ISO-DEP tags (sak & 0x20) may carry "ats"
         (bytes, the raw ATS reply including its TL byte) when RATS succeeded.
+
+        `on_detected({"uid","type","atqa","sak"})`, when given, fires once
+        anticollision/SELECT succeeds -- before the slower follow-up reads
+        (an NTAG215's full 135-page dump can take a noticeable moment) --
+        so a caller can tell the person to hold the tag still instead of
+        showing a generic "place a tag" prompt right up to the moment it's
+        fully read (found 2026-12-02: the Read screen had no way to know a
+        tag had even been detected until the whole scan() call returned).
         """
         ...
 
@@ -500,6 +511,7 @@ class FlintHAL(ABC):
     def nfc_write_ndef(
         self, message: bytes, timeout_s: float = 5.0,
         on_progress: "Callable[[int, int], None] | None" = None,
+        stop: "Callable[[], bool] | None" = None,
     ) -> "dict | None":
         """Waits up to timeout_s for a Type 2 (Ultralight/NTAG-compatible,
         SAK 0x00) tag already formatted with an NDEF Capability Container,
@@ -509,7 +521,11 @@ class FlintHAL(ABC):
         tag is found: written=False with a human-readable "reason" covers
         every expected failure (not Type 2, not NDEF-formatted, read-only,
         or message too large for the tag's capacity) without raising.
-        Returns None only if no tag was presented within timeout_s.
+        Returns None if no tag was presented within timeout_s, or if `stop`
+        starts returning True while still waiting for one -- a caller BACKing
+        out of a 15s wait must not have to wait the rest of it out (issue
+        found 2026-12-02: BACK was previously ignored outright while this
+        call was in flight).
 
         `on_progress(pages_done, pages_total)`, when given, is called after
         each page is written and verified by read-back -- lets a caller

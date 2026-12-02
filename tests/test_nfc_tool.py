@@ -1,6 +1,7 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import threading
 import time
 import pytest
 from PIL import Image
@@ -57,7 +58,7 @@ def test_nfc_tool_home_navigation_enters_read(tool, ctx, monkeypatch):
     # thread can find one and leave "read" before this test's own next
     # line runs -- irrelevant to what this test actually checks (menu
     # navigation), so scanning finds nothing here instead of racing it.
-    monkeypatch.setattr(ctx.hal, "nfc_scan", lambda timeout_s=3.0: [])
+    monkeypatch.setattr(ctx.hal, "nfc_scan", lambda timeout_s=3.0, on_detected=None: [])
     tool.init(ctx)
     assert tool._screen == "home"
     tool.on_key(ctx, "OK")   # Home's first row is Read
@@ -72,13 +73,32 @@ def test_nfc_tool_home_navigation_enters_read(tool, ctx, monkeypatch):
 # --------------------------------------------------------------------------- #
 
 def test_read_screen_shows_waiting_state(tool, ctx, monkeypatch):
-    monkeypatch.setattr(ctx.hal, "nfc_scan", lambda timeout_s=3.0: [])
+    monkeypatch.setattr(ctx.hal, "nfc_scan", lambda timeout_s=3.0, on_detected=None: [])
     tool.init(ctx)
     tool.on_key(ctx, "OK")  # Home -> Read
     assert tool._screen == "read"
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)   # waiting state must not crash before any tag is found
+    tool.deinit(ctx)
+
+
+def test_on_read_detected_sets_the_flag_start_read_resets_it(tool, ctx, monkeypatch):
+    """`_read_worker` passes `_on_read_detected` as `nfc_scan`'s on_detected
+    -- a direct unit test, same spirit as the HAL-level
+    test_scan_fires_on_detected_before_the_slower_type2_reads, that this
+    tool wires it up and that a fresh _start_read() doesn't carry a stale
+    True from a previous read into the next one's initial render. nfc_scan
+    is stubbed to never find anything, so the real worker thread
+    _start_read() spawns can never race these assertions by calling
+    _on_read_detected itself."""
+    monkeypatch.setattr(ctx.hal, "nfc_scan", lambda timeout_s=3.0, on_detected=None: [])
+    tool.init(ctx)
+    tool._on_read_detected({"uid": "04:AA", "type": "NFC-A", "atqa": "00:04", "sak": 0x00})
+    assert tool._read_detected is True
+    tool._start_read()
+    assert tool._read_detected is False
+    tool._stop_read()
     tool.deinit(ctx)
 
 
@@ -408,7 +428,7 @@ def test_write_rejects_empty_url_without_touching_the_hal(tool, ctx):
     """Ported from the former nfc_ndef_writer.py: an invalid message must
     never reach the HAL."""
     class _ExplodingHAL:
-        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None, stop=None):
             raise AssertionError("must not call the HAL for an invalid message")
 
     tool.init(FlintContext(hal=_ExplodingHAL()))
@@ -423,7 +443,7 @@ def test_write_rejects_empty_url_without_touching_the_hal(tool, ctx):
 
 def test_write_shows_no_tag_presented(tool, ctx):
     class _NoTagHAL:
-        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None, stop=None):
             return None
 
     tool.init(FlintContext(hal=_NoTagHAL()))
@@ -441,7 +461,7 @@ def test_write_shows_no_tag_presented(tool, ctx):
 
 def test_write_shows_the_hal_refusal_reason(tool, ctx):
     class _RefusingHAL:
-        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None, stop=None):
             return {"uid": "04:AA", "written": False, "reason": "tag is read-only"}
 
     tool.init(FlintContext(hal=_RefusingHAL()))
@@ -459,7 +479,7 @@ def test_write_shows_the_hal_refusal_reason(tool, ctx):
 
 def test_write_shows_an_unexpected_exception(tool, ctx):
     class _BrokenHAL:
-        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None, stop=None):
             raise OSError("SPI xfer failed")
 
     tool.init(FlintContext(hal=_BrokenHAL()))
@@ -480,7 +500,7 @@ def test_double_write_does_not_start_a_second_worker(tool, ctx):
     calls = []
 
     class _SlowHAL:
-        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None, stop=None):
             calls.append(1)
             time.sleep(0.1)
             return {"uid": "04:AA", "written": True, "reason": None}
@@ -496,6 +516,50 @@ def test_double_write_does_not_start_a_second_worker(tool, ctx):
             break
         time.sleep(0.02)
     assert len(calls) == 1
+    tool.deinit(ctx)
+
+
+def test_write_back_while_writing_sets_stop_without_leaving_the_screen(tool):
+    """Exercises _on_key_write()'s branches directly, with no real worker
+    thread -- mirrors test_emulate_back_while_running_sets_stop_without_
+    leaving_the_screen. Bug found 2026-12-02: BACK used to be silently
+    dropped here (`and not self._writing` gated it out) until the HAL's own
+    15s wait timed out on its own."""
+    tool._screen = "write"
+    tool._write_step = 1
+    tool._writing = True
+    tool._on_key_write("BACK")
+    assert tool._write_stop.is_set()
+
+
+def test_write_back_while_writing_cancels_the_hal_call_promptly(tool, ctx):
+    """End-to-end: a HAL whose nfc_write_ndef() actually blocks until told to
+    stop, same shape as the real implementation's reader-polling loop."""
+    stop_seen = threading.Event()
+
+    class _StoppableSlowHAL:
+        def nfc_write_ndef(self, message, timeout_s=15.0, on_progress=None, stop=None):
+            deadline = time.monotonic() + timeout_s
+            while time.monotonic() < deadline:
+                if stop is not None and stop():
+                    stop_seen.set()
+                    return None
+                time.sleep(0.01)
+            return None
+
+    tool.init(FlintContext(hal=_StoppableSlowHAL()))
+    tool._home_sel = 2
+    tool.on_key(ctx, "OK")
+    tool._write_values["url"] = "https://example.com"
+    tool.on_key(ctx, "KEY1")   # Write -- starts the worker, blocks for up to 15s
+    assert tool._writing is True
+    t0 = time.monotonic()
+    tool.on_key(ctx, "BACK")
+    elapsed = time.monotonic() - t0
+    assert tool._screen == "home"          # navigated away immediately
+    assert elapsed < 1.0, f"on_key(BACK) itself took {elapsed:.3f}s -- _stop_write() should join quickly"
+    assert stop_seen.wait(timeout=1.0), "the HAL call never saw stop() fire"
+    assert tool._write_step == 0           # the worker's finally must not have clobbered this back to 2
     tool.deinit(ctx)
 
 
@@ -555,7 +619,7 @@ def test_cli_run_write_action_writes_a_url_record(tool, ctx):
 
 def test_cli_run_write_rejects_empty_url_without_touching_the_hal(tool):
     class _ExplodingHAL:
-        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None, stop=None):
             raise AssertionError("must not call the HAL for an invalid message")
 
     events = []
@@ -567,7 +631,7 @@ def test_cli_run_write_rejects_empty_url_without_touching_the_hal(tool):
 
 def test_cli_run_write_reports_no_tag_presented(tool):
     class _NoTagHAL:
-        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None):
+        def nfc_write_ndef(self, message, timeout_s=5.0, on_progress=None, stop=None):
             return None
 
     events = []
@@ -646,16 +710,19 @@ def test_saved_file_emulate_serves_type2_read_and_write(tool, ctx, tmp_path):
     tool.deinit(ctx)
 
 
-def test_emulate_back_while_running_sets_stop_without_leaving_the_screen(tool):
+def test_emulate_back_while_running_stops_and_navigates_in_one_step(tool):
     """Exercises _on_key_emulate()'s branches directly, with no real worker
-    thread, so the mock's own (sub-millisecond) scripted sequence can never
-    race the assertion."""
+    thread. Changed 2026-12-02 (user feedback): BACK used to only stop and
+    stay on an "Emulation stopped -- Selected Nx..." screen, needing a
+    second BACK/OK to actually leave -- that summary screen isn't needed at
+    all; BACK now goes straight back to the tag details, from Read or from
+    Saved either way."""
     tool._screen = "emulate"
     tool._emulate_running = True
     tool._emulate_return_screen = "read_detail"
     tool._on_key_emulate("BACK")
     assert tool._emulate_stop.is_set()
-    assert tool._screen == "emulate"  # stays until the worker actually finishes
+    assert tool._screen == "read_detail"
 
 
 def test_write_form_kind_switch_rebuilds_rows_and_keeps_values(tool, ctx):
@@ -955,7 +1022,9 @@ def test_emulating_caps_the_ui_frame_rate_and_releases_it_afterwards(tool, ctx, 
     assert ctx.ui_fps_cap is None
     tool._start_emulate({"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0}, "home")
     assert running.wait(2.0)
-    assert ctx.ui_fps_cap == pytest.approx(3.0)
+    from tools.nfc.nfc import _EMULATE_UI_FPS
+    assert ctx.ui_fps_cap == pytest.approx(_EMULATE_UI_FPS)
+    assert 0 < _EMULATE_UI_FPS <= 0.5     # a reader session must rarely meet a frame
     tool._stop_emulate()
     _wait_until_not_running(tool)
     assert ctx.ui_fps_cap is None

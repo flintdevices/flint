@@ -197,11 +197,14 @@ class MockNfcHAL(NfcPort):
         # that lies about hardware the real HAL cannot actually reach.
         return {"has_nfc": True, "protocols": ["NFC-A"]}
 
-    def scan(self, timeout_s: float = 3.0) -> list[dict]:
+    def scan(self, timeout_s: float = 3.0, on_detected: "Any" = None) -> list[dict]:
         time.sleep(0.001)
         out = []
         for t in self._tags:
             tag = {k: v for k, v in t.items() if not k.startswith("_")}
+            if on_detected is not None:
+                on_detected({"uid": tag["uid"], "type": tag.get("type", "NFC-A"),
+                             "atqa": tag.get("atqa"), "sak": tag.get("sak")})
             if tag.get("sak") == 0 and "_all_pages" in t:
                 tag["pages"], tag["pages_complete"] = _mock_type2_dump(t)
             out.append(tag)
@@ -229,8 +232,10 @@ class MockNfcHAL(NfcPort):
     # -- NDEF write --------------------------------------------------------- #
 
     def write_ndef(self, message: bytes, timeout_s: float = 5.0,
-                    on_progress: "Any" = None) -> "dict | None":
+                    on_progress: "Any" = None, stop: "Any" = None) -> "dict | None":
         time.sleep(0.001)
+        if stop is not None and stop():
+            return None
         tag = next((t for t in self._tags if t["uid"] == _NDEF_TAG_UID), None)
         if tag is None:
             return None
