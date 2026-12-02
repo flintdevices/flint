@@ -322,6 +322,8 @@ class RealNfcHAL(NfcPort):
         spi_factory: "Callable[[], Any] | None" = None,
         device_exists: "Callable[[str], bool] | None" = None,
         apdu_max_exchange_s: float = _APDU_MAX_EXCHANGE_S,
+        cc1101_sleep: "Callable[[], None] | None" = None,
+        cc1101_wake: "Callable[[], None] | None" = None,
     ) -> None:
         self._pins = pins
         self._exec = exec_fn
@@ -330,6 +332,12 @@ class RealNfcHAL(NfcPort):
         self._spi_factory = spi_factory
         self._apdu_max_exchange_s = apdu_max_exchange_s
         self._device_exists = device_exists
+        # ADR-0028: the CC1101 shares the Cap's power/SPI bus with this chip;
+        # its always-running oscillator is linked to listen-mode short-frame
+        # (ACK/NAK) reception failures. Both optional -- a board profile with
+        # no CC1101 wires neither and emulate() runs exactly as before.
+        self._cc1101_sleep = cc1101_sleep
+        self._cc1101_wake = cc1101_wake
         self._spi: Any = None
         self._stored_interrupts: int = 0
         # Mirrors vendor _discovery_enabled: True while the NFC-A field is
@@ -1777,6 +1785,8 @@ class RealNfcHAL(NfcPort):
         self._apdu_active = False
         self._classic_auth_active = False
         self._ensure_hw()
+        if self._cc1101_sleep is not None:
+            self._cc1101_sleep()
         try:
             self._enter_listen_mode(uid_bytes, atqa_bytes, sak)
             _log.warning("nfc_emulate: PT_Memory loaded, Go-to-sense issued, waiting for a reader")
@@ -1800,3 +1810,5 @@ class RealNfcHAL(NfcPort):
         finally:
             _log.warning("nfc_emulate: stopping, exiting listen mode")
             self._exit_listen_mode()
+            if self._cc1101_wake is not None:
+                self._cc1101_wake()

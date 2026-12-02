@@ -936,6 +936,68 @@ just a manual workaround. That would be a genuine cross-HAL coordination change 
 into RF HAL's power state) worth an ADR before implementing, not a quick register tweak like
 everything else in this document -- raised with the user rather than implemented unilaterally.
 
+**Resolved (2026-12-01): implemented, per the user's explicit choice to act on the 33%/0% evidence
+now rather than gather more data first.** ADR-0028 (`adr/architecture/0028-cc1101-power-down-during-
+nfc-emulation.md`) records the decision. `RealRfHAL` (`flint/hal/real/rf.py`) gained `sleep()`
+(brings the CC1101 up if needed, strobes `SPWD`, invalidates cached mode/freq) and `wake()` (a
+no-op if the chip was never brought up; otherwise *only* invalidates cached mode/freq -- it does not
+itself touch the SPI bus). `RealNfcHAL.emulate()` now takes optional `cc1101_sleep`/`cc1101_wake`
+callables, calling `cc1101_sleep()` right before `_enter_listen_mode()` and `cc1101_wake()` in the
+existing `finally` block after `_exit_listen_mode()`, so the CC1101 is never left asleep by an
+exception or early `stop()`. `flint/hal/assembly.py` wires `rf_hal.sleep`/`rf_hal.wake` into the real
+`RealNfcHAL` construction (`getattr(rf_hal, "sleep", None)` so a board with no CC1101 -- `rf_hal` is
+then `MockRfHAL`, which has neither method -- leaves emulate() running exactly as before).
+
+Important nuance worth remembering: **the CC1101 does not reactivate the instant emulation stops.**
+`wake()` deliberately does nothing to the hardware; it just marks the cached `_mode`/`_freq_mhz` as
+stale so the *next* real Sub-GHz HAL call (`scan_freq`/`receive`/`record`/`transmit`) runs its
+existing, already-hardware-validated `_configure()` mode-mismatch path (`SRES` strobe + 150 ms
+settle + full register reprogram) -- which is itself the wake pulse, since CS is kernel-managed
+spidev and toggles on every SPI transfer. An eager hardware wake (CS pulse + oscillator-startup
+polling, with no SO-pin readback this driver has never implemented) was rejected as unvalidatable
+new hardware-timing risk for no behavioral benefit: nothing polls the CC1101 while idle, so the only
+observable cost is a few hundred ms of extra latency the *first* time the Sub-GHz tool is used after
+an NFC emulation session.
+
+TDD: `tests/test_hal_real_rf.py` covers `sleep()`/`wake()` directly against the existing `FakeSpi`
+harness (bring-up-then-SPWD, cache invalidation, wake-is-a-no-op-when-never-brought-up, and that a
+post-sleep `scan_freq()` call re-triggers a fresh `SRES`); `tests/test_hal_real_nfc_emulate.py` adds
+three `emulate()`-level tests (sleep-then-wake ordering, wake still firing if `_enter_listen_mode()`
+raises, and emulate() running unchanged with no `cc1101_sleep`/`cc1101_wake` wired). `make test`
+(3434 passed) and `make lint` both clean.
+
+**Still open:** this is a partial fix (33%, not 100%) for a defect that may have more than one
+cause -- the short-frame reception failure is not yet proven fully resolved. Needs re-validation on
+real hardware once deployed: repeat the isolated Proxmark3 short-frame test with this change live
+(no more manual diagnostic script needed) and compare the hit rate against the 3/9 baseline above.
+If it still falls well short of 100%, the remaining rounds' burst-duration/timing hypotheses (not
+yet fully explored) are the next thing to chase.
+
+**On-device re-validation (2026-12-01): ADR-0028 deployed and live, isolated short-frame test
+re-run.** 5 attempts of `hf 14a raw -sc 30 F0` against the real NTAG215-equivalent emulation, no
+manual diagnostic script needed this time -- `RealNfcHAL.emulate()` put the CC1101 to sleep itself.
+Results, matched 1:1 against flint's own log in order:
+
+1. flint: `NAKed out-of-range READ page=240` -> PM3: `[+] 00` -- **received**
+2. flint: selected, then `command session ended, re-arming` with **no command logged at all** --
+   PM3: silent. This is new: not a reception failure of a sent NAK, but the command apparently never
+   reaching flint (or arriving outside the session window) before re-arm. Not yet investigated --
+   possibly a timing/retry interaction between the reader's own retry cadence and the re-arm cycle,
+   distinct from everything tracked so far.
+3. flint: `NAKed out-of-range READ page=240` -> PM3: silent -- **not received**
+4. flint: `NAKed out-of-range READ page=240` -> PM3: silent -- **not received**
+5. flint: `NAKed out-of-range READ page=240` -> PM3: `[+] 00` -- **received**
+
+2 of 4 actually-NAKed attempts reached the reader (50%), consistent with (and a bit better than) the
+pre-fix-live diagnostic-script baseline. **Combined across every CC1101-asleep session to date
+(rounds 27's two batches plus this one): 5 successes out of 13 NAKed attempts (~38%)**, versus 0/4
+with the CC1101 left awake. The fix is confirmed working the same way live as it did under the manual
+diagnostic script -- a real, repeatable improvement, but still well short of 100%, exactly as ADR-0028
+predicted. The remaining ~62% failure rate (plus the new "command never arrived" case in attempt 2)
+means there is at least one more contributing factor still to find; the burst-duration/timing
+hypotheses flagged earlier in this document remain the most likely next thing to chase, not yet
+pursued.
+
 **Twenty-fourth round (2026-12-01): a clean A/B reference point, and the bit-pattern hypothesis
 ruled out.** The user independently confirmed that emulating this same card *on a Flipper Zero
 itself* and reading it with the same Proxmark3 `hf mfu info` produces a complete, perfect result

@@ -35,6 +35,7 @@ _CMD_SRES  = 0x30
 _CMD_SRX   = 0x34
 _CMD_STX   = 0x35
 _CMD_SIDLE = 0x36
+_CMD_SPWD  = 0x39
 
 # CC1101 SPI header bits
 _CMD_READ          = 0x80
@@ -371,6 +372,27 @@ class RealRfHAL(RfPort):
         if raw >= 128:
             return (raw - 256) / 2.0 - 74
         return raw / 2.0 - 74
+
+    # -- cross-HAL power coordination (ADR-0028) ------------------------------
+
+    def sleep(self) -> None:
+        """Powers the CC1101 down (SPWD) without disabling the shared Cap
+        rail -- used by RealNfcHAL.emulate() to quiet the radio for the
+        duration of NFC-A listen mode. See ADR-0028."""
+        self._ensure_hw()
+        self._strobe(_CMD_SPWD)
+        self._mode = None
+        self._freq_mhz = None
+
+    def wake(self) -> None:
+        """Does not itself touch the CC1101: invalidating the cached mode is
+        enough to make the next real RF op's existing SRES+settle path in
+        _configure() re-initialize the chip, which doubles as the wake pulse.
+        See ADR-0028 for why an eager hardware wake was rejected."""
+        if self._spi is None:
+            return
+        self._mode = None
+        self._freq_mhz = None
 
     # -- RfPort --------------------------------------------------------------
 

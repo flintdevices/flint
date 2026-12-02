@@ -430,3 +430,59 @@ def test_record_returns_none_on_silence(monkeypatch):
     _fast(monkeypatch)
     hal, *_ = _make_hal()
     assert hal.record(433.92, stop=_stop_after(2), on_pulses=lambda b: None) is None
+
+
+def test_sleep_brings_up_hw_then_strobes_spwd(monkeypatch):
+    """ADR-0028: sleep() is also how RealNfcHAL quiets the CC1101 for NFC
+    listen mode even if the Sub-GHz tool was never opened this session."""
+    _fast(monkeypatch)
+    hal, gpio, ext5v, fake_spi = _make_hal()
+    hal.sleep()
+    assert ext5v.is_enabled() is True  # _ensure_hw() ran
+    assert fake_spi.calls[-1] == [0x39]  # SPWD is the last strobe sent
+
+
+def test_sleep_invalidates_cached_mode_and_frequency(monkeypatch):
+    _fast(monkeypatch)
+    hal, *_ = _make_hal()
+    hal._ensure_hw()
+    hal._configure("rx", 433.92)
+    assert hal._mode == "rx" and hal._freq_mhz == 433.92
+    hal.sleep()
+    assert hal._mode is None
+    assert hal._freq_mhz is None
+
+
+def test_wake_is_a_noop_when_never_brought_up(monkeypatch):
+    """wake() must not itself touch the CC1101 — see ADR-0028: waking it is
+    deferred to the next real RF op's own SRES+settle path."""
+    hal, *_ = _make_hal()
+    hal.wake()  # must not raise, must not open spidev
+    assert hal._spi is None
+
+
+def test_wake_invalidates_cached_mode_without_any_spi_call(monkeypatch):
+    _fast(monkeypatch)
+    hal, *_ = _make_hal()
+    hal._ensure_hw()
+    hal._configure("rx", 433.92)
+    fake_spi = hal._spi
+    calls_before = len(fake_spi.calls)
+    hal.wake()
+    assert len(fake_spi.calls) == calls_before  # no new SPI traffic from wake() itself
+    assert hal._mode is None
+    assert hal._freq_mhz is None
+
+
+def test_sleep_then_next_scan_fully_resets_the_chip(monkeypatch):
+    """The real wake-up IS the next real op's existing mode-change path."""
+    _fast(monkeypatch)
+    hal, *_ = _make_hal()
+    hal._ensure_hw()
+    hal._configure("rx", 433.92)
+    hal.sleep()
+    fake_spi = hal._spi
+    calls_before = len(fake_spi.calls)
+    hal.scan_freq(433.92)
+    # a fresh SRES strobe proves the full re-init path ran again
+    assert [0x30] in fake_spi.calls[calls_before:]

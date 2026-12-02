@@ -115,7 +115,13 @@ def build_real_subhals(profile) -> dict:
         rf_hal = MockRfHAL()
 
     if profile.nfc_pins is not None:
-        nfc_hal: NfcPort = RealNfcHAL(pins=profile.nfc_pins, exec_fn=sys_hal.exec, gpio=shared_gpio, ext5v=shared_ext5v)
+        # ADR-0028: CC1101 and ST25R3916 share the Cap's power/SPI bus.
+        # getattr(..., None) — rf_hal is MockRfHAL when profile.rf_pins is
+        # unset, which has no sleep()/wake(); emulate() treats both as absent.
+        nfc_hal: NfcPort = RealNfcHAL(
+            pins=profile.nfc_pins, exec_fn=sys_hal.exec, gpio=shared_gpio, ext5v=shared_ext5v,
+            cc1101_sleep=getattr(rf_hal, "sleep", None), cc1101_wake=getattr(rf_hal, "wake", None),
+        )
     else:
         _log.warning("NFC pinmap not configured for this board — using mock NFC HAL")
         nfc_hal = MockNfcHAL()

@@ -23,6 +23,8 @@ docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md.
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import pytest
+
 from flint.hal.boards.profile import NfcPins
 from flint.hal.cap_descriptor import CapOverlay
 from flint.hal.mock.ext5v import MockExt5vPower
@@ -232,6 +234,7 @@ class FakeListenerChip:
 def _make_hal(
     reader_script: "list[list[int]] | None" = None, select_on_sense_number: int = 1,
     reader_sends_immediately: bool = False,
+    cc1101_sleep=None, cc1101_wake=None,
 ) -> "tuple[RealNfcHAL, FakeListenerChip]":
     gpio = MockLinuxGpio()
     chip = FakeListenerChip(_ZERO_NFC_PINS.irq_pin, gpio, reader_script, select_on_sense_number,
@@ -239,6 +242,7 @@ def _make_hal(
     hal = RealNfcHAL(
         _ZERO_NFC_PINS, gpio=gpio, ext5v=MockExt5vPower(),
         spi_factory=lambda: chip, device_exists=lambda path: True,
+        cc1101_sleep=cc1101_sleep, cc1101_wake=cc1101_wake,
     )
     return hal, chip
 
@@ -437,3 +441,44 @@ def test_emulate_restores_initiator_mode_on_exit():
     hal.emulate(tag, stop=_stop_after(1))
     assert chip.regs.get(_REG_MODE_DEFINITION) == 0x08  # targ bit cleared again
     assert chip.regs.get(_REG_AUX_DEFINITION, 0) & 0x30 == 0  # nfc_id bits cleared again
+
+
+def test_emulate_puts_cc1101_to_sleep_before_entering_listen_mode():
+    """ADR-0028: the CC1101 shares the Cap's power/SPI bus with this chip and
+    on-device evidence links its running oscillator to short-frame (ACK/NAK)
+    reception failures during listen mode."""
+    calls = []
+    hal, chip = _make_hal(
+        select_on_sense_number=99,
+        cc1101_sleep=lambda: calls.append("sleep"),
+        cc1101_wake=lambda: calls.append("wake"),
+    )
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    hal.emulate(tag, stop=_stop_after(1))
+    assert calls == ["sleep", "wake"]  # sleep before listening, wake after
+
+
+def test_emulate_wakes_cc1101_even_if_entering_listen_mode_raises(monkeypatch):
+    calls = []
+    hal, chip = _make_hal(
+        select_on_sense_number=99,
+        cc1101_sleep=lambda: calls.append("sleep"),
+        cc1101_wake=lambda: calls.append("wake"),
+    )
+
+    def boom(*a, **kw):
+        raise RuntimeError("listen mode entry failed")
+
+    monkeypatch.setattr(hal, "_enter_listen_mode", boom)
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    with pytest.raises(RuntimeError):
+        hal.emulate(tag, stop=_stop_after(1))
+    assert calls == ["sleep", "wake"]
+
+
+def test_emulate_runs_normally_without_cc1101_coordination_wired():
+    """No cc1101_sleep/cc1101_wake injected (e.g. a board profile with no
+    CC1101) must behave exactly as before this ADR."""
+    hal, chip = _make_hal(select_on_sense_number=99)
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    hal.emulate(tag, stop=_stop_after(1))  # must not raise
