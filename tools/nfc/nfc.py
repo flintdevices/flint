@@ -596,6 +596,7 @@ h       This help
             self._read_error = str(exc) or type(exc).__name__
 
     def _handle_found_tag(self, tag: dict) -> None:
+        self._ctx.hal.sound_beep()
         self._read_found_tag = tag
         if tag.get("sak") in _MIFARE_CLASSIC_BLOCKS:
             self._start_classic_attack(tag)
@@ -1335,11 +1336,12 @@ h       This help
             return
 
         if self._emulate_running:
-            CardGlyph(found=self._emulate_selected, phase=anim_phase()).render(c, img, (_PAD_X, top, 48, 48))
-            RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (_PAD_X, top, 48, 48))
-            c.text((_PAD_X + 56, top + 8), "Emulating", font=med, fill=t.fg)
-            c.text((_PAD_X + 56, top + 28), "Present to a reader", font=small, fill=t.muted)
-            c.text((_PAD_X, top + 56), summary, font=small, fill=t.muted)
+            CardGlyph(found=self._emulate_selected, phase=anim_phase()).render(c, img, (_PAD_X, top + 4, 56, 36))
+            RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (_PAD_X + 2, top + 42, 52, 40))
+            tx = _PAD_X + 68
+            c.text((tx, top + 2), "Emulating", font=med, fill=t.fg)
+            c.text((tx, top + 24), "Present to a reader", font=small, fill=t.muted)
+            c.text((tx, top + 40), summary, font=small, fill=t.muted)
             render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=t.muted)
             return
 

@@ -125,6 +125,15 @@ def test_handle_found_tag_routes_mifare_classic_straight_to_attack(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_handle_found_tag_beeps_for_any_tag_type(tool, ctx, monkeypatch):
+    _enter_read_and_stop_scanning(tool, ctx)
+    beeps = []
+    monkeypatch.setattr(ctx.hal, "sound_beep", lambda **kw: beeps.append(kw))
+    tool._handle_found_tag({"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 0x00})
+    assert len(beeps) == 1
+    tool.deinit(ctx)
+
+
 def test_saved_browser_scrolls_to_follow_the_selection(tool, ctx, tmp_path):
     # Scrolling itself is FileBrowserScreen's own responsibility (pixie) --
     # this just checks the selection still reaches the last entry past the
