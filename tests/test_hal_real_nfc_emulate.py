@@ -22,6 +22,7 @@ docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md.
 """
 import logging
 import os
+import time
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import pytest
@@ -62,6 +63,9 @@ _PT_MEMORY_LOAD_A_OP = 0xA0
 _CMD_GOTO_SENSE = 0xCD
 _CMD_GOTO_SLEEP = 0xCE
 
+_REPLY_TIMEOUT_S = 0.05      # reader gives up waiting for a reply we never send
+_REST_AFTER_READS = 4         # main-interrupt reads before a partial frame's tail lands
+
 _UID4 = [0x04, 0xAB, 0xCD, 0xEF]
 _UID7 = [0x04, 0x81, 0xB9, 0x52, 0xD6, 0x2A, 0x81]
 _ATQA = [0x00, 0x04]
@@ -70,7 +74,7 @@ _ATQA = [0x00, 0x04]
 class FakeListenerChip:
     def __init__(
         self, irq_pin: int, gpio, reader_script: "list[list[int]] | None" = None,
-        select_on_sense_number: int = 1, reader_sends_immediately: bool = False,
+        select_on_sense_number: int = 1, partial_first_frame_split: "int | None" = None,
     ) -> None:
         self._irq_pin = irq_pin
         self._gpio = gpio
@@ -88,16 +92,28 @@ class FakeListenerChip:
         self.sleep_calls = 0
         self.mode_definition_writes: list[int] = []
         self.aux_definition_writes: list[int] = []
+        # Round 31: order of every direct command, and a snapshot of the
+        # register files at the FIRST "Go to sense" -- i.e. the analog /
+        # listen configuration as it stands while the chip is armed, before
+        # _exit_listen_mode() restores anything.
+        self.command_log: list[int] = []
+        self.regs_at_sense: "dict[int, int] | None" = None
+        self.regs_b_at_sense: "dict[int, int] | None" = None
         self.select_on_sense_number = select_on_sense_number
         self.reader_script = list(reader_script or [])
-        # Models a reader fast enough to transmit its first command before
-        # the host even reaches its own first CLEAR_FIFO call in the serve
-        # loop -- confirmed on real hardware (2026-12-01, round 12 of
-        # docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md): a
-        # Proxmark3 `hf 14a raw -sc` probe landed in the FIFO this fast, and
-        # the old unconditional CLEAR_FIFO at the top of _listen_wait_rx()
-        # discarded it before ever reading it.
-        self.reader_sends_immediately = reader_sends_immediately
+        # Reader model (half duplex, like a real PCD): the first scripted frame
+        # is on the air right after SELECT; every later frame follows our
+        # reply (TRANSMIT), or -- when we deliberately stay silent -- a reader
+        # timeout (_REPLY_TIMEOUT_S) later. Nothing is keyed to CLEAR_FIFO
+        # any more: a host that clears the FIFO mid-frame must lose data here
+        # exactly as it does on the chip (round 31: the `[141, 95]` frames).
+        self._awaiting_since: "float | None" = None
+        # partial_first_frame_split=k: the first frame's first k bytes are in the
+        # FIFO at selection (reception in progress, no RX_END yet); the rest
+        # lands after _REST_AFTER_READS main-interrupt reads, then RX_END.
+        self._partial_split = partial_first_frame_split
+        self._rest: "list[int] | None" = None
+        self._rest_reads = 0
         self._listening = False
         self.mode = -1
         self.max_speed_hz = -1
@@ -121,6 +137,8 @@ class FakeListenerChip:
             n = len(data) - 1
             out = (self._fifo_read + [0] * n)[:n]
             self._fifo_read = self._fifo_read[n:]
+            if not self._fifo_read and self.reader_script:
+                self._awaiting_since = time.monotonic()  # frame consumed; reader waits for our reply
             return [0] + out
         if op == 0xFB:  # SPACE_B_ACCESS
             inner = data[1]
@@ -147,6 +165,31 @@ class FakeListenerChip:
         self._handle_command(op)
         return [0] * len(data)
 
+    def _deliver_next_frame(self) -> None:
+        if not self.reader_script:
+            return
+        self._awaiting_since = None
+        frame = self.reader_script.pop(0)
+        if self._partial_split is not None:
+            k, self._partial_split = self._partial_split, None
+            self._fifo_read = list(frame[:k])
+            self._rest = list(frame[k:])
+            self._rest_reads = 0
+            return
+        self._fifo_read = list(frame)
+        self._set_irq(_IRQ_RX_END)
+
+    def _tick_reader(self) -> None:
+        """Called on every main-interrupt read: lets time-based reader events land."""
+        if self._rest is not None:
+            self._rest_reads += 1
+            if self._rest_reads >= _REST_AFTER_READS:
+                self._fifo_read += self._rest
+                self._rest = None
+                self._set_irq(_IRQ_RX_END)
+        elif self._awaiting_since is not None and time.monotonic() - self._awaiting_since > _REPLY_TIMEOUT_S:
+            self._deliver_next_frame()
+
     def _read_reg_byte(self, addr: int) -> int:
         if addr == _REG_MAIN_INTERRUPT:
             v = (self._irq_main16 >> 8) & 0xFF
@@ -157,6 +200,9 @@ class FakeListenerChip:
             v = self._irq_main16 & 0xFF
             self._irq_main16 = 0
             self._maybe_clear_gpio()
+            # Only after BOTH bytes of the 16-bit read: an event raised between
+            # them would be wiped by this very read, like a real clear-on-read.
+            self._tick_reader()
             return v
         if addr == _REG_ERROR_WAKEUP_IRQ:
             v = self._irq_error8
@@ -189,7 +235,11 @@ class FakeListenerChip:
         self._gpio.set_input(self._irq_pin, True)
 
     def _handle_command(self, op: int) -> None:
+        self.command_log.append(op)
         if op == _CMD_GOTO_SENSE:
+            if self.regs_at_sense is None:
+                self.regs_at_sense = dict(self.regs)
+                self.regs_b_at_sense = dict(self.regs_b)
             self.sense_calls += 1
             if self.sense_calls == self.select_on_sense_number:
                 # Stands in for "a reader is present": on real hardware the
@@ -197,31 +247,18 @@ class FakeListenerChip:
                 # before raising this -- there is nothing left to script in
                 # software for that phase.
                 self._set_irq(_IRQ_WU_A)
-                if self.reader_sends_immediately and self.reader_script:
-                    frame = self.reader_script.pop(0)
-                    self._fifo_read = list(frame)
-                    self._set_irq(_IRQ_RX_END)
+                self._deliver_next_frame()
             return
         if op == _CMD_GOTO_SLEEP:
             self.sleep_calls += 1
             return
-        if op == 0xDB:  # CLEAR_FIFO: the sole trigger for delivering the next
-                         # scripted reader frame (post-selection application
-                         # traffic only), and only once listen mode is armed
-                         # (bring-up's own CLEAR_FIFO call must not consume
-                         # the script). Skipped if reader_sends_immediately
-                         # already delivered this frame straight off SELECT.
-            if self.reader_sends_immediately:
-                return
+        if op == 0xDB:  # CLEAR_FIFO: empties the FIFO, nothing more (see reader model above)
             self._fifo_read = []
-            if self._listening and self.reader_script:
-                frame = self.reader_script.pop(0)
-                self._fifo_read = list(frame)
-                self._set_irq(_IRQ_RX_END)
             return
         if op in (0xC4, 0xC5):  # our own reply (TRANSMIT_WITH/WITHOUT_CRC)
             self.sent_frames.append(list(self._last_loaded))
             self._set_irq(_IRQ_TX_END)
+            self._deliver_next_frame()  # the reader reacts to our reply
             return
         if op == 0xC8:  # INITIAL_FIELD_ON -- only reached during bring-up's
                          # initiator-mode _configure_nfc_a(), before emulate()
@@ -235,12 +272,12 @@ class FakeListenerChip:
 
 def _make_hal(
     reader_script: "list[list[int]] | None" = None, select_on_sense_number: int = 1,
-    reader_sends_immediately: bool = False,
+    partial_first_frame_split: "int | None" = None,
     cc1101_sleep=None, cc1101_wake=None,
 ) -> "tuple[RealNfcHAL, FakeListenerChip]":
     gpio = MockLinuxGpio()
     chip = FakeListenerChip(_ZERO_NFC_PINS.irq_pin, gpio, reader_script, select_on_sense_number,
-                            reader_sends_immediately)
+                            partial_first_frame_split)
     hal = RealNfcHAL(
         _ZERO_NFC_PINS, gpio=gpio, ext5v=MockExt5vPower(),
         spi_factory=lambda: chip, device_exists=lambda path: True,
@@ -342,8 +379,7 @@ def test_emulate_serves_a_command_that_arrived_before_the_first_clear_fifo():
     # CLEAR_FIFO call, which unconditionally discarded both the pending
     # RX_END interrupt and the FIFO bytes before ever reading them.
     script = [[0x30, 240]]  # Type 2 READ page 240 (out of range -- NAK expected)
-    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1,
-                          reader_sends_immediately=True)
+    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
     pages = [bytes(4) for _ in range(8)]
     tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00, "pages": pages}
     events = []
@@ -541,3 +577,207 @@ def test_listen_wait_rx_logs_distinctly_on_rx_error(caplog):
         frame = hal._listen_wait_rx(0.01)
     assert frame is None
     assert any("rx error" in r.getMessage().lower() for r in caplog.records)
+
+
+# ---------------------------------------------------------------------------
+# Round 31 (2026-12-02): opt-in listen-mode tweaks, each one a documented
+# difference between flint's listen configuration and M5Stack's own working
+# NFC-A emulation on this exact board (M5Unit-NFC,
+# emulation_layer_a_ST25R3916.cpp). OFF by default -- see the spec's
+# "Thirty-first round". Every tweak must restore the value it found.
+# ---------------------------------------------------------------------------
+
+_TAG4 = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+_CMD_UNMASK_RECEIVE_DATA = 0xD1
+
+
+def _listen_once(monkeypatch, tweaks=None, aat=None, reader_script=None, tag=None):
+    for name, value in (("FLINT_NFC_LISTEN_TWEAKS", tweaks), ("FLINT_NFC_LISTEN_AAT", aat)):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    hal, chip = _make_hal(reader_script=reader_script, select_on_sense_number=1)
+    n = len(reader_script or []) + 1
+    hal.emulate(tag or _TAG4, stop=_stop_after(n), on_event=None)
+    assert chip.regs_at_sense is not None, "listen mode was never armed"
+    return hal, chip
+
+
+def test_listen_tweaks_are_off_by_default(monkeypatch):
+    _, chip = _listen_once(monkeypatch)
+    at = chip.regs_at_sense
+    assert (at[0x26], at[0x27]) == (0x82, 0x82)
+    assert [chip.regs_b_at_sense[r] for r in (0x30, 0x31, 0x32, 0x33)] == [0x40, 0x03, 0x40, 0x03]
+    assert 0x0F not in at                       # MRT never written
+    assert at[0x02] & 0x03 == 0x01              # en_fd_c = collision-avoidance threshold (reader value)
+    assert at[0x08] & 0x0D == 0x00              # auto-SENSF_RES / AP2P recognition left enabled
+    assert _CMD_UNMASK_RECEIVE_DATA not in chip.command_log
+
+
+def test_listen_tweak_aat_uses_m5_extremes_and_restores(monkeypatch):
+    _, chip = _listen_once(monkeypatch, tweaks="aat")
+    assert (chip.regs_at_sense[0x26], chip.regs_at_sense[0x27]) == (0x00, 0xFF)
+    assert (chip.regs[0x26], chip.regs[0x27]) == (0x82, 0x82)
+
+
+def test_listen_tweak_aat_value_comes_from_env_for_sweeping(monkeypatch):
+    # ST's own advice (community thread on CE-mode sensitivity): try the four
+    # extremes 00/00, FF/FF, FF/00, 00/FF and keep the one furthest from 13.56 MHz.
+    _, chip = _listen_once(monkeypatch, tweaks="aat", aat="0xFF,0x00")
+    assert (chip.regs_at_sense[0x26], chip.regs_at_sense[0x27]) == (0xFF, 0x00)
+    assert (chip.regs[0x26], chip.regs[0x27]) == (0x82, 0x82)
+
+
+def test_listen_tweak_aat_falls_back_on_unparseable_env(monkeypatch, caplog):
+    with caplog.at_level(logging.WARNING):
+        _, chip = _listen_once(monkeypatch, tweaks="aat", aat="banana")
+    assert (chip.regs_at_sense[0x26], chip.regs_at_sense[0x27]) == (0x00, 0xFF)
+    assert any("FLINT_NFC_LISTEN_AAT" in r.getMessage() for r in caplog.records)
+
+
+def test_listen_tweak_shoot_disables_over_and_undershoot_protection_and_restores(monkeypatch):
+    _, chip = _listen_once(monkeypatch, tweaks="shoot")
+    assert [chip.regs_b_at_sense[r] for r in (0x30, 0x31, 0x32, 0x33)] == [0, 0, 0, 0]
+    assert [chip.regs_b[r] for r in (0x30, 0x31, 0x32, 0x33)] == [0x40, 0x03, 0x40, 0x03]
+
+
+def test_listen_tweak_mrt_masks_receiver_after_own_tx_and_restores(monkeypatch):
+    # M5: mrt_step=1 (512/fc), MRT = calculate_mrt(100us) clamped to its 4 minimum.
+    _, chip = _listen_once(monkeypatch, tweaks="mrt")
+    at = chip.regs_at_sense
+    assert at[0x0F] == 0x04
+    assert at[0x12] & 0x08 == 0x08              # mrt_step
+    assert at[0x12] & 0xE0 == 0x00              # GPT trigger source off
+    assert chip.regs[0x0F] == 0x00              # restored to what it was (never written -> 0)
+
+
+def test_listen_tweak_fd_uses_automatic_field_detector_threshold_and_restores(monkeypatch):
+    _, chip = _listen_once(monkeypatch, tweaks="fd")
+    assert chip.regs_at_sense[0x02] & 0x03 == 0x03   # en_fd_c = 11 (automatic)
+    assert chip.regs[0x02] & 0x03 == 0x01            # back to the reader value
+
+
+def test_listen_tweak_ap2p_disables_unused_automatic_responders_and_restores(monkeypatch):
+    _, chip = _listen_once(monkeypatch, tweaks="ap2p")
+    at = chip.regs_at_sense
+    assert at[0x08] & 0x0D == 0x0C                   # d_ac_ap2p | d_212/424_1r set, d_106_ac_a clear
+    assert chip.regs[0x08] & 0x0C == 0x00
+
+
+def test_listen_tweak_unmask_sends_unmask_receive_data_before_go_to_sense(monkeypatch):
+    _, chip = _listen_once(monkeypatch, tweaks="unmask")
+    assert _CMD_UNMASK_RECEIVE_DATA in chip.command_log
+    assert chip.command_log.index(_CMD_UNMASK_RECEIVE_DATA) < chip.command_log.index(_CMD_GOTO_SENSE)
+
+
+def test_listen_tweaks_m5_alias_enables_every_documented_difference(monkeypatch):
+    _, chip = _listen_once(monkeypatch, tweaks="m5")
+    at = chip.regs_at_sense
+    assert (at[0x26], at[0x27]) == (0x00, 0xFF)
+    assert [chip.regs_b_at_sense[r] for r in (0x30, 0x31, 0x32, 0x33)] == [0, 0, 0, 0]
+    assert at[0x0F] == 0x04
+    assert at[0x02] & 0x03 == 0x03
+    assert at[0x08] & 0x0D == 0x0C
+    assert _CMD_UNMASK_RECEIVE_DATA in chip.command_log
+
+
+def test_listen_tweaks_unknown_names_are_ignored_with_a_warning(monkeypatch, caplog):
+    with caplog.at_level(logging.WARNING):
+        _, chip = _listen_once(monkeypatch, tweaks="bogus, aat")
+    assert (chip.regs_at_sense[0x26], chip.regs_at_sense[0x27]) == (0x00, 0xFF)
+    assert any("bogus" in r.getMessage() for r in caplog.records)
+
+
+def test_listen_entry_logs_the_active_analog_profile(monkeypatch, caplog):
+    # Every on-device run must be self-describing, so a hit rate can always
+    # be matched to the exact configuration that produced it.
+    with caplog.at_level(logging.WARNING):
+        _listen_once(monkeypatch, tweaks="aat,fd")
+    msg = " ".join(r.getMessage() for r in caplog.records if "listen profile" in r.getMessage())
+    assert "tweaks=aat,fd" in msg
+    assert "AAT=00/FF" in msg
+
+
+def test_emulate_logs_rx_end_to_transmit_latency_for_every_reply(monkeypatch, caplog):
+    # Never measured before round 31: ISO14443-3 gives the reader a bounded
+    # window (NFC Forum T2T: ~5 ms) and the Python path between RX_END and
+    # TRANSMIT is ~10 SPI transactions long.
+    with caplog.at_level(logging.WARNING):
+        _listen_once(monkeypatch, reader_script=[[0x30, 0x00, 0x00, 0x00]],
+                     tag={**_TAG4, "sak": 0x00, "pages": [bytes(4)] * 8})
+    lines = [r.getMessage() for r in caplog.records if "reply timing" in r.getMessage()]
+    assert len(lines) == 1
+    assert "rx_end->TRANSMIT" in lines[0] and "TRANSMIT->TX_END" in lines[0]
+
+
+# ---------------------------------------------------------------------------
+# Round 31 root cause (2026-12-02): the reply to a reader must go out within
+# ~5 ms, but emulate() runs in a worker thread beside a UI thread that
+# re-renders an animated screen at 30 FPS on a Pi Zero-class CPU. Every SPI
+# ioctl releases the GIL, and getting it back costs up to the interpreter's
+# switch interval (5 ms by default) while the UI thread is busy -- with ~10
+# transactions between RX_END and TRANSMIT that is tens of milliseconds.
+# Measured on the device with a saturating Python thread standing in for the
+# UI: switch interval 5 ms -> rx_end->TRANSMIT ~77 ms, 0/30 replies seen by the
+# Proxmark; 0.2 ms -> ~4.5 ms, 29/30.
+# ---------------------------------------------------------------------------
+
+def test_emulate_shrinks_the_gil_switch_interval_for_the_session_and_restores_it(monkeypatch):
+    import sys
+    monkeypatch.delenv("FLINT_NFC_LISTEN_TWEAKS", raising=False)
+    before = sys.getswitchinterval()
+    inside = []
+    hal, chip = _make_hal(select_on_sense_number=1)
+    hal.emulate(_TAG4, stop=_stop_after(1), on_event=lambda e: inside.append(sys.getswitchinterval()))
+
+    assert inside, "the session never selected"
+    assert all(v == pytest.approx(0.0002) for v in inside)
+    assert sys.getswitchinterval() == pytest.approx(before)
+
+
+def test_emulate_restores_the_gil_switch_interval_even_if_entering_listen_mode_raises(monkeypatch):
+    import sys
+    before = sys.getswitchinterval()
+    hal, chip = _make_hal(select_on_sense_number=1)
+
+    def boom(*a, **kw):
+        raise RuntimeError("chip refused listen mode")
+
+    monkeypatch.setattr(hal, "_enter_listen_mode", boom)
+    with pytest.raises(RuntimeError):
+        hal.emulate(_TAG4, stop=_stop_after(1), on_event=None)
+    assert sys.getswitchinterval() == pytest.approx(before)
+
+
+# ---------------------------------------------------------------------------
+# Round 31, second root cause (2026-12-02): _listen_wait_rx() cleared the FIFO
+# and the interrupt flags on entry whenever RX_END had not arrived yet. If the
+# worker thread woke up late -- UI thread hogging the GIL -- the reader's
+# command was already mid-reception: CLEAR_FIFO wiped the bytes received so
+# far and only the tail landed. On the device, 17 of 30 selections produced
+# exactly `[141, 95]`, the CRC tail of `30 F0 8D 5F` (and `[2, 168]` for
+# `30 00 02 A8`); the same re-read of the interrupt registers could also eat
+# RX_END itself ("selected, then no command ever arrived").
+# ---------------------------------------------------------------------------
+
+def test_emulate_does_not_wipe_a_command_whose_reception_is_still_in_progress():
+    script = [[0x30, 0x04, 0xAA, 0xBB]]          # READ page 4 + CRC bytes
+    hal, chip = _make_hal(reader_script=script, partial_first_frame_split=2)
+    pages = [bytes([i] * 4) for i in range(8)]
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00, "pages": pages}
+    events = []
+    hal.emulate(tag, stop=_stop_after(3), on_event=events.append)
+
+    assert [e["kind"] for e in events] == ["selected", "read"]
+    assert chip.sent_frames[0][:4] == [4, 4, 4, 4]   # page 4, served from the intact frame
+
+
+def test_emulate_a_reader_that_waits_for_our_reply_gets_the_next_command_served():
+    # Half-duplex reader model sanity check: READ -> reply -> WRITE -> ack -> HLTA.
+    script = [[0x30, 4], [0xA2, 4, 1, 2, 3, 4], [0x50, 0x00]]
+    hal, chip = _make_hal(reader_script=script)
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00, "pages": [bytes(4)] * 8}
+    events = []
+    hal.emulate(tag, stop=_stop_after(len(script) + 3), on_event=events.append)
+    assert [e["kind"] for e in events] == ["selected", "read", "write", "halted"]

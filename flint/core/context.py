@@ -25,6 +25,12 @@ class FlintContext:
     status_icons: list = field(default_factory=list)
     nav: Optional["NavStack"] = None
     profile: Optional["BoardProfile"] = None
+    # Upper bound on the UI frame rate, set by a tool that runs a hard-deadline
+    # worker thread (NFC card emulation must answer a reader within ~5 ms) and
+    # cleared when it stops. The main loop re-renders every screen every frame,
+    # which keeps one core ~95% busy and starves such workers of the GIL; a low
+    # cap costs only animation smoothness. None = no cap.
+    ui_fps_cap: Optional[float] = None
 
     @property
     def capabilities(self) -> "DeviceCapabilities":

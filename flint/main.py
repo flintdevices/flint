@@ -87,7 +87,17 @@ def _run_bootstrap(display, inputs, registry, caps=None) -> bool:
     return not screen.aborted
 
 
-def _run_loop(shell, display, inputs, screen_cast) -> bool:
+def _frame_time(ctx) -> float:
+    """Seconds per UI frame: 1/TARGET_FPS, or longer if a tool asked for a
+    lower rate through ctx.ui_fps_cap (never shorter, never nonsensical)."""
+    cap = getattr(ctx, "ui_fps_cap", None)
+    fps: float = TARGET_FPS
+    if isinstance(cap, (int, float)) and cap > 0:
+        fps = min(fps, cap)
+    return 1.0 / fps
+
+
+def _run_loop(shell, display, inputs, screen_cast, ctx=None) -> bool:
     from flint.display.pygame_display import PygameDisplay
     shutdown = threading.Event()
 
@@ -98,10 +108,9 @@ def _run_loop(shell, display, inputs, screen_cast) -> bool:
     signal.signal(signal.SIGINT, _sigint)
     signal.signal(signal.SIGTERM, _sigint)
 
-    frame_time = 1.0 / TARGET_FPS
-
     while not shutdown.is_set() and shell._running:
         t0 = time.monotonic()
+        frame_time = _frame_time(ctx)
 
         for inp in inputs:
             key = inp.get_key()
@@ -182,7 +191,7 @@ def main():
         ServiceRegistry.bind_status_icons(ctx.status_icons)
         ServiceRegistry.autostart_all(ctx)
 
-        _run_loop(shell, display, inputs, screen_cast)
+        _run_loop(shell, display, inputs, screen_cast, ctx)
 
     except KeyboardInterrupt:
         pass

@@ -935,3 +935,93 @@ def test_sector_detail_blocks_show_the_real_bytes_and_trailer_key(tool, ctx):
     assert trailer_row[2] == "Trail"
     assert rows_by_block["00"][2] == "Mfg"
     tool.deinit(ctx)
+
+
+def test_emulating_caps_the_ui_frame_rate_and_releases_it_afterwards(tool, ctx, monkeypatch):
+    """Round 31: replies to a reader have a ~5 ms deadline, and the 30 FPS UI
+    loop starves the emulation thread of the GIL -- so while emulating, the
+    tool asks the main loop to render at a low rate (only animations suffer),
+    and gives the frame rate back as soon as emulation ends."""
+    import threading
+    running = threading.Event()
+
+    def blocking_emulate(tag, stop, on_event=None):
+        running.set()
+        while not stop():
+            time.sleep(0.002)
+
+    monkeypatch.setattr(ctx.hal, "nfc_emulate", blocking_emulate)
+    tool.init(ctx)
+    assert ctx.ui_fps_cap is None
+    tool._start_emulate({"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0}, "home")
+    assert running.wait(2.0)
+    assert ctx.ui_fps_cap == pytest.approx(3.0)
+    tool._stop_emulate()
+    _wait_until_not_running(tool)
+    assert ctx.ui_fps_cap is None
+    tool.deinit(ctx)
+
+
+def test_the_frame_cap_is_released_even_if_emulation_fails(tool, ctx, monkeypatch):
+    def failing_emulate(tag, stop, on_event=None):
+        raise RuntimeError("chip not responding")
+
+    monkeypatch.setattr(ctx.hal, "nfc_emulate", failing_emulate)
+    tool.init(ctx)
+    tool._start_emulate({"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0}, "home")
+    _wait_until_not_running(tool)
+    assert tool._emulate_error == "chip not responding"
+    assert ctx.ui_fps_cap is None
+    tool.deinit(ctx)
+
+
+def test_default_saved_tag_name_is_tag_underscore_uid():
+    from tools.nfc.nfc import _tag_file_name
+    assert _tag_file_name({"uid": "04:81:B9:52:D6:2A:81"}) == "tag_0481B952D62A81"
+    assert _tag_file_name({"uid": "47:19:44:3E"}) == "tag_4719443E"
+
+
+def test_default_saved_tag_name_survives_the_library_name_cleaning():
+    from tools.nfc._library import clean_name
+    from tools.nfc.nfc import _tag_file_name
+    name = _tag_file_name({"uid": "04:81:B9:52:D6:2A:81"})
+    assert clean_name(name) == name   # '_' must not be stripped, or the file would not be tag_*.nfc
+
+
+# --------------------------------------------------------------------------- #
+# GET_VERSION for Saved -> Mimic (round 31 follow-up)
+# --------------------------------------------------------------------------- #
+# A saved NTAG `.nfc` records `NTAG/Ultralight type` but not the raw
+# GET_VERSION reply, so the emulation never answered 0x60. Readers then guessed:
+# Proxmark printed "Unknown"/the wrong NTAG size, Flipper flipped between
+# "NTAG203" and "MIFARE Classic" (0x60 is also the Classic AUTH-A command).
+
+def _ntag_file(ntag_type):
+    from tools.nfc._nfcfile import build_ntag_ultralight
+    return build_ntag_ultralight(
+        bytes.fromhex("0481B952D62A81"), bytes.fromhex("4400"), 0x00,
+        ntag_type, [bytes(4)] * 8, True)
+
+
+@pytest.mark.parametrize("chip,expected", [
+    ("NTAG213", "00 04 04 02 01 00 0F 03"),
+    ("NTAG215", "00 04 04 02 01 00 11 03"),   # byte-for-byte what the real card answered (round 11)
+    ("NTAG216", "00 04 04 02 01 00 13 03"),
+])
+def test_saved_ntag_file_yields_the_get_version_bytes_of_its_type(chip, expected):
+    from tools.nfc.nfc import _tag_from_nfc_file
+    tag = _tag_from_nfc_file(_ntag_file(chip))
+    assert tag["version"] == bytes.fromhex(expected.replace(" ", ""))
+
+
+def test_every_known_chip_round_trips_through_its_reconstructed_version():
+    from tools.nfc.nfc import _CHIP_NAMES, _chip_name, _tag_from_nfc_file
+    for name in _CHIP_NAMES.values():
+        tag = _tag_from_nfc_file(_ntag_file(name))
+        assert _chip_name(tag["version"]) == name
+
+
+def test_saved_file_without_a_known_ntag_type_gets_no_made_up_version():
+    from tools.nfc.nfc import _tag_from_nfc_file
+    assert "version" not in _tag_from_nfc_file(_ntag_file(None))
+    assert "version" not in _tag_from_nfc_file(_ntag_file("SomeChipWeNeverHeardOf"))

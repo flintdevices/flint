@@ -50,6 +50,13 @@ _PAD_Y = 4
 _POLL_TIMEOUT_S = 0.5
 _POLL_PAUSE_S = 0.3
 _JOIN_TIMEOUT_S = 1.0
+# UI frame rate while emulating (ctx.ui_fps_cap). A reader gives the emulation
+# thread ~5 ms to answer; the 30 FPS render loop (~62 ms of CPU per frame on
+# the device) starves it of the GIL, so replies reached the reader only ~20%
+# of the time. At 3 FPS the loop is ~19% busy and only the radar/card
+# animation gets choppy. Round 31, see docs/superpowers/specs/
+# 2026-12-01-nfc-card-emulation-design.md.
+_EMULATE_UI_FPS = 3.0
 
 # ISO 14443-3 SAK -> tag family. A hint only: clones and re-programmed cards
 # can report a SAK that does not match their real silicon. (Ported
@@ -81,6 +88,19 @@ _CHIP_NAMES = {
     (0x04, 0x02, 0x13): "NTAG216",
     (0x03, 0x01, 0x0B): "Ultralight EV1 (MF0UL11)",
     (0x03, 0x01, 0x0E): "Ultralight EV1 (MF0UL21)",
+}
+
+
+# Inverse of _CHIP_NAMES: the 8-byte GET_VERSION reply
+# (header 0x00, vendor 0x04 NXP, product type, subtype, major 0x01, minor 0x00,
+# storage size, protocol 0x03). A saved NTAG `.nfc` keeps the chip name but not
+# the raw reply, and a Mimic that stays silent on GET_VERSION makes readers
+# guess (Proxmark: "Unknown"; Flipper: NTAG203 / MIFARE Classic, since 0x60 is
+# also the Classic AUTH-A command). Verified against a real NTAG215, which
+# answers 00 04 04 02 01 00 11 03.
+_VERSION_FOR_CHIP = {
+    name: bytes([0x00, 0x04, ptype, subtype, 0x01, 0x00, storage, 0x03])
+    for (ptype, subtype, storage), name in _CHIP_NAMES.items()
 }
 
 
@@ -186,6 +206,11 @@ def _saved_write_blocked_reason(nfc_file) -> "str | None":
     return "Can't write this tag type yet"
 
 
+def _tag_file_name(tag: dict) -> str:
+    """Default file name for a freshly scanned tag: tag_<UID>.nfc."""
+    return f"tag_{tag['uid'].replace(':', '')}"
+
+
 def _tag_from_nfc_file(nfc_file) -> dict:
     """Builds a scan()-shaped tag dict ({"uid","atqa","sak",["pages"]}) from
     any readable .nfc file, for nfc_emulate() -- every device type carries
@@ -201,6 +226,9 @@ def _tag_from_nfc_file(nfc_file) -> dict:
         pages = [bytes.fromhex(v.replace(" ", "")) for _, v in page_entries]
         if pages:
             tag["pages"] = pages
+        version = _VERSION_FOR_CHIP.get(nfc_file.get("NTAG/Ultralight type") or "")
+        if version:
+            tag["version"] = version
     return tag
 
 
@@ -457,6 +485,7 @@ h       This help
         self._stop_read()
         self._stop_classic_attack()
         self._stop_emulate()
+        ctx.ui_fps_cap = None  # in case the worker outlived its join timeout
 
     # ------------------------------------------------------------------ #
     # Render / key dispatch                                               #
@@ -677,7 +706,7 @@ h       This help
                 self._read_saving = True
                 try:
                     nfc_file = _nfc_file_for_tag(tag)
-                    name = f"Tag {tag['uid'].replace(':', '')}"
+                    name = _tag_file_name(tag)
                     path = self._lib.save(name, nfc_file)
                     self._read_save_msg = ("SAVED", path.name)
                 except Exception as exc:
@@ -922,7 +951,7 @@ h       This help
                 _uid_bytes(tag), _atqa_bytes(tag), tag.get("sak") or 0,
                 _classic_type_name(result.block_count), result.block_count, blocks=blocks,
             )
-            name = f"Tag {tag['uid'].replace(':', '')}"
+            name = _tag_file_name(tag)
             path = self._lib.save(name, nfc_file)
             self._classic_attack_save_msg = ("SAVED", path.name)
         except Exception as exc:
@@ -1283,6 +1312,7 @@ h       This help
         self._emulate_stop.clear()
         self._emulate_running = True
         self._screen = "emulate"
+        self._ctx.ui_fps_cap = _EMULATE_UI_FPS
         self._emulate_thread = threading.Thread(
             target=self._emulate_worker, args=(tag,), daemon=True)
         self._emulate_thread.start()
@@ -1308,6 +1338,7 @@ h       This help
             self._emulate_error = str(exc) or type(exc).__name__
         finally:
             self._emulate_running = False
+            self._ctx.ui_fps_cap = None
 
     def _render_emulate(self, c: Any, img: Any, theme: Any) -> None:
         from flint.display.config import _default_font
@@ -1398,7 +1429,7 @@ h       This help
             if args.get("save"):
                 try:
                     nfc_file = _nfc_file_for_tag(tag)
-                    path = self._lib.save(f"Tag {tag['uid'].replace(':', '')}", nfc_file)
+                    path = self._lib.save(_tag_file_name(tag), nfc_file)
                     emit({"type": "line", "text": f"saved: {path.name}"})
                 except Exception as exc:
                     emit({"type": "line", "text": f"save failed: {exc}"})

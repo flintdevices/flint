@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import sys
 import time
 from typing import Any, Callable
 
@@ -280,7 +281,69 @@ _PTA_STATE_NAMES = {                 # pta_state<3:0> (Table 69) -- diagnostic o
 _IRQ_WU_A = 0x00000001               # Passive target interrupt register (0x1D) bit0: Active state reached (selected, single-cascade UID)
 _IRQ_WU_A_STAR = 0x00000002          # same register bit1: Active* state reached (selected, two-cascade/7-byte UID)
 _HLTA = 0x50
+
+# -- Round 31 (2026-12-02): opt-in listen-mode tweaks ------------------------
+# Each name below is one documented DIFFERENCE between flint's listen-mode
+# configuration and M5Stack's own working NFC-A emulation on this exact board
+# (https://github.com/m5stack/M5Unit-NFC, src/nfc/layer/a/
+# emulation_layer_a_ST25R3916.cpp, start_emulation()). All OFF unless named in
+# FLINT_NFC_LISTEN_TWEAKS (comma separated; "m5" = all of them), so default
+# behavior is unchanged. Each restores what it found when listen mode exits.
+# This is a bisection harness, not a feature: keep only what measures better
+# (docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md, round 31).
+_CMD_UNMASK_RECEIVE_DATA = 0xD1      # DS12484 Rev 8 Table 12: "enables processing of received data"; resets a running MRT
+_REG_MASK_RECEIVER_TIMER = 0x0F
+_TIMER_MRT_STEP = 0x08               # TIMER_EMV_CONTROL (0x12) mrt_step: 1 -> 512/fc steps
+_TIMER_GPT_TRIGGER_MASK = 0xE0       # TIMER_EMV_CONTROL gptc<2:0>: 000 = GPT trigger source off
+_MRT_100US_AT_512FC = 0x04           # M5 calculate_mrt(100us, step512) = ceil(2.65) clamped to the register's minimum of 4 (~151us)
+_PT_DEF_D_106_AC_A = 0x01            # NFCIP-1 Passive Target Definition (0x08) bit0: 1 = disable automatic NFC-A anticollision
+_PT_DEF_D_212_424_1R = 0x04          # bit2: 1 = disable automatic SENSF_RES
+_PT_DEF_D_AC_AP2P = 0x08             # bit3: 1 = disable AP2P frame recognition
+_LISTEN_TWEAK_NAMES = ("aat", "shoot", "mrt", "fd", "ap2p", "unmask")
+_LISTEN_AAT_DEFAULT = (0x00, 0xFF)   # M5 writes ANTENNA_TUNING1/2 = 0x00/0xFF for emulation (reader mode: 0x82/0x82)
+
+
+def _parse_listen_tweaks(raw: str) -> "frozenset[str]":
+    requested = {t.strip().lower() for t in raw.split(",") if t.strip()}
+    if "m5" in requested:
+        requested.discard("m5")
+        requested.update(_LISTEN_TWEAK_NAMES)
+    unknown = requested - set(_LISTEN_TWEAK_NAMES)
+    if unknown:
+        _log.warning("nfc_emulate: ignoring unknown FLINT_NFC_LISTEN_TWEAKS entries %s", sorted(unknown))
+    return frozenset(requested & set(_LISTEN_TWEAK_NAMES))
+
+
+def _parse_listen_aat(raw: "str | None") -> "tuple[int, int]":
+    if raw is None or not raw.strip():
+        return _LISTEN_AAT_DEFAULT
+    try:
+        first, second = (int(part, 0) for part in raw.split(","))
+        if not (0 <= first <= 0xFF and 0 <= second <= 0xFF):
+            raise ValueError("out of byte range")
+        return first, second
+    except ValueError:
+        _log.warning("nfc_emulate: unparseable FLINT_NFC_LISTEN_AAT=%r (want 'T1,T2', e.g. '0x00,0xFF'), using %s",
+                     raw, _LISTEN_AAT_DEFAULT)
+        return _LISTEN_AAT_DEFAULT
+
+
 _LISTEN_IDLE_TIMEOUT_S = 0.05
+# ROOT CAUSE of "our reply never reaches the reader" (round 31, 2026-12-02).
+# A reader gives a Type 2 tag about 5 ms to answer. emulate() runs in a worker
+# thread next to the UI thread, which re-renders every screen at 30 FPS on a
+# Pi Zero-class CPU (flint/main.py has no idle/dirty logic; the Emulating
+# screen also animates). Every SPI ioctl releases the GIL, and taking it back
+# costs up to the interpreter's switch interval -- 5 ms by default -- while
+# the UI thread is busy. About ten transactions sit between RX_END and
+# TRANSMIT, so the reply slipped to tens of milliseconds and the reader had
+# already given up, even though TX_END fired and the chip "sent" it. Measured
+# on the device with a saturating Python thread standing in for the UI:
+#   switch interval 5 ms   -> rx_end->TRANSMIT ~77 ms, Proxmark saw 0/30
+#   switch interval 0.2 ms -> rx_end->TRANSMIT ~4.5 ms, Proxmark saw 29/30
+# Scoped to the emulation session (restored in emulate()'s finally), because
+# it is an interpreter-wide setting.
+_LISTEN_SWITCH_INTERVAL_S = 0.0002
 # 0.2s observed too short on real hardware (2026-12-01): a Flipper Zero read
 # page 0, tried RATS twice (correctly ignored -- RATS is ISO-DEP only, this
 # tag's SAK doesn't support it), then the session timed out and re-armed
@@ -338,6 +401,13 @@ class RealNfcHAL(NfcPort):
         # no CC1101 wires neither and emulate() runs exactly as before.
         self._cc1101_sleep = cc1101_sleep
         self._cc1101_wake = cc1101_wake
+        # Round 31: active FLINT_NFC_LISTEN_TWEAKS, what each one overwrote
+        # (space_b, reg, mask, saved bits) so _exit_listen_mode() can put it
+        # back, and when the last reader frame finished arriving (for the
+        # RX_END -> TRANSMIT latency log).
+        self._listen_tweaks: "frozenset[str]" = frozenset()
+        self._listen_restore: "list[tuple[bool, int, int, int]]" = []
+        self._listen_rx_end_t: float = 0.0
         self._spi: Any = None
         self._stored_interrupts: int = 0
         # Mirrors vendor _discovery_enabled: True while the NFC-A field is
@@ -1535,6 +1605,9 @@ class RealNfcHAL(NfcPort):
         # consistent with, but not proven to be caused by, FDT timing. May
         # need sweeping (0-15) for this specific antenna if 2 doesn't fix it.
         self._modify_reg(_REG_NFCIP_PASSIVE_TARGET, 0x20, 0xF0)
+        self._listen_tweaks = _parse_listen_tweaks(os.environ.get("FLINT_NFC_LISTEN_TWEAKS", ""))
+        self._listen_restore = []
+        self._apply_listen_tweaks()
         # REVERTED (2026-12-01, round 26): ptm_res<3:0> (Passive Target
         # Modulation register bits 7:4, Table 80/81) was overridden here to
         # the strongest setting (0) as round 25's hypothesis that the 4-bit
@@ -1566,11 +1639,63 @@ class RealNfcHAL(NfcPort):
         op_readback = self._read_reg(_REG_OP_CONTROL)
         _log.warning("nfc_emulate: MODE_DEFINITION=0x%02X AUX_DEFINITION=0x%02X OP_CONTROL=0x%02X",
                      mode_readback, aux_readback, op_readback)
+        self._log_listen_profile()
         self._arm_sense()
         self._discovery_enabled = False
 
+    def _listen_set(self, reg: int, value: int, *, mask: int = 0xFF, space_b: bool = False) -> None:
+        """Writes `value` into the `mask` bits of `reg` and remembers what
+        was there so _restore_listen_tweaks() can put exactly that back."""
+        current = self._read_reg_b(reg) if space_b else self._read_reg(reg)
+        self._listen_restore.append((space_b, reg, mask, current & mask))
+        updated = (current & ~mask) | (value & mask)
+        if updated != current:
+            self._write_reg_b(reg, updated) if space_b else self._write_reg(reg, updated)
+
+    def _apply_listen_tweaks(self) -> None:
+        tweaks = self._listen_tweaks
+        if "aat" in tweaks:
+            first, second = _parse_listen_aat(os.environ.get("FLINT_NFC_LISTEN_AAT"))
+            self._listen_set(_REG_ANTENNA_TUNING1, first)
+            self._listen_set(_REG_ANTENNA_TUNING2, second)
+        if "shoot" in tweaks:
+            for reg in (_REG_B_OVERSHOOT1, _REG_B_OVERSHOOT2, _REG_B_UNDERSHOOT1, _REG_B_UNDERSHOOT2):
+                self._listen_set(reg, 0x00, space_b=True)
+        if "mrt" in tweaks:
+            self._listen_set(_REG_TIMER_EMV_CONTROL, _TIMER_MRT_STEP, mask=_TIMER_GPT_TRIGGER_MASK | _TIMER_MRT_STEP)
+            self._listen_set(_REG_MASK_RECEIVER_TIMER, _MRT_100US_AT_512FC)
+        if "fd" in tweaks:
+            self._listen_set(_REG_OP_CONTROL, _OP_FIELD_DETECTOR, mask=_OP_FIELD_DETECTOR)
+        if "ap2p" in tweaks:
+            self._listen_set(
+                _REG_NFCIP_PASSIVE_TARGET, _PT_DEF_D_AC_AP2P | _PT_DEF_D_212_424_1R,
+                mask=_PT_DEF_D_AC_AP2P | _PT_DEF_D_212_424_1R | _PT_DEF_D_106_AC_A)
+
+    def _restore_listen_tweaks(self) -> None:
+        while self._listen_restore:
+            space_b, reg, mask, saved = self._listen_restore.pop()
+            current = self._read_reg_b(reg) if space_b else self._read_reg(reg)
+            updated = (current & ~mask) | saved
+            if updated != current:
+                self._write_reg_b(reg, updated) if space_b else self._write_reg(reg, updated)
+        self._listen_tweaks = frozenset()
+
+    def _log_listen_profile(self) -> None:
+        """One self-describing line per listen session, so any hit rate
+        measured on a device can be matched to the exact analog setup that
+        produced it (round 31)."""
+        shoot = [self._read_reg_b(r) for r in (_REG_B_OVERSHOOT1, _REG_B_OVERSHOOT2, _REG_B_UNDERSHOOT1, _REG_B_UNDERSHOOT2)]
+        _log.warning(
+            "nfc_emulate: listen profile tweaks=%s AAT=%02X/%02X MRT=%02X TIMER=%02X PTDEF=%02X OP=%02X "
+            "shoot=%02X/%02X/%02X/%02X",
+            ",".join(sorted(self._listen_tweaks)) or "none",
+            self._read_reg(_REG_ANTENNA_TUNING1), self._read_reg(_REG_ANTENNA_TUNING2),
+            self._read_reg(_REG_MASK_RECEIVER_TIMER), self._read_reg(_REG_TIMER_EMV_CONTROL),
+            self._read_reg(_REG_NFCIP_PASSIVE_TARGET), self._read_reg(_REG_OP_CONTROL), *shoot)
+
     def _exit_listen_mode(self) -> None:
         self._direct_command(_CMD_STOP_ALL)
+        self._restore_listen_tweaks()
         self._write_reg(_REG_MODE_DEFINITION, 0x08)
         self._modify_reg(_REG_AUX_DEFINITION, 0, 0x30)
         self._modify_reg(_REG_OP_CONTROL, 0, _OP_TRANSMITTER | _OP_RECEIVER)
@@ -1590,6 +1715,14 @@ class RealNfcHAL(NfcPort):
         of right before arming would discard that interrupt as if it were
         stale."""
         self._clear_interrupts()
+        # Drop anything left in the FIFO by the previous session. Safe here:
+        # no reader is selected yet, so no frame can be arriving.
+        self._direct_command(_CMD_CLEAR_FIFO)
+        if "unmask" in self._listen_tweaks:
+            # M5 sends this after CLEAR_FIFO every time it (re-)arms sense
+            # (goto_idle / start_emulation); DS12484: in passive target mode it
+            # re-enables the RX decoders and resets the internal FDT timer.
+            self._direct_command(_CMD_UNMASK_RECEIVE_DATA)
         self._direct_command(_CMD_GOTO_SENSE)
 
     def _listen_wait_selected(self, timeout_s: float) -> bool:
@@ -1608,21 +1741,25 @@ class RealNfcHAL(NfcPort):
         an RX wait from a reply send below (the fake chip test harness
         relies on this split).
 
-        Checks for an already-pending RX_END before clearing anything: a
-        reader fast enough to transmit its command immediately after the
-        chip's own automatic SELECT can land that frame in the FIFO before
-        this call even starts -- confirmed on real hardware (2026-12-01): a
-        Proxmark3 `hf 14a raw -sc` probe was visibly transmitted over RF
-        (per its own trace) right after SELECT, but the old unconditional
-        _clear_interrupts()+CLEAR_FIFO here discarded both the pending
-        interrupt and the FIFO bytes before ever reading them, timing the
-        whole session out having served nothing. Only clears stale state
-        when nothing has arrived yet.
+        Never clears anything on entry. A reader transmits its command right
+        after the chip's automatic SELECT, so by the time this thread gets to
+        run -- the UI thread can hold the GIL for tens of milliseconds -- the
+        frame may be complete (RX_END pending), or still arriving. Both of the
+        earlier "clear on entry" versions lost data on real hardware
+        (2026-12-01/02, `hf 14a raw -sc 30 F0` / `30 00` against a Proxmark3):
+          * an unconditional clear discarded a frame that had already landed
+            (round 12);
+          * a clear guarded by "RX_END not seen yet" still wiped a frame that
+            was mid-reception: CLEAR_FIFO erased the first bytes and only the
+            CRC tail arrived -- 17 of 30 selections gave exactly `[141, 95]`
+            (tail of `30 F0 8D 5F`), and the same re-read of the clear-on-read
+            interrupt registers could swallow RX_END itself.
+        The FIFO is kept clean at the two points where that is safe instead:
+        in _arm_sense() (before any reader can be selected) and in
+        _listen_send() right before the reply is loaded (the reader is
+        waiting for us, so nothing is arriving) -- the same placement M5Stack,
+        RFAL and Flipper use.
         """
-        self._stored_interrupts |= self._read_interrupts()
-        if not (self._stored_interrupts & (_IRQ_RX_END | _IRQ_RX_ERRORS)):
-            self._clear_interrupts()
-            self._direct_command(_CMD_CLEAR_FIFO)
         flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_RX_ERRORS, timeout_s)
         if not (flags & _IRQ_RX_END):
             # TEMPORARY diagnostic instrumentation (2026-12-02), same pattern
@@ -1640,6 +1777,7 @@ class RealNfcHAL(NfcPort):
                     "nfc_emulate: no command arrived within %.2fs of selection (timed out)",
                     timeout_s)
             return None
+        self._listen_rx_end_t = time.perf_counter()
         for _ in range(3):
             if self._fifo_size() > 0:
                 break
@@ -1648,10 +1786,10 @@ class RealNfcHAL(NfcPort):
         return data if data else None
 
     def _listen_send(self, frame: bytes, *, with_crc: bool) -> None:
-        """Sends our own reply as a listener. Deliberately skips
-        CLEAR_FIFO (unlike every initiator-side send in this file) so a
-        reply can never be mistaken for a fresh RX wait by
-        _listen_wait_rx()'s trigger point above.
+        """Sends our own reply as a listener. Empties the FIFO first, like
+        every initiator-side send in this file (the old "skip CLEAR_FIFO"
+        rule only existed to serve a test-harness trigger, and it left stale
+        bytes sitting in the FIFO).
 
         Always sends a full byte, even for the single-byte Type 2 ACK
         (0x0A) / NAK (0x00) that per ISO14443-3 is really a 4-bit short
@@ -1683,10 +1821,22 @@ class RealNfcHAL(NfcPort):
         capture on the antenna itself) that neither Proxmark's trace nor
         this driver's own register state can provide."""
         self._clear_interrupts()
+        # Safe point to empty the FIFO: the reader is waiting for this very
+        # reply, so no frame can be arriving (see _listen_wait_rx()).
+        self._direct_command(_CMD_CLEAR_FIFO)
         self._write_fifo(list(frame))
         self._set_transmit_length(len(frame))
         self._direct_command(_CMD_TRANSMIT_WITH_CRC if with_crc else _CMD_TRANSMIT_WITHOUT_CRC)
-        if not (self._wait_for_interrupt(_IRQ_TX_END, 0.01) & _IRQ_TX_END):
+        t_transmit = time.perf_counter()
+        sent = bool(self._wait_for_interrupt(_IRQ_TX_END, 0.01) & _IRQ_TX_END)
+        t_tx_end = time.perf_counter()
+        # Round 31: never measured before. The reader's window for a Type 2
+        # reply is bounded (NFC Forum T2T ~5 ms) and this path is ~10 SPI
+        # transactions plus Python between RX_END and TRANSMIT.
+        rx_to_tx_ms = (t_transmit - self._listen_rx_end_t) * 1000 if self._listen_rx_end_t else float("nan")
+        _log.warning("nfc_emulate: reply timing len=%d with_crc=%s rx_end->TRANSMIT=%.2fms TRANSMIT->TX_END=%.2fms",
+                     len(frame), with_crc, rx_to_tx_ms, (t_tx_end - t_transmit) * 1000)
+        if not sent:
             _log.warning("nfc_emulate: TX_END never fired for a %d-byte reply (with_crc=%s)",
                          len(frame), with_crc)
 
@@ -1819,6 +1969,8 @@ class RealNfcHAL(NfcPort):
         self._ensure_hw()
         if self._cc1101_sleep is not None:
             self._cc1101_sleep()
+        previous_switch_interval = sys.getswitchinterval()
+        sys.setswitchinterval(_LISTEN_SWITCH_INTERVAL_S)
         try:
             self._enter_listen_mode(uid_bytes, atqa_bytes, sak)
             _log.warning("nfc_emulate: PT_Memory loaded, Go-to-sense issued, waiting for a reader")
@@ -1841,6 +1993,7 @@ class RealNfcHAL(NfcPort):
                 last_heartbeat = time.monotonic()
         finally:
             _log.warning("nfc_emulate: stopping, exiting listen mode")
+            sys.setswitchinterval(previous_switch_interval)
             self._exit_listen_mode()
             if self._cc1101_wake is not None:
                 self._cc1101_wake()

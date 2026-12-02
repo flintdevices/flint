@@ -1164,6 +1164,154 @@ non-tunable antenna, this closes the investigation at the RF/antenna-hardware le
 confidence. Not pursuing further without either RF-level instrumentation or a hardware antenna
 change to test against.
 
+**Thirty-first round (2026-12-02): a same-chip, same-board reference implementation was found that
+earlier rounds never compared against, and it differs from flint in six places. Not yet run on
+device.** Rounds 23/26 compared flint with Flipper's Momentum firmware, the Cap vendor *reader*
+driver and ST's RFAL, and concluded "no driver-sequencing gap left, the rest is RF". That
+conclusion compared only the TX sequence and a few registers. M5Stack's own NFC-A emulation for this
+exact board (`github.com/m5stack/M5Unit-NFC`, `src/nfc/layer/a/emulation_layer_a_ST25R3916.cpp`,
+`start_emulation()`; README: "Emulation is supported ONLY on UnitNFC (ST25R3916) and CapCC1101NFC
+(ST25R3916)") was read line by line from the raw source. Verified differences, flint vs M5:
+
+| # | Register / action | flint in listen mode | M5 in emulation | Evidence it matters |
+|---|---|---|---|---|
+| aat | `ANTENNA_TUNING1/2` (0x26/0x27) | 0x82 / 0x82 (reader value) | 0x00 / 0xFF | ST staff: try the four extremes 00/00, FF/FF, FF/00, 00/FF and keep the one furthest from 13.56 MHz; also match the CE antenna at 15-20 MHz to unload the reader. Round 30 swept only +-0x08 around 0x82 -- the wrong scale. |
+| shoot | Space-B `OVERSHOOT/UNDERSHOOT` 0x30-0x33 | 0x40/0x03/0x40/0x03 (set by `_configure_nfc_a`, reader-only) | 0x00 x4 | Reader-mode TX driver protection left active while load-modulating. |
+| mrt | `MASK_RECEIVER_TIMER` (0x0F) + `TIMER_EMV` mrt_step | never written | 0x04 at 512/fc (~151 us) | Datasheet describes MRT for reader and NFCIP-1 modes ("blocks the receiver after the end of TX"); whether NFC-A CE uses it is not stated. Rounds 6 and 17 saw our own reply (or the previous command's tail) come back as a received frame -- consistent with the receiver not being masked after our own TX. Hypothesis. |
+| fd | `OP_CONTROL` en_fd_c (bits 1:0) | 01 (collision-avoidance threshold; flint's own `OP_CONTROL=0xC1` log) | 11 (automatic) | ST staff: "check the RF peer detection threshold". 0x2A trg=105 mV (peer) vs rfe=205 mV (collision avoidance): flint listens with the less sensitive one. |
+| ap2p | `NFCIP-1 Passive Target Def.` (0x08) d_ac_ap2p, d_212/424_1r | both 0 (AP2P recognition and automatic SENSF_RES enabled) | both 1, "auto response only NFC-A" | Unneeded recognizers active in an NFC-A-only emulation. |
+| unmask | direct command 0xD1 "Unmask receive data" | never sent | sent when (re-)arming sense, after RX errors, in HALT | Datasheet: in passive target it re-enables the RX decoders and resets the internal FDT timer. |
+
+Also verified, and *not* a flint bug: errata ES0513 section 1.2.3 (interrupt-status read with MOSI
+high after the address bits leaves flags invalid / IRQ stuck high) does not apply -- `_read_regs()`
+sends `0x00` dummy bytes. ES0513 applies to rev 3.1 only (IC identity 0x2A); a 3916B reads 0x31 and
+its errata (ES0649) could not be fetched.
+
+Two further M5 facts reframe the original symptom. (1) M5 **never sends a NAK**: an out-of-range
+READ gets *silence* ("without this the answer would carry whatever sits past the emulated memory"),
+and the WRITE ACK is one full byte *with CRC appended* (`nfcaEmulationTransmit()` always writes
+`NUM_TX_BYTES = (len, 0)` + `TRANSMIT_WITH_CRC`; there is no 4-bit path anywhere). So the reference
+implementation does not prove 4-bit/NAK frames work on this antenna -- it avoids them. (2) Its TX
+path is `CLEAR_FIFO, load FIFO, length, TRANSMIT` with no interrupt clearing and no TX_END wait,
+while flint's `_listen_send()` runs `_clear_interrupts()` (up to 12 SPI reads) first. Counting
+`_listen_wait_rx()` + `_listen_send()`, flint puts roughly ten SPI transactions plus Python between
+RX_END and TRANSMIT; **that latency has never been measured**, and NFC Forum gives a Type 2 reader
+about 5 ms. A melastmohican/pyftdi report measured 11 ms per Type 2 command at one USB round trip per
+byte (1.7 ms after batching) -- the budget is tight enough to be worth one measurement.
+
+**What changed in code (all default-off, behavior-neutral unless opted in).** Instrumentation:
+`_listen_send()` logs `reply timing ... rx_end->TRANSMIT=..ms TRANSMIT->TX_END=..ms` for every reply,
+and `_enter_listen_mode()` logs one `listen profile tweaks=.. AAT=.. MRT=.. TIMER=.. PTDEF=.. OP=..
+shoot=..` line so every run is self-describing. Tweaks: `FLINT_NFC_LISTEN_TWEAKS` takes a comma list
+of `aat,shoot,mrt,fd,ap2p,unmask` (or `m5` for all six); `FLINT_NFC_LISTEN_AAT=T1,T2` (`int(x, 0)`
+syntax) overrides the antenna values for sweeping; each tweak records the bits it overwrote and
+`_exit_listen_mode()` restores them. Same role as round 30's per-run override: sweep without
+redeploying, and **delete whatever does not measure better** (round 25/26 rule). TDD: 12 new tests
+in `tests/test_hal_real_nfc_emulate.py` (fake chip now snapshots registers at the first "Go to
+sense" and logs command order); `make lint` clean, 3540 tests pass.
+
+**Measurement protocol (pre-registered -- decide thresholds before looking at data).** Round 29 showed
+13 attempts mislead; use n >= 30 per cell, and treat a difference under ~20 points as noise. Hit =
+Proxmark prints a reply for the isolated `hf 14a raw -sc ...` (verify flags with `hf 14a raw -h`;
+count programmatically instead of transcribing, e.g. a shell loop around `pm3 -c '<cmd>'` grepping
+the reply line -- unverified syntax). Every cell also yields the `reply timing` lines from flint's log.
+
+1. **Control cells, no tweaks** (this is the missing control group of rounds 18-30):
+   C1 = `hf 14a raw -sc 30 F0` (out-of-range READ -> full-byte NAK, baseline ~15-21%);
+   C2 = `hf 14a raw -sc 30 00` (valid READ page 0 -> CRC-bearing reply, **never measured in
+   isolation**). Reading: if C2 is as low as C1, the problem is not "short frame" at all but reply
+   delivery in general (timing or analog) and the 4-bit/NAK line of investigation was a red herring;
+   if C2 is high and C1 low, it really is frame-length specific. Independently, if
+   `rx_end->TRANSMIT` has a p95 above ~3 ms, optimizing the serve path comes before any analog tweak.
+2. **Reference profile:** `FLINT_NFC_LISTEN_TWEAKS=m5`, same two cells. Success = at least 2x the C1
+   baseline and >= 40%.
+3. **Bisect only if (2) succeeds:** leave-one-out (`m5` minus one name), same cells, to find which
+   difference carries the effect; keep only those. **If (2) fails**, the six differences are exhausted
+   and the remaining levers are the AAT extreme sweep (`aat` with `0x00,0x00`, `0xFF,0xFF`,
+   `0xFF,0x00`) and RF instrumentation -- not more register guessing.
+
+**Round 31 results (2026-12-02, real device + Proxmark3, driven from a script over SSH and the
+`rrg_other` client; n = 30 per cell, one Proxmark invocation per attempt so every attempt does a
+full re-select). The six M5 differences were never needed: the symptom was not RF.**
+
+The decisive measurements, in the order they were made:
+
+1. **Control cell without the app (`probe/run_emulate.py`, same `hal.nfc_emulate()` call as the tool,
+   no UI): 30/30 and 24/30 replies reach the reader**, `rx_end->TRANSMIT` = 0.3-0.5 ms. The 15-21% of
+   rounds 18-30 does not exist in a quiet process.
+2. A pure-Python busy thread standing in for the UI took that to **0/30, `rx_end->TRANSMIT` = 61-92 ms**,
+   while flint logged every NAK as sent and `TX_END` as fired -- the historical symptom exactly.
+3. In the real app the main (render) thread is at **~95% CPU on every screen, including the main
+   menu**. `shell.render()` costs **58 ms/frame** on the CM0 (+4 ms RGB565 conversion) against a 33 ms
+   budget at 30 FPS, so the loop never sleeps. cProfile: **67% is `Font.render`** (FreeType glyph
+   rasterization, ~4 ms per `draw.text`, ~12 per frame) -- C code that holds the GIL, so shrinking the
+   interpreter switch interval cannot preempt it -- plus fonts re-opened every frame (`load_font()` /
+   `load_icon_font()` in `pixie/font.py` call `ImageFont.truetype` uncached; 180 `getfont` calls in 30
+   frames). The status bar alone is ~18 ms/frame, and the provider reads `sys_battery_percent()`
+   (0.9 ms) and `sys_battery_charging()` (3.2 ms) from sysfs **every frame** on the real HAL.
+   `datetime.strftime` is negligible. The animation of the Emulating screen is a minor part of this:
+   the home carousel costs the same.
+4. In the app, replies with `rx_end->TRANSMIT` >= 2 ms reached the reader **0 of 11 times**.
+5. A **second, independent defect** surfaced as soon as scheduling jitter changed: with the UI at 3 FPS,
+   17-20 of 30 selections logged "corrupted" frames that were exactly the **CRC tail** of the expected
+   command (`[141, 95]` = tail of `30 F0 8D 5F`, `[2, 168]` = tail of `30 00 02 A8`). `_listen_wait_rx()`
+   cleared the FIFO and the (clear-on-read) interrupt flags on entry whenever RX_END had not arrived;
+   a thread that wakes up late finds the reader's command mid-reception and wipes the bytes already
+   received (and the same re-read can swallow RX_END itself). This is the `[95]` of round 17 and the
+   "selected, then no command" of rounds 7, 12 and 27.
+
+Real-app numbers (`MODE=gap`, tag NTAG215, `tweaks=none`):
+
+| Build | NAK `30 F0` | READ `30 00` |
+|---|---|---|
+| original, 30 FPS | 7/30 (23%) | -- |
+| + GIL switch interval 0.2 ms | 7/30 (23%) | -- |
+| + no clear on RX entry, clear before TX / at re-arm | 6/30 (20%) | -- |
+| + `ctx.ui_fps_cap` = 3 FPS while emulating | **25/30 (83%)** | **23/30 (77%)** |
+
+(Flint serves 30/30 in the last row, `rx_end->TRANSMIT` median 0.35 ms; main-thread CPU 91% -> 24%.)
+Acceptance: `hf mfu info` against the emulation now **runs to completion** (header, capability
+container, fingerprint, silicon information); before it aborted with "tag didn't answer to READ".
+
+**What shipped.** (a) `_listen_wait_rx()` never clears; `CLEAR_FIFO` moved to `_listen_send()` (reader is
+waiting, nothing arriving) and `_arm_sense()` (nobody selected) -- the placement M5, RFAL and Flipper
+use. (b) `emulate()` sets `sys.setswitchinterval(0.0002)` for the session and restores it (helps against
+pure-Python contention: 0/30 -> 29/30 in the synthetic case; no effect alone in the real app, kept
+because it is cheap and scoped). (c) `FlintContext.ui_fps_cap` + `_frame_time(ctx)` in `flint/main.py`;
+the NFC tool sets 3 FPS in `_start_emulate()` and clears it in the worker's `finally` and in `deinit()`.
+(d) The fake chip in `tests/test_hal_real_nfc_emulate.py` is now a half-duplex reader model (first
+frame after SELECT, next frame after our TRANSMIT or a reader timeout; a 16-bit interrupt read clears
+both bytes), plus a `partial_first_frame_split` knob; the new race test fails against the old behavior
+with the same truncated-frame shape as the device (`[170, 187]`).
+(e) `GET_VERSION` for Saved -> Mimic is derived from the saved `NTAG/Ultralight type`
+(`_VERSION_FOR_CHIP`, the inverse of `_CHIP_NAMES`; NTAG215 gives `00 04 04 02 01 00 11 03`, byte for byte
+what the real card answered). (f) Status bar: `_FlintStatusProvider` reads battery + charging at most once per
+10 s (was two sysfs scans, 0.9 + 3.2 ms, per frame), and `pixie.AppShell` repaints the bar only when something
+it shows changes (screen name, help marker, clock minute, battery, charging, icons), pasting back exactly the
+pixels the bar wrote (footprint measured on two sentinel backgrounds, per scale). Pixel-identical to an uncached
+render in `tests/test_status_bar_cache.py` (scales 1 and 2, content changing under the bar every frame; a
+mutation with an oversized strip is caught). Measured on the device, mock HAL: `shell.render()` 58.2 -> 40.7 ms,
+frame 62.5 -> 44.6 ms. Still above the 33 ms budget of 30 FPS -- the rest is the screen's own text -- so the
+3 FPS cap while emulating stays. Default file name for new saves is now `tag_<UID>.nfc`.
+
+**Conclusions of earlier rounds that should now be treated as unreliable.** Rounds 13-30 ran in the
+starved regime, so their null results on registers (4-bit frame encoding, bit pattern, `ptm_res`,
+`ANTENNA_TUNING`, FDT) and the "RF/antenna limit" verdict were measured through a defect that hid the
+real effect. ADR-0028 (CC1101 power-down) was justified by a 0/4 -> ~21% shift that was almost
+certainly scheduling noise; it was never A/B-tested in the quiet regime and is **not** shown to be
+needed. The 4-bit ACK/NAK question is **open, not closed**: full-byte replies now reach the reader 77-83%
+of the time, but a spec-correct 4-bit short frame has not been retried under the fixed regime.
+
+**Still open.** (1) 17-23% of replies still miss; the misses line up with the few frames that collide
+with a UI frame (`rx_end->TRANSMIT` of 2-25 ms) -- a lower cap, or cheaper frames, would shrink it.
+(2) The UI cost is flint-wide, not an NFC problem: cache `ImageFont` objects, cache the status bar
+(time changes once a minute; battery needs a TTL, not a per-frame sysfs read), and skip re-rendering
+unchanged screens; that would also remove the need for the cap. (3) A saved NTAG `.nfc` carries
+`NTAG/Ultralight type` but not the raw GET_VERSION bytes, so Saved -> Mimic cannot answer GET_VERSION and
+the Proxmark prints "Unknown"/the wrong NTAG size; deriving them from the type name is a small follow-up.
+(4) `FLINT_NFC_LISTEN_TWEAKS` stays as an off-by-default bisection harness; it has not been shown to
+help (the quiet-process control never needed it) and should be deleted if it is still unused later.
+
 ## Scope
 
 1. `NfcPort.emulate(tag: dict, stop: Callable[[], bool], on_event: "Callable[[dict], None] | None" = None) -> None`

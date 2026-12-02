@@ -6,7 +6,8 @@ factory.
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import time
+from typing import TYPE_CHECKING, Callable
 
 from PIL import Image
 
@@ -24,11 +25,37 @@ def _render_scale() -> int:
     return EMULATOR_SCALE if FLINT_TARGET == TARGET_EMULATOR else 1
 
 
+# Battery level and charging state change on a scale of minutes, but the status
+# bar asked for them on every frame: on the real HAL that is two sysfs scans
+# (0.9 ms + 3.2 ms measured on the device) per frame, ~7% of the frame budget.
+_POWER_TTL_S = 10.0
+
+
 class _FlintStatusProvider:
     """StatusProvider backed by a FlintContext."""
 
-    def __init__(self, ctx: "FlintContext") -> None:
+    def __init__(self, ctx: "FlintContext", clock: Callable[[], float] = time.monotonic) -> None:
         self._ctx = ctx
+        self._clock = clock
+        self._power_read_at: "float | None" = None
+        self._battery: "int | None" = None
+        self._charging: bool = False
+
+    def _refresh_power(self) -> None:
+        """Reads battery and charging together, at most once per _POWER_TTL_S."""
+        now = self._clock()
+        if self._power_read_at is not None and now - self._power_read_at < _POWER_TTL_S:
+            return
+        self._power_read_at = now
+        try:
+            pct = self._ctx.hal.sys_battery_percent()
+            self._battery = min(pct, 100) if isinstance(pct, int) and pct >= 0 else None
+        except Exception:
+            self._battery = None
+        try:
+            self._charging = bool(self._ctx.hal.sys_battery_charging())
+        except Exception:
+            self._charging = False
 
     @property
     def module_name(self) -> str:
@@ -36,20 +63,13 @@ class _FlintStatusProvider:
 
     @property
     def battery(self) -> int | None:
-        try:
-            pct = self._ctx.hal.sys_battery_percent()
-        except Exception:
-            return None
-        if not isinstance(pct, int) or pct < 0:
-            return None
-        return min(pct, 100)
+        self._refresh_power()
+        return self._battery
 
     @property
     def charging(self) -> bool:
-        try:
-            return bool(self._ctx.hal.sys_battery_charging())
-        except Exception:
-            return False
+        self._refresh_power()
+        return self._charging
 
     @property
     def status_icons(self) -> list[str]:
