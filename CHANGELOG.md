@@ -9,7 +9,6 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 ## [0.0.65] - 2026-12-02
 
 ### Hardware & Devices
-- **New:** Full Flipper One support with 4-slot action bar and dedicated button layout — tools automatically render correctly on both Flipper One and CardputerZero
 - **Improved:** CC1101 power management during NFC emulation for more reliable tag reading and writing
 
 ### Interface
