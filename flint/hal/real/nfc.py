@@ -1625,6 +1625,20 @@ class RealNfcHAL(NfcPort):
             self._direct_command(_CMD_CLEAR_FIFO)
         flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_RX_ERRORS, timeout_s)
         if not (flags & _IRQ_RX_END):
+            # TEMPORARY diagnostic instrumentation (2026-12-02), same pattern
+            # as _listen_send()'s TX_END logging: a real-hardware session was
+            # observed selected (I_wu_a fired) then ending with no command
+            # ever logged at all -- this distinguishes "reader genuinely
+            # never transmitted" from "reader transmitted but the frame was
+            # corrupted" (RX error) for the next on-device repro.
+            if flags & _IRQ_RX_ERRORS:
+                _log.warning(
+                    "nfc_emulate: RX error while waiting for a command (flags=0x%X) -- "
+                    "reader transmitted but the frame was corrupted", flags)
+            else:
+                _log.warning(
+                    "nfc_emulate: no command arrived within %.2fs of selection (timed out)",
+                    timeout_s)
             return None
         for _ in range(3):
             if self._fifo_size() > 0:
@@ -1750,11 +1764,29 @@ class RealNfcHAL(NfcPort):
                 _log.warning("nfc_emulate: served WRITE page=%d <- %s", page, frame[2:6])
                 fire({"kind": "write", "page": page})
                 continue
-            # TEMPORARY diagnostic (see emulate()): a command we don't
-            # recognize, or a Type 2 command with no page memory/version to
-            # serve it from. Ignored and kept listening -- a real reader
-            # retries or moves on on its own -- but logged so an
-            # unidentified reader probe is visible instead of silent.
+            # TEMPORARY diagnostic (2026-12-02): every real ISO14443-3/Type 2
+            # full-byte command carries at least a 1-byte command plus its
+            # own 2-byte CRC (3 bytes total) -- confirmed on real hardware
+            # across every command this file recognizes (RATS, HLTA,
+            # GET_VERSION, READ, WRITE). A shorter frame that still passed
+            # RX_END/CRC checking is not a real, complete command; one
+            # on-device round produced exactly this (`[0x5F]`, matching only
+            # the trailing CRC byte of the expected 4-byte out-of-range READ)
+            # -- evidence the reader's command itself arrived truncated, a
+            # receive-side counterpart to the long-tracked "our reply never
+            # reaches the reader" symptom. Logged distinctly from an
+            # ordinary unrecognized-but-complete command so the two can be
+            # counted separately on the next real-hardware round.
+            if len(frame) < 3:
+                _log.warning(
+                    "nfc_emulate: likely corrupted/truncated frame %s (len=%d, pages=%d "
+                    "version=%s) -- too short to be a complete command",
+                    frame, len(frame), len(pages), bool(version))
+                continue
+            # A command we don't recognize, or a Type 2 command with no page
+            # memory/version to serve it from. Ignored and kept listening --
+            # a real reader retries or moves on on its own -- but logged so
+            # an unidentified reader probe is visible instead of silent.
             _log.warning("nfc_emulate: ignored command %s (pages=%d version=%s)",
                          frame, len(pages), bool(version))
 

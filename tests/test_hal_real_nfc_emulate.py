@@ -20,6 +20,7 @@ it cannot prove the ST25R3916 actually arms its automatic responder from
 this sequence on real silicon. See
 docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md.
 """
+import logging
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
@@ -54,6 +55,7 @@ _IRQ_TX_END       = 0x08000000
 _IRQ_OSCILLATOR   = 0x80000000
 _IRQ_WU_A         = 0x00000001
 _IRQ_WU_A_STAR    = 0x00000002
+_IRQ_CRC_ERROR    = 0x00008000
 
 _MODE_TARG = 0x80
 _PT_MEMORY_LOAD_A_OP = 0xA0
@@ -482,3 +484,60 @@ def test_emulate_runs_normally_without_cc1101_coordination_wired():
     hal, chip = _make_hal(select_on_sense_number=99)
     tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
     hal.emulate(tag, stop=_stop_after(1))  # must not raise
+
+
+def test_listen_wait_rx_logs_on_pure_timeout_after_selection(caplog):
+    """New on-device anomaly (2026-12-02 round): a session was selected
+    (I_wu_a fired) then ended with no command ever logged at all -- the old
+    `if frame is None: return` branch in _listen_serve_commands() is silent.
+    Diagnostic-only logging (same pattern as round 18's TX_END warning) so
+    the next real-hardware repro can tell "reader never transmitted" apart
+    from "reader transmitted but the frame was corrupted" (RX error)."""
+    hal, chip = _make_hal()
+    hal._ensure_hw()
+    with caplog.at_level(logging.WARNING):
+        frame = hal._listen_wait_rx(0.01)
+    assert frame is None
+    assert any("no command arrived" in r.getMessage() for r in caplog.records)
+
+
+def test_emulate_flags_a_too_short_frame_as_likely_corrupted(caplog):
+    """New on-device finding (2026-12-02 round): one real selection out of 9
+    produced `ignored command [95]` -- a single byte matching only the CRC
+    trailer of the expected 4-byte out-of-range READ (`30 F0 8D 5F`), i.e.
+    the reader's command arrived truncated, not merely unrecognized. Every
+    real ISO14443-3/Type 2 full-byte command this driver receives carries at
+    least a 1-byte command plus its 2-byte CRC (3 bytes); anything shorter
+    is flagged distinctly from an ordinary unrecognized-but-complete command,
+    to start measuring an RX-corruption rate the same way the isolated
+    short-frame test already measures a TX-reception rate (ADR-0028)."""
+    script = [[0x5F]]  # exactly the real on-device symptom: a lone CRC byte
+    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    with caplog.at_level(logging.WARNING):
+        hal.emulate(tag, stop=_stop_after(len(script) + 2), on_event=None)
+    assert any("likely corrupted" in r.getMessage() for r in caplog.records)
+    assert not any("ignored command" in r.getMessage() for r in caplog.records)
+
+
+def test_emulate_still_logs_ignored_command_for_a_complete_unknown_frame(caplog):
+    """A real unrecognized-but-complete frame (e.g. RATS, already proven
+    harmless) must keep using the generic message, not the new corrupted-
+    frame one -- length alone (>= 3 bytes) is the distinguishing signal."""
+    script = [[0xE0, 0x80, 0x31, 0x73]]  # RATS: 4 bytes, complete, just unhandled
+    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    with caplog.at_level(logging.WARNING):
+        hal.emulate(tag, stop=_stop_after(len(script) + 2), on_event=None)
+    assert any("ignored command" in r.getMessage() for r in caplog.records)
+    assert not any("likely corrupted" in r.getMessage() for r in caplog.records)
+
+
+def test_listen_wait_rx_logs_distinctly_on_rx_error(caplog):
+    hal, chip = _make_hal()
+    hal._ensure_hw()
+    chip._set_irq(_IRQ_CRC_ERROR)
+    with caplog.at_level(logging.WARNING):
+        frame = hal._listen_wait_rx(0.01)
+    assert frame is None
+    assert any("rx error" in r.getMessage().lower() for r in caplog.records)

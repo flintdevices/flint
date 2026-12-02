@@ -43,6 +43,7 @@ _CMD_ACCESS_STATUS = 0x40
 
 # CC1101 config registers
 _REG_IOCFG2   = 0x00
+_REG_IOCFG0   = 0x02
 _REG_FSCTRL0  = 0x0C
 _REG_FREQ2    = 0x0D
 _REG_FREQ1    = 0x0E
@@ -50,6 +51,11 @@ _REG_FREQ0    = 0x0F
 _REG_FSCAL2   = 0x24
 _REG_TEST0    = 0x2E
 _REG_PATABLE  = 0x3E
+# GDOx_CFG value that tri-states a GDO pin instead of driving a logic level --
+# the Cap's own vendor driver (Cap-CC1101-SubG-Chat/src/radio/driver/cc1101.cpp,
+# GDOX_HIGH_Z) uses this as its idle/standby default for both IOCFG0 and
+# IOCFG2 before any mode is armed.
+_GDOX_HIGH_Z  = 0x2E
 _REG_MARCSTATE = 0x35
 _BURST        = 0x40
 _MARC_RX      = 0x0D
@@ -378,8 +384,15 @@ class RealRfHAL(RfPort):
     def sleep(self) -> None:
         """Powers the CC1101 down (SPWD) without disabling the shared Cap
         rail -- used by RealNfcHAL.emulate() to quiet the radio for the
-        duration of NFC-A listen mode. See ADR-0028."""
+        duration of NFC-A listen mode. Also tri-states GDO0/GDO2 (high-Z,
+        the Cap's own vendor driver's idle default) first: SPWD alone stops
+        the oscillator but leaves whichever GDOx function was last
+        configured -- GDO2 driving the antenna switch, GDO0 wired to the
+        host's g0_pin -- asserting a static logic level for the whole time
+        the CC1101 is meant to be quiet. See ADR-0028."""
         self._ensure_hw()
+        self._write_reg(_REG_IOCFG0, _GDOX_HIGH_Z)
+        self._write_reg(_REG_IOCFG2, _GDOX_HIGH_Z)
         self._strobe(_CMD_SPWD)
         self._mode = None
         self._freq_mhz = None

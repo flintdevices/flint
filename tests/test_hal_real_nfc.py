@@ -483,6 +483,8 @@ def test_ensure_hw_raises_on_unexpected_identity():
         hal._ensure_hw()
 
 
+
+
 def test_capabilities_true_for_known_identity():
     hal, *_ = _make_hal(identity=0x2A)
     caps = hal.capabilities()

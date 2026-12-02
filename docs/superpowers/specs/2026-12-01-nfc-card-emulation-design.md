@@ -998,6 +998,132 @@ means there is at least one more contributing factor still to find; the burst-du
 hypotheses flagged earlier in this document remain the most likely next thing to chase, not yet
 pursued.
 
+**Twenty-eighth round (2026-12-02): second CC1101-isolation angle (GDOx high-Z), RX-timeout
+diagnostic logging, and a genuinely new finding -- RX-side corruption, not just TX-side
+non-reception.**
+
+- `RealRfHAL.sleep()` (`flint/hal/real/rf.py`) now also writes `IOCFG0`/`IOCFG2` to `0x2E`
+  (`GDOX_HIGH_Z`) before strobing `SPWD`. SPWD alone stops the crystal oscillator but leaves
+  whichever GDOx function was last configured -- GDO2 driving the Cap's antenna switch (SW1),
+  GDO0 wired to the host's `g0_pin` -- asserting a static logic level for the entire NFC listen-
+  mode session. The Cap's own vendor driver (`Cap-CC1101-SubG-Chat/src/radio/driver/cc1101.cpp`,
+  `GDOX_HIGH_Z = 0x2E`) parks both pins there as its own idle/standby default, so this reuses a
+  value already proven in a reference implementation rather than inventing one. Confirmed
+  `wake()` needs no corresponding change: `sleep()` already invalidates `_mode`/`_freq_mhz`, so the
+  next real RF op's existing `SRES`-triggered full reprogram overwrites the high-Z values back to
+  real ones automatically (`test_sleep_then_next_scan_undoes_the_gdo_high_z`, TDD, passing).
+- Added diagnostic logging (same observational pattern as round 18's `TX_END` warning) at the
+  exact point the original "selected, then session ended with zero commands logged" anomaly would
+  surface: `_listen_wait_rx()` now logs `"no command arrived within Ns of selection (timed out)"`
+  on a pure timeout, or a distinct `"RX error while waiting for a command"` message if `_IRQ_RX_ERRORS`
+  fired instead. **Deployed and re-tested on device -- revealed this log fires on nearly every
+  session, not just the rare anomaly:** a one-shot `hf 14a raw -sc 30 F0` probe naturally produces
+  exactly one command per selection, so the serve loop's second `_listen_wait_rx()` call always
+  times out waiting for a command that was never going to come. This diagnostic, while harmless, is
+  far noisier than expected and by itself does not isolate the original anomaly -- that specific
+  "zero commands, no NAK at all" case was not reproduced in this round.
+- **New finding, not previously seen:** one of 9 selections logged `ignored command [95]` instead of
+  the expected `NAKed out-of-range READ page=240` -- `[95]` (`0x5F`) is exactly the trailing CRC byte
+  of the expected 4-byte raw command (`30 F0 8D 5F`). The reader's own command arrived truncated at
+  flint's receiver, passing RX_END/CRC checking despite being incomplete. This is a **receive-side**
+  counterpart to the long-tracked "our reply never reaches the reader" (transmit-side) symptom --
+  evidence of a bidirectionally marginal RF link, not a transmit-only limitation. Added a
+  distinguishing diagnostic: any served frame shorter than 3 bytes (every real command this file
+  recognizes carries at least a 1-byte command plus a 2-byte CRC) now logs
+  `"likely corrupted/truncated frame"` instead of the generic `"ignored command"`, so a future round
+  can start measuring an RX-corruption rate the same way the isolated short-frame test already
+  measures a TX-reception rate. TDD (`test_emulate_flags_a_too_short_frame_as_likely_corrupted`,
+  `test_emulate_still_logs_ignored_command_for_a_complete_unknown_frame`), `make test` (3440 passed)
+  and `make lint` clean.
+- **Not yet actionable by itself:** this single data point doesn't hand over a new register-level
+  fix -- the three TX-side register variables (encoding, bit pattern, modulation depth) are already
+  exhausted per round 26's conclusion, and no RX-specific register (AGC, receiver gain/filtering) has
+  come up as a suspect in any of the three reference-driver comparisons so far. It mainly reframes
+  the remaining defect as general RF-link marginality in both directions, consistent with (and some
+  corroboration for) the CC1101-interference theory already partially addressed, rather than a new,
+  separately fixable bug. The next real step is accumulating enough on-device samples with this
+  logging to get an actual RX-corruption rate, the same way the NAK-reception rate was tracked for
+  the CC1101 fix -- not yet done (this round's 9 samples contain exactly one).
+
+**Twenty-ninth round (2026-12-02): a much larger sample (34 attempts, up from 13) revises the
+NAK-reception-rate estimate downward, and finds zero RX corruption this time.** Same isolated
+`hf 14a raw -sc 30 F0` methodology, now with both the CC1101 `SPWD` sleep and the round-28 GDOx
+high-Z write live. Results: **5 successes out of 34 attempts (~14.7%)**, versus the 5/13 (~38%)
+measured in round 27/28 before this larger sample. Every one of the ~34 selection cycles logged a
+clean `NAKed out-of-range READ page=240` -- the command was received intact every single time, no
+`ignored command` or `likely corrupted` lines at all this round (versus 1 corrupted frame out of 9 in
+round 28).
+
+**Reading this honestly, not reaching for a causal story the data doesn't support:** the drop from
+38% to 14.7% is almost certainly the earlier estimate being inflated by a too-small sample (13
+attempts), not the GDOx high-Z change making anything worse -- there is no plausible mechanism by
+which tri-stating unused GDO pins would *reduce* reception, and no same-size A/B (with vs. without
+the high-Z write) has been run to isolate its effect either way. **Combined across every
+CC1101-asleep sample to date, regardless of which exact mitigation was live: 10 successes out of 47
+attempts (~21%).** This remains clearly better than the original 0/4 CC1101-awake baseline, but the
+honest current estimate of the CC1101 fix's benefit is closer to ~20% than the ~38% first measured --
+a reminder that every percentage in this document from a sample under ~20 attempts (several of the
+early rounds) should be read as a rough signal, not a precise rate. Zero RX corruption in a 34-attempt
+sample (versus 1/9 before) is also most simply read as a rare, not-yet-well-characterized event at
+this sample size, not evidence either for or against this round's changes.
+
+**Decision: move on to the next item on the still-open list (ADR-0028's RF-link marginality is not
+resolved, but register/GDO-level software changes on the CC1101 side are now likely exhausted too)
+rather than chase a same-size A/B to pin down the GDOx contribution precisely** -- diminishing value
+for the hardware-session cost, per explicit user direction. Thirtieth round below tries the
+previously-flagged-but-untried `ANTENNA_TUNING1/2` sweep instead.
+
+**Thirtieth round (2026-12-02): made `ANTENNA_TUNING1/2` sweepable per-run, not yet tested on
+device.** `ANTENNA_TUNING1`/`ANTENNA_TUNING2` (`flint/hal/real/nfc.py`, registers 0x26/0x27) have
+always been written with the Cap vendor driver's own values (0x82/0x82) -- correct for *reading* a
+real tag, but never actually swept against this board for card-emulation listen mode specifically.
+Added `FLINT_NFC_ANTENNA_TUNING1`/`FLINT_NFC_ANTENNA_TUNING2` env var overrides (parsed with
+`int(raw, 0)`, so both `0x90` and plain decimal work; an unparseable value logs a warning and falls
+back to the 0x82 default) read once in `_initialize_chip()` -- the same role `FLINT_STORAGE_PATH`
+already plays for `flint/hal/real/storage.py`, letting the value be swept across separate
+`python -m flint` runs without editing source each time. TDD
+(`test_ensure_hw_writes_default_antenna_tuning_with_no_env_override`,
+`test_ensure_hw_honors_antenna_tuning_env_overrides`,
+`test_ensure_hw_falls_back_to_default_on_unparseable_antenna_tuning_env`), `make test` (3443 passed)
+and `make lint` clean.
+
+**Not yet run on real hardware.** Suggested next step: using the round-29 methodology (a large-ish
+sample, 20-30+ attempts of `hf 14a raw -sc 30 F0` per value tried, since round 29 showed small
+samples are not reliable here), try a handful of values on each register away from 0x82 -- e.g. one
+step weaker and one step stronger trim on each side -- and compare the NAK-reception rate against
+this round's ~21% combined baseline (10/47). Per round 25/26's established pattern for this whole
+investigation: keep the change only if a value shows a real, repeatable improvement over that
+baseline; otherwise revert the override entirely rather than leave an unconfirmed knob in place.
+
+**Ran on real hardware (2026-12-02): a quick-filter sweep (10 attempts per value, one register
+varied at a time, the other left at its 0x82 default) found no signal on either register, override
+reverted.**
+
+| Config | Value | Successes / 10 |
+|---|---|---|
+| A | `ANTENNA_TUNING1=0x7A` | 1/10 (10%) |
+| B | `ANTENNA_TUNING1=0x8B` | 2/10 (20%) |
+| C | `ANTENNA_TUNING2=0x7A` | 2/10 (20%) |
+| D | `ANTENNA_TUNING2=0x8A` | 2/10 (20%) |
+
+All four land at or below the ~21% combined baseline (10/47) from round 29, well short of the 30%
+threshold set beforehand to flag a value as worth a full 20-30-attempt confirmation run. No value in
+either direction on either register showed a real, repeatable improvement over the baseline this
+round's small-step filter was designed to detect. **Reverted the `FLINT_NFC_ANTENNA_TUNING1/2`
+override entirely** (`flint/hal/real/nfc.py` back to the hardcoded 0x82/0x82 vendor defaults, the
+three new tests in `tests/test_hal_real_nfc.py` removed) -- per the round 25/26 pattern this whole
+investigation follows: an unconfirmed knob with zero measured benefit does not stay in the codebase.
+`make test` (3440 passed, back to the pre-round-30 count) and `make lint` clean.
+
+**Status: `ANTENNA_TUNING1/2` closed as a lead**, at least at this step size (±0x08-0x09 around
+0x82). A finer-grained or wider sweep was not attempted -- diminishing expected value for the
+hardware-session cost, consistent with how round 29 closed off further CC1101/GDOx A/B testing.
+Of the originally-proposed five "what's still worth trying" options from round 27's decision point,
+the two purely software/register-level ones (CC1101 isolation, antenna tuning registers) are now
+both explored about as far as this environment reasonably supports; RF-level instrumentation or a
+different antenna/board to compare against remain the only items not requiring equipment this
+investigation doesn't have.
+
 **Twenty-fourth round (2026-12-01): a clean A/B reference point, and the bit-pattern hypothesis
 ruled out.** The user independently confirmed that emulating this same card *on a Flipper Zero
 itself* and reading it with the same Proxmark3 `hf mfu info` produces a complete, perfect result

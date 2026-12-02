@@ -453,6 +453,23 @@ def test_sleep_invalidates_cached_mode_and_frequency(monkeypatch):
     assert hal._freq_mhz is None
 
 
+def test_sleep_tristates_gdo0_and_gdo2_before_powering_down(monkeypatch):
+    """A second, independent angle on the CC1101-interference hypothesis
+    (ADR-0028): SPWD alone stops the crystal oscillator but leaves whatever
+    GDOx function was last configured -- GDO2 driving the antenna switch
+    (SW1), GDO0 wired to the host's g0_pin -- asserting a static logic
+    level throughout NFC listen mode. The Cap's own vendor driver
+    (Cap-CC1101-SubG-Chat/src/radio/driver/cc1101.cpp, GDOX_HIGH_Z = 0x2E)
+    parks both pins at high-Z as its own idle/standby default; sleep() does
+    the same before strobing SPWD."""
+    _fast(monkeypatch)
+    hal, gpio, ext5v, fake_spi = _make_hal()
+    hal.sleep()
+    assert fake_spi.regs.get(0x02) == 0x2E  # IOCFG0 (GDO0) high-Z
+    assert fake_spi.regs.get(0x00) == 0x2E  # IOCFG2 (GDO2 / SW1) high-Z
+    assert fake_spi.calls[-1] == [0x39]  # SPWD still strobed last
+
+
 def test_wake_is_a_noop_when_never_brought_up(monkeypatch):
     """wake() must not itself touch the CC1101 — see ADR-0028: waking it is
     deferred to the next real RF op's own SRES+settle path."""
@@ -486,3 +503,18 @@ def test_sleep_then_next_scan_fully_resets_the_chip(monkeypatch):
     hal.scan_freq(433.92)
     # a fresh SRES strobe proves the full re-init path ran again
     assert [0x30] in fake_spi.calls[calls_before:]
+
+
+def test_sleep_then_next_scan_undoes_the_gdo_high_z(monkeypatch):
+    """wake() itself does nothing to IOCFG0/IOCFG2 -- this is why that's
+    safe: the SRES the mode-invalidation triggers resets every register to
+    its power-on default, and _configure()/_set_frequency() then reprogram
+    IOCFG0/IOCFG2 with real values, overwriting sleep()'s high-Z write."""
+    _fast(monkeypatch)
+    hal, *_ = _make_hal()
+    hal.sleep()
+    fake_spi = hal._spi
+    assert fake_spi.regs.get(0x02) == 0x2E and fake_spi.regs.get(0x00) == 0x2E
+    hal.scan_freq(433.92)
+    assert fake_spi.regs.get(0x02) == 0x0D  # IOCFG0 back to async serial data (rx/scan mode)
+    assert fake_spi.regs.get(0x00) in (0x2F, 0x6F)  # IOCFG2 back to driving SW1 for the band
