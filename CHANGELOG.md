@@ -6,6 +6,32 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.65] - 2026-12-02
+
+### Hardware & Devices
+- **New:** Full Flipper One support with 4-slot action bar and dedicated button layout — tools automatically render correctly on both Flipper One and CardputerZero
+- **Improved:** CC1101 power management during NFC emulation for more reliable tag reading and writing
+
+### Interface
+- **New:** Physical key numbers (4–8) now appear in each action bar slot so you know exactly which key to press — no more guessing from the label position
+- **New:** Battery status indicator in the status bar shows when the device is charging
+- **Fixed:** Badges and information displays in RF, IR, Bluetooth, Wi-Fi and system monitor tools no longer get cut off by the status bar — over 10 visual clipping bugs fixed
+
+### NFC
+- **New:** MIFARE Classic key dictionary attack — when you read a Classic card, flint automatically tries 2,475 real-world default keys (plus any you've added) and cracks the sectors in real time, displaying progress and cracked keys live
+- **New:** Dictionary attack results are written to .nfc files as real block data instead of placeholders, so cracked sectors are saved with their actual contents
+- **New:** Auto-start attack flow (Flipper-style) — touch a MIFARE Classic card and the attack begins immediately with a "don't move it" message; any other tag type goes straight to details
+- **Improved:** NFC emulation now supports NTAG213 emulation, includes diagnostics for PT_Memory readback to verify data integrity, and handles GET_VERSION commands
+- **Improved:** Tags now emit an audio beep when detected, providing immediate feedback even if you're looking away
+
+### Sound
+- **New:** Sound functionality integrated into the hardware abstraction layer — tools can now trigger beeps and audio alerts
+
+### Deployment
+- **Improved:** Installation now enforces a full pip reinstall and cleanup to prevent stale site-packages from masking updated tools
+
+---
+
 ## [0.0.64] - 2026-11-30
 
 ### Bluetooth
