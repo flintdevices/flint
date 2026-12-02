@@ -877,32 +877,31 @@ h        This help
     def _render_file(self, c, img, t, body) -> None:
         x, y, w, h = body
         sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
-        label = clip(self._path.stem if self._path else "", 18)
-        bw = self._badge(c, img, t, label, y=y + 2)
-        row_w = w - bw - 6
+        # Name on its own first row, text rows next, waveform last.
+        c.text((x, y + 1), fit(sm, self._path.stem if self._path else "", w), font=sm, fill=t.accent)
         if self._file is None:
-            draw_alert(img, (x, y, x + row_w, y + 18), "Can't read this file.", draw=c, variant="error")
-            c.text((x, y + 26), fit(xs, self._file_error or "", w), font=xs, fill=t.fg)
-            c.text((x, y + 38), "Is it a Flipper Sub-GHz .sub file?", font=xs, fill=t.muted)
+            draw_alert(img, (x, y + 18, x + w, y + 36), "Can't read this file.", draw=c, variant="error")
+            c.text((x, y + 44), fit(xs, self._file_error or "", w), font=xs, fill=t.fg)
+            c.text((x, y + 56), "Is it a Flipper Sub-GHz .sub file?", font=xs, fill=t.muted)
         else:
             sub = self._file
             signal, reason = _subsend.signal_for(sub)
             preview = durations_of(signal) if signal is not None else sub.raw
-            if preview:
-                PulseTrain(preview, color=t.accent).render(c, img, (x, y, row_w, 30))
-            else:
-                c.text((x, y + 9), fit(xs, "No waveform for this protocol yet.", row_w),
-                       font=xs, fill=t.muted)
             kind = "RAW recording" if sub.is_raw else f"{sub.protocol} · {sub.bits} bit"
-            c.text((x, y + 34), fit(sm, f"{sub.freq_mhz:.2f} MHz · {kind}", w), font=sm, fill=t.fg)
-            c.text((x, y + 50), fit(xs, describe_frequency(sub.freq_mhz), w), font=xs, fill=t.muted)
+            c.text((x, y + 17), fit(sm, f"{sub.freq_mhz:.2f} MHz · {kind}", w), font=sm, fill=t.fg)
+            c.text((x, y + 32), fit(xs, describe_frequency(sub.freq_mhz), w), font=xs, fill=t.muted)
             # Status sits where the on-screen action row used to be: the
             # actions now live on the positional footer (ADR-0022).
             if reason:
-                draw_alert(img, (x, y + 68, x + w, y + 86), fit(sm, reason, w - 8),
+                draw_alert(img, (x, y + 44, x + w, y + 62), fit(sm, reason, w - 8),
                            draw=c, variant="warning")
             else:
-                self._send_status(c, img, t, x, y + 68, w, "OK sends it. Stand near the receiver.")
+                self._send_status(c, img, t, x, y + 44, w, "OK sends it. Stand near the receiver.")
+            if preview:
+                PulseTrain(preview, color=t.accent).render(c, img, (x, y + 66, w, 30))
+            else:
+                c.text((x, y + 72), fit(xs, "No waveform for this protocol yet.", w),
+                       font=xs, fill=t.muted)
         self._notice_bar(c, img, t, body)
         self._action_footer(c, img, t)
 
