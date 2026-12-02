@@ -6,6 +6,22 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.66] - 2026-12-02
+
+### Audio
+- **Fixed:** Beeps now play completely instead of being truncated
+
+### NFC
+- **Improved:** Emulation now works with more devices (Flipper Zero, Proxmark3) through better protocol support, automatic status detection, and reliability diagnostics
+- **Fixed:** Write operations can be cancelled with BACK instead of waiting for them to complete
+- **Improved:** NFC screens display card status prominently and detect tags immediately with optimized performance
+
+### UI
+- **Fixed:** File rendering with better error messages and layout adjustments
+- **Improved:** Overall responsiveness through performance optimizations
+
+---
+
 ## [0.0.65] - 2026-12-02
 
 ### Hardware & Devices
