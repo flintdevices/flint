@@ -720,6 +720,29 @@ def test_attack_result_save_writes_an_nfc_file(tool, ctx, tmp_path):
     tool.deinit(ctx)
 
 
+def test_attack_result_mimic_starts_emulate_with_sectors_found(tool, ctx):
+    _find_classic_tag(tool, ctx)
+    _wait_for_attack(tool)
+    assert tool._classic_attack_result.sectors_found >= 1
+    tool.on_key(ctx, "KEY2")   # Emule is the 2nd slot once Save is also shown
+    assert tool._screen == "emulate"
+    assert tool._emulate_tag["uid"] == tool._classic_attack_tag["uid"]
+    _wait_until_not_running(tool)
+    tool.on_key(ctx, "BACK")
+    assert tool._screen == "read_classic_attack"
+    tool.deinit(ctx)
+
+
+def test_attack_result_mimic_is_the_only_slot_with_no_sectors_cracked(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.nfc.nfc.all_keys", lambda: [bytes.fromhex("000000000000")])
+    _find_classic_tag(tool, ctx)
+    _wait_for_attack(tool)
+    assert tool._classic_attack_result.sectors_found == 0
+    tool.on_key(ctx, "KEY1")   # Emule is the only (1st) slot when nothing was cracked
+    assert tool._screen == "emulate"
+    tool.deinit(ctx)
+
+
 def test_back_while_attack_running_cancels_it(tool, ctx, monkeypatch):
     # The mock HAL is fast enough that the real dictionary (which cracks
     # sector 0 on its very first key) can finish before this test's own BACK

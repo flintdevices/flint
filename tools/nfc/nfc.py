@@ -23,8 +23,7 @@ from pixie.screens.file_browser_screen import FileBrowserScreen
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import (
-    CardGlyph, ProgressBar, RadarPulse, ScrollableTable, StatCard,
-    StatsGrid, StringEditor, ROW_H,
+    CardGlyph, ProgressBar, RadarPulse, ScrollableTable, StringEditor, ROW_H,
 )
 from flint.hal import _mifare_classic
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
@@ -94,10 +93,9 @@ def _family_for_sak(sak: "int | None") -> "str | None":
     return "ISO-DEP (14443-4)" if (sak & 0x20) else None
 
 
-# Short form of _family_for_sak(), for the fixed-width StatCard on Read's
-# detail screen -- the full family string ("MIFARE Classic 1K", "Type 2
-# (Ultralight/NTAG)") overflows a 2-column StatsGrid cell. Caught by
-# rendering the detail screen to PNG, not by a test.
+# Short form of _family_for_sak(), kept for a tidy TYPE row on Read's detail
+# table -- the full family string ("MIFARE Classic 1K", "Type 2
+# (Ultralight/NTAG)") is needlessly long for a single table cell.
 _SHORT_FAMILY = {
     0x00: "Type 2",
     0x08: "Classic 1K",
@@ -399,6 +397,13 @@ h       This help
         self._classic_sector_detail = 0
         self._classic_block_table = ScrollableTable(
             columns=["Blk", "Data", ""], col_widths=[28, 224, 40])
+        # Field:value info tables (Read detail, Saved file view) -- plain
+        # rows like the Mifare tables above, not StatsGrid cards: a long
+        # UID/ATQA hex string overflowed StatCard's fixed-width box (no
+        # wrapping/clipping in that widget), confirmed on real hardware
+        # 2026-12-01.
+        self._read_detail_table = ScrollableTable(columns=["Field", "Value"], col_widths=[64, 248])
+        self._saved_file_table = ScrollableTable(columns=["Field", "Value"], col_widths=[64, 248])
 
         # Saved -- browsed via FileBrowserScreen (pixie), same as RF/IR's
         # Saved screens (port of that pattern onto .nfc files).
@@ -639,20 +644,21 @@ h       This help
         pages = tag.get("pages")
         page_stat = f"{len(pages)}/{len(pages)}" if pages and tag.get("pages_complete") else \
             (f"{len(pages)} (partial)" if pages else "-")
-        cards = [
-            StatCard("UID", tag["uid"]),
-            StatCard("TYPE", _short_family(tag.get("sak")) or tag["type"]),
-            StatCard("NDEF", _ndef_summary(tag)),
-            StatCard("PAGES", page_stat),
+        rows = [
+            ["UID", tag["uid"]],
+            ["TYPE", _short_family(tag.get("sak")) or tag["type"]],
+            ["NDEF", _ndef_summary(tag)],
+            ["PAGES", page_stat],
         ]
-        grid_h = 72
-        StatsGrid(cards=cards).render(c, img, (0, content_top, w, grid_h))
+        self._read_detail_table.rows = rows
+        table_h = ROW_H * (len(rows) + 1)
+        self._read_detail_table.render(c, img, (0, content_top, w, table_h))
 
         if self._read_save_msg:
             from flint.display.config import _default_font
             label, value = self._read_save_msg
             msg = "Saved: " + value if label == "SAVED" else value
-            c.text((_PAD_X, content_top + grid_h + _PAD_Y), msg[:40],
+            c.text((_PAD_X, content_top + table_h + _PAD_Y), msg[:40],
                     font=_default_font(t.font_size_xs), fill=t.muted)
 
         # MIFARE Classic tags never reach this screen -- _handle_found_tag()
@@ -811,12 +817,13 @@ h       This help
                                  result.sectors_total, content_bottom - list_top)
         self._classic_sector_table.render(c, img, (0, list_top, w, content_bottom - list_top))
 
-        if result.sectors_found:
-            render_action_bar(c, img, ["Save"],
-                               base_centers=self._ctx.capabilities.action_slot_centers,
-                               key_labels=self._ctx.capabilities.action_slot_key_labels)
-        else:
-            render_key_hints(c, img, hints=[("▲▼", "Scroll"), ("ESC", "Back")], text_color=t.muted)
+        # Emule (#225) only needs UID/ATQA/SAK, which are known the instant
+        # the tag is found -- unlike Save, it is never gated on any sector
+        # being cracked.
+        actions = (["Save"] if result.sectors_found else []) + ["Emule"]
+        render_action_bar(c, img, actions,
+                           base_centers=self._ctx.capabilities.action_slot_centers,
+                           key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _render_read_classic_sector(self, c: Any, img: Any, theme: Any) -> None:
         from flint.display.config import _default_font
@@ -879,9 +886,14 @@ h       This help
                 if sr is not None and sr.blocks:
                     self._enter_classic_sector(sr)
                 return None
-        if key == KEY1 and result is not None and result.sectors_found:
-            self._save_classic_attack_result(result)
-            return None
+        if result is not None:
+            mimic_key = KEY2 if result.sectors_found else KEY1
+            if key == KEY1 and result.sectors_found:
+                self._save_classic_attack_result(result)
+                return None
+            if key == mimic_key and self._classic_attack_tag is not None:
+                self._start_emulate(self._classic_attack_tag, "read_classic_attack")
+                return None
         if key == "BACK":
             self._start_read()
             self._screen = "read"
@@ -1007,24 +1019,24 @@ h       This help
         unreadable_reason = None
         try:
             nfc_file = self._lib.open(self._saved_open or "")
-            cards = [
-                StatCard("TYPE", nfc_file.device_type),
-                StatCard("UID", nfc_file.uid.hex(":")),
-                StatCard("ATQA", nfc_file.get("ATQA") or "-"),
-                StatCard("SAK", nfc_file.get("SAK") or "-"),
+            rows = [
+                ["TYPE", nfc_file.device_type],
+                ["UID", nfc_file.uid.hex(":")],
+                ["ATQA", nfc_file.get("ATQA") or "-"],
+                ["SAK", nfc_file.get("SAK") or "-"],
             ]
         except Exception as exc:
             # The exception message can be arbitrarily long (it can quote
-            # the malformed line); a fixed-width StatCard overflowed badly
-            # with it (caught by rendering this state to PNG, not by a
-            # test). A short card plus the full reason in the same
-            # full-width alert the blocked-write reason already uses below.
+            # the malformed line) -- the full reason goes in the same
+            # full-width alert the blocked-write reason already uses below,
+            # not in this table.
             unreadable_reason = str(exc)[:40]
-            cards = [StatCard("TYPE", "Unreadable")]
-        grid_h = 72
-        StatsGrid(cards=cards).render(c, img, (0, content_top, w, grid_h))
+            rows = [["TYPE", "Unreadable"]]
+        self._saved_file_table.rows = rows
+        table_h = ROW_H * (len(rows) + 1)
+        self._saved_file_table.render(c, img, (0, content_top, w, table_h))
 
-        pad_top = content_top + grid_h + _PAD_Y
+        pad_top = content_top + table_h + _PAD_Y
         if unreadable_reason:
             draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), unreadable_reason, draw=c)
             pad_top += 20
@@ -1264,7 +1276,7 @@ h       This help
     def _start_emulate(self, tag: dict, return_screen: str) -> None:
         self._emulate_tag = tag
         self._emulate_return_screen = return_screen
-        self._emulate_counts = {"read": 0, "write": 0}
+        self._emulate_counts = {"selected": 0, "read": 0, "write": 0}
         self._emulate_selected = False
         self._emulate_error = None
         self._emulate_stop.clear()
@@ -1285,6 +1297,7 @@ h       This help
             kind = event.get("kind")
             if kind == "selected":
                 self._emulate_selected = True
+                self._emulate_counts["selected"] = self._emulate_counts.get("selected", 0) + 1
             elif kind in ("read", "write"):
                 self._emulate_counts[kind] = self._emulate_counts.get(kind, 0) + 1
 
@@ -1306,7 +1319,14 @@ h       This help
         small = _default_font(t.font_size_xs)
         med = _default_font(t.font_size_md)
         counts = self._emulate_counts
-        summary = f"{counts.get('read', 0)} reads · {counts.get('write', 0)} writes"
+        # "selected" (the reader completed anticollision/SELECT) is shown
+        # even for tag types with no Type 2 memory (Classic/DESFire/plain
+        # ISO14443-3A) -- reads/writes alone stay at 0 for those forever,
+        # which looked like nothing was happening even while a real reader
+        # was actively re-reading the tag (confirmed on real hardware
+        # 2026-12-01, selection logged repeatedly with no visible UI change).
+        summary = (f"Selected {counts.get('selected', 0)}x · "
+                   f"{counts.get('read', 0)} reads · {counts.get('write', 0)} writes")
 
         if self._emulate_error:
             body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)

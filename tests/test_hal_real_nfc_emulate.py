@@ -66,7 +66,7 @@ _ATQA = [0x00, 0x04]
 class FakeListenerChip:
     def __init__(
         self, irq_pin: int, gpio, reader_script: "list[list[int]] | None" = None,
-        select_on_sense_number: int = 1,
+        select_on_sense_number: int = 1, reader_sends_immediately: bool = False,
     ) -> None:
         self._irq_pin = irq_pin
         self._gpio = gpio
@@ -86,6 +86,14 @@ class FakeListenerChip:
         self.aux_definition_writes: list[int] = []
         self.select_on_sense_number = select_on_sense_number
         self.reader_script = list(reader_script or [])
+        # Models a reader fast enough to transmit its first command before
+        # the host even reaches its own first CLEAR_FIFO call in the serve
+        # loop -- confirmed on real hardware (2026-12-01, round 12 of
+        # docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md): a
+        # Proxmark3 `hf 14a raw -sc` probe landed in the FIFO this fast, and
+        # the old unconditional CLEAR_FIFO at the top of _listen_wait_rx()
+        # discarded it before ever reading it.
+        self.reader_sends_immediately = reader_sends_immediately
         self._listening = False
         self.mode = -1
         self.max_speed_hz = -1
@@ -185,6 +193,10 @@ class FakeListenerChip:
                 # before raising this -- there is nothing left to script in
                 # software for that phase.
                 self._set_irq(_IRQ_WU_A)
+                if self.reader_sends_immediately and self.reader_script:
+                    frame = self.reader_script.pop(0)
+                    self._fifo_read = list(frame)
+                    self._set_irq(_IRQ_RX_END)
             return
         if op == _CMD_GOTO_SLEEP:
             self.sleep_calls += 1
@@ -193,7 +205,10 @@ class FakeListenerChip:
                          # scripted reader frame (post-selection application
                          # traffic only), and only once listen mode is armed
                          # (bring-up's own CLEAR_FIFO call must not consume
-                         # the script).
+                         # the script). Skipped if reader_sends_immediately
+                         # already delivered this frame straight off SELECT.
+            if self.reader_sends_immediately:
+                return
             self._fifo_read = []
             if self._listening and self.reader_script:
                 frame = self.reader_script.pop(0)
@@ -216,9 +231,11 @@ class FakeListenerChip:
 
 def _make_hal(
     reader_script: "list[list[int]] | None" = None, select_on_sense_number: int = 1,
+    reader_sends_immediately: bool = False,
 ) -> "tuple[RealNfcHAL, FakeListenerChip]":
     gpio = MockLinuxGpio()
-    chip = FakeListenerChip(_ZERO_NFC_PINS.irq_pin, gpio, reader_script, select_on_sense_number)
+    chip = FakeListenerChip(_ZERO_NFC_PINS.irq_pin, gpio, reader_script, select_on_sense_number,
+                            reader_sends_immediately)
     hal = RealNfcHAL(
         _ZERO_NFC_PINS, gpio=gpio, ext5v=MockExt5vPower(),
         spi_factory=lambda: chip, device_exists=lambda path: True,
@@ -233,6 +250,23 @@ def _stop_after(n: int):
         calls["i"] += 1
         return calls["i"] > n
     return stop
+
+
+def test_emulate_resets_no_tx_par_no_rx_par_left_from_a_classic_dictionary_attack():
+    # DS12484 Rev 8 Table 27, footnote 1: ISO14443A_SETTINGS's no_tx_par/
+    # no_rx_par bits (set by the MIFARE Classic Crypto1 custom-parity path,
+    # ADR-0027) are "Supported in reader modes only, not supported in card
+    # emulation modes". A Read -> Mimic flow that ran a Classic dictionary
+    # attack earlier in the same process would otherwise enter listen mode
+    # with these left set -- the same leftover-initiator-state class of bug
+    # already fixed for tx_en/no_crc_rx.
+    hal, chip = _make_hal(select_on_sense_number=1)
+    hal._ensure_hw()  # bring-up already ran, as if an earlier HAL call did it
+    chip.regs[0x05] = 0x80 | 0x40  # simulate leftover no_tx_par | no_rx_par
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    hal.emulate(tag, stop=_stop_after(2), on_event=None)
+
+    assert chip.regs[0x05] == 0x00
 
 
 def test_emulate_loads_pt_memory_and_mode_for_a_4_byte_uid():
@@ -291,6 +325,84 @@ def test_emulate_type2_tag_serves_read_and_write_after_selection():
     assert tag["pages"][4] == bytes([1, 2, 3, 4])
 
 
+def test_emulate_serves_a_command_that_arrived_before_the_first_clear_fifo():
+    # Real hardware (2026-12-01, round 12 of docs/superpowers/specs/
+    # 2026-12-01-nfc-card-emulation-design.md): a Proxmark3 `hf 14a raw -sc`
+    # probe sent right after the chip's automatic SELECT was confirmed
+    # transmitted over RF (per the Proxmark's own trace) but flint's log
+    # showed zero commands served that session -- straight from "selected"
+    # to "command session ended" with nothing in between. Root cause: the
+    # reader's frame landed in the FIFO before _listen_wait_rx()'s own first
+    # CLEAR_FIFO call, which unconditionally discarded both the pending
+    # RX_END interrupt and the FIFO bytes before ever reading them.
+    script = [[0x30, 240]]  # Type 2 READ page 240 (out of range -- NAK expected)
+    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1,
+                          reader_sends_immediately=True)
+    pages = [bytes(4) for _ in range(8)]
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00, "pages": pages}
+    events = []
+    hal.emulate(tag, stop=_stop_after(3), on_event=events.append)
+
+    assert [e["kind"] for e in events] == ["selected"]
+    assert chip.sent_frames == [[0x00]]  # the NAK was actually served, not lost to the race
+
+
+def test_emulate_naks_out_of_range_read_instead_of_wrapping():
+    # Real hardware (2026-12-01, docs/superpowers/specs/2026-12-01-nfc-card-
+    # emulation-design.md round 8): a Proxmark3 probing an emulated NTAG215
+    # sent a READ for page 240 (far past the tag's 135 pages) and flint's
+    # modulo-wrapped reply led Proxmark to flag "Magic capabilities" and
+    # under-classify it as generic "MIFARE Ultralight" instead of "NTAG
+    # 2xx" -- a real Type 2 tag NAKs a start address past its own memory
+    # instead of wrapping.
+    script = [[0x30, 240], [0x50, 0x00]]  # Type 2 READ page 240 (out of range), then HLTA
+    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
+    pages = [bytes(4) for _ in range(8)]
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00, "pages": pages}
+    events = []
+    hal.emulate(tag, stop=_stop_after(len(script) + 3), on_event=events.append)
+
+    assert [e["kind"] for e in events] == ["selected", "halted"]  # no "read" event
+    assert chip.sent_frames == [[0x00]]  # NAK, not wrapped page data
+
+
+def test_emulate_naks_out_of_range_write_instead_of_wrapping():
+    script = [[0xA2, 240, 0xAA, 0xBB, 0xCC, 0xDD], [0x50, 0x00]]  # Type 2 WRITE page 240, then HLTA
+    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
+    pages = [bytes(4) for _ in range(8)]
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00, "pages": pages}
+    events = []
+    hal.emulate(tag, stop=_stop_after(len(script) + 3), on_event=events.append)
+
+    assert [e["kind"] for e in events] == ["selected", "halted"]  # no "write" event
+    assert chip.sent_frames == [[0x00]]  # NAK, not an ACK
+    assert all(p == bytes(4) for p in tag["pages"])  # nothing mutated
+
+
+def test_emulate_serves_get_version_when_the_tag_carries_it():
+    version = [0x00, 0x04, 0x04, 0x02, 0x01, 0x00, 0x0F, 0x03]  # NTAG213, arbitrary but 8 bytes
+    script = [[0x60], [0x50, 0x00]]  # GET_VERSION, then HLTA
+    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00,
+           "pages": [bytes(4) for _ in range(8)], "version": bytes(version)}
+    events = []
+    hal.emulate(tag, stop=_stop_after(len(script) + 3), on_event=events.append)
+
+    assert [e["kind"] for e in events] == ["selected", "get_version", "halted"]
+    assert chip.sent_frames[0] == version
+
+
+def test_emulate_ignores_get_version_when_the_tag_has_none():
+    script = [[0x60], [0x50, 0x00]]  # GET_VERSION (unanswerable), then HLTA
+    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}  # no "version" key at all
+    events = []
+    hal.emulate(tag, stop=_stop_after(len(script) + 3), on_event=events.append)
+
+    assert [e["kind"] for e in events] == ["selected", "halted"]
+    assert chip.sent_frames == []  # GET_VERSION got no reply, same as a real tag that NAKs it
+
+
 def test_emulate_re_arms_sense_after_a_halt():
     script = [[0x50, 0x00]]  # HLTA right after selection
     hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
@@ -300,6 +412,12 @@ def test_emulate_re_arms_sense_after_a_halt():
 
     assert [e["kind"] for e in events] == ["selected", "halted"]
     assert chip.sense_calls >= 2  # the initial arm, plus a re-arm after HALT
+    # An ST support engineer on the community forum, debugging the same
+    # "reader gives up on a Type 2 emulation" symptom class on this chip,
+    # confirmed the host must issue GOTO_SLEEP on HLTA so the chip's
+    # internal state correctly reflects ISO14443-3 HALT (silent to REQA,
+    # only wakes on WUPA) before the outer loop re-arms via "Go to sense".
+    assert chip.sleep_calls >= 1
 
 
 def test_emulate_stop_true_immediately_never_selects():

@@ -268,15 +268,26 @@ _MF_CLASSIC_READ_TIMEOUT_S = 0.02
 _MODE_TARG = 0x80                    # bit7 of Mode definition register (0x03); 0=Initiator, 1=Target
 _MODE_OM_ISO14443A_TARGET = 0x08     # om<3:0>=0001 at bits 6:3 -> "ISO14443A passive target mode" (Table 24)
 _AUX_NFCID1_7BYTE = 0x10             # Auxiliary definition register (0x0A) bits 5:4 (nfc_id<1:0>): 00=4-byte UID, 01=7-byte UID
-_REG_PASSIVE_TARGET_DISPLAY = 0x21   # RO, pta_state<3:0> at bits 3:0 (Table 69) -- not read by this driver yet, kept for future diagnostics
+_REG_PASSIVE_TARGET_DISPLAY = 0x21   # RO, pta_state<3:0> at bits 3:0 (Table 69)
 _PT_MEMORY_LOAD_A_OP = 0xA0          # SPI mode byte: PT_memory load, A-config (locations 0 on) -- Table 11
+_PT_MEMORY_READ_OP = 0xBF            # SPI mode byte: PT_memory read (locations 0 on) -- Table 11
 _CMD_GOTO_SENSE = 0xCD               # puts the passive-target logic into Sense (Idle) state; needs en, rx_en
 _CMD_GOTO_SLEEP = 0xCE               # puts the passive-target logic into Sleep (Halt) state; needs en, rx_en
+_PTA_STATE_NAMES = {                 # pta_state<3:0> (Table 69) -- diagnostic only
+    0x0: "POWER_OFF", 0x1: "IDLE", 0x2: "READY_L1", 0x3: "READY_L2",
+    0x5: "ACTIVE", 0x9: "HALT", 0xA: "READY_L1*", 0xB: "READY_L2*", 0xD: "ACTIVE*",
+}
 _IRQ_WU_A = 0x00000001               # Passive target interrupt register (0x1D) bit0: Active state reached (selected, single-cascade UID)
 _IRQ_WU_A_STAR = 0x00000002          # same register bit1: Active* state reached (selected, two-cascade/7-byte UID)
 _HLTA = 0x50
 _LISTEN_IDLE_TIMEOUT_S = 0.05
-_LISTEN_COMMAND_TIMEOUT_S = 0.2
+# 0.2s observed too short on real hardware (2026-12-01): a Flipper Zero read
+# page 0, tried RATS twice (correctly ignored -- RATS is ISO-DEP only, this
+# tag's SAK doesn't support it), then the session timed out and re-armed
+# before the reader could follow up with GET_VERSION, which never arrived.
+# UNVALIDATED whether a larger budget is the actual fix or just gives more
+# margin to the same underlying race.
+_LISTEN_COMMAND_TIMEOUT_S = 0.5
 
 _POWER_SETTLE_S = 0.1   # confirmed on device: ~100ms between power-configured and SPI-open log lines
 _SPI_SETTLE_S   = 0.05  # vendor St25r3916Driver::initialize() sleeps 50ms before probing identity
@@ -540,6 +551,18 @@ class RealNfcHAL(NfcPort):
         emulation, locations 0 on) -- a distinct SPI address space from the
         normal register map, not a register write (DS12484 Rev 8 Table 11)."""
         self._xfer([_PT_MEMORY_LOAD_A_OP] + list(values))
+
+    def _pt_memory_read(self, count: int) -> list[int]:
+        """Reads back PT_Memory from location 0 -- diagnostic only, to
+        confirm a _pt_memory_load() write actually landed. DS12484 Rev 8
+        Table 11: "A 0 byte is presented to the passive target memory to
+        support reading at all SPI speeds" -- one extra latency byte beyond
+        the usual command-echo byte this file's _xfer() convention already
+        accounts for (confirmed on real hardware 2026-12-01: an unshifted
+        read came back as the written payload shifted right by one, with a
+        leading 0)."""
+        rx = self._xfer([_PT_MEMORY_READ_OP] + [0x00] * (count + 1))
+        return rx[2:2 + count]
 
     def _read_fifo_bytes(self, capacity: int) -> list[int]:
         available = self._fifo_size()
@@ -1459,15 +1482,82 @@ class RealNfcHAL(NfcPort):
         if len(uid_bytes) not in (4, 7):
             raise ValueError(f"unsupported UID length for emulation: {len(uid_bytes)} bytes")
         self._direct_command(_CMD_STOP_ALL)
-        self._modify_reg(_REG_OP_CONTROL, _OP_RECEIVER, 0)
+        # rx_en on, tx_en explicitly OFF -- a leftover tx_en=1 from an
+        # earlier initiator operation (Write, an interrupted APDU session,
+        # ...) means we are still radiating our own field like an initiator
+        # while also trying to act as a passive target, confusing both our
+        # own field detector and the reader's. scan() always clears tx_en on
+        # its way out (_stop_nfc_a()), so this only ever bit Saved -> Emulate
+        # (no scan() precedes it) -- confirmed on real hardware 2026-12-01:
+        # the one session stuck at pta_state=POWER_OFF for its whole run had
+        # OP_CONTROL=0xC9 (tx_en=1); every session that reached ACTIVE had
+        # OP_CONTROL=0xC1 (tx_en=0).
+        self._modify_reg(_REG_OP_CONTROL, _OP_RECEIVER, _OP_TRANSMITTER)
+        # no_tx_par/no_rx_par (ISO14443A_SETTINGS bits 7:6, set by the
+        # MIFARE Classic Crypto1 custom-parity path, ADR-0027) are
+        # documented (DS12484 Rev 8 Table 27, footnote 1) as "Supported in
+        # reader modes only, not supported in card emulation modes" -- the
+        # same class of leftover-initiator-state bug as tx_en/no_crc_rx
+        # above: a Read -> Mimic flow that ran a Classic dictionary attack
+        # earlier in the same process would otherwise enter listen mode
+        # with these bits still set, which the datasheet says is simply
+        # invalid here. Reset to the chip's own default (0x00) every time,
+        # regardless of what ran before.
+        self._write_reg(_REG_ISO14443A_SETTINGS, 0x00)
         # nfc_id<1:0> (Auxiliary definition register bits 5:4) tells the
         # automatic anticollision logic how many NFCID1 bytes to use.
+        # no_crc_rx (bit 7) is also reset here for the same leftover-state
+        # reason as tx_en above -- observed flickering between emulate()
+        # sessions (0x00 vs 0x80) depending on what ran immediately before.
         nfc_id_bits = _AUX_NFCID1_7BYTE if len(uid_bytes) == 7 else 0
-        self._modify_reg(_REG_AUX_DEFINITION, nfc_id_bits, 0x30)
+        self._modify_reg(_REG_AUX_DEFINITION, nfc_id_bits, 0x30 | _AUX_NO_CRC_RECEIVE)
         # Mode definition: targ=1 (bit7, target role) | om<3:0>=0001 (bits
         # 6:3, "ISO14443A passive target mode" -- Table 24).
         self._write_reg(_REG_MODE_DEFINITION, _MODE_TARG | _MODE_OM_ISO14443A_TARGET)
-        self._pt_memory_load(self._build_pt_memory(uid_bytes, atqa_bytes, sak))
+        # fdel<3:0> (NFCIP-1 Passive Target Definition register bits 7:4,
+        # Table 32) is PCD-to-PICC FDT compensation, explicitly "Valid for
+        # NFC-A CE mode" -- the datasheet recommends fdel=2 as a starting
+        # point ("best value also dependent on filter and antenna").
+        # _initialize_chip()'s bring-up write (clear=0xF0, set=0x50) leaves
+        # this at fdel=5, for reasons predating card emulation and unrelated
+        # to it; override to the datasheet's suggestion here. UNVALIDATED:
+        # first real-hardware symptom this targets (2026-12-01) was the
+        # first byte of the automatic NFCID1/SAK response reading back
+        # corrupted on a real reader after selection otherwise succeeded --
+        # consistent with, but not proven to be caused by, FDT timing. May
+        # need sweeping (0-15) for this specific antenna if 2 doesn't fix it.
+        self._modify_reg(_REG_NFCIP_PASSIVE_TARGET, 0x20, 0xF0)
+        # REVERTED (2026-12-01, round 26): ptm_res<3:0> (Passive Target
+        # Modulation register bits 7:4, Table 80/81) was overridden here to
+        # the strongest setting (0) as round 25's hypothesis that the 4-bit
+        # short-frame ACK/NAK's silence (confirmed round 24, both bit
+        # patterns) was a modulation-*depth* problem. Real-hardware testing
+        # (`hf 14a raw -sc 30 F0` + trace list) found no change at all --
+        # flint's log still confirmed the NAK was sent, Proxmark's trace
+        # still showed total silence after the command, identical to the
+        # default ptm_res=5. This rules out depth as the limiting factor
+        # (burst *duration* remains the leading candidate -- a 4-bit frame
+        # may simply be too brief for this reader/antenna's receiver chain
+        # to register regardless of strength) and the override was removed
+        # since it provided no benefit while applying a more aggressive
+        # drive strength to every listen-mode reply, not just the 4-bit
+        # ones, with no on-device confirmation that doing so is safe for the
+        # already-working full-byte replies (GET_VERSION, READ). See
+        # docs/superpowers/specs/2026-12-01-nfc-card-emulation-design.md.
+        payload = self._build_pt_memory(uid_bytes, atqa_bytes, sak)
+        self._pt_memory_load(payload)
+        # TEMPORARY diagnostic (see emulate()): confirms the write actually
+        # landed, independent of whether the automatic responder then works.
+        readback = self._pt_memory_read(len(payload))
+        if readback != payload:
+            _log.warning("nfc_emulate: PT_Memory readback MISMATCH wrote=%s read=%s", payload, readback)
+        else:
+            _log.warning("nfc_emulate: PT_Memory readback confirmed: %s", readback)
+        mode_readback = self._read_reg(_REG_MODE_DEFINITION)
+        aux_readback = self._read_reg(_REG_AUX_DEFINITION)
+        op_readback = self._read_reg(_REG_OP_CONTROL)
+        _log.warning("nfc_emulate: MODE_DEFINITION=0x%02X AUX_DEFINITION=0x%02X OP_CONTROL=0x%02X",
+                     mode_readback, aux_readback, op_readback)
         self._arm_sense()
         self._discovery_enabled = False
 
@@ -1476,6 +1566,11 @@ class RealNfcHAL(NfcPort):
         self._write_reg(_REG_MODE_DEFINITION, 0x08)
         self._modify_reg(_REG_AUX_DEFINITION, 0, 0x30)
         self._modify_reg(_REG_OP_CONTROL, 0, _OP_TRANSMITTER | _OP_RECEIVER)
+        # Restores _initialize_chip()'s original fdel=5 (set=0x50, clear=0xF0
+        # -- same bring-up write, not just a bare default), since this field
+        # is only meaningful in NFC-A CE mode and _enter_listen_mode()
+        # overrides it for that purpose.
+        self._modify_reg(_REG_NFCIP_PASSIVE_TARGET, 0x50, 0xF0)
         self._discovery_enabled = False
 
     def _arm_sense(self) -> None:
@@ -1503,9 +1598,23 @@ class RealNfcHAL(NfcPort):
         "handling of RATS and HLTA is up to the host", DS12484 Rev 8
         Section 4.2.14). CLEAR_FIFO is the sole trigger point distinguishing
         an RX wait from a reply send below (the fake chip test harness
-        relies on this split)."""
-        self._clear_interrupts()
-        self._direct_command(_CMD_CLEAR_FIFO)
+        relies on this split).
+
+        Checks for an already-pending RX_END before clearing anything: a
+        reader fast enough to transmit its command immediately after the
+        chip's own automatic SELECT can land that frame in the FIFO before
+        this call even starts -- confirmed on real hardware (2026-12-01): a
+        Proxmark3 `hf 14a raw -sc` probe was visibly transmitted over RF
+        (per its own trace) right after SELECT, but the old unconditional
+        _clear_interrupts()+CLEAR_FIFO here discarded both the pending
+        interrupt and the FIFO bytes before ever reading them, timing the
+        whole session out having served nothing. Only clears stale state
+        when nothing has arrived yet.
+        """
+        self._stored_interrupts |= self._read_interrupts()
+        if not (self._stored_interrupts & (_IRQ_RX_END | _IRQ_RX_ERRORS)):
+            self._clear_interrupts()
+            self._direct_command(_CMD_CLEAR_FIFO)
         flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_RX_ERRORS, timeout_s)
         if not (flags & _IRQ_RX_END):
             return None
@@ -1520,43 +1629,126 @@ class RealNfcHAL(NfcPort):
         """Sends our own reply as a listener. Deliberately skips
         CLEAR_FIFO (unlike every initiator-side send in this file) so a
         reply can never be mistaken for a fresh RX wait by
-        _listen_wait_rx()'s trigger point above."""
+        _listen_wait_rx()'s trigger point above.
+
+        Always sends a full byte, even for the single-byte Type 2 ACK
+        (0x0A) / NAK (0x00) that per ISO14443-3 is really a 4-bit short
+        frame. Two attempts at the true 4-bit frame were tried and reverted
+        (2026-12-01, rounds 13-18, see docs/superpowers/specs/2026-12-01-
+        nfc-card-emulation-design.md): the first (`_set_transmit_length(0,
+        4)`, matching the trailing-bits encoding already proven for
+        INITIATOR-mode partial-byte sends elsewhere in this file) made the
+        chip transmit continuously for ~65535 ticks instead of 4 bits. The
+        second reordered the register writes to match Flipper Zero's own
+        Momentum firmware driver for this exact chip (write transmit-length
+        before loading FIFO, confirmed identical register values to
+        Flipper's) -- this stopped the runaway, but a clean isolated
+        real-hardware test (`hf 14a raw -sc`, with TX_END confirmed firing
+        on our side via added diagnostic logging) showed literally nothing
+        reaching the reader at all: the chip believed it transmitted, but no
+        RF activity appeared in the reader's own trace. That rules out a
+        software/timing explanation (if it were an FDT/guard-time issue, the
+        chip would more likely refuse or delay the TRANSMIT, not silently
+        report success while emitting nothing) and points to something at
+        the RF/analog layer (modulation depth, PT_RES, or a 4-bit frame
+        simply being too brief for a reader's receiver to lock onto) that
+        register-level reasoning alone can't resolve further. Empirically,
+        the full-byte reply -- while not ISO14443-3-correct framing --
+        is accepted by at least one real reader (Proxmark) roughly half the
+        time with no adverse side effects, strictly better than either 4-bit
+        attempt (one actively harmful, one totally silent). Not revisited
+        without new RF-level evidence (e.g. a logic analyzer / spectrum
+        capture on the antenna itself) that neither Proxmark's trace nor
+        this driver's own register state can provide."""
         self._clear_interrupts()
         self._write_fifo(list(frame))
         self._set_transmit_length(len(frame))
         self._direct_command(_CMD_TRANSMIT_WITH_CRC if with_crc else _CMD_TRANSMIT_WITHOUT_CRC)
-        self._wait_for_interrupt(_IRQ_TX_END, 0.01)
+        if not (self._wait_for_interrupt(_IRQ_TX_END, 0.01) & _IRQ_TX_END):
+            _log.warning("nfc_emulate: TX_END never fired for a %d-byte reply (with_crc=%s)",
+                         len(frame), with_crc)
 
     def _listen_serve_commands(
-        self, pages: "list[bytes]", stop: "Callable[[], bool]", fire: "Callable[[dict], None]",
+        self, pages: "list[bytes]", version: "bytes | None", stop: "Callable[[], bool]",
+        fire: "Callable[[dict], None]",
     ) -> None:
-        """Serves Type 2 READ/WRITE (and HLTA) against `pages` -- an
-        in-memory copy owned by the caller, mutated here, never written
-        back anywhere -- until the reader HALTs, goes silent, or `stop()`
-        fires. Returns to the caller's idle loop either way."""
+        """Serves Type 2 READ/WRITE/GET_VERSION (and HLTA) against `pages`
+        -- an in-memory copy owned by the caller, mutated here, never
+        written back anywhere -- until the reader HALTs, goes silent, or
+        `stop()` fires. Returns to the caller's idle loop either way.
+
+        GET_VERSION support was added after real-hardware testing
+        (2026-12-01) found a real reader (Flipper Zero) correctly completing
+        anticollision/SELECT against an emulated NTAG213 (right UID/ATQA/SAK
+        confirmed on the reader's own raw-bytes display) but still showing
+        "ISO14443-3A (unknown)" instead of identifying it as NTAG/
+        Ultralight -- consistent with the reader sending GET_VERSION right
+        after SELECT to pin down the exact chip, getting no answer (this
+        command was unhandled here), and falling back to a generic label.
+        Only served when `version` is available (today: a freshly `scan()`ed
+        tag always carries it; a `.nfc` file does not yet persist it, so
+        Saved -> Mimic for NTAG files still answers READ/WRITE but not this
+        -- see the design spec for why)."""
         while not stop():
             frame = self._listen_wait_rx(_LISTEN_COMMAND_TIMEOUT_S)
             if frame is None:
                 return
             if len(frame) >= 2 and frame[0] == _HLTA and frame[1] == 0x00:
+                _log.warning("nfc_emulate: HLTA received")
+                # GOTO_SLEEP was defined but never actually issued anywhere
+                # in this file -- an ST support engineer on the community
+                # forum, debugging the same "reader eventually gives up on
+                # a Type 2 emulation" symptom class on this exact chip,
+                # confirmed the host must issue it on HLTA so the chip's
+                # internal state correctly reflects ISO14443-3 HALT (silent
+                # to a plain REQA, only wakes on WUPA) before the outer
+                # loop's _arm_sense() re-arms the automatic responder.
+                self._direct_command(_CMD_GOTO_SLEEP)
                 fire({"kind": "halted"})
                 return
+            if frame[0] == _CMD_TYPE2_GET_VERSION and version:
+                self._listen_send(version, with_crc=True)
+                _log.warning("nfc_emulate: served GET_VERSION -> %s", list(version))
+                fire({"kind": "get_version"})
+                continue
             if frame[0] == _CMD_TYPE2_READ and len(frame) >= 2 and pages:
                 page = frame[1]
+                if page >= len(pages):
+                    # A real Type 2 tag NAKs a start address past its own
+                    # memory instead of wrapping -- confirmed needed on real
+                    # hardware (2026-12-01): a Proxmark3 probe read page 240
+                    # against an emulated 135-page NTAG215, and the old
+                    # modulo-wrapped reply led it to flag "Magic
+                    # capabilities" and under-classify the tag as generic
+                    # "MIFARE Ultralight" instead of "NTAG 2xx".
+                    self._listen_send(bytes([0x00]), with_crc=False)
+                    _log.warning("nfc_emulate: NAKed out-of-range READ page=%d (pages=%d)",
+                                 page, len(pages))
+                    continue
                 reply = b"".join(pages[(page + i) % len(pages)] for i in range(4))
                 self._listen_send(reply, with_crc=True)
+                _log.warning("nfc_emulate: served READ page=%d -> %s", page, list(reply))
                 fire({"kind": "read", "page": page})
                 continue
             if frame[0] == _CMD_TYPE2_WRITE and len(frame) >= 6 and pages:
-                page = frame[1] % len(pages)
+                page = frame[1]
+                if page >= len(pages):
+                    self._listen_send(bytes([0x00]), with_crc=False)
+                    _log.warning("nfc_emulate: NAKed out-of-range WRITE page=%d (pages=%d)",
+                                 page, len(pages))
+                    continue
                 pages[page] = bytes(frame[2:6])
                 self._listen_send(bytes([0x0A]), with_crc=False)
+                _log.warning("nfc_emulate: served WRITE page=%d <- %s", page, frame[2:6])
                 fire({"kind": "write", "page": page})
                 continue
-            # Unrecognized command (or a Type 2 command with no page memory
-            # to serve): ignore and keep listening -- a real reader retries
-            # or moves on on its own, same tolerance every other NFC HAL
-            # exchange in this file applies to a single bad frame.
+            # TEMPORARY diagnostic (see emulate()): a command we don't
+            # recognize, or a Type 2 command with no page memory/version to
+            # serve it from. Ignored and kept listening -- a real reader
+            # retries or moves on on its own -- but logged so an
+            # unidentified reader probe is visible instead of silent.
+            _log.warning("nfc_emulate: ignored command %s (pages=%d version=%s)",
+                         frame, len(pages), bool(version))
 
     def emulate(
         self, tag: dict, stop: "Callable[[], bool]",
@@ -1574,6 +1766,7 @@ class RealNfcHAL(NfcPort):
         atqa_bytes = bytes(int(b, 16) for b in tag["atqa"].split(":"))
         sak = tag["sak"]
         pages = copy.deepcopy(tag.get("pages")) or []
+        version = tag.get("version")
 
         # TEMPORARY diagnostic instrumentation for issue #225's on-device
         # bring-up -- _log.warning() so it shows up with no logging setup
@@ -1592,12 +1785,15 @@ class RealNfcHAL(NfcPort):
                 if not self._listen_wait_selected(_LISTEN_IDLE_TIMEOUT_S):
                     now = time.monotonic()
                     if now - last_heartbeat > 2.0:
-                        _log.warning("nfc_emulate: still idle, no I_wu_a/I_wu_a* seen in the last 2s")
+                        state = self._read_reg(_REG_PASSIVE_TARGET_DISPLAY) & 0x0F
+                        _log.warning(
+                            "nfc_emulate: still idle (pta_state=0x%X %s), no I_wu_a/I_wu_a* seen in the last 2s",
+                            state, _PTA_STATE_NAMES.get(state, "?"))
                         last_heartbeat = now
                     continue
                 _log.warning("nfc_emulate: selected (I_wu_a/I_wu_a*), serving commands")
                 fire({"kind": "selected"})
-                self._listen_serve_commands(pages, stop, fire)
+                self._listen_serve_commands(pages, version, stop, fire)
                 _log.warning("nfc_emulate: command session ended, re-arming")
                 self._arm_sense()
                 last_heartbeat = time.monotonic()
