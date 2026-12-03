@@ -10,24 +10,22 @@ from flint.display.theme import SUCCESS, WARNING, ERROR
 from flint.ui.theme import Theme
 from flint.web.auth import AuthManager
 from flint.web.runtime import PORT_KEY, RUNTIME, configured_port, parse_port
-from flint.ui.key_hints import render_key_hints
+from flint.ui.key_hints import render_key_hints, render_action_bar
 from flint.ui.focus import FocusRing
+from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets.text_input import TextInput
 from pixie.widgets.select_field import SelectField
-from pixie.widgets.button import Button
 from pixie.layout import text_row_height
 
 _FOCUS_USER = 0
 _FOCUS_PASS = 1
 _FOCUS_AUTO = 2
 _FOCUS_PORT = 3
-_FOCUS_SAVE = 4
-_FOCUS_START = 5
 
 _AUTOSTART_KEY = "autostart"
-# Field pitch: one 18px text row + 1px gap. Four fields + buttons + a status
-# line must fit above the key-hint footer on the 170px display.
+# Field pitch: one 18px text row + 1px gap. Four fields + a status line must
+# fit above the action-bar footer on the 170px display.
 _ROW_PITCH = 19
 
 
@@ -44,7 +42,9 @@ PORT is saved as soon as you leave the field and applies
 the next time the server starts (also on autostart).
 
 # Controls
-OK      Start / stop server
+4       Save credentials
+5       Start server
+OK      Stop server (while running)
 ESC     Exit
 """
 
@@ -90,14 +90,12 @@ ESC     Exit
         self._thread: threading.Thread | None = None
         self._auth: AuthManager | None = None  # created in init()
 
-        self._focus = FocusRing(6)
+        self._focus = FocusRing(4)
         self._inp_user = TextInput(label="USERNAME", value="", context="Web Server")
         self._inp_pass = TextInput(label="PASSWORD", value="", mask=True, context="Web Server")
         self._sel_auto = SelectField(label="AUTOSTART", choices=["OFF", "ON"])
         self._inp_port = TextInput(label="PORT", value="", context="Web Server")
         self._saved_port = ""  # last persisted/effective port, as text
-        self._btn_save = Button(label="SAVE")
-        self._btn_start = Button(label="START")
         self._save_msg: str = ""
         self._save_color = SUCCESS
 
@@ -227,35 +225,26 @@ ESC     Exit
             focused=self._focus.is_focused(_FOCUS_AUTO),
         )
 
-        btn_w = 60
-        gap = 12
-        btn_x = t.padding_x + (field_w - (btn_w * 2 + gap)) // 2
-        btn_y = fy + _ROW_PITCH * 4 + 2
         self._inp_port.render(
             c, img,
             rect=(t.padding_x, fy + _ROW_PITCH * 3, field_w, row_h),
             focused=self._focus.is_focused(_FOCUS_PORT),
             has_keyboard=has_kb,
         )
-        self._btn_save.render(
-            c, img,
-            rect=(btn_x, btn_y, btn_w, 14),
-            focused=self._focus.is_focused(_FOCUS_SAVE),
-        )
-        self._btn_start.render(
-            c, img,
-            rect=(btn_x + btn_w + gap, btn_y, btn_w, 14),
-            focused=self._focus.is_focused(_FOCUS_START),
-        )
 
         # One status line: a fresh action message takes precedence over the
         # credentials reminder (no vertical room for both with the PORT row).
+        msg_y = fy + _ROW_PITCH * 4 + 2
         if self._save_msg:
-            c.text((t.padding_x, btn_y + 18), self._save_msg, fill=self._save_color, font=font_mono)
+            c.text((t.padding_x, msg_y), self._save_msg, fill=self._save_color, font=font_mono)
         else:
-            c.text((t.padding_x, btn_y + 18), cred_label, fill=cred_color, font=font_mono)
+            c.text((t.padding_x, msg_y), cred_label, fill=cred_color, font=font_mono)
 
-        render_key_hints(c, img, [("▲▼", "Focus"), ("OK", "Select"), ("ESC", "Exit")], text_color=t.muted)
+        render_action_bar(
+            c, img, ["Save", "Start"],
+            base_centers=self._ctx.capabilities.action_slot_centers,
+            key_labels=self._ctx.capabilities.action_slot_key_labels,
+        )
 
     def is_text_editing(self, ctx) -> bool:
         return (
@@ -277,22 +266,19 @@ ESC     Exit
         # is covered, so commit any pending edit before handling the next key.
         committed = self._commit_port()
 
+        if key == KEY1:
+            self._save_credentials()
+            return None
+        if key == KEY2:
+            self._start_server()
+            return None
+
         if self._focus.wrap(key):
             if not committed:
                 self._save_msg = ""
             return None
 
         idx = self._focus.index
-
-        # SAVE and START sit side by side — LEFT/RIGHT moves between them.
-        if idx == _FOCUS_SAVE and key == "RIGHT":
-            self._focus.select(_FOCUS_START)
-            self._save_msg = ""
-            return None
-        if idx == _FOCUS_START and key == "LEFT":
-            self._focus.select(_FOCUS_SAVE)
-            self._save_msg = ""
-            return None
 
         has_kb = getattr(ctx.capabilities, "has_keyboard", True)
         if idx == _FOCUS_USER:
@@ -317,12 +303,6 @@ ESC     Exit
             if r:
                 self._save_msg = ""
                 self._commit_port()
-        elif idx == _FOCUS_SAVE:
-            if self._btn_save.on_key(key):
-                self._save_credentials()
-        elif idx == _FOCUS_START:
-            if self._btn_start.on_key(key):
-                self._start_server()
 
         return None
 
