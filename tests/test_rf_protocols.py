@@ -228,3 +228,50 @@ def test_cham_code_round_trips_zero_key():
 
 def test_cham_code_rejects_other_bit_counts():
     assert protocols.encode_cham_code(1, bits=10, te=1000) is None
+
+
+# --- Legrand (issue #235) ----------------------------------------------------- #
+
+@pytest.mark.parametrize("key", [0x00000, 0x3FFFF, 0x2E37F, 0x155AA])
+def test_legrand_round_trips(key):
+    data = protocols.encode_legrand(key, bits=18, te=375)
+    result = protocols.decode_legrand(data)
+    assert result == {"protocol": "Legrand", "key": key, "bit_len": 18, "te": 375}
+
+
+def test_legrand_rejects_other_bit_counts():
+    assert protocols.encode_legrand(1, bits=24, te=375) is None
+
+
+def test_legrand_decode_skips_leading_garbage():
+    noise = "100 -100 50 -50"
+    data = noise + " " + protocols.encode_legrand(0x2E37F, bits=18, te=375)
+    result = protocols.decode_legrand(data)
+    assert result is not None and result["key"] == 0x2E37F
+
+
+def test_legrand_decode_rejects_non_legrand_noise():
+    assert protocols.decode_legrand("350 -1050 350 -1050 1050 -350") is None
+
+
+def test_legrand_decode_real_capture_from_a_flipper():
+    """Durations lifted verbatim from Momentum firmware's own test fixture
+    (applications/debug/unit_tests/resources/unit_tests/subghz/legrand_raw.sub,
+    exercised by tests/subghz/subghz_test.c's subghz_decoder_legrand_test) — a
+    window around the one real Legrand frame inside that capture, leading
+    noise from unrelated signals kept in front of it on purpose. Confirms
+    decode_legrand finds the frame mid-capture, not just in output encode_legrand
+    itself produced. Expected key 0x2E37F matches that fixture's companion
+    legrand.sub/legrand_2E37F.sub Key file."""
+    real_capture = (
+        "65 -364 65 -496 65 -200 297 -66 1725 -12958 63 -68 65 -164 67 -132 "
+        "63 -200 131 -166 165 -696 131 -166 67 -200 65 -168 1061 -12848 199 "
+        "-166 2039 -1660 201 -5822 1017 -1126 299 -414 1015 -388 1061 -380 "
+        "1055 -1086 327 -1118 339 -1084 351 -360 1051 -376 1083 -1070 343 "
+        "-346 1105 -350 1069 -354 1087 -346 1063 -362 1075 -372 1067 -334 "
+        "1097 -5694 1083 -1074 351 -378 1057 -332 1101 -370"
+    )
+    result = protocols.decode_legrand(real_capture)
+    assert result is not None
+    assert result["key"] == 0x2E37F
+    assert result["bit_len"] == 18

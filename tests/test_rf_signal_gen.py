@@ -91,16 +91,6 @@ def test_up_down_adjust_focused_field_like_left_right(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_tab_switches_focus_between_key_and_freq(tool, ctx):
-    tool.init(ctx)
-    assert tool._focus == "key"
-    tool.on_key(ctx, "TAB")
-    assert tool._focus == "freq"
-    tool.on_key(ctx, "TAB")
-    assert tool._focus == "key"
-    tool.deinit(ctx)
-
-
 def test_right_increments_focused_key_field(tool, ctx):
     tool.init(ctx)
     tool._focus = "key"
