@@ -98,3 +98,16 @@ CC1101+NFC + a MIFARE Classic card (ADR-0027, full trail in
   `_wait_for_interrupt()` — only the pass/fail *decision* should drop `_IRQ_CRC_ERROR` when
   `crc_receive=False`. Narrowing the *wait* mask itself made `_IRQ_RX_END` stop being reported as
   matched at all (observed on device, cause not fully understood).
+
+**`no_tx_par`/`no_rx_par` do not work in listener/card-emulation mode — MIFARE Classic *emulation*
+is blocked on this hardware (ADR-0029).** The fix above is reader-mode only, exactly as the
+datasheet footnote on `ISO14443A_SETTINGS` already says ("supported in reader modes only, not
+supported in card emulation modes"). Confirmed on real hardware: AUTH's Crypto1 math is correct
+(`AR` verified twice in 397 real attempts against a Flipper Zero/Proxmark3), but the real reader
+rejects the tag's AT reply every time and restarts with WUPA — consistent with the chip falling
+back to automatic standard parity on transmit while in target mode. Three ST community forum
+threads (cited in ADR-0029), each answered by a different ST moderator, confirm there is no
+supported alternative: stream mode is reader/initiator-only, and the chip's undocumented
+"Transparent mode" needs real-time bit timing from dedicated external hardware, not a host
+bit-banging over SPI — do not attempt either for this. Reading/cloning a real MIFARE Classic card
+(ADR-0027, no listener mode involved) is unaffected.
