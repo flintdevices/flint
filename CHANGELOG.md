@@ -6,6 +6,19 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.69] - 2026-12-03
+
+### Hardware Config
+- **New:** Hardware slots now automatically configure sensible defaults based on your board profile, with support for RF, NFC, LoRa, and GPS options
+
+### IR Remote
+- **Improved:** IR remote control now properly handles pause and resume keys
+
+### Sound
+- **New:** Sound notification feedback for events
+
+---
+
 ## [0.0.67] - 2026-12-03
 
 ### NFC
