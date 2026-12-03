@@ -154,6 +154,79 @@ def encrypt_reader_nonce(
     return bytes(out), parity, c
 
 
+def decrypt_reader_response(
+    key: bytes, cuid: int, nt: bytes, cipher: bytes,
+) -> "tuple[bool, bytes, Crypto1]":
+    """Tag (Listener) side of the AUTH handshake's second message (issue
+    #225's MIFARE Classic emulation): decrypts the reader's 8-byte
+    {NR,AR} ciphertext against the tag's own NT challenge and checks AR
+    against the expected crypto1_prng_successor(NT, 64) -- the tag's half
+    of mutual authentication, mirroring what RealNfcHAL.
+    mifare_classic_auth() already checks from the other side (there, by
+    the physical exchange failing instead of an explicit compare -- here
+    the tag must decide for itself whether to keep talking).
+
+    Ports encrypt_reader_nonce()'s two loops in reverse, bit for bit:
+    NR's 4 bytes used self-synchronizing feedback on the *plaintext* bit
+    when the reader encrypted them (is_encrypted=False there, inp=plain
+    bit); the receiver only has the ciphertext bit, so it feeds that back
+    instead (is_encrypted=True here) -- crypto1_bit's feed reduces to the
+    same value either way (out_bit ^ cipher_bit ^ poly = plain_bit ^
+    poly, since cipher_bit = out_bit ^ plain_bit), which is exactly why
+    Crypto1 lets a receiver resynchronize without ever learning the
+    plaintext bit through a separate channel. AR's 4 bytes use the same
+    no-feedback keystream mode as decrypt_bytes() -- consistent with
+    encrypt_reader_nonce() itself never feeding AR's successor bytes back
+    into the LFSR either.
+
+    Returns (ar_matches, the 4 plain NR bytes, the running Crypto1 state
+    -- valid either way: a wrong key still leaves *a* cipher running,
+    just one the reader's own session will never agree with, so the
+    caller should go silent rather than continue it)."""
+    key_int = int.from_bytes(key, "big")
+    nt_num = int.from_bytes(nt, "big")
+    c = Crypto1()
+    crypto1_init(c, key_int)
+    crypto1_word(c, nt_num ^ cuid, False)
+
+    nr = bytearray(4)
+    for i in range(4):
+        ks = crypto1_byte(c, cipher[i], True)
+        nr[i] = ks ^ cipher[i]
+
+    ar = bytearray(4)
+    for i in range(4, 8):
+        ks = crypto1_byte(c, 0, False)
+        ar[i - 4] = ks ^ cipher[i]
+
+    expected_ar = crypto1_prng_successor(nt_num, 64).to_bytes(4, "big")
+    return bytes(ar) == expected_ar, bytes(nr), c
+
+
+def tag_auth_response(c: Crypto1, nt: bytes) -> "tuple[bytes, list[bool]]":
+    """Tag (Listener) side of the AUTH handshake's third message (AT):
+    crypto1_prng_successor(NT, 96), encrypted the same no-feedback
+    keystream way as AR in encrypt_reader_nonce() -- consistent with that
+    function's own AR loop, and with RealNfcHAL.mifare_classic_auth()
+    advancing its reader-side cipher by the same 32 bits (one
+    crypto1_word(cipher, 0, False) call) right after receiving AT, since
+    both sides must consume those bit-clocks even though neither flint
+    side ever checks AT's content against the other (see that function's
+    docstring) -- a stricter PCD (Proxmark3, a real reader) does check
+    it, which is why the tag sends a correct one anyway. Mutates `c` in
+    place; the 4 crypto1_byte() calls below already are that 32-bit
+    advance, so the caller needs no extra step afterward."""
+    nt_num = int.from_bytes(nt, "big")
+    at_bytes = crypto1_prng_successor(nt_num, 96).to_bytes(4, "big")
+    out = bytearray(4)
+    parity = [False] * 4
+    for i in range(4):
+        ks = crypto1_byte(c, 0, False)
+        parity[i] = bool((_filter(c.odd) ^ _odd_parity8(at_bytes[i])) & 1)
+        out[i] = ks ^ at_bytes[i]
+    return bytes(out), parity
+
+
 def encrypt_plain_frame(c: Crypto1, plain: bytes) -> "tuple[bytes, list[bool]]":
     """Encrypts `plain` (a command + its CRC_A, already appended) under the
     keystream continuing from `c`'s current state, mutating `c` in place --

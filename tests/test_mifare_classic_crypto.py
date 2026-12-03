@@ -5,9 +5,9 @@ import pytest
 
 from flint.hal._mifare_classic import (
     Crypto1, _filter, crc_a, crypto1_bit, crypto1_byte, crypto1_init, crypto1_word,
-    decrypt_bytes, encrypt_plain_frame, encrypt_reader_nonce,
-    pack_bits_with_parity, sector_count, sector_first_block, sector_for_block,
-    sector_trailer_block, unpack_data_bytes,
+    crypto1_prng_successor, decrypt_bytes, decrypt_reader_response, encrypt_plain_frame,
+    encrypt_reader_nonce, pack_bits_with_parity, sector_count, sector_first_block,
+    sector_for_block, sector_trailer_block, tag_auth_response, unpack_data_bytes,
 )
 
 
@@ -92,7 +92,6 @@ def test_encrypt_reader_nonce_matches_tag_side_computation_for_correct_key():
     recovered_nr = _tag_side_decrypt_data_coupled(tag_cipher, enc8[:4])
     assert recovered_nr == nr
 
-    from flint.hal._mifare_classic import crypto1_prng_successor
     expected_nt = crypto1_prng_successor(nt_num, 32)
     expected_ar = bytearray(4)
     for i in range(4):
@@ -114,6 +113,78 @@ def test_encrypt_reader_nonce_wrong_key_does_not_recover_nr():
     crypto1_word(tag_cipher, nt_num ^ cuid, False)
     recovered_nr = _tag_side_decrypt_data_coupled(tag_cipher, enc8[:4])
     assert recovered_nr != nr
+
+
+def test_decrypt_reader_response_recovers_nr_and_accepts_correct_ar():
+    """decrypt_reader_response() is the production tag (Listener) side of
+    the same handshake test_encrypt_reader_nonce_matches_tag_side_
+    computation_for_correct_key() already proved by hand above -- this
+    confirms the real function agrees with that independent computation."""
+    key = bytes.fromhex("FFFFFFFFFFFF")
+    cuid = 0xDEADBEEF
+    nt = bytes.fromhex("12345678")
+    nr = bytes.fromhex("AABBCCDD")
+
+    enc8, _parity8, _reader_cipher = encrypt_reader_nonce(key, cuid, nt, nr)
+    ok, recovered_nr, _tag_cipher = decrypt_reader_response(key, cuid, nt, enc8)
+    assert ok
+    assert recovered_nr == nr
+
+
+def test_decrypt_reader_response_rejects_wrong_key():
+    key = bytes.fromhex("FFFFFFFFFFFF")
+    cuid = 0xDEADBEEF
+    nt = bytes.fromhex("12345678")
+    nr = bytes.fromhex("AABBCCDD")
+
+    enc8, _parity8, _reader_cipher = encrypt_reader_nonce(key, cuid, nt, nr)
+    wrong_key = bytes.fromhex("A0A1A2A3A4A5")
+    ok, _recovered_nr, _tag_cipher = decrypt_reader_response(wrong_key, cuid, nt, enc8)
+    assert not ok
+
+
+def test_full_classic_session_round_trip_reader_and_tag_stay_in_sync():
+    """End-to-end simulation of one authenticated session with no
+    hardware on either side: a simulated reader (encrypt_reader_nonce,
+    encrypt_plain_frame, decrypt_bytes -- the same calls RealNfcHAL.
+    mifare_classic_auth()/mifare_classic_read_block() make) against a
+    simulated tag (decrypt_reader_response, tag_auth_response,
+    encrypt_plain_frame, decrypt_bytes -- what RealNfcHAL's Listener-mode
+    emulate() must make for issue #225's MIFARE Classic emulation).
+    Proves the two independently-derived cipher states track each other
+    bit for bit through AUTH and into the first encrypted command/reply,
+    the property the real hardware exchange depends on."""
+    key = bytes.fromhex("A0A1A2A3A4A5")
+    cuid = 0x12345678
+    nt = bytes.fromhex("9E3D1A7C")
+    nr = bytes.fromhex("01020304")
+
+    # AUTH step 2: reader encrypts {NR,AR} under its own fresh cipher.
+    enc8, _parity8, reader_cipher = encrypt_reader_nonce(key, cuid, nt, nr)
+
+    # AUTH step 2 (tag side): the tag decrypts it and must agree AR is correct.
+    ar_ok, recovered_nr, tag_cipher = decrypt_reader_response(key, cuid, nt, enc8)
+    assert ar_ok
+    assert recovered_nr == nr
+
+    # AUTH step 3: tag answers with AT; reader consumes the same 32 bits
+    # of keystream without checking AT's content (see mifare_classic_auth()).
+    at_bytes, _at_parity = tag_auth_response(tag_cipher, nt)
+    assert len(at_bytes) == 4
+    crypto1_word(reader_cipher, 0, False)
+    assert (reader_cipher.odd, reader_cipher.even) == (tag_cipher.odd, tag_cipher.even)
+
+    # First encrypted command: reader -> tag (e.g. READ block 4).
+    cmd_plain = bytes([0x30, 0x04]) + crc_a(bytes([0x30, 0x04]))
+    cmd_cipher, _cmd_parity = encrypt_plain_frame(reader_cipher, cmd_plain)
+    assert decrypt_bytes(tag_cipher, cmd_cipher) == cmd_plain
+
+    # Tag's reply: block data + CRC_A, encrypted the same way, decrypted
+    # by the reader's still-in-sync cipher.
+    block_data = bytes(range(16))
+    reply_plain = block_data + crc_a(block_data)
+    reply_cipher, _reply_parity = encrypt_plain_frame(tag_cipher, reply_plain)
+    assert decrypt_bytes(reader_cipher, reply_cipher) == reply_plain
 
 
 def test_encrypt_plain_frame_round_trips_with_decrypt_bytes():
@@ -142,7 +213,6 @@ def test_encrypt_plain_frame_round_trips_with_decrypt_bytes():
     crypto1_byte(tag_cipher, nr[1], False)
     crypto1_byte(tag_cipher, nr[2], False)
     crypto1_byte(tag_cipher, nr[3], False)
-    from flint.hal._mifare_classic import crypto1_prng_successor
     nt_succ = crypto1_prng_successor(nt_num, 32)
     for _ in range(4):
         nt_succ = crypto1_prng_successor(nt_succ, 8)

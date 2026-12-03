@@ -1873,6 +1873,184 @@ class RealNfcHAL(NfcPort):
             _log.warning("nfc_emulate: TX_END never fired for a %d-byte reply (with_crc=%s)",
                          len(frame), with_crc)
 
+    def _listen_wait_rx_raw(self, response_data_bytes: int, timeout_s: float) -> "list[int] | None":
+        """Raw/custom-parity counterpart of _listen_wait_rx(), for MIFARE
+        Classic's AUTH response ({NR,AR}) and every command after a Classic
+        session is authenticated -- that parity is keystream-encrypted
+        data, not the chip's automatic odd parity (same no_tx_par/
+        no_rx_par bits _transceive_raw_with_parity() already proved on
+        real hardware for reader mode, issue #224). Never clears the FIFO
+        on entry, for the same reason _listen_wait_rx() doesn't (see that
+        method's docstring on the two real-hardware data-loss rounds that
+        taught this)."""
+        self._write_reg(_REG_ISO14443A_SETTINGS, _ISO14443A_NO_TX_PAR | _ISO14443A_NO_RX_PAR)
+        flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_RX_ERRORS, timeout_s)
+        if not (flags & _IRQ_RX_END):
+            return None
+        self._listen_rx_end_t = time.perf_counter()
+        needed_fifo_bytes = (response_data_bytes * 9 + 7) // 8
+        for _ in range(3):
+            if self._fifo_size() >= needed_fifo_bytes:
+                break
+            time.sleep(0.001)
+        raw = self._read_fifo_bytes(needed_fifo_bytes)
+        if len(raw) < needed_fifo_bytes:
+            return None
+        out = _mifare_classic.unpack_data_bytes(raw, response_data_bytes)
+        return out if len(out) == response_data_bytes else None
+
+    def _listen_send_raw(self, data: bytes, parity: "list[bool]") -> None:
+        """Raw/custom-parity counterpart of _listen_send(), for MIFARE
+        Classic's AT and every encrypted reply after auth. Mirrors
+        _transceive_raw_with_parity()'s TX half (same register bits,
+        proven on real hardware for reader mode) instead of
+        _listen_send()'s standard-parity TRANSMIT_WITH(OUT)_CRC path."""
+        fifo, full_bytes, trailing_bits = _mifare_classic.pack_bits_with_parity(data, parity)
+        self._stored_interrupts &= ~_IRQ_TX_END
+        self._write_reg(_REG_ISO14443A_SETTINGS, _ISO14443A_NO_TX_PAR | _ISO14443A_NO_RX_PAR)
+        self._direct_command(_CMD_CLEAR_FIFO)
+        self._write_fifo(fifo)
+        self._set_transmit_length(full_bytes, trailing_bits)
+        self._direct_command(_CMD_TRANSMIT_WITHOUT_CRC)
+        sent = bool(self._wait_for_interrupt(_IRQ_TX_END, 0.01) & _IRQ_TX_END)
+        if not sent:
+            _log.warning("nfc_emulate: TX_END never fired for a %d-byte raw reply", len(data))
+
+    def _listen_serve_classic_commands(
+        self, block_count: int, blocks: "dict[int, bytes]", cuid: int,
+        stop: "Callable[[], bool]", fire: "Callable[[dict], None]",
+    ) -> None:
+        """Serves MIFARE Classic AUTH + READ (issue #225) against `blocks`
+        -- the sector data a dictionary attack already recovered and saved
+        into the .nfc file (tools/nfc/_classic.run_dictionary_attack(),
+        tools/nfc/_nfcfile.build_mifare_classic()). A sector trailer's key
+        A/B fields are the real, authentic key bytes a dictionary attack
+        proved against the real card (or, for key B, whatever the card's
+        own access bits let that same read expose) -- replaying them is
+        the same "replay the tag's own responses" philosophy as Type 2
+        emulation, just extended with the Crypto1 handshake Classic
+        actually needs (the original design spec's assumption that
+        emulation "never needs Crypto1" turned out wrong once mutual auth
+        itself is part of what a real reader checks).
+
+        WRITE is not served (every reply is the dictionary attack's own
+        recorded block, so a write has nothing meaningful to persist to);
+        an unknown key (sector never cracked) or an unknown block (never
+        read) is answered with silence, same as Type 2's out-of-range
+        NAK-via-silence philosophy where the reply would otherwise have to
+        be invented.
+
+        HARDWARE STATUS: unvalidated (issue #225 follow-up) -- Classic
+        emulation has only ever been confirmed up to automatic SELECT
+        (anticollision), never through an AUTH/READ exchange."""
+        while not stop():
+            frame = self._listen_wait_rx(_LISTEN_COMMAND_TIMEOUT_S)
+            if frame is None:
+                return
+            if len(frame) >= 2 and frame[0] == _HLTA and frame[1] == 0x00:
+                # HLTA is valid at any point after SELECT, with or without
+                # a Classic AUTH session (DS12484 Rev 8 Section 4.2.14:
+                # "Handling of RATS and HLTA is up to the host", the same
+                # fact _listen_serve_commands() relies on for Type 2).
+                _log.warning("nfc_emulate: Classic HLTA received (no AUTH session)")
+                self._direct_command(_CMD_GOTO_SLEEP)
+                fire({"kind": "halted"})
+                return
+            if len(frame) >= 2 and frame[0] in (_CMD_MF_AUTH_KEY_A, _CMD_MF_AUTH_KEY_B):
+                try:
+                    self._listen_serve_classic_auth(frame, block_count, blocks, cuid, fire)
+                finally:
+                    # Every raw-parity helper above (NT's standard-parity
+                    # reply aside) switches ISO14443A_SETTINGS to
+                    # no_tx_par|no_rx_par; a Type 2 reader selected next in
+                    # this same emulate() call (_listen_wait_rx/_listen_send,
+                    # standard parity) needs it back at 0x00 -- the same
+                    # explicit reset every other raw-parity caller in this
+                    # file already does (e.g. _transceive_with_crc_upto()).
+                    self._write_reg(_REG_ISO14443A_SETTINGS, 0x00)
+                return
+            if len(frame) == 1 and frame[0] in (_SHORT_FRAME_REQA, _SHORT_FRAME_WUPA):
+                _log.warning(
+                    "nfc_emulate: reader re-issued %s before Classic AUTH, ending so sense re-arms now",
+                    "WUPA" if frame[0] == _SHORT_FRAME_WUPA else "REQA")
+                return
+            _log.warning("nfc_emulate: ignored pre-auth command %s (Classic, no session yet)", frame)
+
+    def _listen_serve_classic_auth(
+        self, auth_frame: "list[int]", block_count: int, blocks: "dict[int, bytes]",
+        cuid: int, fire: "Callable[[dict], None]",
+    ) -> None:
+        """One AUTH attempt (0x60/0x61 + block) through to either an
+        authenticated READ-serving session or giving up on this selection
+        entirely -- the caller (_listen_serve_classic_commands) always
+        ends the session after this call either way, same as
+        _listen_serve_commands() ending on HLTA/timeout/REQA. A real card
+        does not distinguish "wrong key" from "no reply" at this protocol
+        layer -- going silent is the correct behavior for both an unknown
+        key (sector never cracked) and an AR that fails to verify."""
+        key_type = "A" if auth_frame[0] == _CMD_MF_AUTH_KEY_A else "B"
+        block = auth_frame[1] if len(auth_frame) >= 2 else 0
+        sector = _mifare_classic.sector_for_block(block, block_count)
+        trailer = _mifare_classic.sector_trailer_block(sector, block_count)
+        trailer_data = blocks.get(trailer)
+        if trailer_data is None or len(trailer_data) != 16:
+            _log.warning("nfc_emulate: AUTH for sector %d with no cracked key, ignoring", sector)
+            return
+        key = trailer_data[0:6] if key_type == "A" else trailer_data[10:16]
+
+        nt = os.urandom(4)
+        self._listen_send(nt, with_crc=False)
+
+        cipher8 = self._listen_wait_rx_raw(8, _MF_CLASSIC_AUTH_TIMEOUT_S)
+        if cipher8 is None or len(cipher8) != 8:
+            _log.warning("nfc_emulate: no {NR,AR} from reader after NT (sector %d)", sector)
+            return
+        ar_ok, _nr, cipher = _mifare_classic.decrypt_reader_response(
+            key, cuid, nt, bytes(cipher8))
+        if not ar_ok:
+            _log.warning("nfc_emulate: AR mismatch for sector %d (wrong key on the reader's side)", sector)
+            return
+
+        at_bytes, at_parity = _mifare_classic.tag_auth_response(cipher, nt)
+        self._listen_send_raw(at_bytes, at_parity)
+        _log.warning("nfc_emulate: Classic AUTH %s ok for sector %d, serving reads", key_type, sector)
+        self._listen_serve_classic_reads(cipher, block_count, blocks, fire)
+
+    def _listen_serve_classic_reads(
+        self, cipher: "_mifare_classic.Crypto1", block_count: int, blocks: "dict[int, bytes]",
+        fire: "Callable[[dict], None]",
+    ) -> None:
+        """The authenticated-session loop: every command from here on is
+        Crypto1-encrypted, custom parity included. Ends on HALT, a
+        REQA/WUPA (the reader starting a fresh session, same early-return
+        reasoning as _listen_serve_commands()'s own REQA/WUPA branch), an
+        unrecognised/undecryptable frame, or this command timeout."""
+        while True:
+            cipher_frame = self._listen_wait_rx_raw(4, _LISTEN_COMMAND_TIMEOUT_S)
+            if cipher_frame is None:
+                return
+            plain = _mifare_classic.decrypt_bytes(cipher, bytes(cipher_frame))
+            if len(plain) < 2:
+                return
+            if plain[0] == _HLTA and plain[1] == 0x00:
+                _log.warning("nfc_emulate: Classic HLTA received")
+                self._direct_command(_CMD_GOTO_SLEEP)
+                fire({"kind": "halted"})
+                return
+            if plain[0] != _CMD_MF_READ_BLOCK:
+                _log.warning("nfc_emulate: ignored encrypted Classic command %s", list(plain))
+                return
+            block = plain[1]
+            data = blocks.get(block)
+            if data is None or len(data) != 16:
+                _log.warning("nfc_emulate: Classic READ for unrecorded block=%d, ending session", block)
+                return
+            reply_plain = data + _mifare_classic.crc_a(data)
+            reply_cipher, reply_parity = _mifare_classic.encrypt_plain_frame(cipher, reply_plain)
+            self._listen_send_raw(reply_cipher, reply_parity)
+            _log.warning("nfc_emulate: served Classic READ block=%d", block)
+            fire({"kind": "read", "page": block})
+
     def _listen_serve_commands(
         self, pages: "list[bytes]", version: "bytes | None", stop: "Callable[[], bool]",
         fire: "Callable[[dict], None]",
@@ -2051,6 +2229,9 @@ class RealNfcHAL(NfcPort):
         sak = tag["sak"]
         pages = copy.deepcopy(tag.get("pages")) or []
         version = tag.get("version")
+        classic_block_count = _mifare_classic.block_count_for_sak(sak)
+        classic_blocks = copy.deepcopy(tag.get("classic_blocks")) or {}
+        cuid = int.from_bytes(uid_bytes[-4:], "big")
 
         # TEMPORARY diagnostic instrumentation for issue #225's on-device
         # bring-up -- _log.warning() so it shows up with no logging setup
@@ -2081,7 +2262,10 @@ class RealNfcHAL(NfcPort):
                     continue
                 _log.warning("nfc_emulate: selected (I_wu_a/I_wu_a*), serving commands")
                 fire({"kind": "selected"})
-                self._listen_serve_commands(pages, version, stop, fire)
+                if classic_block_count is not None:
+                    self._listen_serve_classic_commands(classic_block_count, classic_blocks, cuid, stop, fire)
+                else:
+                    self._listen_serve_commands(pages, version, stop, fire)
                 _log.warning("nfc_emulate: command session ended, re-arming")
                 self._arm_sense()
                 last_heartbeat = time.monotonic()

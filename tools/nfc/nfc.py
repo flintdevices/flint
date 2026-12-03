@@ -215,9 +215,15 @@ def _tag_file_name(tag: dict) -> str:
 
 
 def _tag_from_nfc_file(nfc_file) -> dict:
-    """Builds a scan()-shaped tag dict ({"uid","atqa","sak",["pages"]}) from
-    any readable .nfc file, for nfc_emulate() -- every device type carries
-    UID/ATQA/SAK; only NTAG/Ultralight also carries page memory."""
+    """Builds a scan()-shaped tag dict ({"uid","atqa","sak",["pages"],
+    ["classic_blocks"]}) from any readable .nfc file, for nfc_emulate() --
+    every device type carries UID/ATQA/SAK; NTAG/Ultralight also carries
+    page memory, and MIFARE Classic carries whatever blocks a dictionary
+    attack already cracked (issue #225 -- the original card-emulation
+    design never populated this, since it predates Classic emulation
+    needing block data and keys at all; see _nfcfile.build_mifare_classic()
+    for why a block that was never read stays absent ('??') rather than
+    invented)."""
     atqa_hex = (nfc_file.get("ATQA") or "").replace(" ", "")
     tag: dict = {
         "uid": nfc_file.uid.hex(":").upper(),
@@ -232,6 +238,15 @@ def _tag_from_nfc_file(nfc_file) -> dict:
         version = _VERSION_FOR_CHIP.get(nfc_file.get("NTAG/Ultralight type") or "")
         if version:
             tag["version"] = version
+    elif nfc_file.device_type == "Mifare Classic":
+        blocks: dict[int, bytes] = {}
+        for key, value in nfc_file.get_prefixed("Block "):
+            hex_value = value.replace(" ", "")
+            if hex_value == "??" or len(hex_value) != 32:
+                continue
+            blocks[int(key.split()[1])] = bytes.fromhex(hex_value)
+        if blocks:
+            tag["classic_blocks"] = blocks
     return tag
 
 
@@ -999,7 +1014,18 @@ h       This help
                 self._save_classic_attack_result(result)
                 return None
             if key == mimic_key and self._classic_attack_tag is not None:
-                self._start_emulate(self._classic_attack_tag, "read_classic_attack")
+                # Issue #225 follow-up: emulate() needs the blocks this
+                # attack just cracked (its own AUTH/READ serving, not just
+                # UID/ATQA/SAK) -- same merge _save_classic_attack_result()
+                # does for the .nfc file, so "Emule" straight from the
+                # attack screen behaves the same as Saved -> Mimic.
+                blocks: dict[int, bytes] = {}
+                for sector in result.sectors.values():
+                    blocks.update(sector.blocks)
+                tag = dict(self._classic_attack_tag)
+                if blocks:
+                    tag["classic_blocks"] = blocks
+                self._start_emulate(tag, "read_classic_attack")
                 return None
         if key == "BACK":
             self._start_read()
