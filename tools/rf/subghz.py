@@ -311,7 +311,7 @@ h        This help
             elif key == "BACK":
                 self._goto(_HOME, 0)
             return None
-        if key == "KEY1":
+        if key == KEY1:
             self._toggle_pause()
             return None
         n = len(self._history)
