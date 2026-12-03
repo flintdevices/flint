@@ -9,7 +9,6 @@ from flint.display.theme import (
     WARNING, ERROR,
 )
 from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
-from flint.ui.primitives import draw_badge
 from pixie.keys import KEY1, KEY2
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
@@ -29,7 +28,6 @@ _STATE_IDLE     = "idle"
 _STATE_SCANNING = "scanning"
 _STATE_TARGETS  = "targets"
 _STATE_INJECT   = "inject"
-_STATE_DONE     = "done"
 
 
 @flint_tool
@@ -110,12 +108,6 @@ ESC     Exit
             selected_index=0,
         )
 
-    def _selected_target(self) -> dict | None:
-        if not self._targets or self._table is None:
-            return None
-        idx = self._table.scroll_offset
-        return self._targets[idx] if 0 <= idx < len(self._targets) else None
-
     def deinit(self, ctx) -> None:
         self._scan_stop.set()
         self._state = _STATE_IDLE
@@ -140,7 +132,7 @@ ESC     Exit
 
         if self._state == _STATE_SCANNING:
             self._render_scanning(c, w, content_top, content_bottom, font_sm, _t)
-        elif self._state in (_STATE_TARGETS, _STATE_DONE):
+        elif self._state == _STATE_TARGETS:
             self._render_targets(c, img, w, content_top, content_bottom, font_sm, font_xs, _t)
         elif self._state == _STATE_INJECT:
             self._render_inject(c, img, w, content_top, content_bottom, font_sm, font_xs, _t)
@@ -169,18 +161,9 @@ ESC     Exit
             c.text((_PAD_X, mid_y), "No targets found.", font=font_sm, fill=_t.muted)
             return
 
-        # Badge always names the row that OK will inject into — the cyan
-        # table-row highlight alone is easy to miss on a small screen.
-        sel = self._selected_target()
-        if sel is not None:
-            label = (f"[{sel.get('device_type', '?').upper()[:5]}] "
-                     f"{sel.get('address', '??')} · CH{sel.get('channel', '?')}")
-            draw_badge(img, (_PAD_X, top, w - _PAD_X, top + 16), label, draw=c, variant="cyan")
-        table_top = top + 20
-
         if self._table is not None:
             # rect = (x, y, width, height)
-            rect = (_PAD_X, table_top, w - _PAD_X * 2, bottom - table_top)
+            rect = (_PAD_X, top, w - _PAD_X * 2, bottom - top)
             self._table.render(c, img, rect)
 
     def _render_inject(self, c, img, w, top, bottom, font_sm, font_xs, _t) -> None:
@@ -258,7 +241,7 @@ ESC     Exit
                 args=(target, text),
                 daemon=True,
             ).start()
-        self._state = _STATE_DONE
+        self._state = _STATE_TARGETS
         self._editor = None
 
     def _inject_worker(self, target: dict, text: str) -> None:
