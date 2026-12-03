@@ -417,6 +417,7 @@ class RealNfcHAL(NfcPort):
         self._listen_tweaks: "frozenset[str]" = frozenset()
         self._listen_restore: "list[tuple[bool, int, int, int]]" = []
         self._listen_rx_end_t: float = 0.0
+        self._listen_raw_tx_end_t: float = 0.0
         self._spi: Any = None
         self._stored_interrupts: int = 0
         # Mirrors vendor _discovery_enabled: True while the NFC-A field is
@@ -1882,9 +1883,22 @@ class RealNfcHAL(NfcPort):
         real hardware for reader mode, issue #224). Never clears the FIFO
         on entry, for the same reason _listen_wait_rx() doesn't (see that
         method's docstring on the two real-hardware data-loss rounds that
-        taught this)."""
-        self._write_reg(_REG_ISO14443A_SETTINGS, _ISO14443A_NO_TX_PAR | _ISO14443A_NO_RX_PAR)
+        taught this). Does NOT set ISO14443A_SETTINGS itself -- the caller
+        (_listen_serve_classic_auth) enters raw mode once, before NT is
+        even sent, and stays there for the rest of the session; see that
+        method's docstring for the real-hardware race a per-call register
+        switch here used to lose."""
+        t_wait_start = time.perf_counter()
         flags = self._wait_for_interrupt(_IRQ_RX_END | _IRQ_RX_ERRORS, timeout_s)
+        tx_to_rx_ms = (
+            (t_wait_start - self._listen_raw_tx_end_t) * 1000
+            if self._listen_raw_tx_end_t else float("nan")
+        )
+        _log.warning(
+            "nfc_emulate: raw RX flags=0x%06x (RX_END=%s RX_ERRORS=%s) "
+            "since_last_raw_tx_end=%.2fms",
+            flags, bool(flags & _IRQ_RX_END), bool(flags & _IRQ_RX_ERRORS), tx_to_rx_ms,
+        )
         if not (flags & _IRQ_RX_END):
             return None
         self._listen_rx_end_t = time.perf_counter()
@@ -1893,7 +1907,13 @@ class RealNfcHAL(NfcPort):
             if self._fifo_size() >= needed_fifo_bytes:
                 break
             time.sleep(0.001)
+        actual_fifo = self._fifo_size()
         raw = self._read_fifo_bytes(needed_fifo_bytes)
+        _log.warning(
+            "nfc_emulate: raw RX diag response_data_bytes=%d needed_fifo_bytes=%d "
+            "actual_fifo_size=%d raw=%s",
+            response_data_bytes, needed_fifo_bytes, actual_fifo, raw,
+        )
         if len(raw) < needed_fifo_bytes:
             return None
         out = _mifare_classic.unpack_data_bytes(raw, response_data_bytes)
@@ -1901,18 +1921,20 @@ class RealNfcHAL(NfcPort):
 
     def _listen_send_raw(self, data: bytes, parity: "list[bool]") -> None:
         """Raw/custom-parity counterpart of _listen_send(), for MIFARE
-        Classic's AT and every encrypted reply after auth. Mirrors
+        Classic's NT, AT and every encrypted reply after auth. Mirrors
         _transceive_raw_with_parity()'s TX half (same register bits,
         proven on real hardware for reader mode) instead of
-        _listen_send()'s standard-parity TRANSMIT_WITH(OUT)_CRC path."""
+        _listen_send()'s standard-parity TRANSMIT_WITH(OUT)_CRC path.
+        Does NOT set ISO14443A_SETTINGS itself -- see
+        _listen_wait_rx_raw()'s docstring."""
         fifo, full_bytes, trailing_bits = _mifare_classic.pack_bits_with_parity(data, parity)
         self._stored_interrupts &= ~_IRQ_TX_END
-        self._write_reg(_REG_ISO14443A_SETTINGS, _ISO14443A_NO_TX_PAR | _ISO14443A_NO_RX_PAR)
         self._direct_command(_CMD_CLEAR_FIFO)
         self._write_fifo(fifo)
         self._set_transmit_length(full_bytes, trailing_bits)
         self._direct_command(_CMD_TRANSMIT_WITHOUT_CRC)
         sent = bool(self._wait_for_interrupt(_IRQ_TX_END, 0.01) & _IRQ_TX_END)
+        self._listen_raw_tx_end_t = time.perf_counter()
         if not sent:
             _log.warning("nfc_emulate: TX_END never fired for a %d-byte raw reply", len(data))
 
@@ -1987,7 +2009,31 @@ class RealNfcHAL(NfcPort):
         _listen_serve_commands() ending on HLTA/timeout/REQA. A real card
         does not distinguish "wrong key" from "no reply" at this protocol
         layer -- going silent is the correct behavior for both an unknown
-        key (sector never cracked) and an AR that fails to verify."""
+        key (sector never cracked) and an AR that fails to verify.
+
+        Real hardware (2026-12-03, a real Flipper Zero's MF Classic System
+        Dictionary attack against this emulation): almost every key in its
+        dictionary -- including the real one -- logged "RX error ... frame
+        was corrupted" right after NT, with the rare attempt that did get
+        through failing AR instead. First hypothesis -- NT racing a late
+        ISO14443A_SETTINGS switch against the real reader's FDT (frame
+        delay time, ~86us for MIFARE Classic) -- led to sending NT itself
+        through the raw/manual-parity path (_listen_send_raw()); that made
+        it *worse* on the next real-hardware round (a Flipper that used to
+        at least recognize the card as MIFARE Classic went back to
+        "unknown"), meaning NT's own transmission needs the chip's
+        automatic per-byte parity, not a hand-packed one -- it is the one
+        frame in this whole exchange that is not Crypto1-encrypted.
+
+        The actual fix: ISO14443A_SETTINGS's no_tx_par (bit 7) and
+        no_rx_par (bit 6) are independent (DS12484 Rev 8, Table 27). Only
+        no_rx_par needs to be armed before NT goes out -- it affects
+        receiving, not our own transmission, so it cannot corrupt NT's
+        standard-parity framing, and arming it early (well before the
+        reader could possibly have begun its {NR,AR} reply) is exactly
+        what removes the race for that reply's reception. no_tx_par is
+        then safe to add right after NT's TX_END, before AT -- that write
+        only affects frames *we* send next, not a race against the reader."""
         key_type = "A" if auth_frame[0] == _CMD_MF_AUTH_KEY_A else "B"
         block = auth_frame[1] if len(auth_frame) >= 2 else 0
         sector = _mifare_classic.sector_for_block(block, block_count)
@@ -1998,8 +2044,10 @@ class RealNfcHAL(NfcPort):
             return
         key = trailer_data[0:6] if key_type == "A" else trailer_data[10:16]
 
+        self._write_reg(_REG_ISO14443A_SETTINGS, _ISO14443A_NO_RX_PAR)
         nt = os.urandom(4)
         self._listen_send(nt, with_crc=False)
+        self._write_reg(_REG_ISO14443A_SETTINGS, _ISO14443A_NO_TX_PAR | _ISO14443A_NO_RX_PAR)
 
         cipher8 = self._listen_wait_rx_raw(8, _MF_CLASSIC_AUTH_TIMEOUT_S)
         if cipher8 is None or len(cipher8) != 8:
@@ -2007,6 +2055,10 @@ class RealNfcHAL(NfcPort):
             return
         ar_ok, _nr, cipher = _mifare_classic.decrypt_reader_response(
             key, cuid, nt, bytes(cipher8))
+        _log.warning(
+            "nfc_emulate: AUTH diag sector=%d key=%s cuid=%08x nt=%s cipher8=%s ar_ok=%s",
+            sector, key.hex(), cuid, nt.hex(), bytes(cipher8).hex(), ar_ok,
+        )
         if not ar_ok:
             _log.warning("nfc_emulate: AR mismatch for sector %d (wrong key on the reader's side)", sector)
             return

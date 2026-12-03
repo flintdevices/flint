@@ -1026,9 +1026,12 @@ def test_emulate_classic_serves_a_read_after_successful_auth(monkeypatch):
 
     assert [e["kind"] for e in events] == ["selected", "read"]
     assert events[1]["page"] == 1
-    # sent_frames[0] is NT (plain); [1] is AT (raw, packed); [2] is the
-    # encrypted block-1 reply (raw, packed) -- unpack it against the SAME
-    # reader-side cipher advanced by the AT's 32 bits, like a real reader.
+    # sent_frames[0] is NT, sent through the standard-parity path (it is
+    # plaintext, not Crypto1 keystream -- see _listen_serve_classic_auth()'s
+    # docstring on why only no_rx_par, not no_tx_par, is armed before it);
+    # [1] is AT (raw, packed); [2] is the encrypted block-1 reply (raw,
+    # packed) -- unpack it against the SAME reader-side cipher advanced by
+    # the AT's 32 bits, like a real reader.
     assert bytes(chip.sent_frames[0]) == _CLASSIC_NT
     reply_cipher_bytes = _mifare_classic.unpack_data_bytes(chip.sent_frames[2], 18)
     reply_plain = _mifare_classic.decrypt_bytes(reader_cipher, bytes(reply_cipher_bytes))
