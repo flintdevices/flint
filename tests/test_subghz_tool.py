@@ -353,6 +353,18 @@ def test_raw_tune_record_stop_and_save(tool, ctx, tmp_path):
     assert list(tmp_path.glob("RAW_433.97_*.sub"))
 
 
+def test_raw_record_beeps_once_captured(tool, ctx, monkeypatch):
+    beeps = []
+    monkeypatch.setattr(ctx.hal, "sound_beep", lambda **kw: beeps.append(kw))
+    _open_raw(tool, ctx)
+    tool.on_key(ctx, "OK")                           # start recording
+    assert _wait(lambda: tool._live_count > 0)
+    tool.on_key(ctx, "OK")                           # STOP
+    assert _wait(lambda: not tool._recording)
+    assert tool._recorded is not None
+    assert len(beeps) == 1
+
+
 def test_raw_back_while_recording_discards(tool, ctx):
     _open_raw(tool, ctx)
     tool.on_key(ctx, "OK")
@@ -402,6 +414,13 @@ def test_read_collects_a_deduplicated_history(tool, ctx):
     tool.on_key(ctx, "OK")
     assert not tool._listening and len(tool._history) == 0
     assert tool._screen == subghz._READ
+
+
+def test_read_beeps_on_every_new_signal(tool, ctx, monkeypatch):
+    beeps = []
+    monkeypatch.setattr(ctx.hal, "sound_beep", lambda **kw: beeps.append(kw))
+    _start_read(tool, ctx)
+    assert _wait(lambda: len(beeps) >= 2)
 
 
 def test_read_detail_send_pauses_and_resumes_listening(tool, ctx):

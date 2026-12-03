@@ -289,6 +289,7 @@ ESC     Exit
             # not a hardware primitive (RealRfHAL.receive never attempts
             # it). Run it through the tool-layer decoder here.
             self._signal = try_decode(signal)
+            self._ctx.hal.sound_beep()
         except Exception as exc:
             if not stop.is_set():
                 self._error = str(exc)[:50]

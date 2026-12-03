@@ -89,6 +89,24 @@ def test_on_key_ok_replay_does_not_raise_when_no_signal(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_scan_beeps_once_a_signal_is_captured(tool, ctx, monkeypatch):
+    beeps = []
+    monkeypatch.setattr(ctx.hal, "sound_beep", lambda **kw: beeps.append(kw))
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+
+    def _got_signal():
+        return tool._signal is not None
+
+    end = time.time() + 2.0
+    while not _got_signal() and time.time() < end:
+        time.sleep(0.01)
+    tool.deinit(ctx)
+
+    assert _got_signal()
+    assert len(beeps) == 1
+
+
 def test_render_after_signal_captured_does_not_raise(tool, ctx):
     from flint.ui.theme import Theme
     tool.init(ctx)
@@ -179,6 +197,9 @@ class _FixedFreqStubHAL:
             "manufacturer": "Unknown",
         }
 
+    def sound_beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None:
+        pass
+
 
 class _StubCtx:
     def __init__(self, hal) -> None:
@@ -210,6 +231,9 @@ def test_worker_decodes_princeton_protocol_from_a_raw_capture(tool):
                 "data": encode_princeton(0x005628A2, te=598),
                 "manufacturer": "Unknown",
             }
+
+        def sound_beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None:
+            pass
 
     tool._ctx = _StubCtx(_RawCaptureStubHAL())
     tool._stop.clear()

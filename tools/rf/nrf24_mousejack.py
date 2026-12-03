@@ -88,6 +88,7 @@ ESC     Exit
         if not any(t["address"] == addr for t in self._targets):
             self._targets.append(target)
             self._rebuild_table()
+            self._ctx.hal.sound_beep()
 
     def _rebuild_table(self) -> None:
         rows = [

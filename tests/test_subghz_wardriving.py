@@ -64,6 +64,9 @@ class _StubHAL:
         self._storage[key] = value
         self.storage_writes.append((key, value))
 
+    def sound_beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None:
+        self.beeps = getattr(self, "beeps", 0) + 1
+
 
 class _StubCtx:
     def __init__(self, hal):
@@ -130,6 +133,7 @@ def test_capture_once_logs_signal_with_gps_fix_and_decodes_protocol(tool):
     assert entry["key"] == 0x005628A2
     assert entry["lat"] == pytest.approx(-23.5505)
     assert entry["lon"] == pytest.approx(-46.6333)
+    assert hal.beeps == 1
 
 
 def test_capture_once_persists_the_log_via_storage(tool):
@@ -169,6 +173,7 @@ def test_capture_once_dedups_the_same_signal_within_the_cooldown_window(tool):
     tool._capture_once()
 
     assert len(tool._log) == 1
+    assert hal.beeps == 1   # no beep for the deduped repeats
 
 
 def test_capture_once_returns_false_when_nothing_on_the_air():

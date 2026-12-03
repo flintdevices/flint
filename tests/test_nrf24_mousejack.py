@@ -108,6 +108,19 @@ def test_render_with_targets_shows_table(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_on_target_beeps_once_per_new_device(tool, ctx, monkeypatch):
+    beeps = []
+    monkeypatch.setattr(ctx.hal, "sound_beep", lambda **kw: beeps.append(kw))
+    tool.init(ctx)
+
+    tool._on_target({"address": "AA:BB:CC:DD:EE", "device_type": "mouse", "channel": 5})
+    tool._on_target({"address": "AA:BB:CC:DD:EE", "device_type": "mouse", "channel": 5})  # dup
+    tool._on_target({"address": "11:22:33:44:55", "device_type": "keyboard", "channel": 9})
+
+    tool.deinit(ctx)
+    assert len(beeps) == 2
+
+
 # ---------------------------------------------------------------------------
 # CLI support (Track 2: cli_params / cli_run)
 # ---------------------------------------------------------------------------

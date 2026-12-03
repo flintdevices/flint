@@ -185,6 +185,7 @@ ESC      Exit
         if last_seen_at is not None and now - last_seen_at < _DEDUP_COOLDOWN_S:
             return False
         self._last_seen[dedup_key] = now
+        hal.sound_beep()
 
         gps = hal.gps_read(timeout_s=_GPS_TIMEOUT_S)
 
