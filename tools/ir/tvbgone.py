@@ -17,9 +17,10 @@ from flint.display.theme import (
 )
 from tools.ir._visuals import anim_phase, clip, durations_of
 from flint.ui.focus import FocusRing
-from flint.ui.key_hints import render_key_hints
+from flint.ui.key_hints import render_action_bar, render_key_hints
 from flint.ui.primitives import draw_alert, draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
+from pixie.keys import KEY1
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import (
     ProgressBar, PulseTrain, RadarPulse, SelectField, StatCard, StatsGrid, StepTracker, ROW_H,
@@ -34,6 +35,7 @@ _STEPS = ["Pick", "Blast", "Done"]
 _STEPS_H = 30
 _GAP_S = 0.205  # 205 ms inter-code gap
 _MAX_CONSECUTIVE_FAILURES = 3   # abort the run when the device keeps failing
+_SENT_FLASH_S = 1.2             # how long a manual send while paused shows "Sent!"
 
 _DATA_DIR = Path(__file__).parent / "data"
 _REGION_FILE = _DATA_DIR / "tvbgone.ir"
@@ -136,10 +138,13 @@ metres) and press OK. The TV switches off when it
 hears the code made for its brand.
 
 # Controls
-OK         Start; pause / resume while sending
+OK         Start; pause while sending; send the
+           focused code while paused
+4          Resume the automatic blast (while paused)
+◄ ►        Change selection; fine-tune the focused
+           code one at a time while paused
 ESC        Cancel a running blast / leave the result screen; exit when idle
-▲▼         Switch focus (Region / Brand)
-◄ ►        Change selection
+▲▼         Switch focus (Region / Brand), when idle
 
 # Notes
 The focused row decides what is sent:
@@ -148,6 +153,10 @@ Brand = only that brand's codes.
 A code that fails to send is skipped and
 counted; the run stops only if the device
 keeps failing.
+Pausing lets you step through the list with
+◄ ► and fire OK on just one code at a time —
+useful for zeroing in on the right one once
+you've seen the TV react.
 """
 
     cli_params: list[ParamDef] = [
@@ -175,6 +184,14 @@ keeps failing.
         self._cur_data: bytes = b""
         self._error: str | None = None
         self._ctx: Any = None
+        # Pause → fine-tune: _codes is the running list (so a manual send can
+        # look up any entry by index); _focus_index is the browse cursor a
+        # paused user moves with LEFT/RIGHT, independent of _index (the
+        # auto-blast cursor) until KEY1 commits it.
+        self._codes: list[dict] = []
+        self._focus_index: int = 0
+        self._manual_sending: bool = False
+        self._manual_sent_at: float | None = None
 
     # --- run control ---
 
@@ -193,8 +210,10 @@ keeps failing.
         with self._lock:
             self._run_id += 1
             run_id = self._run_id
+            self._codes = codes
             self._total = len(codes)
             self._index = 0
+            self._focus_index = 0
             self._sent = 0
             self._failed = 0
             self._cur_name = ""
@@ -257,20 +276,27 @@ keeps failing.
         events: "queue.Queue[dict] | None",
     ) -> None:
         consecutive = 0
-        for i, code in enumerate(codes):
-            while True:   # honour pause between codes
-                with self._lock:
-                    if self._run_id != run_id:
-                        return
-                    paused = self._state == "paused"
-                if not paused:
-                    break
+        while True:
+            # Read the resume cursor fresh each pass (not a `for` loop's own
+            # counter): a KEY1 "Resume" while paused can move it forward or
+            # back, and the worker must pick up from wherever it now points.
+            with self._lock:
+                if self._run_id != run_id:
+                    return
+                if self._state == "paused":
+                    i = None
+                else:
+                    i = self._index
+            if i is None:
                 time.sleep(0.05)
+                continue
+            if i >= len(codes):
+                break
+            code = codes[i]
 
             with self._lock:
                 if self._run_id != run_id:
                     return
-                self._index = i
                 self._cur_name = code["name"]
                 self._cur_data = code["data"]
 
@@ -293,6 +319,7 @@ keeps failing.
                     self._failed += 1
                     self._error = error
                     consecutive += 1
+                self._index = i + 1
             if events is not None:
                 events.put({"i": i, "name": code["name"], "ok": error is None, "error": error})
 
@@ -314,6 +341,49 @@ keeps failing.
                 self._state = "done"
                 if self._failed == 0:
                     self._error = None
+
+    # --- pause → fine-tune: browse + manual single send ---
+
+    def _move_focus(self, key: str) -> None:
+        with self._lock:
+            if key == "LEFT":
+                self._focus_index = max(0, self._focus_index - 1)
+            else:
+                self._focus_index = min(max(0, self._total - 1), self._focus_index + 1)
+
+    def _resume_from_focus(self) -> None:
+        with self._lock:
+            self._index = self._focus_index
+            self._state = "running"
+
+    def _send_focused(self, ctx: Any) -> None:
+        with self._lock:
+            if self._manual_sending or not self._codes or self._focus_index >= len(self._codes):
+                return
+            code = self._codes[self._focus_index]
+            run_id = self._run_id
+            self._manual_sending = True
+        threading.Thread(
+            target=self._manual_send_worker, args=(run_id, ctx, code), daemon=True
+        ).start()
+
+    def _manual_send_worker(self, run_id: int, ctx: Any, code: dict) -> None:
+        error: str | None = None
+        ok = True
+        try:
+            ok = self._transmit(ctx, code, run_id)
+        except Exception as exc:   # noqa: BLE001 — surfaced to the UI, never swallowed
+            error = _describe_error(exc)
+        with self._lock:
+            self._manual_sending = False
+            if self._run_id != run_id or not ok:
+                return
+            if error is None:
+                self._sent += 1
+                self._manual_sent_at = time.monotonic()
+            else:
+                self._failed += 1
+                self._error = error
 
     def cli_run(
         self,
@@ -397,6 +467,10 @@ keeps failing.
             self._failed = 0
             self._cur_name = ""
             self._error = None
+            self._codes = []
+            self._focus_index = 0
+            self._manual_sending = False
+            self._manual_sent_at = None
 
     def deinit(self, ctx: Any) -> None:
         self._cancel_run()
@@ -424,13 +498,21 @@ keeps failing.
             elif key == "BACK":
                 return "BACK"
 
-        elif state in ("running", "paused"):
+        elif state == "running":
             if key == "OK":
                 with self._lock:
-                    if self._state == "running":
-                        self._state = "paused"
-                    elif self._state == "paused":
-                        self._state = "running"
+                    self._focus_index = self._index
+                    self._state = "paused"
+            elif key == "BACK":
+                self._cancel_run()
+
+        elif state == "paused":
+            if key == "OK":
+                self._send_focused(ctx)
+            elif key in ("LEFT", "RIGHT"):
+                self._move_focus(key)
+            elif key == KEY1:
+                self._resume_from_focus()
             elif key == "BACK":
                 self._cancel_run()
 
@@ -496,21 +578,50 @@ keeps failing.
         render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Focus"), ("◄ ►", "Select"), ("ESC", "Exit")], text_color=t.muted)
 
     def _render_running(self, c, img, t, w, h, font_sm, font_xs) -> None:
-        paused = self._state == "paused"
-        self._status(c, w, "PAUSED" if paused else "SENDING", WARNING if paused else t.accent, font_sm)
+        if self._state == "paused":
+            self._render_paused(c, img, t, w, h, font_sm, font_xs)
+            return
+        self._status(c, w, "SENDING", t.accent, font_sm)
         y = self._steps(c, img, 1, _HEADER_H + _PAD_Y, w)
 
-        RadarPulse(0.0 if paused else anim_phase(0.9), color=WARNING if paused else t.accent,
-                   bg=t.bg).render(c, img, (_PAD_X, y, 54, 54))
+        RadarPulse(anim_phase(0.9), color=t.accent, bg=t.bg).render(c, img, (_PAD_X, y, 54, 54))
         tx = _PAD_X + 64
         pct = self._index / max(self._total, 1)
         c.text((tx, y), f"Trying {clip(self._target_label(), 18)}", fill=t.fg, font=font_sm)
         c.text((tx, y + 16), f"Code {self._index + 1} of {self._total}", fill=t.muted, font=font_xs)
-        PulseTrain(durations_of(self._cur_data), color=WARNING if paused else t.accent).render(
+        PulseTrain(durations_of(self._cur_data), color=t.accent).render(
             c, img, (tx, y + 30, w - tx - _PAD_X, 24))
         ProgressBar(pct, color=t.accent).render(c, img, (_PAD_X, y + 60, w - _PAD_X * 2, 8))
         c.text((_PAD_X, y + 72), "Keep it aimed at the TV until it finishes.", fill=t.muted, font=font_xs)
-        render_key_hints(c, img, [("OK", "Resume" if paused else "Pause"), ("ESC", "Cancel")], text_color=t.muted)
+        render_key_hints(c, img, [("OK", "Pause"), ("ESC", "Cancel")], text_color=t.muted)
+
+    def _render_paused(self, c, img, t, w, h, font_sm, font_xs) -> None:
+        self._status(c, w, "PAUSED", WARNING, font_sm)
+        y = self._steps(c, img, 1, _HEADER_H + _PAD_Y, w)
+
+        focus = self._focus_index
+        if self._codes and focus < len(self._codes):
+            name, data = self._codes[focus]["name"], self._codes[focus]["data"]
+        else:
+            name, data = self._cur_name, self._cur_data
+        RadarPulse(0.0, color=WARNING, bg=t.bg, outward=False).render(c, img, (_PAD_X, y, 54, 54))
+        tx = _PAD_X + 64
+        c.text((tx, y), f"Focused on {clip(name, 18)}", fill=t.fg, font=font_sm)
+        c.text((tx, y + 16), f"Code {focus + 1} of {self._total}", fill=t.muted, font=font_xs)
+        PulseTrain(durations_of(data), color=WARNING).render(c, img, (tx, y + 30, w - tx - _PAD_X, 24))
+        just_sent = (self._manual_sent_at is not None
+                     and time.monotonic() - self._manual_sent_at < _SENT_FLASH_S)
+        if self._manual_sending:
+            msg, color = "Sending...", t.fg
+        elif just_sent:
+            msg, color = "Sent!", SUCCESS
+        else:
+            msg, color = "OK sends this code. ◄► fine-tunes.", t.muted
+        c.text((_PAD_X, y + 60), msg, fill=color, font=font_xs)
+        caps = getattr(self._ctx, "capabilities", None)
+        render_action_bar(c, img, ["Resume"],
+                          base_centers=caps.action_slot_centers if caps else None,
+                          key_labels=caps.action_slot_key_labels if caps else None)
 
     def _render_done(self, c, img, t, w, h, font_sm, font_xs) -> None:
         failed = self._failed

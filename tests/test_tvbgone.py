@@ -178,14 +178,26 @@ def test_ok_pauses_when_running(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_ok_resumes_when_paused(tool, ctx):
+def test_key1_resumes_when_paused(tool, ctx):
+    from pixie.keys import KEY1
     tool.init(ctx)
     tool.on_key(ctx, "OK")
     time.sleep(0.05)
     if tool._state == "running":
         tool.on_key(ctx, "OK")  # pause
-        tool.on_key(ctx, "OK")  # resume
+        tool.on_key(ctx, KEY1)  # resume
         assert tool._state == "running"
+    tool.deinit(ctx)
+
+
+def test_ok_while_paused_sends_focused_code_not_resume(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    time.sleep(0.05)
+    if tool._state == "running":
+        tool.on_key(ctx, "OK")  # pause
+        tool.on_key(ctx, "OK")  # send focused code — must NOT resume
+        assert tool._state == "paused"
     tool.deinit(ctx)
 
 
@@ -231,6 +243,28 @@ def test_render_paused(tool):
 
 def test_render_done(tool):
     _render(tool, "done", region="ALL")
+
+
+def test_paused_manual_send_sets_sent_at_for_feedback(tool, monkeypatch):
+    from tools.ir.tvbgone import _brand_index, _codes_for_brand
+    brand = next(b for b in _brand_index if len(_codes_for_brand(b)) >= 2)
+    import tools.ir.tvbgone as tv
+    monkeypatch.setattr(tv, "_GAP_S", 1.0)
+    sent = []
+    ctx = _fake_ctx(lambda d, f, duty=None: sent.append(d))
+    tool.init(ctx)
+    tool._focus.select(1)
+    tool._brand_sel.value = brand
+    tool.on_key(ctx, "OK")
+    assert _wait_for(lambda: len(sent) >= 1)
+    tool.on_key(ctx, "OK")   # pause
+    before = len(sent)
+    tool.on_key(ctx, "OK")   # manual send
+    assert _wait_for(lambda: len(sent) == before + 1)
+    assert _wait_for(lambda: tool._manual_sent_at is not None)
+    img = Image.new("RGB", (320, 170))
+    tool.render(ScaledDraw(img), img)   # must not raise while showing "Sent!"
+    tool.deinit(ctx)
 
 
 def test_render_error(tool):
@@ -488,6 +522,7 @@ def test_ok_in_done_restarts_run(tool, fast_gap):
 
 def test_pause_stops_sending_until_resumed(tool, monkeypatch):
     import tools.ir.tvbgone as tv
+    from pixie.keys import KEY1
     monkeypatch.setattr(tv, "_GAP_S", 0.02)
     sent = []
     ctx = _fake_ctx(lambda d, f, duty=None: sent.append(time.monotonic()))
@@ -500,8 +535,48 @@ def test_pause_stops_sending_until_resumed(tool, monkeypatch):
     frozen = len(sent)
     time.sleep(0.2)
     assert len(sent) == frozen
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, KEY1)            # resume the automatic blast
     assert _wait_for(lambda: len(sent) > frozen)
+    tool.deinit(ctx)
+
+
+def test_paused_arrows_move_focus_without_sending(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "OK")
+    assert _wait_for(lambda: tool._state == "running")
+    tool.on_key(ctx, "OK")   # pause
+    assert tool._state == "paused"
+    start = tool._focus_index
+    tool.on_key(ctx, "RIGHT")
+    assert tool._focus_index == min(tool._total - 1, start + 1)
+    tool.on_key(ctx, "LEFT")
+    assert tool._focus_index == start
+    tool.deinit(ctx)
+
+
+def test_paused_ok_sends_only_the_focused_code(tool, monkeypatch):
+    from tools.ir.tvbgone import _brand_index, _codes_for_brand
+    from pixie.keys import KEY1
+    brand = next(b for b in _brand_index if len(_codes_for_brand(b)) >= 3)
+    import tools.ir.tvbgone as tv
+    monkeypatch.setattr(tv, "_GAP_S", 1.0)   # keep the worker from auto-advancing mid-test
+    sent = []
+    ctx = _fake_ctx(lambda d, f, duty=None: sent.append(d))
+    tool.init(ctx)
+    tool._focus.select(1)
+    tool._brand_sel.value = brand
+    tool.on_key(ctx, "OK")
+    assert _wait_for(lambda: len(sent) >= 1)
+    tool.on_key(ctx, "OK")   # pause
+    assert tool._state == "paused"
+    tool.on_key(ctx, "RIGHT")           # focus moves ahead of the auto cursor
+    focused_code = tool._codes[tool._focus_index]
+    before = len(sent)
+    tool.on_key(ctx, "OK")              # manual send of the focused code
+    assert _wait_for(lambda: len(sent) == before + 1)
+    assert sent[-1] == focused_code["data"]
+    assert tool._state == "paused"      # still paused, auto cursor untouched
+    tool.on_key(ctx, KEY1)
     tool.deinit(ctx)
 
 

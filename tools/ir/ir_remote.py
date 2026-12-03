@@ -73,8 +73,12 @@ class IrRemoteTool:
 A remote control for TVs, projectors, ACs, fans, lights and more.
 
 # Universal remotes
-Pick a device type, then press a button. The device tries every known
-code for it, one after another, until something in the room reacts.
+Pick a device type, then press a button (OK or 4). The device tries
+every known code for it, one after another, until something in the
+room reacts. OK or 4 pauses a running blast; while paused, ◄/► steps
+through the codes one at a time, OK or 5 sends just the focused one,
+and 4 resumes the blast from there — useful for zeroing in on the
+exact code once you've seen the device react.
 
 # Saved remotes
 Browse .ir files (Flipper format). Press 4 (Get DB) at the top (needs
@@ -245,20 +249,30 @@ ESC      Back / stop / exit
         self._goto(_UNI_PAD)
 
     def _key_uni_pad(self, key: str) -> str | None:
-        running = self._blast["state"] == "running"
+        state = self._blast["state"]
         if key == "BACK":
-            if running:
+            if state in ("running", "paused"):
                 self._orphan()
                 self._blast["state"] = "stopped"
             else:
                 self._goto(_UNI_LIST, universal.CATEGORIES.index(self._cat) if self._cat else 0)
-        elif running:
-            if key == "OK":
-                self._orphan()
-                self._blast["state"] = "stopped"
+        elif state == "running":
+            if key in ("OK", KEY1):   # KEY1 mirrors OK so the action bar can show it
+                with self._lock:
+                    self._blast["focus"] = self._blast["i"]
+                    self._blast["state"] = "paused"
+        elif state == "paused":
+            if key in ("OK", KEY2):   # KEY2 mirrors OK so the action bar can show it
+                self._send_blast_focus()
+            elif key in ("LEFT", "RIGHT"):
+                self._move_blast_focus(key)
+            elif key == KEY1:
+                with self._lock:
+                    self._blast["i"] = self._blast["focus"]
+                    self._blast["state"] = "running"
         elif key in ("UP", "DOWN", "LEFT", "RIGHT"):
             self._pad.move(key)
-        elif key == "OK" and self._cat is not None and self._pad.focus:
+        elif key in ("OK", KEY1) and self._cat is not None and self._pad.focus:
             self._start_blast(self._cat, self._pad.focus)
         return None
 
@@ -269,17 +283,31 @@ ESC      Back / stop / exit
             return
         gen = self._orphan()
         self._blast = {"state": "running", "i": 0, "n": len(codes), "ok": 0,
-                       "data": codes[0]["data"], "name": record, "error": None}
+                       "data": codes[0]["data"], "name": record, "error": None,
+                       "codes": codes, "focus": 0, "manual_sending": False}
         self._pad.active = record
         threading.Thread(target=self._blast_worker, args=(gen, codes), daemon=True).start()
 
     def _blast_worker(self, gen: int, codes: list[dict]) -> None:
         fails = 0
-        for i, code in enumerate(codes):
+        while True:
+            # Read the resume cursor fresh each pass (not a `for` loop's own
+            # counter): KEY1 "Resume" while paused can move the cursor
+            # forward or back, and the worker must pick up from there.
             with self._lock:
                 if gen != self._gen:
                     return
-                self._blast["i"], self._blast["data"] = i, code["data"]
+                i = None if self._blast["state"] == "paused" else self._blast["i"]
+            if i is None:
+                time.sleep(0.05)
+                continue
+            if i >= len(codes):
+                break
+            code = codes[i]
+            with self._lock:
+                if gen != self._gen:
+                    return
+                self._blast["data"] = code["data"]
             try:
                 if not self._transmit(code, gen):
                     return
@@ -297,11 +325,54 @@ ESC      Back / stop / exit
                         if gen == self._gen:
                             self._blast["state"] = "error"
                     return
+            with self._lock:
+                if gen != self._gen:
+                    return
+                self._blast["i"] = i + 1
             if not self._sleep(gen, _GAP_S):
                 return
         with self._lock:
             if gen == self._gen:
                 self._blast["state"] = "done" if self._blast["ok"] else "error"
+
+    # --- universal pad: pause → fine-tune ---
+
+    def _move_blast_focus(self, key: str) -> None:
+        with self._lock:
+            n = self._blast["n"]
+            if key == "LEFT":
+                self._blast["focus"] = max(0, self._blast["focus"] - 1)
+            else:
+                self._blast["focus"] = min(max(0, n - 1), self._blast["focus"] + 1)
+
+    def _send_blast_focus(self) -> None:
+        with self._lock:
+            codes = self._blast.get("codes") or []
+            focus = self._blast.get("focus", 0)
+            if self._blast.get("manual_sending") or focus >= len(codes):
+                return
+            code = codes[focus]
+            gen = self._gen
+            self._blast["manual_sending"] = True
+        threading.Thread(target=self._blast_manual_worker, args=(gen, code), daemon=True).start()
+
+    def _blast_manual_worker(self, gen: int, code: dict) -> None:
+        error = None
+        ok = True
+        try:
+            ok = self._transmit(code, gen)
+        except Exception as exc:  # noqa: BLE001 — shown on screen
+            error = str(exc) or type(exc).__name__
+        with self._lock:
+            self._blast["manual_sending"] = False
+            if gen != self._gen or not ok:
+                return
+            if error is None:
+                self._blast["ok"] += 1
+                self._blast["sent_at"] = time.monotonic()
+            else:
+                self._blast["error"] = error
+                self._blast["send_error_at"] = time.monotonic()
 
     def _sleep(self, gen: int, seconds: float) -> bool:
         end = time.monotonic() + seconds
@@ -631,9 +702,36 @@ ESC      Back / stop / exit
         small = _default_font(t.font_size_xs)
         sm = _default_font(t.font_size_sm)
         running = b["state"] == "running"
-        RadarPulse(anim_phase(0.9) if running else 0.0, color=t.accent if running else t.muted,
+        paused = b["state"] == "paused"
+        RadarPulse(anim_phase(0.9) if running else 0.0,
+                   color=t.accent if running else (WARNING if paused else t.muted),
                    bg=t.bg).render(c, img, (px, y, 48, 48))
         tx = px + 54
+        if paused:
+            codes = b.get("codes") or []
+            focus = b.get("focus", 0)
+            data = codes[focus]["data"] if focus < len(codes) else b["data"]
+            c.text((tx, y + 2), "Paused", font=sm, fill=WARNING)
+            c.text((tx, y + 18), _fit(small, f"{b['name']}  ({focus + 1}/{b['n']})", pw - 54),
+                   font=small, fill=t.fg)
+            PulseTrain(durations_of(data), color=WARNING).render(c, img, (px, y + 54, pw, 18))
+            manual_sending = b.get("manual_sending")
+            sent_at = b.get("sent_at")
+            just_sent = sent_at is not None and time.monotonic() - sent_at < _SENT_FLASH_S
+            # The right panel is only ~150px wide (the pad takes the rest) —
+            # one line long enough to mention both OK and the arrows gets
+            # clipped before the arrow instruction, so it is split in two.
+            if manual_sending:
+                line1, color1 = "Sending...", t.fg
+            elif just_sent:
+                line1, color1 = "Sent!", SUCCESS
+            else:
+                line1, color1 = "OK sends this code.", t.muted
+            c.text((px, y + 76), _fit(small, line1, pw), font=small, fill=color1)
+            c.text((px, y + 88), _fit(small, "◄► fine-tunes", pw),
+                   font=small, fill=t.muted)
+            self._uni_action_bar(c, img, ["Resume", "Send"])
+            return
         if running:
             # The two info lines are anchored to the bottom of `body` (not a
             # fixed y+96/+108): HINT_H has grown since this was tuned, and
@@ -646,8 +744,20 @@ ESC      Back / stop / exit
             PulseTrain(durations_of(b["data"]), color=t.accent).render(
                 c, img, (px, y + 68, pw, 18))
             c.text((px, y + h - 24), "Watch the device.", font=small, fill=t.muted)
-            c.text((px, y + h - 12), "OK or BACK stops.", font=small, fill=t.muted)
-        elif b["state"] in ("done", "stopped"):
+            self._uni_action_bar(c, img, ["Pause"])
+            return
+        if b["state"] == "idle":
+            foc = self._pad.focused
+            if foc is not None and self._cat is not None:
+                n = universal.code_count(self._cat, foc.key)
+                c.text((tx, y + 2), foc.label, font=sm, fill=t.fg)
+                c.text((tx, y + 18), f"{n} codes", font=small, fill=t.muted)
+            c.text((px, y + 56), "Point at the device,", font=small, fill=t.fg)
+            c.text((px, y + 68), "then press OK. Every", font=small, fill=t.muted)
+            c.text((px, y + 80), "known code is tried.", font=small, fill=t.muted)
+            self._uni_action_bar(c, img, ["Send"])
+            return
+        if b["state"] in ("done", "stopped"):
             # Alert holds the short headline; the next step goes on its own line below
             # so it is never cut at the screen edge (the panel is only ~150 px wide).
             if b["state"] == "done":
@@ -666,21 +776,17 @@ ESC      Back / stop / exit
             draw_alert(img, (px, y + 56, px + pw, y + 74), "Send failed.", draw=c, variant="error")
             c.text((px, y + 80), _fit(small, str(b.get("error")), pw), font=small, fill=t.fg)
             c.text((px, y + 92), "Check IR > Settings", font=small, fill=t.muted)
-        elif b["state"] == "empty":
+        else:   # b["state"] == "empty"
             draw_alert(img, (px, y + 56, px + pw, y + 74), "No codes here.",
                        draw=c, variant="warning")
             c.text((px, y + 80), "Try another button.", font=small, fill=t.muted)
-        else:
-            foc = self._pad.focused
-            if foc is not None and self._cat is not None:
-                n = universal.code_count(self._cat, foc.key)
-                c.text((tx, y + 2), foc.label, font=sm, fill=t.fg)
-                c.text((tx, y + 18), f"{n} codes", font=small, fill=t.muted)
-            c.text((px, y + 56), "Point at the device,", font=small, fill=t.fg)
-            c.text((px, y + 68), "then press OK. Every", font=small, fill=t.muted)
-            c.text((px, y + 80), "known code is tried.", font=small, fill=t.muted)
-        self._hints(c, img, t, [("OK", "Stop" if running else "Send"),
-                                ("ESC", "Stop" if running else "Back")])
+        self._hints(c, img, t, [("OK", "Send"), ("ESC", "Back")])
+
+    def _uni_action_bar(self, c, img, labels: list[str]) -> None:
+        caps = getattr(self._ctx, "capabilities", None)
+        render_action_bar(c, img, labels,
+                          base_centers=caps.action_slot_centers if caps else None,
+                          key_labels=caps.action_slot_key_labels if caps else None)
 
     # --- saved remotes -----------------------------------------------------
 

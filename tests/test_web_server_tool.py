@@ -12,13 +12,12 @@ from PIL import Image  # noqa: E402
 from flint.hal.factory import get_hal  # noqa: E402
 from flint.web.auth import AuthManager  # noqa: E402
 from flint.web.runtime import RUNTIME  # noqa: E402
+from pixie.keys import KEY1, KEY2  # noqa: E402
 from pixie.widgets.text_input import TextInput  # noqa: E402
 from tools.system.web_server_tool import (  # noqa: E402
     WebServerTool,
     _FOCUS_AUTO,
     _FOCUS_PORT,
-    _FOCUS_SAVE,
-    _FOCUS_START,
 )
 
 _GLOBE = chr(0xF0AC)
@@ -112,8 +111,7 @@ def test_init_prefills_username_and_autostart_from_storage():
 
 def test_save_requires_user_and_pass():
     tool, ctx = _make_tool()
-    tool._focus.select(_FOCUS_SAVE)
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, KEY1)
     assert tool._save_msg == "USER + PASS REQUIRED"
     assert tool._auth.is_configured() is False
 
@@ -122,8 +120,7 @@ def test_save_persists_credentials():
     tool, ctx = _make_tool()
     tool._inp_user.value = "root"
     tool._inp_pass.value = "hunter2"
-    tool._focus.select(_FOCUS_SAVE)
-    tool.on_key(ctx, "OK")
+    tool.on_key(ctx, KEY1)
 
     assert tool._save_msg == "SAVED"
     assert tool._auth.is_configured() is True
@@ -210,18 +207,24 @@ def test_configured_port_falls_back_on_garbage():
 
 
 # ---------------------------------------------------------------------------
-# Horizontal navigation between the two side-by-side buttons
+# Save/Start are action-bar slots (ADR-0022), reachable regardless of focus
 # ---------------------------------------------------------------------------
 
-def test_left_right_navigates_between_save_and_start():
+def test_key1_saves_regardless_of_focus():
     tool, ctx = _make_tool()
-    tool._focus.select(_FOCUS_SAVE)
+    tool._inp_user.value = "root"
+    tool._inp_pass.value = "hunter2"
+    tool._focus.select(_FOCUS_PORT)
 
-    tool.on_key(ctx, "RIGHT")
-    assert tool._focus.index == _FOCUS_START
+    tool.on_key(ctx, KEY1)
+    assert tool._save_msg == "SAVED"
 
-    tool.on_key(ctx, "LEFT")
-    assert tool._focus.index == _FOCUS_SAVE
+
+def test_key2_starts_server():
+    tool, ctx = _make_tool()
+    with unittest.mock.patch.object(tool, "_start_server") as mock_start:
+        tool.on_key(ctx, KEY2)
+    mock_start.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
