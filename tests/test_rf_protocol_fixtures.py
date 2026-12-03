@@ -21,6 +21,9 @@ _FIXTURES = [
     ("Holtek", 40, "00 00 00 50 00 00 AA BA", 0x500000AABA),
     ("GateTX", 24, "00 00 00 00 00 02 8F F3", 0x028FF3),
     ("Legrand", 18, "00 00 00 00 00 02 E3 7F", 0x02E37F),
+    ("Dooya", 40, "00 00 00 E1 DC 03 05 11", 0xE1DC030511),
+    ("Clemsa", 18, "00 00 00 00 00 02 FC AA", 0x02FCAA & 0x3FFFF),
+    ("Intertechno_V3", 32, "00 00 00 00 3F 86 C5 9F", 0x3F86C59F),
 ]
 
 

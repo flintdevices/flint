@@ -275,3 +275,100 @@ def test_legrand_decode_real_capture_from_a_flipper():
     assert result is not None
     assert result["key"] == 0x2E37F
     assert result["bit_len"] == 18
+
+
+# --- Dooya (issue #235) ------------------------------------------------------- #
+
+@pytest.mark.parametrize("key", [0x0000000000, 0xFFFFFFFFFF, 0xE1DC030511, 0xE1DC030555])
+def test_dooya_round_trips(key):
+    data = protocols.encode_dooya(key, bits=40, te=366)
+    result = protocols.decode_dooya(data)
+    assert result == {"protocol": "Dooya", "key": key, "bit_len": 40, "te": 366}
+
+
+def test_dooya_rejects_other_bit_counts():
+    assert protocols.encode_dooya(1, bits=24, te=366) is None
+
+
+def test_dooya_decode_skips_leading_garbage():
+    noise = "100 -100 50 -50"
+    data = noise + " " + protocols.encode_dooya(0xE1DC030511, bits=40, te=366)
+    result = protocols.decode_dooya(data)
+    assert result is not None and result["key"] == 0xE1DC030511
+
+
+def test_dooya_decode_rejects_non_dooya_noise():
+    assert protocols.decode_dooya("350 -1050 350 -1050 1050 -350") is None
+
+
+# --- Clemsa (issue #235) ------------------------------------------------------ #
+
+@pytest.mark.parametrize("key", [0x00000, 0x3FFFF, 0x2AAAA, 0x15555])
+def test_clemsa_round_trips(key):
+    data = protocols.encode_clemsa(key, bits=18, te=385)
+    result = protocols.decode_clemsa(data)
+    assert result == {"protocol": "Clemsa", "key": key, "bit_len": 18, "te": 385}
+
+
+def test_clemsa_rejects_other_bit_counts():
+    assert protocols.encode_clemsa(1, bits=24, te=385) is None
+
+
+def test_clemsa_decode_rejects_non_clemsa_noise():
+    assert protocols.decode_clemsa("350 -1050 350 -1050 1050 -350") is None
+
+
+# --- SMC5326 (issue #235) ----------------------------------------------------- #
+
+@pytest.mark.parametrize("key", [0x0000000, 0x1FFFFFF, 0x1234567])
+def test_smc5326_round_trips(key):
+    data = protocols.encode_smc5326(key, bits=25, te=300)
+    result = protocols.decode_smc5326(data)
+    assert result == {"protocol": "SMC5326", "key": key, "bit_len": 25, "te": 300}
+
+
+def test_smc5326_rejects_other_bit_counts():
+    assert protocols.encode_smc5326(1, bits=24, te=300) is None
+
+
+def test_smc5326_decode_rejects_non_smc5326_noise():
+    assert protocols.decode_smc5326("350 -1050 350 -1050 1050 -350") is None
+
+
+# --- Hormann HSM (issue #235) ------------------------------------------------- #
+# Top 8 bits and bottom 2 bits are a fixed pattern in every real HSM frame
+# (Momentum's own decoder uses it to validate a genuine frame boundary).
+
+_HORMANN_KEY = (0xFF << 36) | (0x123456789 << 2) | 0b11
+
+
+def test_hormann_round_trips():
+    data = protocols.encode_hormann(_HORMANN_KEY, bits=44, te=500)
+    result = protocols.decode_hormann(data)
+    assert result == {"protocol": "Hormann HSM", "key": _HORMANN_KEY, "bit_len": 44, "te": 500}
+
+
+def test_hormann_rejects_a_key_missing_the_fixed_pattern():
+    data = protocols.encode_hormann(0x1234567890A, bits=44, te=500)
+    assert protocols.decode_hormann(data) is None
+
+
+def test_hormann_rejects_other_bit_counts():
+    assert protocols.encode_hormann(1, bits=24, te=500) is None
+
+
+# --- Intertechno_V3 (issue #235, 32-bit on/off variant) ----------------------- #
+
+@pytest.mark.parametrize("key", [0x00000000, 0xFFFFFFFF, 0x3F86C59F])
+def test_intertechno_v3_round_trips(key):
+    data = protocols.encode_intertechno_v3(key, bits=32, te=275)
+    result = protocols.decode_intertechno_v3(data)
+    assert result == {"protocol": "Intertechno_V3", "key": key, "bit_len": 32, "te": 275}
+
+
+def test_intertechno_v3_rejects_other_bit_counts():
+    assert protocols.encode_intertechno_v3(1, bits=36, te=275) is None
+
+
+def test_intertechno_v3_decode_rejects_non_intertechno_noise():
+    assert protocols.decode_intertechno_v3("350 -1050 350 -1050 1050 -350") is None

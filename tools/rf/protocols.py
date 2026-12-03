@@ -5,10 +5,16 @@ domain logic shared across the RF tools, not a HAL primitive).
 Protocol registry (issue #216, extended by #235): a decode/encode pair per
 static OOK protocol, ported from Momentum firmware's lib/subghz/protocols/*.c
 — Princeton (EV1527), CAME, Nice FLO, Linear, Holtek, GateTX, Cham_Code
-(Chamberlain garage-door code) and Legrand. Dynamic/rolling-code protocols
-(KeeLoq, Security+ 2.0, Star Line, ...) are out of scope: decode-and-display-only
-policy is an open decision (see issue #216 comment), not needed for this
-first static-code batch.
+(Chamberlain garage-door code), Legrand, Dooya, Clemsa, SMC5326, Hormann HSM
+and Intertechno_V3 (32-bit on/off variant only — see intertechno_v3.py for
+why the 36-bit dimming variant is out of scope). Dynamic/rolling-code
+protocols (KeeLoq, Security+ 2.0, Star Line, Somfy, ...) are out of scope:
+decode-and-display-only policy is an open decision (see issue #216 comment),
+not needed for this static-code batch. Ansonic and Marantec were considered
+for #235 and dropped: Ansonic's Flipper entry is FM/FSK-only (HAL is
+OOK-only, see CLAUDE.md), and Marantec's Manchester framing has a
+header/merge ambiguity that round-trip tests alone can't rule out without a
+real capture to check against (see the issue for both).
 
 Each protocol's own decode/encode pair now lives in its own module under
 tools/rf/subghz_protocols/ (one file per _REGISTRY row below); this module
@@ -40,8 +46,12 @@ from typing import Callable
 
 from tools.rf.subghz_protocols.came import decode_came, encode_came
 from tools.rf.subghz_protocols.cham_code import decode_cham_code, encode_cham_code
+from tools.rf.subghz_protocols.clemsa import decode_clemsa, encode_clemsa
+from tools.rf.subghz_protocols.dooya import decode_dooya, encode_dooya
 from tools.rf.subghz_protocols.gate_tx import decode_gate_tx, encode_gate_tx
 from tools.rf.subghz_protocols.holtek import decode_holtek, encode_holtek
+from tools.rf.subghz_protocols.hormann import decode_hormann, encode_hormann
+from tools.rf.subghz_protocols.intertechno_v3 import decode_intertechno_v3, encode_intertechno_v3
 from tools.rf.subghz_protocols.legrand import decode_legrand, encode_legrand
 from tools.rf.subghz_protocols.linear import decode_linear, encode_linear
 from tools.rf.subghz_protocols.nice_flo import decode_nice_flo, encode_nice_flo
@@ -50,6 +60,7 @@ from tools.rf.subghz_protocols.princeton import (
     decode_princeton,
     encode_princeton,
 )
+from tools.rf.subghz_protocols.smc5326 import decode_smc5326, encode_smc5326
 
 __all__ = [
     "decode_princeton", "encode_princeton",
@@ -60,6 +71,11 @@ __all__ = [
     "decode_linear", "encode_linear",
     "decode_cham_code", "encode_cham_code",
     "decode_legrand", "encode_legrand",
+    "decode_dooya", "encode_dooya",
+    "decode_clemsa", "encode_clemsa",
+    "decode_smc5326", "encode_smc5326",
+    "decode_hormann", "encode_hormann",
+    "decode_intertechno_v3", "encode_intertechno_v3",
     "canonical_name", "decode", "encode", "try_decode",
 ]
 
@@ -80,6 +96,11 @@ _REGISTRY: tuple[_Protocol, ...] = (
     _Protocol("Linear", decode_linear, encode_linear),
     _Protocol("Cham_Code", decode_cham_code, encode_cham_code),
     _Protocol("Legrand", decode_legrand, encode_legrand),
+    _Protocol("Dooya", decode_dooya, encode_dooya),
+    _Protocol("Clemsa", decode_clemsa, encode_clemsa),
+    _Protocol("SMC5326", decode_smc5326, encode_smc5326),
+    _Protocol("Hormann HSM", decode_hormann, encode_hormann),
+    _Protocol("Intertechno_V3", decode_intertechno_v3, encode_intertechno_v3),
 )
 
 
