@@ -10,7 +10,13 @@ class IrSettings(HwSettingsBase):
     category = "IR"
     icon = None
     help_text = """\
-Configure IR transmitter and receiver GPIO pins.
+Choose Onboard, Custom or None for the IR transceiver.
+
+# Note
+The actual TX/RX GPIO is set by a device-tree
+overlay at boot, not read from this form. Custom's
+GPIO fields are a record of your overlay config,
+not something flint applies at runtime.
 
 # Controls
 ▲▼      Navigate rows

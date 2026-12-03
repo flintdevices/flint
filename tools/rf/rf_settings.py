@@ -21,3 +21,4 @@ ESC     Exit
     hw_category = "rf"
     pins_class = RfPins
     board_pins_attr = "rf_pins"
+    onboard_label = "Cap CC1101"

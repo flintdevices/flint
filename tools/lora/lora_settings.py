@@ -21,3 +21,4 @@ ESC     Exit
     hw_category = "lora"
     pins_class = LoraPins
     board_pins_attr = "lora_pins"
+    onboard_label = "Cap LoRa-1262"

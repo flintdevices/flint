@@ -26,8 +26,9 @@ def test_build_context_sets_board_profile():
     assert ctx.profile is select_board(FLINT_TARGET)
 
 
-def test_rf_settings_offers_onboard_with_wired_profile():
-    """With ctx.profile wired, the RF settings screen exposes "Onboard".
+def test_rf_settings_offers_named_onboard_cap_with_wired_profile():
+    """With ctx.profile wired, the RF settings screen exposes the named
+    onboard cap ("Cap CC1101", ADR-0030) as a source choice.
 
     Before the wiring, ctx had no profile so _onboard_pins() returned None
     and this choice never appeared on device.
@@ -39,4 +40,4 @@ def test_rf_settings_offers_onboard_with_wired_profile():
     tool = RfSettings()
     tool.init(ctx)
     source_row = tool._rows[0]
-    assert "Onboard" in source_row.choices
+    assert "Cap CC1101" in source_row.choices

@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 def _readonly_field(default):
     """Marks a descriptor/strategy field as non-editable in the hw-settings form.
 
-    Plain pin fields (GPIO numbers) stay user-editable under "External"; these
+    Plain pin fields (GPIO numbers) stay user-editable under "Custom"; these
     carry cap-bus transport facts that only make sense for the "Onboard" cap.
     """
     return dataclasses.field(default=default, metadata={"editable": False})

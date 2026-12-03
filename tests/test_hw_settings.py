@@ -3,11 +3,22 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 from unittest.mock import MagicMock
 from PIL import Image
+import pytest
 
 from flint.core.hw_config import HwConfigStore
 from flint.hal.boards.profile import IrPins, RfPins
 from flint.ui.hw_settings_base import HwSettingsBase
 from flint.core.tool import flint_tool
+
+
+@pytest.fixture(autouse=True)
+def _isolated_hw_config(tmp_path, monkeypatch):
+    """Isolate every test in this file from the developer's real
+    ~/.flint/hw_config.json — HwSettingsBase now defaults unset slots from
+    the board profile (ADR-0030), so leaking the real file would make these
+    tests depend on whatever machine runs them."""
+    monkeypatch.setattr("flint.core.hw_config._config_path", lambda: tmp_path / "hw_config.json")
+    return tmp_path
 
 
 @flint_tool
@@ -100,6 +111,49 @@ def test_save_slot_saves_and_returns_back(tmp_path, monkeypatch):
     assert loaded.ir.source == tool._slot.source
 
 
+def test_onboard_label_is_customizable_and_external_is_always_custom():
+    """IR, NFC, RF, LoRa and GPS tools set onboard_label to the actual cap
+    name (e.g. "Cap CC1101"); "Custom" is the one external/editable choice,
+    shared by every category."""
+    @flint_tool
+    class _TestNamedOnboard(HwSettingsBase):
+        id = "test_named_onboard"
+        name = "Settings"
+        category = "Test"
+        hw_category = "rf"
+        pins_class = RfPins
+        board_pins_attr = "rf_pins"
+        onboard_label = "Cap CC1101"
+
+    tool = _TestNamedOnboard()
+    tool.init(_make_ctx(rf_pins=RfPins(spi_bus=0, spi_dev=1, cs_pin=-1, sw0_pin=14, g0_pin=15)))
+    source_row = tool._rows[0]
+    assert source_row.choices == ["Cap CC1101", "Custom", "None"]
+
+
+def test_onboard_pins_are_never_editable():
+    """Pins under the named onboard-cap source must render read-only — a user
+    must not be able to desync the Cap pinmap the board actually uses."""
+    @flint_tool
+    class _TestNamedOnboard2(HwSettingsBase):
+        id = "test_named_onboard_2"
+        name = "Settings"
+        category = "Test"
+        hw_category = "rf"
+        pins_class = RfPins
+        board_pins_attr = "rf_pins"
+        onboard_label = "Cap CC1101"
+
+    pins = RfPins(spi_bus=0, spi_dev=1, cs_pin=-1, sw0_pin=14, g0_pin=15)
+    tool = _TestNamedOnboard2()
+    ctx = _make_ctx(rf_pins=pins)
+    tool.init(ctx)
+    assert tool.values.get("source") == "Cap CC1101"  # default: board has a pinmap
+    for row in tool._rows:
+        if row.key != "source":
+            assert row.type == "readonly", f"{row.key} must be readonly under the onboard-cap source"
+
+
 def test_external_form_only_shows_editable_pin_fields():
     """RfPins carries cap-bus descriptor fields (spi_mode, overlay, ...) that
     are not user-editable GPIO numbers; the External form must not render
@@ -130,7 +184,9 @@ def test_onboard_form_still_shows_all_fields_readonly():
     tool = _TestRfSettings()
     ctx = _make_ctx(rf_pins=pins)
     tool.init(ctx)
-    tool.on_key(ctx, "RIGHT")  # move source to Onboard (first choice, wraps from default None)
+    # ADR-0030: with a board pinmap and no hw_config.json yet, Onboard is
+    # already the default source — no RIGHT press needed to reach it.
+    assert tool.values.get("source") == "Onboard"
     row_ids = {row.key for row in tool._rows}
     assert "overlay" in row_ids
     assert "power_strategy" in row_ids

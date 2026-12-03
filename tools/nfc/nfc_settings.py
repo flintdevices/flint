@@ -21,3 +21,4 @@ ESC     Exit
     hw_category = "nfc"
     pins_class = NfcPins
     board_pins_attr = "nfc_pins"
+    onboard_label = "Cap CC1101"

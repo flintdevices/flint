@@ -9,20 +9,13 @@ from flint.core.hw_config import HwConfigStore, HwSlotConfig
 from pixie.primitives import HEADER_H, draw_badge
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
 
-_SOURCE_ONBOARD  = "Onboard"
-_SOURCE_EXTERNAL = "External"
+_SOURCE_EXTERNAL = "Custom"
 _SOURCE_NONE     = "None"
 
 _BADGE_VARIANT = {
     "onboard":  "success",
     "external": "cyan",
     "none":     "muted",
-}
-
-_SOURCE_KEY = {
-    _SOURCE_ONBOARD:  "onboard",
-    _SOURCE_EXTERNAL: "external",
-    _SOURCE_NONE:     "none",
 }
 
 
@@ -37,12 +30,21 @@ class HwSettingsBase(FormScreenBase):
         hw_category:     str  — key in HwConfig ("ir", "gps", etc.)
         pins_class:      type — frozen dataclass whose fields drive the pin form
         board_pins_attr: str  — attribute name on BoardProfile (e.g. "ir_pins")
+        onboard_label:   str  — display label for the "onboard" source, e.g.
+                                 "Cap CC1101" or "Cap LoRa-1262" (default "Onboard").
+                                 Stored source key is always "onboard"/"external"/"none";
+                                 only the label shown to the user varies.
+
+    Pins are only ever user-editable under "Custom" (source="external"). Under
+    the named onboard-cap source, fields render read-only — the pinmap is the
+    board's own, not something a user should be able to desync from reality.
     """
 
     category: str
     hw_category: str
     pins_class: type
     board_pins_attr: str
+    onboard_label: str = "Onboard"
 
     def __init__(self) -> None:
         super().__init__("", [], button_label="SAVE")
@@ -50,15 +52,25 @@ class HwSettingsBase(FormScreenBase):
         self._profile: Any = None
         self._last_source: str = ""
 
+    def _label_for_key(self, key: str) -> str:
+        return {"onboard": self.onboard_label, "external": _SOURCE_EXTERNAL, "none": _SOURCE_NONE}.get(
+            key, _SOURCE_NONE
+        )
+
+    def _key_for_label(self, label: str) -> str:
+        for key in ("onboard", "external", "none"):
+            if self._label_for_key(key) == label:
+                return key
+        return "none"
+
     def init(self, ctx: Any) -> None:
-        cfg = HwConfigStore.load()
-        self._slot = getattr(cfg, self.hw_category)
         self._profile = getattr(ctx, "profile", None)
+        cfg = HwConfigStore.load_or_default(self._profile)
+        self._slot = getattr(cfg, self.hw_category)
 
         has_onboard = self._onboard_pins() is not None
-        choices = ([_SOURCE_ONBOARD] if has_onboard else []) + [_SOURCE_EXTERNAL, _SOURCE_NONE]
-        label_map = {v: k for k, v in _SOURCE_KEY.items()}
-        current_label = label_map.get(self._slot.source, _SOURCE_NONE)
+        choices = ([self.onboard_label] if has_onboard else []) + [_SOURCE_EXTERNAL, _SOURCE_NONE]
+        current_label = self._label_for_key(self._slot.source)
         if current_label not in choices:
             current_label = choices[0]
 
@@ -97,7 +109,7 @@ class HwSettingsBase(FormScreenBase):
                 if not f.metadata.get("editable", True):
                     continue  # cap-bus descriptor/strategy field, not a user pin
                 rows.append(FormRow(f.name, f.name, "int", 0, min=0))
-        elif current_source == _SOURCE_ONBOARD:
+        elif current_source == self.onboard_label:
             onboard = self._onboard_pins()
             if onboard is not None:
                 for f in _pins_fields(type(onboard)):
@@ -106,7 +118,7 @@ class HwSettingsBase(FormScreenBase):
         return rows
 
     def _draw_source_badge(self, draw: Any, img: Image.Image) -> None:
-        source_key = _SOURCE_KEY.get(self.values.get("source", ""), "none")
+        source_key = self._key_for_label(self.values.get("source", ""))
         variant = _BADGE_VARIANT.get(source_key, "muted")
         label = source_key.upper()
         badge_w = len(label) * 6 + 8
@@ -120,7 +132,7 @@ class HwSettingsBase(FormScreenBase):
 
     def _save(self, ctx: Any) -> None:
         source_label = self.values.get("source", _SOURCE_NONE)
-        source_key = _SOURCE_KEY.get(source_label, "none")
+        source_key = self._key_for_label(source_label)
         pins: dict = {}
         if source_label == _SOURCE_EXTERNAL:
             for f in _pins_fields(self.pins_class):
@@ -132,7 +144,7 @@ class HwSettingsBase(FormScreenBase):
                         pins[f.name] = int(raw)
                     except (ValueError, TypeError):
                         pins[f.name] = raw
-        cfg = HwConfigStore.load()
+        cfg = HwConfigStore.load_or_default(self._profile)
         setattr(cfg, self.hw_category, HwSlotConfig(source=source_key, pins=pins))
         HwConfigStore.save(cfg)
         self._slot = HwSlotConfig(source=source_key, pins=pins)

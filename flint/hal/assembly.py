@@ -6,6 +6,7 @@ build_real_subhals()  → Real* where available; explicit mock stubs where hardw
 """
 from __future__ import annotations
 
+import dataclasses
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -44,6 +45,40 @@ def build_mock_subhals() -> dict:
     )
 
 
+def _resolve_pins(slot, pins_cls, board_pins):
+    """Resolve the Pins dataclass a real sub-HAL should use, honoring the
+    hw_config.json source the user actually chose (ADR-0030) instead of
+    always trusting the board profile:
+
+    - source == "none"              → None (explicit opt-out; use mock)
+    - source == "onboard", has pins → the board's own pinmap
+    - source == "external"/"custom" → the board's transport descriptor
+                                        (spi_mode, overlay, power_strategy, …)
+                                        with the user-typed GPIO/bus numbers
+                                        overlaid on top
+    - anything else (e.g. onboard requested but board has no pinmap)
+                                     → None (mock fallback)
+    """
+    if slot.source == "none":
+        return None
+    if slot.source == "external" and slot.pins:
+        base: dict = {}
+        if board_pins is not None:
+            base = {f.name: getattr(board_pins, f.name) for f in dataclasses.fields(board_pins)}
+        base.update(slot.pins)
+        try:
+            return pins_cls(**base)
+        except TypeError:
+            _log.warning(
+                "Invalid Custom pin configuration for %s — falling back to mock",
+                pins_cls.__name__,
+            )
+            return None
+    if slot.source == "onboard":
+        return board_pins
+    return None
+
+
 def build_real_subhals(profile) -> dict:
     """Assemble real sub-HALs directed by a BoardProfile.
 
@@ -66,13 +101,16 @@ def build_real_subhals(profile) -> dict:
     from flint.hal.mock.nrf24   import MockNrf24HAL
 
     from flint.core.hw_config import HwConfigStore
-    from flint.hal.boards.profile import GpsPins as _GpsPins
+    from flint.hal.boards.profile import GpsPins as _GpsPins, RfPins as _RfPins, NfcPins as _NfcPins, LoraPins as _LoraPins
 
-    hw_cfg = HwConfigStore.load()
+    hw_cfg = HwConfigStore.load_or_default(profile)
 
     sys_hal = RealSysHAL()
 
-    # IR: select sub-HAL based on hw_config
+    # IR: select sub-HAL based on hw_config. Note: unlike RF/NFC/LoRa, the IR
+    # GPIO is fixed by a device-tree overlay applied at boot, not something
+    # RealIrHAL takes as a constructor argument — ir_slot.pins is informational
+    # only (see tools/ir/ir_settings.py help_text).
     ir_slot = hw_cfg.ir
     if ir_slot.source == "onboard" and profile.ir_pins is not None:
         from flint.hal.real.ir import RealIrHAL
@@ -84,14 +122,8 @@ def build_real_subhals(profile) -> dict:
         _log.warning("IR not configured for this board — using mock IR HAL (nothing will be transmitted)")
         ir_hal = MockIrHAL()
 
-    # GPS pins: prefer hw_config external override, else use board onboard
-    gps_slot = hw_cfg.gps
-    if gps_slot.source == "external" and gps_slot.pins:
-        resolved_gps_pins = _GpsPins(**gps_slot.pins)
-    elif gps_slot.source == "onboard" and profile.gps_pins is not None:
-        resolved_gps_pins = profile.gps_pins
-    else:
-        resolved_gps_pins = profile.gps_pins  # None or board default
+    # GPS pins: honor hw_config source (onboard/external/none) same as RF/NFC/LoRa below.
+    resolved_gps_pins = _resolve_pins(hw_cfg.gps, _GpsPins, profile.gps_pins)
 
     # RF and NFC share one physical Cap-Bus power domain (GPIO26 POWER_EN +
     # EXT5V) when both are on the CC1101+NFC cap. Each must get the SAME
@@ -105,31 +137,36 @@ def build_real_subhals(profile) -> dict:
     shared_gpio = LinuxGpio()
     shared_ext5v = Ext5vPower()
 
-    # RF, NFC, LoRa: route through pinmap guards so missing-pin boards get a
-    # clear warning and a mock fallback rather than an opaque AttributeError
-    # at first hardware access (see BoardProfile.real_*_hal() in profile.py).
-    if profile.rf_pins is not None:
-        rf_hal: RfPort = RealRfHAL(exec_fn=sys_hal.exec, pins=profile.rf_pins, gpio=shared_gpio, ext5v=shared_ext5v)
+    # RF, NFC, LoRa: honor the hw_config source (onboard/custom/none) the user
+    # chose in the settings screens (ADR-0030), with a mock fallback — and a
+    # warning — when there is no usable pinmap (missing board profile, "none"
+    # selected, or an incomplete Custom form) rather than an opaque
+    # AttributeError at first hardware access.
+    resolved_rf_pins = _resolve_pins(hw_cfg.rf, _RfPins, profile.rf_pins)
+    if resolved_rf_pins is not None:
+        rf_hal: RfPort = RealRfHAL(exec_fn=sys_hal.exec, pins=resolved_rf_pins, gpio=shared_gpio, ext5v=shared_ext5v)
     else:
-        _log.warning("RF pinmap not configured for this board — using mock RF HAL")
+        _log.warning("RF not configured for this board (hw_config source=%r) — using mock RF HAL", hw_cfg.rf.source)
         rf_hal = MockRfHAL()
 
-    if profile.nfc_pins is not None:
+    resolved_nfc_pins = _resolve_pins(hw_cfg.nfc, _NfcPins, profile.nfc_pins)
+    if resolved_nfc_pins is not None:
         # ADR-0028: CC1101 and ST25R3916 share the Cap's power/SPI bus.
-        # getattr(..., None) — rf_hal is MockRfHAL when profile.rf_pins is
-        # unset, which has no sleep()/wake(); emulate() treats both as absent.
+        # getattr(..., None) — rf_hal is MockRfHAL when RF resolved to no
+        # pins, which has no sleep()/wake(); emulate() treats both as absent.
         nfc_hal: NfcPort = RealNfcHAL(
-            pins=profile.nfc_pins, exec_fn=sys_hal.exec, gpio=shared_gpio, ext5v=shared_ext5v,
+            pins=resolved_nfc_pins, exec_fn=sys_hal.exec, gpio=shared_gpio, ext5v=shared_ext5v,
             cc1101_sleep=getattr(rf_hal, "sleep", None), cc1101_wake=getattr(rf_hal, "wake", None),
         )
     else:
-        _log.warning("NFC pinmap not configured for this board — using mock NFC HAL")
+        _log.warning("NFC not configured for this board (hw_config source=%r) — using mock NFC HAL", hw_cfg.nfc.source)
         nfc_hal = MockNfcHAL()
 
-    if profile.lora_pins is not None:
-        lora_hal: LoraPort = RealLoraHAL(pins=profile.lora_pins, gps_pins=resolved_gps_pins)
+    resolved_lora_pins = _resolve_pins(hw_cfg.lora, _LoraPins, profile.lora_pins)
+    if resolved_lora_pins is not None:
+        lora_hal: LoraPort = RealLoraHAL(pins=resolved_lora_pins, gps_pins=resolved_gps_pins)
     else:
-        _log.warning("LoRa pinmap not configured for this board — using mock LoRa HAL")
+        _log.warning("LoRa not configured for this board (hw_config source=%r) — using mock LoRa HAL", hw_cfg.lora.source)
         lora_hal = MockLoraHAL()
 
     return dict(

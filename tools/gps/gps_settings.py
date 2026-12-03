@@ -21,3 +21,4 @@ ESC     Exit
     hw_category = "gps"
     pins_class = GpsPins
     board_pins_attr = "gps_pins"
+    onboard_label = "Cap LoRa-1262"

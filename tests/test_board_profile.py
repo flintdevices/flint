@@ -147,7 +147,7 @@ def test_assembly_falls_back_to_mock_when_pins_missing(caplog):
     assert isinstance(subhals["rf"], MockRfHAL)
     assert isinstance(subhals["nfc"], MockNfcHAL)
     assert isinstance(subhals["lora"], MockLoraHAL)
-    assert "pinmap not configured" in caplog.text
+    assert "not configured" in caplog.text
 
 
 def test_profile_capabilities_is_frozen():
