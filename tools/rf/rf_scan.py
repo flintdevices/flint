@@ -293,7 +293,7 @@ ESC     Exit
             # it). Run it through the tool-layer decoder here.
             self._signal = try_decode(signal)
             if self._beep_enabled:
-                self._ctx.hal.sound_beep()
+                self._ctx.hal.sound_notify()
         except Exception as exc:
             if not stop.is_set():
                 self._error = str(exc)[:50]

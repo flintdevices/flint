@@ -64,7 +64,7 @@ class _StubHAL:
         self._storage[key] = value
         self.storage_writes.append((key, value))
 
-    def sound_beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None:
+    def sound_notify(self) -> None:
         self.beeps = getattr(self, "beeps", 0) + 1
 
 

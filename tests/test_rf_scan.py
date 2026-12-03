@@ -91,7 +91,7 @@ def test_on_key_ok_replay_does_not_raise_when_no_signal(tool, ctx):
 
 def test_scan_beeps_once_a_signal_is_captured(tool, ctx, monkeypatch):
     beeps = []
-    monkeypatch.setattr(ctx.hal, "sound_beep", lambda **kw: beeps.append(kw))
+    monkeypatch.setattr(ctx.hal, "sound_notify", lambda **kw: beeps.append(kw))
     tool.init(ctx)
     tool.on_key(ctx, "OK")
 
@@ -197,7 +197,7 @@ class _FixedFreqStubHAL:
             "manufacturer": "Unknown",
         }
 
-    def sound_beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None:
+    def sound_notify(self) -> None:
         pass
 
 
@@ -232,7 +232,7 @@ def test_worker_decodes_princeton_protocol_from_a_raw_capture(tool):
                 "manufacturer": "Unknown",
             }
 
-        def sound_beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None:
+        def sound_notify(self) -> None:
             pass
 
     tool._ctx = _StubCtx(_RawCaptureStubHAL())

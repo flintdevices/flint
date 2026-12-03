@@ -110,7 +110,7 @@ def test_render_with_targets_shows_table(tool, ctx):
 
 def test_on_target_beeps_once_per_new_device(tool, ctx, monkeypatch):
     beeps = []
-    monkeypatch.setattr(ctx.hal, "sound_beep", lambda **kw: beeps.append(kw))
+    monkeypatch.setattr(ctx.hal, "sound_notify", lambda **kw: beeps.append(kw))
     tool.init(ctx)
 
     tool._on_target({"address": "AA:BB:CC:DD:EE", "device_type": "mouse", "channel": 5})

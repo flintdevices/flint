@@ -148,7 +148,7 @@ def test_handle_found_tag_routes_mifare_classic_straight_to_attack(tool, ctx):
 def test_handle_found_tag_beeps_for_any_tag_type(tool, ctx, monkeypatch):
     _enter_read_and_stop_scanning(tool, ctx)
     beeps = []
-    monkeypatch.setattr(ctx.hal, "sound_beep", lambda **kw: beeps.append(kw))
+    monkeypatch.setattr(ctx.hal, "sound_notify", lambda **kw: beeps.append(kw))
     tool._handle_found_tag({"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 0x00})
     assert len(beeps) == 1
     tool.deinit(ctx)

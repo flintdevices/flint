@@ -355,7 +355,7 @@ def test_raw_tune_record_stop_and_save(tool, ctx, tmp_path):
 
 def test_raw_record_beeps_once_captured(tool, ctx, monkeypatch):
     beeps = []
-    monkeypatch.setattr(ctx.hal, "sound_beep", lambda **kw: beeps.append(kw))
+    monkeypatch.setattr(ctx.hal, "sound_notify", lambda **kw: beeps.append(kw))
     _open_raw(tool, ctx)
     tool.on_key(ctx, "OK")                           # start recording
     assert _wait(lambda: tool._live_count > 0)
@@ -418,7 +418,7 @@ def test_read_collects_a_deduplicated_history(tool, ctx):
 
 def test_read_beeps_on_every_new_signal(tool, ctx, monkeypatch):
     beeps = []
-    monkeypatch.setattr(ctx.hal, "sound_beep", lambda **kw: beeps.append(kw))
+    monkeypatch.setattr(ctx.hal, "sound_notify", lambda **kw: beeps.append(kw))
     _start_read(tool, ctx)
     assert _wait(lambda: len(beeps) >= 2)
 

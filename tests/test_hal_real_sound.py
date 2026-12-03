@@ -2,7 +2,14 @@
 import wave
 from io import BytesIO
 
-from flint.hal.real.sound import _LEAD_IN_MS, RealSoundHAL, _find_es8389_device, _tone_wav_bytes
+from flint.hal.real.sound import (
+    _LEAD_IN_MS,
+    _NOTIFY_SEGMENTS,
+    RealSoundHAL,
+    _find_es8389_device,
+    _notify_wav_bytes,
+    _tone_wav_bytes,
+)
 
 
 def test_tone_wav_bytes_is_a_valid_mono_16bit_wav():
@@ -70,6 +77,56 @@ def test_beep_targets_the_resolved_device_explicitly():
     -- silent with no error. The device must always be passed explicitly."""
     calls = []
     RealSoundHAL(exec_fn=lambda argv: calls.append(argv) or (0, "")).beep()
+    argv = calls[0]
+    assert "-D" in argv
+    assert argv[argv.index("-D") + 1] != ""
+
+
+def test_notify_wav_bytes_is_a_valid_mono_16bit_wav():
+    wav_bytes = _notify_wav_bytes()
+    with wave.open(BytesIO(wav_bytes), "rb") as wav:
+        assert wav.getnchannels() == 1
+        assert wav.getsampwidth() == 2
+        assert wav.getnframes() > 0
+
+
+def test_notify_wav_bytes_has_a_silent_lead_in_before_the_sound():
+    """Same amp soft-start issue as beep() -- see
+    test_tone_wav_bytes_has_a_silent_lead_in_before_the_tone."""
+    wav_bytes = _notify_wav_bytes()
+    lead_in_frames = int(_LEAD_IN_MS * 22050 / 1000)
+    with wave.open(BytesIO(wav_bytes), "rb") as wav:
+        lead_in = wav.readframes(lead_in_frames)
+    assert lead_in == b"\x00" * len(lead_in)
+
+
+def test_notify_wav_bytes_total_length_includes_lead_in_plus_all_segments():
+    wav_bytes = _notify_wav_bytes()
+    total_segments_ms = sum(duration_ms for _, _, duration_ms in _NOTIFY_SEGMENTS)
+    with wave.open(BytesIO(wav_bytes), "rb") as wav:
+        duration_s = wav.getnframes() / wav.getframerate()
+    assert abs(duration_s - (_LEAD_IN_MS + total_segments_ms) / 1000) < 0.01
+
+
+def test_notify_calls_aplay_with_a_wav_path_argv_only():
+    calls = []
+
+    def fake_exec(argv):
+        calls.append(argv)
+        return (0, "")
+
+    RealSoundHAL(exec_fn=fake_exec).notify()
+
+    assert len(calls) == 1
+    argv = calls[0]
+    assert argv[0] == "aplay"
+    assert argv[-1].endswith(".wav")
+    assert all(isinstance(arg, str) for arg in argv)
+
+
+def test_notify_targets_the_resolved_device_explicitly():
+    calls = []
+    RealSoundHAL(exec_fn=lambda argv: calls.append(argv) or (0, "")).notify()
     argv = calls[0]
     assert "-D" in argv
     assert argv[argv.index("-D") + 1] != ""

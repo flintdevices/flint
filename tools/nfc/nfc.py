@@ -697,7 +697,7 @@ h       This help
 
     def _handle_found_tag(self, tag: dict) -> None:
         if self._beep_enabled:
-            self._ctx.hal.sound_beep()
+            self._ctx.hal.sound_notify()
         self._read_found_tag = tag
         if tag.get("sak") in _MIFARE_CLASSIC_BLOCKS:
             self._start_classic_attack(tag)

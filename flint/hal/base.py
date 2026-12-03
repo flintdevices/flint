@@ -262,6 +262,15 @@ class FlintHAL(ABC):
         """
         ...
 
+    @abstractmethod
+    def sound_notify(self) -> None:
+        """Plays flint's event-notification sound (tag found, signal
+        captured, device detected, ...) -- a short chord sweep, not a
+        single-tone beep(). Same real-hardware lead-in/blocking behavior
+        and threading rule as sound_beep().
+        """
+        ...
+
     # Storage -- scoped by tool_id
     @abstractmethod
     def storage_get(self, ctx: "FlintContext | None", tool_id: str, key: str) -> str | None: ...

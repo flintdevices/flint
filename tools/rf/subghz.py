@@ -461,7 +461,7 @@ h        This help
                 self._notice = "Nothing heard. Hold the remote closer."
                 self._notice_variant = "warning"
         if sig and self._beep_enabled:
-            self._ctx.hal.sound_beep()
+            self._ctx.hal.sound_notify()
 
     def _key_browse(self, key: str) -> str | None:
         # Action slots (number keys 4–8) are handled here; everything else —
@@ -732,7 +732,7 @@ h        This help
                     if gen == self._gen:
                         self._history.add(decoded, time.monotonic())
                 if self._beep_enabled:
-                    self._ctx.hal.sound_beep()
+                    self._ctx.hal.sound_notify()
                 time.sleep(_LISTEN_PACE_S)
 
     def _sent_recently(self) -> bool:

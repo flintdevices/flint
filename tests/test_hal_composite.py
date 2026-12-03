@@ -85,6 +85,13 @@ def test_composite_delegates_sound_beep():
     subhals["sound"].beep.assert_called_once_with(440, 200)
 
 
+def test_composite_delegates_sound_notify():
+    subhals = _make_subhals()
+    c = CompositeHAL(**subhals)
+    c.sound_notify()
+    subhals["sound"].notify.assert_called_once()
+
+
 def test_composite_delegates_lora_send():
     subhals = _make_subhals()
     c = CompositeHAL(**subhals)

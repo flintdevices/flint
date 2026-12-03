@@ -77,6 +77,64 @@ def _tone_wav_bytes(freq_hz: int, duration_ms: int) -> bytes:
     return buf.getvalue()
 
 
+#  Segments approximating the real WhatsApp-style notification sound
+# (see docs/superpowers trail, 2026-12-03): a short chord sweep, not a single
+# tone. Each tuple is (low_freq_hz | None, high_freq_hz, duration_ms); the
+# low component only exists on the later segments, matching the real sound's
+# spectrogram (a bass note joins underneath the swept high tone partway
+# through). Confirmed by ear against the real audio, including the need for
+# a slow attack/release instead of _tone_wav_bytes's instant on/off.
+_NOTIFY_SEGMENTS: list[tuple["int | None", int, int]] = [
+    (None, 2400, 50),
+    (None, 4100, 45),
+    (2200, 4950, 45),
+    (1050, 4700, 50),
+]
+_NOTIFY_LOW_AMPLITUDE = 12000
+_NOTIFY_HIGH_AMPLITUDE = 7200
+_NOTIFY_CROSSFADE_MS = 3  # between segments, to avoid audible clicks
+_NOTIFY_ATTACK_MS = 40
+_NOTIFY_RELEASE_MS = 25
+
+
+def _notify_wav_bytes() -> bytes:
+    lead_in_frame_count = int(_SAMPLE_RATE_HZ * _LEAD_IN_MS / 1000)
+    samples = [0.0] * lead_in_frame_count
+
+    for low_freq_hz, high_freq_hz, duration_ms in _NOTIFY_SEGMENTS:
+        n = int(_SAMPLE_RATE_HZ * duration_ms / 1000)
+        segment = [
+            _NOTIFY_HIGH_AMPLITUDE * math.sin(2 * math.pi * high_freq_hz * i / _SAMPLE_RATE_HZ)
+            for i in range(n)
+        ]
+        if low_freq_hz is not None:
+            for i in range(n):
+                segment[i] += _NOTIFY_LOW_AMPLITUDE * math.sin(2 * math.pi * low_freq_hz * i / _SAMPLE_RATE_HZ)
+        fade_n = min(int(_SAMPLE_RATE_HZ * _NOTIFY_CROSSFADE_MS / 1000), n // 4)
+        for i in range(fade_n):
+            segment[i] *= i / fade_n
+            segment[n - 1 - i] *= i / fade_n
+        samples.extend(segment)
+
+    attack_n = int(_SAMPLE_RATE_HZ * _NOTIFY_ATTACK_MS / 1000)
+    release_n = int(_SAMPLE_RATE_HZ * _NOTIFY_RELEASE_MS / 1000)
+    tone_start = lead_in_frame_count
+    for i in range(attack_n):
+        samples[tone_start + i] *= (i / attack_n) ** 1.5
+    for i in range(release_n):
+        samples[-1 - i] *= (i / release_n) ** 1.5
+
+    frames = struct.pack(f"<{len(samples)}h", *(int(max(-32767, min(32767, s))) for s in samples))
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(_SAMPLE_RATE_HZ)
+        wav.writeframes(frames)
+    return buf.getvalue()
+
+
 def _find_es8389_device(fallback: str) -> str:
     """Returns the `aplay -D` argument for the ES8389 card, by name lookup
     in /proc/asound/cards. Returns ``fallback`` when the card is not found
@@ -111,7 +169,12 @@ class RealSoundHAL(SoundPort):
             return self._device
 
     def beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None:
-        wav_bytes = _tone_wav_bytes(freq_hz, duration_ms)
+        self._play(_tone_wav_bytes(freq_hz, duration_ms))
+
+    def notify(self) -> None:
+        self._play(_notify_wav_bytes())
+
+    def _play(self, wav_bytes: bytes) -> None:
         fd, path = tempfile.mkstemp(suffix=".wav")
         try:
             with os.fdopen(fd, "wb") as f:

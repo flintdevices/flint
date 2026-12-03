@@ -94,7 +94,7 @@ ESC     Exit
             self._targets.append(target)
             self._rebuild_table()
             if self._beep_enabled:
-                self._ctx.hal.sound_beep()
+                self._ctx.hal.sound_notify()
 
     def _rebuild_table(self) -> None:
         rows = [

@@ -189,7 +189,7 @@ ESC      Exit
             return False
         self._last_seen[dedup_key] = now
         if self._beep_enabled:
-            hal.sound_beep()
+            hal.sound_notify()
 
         gps = hal.gps_read(timeout_s=_GPS_TIMEOUT_S)
 
