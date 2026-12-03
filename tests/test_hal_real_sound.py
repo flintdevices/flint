@@ -2,7 +2,7 @@
 import wave
 from io import BytesIO
 
-from flint.hal.real.sound import _MIN_WAV_MS, RealSoundHAL, _find_es8389_device, _tone_wav_bytes
+from flint.hal.real.sound import _LEAD_IN_MS, RealSoundHAL, _find_es8389_device, _tone_wav_bytes
 
 
 def test_tone_wav_bytes_is_a_valid_mono_16bit_wav():
@@ -13,25 +13,27 @@ def test_tone_wav_bytes_is_a_valid_mono_16bit_wav():
         assert wav.getnframes() > 0
 
 
-def test_tone_wav_bytes_is_padded_to_the_minimum_playable_length():
-    """Regression for a real-hardware bug: `aplay` negotiates a ~1s buffer
-    by default on this card, and ALSA's start_threshold equals that buffer
-    size -- any WAV shorter than it is dumped as a quiet, rushed fragment at
-    close()/drain instead of playing normally. Confirmed on real hardware,
-    2026-12-02, that this happens regardless of an explicit --buffer-time.
-    A short beep must be padded with trailing silence to reach _MIN_WAV_MS
-    so the buffer threshold is met during normal playback."""
+def test_tone_wav_bytes_has_a_silent_lead_in_before_the_tone():
+    """Regression for a real-hardware bug: the AW8737A speaker amp mutes or
+    heavily attenuates its output during a soft-start ramp-up right after
+    ALSA playback begins. A tone placed at the very start of the WAV played
+    mostly or entirely inside that window -- practically inaudible --
+    regardless of ALSA buffer settings (both an explicit --buffer-time and
+    trailing silence padding were tried and ruled out). Confirmed on real
+    hardware, 2026-12-01 through 2026-12-03. A silent lead-in before the
+    tone lets the amp finish ramping up before anything audible plays."""
     wav_bytes = _tone_wav_bytes(freq_hz=880, duration_ms=100)
+    lead_in_frames = int(_LEAD_IN_MS * 22050 / 1000)
     with wave.open(BytesIO(wav_bytes), "rb") as wav:
-        duration_s = wav.getnframes() / wav.getframerate()
-    assert duration_s >= _MIN_WAV_MS / 1000
+        lead_in = wav.readframes(lead_in_frames)
+    assert lead_in == b"\x00" * len(lead_in)
 
 
-def test_tone_wav_bytes_does_not_truncate_a_tone_longer_than_the_minimum():
-    wav_bytes = _tone_wav_bytes(freq_hz=880, duration_ms=_MIN_WAV_MS + 200)
+def test_tone_wav_bytes_total_length_includes_lead_in_plus_tone():
+    wav_bytes = _tone_wav_bytes(freq_hz=880, duration_ms=200)
     with wave.open(BytesIO(wav_bytes), "rb") as wav:
         duration_s = wav.getnframes() / wav.getframerate()
-    assert duration_s >= (_MIN_WAV_MS + 200) / 1000
+    assert abs(duration_s - (_LEAD_IN_MS + 200) / 1000) < 0.01
 
 
 def test_beep_calls_aplay_with_a_wav_path_argv_only():
@@ -52,9 +54,9 @@ def test_beep_calls_aplay_with_a_wav_path_argv_only():
 
 def test_beep_does_not_request_an_explicit_buffer_time():
     """An explicit --buffer-time was tried and removed on 2026-12-01 as a
-    (wrong) fix attempt for a quiet/truncated beep; the real cause (ALSA's
-    own ~1s default buffer threshold) is instead handled by padding the WAV
-    itself -- see test_tone_wav_bytes_is_padded_to_the_minimum_playable_length.
+    (wrong) fix attempt for a quiet/truncated beep; the real cause (the
+    speaker amp's soft-start ramp-up) is instead handled by a silent lead-in
+    in the WAV itself -- see test_tone_wav_bytes_has_a_silent_lead_in_before_the_tone.
     Do not re-add --buffer-time without re-testing on device."""
     calls = []
     RealSoundHAL(exec_fn=lambda argv: calls.append(argv) or (0, "")).beep(duration_ms=300)

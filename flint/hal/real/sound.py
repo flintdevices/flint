@@ -23,21 +23,24 @@ from flint.hal.ports import SoundPort
 _SAMPLE_RATE_HZ = 22050
 _AMPLITUDE = 20000  # of a signed 16-bit range (32767) — loud but not clipping
 
-# ALSA's default start_threshold equals the buffer size, and on this card
-# `aplay` negotiates a ~1s buffer by default (confirmed via `speaker-test`,
-# 2026-12-01) regardless of whether an explicit --buffer-time is passed --
-# an earlier version of this module requested --buffer-time=1s explicitly,
-# assuming that was the cause of a quiet/truncated beep, and removing the
-# flag did NOT fix it: the same ~1s threshold is just aplay's own default on
-# this hardware. `aplay` will not start real playback until that many frames
-# are queued, and only forces the rest out on close()/drain -- any WAV
-# shorter than the negotiated buffer comes out as a quiet, rushed fragment
-# dumped at the end instead of playing normally. Confirmed on real hardware,
-# 2026-12-02, with a duration sweep: only a >=1s WAV plays correctly; nothing
-# shorter does, with or without --buffer-time. The fix is to always pad the
-# WAV out to _MIN_WAV_MS with trailing silence (see _tone_wav_bytes), so the
-# buffer threshold is met while the audible tone itself stays short.
-_MIN_WAV_MS = 1100
+# The AW8737A speaker amp has a soft-start/ramp-up/mute period after ALSA
+# playback begins, during which its output is inaudible (the ES8389 codec
+# driver enables the amp on stream start, not before it). A tone placed at
+# the very start of the WAV plays entirely inside that window -- silent or
+# practically inaudible -- regardless of its own duration, sample rate, or
+# ALSA buffer/start_threshold settings (an explicit --buffer-time=1s,
+# trailing silence padding, and a too-short 500ms lead-in were each tried
+# and ruled out). Measured directly on real hardware via a duration sweep
+# of pure tones with no lead-in, 2026-12-03: 1000ms and 1200ms are fully
+# silent, 1350ms and 1500ms play normally -- so the mute window is roughly
+# 1.2-1.3s. The fix is a silent lead-in of _LEAD_IN_MS *before* the tone
+# (see _tone_wav_bytes), with margin past that window, so the amp is
+# already unmuted by the time the audible tone starts (a 1300ms lead-in +
+# 300ms tone was confirmed audible the same session). Do not shorten
+# _LEAD_IN_MS or move the tone back to the start of the WAV without
+# re-testing on device with a duration sweep, since this window is
+# determined by the amp's own hardware timing, not by this code.
+_LEAD_IN_MS = 1400
 
 # The CardputerZero exposes two ALSA cards: the SoC's built-in HDMI audio
 # (vc4hdmi, `dtparam=audio=on` fallback — nothing physically connected) and
@@ -55,15 +58,15 @@ _FALLBACK_DEVICE = "plughw:1,0"  # observed ES8389 card index; used only if the 
 
 
 def _tone_wav_bytes(freq_hz: int, duration_ms: int) -> bytes:
+    lead_in_frame_count = int(_SAMPLE_RATE_HZ * _LEAD_IN_MS / 1000)
     tone_frame_count = int(_SAMPLE_RATE_HZ * duration_ms / 1000)
-    samples = [
+
+    samples = [0] * lead_in_frame_count
+    samples.extend(
         int(_AMPLITUDE * math.sin(2 * math.pi * freq_hz * i / _SAMPLE_RATE_HZ))
         for i in range(tone_frame_count)
-    ]
-
-    total_frame_count = max(tone_frame_count, int(_SAMPLE_RATE_HZ * _MIN_WAV_MS / 1000))
-    samples.extend([0] * (total_frame_count - tone_frame_count))
-    frames = struct.pack(f"<{total_frame_count}h", *samples)
+    )
+    frames = struct.pack(f"<{len(samples)}h", *samples)
 
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav:

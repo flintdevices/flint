@@ -253,12 +253,12 @@ class FlintHAL(ABC):
     # Sound
     @abstractmethod
     def sound_beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None:
-        """Plays a short single-tone beep. Blocks for roughly duration_ms.
-
-        duration_ms below ~200ms was inaudible/truncated on a real
-        CardputerZero (confirmed 2026-12-01): `aplay`'s own process/PCM
-        startup overhead eats into very short clips before any audible
-        playback starts.
+        """Plays a short single-tone beep. On real hardware this blocks for
+        much longer than duration_ms -- see RealSoundHAL's _LEAD_IN_MS: the
+        CardputerZero's speaker amp needs a silent lead-in before anything
+        is audible, so the call includes that wait (confirmed on real
+        hardware, 2026-12-03). Call from a worker thread, never from the
+        main render loop.
         """
         ...
 
