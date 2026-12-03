@@ -6,6 +6,27 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.67] - 2026-12-03
+
+### NFC
+- **New:** MIFARE Classic card emulation with AUTH and READ support
+- **Improved:** Real-hardware diagnostics for MIFARE Classic emulation troubleshooting
+
+### Preferences
+- **New:** Configurable beep preference to control audio feedback for tag detection and signal capture
+
+### RF
+- **Fixed:** MouseJack now properly handles all keys after injection (previously ESC and other keys were swallowed)
+- **Improved:** MouseJack target selection now has visual highlighting for clarity
+- **Improved:** RF Signal Generator — TAB switches between frequency and key fields, UP/DOWN adjusts values
+- **Improved:** Sub-GHz, Wardriving, and MouseJack signal capture now provide audio feedback on detection
+- **New:** Support for 5 additional Sub-GHz protocols: Dooya, Clemsa, SMC5326, Hormann HSM, and Intertechno_V3
+
+### Sound
+- **Fixed:** Audio output issues addressed with silent lead-in for tone playback
+
+---
+
 ## [0.0.66] - 2026-12-02
 
 ### Audio
