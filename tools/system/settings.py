@@ -7,6 +7,7 @@ from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 
 _THEME_CHOICES = ["dark-cyan", "dark-green", "light", "flipper"]
 _MENU_CHOICES = ["carousel", "list"]
+_BEEP_CHOICES = ["on", "off"]
 _DIR_LABELS = [
     ("shortcut_up",    "Shortcut ▲"),
     ("shortcut_down",  "Shortcut ▼"),
@@ -34,6 +35,7 @@ ESC     Exit
     def __init__(self) -> None:
         self._theme = _THEME_CHOICES[0]
         self._menu_mode = _MENU_CHOICES[0]
+        self._beep_enabled: bool = True
         self._shortcut_up: str = "settings"
         self._shortcut_down: str = "file_manager"
         self._shortcut_left: str = "codegotchi"
@@ -54,6 +56,12 @@ ESC     Exit
                 value=self._menu_mode,
                 on_change=self._on_menu_change,
             ),
+            ListItem(
+                label="Beep",
+                choices=_BEEP_CHOICES,
+                value="on" if self._beep_enabled else "off",
+                on_change=self._on_beep_change,
+            ),
         ]
         for attr, label in _DIR_LABELS:
             current = getattr(self, f"_{attr}")
@@ -71,6 +79,9 @@ ESC     Exit
     def _on_menu_change(self, value: str) -> None:
         self._menu_mode = value
 
+    def _on_beep_change(self, value: str) -> None:
+        self._beep_enabled = value == "on"
+
     def init(self, ctx) -> None:
         prefs = PrefsStore.load()
         self._theme = prefs.theme
@@ -79,6 +90,7 @@ ESC     Exit
         self._shortcut_down = prefs.shortcut_down
         self._shortcut_left = prefs.shortcut_left
         self._shortcut_right = prefs.shortcut_right
+        self._beep_enabled = prefs.beep_enabled
         try:
             all_tools = ctx.registry.all()
             tool_choices = [t.id for t in all_tools]
@@ -100,6 +112,7 @@ ESC     Exit
                 shortcut_down=self._shortcut_down,
                 shortcut_left=self._shortcut_left,
                 shortcut_right=self._shortcut_right,
+                beep_enabled=self._beep_enabled,
             ))
             return "RELOAD"
         self._screen.on_key(key)

@@ -3,6 +3,7 @@ import threading
 import time
 from typing import Any, Callable
 
+from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import SUCCESS, WARNING
@@ -50,6 +51,7 @@ ESC     Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
+        self._beep_enabled: bool = True
         self._scanning: bool = False
         self._signal: dict | None = None
         self._error: str | None = None
@@ -67,6 +69,7 @@ ESC     Exit
 
     def init(self, ctx) -> None:
         self._ctx = ctx
+        self._beep_enabled = PrefsStore.beep_enabled()
         self._scanning = False
         self._signal = None
         self._error = None
@@ -289,7 +292,8 @@ ESC     Exit
             # not a hardware primitive (RealRfHAL.receive never attempts
             # it). Run it through the tool-layer decoder here.
             self._signal = try_decode(signal)
-            self._ctx.hal.sound_beep()
+            if self._beep_enabled:
+                self._ctx.hal.sound_beep()
         except Exception as exc:
             if not stop.is_set():
                 self._error = str(exc)[:50]

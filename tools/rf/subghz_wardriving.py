@@ -4,6 +4,7 @@ import threading
 import time
 
 from flint.core.context import FlintContext
+from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import ERROR, WARNING
@@ -53,6 +54,7 @@ ESC      Exit
 """
 
     def __init__(self) -> None:
+        self._beep_enabled: bool = True
         self._ctx: FlintContext | None = None
         self._log: list[dict] = []
         self._running: bool = False
@@ -68,6 +70,7 @@ ESC      Exit
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
+        self._beep_enabled = PrefsStore.beep_enabled()
         self._error = None
         self._stop.clear()
         self._log = self._load_log()
@@ -185,7 +188,8 @@ ESC      Exit
         if last_seen_at is not None and now - last_seen_at < _DEDUP_COOLDOWN_S:
             return False
         self._last_seen[dedup_key] = now
-        hal.sound_beep()
+        if self._beep_enabled:
+            hal.sound_beep()
 
         gps = hal.gps_read(timeout_s=_GPS_TIMEOUT_S)
 

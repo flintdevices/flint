@@ -11,6 +11,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
@@ -443,6 +444,7 @@ h       This help
     ]
 
     def __init__(self, library: "Library | None" = None) -> None:
+        self._beep_enabled: bool = True
         self._lib = library or Library()
         self._modal: Modal | None = None
         self._ctx: Any = None
@@ -534,6 +536,7 @@ h       This help
 
     def init(self, ctx: Any) -> None:
         self._ctx = ctx
+        self._beep_enabled = PrefsStore.beep_enabled()
         self._screen = "home"
         self._home_sel = 0
         self._write_form = _WriteForm(self._write_values, has_keyboard=_has_keyboard(ctx))
@@ -693,7 +696,8 @@ h       This help
             self._read_error = str(exc) or type(exc).__name__
 
     def _handle_found_tag(self, tag: dict) -> None:
-        self._ctx.hal.sound_beep()
+        if self._beep_enabled:
+            self._ctx.hal.sound_beep()
         self._read_found_tag = tag
         if tag.get("sak") in _MIFARE_CLASSIC_BLOCKS:
             self._start_classic_attack(tag)

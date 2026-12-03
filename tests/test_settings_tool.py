@@ -3,10 +3,13 @@ from unittest.mock import MagicMock, patch
 from tools.system.settings import SettingsTool
 
 
-def _tool(theme: str = "dark-cyan", menu_mode: str = "carousel") -> SettingsTool:
+def _tool(theme: str = "dark-cyan", menu_mode: str = "carousel", beep_enabled: bool = True) -> SettingsTool:
     from flint.core.prefs import Prefs
     tool = SettingsTool()
-    with patch("tools.system.settings.PrefsStore.load", return_value=Prefs(theme=theme, menu_mode=menu_mode)):
+    with patch(
+        "tools.system.settings.PrefsStore.load",
+        return_value=Prefs(theme=theme, menu_mode=menu_mode, beep_enabled=beep_enabled),
+    ):
         tool.init(MagicMock())
     return tool
 
@@ -69,6 +72,30 @@ def test_back_saves_current_values():
     with patch("tools.system.settings.PrefsStore.save") as mock_save:
         tool.on_key(MagicMock(), "BACK")
     mock_save.assert_called_once_with(Prefs(theme="dark-green", menu_mode="list"))
+
+
+def test_initial_beep_value():
+    tool = _tool(beep_enabled=False)
+    assert tool._beep_enabled is False
+
+
+def test_right_on_beep_row_toggles_off():
+    tool = _tool(beep_enabled=True)
+    tool.on_key(MagicMock(), "DOWN")  # MENU row
+    tool.on_key(MagicMock(), "DOWN")  # BEEP row
+    tool.on_key(MagicMock(), "RIGHT")
+    assert tool._beep_enabled is False
+
+
+def test_back_saves_beep_enabled():
+    from flint.core.prefs import Prefs
+    tool = _tool(theme="dark-cyan", menu_mode="carousel", beep_enabled=True)
+    tool.on_key(MagicMock(), "DOWN")
+    tool.on_key(MagicMock(), "DOWN")
+    tool.on_key(MagicMock(), "RIGHT")  # beep → off
+    with patch("tools.system.settings.PrefsStore.save") as mock_save:
+        tool.on_key(MagicMock(), "BACK")
+    mock_save.assert_called_once_with(Prefs(theme="dark-cyan", menu_mode="carousel", beep_enabled=False))
 
 
 def test_render_does_not_crash():

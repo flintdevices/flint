@@ -98,3 +98,21 @@ def test_prefsstore_load_missing_shortcuts_uses_defaults(tmp_path, monkeypatch):
     p = PrefsStore.load()
     assert p.shortcut_up == "settings"
     assert p.show_home is True
+
+
+def test_prefs_beep_enabled_default():
+    assert Prefs().beep_enabled is True
+
+
+def test_prefsstore_saves_and_reloads_beep_enabled(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(beep_enabled=False))
+    loaded = PrefsStore.load()
+    assert loaded.beep_enabled is False
+    assert PrefsStore.beep_enabled() is False
+
+
+def test_prefsstore_load_missing_beep_enabled_uses_default(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    (tmp_path / "prefs.json").write_text('{"theme": "light"}')
+    assert PrefsStore.load().beep_enabled is True

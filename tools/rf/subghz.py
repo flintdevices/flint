@@ -8,6 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import WARNING
@@ -46,6 +47,17 @@ _LISTEN_PACE_S = 0.05            # breather after each hit (mocks return instant
 _REC_MAX_S = 60.0                # provisional until GDO0 noise is measured on device
 _LIVE_TAIL = 400                 # pulses kept for the scrolling REC waveform
 _SENT_FLASH_S = 2.0
+# Read only (not Read RAW): a frame that matches no registered protocol stays
+# "RAW n pulses". hal.rf_receive()'s own floor (_MIN_TRANSITIONS=16 in
+# flint/hal/real/rf.py) is tuned low enough that real short-code protocols
+# (e.g. Princeton/EV1527, ~50 pulses) still reach try_decode(); confirmed on
+# a real Cap CC1101 (2026-12-03) that this also lets through frequent
+# unmatched noise bursts (46-108 pulses) a Flipper Zero never shows, because
+# Flipper's own generic/unknown fallback (lib/subghz/protocols/bin_raw.c,
+# BIN_RAW_BUF_MIN_DATA_COUNT) requires >=128 samples before it will even try
+# to classify a signal as real. Only an *unmatched* ("RAW") result is held to
+# that bar; a decoded protocol's own (lower) bit count always passes.
+_RAW_MIN_PULSES = 128
 
 _HOME, _READ, _DETAIL, _RAW, _BROWSE, _FILE, _NAME, _DOWNLOAD = (
     "home", "read", "detail", "raw", "browse", "file", "name", "download",
@@ -90,6 +102,7 @@ are marked when you browse them.
 # Controls
 Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)
 OK       Open / start / stop / run the selected action
+4        Read: Pause / Resume listening without losing what you caught
 4…8      Saved: the actions shown in the footer
          (Download/Update the database, Delete a file)
 ESC      Back / stop / exit
@@ -97,6 +110,7 @@ h        This help
 """
 
     def __init__(self, library: SubLibrary | None = None) -> None:
+        self._beep_enabled: bool = True
         self._lib = library or SubLibrary()
         self._ctx: Any = None
         self._lock = threading.Lock()       # state shared with worker threads
@@ -128,6 +142,7 @@ h        This help
         # read
         self._history = SignalHistory()
         self._listening = False
+        self._paused = False
         self._detail: HistoryEntry | None = None
         self._read_sel = 0
         # read raw
@@ -158,6 +173,7 @@ h        This help
     def init(self, ctx: Any) -> None:
         gen = self._orphan()
         self._ctx = ctx
+        self._beep_enabled = PrefsStore.beep_enabled()
         self._screen, self._sel, self._modal, self._notice = _HOME, 0, None, None
         self._sending = self._listening = self._recording = False
         self._sent_at = None
@@ -282,6 +298,8 @@ h        This help
     def _enter_read(self) -> None:
         self._history.clear()
         self._listening = False
+        self._paused = False
+        self._set_actions([])
         self._goto(_READ)
 
     def _key_read(self, key: str) -> str | None:
@@ -292,6 +310,9 @@ h        This help
                 self._start_listen()
             elif key == "BACK":
                 self._goto(_HOME, 0)
+            return None
+        if key == "KEY1":
+            self._toggle_pause()
             return None
         n = len(self._history)
         if key in ("UP", "DOWN"):
@@ -305,13 +326,27 @@ h        This help
     def _stop_listen(self) -> None:
         self._orphan()
         self._listening = False
+        self._paused = False
         self._history.clear()
         self._sel = 0
+        self._set_actions([])
 
     def _start_listen(self) -> None:
         gen = self._orphan()
-        self._listening, self._notice = True, None
+        self._listening, self._paused, self._notice = True, False, None
+        self._set_actions(["Pause"])
         threading.Thread(target=self._listen_loop, args=(gen,), daemon=True).start()
+
+    def _toggle_pause(self) -> None:
+        if self._paused:
+            gen = self._orphan()
+            self._paused = False
+            self._set_actions(["Pause"])
+            threading.Thread(target=self._listen_loop, args=(gen,), daemon=True).start()
+        else:
+            self._orphan()           # stops the running listen loop
+            self._paused = True
+            self._set_actions(["Resume"])
 
     def _open_detail(self, i: int) -> None:
         self._read_sel = i
@@ -425,7 +460,7 @@ h        This help
             else:
                 self._notice = "Nothing heard. Hold the remote closer."
                 self._notice_variant = "warning"
-        if sig:
+        if sig and self._beep_enabled:
             self._ctx.hal.sound_beep()
 
     def _key_browse(self, key: str) -> str | None:
@@ -691,10 +726,13 @@ h        This help
                 return
             if sig:
                 decoded = try_decode(sig)
+                if decoded.get("protocol") == "RAW" and decoded.get("bit_len", 0) < _RAW_MIN_PULSES:
+                    continue   # unmatched, short — a noise burst, not a remote (see _RAW_MIN_PULSES)
                 with self._lock:
                     if gen == self._gen:
                         self._history.add(decoded, time.monotonic())
-                self._ctx.hal.sound_beep()
+                if self._beep_enabled:
+                    self._ctx.hal.sound_beep()
                 time.sleep(_LISTEN_PACE_S)
 
     def _sent_recently(self) -> bool:
@@ -962,23 +1000,26 @@ h        This help
         y, h = y + _STEPS_H, h - _STEPS_H
         if not self._listening:
             self._render_tune(c, img, t, x, y, w, "Press OK, then press your remote.")
-            hints = [("OK", "Listen"), ("ESC", "Back")]
+            self._notice_bar(c, img, t, (x, y, w, h))
+            self._hints(c, img, t, [("OK", "Listen"), ("ESC", "Back")])
+            return
+        if self._paused:
+            c.ellipse([(x + 5, y + 5), (x + 15, y + 15)], outline=t.muted)
+            c.text((x + 26, y + 3), f"Paused on {self._freq_mhz:.2f} MHz", font=sm, fill=t.muted)
         else:
             RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (x, y, 20, 20))
             c.text((x + 26, y + 3), f"Listening on {self._freq_mhz:.2f} MHz", font=sm, fill=WARNING)
-            now = time.monotonic()
-            rows = [(entry_label(e), entry_tag(e, now)) for e in self._history.entries]
-            list_h = h - 24 - (18 if self._notice else 0)
-            if rows:
-                self._render_list(c, t, (x, y + 24, w, list_h), rows, self._sel)
-                hints = [("OK", "Open"), ("ESC", "Stop")]
-            else:
-                draw_alert(img, (x, y + 26, x + w, y + 44), "Press buttons on your remote.",
-                           draw=c, variant="info")
-                c.text((x, y + 50), "Each signal it hears shows up here.", font=xs, fill=t.muted)
-                hints = [("ESC", "Stop")]
+        now = time.monotonic()
+        rows = [(entry_label(e), entry_tag(e, now)) for e in self._history.entries]
+        list_h = h - 24 - (18 if self._notice else 0)
+        if rows:
+            self._render_list(c, t, (x, y + 24, w, list_h), rows, self._sel)
+        else:
+            draw_alert(img, (x, y + 26, x + w, y + 44), "Press buttons on your remote.",
+                       draw=c, variant="info")
+            c.text((x, y + 50), "Each signal it hears shows up here.", font=xs, fill=t.muted)
         self._notice_bar(c, img, t, (x, y, w, h))
-        self._hints(c, img, t, hints)
+        self._action_footer(c, img, t)
 
     def _render_detail(self, c, img, t, body) -> None:
         x, y, w, h = body

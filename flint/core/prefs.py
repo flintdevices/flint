@@ -17,6 +17,7 @@ class Prefs:
     shortcut_left: str = "codegotchi"
     shortcut_right: str = "sysmon"
     show_home: bool = True
+    beep_enabled: bool = True
 
     def resolve_theme(self):  # returns flint.ui.theme.Theme
         from flint.ui.theme import Theme
@@ -66,9 +67,14 @@ class PrefsStore:
                 shortcut_left=data.get("shortcut_left", "codegotchi"),
                 shortcut_right=data.get("shortcut_right", "sysmon"),
                 show_home=bool(data.get("show_home", True)),
+                beep_enabled=bool(data.get("beep_enabled", True)),
             )
         except Exception:
             return Prefs()
+
+    @staticmethod
+    def beep_enabled() -> bool:
+        return PrefsStore.load().beep_enabled
 
     @staticmethod
     def save(prefs: Prefs) -> None:

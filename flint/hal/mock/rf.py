@@ -19,7 +19,9 @@ _MOCK_RAW_SIGNAL: dict = {
     "protocol": "RAW",
     "preset": "FuriHalSubGhzPresetOok270Async",
     "key": 0,
-    "bit_len": 48,
+    # >= tools/rf/subghz.py's _RAW_MIN_PULSES: a plausible unmatched capture,
+    # not a short noise burst that the Read screen now filters out.
+    "bit_len": 132,
     "te": 270,
     "data": "270 -810 270 -810 810 -270 270 -810 810 -270 810 -270",
     "manufacturer": "Unknown",

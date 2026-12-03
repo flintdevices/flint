@@ -2,6 +2,7 @@ from __future__ import annotations
 import threading
 import time
 from typing import Any, Callable
+from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import (
@@ -57,6 +58,7 @@ ESC     Exit
     ]
 
     def __init__(self) -> None:
+        self._beep_enabled: bool = True
         self._state     = _STATE_IDLE
         self._targets: list[dict] = []
         self._scan_stop = threading.Event()
@@ -67,6 +69,7 @@ ESC     Exit
 
     def init(self, ctx) -> None:
         self._ctx = ctx
+        self._beep_enabled = PrefsStore.beep_enabled()
         self._targets = []
         self._error = None
         self._selected_idx = 0
@@ -92,7 +95,8 @@ ESC     Exit
         if not any(t["address"] == addr for t in self._targets):
             self._targets.append(target)
             self._rebuild_table()
-            self._ctx.hal.sound_beep()
+            if self._beep_enabled:
+                self._ctx.hal.sound_beep()
 
     def _rebuild_table(self) -> None:
         rows = [
