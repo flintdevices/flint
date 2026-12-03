@@ -77,13 +77,26 @@ def test_tab_switches_focus_between_key_and_freq(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_up_down_also_switch_focus_between_key_and_freq(tool, ctx):
-    """TAB has no physical equivalent on Flipper One; UP/DOWN must do the same job."""
+def test_up_down_adjust_focused_field_like_left_right(tool, ctx):
+    """UP/DOWN must adjust the focused value, not switch focus (that is TAB's job)."""
     tool.init(ctx)
+    tool._focus = "key"
+    start = tool._key
+    tool.on_key(ctx, "UP")
+    assert tool._key == start + 1
     assert tool._focus == "key"
     tool.on_key(ctx, "DOWN")
+    assert tool._key == start
+    assert tool._focus == "key"
+    tool.deinit(ctx)
+
+
+def test_tab_switches_focus_between_key_and_freq(tool, ctx):
+    tool.init(ctx)
+    assert tool._focus == "key"
+    tool.on_key(ctx, "TAB")
     assert tool._focus == "freq"
-    tool.on_key(ctx, "UP")
+    tool.on_key(ctx, "TAB")
     assert tool._focus == "key"
     tool.deinit(ctx)
 

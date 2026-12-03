@@ -36,6 +36,7 @@ you're authorized to test.
 # Controls
 TAB          Switch between KEY and FREQ
 LEFT/RIGHT   Adjust the focused field
+UP/DOWN      Adjust the focused field
 OK           Send
 ESC          Exit
 """
@@ -109,14 +110,15 @@ ESC          Exit
         ], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
-        if key in ("TAB", "UP", "DOWN"):
-            # TAB has no physical equivalent on Flipper One; UP/DOWN do the
-            # same job here since this screen has no list to scroll.
+        if key == "TAB":
             self._focus = "freq" if self._focus == "key" else "key"
             return None
 
-        if key in ("LEFT", "RIGHT"):
-            sign = 1 if key == "RIGHT" else -1
+        if key in ("LEFT", "RIGHT", "UP", "DOWN"):
+            # UP/DOWN adjust the focused value the same way LEFT/RIGHT do;
+            # this screen has no list to scroll, so they are not needed
+            # for navigation.
+            sign = 1 if key in ("RIGHT", "UP") else -1
             if self._focus == "key":
                 self._key = min(_KEY_MAX, max(0, self._key + sign))
             else:
