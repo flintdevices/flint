@@ -164,7 +164,9 @@ def build_real_subhals(profile) -> dict:
 
     resolved_lora_pins = _resolve_pins(hw_cfg.lora, _LoraPins, profile.lora_pins)
     if resolved_lora_pins is not None:
-        lora_hal: LoraPort = RealLoraHAL(pins=resolved_lora_pins, gps_pins=resolved_gps_pins)
+        lora_hal: LoraPort = RealLoraHAL(
+            pins=resolved_lora_pins, gps_pins=resolved_gps_pins, gpio=shared_gpio, ext5v=shared_ext5v,
+        )
     else:
         _log.warning("LoRa not configured for this board (hw_config source=%r) — using mock LoRa HAL", hw_cfg.lora.source)
         lora_hal = MockLoraHAL()

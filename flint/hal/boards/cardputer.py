@@ -14,9 +14,13 @@ CARDPUTER_PROFILE = BoardProfile(
     ),
     ir_pins=IrPins(tx_gpio=12, rx_gpio=13),  # dtoverlay=pwm-ir-tx,gpio_pin=12 / dtoverlay=gpio-ir,gpio_pin=13
     gps_pins=GpsPins(
-        # ATGM336H UART: GPS TX→GPIO15 (host UART RX), GPS RX←GPIO13 (host UART TX)
-        # Confirmed from Cap-LoRa-1262 module silkscreen.
-        uart_port="/dev/ttyS1",
+        # ATGM336H UART: GPS TX→GPIO15 (host UART RX), GPS RX←GPIO13 (host UART TX).
+        # Pin mapping confirmed from Cap-LoRa-1262 module silkscreen; the device
+        # node was not (ADR-0007 left it an open question between /dev/ttyAMA0,
+        # /dev/serial0 and /dev/ttyS1). Confirmed on real hardware 2026-12-05:
+        # /dev/ttyS1 does not exist on this image, and live $GNGGA/$GNRMC NMEA
+        # sentences were read off /dev/ttyS0 (== /dev/serial0).
+        uart_port="/dev/ttyS0",
         uart_baud=115200,
     ),
     # Cap-Bus SPI on the Zero board rides the Pi's spi0 controller (shared

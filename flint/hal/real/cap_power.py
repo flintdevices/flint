@@ -7,9 +7,15 @@ the profile's `power_strategy` key (Sub-project 3).
 """
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from flint.hal.ports import Ext5vPort, LinuxGpioPort
+
+# Measured on a real CardputerZero + Cap-LoRa-1262 (2026-12-05): the PI4IOE
+# antenna switch NAKs I2C for ~20-25 ms after EXT5V turns on (rail/regulator
+# settle); 0.005s failed, 0.025s cumulative passed. 50ms leaves margin.
+_ANTENNA_I2C_SETTLE_S = 0.05
 
 
 class Ext5vOnlyPower:
@@ -58,8 +64,11 @@ class LoraPower:
         self._antenna = antenna
 
     def enable(self) -> None:
+        was_enabled = self._ext5v.is_enabled()
         self._ext5v.enable()
         if self._antenna is not None:
+            if not was_enabled:
+                time.sleep(_ANTENNA_I2C_SETTLE_S)
             self._antenna.setup()
 
     def disable(self, preserve_shared_bus: bool = True) -> None:

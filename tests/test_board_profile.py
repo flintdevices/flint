@@ -196,7 +196,7 @@ def test_cardputer_ir_pins():
 def test_cardputer_gps_pins():
     profile = select_board("cardputer")
     assert isinstance(profile.gps_pins, GpsPins)
-    assert profile.gps_pins.uart_port == "/dev/ttyS1"
+    assert profile.gps_pins.uart_port == "/dev/ttyS0"
     assert profile.gps_pins.uart_baud == 115200
 
 
