@@ -14,8 +14,8 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
-IRDB_REF = "d126fb1b6f1e114c52b4a8c19839ea65e3a9c24d"   # Lucaslhm/Flipper-IRDB, 2026-04-11
-IRDB_URL = f"https://codeload.github.com/Lucaslhm/Flipper-IRDB/tar.gz/{IRDB_REF}"
+IRDB_REF = "d126fb1b6f1e114c52b4a8c19839ea65e3a9c24d"   # logickworkshop/Flipper-IRDB, 2026-04-11
+IRDB_URL = f"https://codeload.github.com/logickworkshop/Flipper-IRDB/tar.gz/{IRDB_REF}"
 MAX_ARCHIVE_BYTES = 120 * 1024 * 1024
 MAX_UNPACKED_BYTES = 400 * 1024 * 1024
 MAX_FILE_BYTES = 8 * 1024 * 1024
