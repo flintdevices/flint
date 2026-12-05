@@ -6,6 +6,16 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.70] - 2026-12-05
+
+### General
+- **Fixed:** Resolved multiple hardware integration issues with Cap-LoRa-1262 including power management, GPIO handling, GPS UART configuration, and SX1262 chip initialization
+
+### IR
+- **Fixed:** IR database repository reference corrected
+
+---
+
 ## [0.0.69] - 2026-12-03
 
 ### Hardware Config
