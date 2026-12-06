@@ -1,0 +1,64 @@
+name: Feature request
+description: Propose a new tool or enhancement for flint
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [feature roadmap](https://github.com/flintdevices/flint/blob/main/docs/roadmap-features.md)
+        first — your idea might already be tracked there with a complexity
+        estimate and HAL requirements.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve, or what capability is missing?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: New tool? Change to an existing tool? New HAL capability?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - WiFi
+        - Bluetooth
+        - NFC
+        - IR
+        - RF / SDR
+        - GPS
+        - HID / BadUSB
+        - Network
+        - UI / pixie
+        - HAL
+        - System
+        - Games
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: hardware
+    attributes:
+      label: Hardware requirements
+      options:
+        - label: This needs a new HAL capability not currently exposed
+        - label: This needs hardware I don't have access to, to validate
+        - label: This can be built and tested entirely in the emulator (mock HAL)
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any other approach you thought about and why you didn't pick it
+    validations:
+      required: false

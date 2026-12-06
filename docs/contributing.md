@@ -12,6 +12,11 @@ Display → Input → UI → Shell → HAL → Core → Web → Tools
 
 Tools live in `tools/` and are auto-discovered by the registry. Most contributions are new tools.
 
+By participating in this project you agree to follow the
+[Code of Conduct](../CODE_OF_CONDUCT.md). Found a security vulnerability
+instead of a regular bug? See [SECURITY.md](../SECURITY.md) — do not open a
+public issue for it.
+
 ---
 
 ## Architecture decisions
@@ -69,7 +74,9 @@ with over 100 features across all complexity levels.
 2. Open (or claim) the corresponding GitHub issue
 3. Fork, implement, open a PR
 
-If no issue exists for the feature yet, open one first (see [Reporting a bug](#reporting-a-bug) for the format — feature requests follow the same process with the `enhancement` label).
+If no issue exists for the feature yet, open one first using the
+[Feature request](https://github.com/flintdevices/flint/issues/new?template=feature_request.yml)
+template.
 
 The **Good for First-Time Contributors** table in the roadmap lists low-complexity features
 that require no new HAL work — a good place to start.
@@ -209,33 +216,13 @@ Format: `type(scope): description`
 
 ## Reporting a bug
 
-If you found a bug but don't want to fix it yourself, open a GitHub issue with:
+If you found a bug but don't want to fix it yourself, open a GitHub issue
+using the [Bug report](https://github.com/flintdevices/flint/issues/new?template=bug_report.yml)
+template — it asks for the target, environment, flint version, repro steps,
+and logs, and applies the `bug` label automatically.
 
-**Title:** `[bug] short description of the problem`
-
-**Body:**
-
-```
-**Environment**
-- Target: emulator / CardputerZero / RPi 3B
-- OS: (host OS if emulator, or hardware revision)
-- Flint commit: (git rev-parse --short HEAD)
-
-**Steps to reproduce**
-1. ...
-2. ...
-
-**Expected behavior**
-...
-
-**Actual behavior**
-...
-
-**Logs / screenshots**
-(paste relevant output or attach screenshot)
-```
-
-Use the `bug` label. If the bug is a security issue, do not open a public issue — email the maintainers directly.
+If the bug is a **security vulnerability**, do not open a public issue — see
+[SECURITY.md](../SECURITY.md).
 
 ---
 

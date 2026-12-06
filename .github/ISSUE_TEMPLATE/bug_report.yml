@@ -1,0 +1,74 @@
+name: Bug report
+description: Report a bug in flint (not a security vulnerability — see Security Policy)
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+        If this is a **security vulnerability**, stop — use
+        [Report a vulnerability](https://github.com/flintdevices/flint/security/advisories/new)
+        instead of this form.
+
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target
+      description: Where did this happen?
+      options:
+        - Emulator (pygame)
+        - CardputerZero
+        - RPi 3B
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Host OS / hardware revision
+      description: Host OS if emulator, or the device/hardware revision if real hardware
+      placeholder: e.g. Ubuntu 24.04, or CardputerZero rev B
+    validations:
+      required: true
+
+  - type: input
+    id: commit
+    attributes:
+      label: flint version or commit
+      description: Output of `flint --about` or `git rev-parse --short HEAD`
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open tool X
+        2. Press Y
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / screenshots
+      description: Paste relevant terminal output, or attach a screenshot/photo
+      render: shell
+    validations:
+      required: false
