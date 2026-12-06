@@ -13,6 +13,7 @@ from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
+from tools.wifi._iface import resolve_monitor_iface
 
 _HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X = 4
@@ -176,7 +177,7 @@ ESC     Exit
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _worker(self) -> None:
-        iface = self._iface
+        iface = resolve_monitor_iface(self._ctx, self._iface)
 
         def on_peer(peer: dict) -> None:
             key = peer.get("bssid", "")

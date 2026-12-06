@@ -14,6 +14,7 @@ from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
+from tools.wifi._iface import resolve_monitor_iface
 
 _PAD_X    = 4
 _PAD_Y    = 2
@@ -241,6 +242,7 @@ ESC     Exit
 
     def _sniff_worker(self) -> None:
         try:
+            self._iface = resolve_monitor_iface(self._ctx, self._iface)
             self._ctx.hal.wifi_sniff_eapol(
                 self._iface,
                 self._on_eapol_frame,

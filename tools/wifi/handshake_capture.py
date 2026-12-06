@@ -17,6 +17,7 @@ from pixie.layout import text_row_height
 from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from pixie.screens.warning_screen import WarningScreen
+from tools.wifi._iface import resolve_monitor_iface
 
 # Custom flat header (title text at y=3, no gradient chrome); height derived
 # from font metrics instead of a hand-picked literal (ADR-0020). Theme(), not
@@ -89,7 +90,8 @@ ESC     Exit
         if self._running:
             emit({"type": "line", "text": "handshake capture already running"})
             return
-        if ctx.hal.wifi_monitor_iface() is None:
+        monitor_iface = ctx.hal.wifi_monitor_iface()
+        if monitor_iface is None:
             emit({"type": "line", "text": "monitor mode not available on this device"})
             emit({"type": "result", "data": {"error": "monitor mode not available"}})
             return
@@ -110,7 +112,7 @@ ESC     Exit
                 ParamDef(key="deauth", label="Deauth", type="bool",
                          default=bool(args.get("deauth", True))),
                 ParamDef(key="iface", label="Iface", type="string",
-                         default=str(args.get("iface", "wlan0mon"))),
+                         default=str(args.get("iface", monitor_iface))),
                 ParamDef(key="write_prefix", label="Save As", type="string",
                          default=write_prefix),
             ],
@@ -221,7 +223,8 @@ ESC     Exit
 
     def _enter_config(self, ctx: Any) -> None:
         ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
-        default_iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0mon")
+        fallback_iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0mon")
+        default_iface = resolve_monitor_iface(ctx, fallback_iface)
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         default_prefix = str(_writable_loot_dir() / f"hs_{ts}")
 
