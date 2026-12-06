@@ -16,6 +16,11 @@ jobs:
   analyze:
     name: Analyze (Python)
     runs-on: ubuntu-latest
+    # Code scanning upload requires GitHub Advanced Security, which is free
+    # and automatic on public repos but not on private ones. Skip cleanly
+    # here instead of failing CI while the repo is still private; this starts
+    # working on its own once visibility changes to public.
+    if: github.event.repository.private == false
     permissions:
       actions: read
       contents: read
