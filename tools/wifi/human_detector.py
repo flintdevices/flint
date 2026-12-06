@@ -18,6 +18,7 @@ from pixie.key_hints import render_key_hints
 from pixie.action_bar import ACTION_BAR_H, render_action_bar
 from pixie.tokens import WARNING, ERROR
 from pixie.widgets import LineChart, Canvas
+from tools.wifi._iface import resolve_monitor_iface
 
 _PAD_X = 4
 _PAD_Y = 4
@@ -240,6 +241,7 @@ Radar view:
         try:
             ifaces = ctx.hal.sys_net_interfaces() or []
             default_iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "")
+            default_iface = resolve_monitor_iface(ctx, default_iface)
             iface = ctx.hal.wifi_monitor_mode(default_iface)
             if not iface:
                 raise RuntimeError("monitor_mode returned empty interface name")

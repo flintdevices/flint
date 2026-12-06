@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.71] - 2026-12-06
+
+### Wi-Fi
+- **Fixed:** Wi-Fi monitor mode now correctly selects the monitor-capable adapter when multiple Wi-Fi interfaces are present (fixes issue #293)
+
+---
+
 ## [0.0.70] - 2026-12-05
 
 ### General

@@ -15,6 +15,7 @@ from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, ROW_H
+from tools.wifi._iface import resolve_monitor_iface
 
 _ASSETS = Path(__file__).parent / "assets"
 
@@ -140,6 +141,7 @@ ESC     Exit
 
     def _worker(self) -> None:
         try:
+            self._iface = resolve_monitor_iface(self._ctx, self._iface)
             self._iface = self._ctx.hal.wifi_monitor_mode(self._iface)
             self._ctx.hal.wifi_sniff_beacons(
                 self._iface,

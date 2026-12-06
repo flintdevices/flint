@@ -14,6 +14,7 @@ from pixie.layout import text_row_height
 from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, ROW_H
+from tools.wifi._iface import resolve_monitor_iface
 
 # Custom flat header (title text at y=3, no gradient chrome); height derived
 # from font metrics instead of a hand-picked literal (ADR-0020). Theme(), not
@@ -121,6 +122,7 @@ ESC     Exit
 
     def _worker(self, iface: str) -> None:
         try:
+            iface = resolve_monitor_iface(self._ctx, iface)
             mon_iface = self._ctx.hal.wifi_monitor_mode(iface)
             self._mon_iface = mon_iface
             self._ctx.hal.wifi_sniff_probes(mon_iface, self._on_frame, lambda: not self._running)

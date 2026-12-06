@@ -16,6 +16,7 @@ from pixie.screens.param_screen import ParamDef
 from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
 from pixie.widgets import ScrollableTable
+from tools.wifi._iface import resolve_monitor_iface
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -199,6 +200,7 @@ ESC     Exit
                 self._running = False
                 return
 
+            iface = resolve_monitor_iface(ctx, iface)
             self._mon_iface = ctx.hal.wifi_monitor_mode(iface)
 
             with self._lock:
