@@ -249,14 +249,12 @@ See [releasing.md](releasing.md) for the full release workflow.
 
 ```bash
 # on develop, after all features are merged
-make release VERSION=1.2.3
-git push origin develop
-# open a PR from develop → main, merge, then:
-git push origin main v1.2.3
+make ship VERSION=1.2.3
 ```
 
-GitHub Actions builds and publishes the `.deb` automatically when a `v*.*.*`
-tag is pushed to `main`.
+This bumps the version, generates the changelog, pushes `develop` plus the
+`v1.2.3` tag (which triggers the build), and opens the `develop` → `main`
+release PR for you to merge.
 
 ---
 
