@@ -20,6 +20,7 @@ from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
 from pixie.screens.param_screen import ParamDef
 from tools.wifi._chanhop import channel_hop_loop
+from tools.wifi._iface import resolve_monitor_iface
 
 _LOOT_DIR = str(Path.home() / "flint" / "loot" / "MultiSSIDTracker")
 
@@ -202,6 +203,7 @@ ESC     Exit
     def _sniff_worker(self, iface: str) -> None:
         self._mon_iface = None
         try:
+            iface = resolve_monitor_iface(self._ctx, iface)
             self._mon_iface = self._ctx.hal.wifi_monitor_mode(iface)
             threading.Thread(
                 target=channel_hop_loop,

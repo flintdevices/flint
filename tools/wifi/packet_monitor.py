@@ -14,6 +14,7 @@ from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import LineChart
+from tools.wifi._iface import resolve_monitor_iface
 
 _HEADER_H  = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X     = 4
@@ -243,7 +244,7 @@ ESC     Exit
             if not self._iface:
                 self._error = "No wlan interface"
                 return
-            mon_iface = self._ctx.hal.wifi_monitor_mode(self._iface)
+            mon_iface = self._ctx.hal.wifi_monitor_mode(resolve_monitor_iface(self._ctx, self._iface))
 
             def _on_tick(channel: int, count: int) -> None:
                 self._current_channel = channel

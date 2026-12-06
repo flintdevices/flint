@@ -19,6 +19,7 @@ from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
 from pixie.widgets import ScrollableTable, ROW_H
 from tools.wifi._chanhop import channel_hop_loop
+from tools.wifi._iface import resolve_monitor_iface
 
 _LOOT_DIR = str(Path.home() / "flint" / "loot" / "ProbesDump")
 _HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
@@ -213,6 +214,7 @@ ESC     Exit
     def _sniff_worker(self, iface: str) -> None:
         self._mon_iface = None
         try:
+            iface = resolve_monitor_iface(self._ctx, iface)
             self._mon_iface = self._ctx.hal.wifi_monitor_mode(iface)
             threading.Thread(
                 target=channel_hop_loop,

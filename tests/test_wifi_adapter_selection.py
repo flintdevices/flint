@@ -1,6 +1,8 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import time
+
 import pytest
 from flint.core.context import FlintContext
 from flint.hal.factory import get_hal
@@ -9,6 +11,23 @@ from flint.hal.factory import get_hal
 @pytest.fixture
 def ctx():
     return FlintContext(hal=get_hal())
+
+
+def _capture_iface(ctx, hal_method_name: str) -> list:
+    """Monkeypatch a ctx.hal sniff/monitor method to record the interface it
+    is called with, then stop the background worker that called it by
+    raising immediately -- short-circuits the (otherwise looping) mock sniff
+    implementations so the test does not need to wait out their loop.
+    """
+    calls: list = []
+    original = getattr(ctx.hal, hal_method_name)
+
+    def _recording(interface, *args, **kwargs):
+        calls.append(interface)
+        raise RuntimeError("stop-test")
+
+    setattr(ctx.hal, hal_method_name, _recording)
+    return calls, original
 
 
 # ── probe_scan ────────────────────────────────────────────────────────────────
@@ -228,4 +247,168 @@ def test_evil_twin_ok_from_config_advances_to_scan(ctx):
     t.init(ctx)
     t.on_key(ctx, "KEY1")
     assert t.current_view == "SCAN"
+    t.deinit(ctx)
+
+
+# ── regression: workers must use the HAL's monitor-capable adapter, not ───────
+# ── just the first "wlan*" name (flintdevices/flint#293) ──────────────────────
+#
+# The mock HAL's sys_net_interfaces() returns ["eth0", "wlan0", "wlan0mon"] and
+# wifi_monitor_iface() always picks "wlan0mon" as the monitor-capable one --
+# deliberately different from the naive "first wlan*" pick ("wlan0"), so these
+# tests fail if a tool reverts to the old heuristic for the interface it
+# actually switches into monitor mode / sniffs on.
+
+def test_beacon_monitor_uses_monitor_capable_iface(ctx):
+    from tools.wifi.beacon_monitor import BeaconMonitor
+    calls, original = _capture_iface(ctx, "wifi_monitor_mode")
+    t = BeaconMonitor()
+    try:
+        t.init(ctx)
+        time.sleep(0.05)
+        assert calls == ["wlan0mon"]
+    finally:
+        ctx.hal.wifi_monitor_mode = original
+        t._stop_event.set()
+        t.deinit(ctx)
+
+
+def test_packet_monitor_uses_monitor_capable_iface(ctx):
+    from tools.wifi.packet_monitor import PacketMonitor
+    calls, original = _capture_iface(ctx, "wifi_monitor_mode")
+    t = PacketMonitor()
+    try:
+        t.init(ctx)
+        time.sleep(0.05)
+        assert calls == ["wlan0mon"]
+    finally:
+        ctx.hal.wifi_monitor_mode = original
+        t._stop_event.set()
+        t.deinit(ctx)
+
+
+def test_probe_scan_uses_monitor_capable_iface(ctx):
+    from tools.wifi.probe_scan import ProbeScan
+    calls, original = _capture_iface(ctx, "wifi_monitor_mode")
+    t = ProbeScan()
+    try:
+        t.init(ctx)
+        t._toggle_capture()  # starts the sniff worker (OK / KEY1 in on_key)
+        time.sleep(0.05)
+        assert calls == ["wlan0mon"]
+    finally:
+        ctx.hal.wifi_monitor_mode = original
+        t._running = False
+        t.deinit(ctx)
+
+
+def test_multissid_tracker_uses_monitor_capable_iface(ctx):
+    from tools.wifi.multissid_tracker import MultiSSIDTracker
+    calls, original = _capture_iface(ctx, "wifi_monitor_mode")
+    t = MultiSSIDTracker()
+    try:
+        t.init(ctx)
+        t._toggle_capture()  # starts the sniff worker (OK / KEY1 in on_key)
+        time.sleep(0.05)
+        assert calls == ["wlan0mon"]
+    finally:
+        ctx.hal.wifi_monitor_mode = original
+        t._running = False
+        t.deinit(ctx)
+
+
+def test_station_scan_uses_monitor_capable_iface(ctx):
+    from tools.wifi.station_scan import StationScanTool
+    calls, original = _capture_iface(ctx, "wifi_monitor_mode")
+    t = StationScanTool()
+    try:
+        t.init(ctx)
+        time.sleep(0.05)
+        assert calls == ["wlan0mon"]
+    finally:
+        ctx.hal.wifi_monitor_mode = original
+        t._running = False
+        t.deinit(ctx)
+
+
+def test_mac_tracker_uses_monitor_capable_iface(ctx):
+    from tools.wifi.mac_tracker import MACTracker
+    calls, original = _capture_iface(ctx, "wifi_monitor_mode")
+    t = MACTracker()
+    try:
+        t.init(ctx)
+        time.sleep(0.05)
+        assert calls == ["wlan0mon"]
+    finally:
+        ctx.hal.wifi_monitor_mode = original
+        t._running = False
+        t.deinit(ctx)
+
+
+def test_evil_twin_detect_uses_monitor_capable_iface(ctx):
+    from tools.wifi.evil_twin_detect import EvilTwinDetect
+    calls, original = _capture_iface(ctx, "wifi_monitor_mode")
+    t = EvilTwinDetect()
+    try:
+        t.init(ctx)
+        time.sleep(0.05)
+        assert calls == ["wlan0mon"]
+    finally:
+        ctx.hal.wifi_monitor_mode = original
+        t._stop_event.set()
+        t._running = False
+        t.deinit(ctx)
+
+
+def test_human_detector_uses_monitor_capable_iface(ctx):
+    from tools.wifi.human_detector import HumanDetector
+    calls, original = _capture_iface(ctx, "wifi_monitor_mode")
+    t = HumanDetector()
+    try:
+        t.init(ctx)
+        assert calls == ["wlan0mon"]
+    finally:
+        ctx.hal.wifi_monitor_mode = original
+        t._stop.set()
+        t.deinit(ctx)
+
+
+def test_eapol_inject_uses_monitor_capable_iface(ctx):
+    from tools.wifi.eapol_inject import EapolInjectTool
+    calls, original = _capture_iface(ctx, "wifi_sniff_eapol")
+    t = EapolInjectTool()
+    try:
+        t.init(ctx)
+        time.sleep(0.05)
+        assert calls == ["wlan0mon"]
+    finally:
+        ctx.hal.wifi_sniff_eapol = original
+        t._stop_flag = True
+        t._running = False
+        t.deinit(ctx)
+
+
+def test_pwnagotchi_uses_monitor_capable_iface(ctx):
+    from tools.wifi.pwnagotchi import PwnagotchiDetector
+    calls, original = _capture_iface(ctx, "wifi_sniff_pwnagotchi")
+    t = PwnagotchiDetector()
+    try:
+        t.init(ctx)
+        time.sleep(0.05)
+        assert calls == ["wlan0mon"]
+    finally:
+        ctx.hal.wifi_sniff_pwnagotchi = original
+        t._stop_event.set()
+        t._running = False
+        t.deinit(ctx)
+
+
+def test_handshake_capture_default_iface_is_monitor_capable(ctx):
+    from tools.wifi.handshake_capture import HandshakeCapture
+    t = HandshakeCapture()
+    t.init(ctx)
+    t._warning.acknowledged = True
+    t._enter_config(ctx)
+    assert t._param_screen is not None
+    assert t._param_screen.values["iface"] == "wlan0mon"
     t.deinit(ctx)
