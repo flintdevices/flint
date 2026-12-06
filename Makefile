@@ -199,12 +199,14 @@ DEB_VERSION ?= $(shell python3 -c "import tomllib; print(tomllib.load(open('pypr
 
 release:
 	@test -n "$(VERSION)" || { echo "[ERROR] Usage: make release VERSION=1.2.3"; exit 1; }
+	@current=$$(git branch --show-current); \
+	test "$$current" = "develop" || { echo "[ERROR] make release must be run from develop (currently on '$$current'). git checkout develop && git pull first."; exit 1; }
 	@echo "Bumping version to $(VERSION)..."
 	sed -i 's/^version = ".*"/version = "$(VERSION)"/' pyproject.toml
 	git add pyproject.toml
 	git commit -m "chore(release): bump version to $(VERSION)"
 	git tag v$(VERSION)
-	@echo "Tagged v$(VERSION). Push with: git push origin main v$(VERSION)"
+	@echo "Tagged v$(VERSION) on develop. Run 'make ship VERSION=$(VERSION)' to push and open the release PR, or push manually: git push origin develop v$(VERSION)"
 
 changelog:
 	@test -n "$(VERSION)" || { echo "[ERROR] Usage: make changelog VERSION=1.2.3"; exit 1; }
@@ -214,7 +216,11 @@ ship:
 	@test -n "$(VERSION)" || { echo "[ERROR] Usage: make ship VERSION=1.2.3"; exit 1; }
 	$(MAKE) changelog VERSION=$(VERSION)
 	$(MAKE) release VERSION=$(VERSION)
-	git push origin main v$(VERSION)
+	git push origin develop v$(VERSION)
+	gh pr create --base main --head develop \
+	  --title "release: v$(VERSION)" \
+	  --body "Release v$(VERSION). The v$(VERSION) tag is already pushed and building (see Actions) — this PR brings main's history up to date. Merge with a merge commit, not squash, so the tagged commit stays reachable from main."
+	@echo "Pushed develop + v$(VERSION) (build already triggered) and opened the release PR against main."
 
 CC_ARM64 ?= aarch64-linux-gnu-gcc
 CC_ARMHF ?= arm-linux-gnueabihf-gcc

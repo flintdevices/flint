@@ -1,6 +1,9 @@
 # Releasing
 
-Flint uses a `.deb`-based distribution built by GitHub Actions. A single `make release` command handles the entire version bump and tagging flow; CI does the rest.
+Flint uses a `.deb`-based distribution built by GitHub Actions. Releases are
+cut from `develop`, tagged immediately (that's what triggers the build), and
+brought into `main`'s history through a PR — `main` is protected and never
+receives a direct push, release included.
 
 ---
 
@@ -8,55 +11,53 @@ Flint uses a `.deb`-based distribution built by GitHub Actions. A single `make r
 
 - Write access to the `flintdevices/flint` repository
 - `git push` access (tag push triggers the build)
+- the `gh` CLI, authenticated (`make ship` uses it to open the release PR)
 
 ---
 
 ## Release flow
 
-### 1. Make sure main is clean and tests pass
+### 1. Make sure develop is clean and tests pass
 
 ```bash
-git checkout main
+git checkout develop
 git pull
 make test && make lint
 ```
 
-### 2. Generate release notes
+### 2. Ship it
 
 ```bash
-make changelog VERSION=1.2.3
-```
-
-This opens Claude Code with the `/changelog` skill, which:
-1. Reads commits since the last tag
-2. Generates bilingual (PT+EN) release notes grouped by tool
-3. Shows a preview for you to confirm or edit
-4. Injects the block into `CHANGELOG.md` and creates a commit
-
-Review the generated `CHANGELOG.md` entry before proceeding.
-
-### 3. Bump version, commit, and tag
-
-```bash
-make release VERSION=1.2.3
+make ship VERSION=1.2.3
 ```
 
 This single command:
-1. Updates `version = "..."` in `pyproject.toml`
-2. Commits with `chore(release): bump version to 1.2.3`
-3. Creates the `v1.2.3` tag locally
+1. Runs `make changelog VERSION=1.2.3` — opens Claude Code with the
+   `/changelog` skill, which reads commits since the last tag, generates
+   bilingual (PT+EN) release notes grouped by tool, and commits the
+   `CHANGELOG.md` update
+2. Runs `make release VERSION=1.2.3` — bumps `version = "..."` in
+   `pyproject.toml`, commits `chore(release): bump version to 1.2.3`, and
+   creates the `v1.2.3` tag, all on `develop` (refuses to run from any other
+   branch)
+3. Pushes `develop` and the `v1.2.3` tag — **pushing the tag is what
+   triggers the GitHub Actions release build**, independent of `main`
+4. Opens a PR from `develop` into `main` via `gh pr create`, so main's
+   history catches up with a review instead of a direct push
 
-### 4. Push
+Review the generated `CHANGELOG.md` entry (step 1) before it's committed if
+you're running the steps by hand instead of `make ship`.
 
-```bash
-git push origin main v1.2.3
-```
+### 3. Merge the release PR
 
-Pushing the tag triggers the GitHub Actions release workflow.
+Merge it with a **merge commit, not squash** — squashing would leave the
+`v1.2.3` tag pointing at a commit no longer reachable from `main`'s history.
 
-### 5. GitHub Actions takes over
+### 4. GitHub Actions takes over
 
-The [release workflow](.github/workflows/release.yml) runs automatically:
+The [release workflow](.github/workflows/release.yml) runs automatically as
+soon as the tag is pushed in step 2 above (it does not wait for the PR to
+merge):
 
 1. Checks out the code at the tag
 2. Extracts the version from the tag name (`v1.2.3` → `1.2.3`)
@@ -64,6 +65,18 @@ The [release workflow](.github/workflows/release.yml) runs automatically:
 4. Creates a GitHub Release and uploads `flint_1.2.3_all.deb` as an artifact
 
 Monitor progress at: `https://github.com/flintdevices/flint/actions`
+
+### Doing it by hand
+
+If you want each step reviewable instead of running `make ship`:
+
+```bash
+git checkout develop && git pull
+make changelog VERSION=1.2.3   # review the CHANGELOG.md diff
+make release VERSION=1.2.3     # review pyproject.toml + the tag
+git push origin develop v1.2.3
+gh pr create --base main --head develop --title "release: v1.2.3"
+```
 
 ---
 
