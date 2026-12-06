@@ -1,0 +1,11 @@
+# Default: every PR needs a review from the maintainer.
+* @marivaaldo
+
+# Areas with lasting architectural / legal / supply-chain impact always
+# require the maintainer's review, even if other owners are added later.
+/flint/hal/ @marivaaldo
+/pixie/ @marivaaldo
+/.github/ @marivaaldo
+/pyproject.toml @marivaaldo
+/LICENSE @marivaaldo
+/adr/ @marivaaldo

@@ -1,6 +1,9 @@
 <div align="center">
   <img src="docs/flint_logo.png" alt="Flint" width="320" />
   <h1>Flint | Security Research Firmware</h1>
+
+  [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+  [![CI](https://github.com/flintdevices/flint/actions/workflows/ci.yml/badge.svg)](https://github.com/flintdevices/flint/actions/workflows/ci.yml)
 </div>
 
 Security research firmware for the M5Stack CardputerZero, written in Python.
@@ -314,4 +317,8 @@ See [docs/tool-development.md](docs/tool-development.md) for the full guide.
 - [Architecture](docs/architecture.md) — threading model, design decisions
 - [Prerequisites](docs/prerequisites.md) — platform setup
 - [Tool development](docs/tool-development.md) — step-by-step guide
-- [Contributing](docs/contributing.md) — PR process
+- [Contributing](CONTRIBUTING.md) — PR process, full guide at [docs/contributing.md](docs/contributing.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md) — reporting a vulnerability
+- [AGENTS.md](AGENTS.md) — architecture/rules reference for AI coding agents
+- [License](LICENSE) — GPL-3.0
