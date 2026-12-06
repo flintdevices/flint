@@ -47,7 +47,7 @@ jobs:
             dist/flint_${{ env.VERSION }}_armhf.deb
 
       - name: Upload debs as artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: deb-packages
           path: |
