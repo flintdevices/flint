@@ -141,10 +141,15 @@ Format: `type(scope): description`
 ## Release flow
 
 ```bash
-make changelog VERSION=1.2.3   # generate release notes via /changelog skill → CHANGELOG.md
-make release VERSION=1.2.3     # bump pyproject.toml version, commit, tag
-git push origin main v1.2.3    # triggers GitHub Actions release workflow → builds .deb
+make ship VERSION=1.2.3   # from develop: changelog + version bump/tag + push + release PR to main
 ```
+
+Breaks down into `make changelog VERSION=1.2.3` (generates release notes via
+the `/changelog` skill → `CHANGELOG.md`), `make release VERSION=1.2.3`
+(bumps `pyproject.toml`, commits, tags — refuses to run outside `develop`),
+then pushing `develop` + the tag (the tag push is what triggers the GitHub
+Actions release build) and opening the `develop` → `main` PR. See
+[docs/releasing.md](docs/releasing.md) for the full flow.
 
 Build a `.deb` locally for testing:
 ```bash
