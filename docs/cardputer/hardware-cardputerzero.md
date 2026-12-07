@@ -388,6 +388,31 @@ HAT port USB via GL852G port 4 (`GL_USB4_D_P/N`), switched by U30.
 
 Combined current limit for USB-A + USB-C LEFT: **1 A**.
 
+## USB Host/Slave switch
+
+A physical toggle switch on the **left side** of the device selects the role
+of the single CM0 dwc2 USB controller (confirmed on real hardware,
+2026-12-07 — not documented in the schematic-derived sections above, only in
+the official M5Stack docs at <https://docs.m5stack.com/en/CardputerZero>):
+
+| Switch position | dwc2 routed to | Effect |
+|------------------|-----------------|--------|
+| **Host** (right) | Internal GL852G hub | USB-A, left USB-C, HAT port, and the onboard Ethernet dongle all work; CM0 acts as a USB host. Status LED: green, on. |
+| **Slave** (left) | Right-side USB-C port directly | CM0 acts as a USB **device/gadget** to whatever host is plugged into the right-side USB-C port. The hub and everything behind it (USB-A, left USB-C, HAT, Ethernet) goes offline. |
+
+This is the switch the BadUSB tool (`tools/badusb/`) depends on: it needs the
+right-side USB-C port wired directly to the dwc2 controller, which only
+happens in Slave position. There is no software override — the role is
+selected entirely by this physical switch; `config.txt`'s `dtoverlay=dwc2`
+(bare, dual-role) does not pick a side.
+
+Confirmed live: binding a configfs HID gadget while in Host mode left
+`/sys/class/udc/*/state` at `not attached` and never disturbed the hub. The
+same bind in Slave mode, with a cable in the right-side USB-C port, produced
+`state: configured` and a real enumeration on the far end (`dmesg`: `new
+device is high-speed`, `new address N`; confirmed in Windows Device Manager
+as a new HID keyboard).
+
 ---
 
 ## I²C Bus Summary

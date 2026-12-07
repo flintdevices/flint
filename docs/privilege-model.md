@@ -124,3 +124,24 @@ the current example (ADR-0021). If a vendor binary needs real root and is a genu
 executable that drops privilege on its own after acquiring what it needs, raising it to
 `root:root 4755` next to flint's own wrappers — guarded by a file-existence check if it is
 optional — is preferable to writing a new flint-owned wrapper around code we don't control.
+
+## Device-node access via udev
+
+Some hardware is reached through a device file (`/dev/...`) rather than a
+binary that needs capabilities. For those, a udev rule grants group ownership
+instead of setcap/setuid — the device file itself becomes group-readable/
+writable, and the target user is added to that group at install time.
+
+| Device | Group | Rule file | Justification |
+|--------|-------|-----------|----------------|
+| `/dev/hidg*` | `flint-hid` | `/lib/udev/rules.d/99-flint-hid.rules` | USB HID gadget output for the BadUSB tool (`hid_inject`) — root-owned (0600) by default |
+
+### How to add a new device-node rule
+
+1. Create a dedicated system group in `postinst` (`groupadd --system <name>`)
+   rather than reusing an unrelated one like `video`/`gpio` — keep capability
+   boundaries legible.
+2. Add the target user to that group (`usermod -aG <name> "$TARGET_USER"`).
+3. Write a rule under `/lib/udev/rules.d/`: `KERNEL=="<pattern>", MODE="0660", GROUP="<name>"`.
+4. `udevadm control --reload-rules && udevadm trigger` so it applies without a reboot.
+5. Add a row to the table above and document the device in this file.
