@@ -45,3 +45,48 @@ def test_mock_hid_inject_multiline_script(hal):
     script = "DELAY 500\nSTRING Hello\nENTER\n"
     result = hal.hid_inject(script)
     assert result is None
+
+
+def test_mock_hid_inject_digits_and_punctuation(hal):
+    assert hal.hid_inject("STRING line1, line2.\n") is None
+
+
+def test_mock_hid_inject_function_keys_and_arrows(hal):
+    assert hal.hid_inject("F5\nUP\nDOWN\nLEFT\nRIGHT\n") is None
+
+
+def test_real_hid_inject_rejects_non_us_layout(monkeypatch, tmp_path):
+    from flint.hal.real.hid import RealHidHAL
+
+    fake_dev = tmp_path / "hidg0"
+    monkeypatch.setattr("flint.hal.real.hid._HID_DEVICE", str(fake_dev))
+    hal = RealHidHAL()
+    with pytest.raises(NotImplementedError):
+        hal.inject("STRING hi\n", layout="br")
+
+
+def test_real_hid_inject_multi_modifier_line(monkeypatch, tmp_path):
+    from flint.hal.real.hid import RealHidHAL
+
+    fake_dev = tmp_path / "hidg0"
+    monkeypatch.setattr("flint.hal.real.hid._HID_DEVICE", str(fake_dev))
+    hal = RealHidHAL()
+    hal.inject("CTRL ALT DELETE\n")
+    written = fake_dev.read_bytes()
+    # one press report (modifiers set, keycode set) + one release report (all zero)
+    assert len(written) == 16
+    press = written[:8]
+    assert press[0] == (0x01 | 0x04)          # CTRL | ALT modifier bits
+    assert press[2] != 0                       # DELETE keycode present
+    assert written[8:] == bytes(8)             # release report
+
+
+def test_real_hid_inject_digit_and_punctuation_keys(monkeypatch, tmp_path):
+    from flint.hal.real.hid import RealHidHAL
+
+    fake_dev = tmp_path / "hidg0"
+    monkeypatch.setattr("flint.hal.real.hid._HID_DEVICE", str(fake_dev))
+    hal = RealHidHAL()
+    hal.inject("STRING 1,.\n")
+    written = fake_dev.read_bytes()
+    assert len(written) == 6 * 8               # 3 chars = 3 press+release pairs
