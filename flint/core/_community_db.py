@@ -36,13 +36,16 @@ def fetch_tarball(
     accept: Callable[[PurePosixPath], "PurePosixPath | None"],
     on_progress: Callable[[str, int, int | None], None],
     should_stop: Callable[[], bool],
+    empty_message: str = "The archive contained no matching files.",
     max_archive_bytes: int = _DEFAULT_MAX_ARCHIVE_BYTES,
     max_unpacked_bytes: int = _DEFAULT_MAX_UNPACKED_BYTES,
     max_file_bytes: int = _DEFAULT_MAX_FILE_BYTES,
 ) -> int:
     """Download the whole repo at ``url`` as a tarball and extract only the
     members ``accept`` keeps. ``accept`` receives each member's path with its
-    top-level folder already stripped off."""
+    top-level folder already stripped off. ``empty_message`` lets each caller
+    phrase the "nothing matched" error in its own terms (e.g. "no .ir
+    files")."""
 
     def populate(staging: Path) -> int:
         archive = staging.parent / "archive.tar.gz"
@@ -58,7 +61,7 @@ def fetch_tarball(
         count = extract_tarball(archive, staging, accept_stripped, max_file_bytes,
                                 max_unpacked_bytes, on_progress, should_stop, stage="unpack")
         if count == 0:
-            raise DownloadError("The archive contained no matching files.")
+            raise DownloadError(empty_message)
         check_stop(should_stop)
         return count
 
@@ -70,6 +73,7 @@ def fetch_tree_subdir(
     accept: Callable[[PurePosixPath], "PurePosixPath | None"],
     on_progress: Callable[[str, int, int | None], None],
     should_stop: Callable[[], bool],
+    empty_message: str = "The file listing contained no matching files.",
     max_tree_bytes: int = _DEFAULT_MAX_TREE_BYTES,
     max_unpacked_bytes: int = _DEFAULT_MAX_UNPACKED_BYTES,
     max_file_bytes: int = _DEFAULT_MAX_FILE_BYTES,
@@ -78,7 +82,8 @@ def fetch_tree_subdir(
     """List ``subdir`` via the Git Trees API (``tree_url``) and fetch each
     matching file from ``raw_base/subdir/<path>``. ``accept`` receives each
     entry's path relative to ``subdir`` and returns the path to extract to,
-    or None to skip it."""
+    or None to skip it. ``empty_message`` lets each caller phrase the
+    "nothing matched" error in its own terms (e.g. "no .sub files")."""
     prefix = f"{subdir}/"
 
     def safe_relative(path: str) -> "PurePosixPath | None":
@@ -113,7 +118,7 @@ def fetch_tree_subdir(
     def populate(staging: Path) -> int:
         entries = list_entries()
         if not entries:
-            raise DownloadError("The file listing contained no matching files.")
+            raise DownloadError(empty_message)
 
         def url_for(rel: PurePosixPath) -> str:
             rel_url = "/".join(urllib.parse.quote(p) for p in rel.parts)
