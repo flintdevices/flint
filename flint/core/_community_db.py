@@ -74,6 +74,7 @@ def fetch_tree_subdir(
     on_progress: Callable[[str, int, int | None], None],
     should_stop: Callable[[], bool],
     empty_message: str = "The file listing contained no matching files.",
+    list_stage: str = "list",
     max_tree_bytes: int = _DEFAULT_MAX_TREE_BYTES,
     max_unpacked_bytes: int = _DEFAULT_MAX_UNPACKED_BYTES,
     max_file_bytes: int = _DEFAULT_MAX_FILE_BYTES,
@@ -95,7 +96,11 @@ def fetch_tree_subdir(
         return accept(PurePosixPath(*parts))
 
     def list_entries() -> list[PurePosixPath]:
-        raw = fetch_bytes(tree_url, max_tree_bytes)
+        on_progress(list_stage, 0, None)
+        try:
+            raw = fetch_bytes(tree_url, max_tree_bytes)
+        except DownloadError as exc:
+            raise DownloadError(f"Could not list files: {exc}") from exc
         check_stop(should_stop)
         try:
             data = json.loads(raw)
@@ -119,6 +124,7 @@ def fetch_tree_subdir(
         entries = list_entries()
         if not entries:
             raise DownloadError(empty_message)
+        on_progress(list_stage, len(entries), len(entries))
 
         def url_for(rel: PurePosixPath) -> str:
             rel_url = "/".join(urllib.parse.quote(p) for p in rel.parts)
