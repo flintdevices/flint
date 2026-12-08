@@ -264,6 +264,43 @@ def draw_card(
     draw.line([(x0, y0), (x0, y1)], fill=accent, width=1)
 
 
+def _wrap_alert_lines(message: str, font: Any, max_width: int) -> list[str]:
+    """Greedy word-wrap ``message`` to fit ``max_width`` px in ``font``."""
+    measurer = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+
+    def width_of(s: str) -> float:
+        try:
+            return measurer.textlength(s, font=font)
+        except Exception:
+            return len(s) * 6
+
+    lines: list[str] = []
+    for raw_line in message.splitlines() or [""]:
+        words = raw_line.split()
+        if not words:
+            lines.append("")
+            continue
+        cur = words[0]
+        for word in words[1:]:
+            candidate = f"{cur} {word}"
+            if width_of(candidate) <= max_width:
+                cur = candidate
+            else:
+                lines.append(cur)
+                cur = word
+        lines.append(cur)
+    return lines
+
+
+def _ellipsize(line: str, font: Any, max_width: int) -> str:
+    measurer = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    if measurer.textlength(line, font=font) <= max_width:
+        return line
+    while line and measurer.textlength(line + "…", font=font) > max_width:
+        line = line[:-1]
+    return line + "…"
+
+
 def draw_alert(
     img: Image.Image,
     xy: tuple[int, int, int, int],
@@ -286,15 +323,22 @@ def draw_alert(
     bg_rgba, border_c = specs.get(variant, specs["info"])
 
     x0, y0, x1, y1 = xy
+    text_x, text_y = x0 + 6, y0 + 2
+    max_width = max(1, (x1 - text_x) - 2)
+    line_h = TEXT_SIZE["sm"] + 3
+    max_lines = max(1, (y1 - text_y) // line_h)
+    lines = _wrap_alert_lines(message, font, max_width)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = _ellipsize(lines[-1], font, max_width)
 
     if img.mode == "RGBA":
         pil_draw = ImageDraw.Draw(img)
         pil_draw.rectangle([x0, y0, x1, y1], fill=bg_rgba)
         pil_draw.rectangle([x0, y0, x0 + 3, y1], fill=(*border_c, 255))
-        if draw is not None:
-            draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
-        else:
-            pil_draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
+        text_target = draw if draw is not None else pil_draw
+        for i, line in enumerate(lines):
+            text_target.text((text_x, text_y + i * line_h), line, fill=TEXT_PRIMARY, font=font)
     else:
         overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
         d = ImageDraw.Draw(overlay)
@@ -302,11 +346,9 @@ def draw_alert(
         d.rectangle([x0, y0, x0 + 3, y1], fill=(*border_c, 255))
         blended = _blend_rgba_over_rgb(img, overlay)
         img.paste(blended)
-        if draw is not None:
-            draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
-        else:
-            pil_draw = ImageDraw.Draw(img)
-            pil_draw.text((x0 + 6, y0 + 2), message, fill=TEXT_PRIMARY, font=font)
+        text_target = draw if draw is not None else ImageDraw.Draw(img)
+        for i, line in enumerate(lines):
+            text_target.text((text_x, text_y + i * line_h), line, fill=TEXT_PRIMARY, font=font)
 
 
 def draw_tool_header(

@@ -36,7 +36,7 @@ body:
         - IR
         - RF / SDR
         - GPS
-        - HID / BadUSB
+        - HID / BadKB
         - Network
         - UI / pixie
         - HAL

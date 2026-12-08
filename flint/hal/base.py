@@ -287,6 +287,12 @@ class FlintHAL(ABC):
         """Inject keystrokes via USB HID gadget. script uses Ducky Script syntax."""
         ...
 
+    @abstractmethod
+    def hid_configure_gadget(self, manufacturer: str, product: str, vid: str, pid: str) -> None:
+        """Reconfigure the USB HID gadget's identity (manufacturer/product strings,
+        4-hex-digit vid/pid) and persist it for the next boot."""
+        ...
+
     # System
     @abstractmethod
     def sys_exec(self, argv: list[str]) -> tuple[int, str]:

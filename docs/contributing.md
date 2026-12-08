@@ -67,7 +67,7 @@ flint/core/       — tool contract (@flint_tool), registry, FlintContext
 ## Picking something to work on
 
 Browse the [Feature Roadmap](roadmap-features.md) — every `🔲 Planned` row is open.
-The roadmap covers 19 categories (WiFi, BLE, NFC, BadUSB, GPS, SDR, IR, RF, and more)
+The roadmap covers 19 categories (WiFi, BLE, NFC, BadKB, GPS, SDR, IR, RF, and more)
 with over 100 features across all complexity levels.
 
 1. Find a feature you want to implement
