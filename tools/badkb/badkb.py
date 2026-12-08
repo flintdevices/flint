@@ -21,9 +21,9 @@ from pixie.keys import KEY1
 from pixie.screens.file_browser_screen import FileBrowserScreen
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.widgets import Modal, ProgressBar, RadarPulse, StepTracker
-from tools.badusb import _ducky, _payloaddb
-from tools.badusb._config import BadKbConfigStore
-from tools.badusb._library import PayloadLibrary
+from tools.badkb import _ducky, _payloaddb
+from tools.badkb._config import BadKbConfigStore
+from tools.badkb._library import PayloadLibrary
 
 _HOME, _BROWSE, _DOWNLOAD, _RUN = "home", "browse", "download", "run"
 _DL_STEPS = ["List", "Download", "Done"]
@@ -37,8 +37,8 @@ def _anim_phase() -> float:
 
 
 @flint_tool
-class BadUsbTool:
-    id = "badusb"
+class BadKbTool:
+    id = "badkb"
     name = "BadKB"
     category = "BadKB"
     icon = ""  # fa-keyboard

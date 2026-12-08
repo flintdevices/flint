@@ -1,4 +1,4 @@
-"""Screen-state-machine contract for the BadUSB tool: navigation and key
+"""Screen-state-machine contract for the BadKB tool: navigation and key
 handling, mocked HAL. Follows the same shape as tests covering
 tools/rf/subghz.py's Home/Browse/Download screens."""
 import os
@@ -7,14 +7,14 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 import pytest
 from unittest.mock import MagicMock
 
-from tools.badusb.badusb import BadUsbTool
+from tools.badkb.badkb import BadKbTool
 
 
 @pytest.fixture
 def tool(tmp_path):
-    from tools.badusb._library import PayloadLibrary
+    from tools.badkb._library import PayloadLibrary
 
-    t = BadUsbTool(library=PayloadLibrary(root=tmp_path))
+    t = BadKbTool(library=PayloadLibrary(root=tmp_path))
     ctx = MagicMock()
     ctx.hal.hid_inject = MagicMock()
     t.init(ctx)

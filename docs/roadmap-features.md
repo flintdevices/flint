@@ -204,7 +204,7 @@
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
-| 13.1 | BadKB (DuckyScript) | ✅ | 🟡 | `tools/badusb/badusb.py` | [#92](https://github.com/flintdevices/flint/issues/92) |
+| 13.1 | BadKB (DuckyScript) | ✅ | 🟡 | `tools/badkb/badkb.py` | [#92](https://github.com/flintdevices/flint/issues/92) |
 | 13.2 | USB Keylogger | 🔲 | 🔴 | `tools/system/usb_keylogger.py` | [#93](https://github.com/flintdevices/flint/issues/93) |
 | 13.3 | BadKB Detector | 🔲 | 🟡 | `tools/system/badusb_detector.py` | [#94](https://github.com/flintdevices/flint/issues/94) |
 | 13.4 | Auto-Clicker | 🔲 | 🟡 | `tools/system/clicker.py` | [#95](https://github.com/flintdevices/flint/issues/95) |

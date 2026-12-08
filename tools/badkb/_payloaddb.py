@@ -1,5 +1,5 @@
 """Download the UberGuidoZ/Flipper community BadUSB payload collection
-(GPL-3.0) into the user's BadUSB folder.
+(GPL-3.0) into the user's BadKB folder.
 
 Thin wrapper over flint.core._community_db.fetch_tree_subdir — see
 flint/core/_community_db.py and flint/core/_downloader.py for the actual

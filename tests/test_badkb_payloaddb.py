@@ -25,7 +25,7 @@ def _raw_tree(tmp_path, files):
 
 
 def test_download_extracts_payloads_and_skips_readme(tmp_path):
-    from tools.badusb import _payloaddb
+    from tools.badkb import _payloaddb
 
     tree_url = _tree(tmp_path, [
         ("BadUSB/Windows/reverse_shell.txt", "blob", 7),

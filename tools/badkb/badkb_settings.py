@@ -13,7 +13,7 @@ from flint.core.tool import flint_tool
 from pixie.keys import KEY1, KEY2, KEY3
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
 from pixie.widgets import Modal
-from tools.badusb._config import (
+from tools.badkb._config import (
     CONNECTION_CHOICES,
     DEFAULT_MANUFACTURER,
     DEFAULT_PID,

@@ -6,8 +6,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from pixie.keys import KEY1, KEY2, KEY3
-from tools.badusb._config import BadKbConfig
-from tools.badusb.badkb_settings import BadKbSettingsTool
+from tools.badkb._config import BadKbConfig
+from tools.badkb.badkb_settings import BadKbSettingsTool
 
 
 class _FakeStore:

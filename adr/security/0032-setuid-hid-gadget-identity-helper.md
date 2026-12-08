@@ -12,7 +12,7 @@ Date: 2026-12-08
 
 BadUSB was renamed BadKB (the category now anticipates a future BLE transport alongside
 USB — see roadmap item 13.6/22.1 "BadUSB via BLE (BadKB)"). Its new Settings screen
-(`tools/badusb/badkb_settings.py`) lets the user change the gadget's manufacturer string,
+(`tools/badkb/badkb_settings.py`) lets the user change the gadget's manufacturer string,
 product string, and USB VID/PID — mirroring the Flipper Zero Momentum firmware's Bad USB/BLE
 config screen.
 
@@ -68,7 +68,7 @@ the same allowlist again (defense in depth) and calls the helper via the injecte
 `FlintHWUnavailableError` on a non-zero exit. `MockHidHAL` records the call for tests instead
 of touching any filesystem.
 
-`BadKbConfigStore` (`tools/badusb/_config.py`) persists the same four fields plus `layout`
+`BadKbConfigStore` (`tools/badkb/_config.py`) persists the same four fields plus `layout`
 and `connection` to `~/.flint/badkb.json` for the Settings screen's own display — a separate,
 unprivileged, user-owned file from `/etc/flint/hid-gadget.conf`, which only the privileged
 helper (running as root) ever writes.

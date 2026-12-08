@@ -400,7 +400,7 @@ the official M5Stack docs at <https://docs.m5stack.com/en/CardputerZero>):
 | **Host** (right) | Internal GL852G hub | USB-A, left USB-C, HAT port, and the onboard Ethernet dongle all work; CM0 acts as a USB host. Status LED: green, on. |
 | **Slave** (left) | Right-side USB-C port directly | CM0 acts as a USB **device/gadget** to whatever host is plugged into the right-side USB-C port. The hub and everything behind it (USB-A, left USB-C, HAT, Ethernet) goes offline. |
 
-This is the switch the BadKB tool (`tools/badusb/`) depends on: it needs the
+This is the switch the BadKB tool (`tools/badkb/`) depends on: it needs the
 right-side USB-C port wired directly to the dwc2 controller, which only
 happens in Slave position. There is no software override — the role is
 selected entirely by this physical switch; `config.txt`'s `dtoverlay=dwc2`
