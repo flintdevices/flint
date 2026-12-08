@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.72] - 2026-12-08
+
+### BadKB
+- **New:** BadKB tool for executing USB HID keyboard payloads via USB, with community library support (UberGuidoZ), customizable gadget settings (keyboard layout, manufacturer, product, VID/PID), and automatic USB suspend recovery
+
+---
+
 ## [0.0.71] - 2026-12-06
 
 ### Wi-Fi
