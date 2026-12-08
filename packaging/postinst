@@ -286,6 +286,16 @@ fi
 # right-side USB-C port (see docs/cardputer/hardware-cardputerzero.md) — in
 # Host mode there is no UDC to bind to, and the ExecStart below degrades to a
 # harmless no-op (logged WARN, service still reports success).
+#
+# max_speed must be capped to full-speed: a configfs gadget left at its
+# kernel default (super-speed-plus) advertises USB 3.x BOS/LPM capability
+# the Pi's dwc2 controller cannot actually deliver (dwc2 negotiates
+# high-speed at best). That mismatch left the link stuck suspended
+# (DSTS.SUSPSTS=1) against a real host, which made every hid_inject() write
+# fail with EAGAIN even though the gadget showed "configured" — confirmed on
+# a real CardputerZero, 2026-12-08. A HID keyboard has no throughput need for
+# anything above full-speed anyway (matches how dedicated BadUSB hardware,
+# e.g. the Flipper Zero's STM32, always enumerates).
 if command -v systemctl >/dev/null 2>&1; then
   cat > /etc/systemd/system/flint-hid-gadget.service << 'EOF'
 [Unit]
@@ -303,6 +313,7 @@ ExecStart=/bin/sh -c '\
   [ -d "$G" ] && exit 0; \
   mkdir -p "$G"; cd "$G"; \
   echo 0x1d6b > idVendor; echo 0x0104 > idProduct; \
+  echo full-speed > max_speed; \
   mkdir -p strings/0x409; \
   echo flint-hid-0001 > strings/0x409/serialnumber; \
   echo flint > strings/0x409/manufacturer; \
