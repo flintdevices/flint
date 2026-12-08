@@ -100,6 +100,20 @@ for grp in video input tty gpio; do
   fi
 done
 
+# flint-hid group: grants /dev/hidg* access for the BadKB tool's USB HID
+# gadget, without making the device world-writable or requiring root.
+if ! getent group flint-hid >/dev/null; then
+  groupadd --system flint-hid
+fi
+usermod -aG flint-hid "$TARGET_USER" || true
+
+mkdir -p /lib/udev/rules.d
+cat > /lib/udev/rules.d/99-flint-hid.rules << 'EOF'
+KERNEL=="hidg*", MODE="0660", GROUP="flint-hid"
+EOF
+udevadm control --reload-rules 2>/dev/null || true
+udevadm trigger --subsystem-match=usb 2>/dev/null || true
+
 # Enable SPI if this is a Raspberry Pi and SPI is not already active.
 # Required for e-ink targets (rpi3b-eink, Waveshare 2.13" V4 on SPI0).
 # Boot config location differs between RPi OS versions:
@@ -161,7 +175,8 @@ chown root:root \
   /usr/lib/flint/helpers/flint-ap-down \
   /usr/lib/flint/helpers/flint-nat-up \
   /usr/lib/flint/helpers/flint-nat-down \
-  /usr/lib/flint/helpers/flint-cap-overlay
+  /usr/lib/flint/helpers/flint-cap-overlay \
+  /usr/lib/flint/helpers/flint-hid-gadget
 chmod 4755 \
   /usr/lib/flint/helpers/flint-iface-monitor \
   /usr/lib/flint/helpers/flint-iface-managed \
@@ -169,7 +184,8 @@ chmod 4755 \
   /usr/lib/flint/helpers/flint-ap-down \
   /usr/lib/flint/helpers/flint-nat-up \
   /usr/lib/flint/helpers/flint-nat-down \
-  /usr/lib/flint/helpers/flint-cap-overlay
+  /usr/lib/flint/helpers/flint-cap-overlay \
+  /usr/lib/flint/helpers/flint-hid-gadget
 
 # mdk4 (used by Beacon Spam) is a vendor binary, not one of ours, and it is
 # optional like arp-scan/iw/nmap below — but unlike those, `setcap` cannot make
@@ -264,4 +280,63 @@ WantedBy=multi-user.target
 EOF
   systemctl daemon-reload || true
   systemctl enable --now flint-caps.service || true
+fi
+
+# Create flint-hid-gadget.service — binds a USB HID gadget (/dev/hidg0) at
+# boot for the BadKB tool. Only takes effect when the CardputerZero's
+# physical Host/Slave USB switch is in Slave position with a cable in the
+# right-side USB-C port (see docs/cardputer/hardware-cardputerzero.md) — in
+# Host mode there is no UDC to bind to, and the ExecStart below degrades to a
+# harmless no-op (logged WARN, service still reports success).
+#
+# max_speed must be capped to full-speed: a configfs gadget left at its
+# kernel default (super-speed-plus) advertises USB 3.x BOS/LPM capability
+# the Pi's dwc2 controller cannot actually deliver (dwc2 negotiates
+# high-speed at best). That mismatch left the link stuck suspended
+# (DSTS.SUSPSTS=1) against a real host, which made every hid_inject() write
+# fail with EAGAIN even though the gadget showed "configured" — confirmed on
+# a real CardputerZero, 2026-12-08. A HID keyboard has no throughput need for
+# anything above full-speed anyway (matches how dedicated BadKB hardware,
+# e.g. the Flipper Zero's STM32, always enumerates).
+if command -v systemctl >/dev/null 2>&1; then
+  cat > /etc/systemd/system/flint-hid-gadget.service << 'EOF'
+[Unit]
+Description=Create the flint USB HID gadget (BadKB)
+DefaultDependencies=no
+After=local-fs.target sys-kernel-config.mount
+Before=flint.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '\
+  set -e; \
+  G=/sys/kernel/config/usb_gadget/flint-hid; \
+  [ -d "$G" ] && exit 0; \
+  MANUF="flint"; PROD="flint BadKB"; VID="0x1d6b"; PID="0x0104"; \
+  [ -f /etc/flint/hid-gadget.conf ] && . /etc/flint/hid-gadget.conf; \
+  mkdir -p "$G"; cd "$G"; \
+  echo "$VID" > idVendor; echo "$PID" > idProduct; \
+  echo full-speed > max_speed; \
+  mkdir -p strings/0x409; \
+  echo flint-hid-0001 > strings/0x409/serialnumber; \
+  echo "$MANUF" > strings/0x409/manufacturer; \
+  echo "$PROD" > strings/0x409/product; \
+  mkdir -p configs/c.1/strings/0x409; \
+  echo "BadKB" > configs/c.1/strings/0x409/configuration; \
+  echo 120 > configs/c.1/MaxPower; \
+  mkdir -p functions/hid.usb0; \
+  echo 1 > functions/hid.usb0/protocol; \
+  echo 1 > functions/hid.usb0/subclass; \
+  echo 8 > functions/hid.usb0/report_length; \
+  printf "\\x05\\x01\\x09\\x06\\xa1\\x01\\x05\\x07\\x19\\xe0\\x29\\xe7\\x15\\x00\\x25\\x01\\x75\\x01\\x95\\x08\\x81\\x02\\x95\\x06\\x75\\x08\\x15\\x00\\x25\\x65\\x05\\x07\\x19\\x00\\x29\\x65\\x81\\x00\\xc0" > functions/hid.usb0/report_desc; \
+  ln -s functions/hid.usb0 configs/c.1/; \
+  UDC=$(ls /sys/class/udc | head -n1); \
+  [ -n "$UDC" ] && echo "$UDC" > UDC || echo "WARN: no UDC found, gadget not bound" >&2'
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload || true
+  systemctl enable --now flint-hid-gadget.service || true
 fi

@@ -200,13 +200,13 @@
 | 12.5 | Auto Loot Exfil | 🔲 | 🟡 | `tools/system/loot_exfil.py` | [#91](https://github.com/flintdevices/flint/issues/91) |
 ---
 
-## 13. BadUSB / HID
+## 13. BadKB / HID
 
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
-| 13.1 | BadUSB (DuckyScript) | ⚠️ | 🟡 | `tools/system/badusb.py` | [#92](https://github.com/flintdevices/flint/issues/92) |
+| 13.1 | BadKB (DuckyScript) | ✅ | 🟡 | `tools/badkb/badkb.py` | [#92](https://github.com/flintdevices/flint/issues/92) |
 | 13.2 | USB Keylogger | 🔲 | 🔴 | `tools/system/usb_keylogger.py` | [#93](https://github.com/flintdevices/flint/issues/93) |
-| 13.3 | BadUSB Detector | 🔲 | 🟡 | `tools/system/badusb_detector.py` | [#94](https://github.com/flintdevices/flint/issues/94) |
+| 13.3 | BadKB Detector | 🔲 | 🟡 | `tools/system/badusb_detector.py` | [#94](https://github.com/flintdevices/flint/issues/94) |
 | 13.4 | Auto-Clicker | 🔲 | 🟡 | `tools/system/clicker.py` | [#95](https://github.com/flintdevices/flint/issues/95) |
 | 13.5 | U2F / FIDO2 Emulator | 🔲 | 🔴 | `tools/system/u2f_emulator.py` | [#96](https://github.com/flintdevices/flint/issues/96) |
 | 13.6 | BadUSB via BLE (BadKB) | 🔲 | 🔴 | `tools/system/badusb_ble.py` |
@@ -371,7 +371,7 @@
 | TV-B-Gone | 17 codes implemented vs ~279 in full database (94% missing) |
 | BLE Scan | Missing AirTag, Meta Ray-Ban detection |
 | PMKID Capture | Only passive; active injection mode missing |
-| BadUSB | HAL exists but no file browser/selector UI |
+| BadKB | File browser/selector UI shipped; BLE connection still planned |
 | WebUI | Partial — needs richer UI |
 
 ### High Priority (foundations for other features)
@@ -385,7 +385,7 @@
 | 5 | ARP MITM | 🟡 | DNS Spoof, Responder |
 | 6 | BLE Spam | 🟡 | — |
 | 7 | MAC Changer | 🟢 | General evasion |
-| 8 | BadUSB UI tool | 🟡 | HAL: HID (exists) |
+| 8 | BadKB UI tool | 🟡 | HAL: HID (exists) |
 
 ### Good for First-Time Contributors
 

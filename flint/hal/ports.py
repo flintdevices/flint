@@ -87,6 +87,7 @@ class SysPort(Protocol):
 @runtime_checkable
 class HidPort(Protocol):
     def inject(self, script: str, layout: str = "us") -> None: ...
+    def configure_gadget(self, manufacturer: str, product: str, vid: str, pid: str) -> None: ...
 
 
 @runtime_checkable
