@@ -195,6 +195,16 @@ h        This help
             else:
                 try:
                     self._ctx.hal.hid_inject(line, layout="us")
+                except PermissionError:
+                    with self._lock:
+                        if gen == self._gen:
+                            self._running = False
+                            self._notice = (
+                                "No permission for the HID device. If BadUSB "
+                                "was just installed or updated, reboot the "
+                                "device once so the new permissions apply.")
+                            self._notice_variant = "error"
+                    return
                 except OSError as exc:
                     with self._lock:
                         if gen == self._gen:
