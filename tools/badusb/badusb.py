@@ -20,13 +20,19 @@ from flint.ui.theme import Theme
 from pixie.keys import KEY1
 from pixie.screens.file_browser_screen import FileBrowserScreen
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
-from pixie.widgets import Modal, ProgressBar, StepTracker
+from pixie.widgets import Modal, ProgressBar, RadarPulse, StepTracker
 from tools.badusb import _ducky, _payloaddb
 from tools.badusb._library import PayloadLibrary
 
 _HOME, _BROWSE, _DOWNLOAD, _RUN = "home", "browse", "download", "run"
 _DL_STEPS = ["List", "Download", "Done"]
 _PAD_X, _PAD_Y, _STEPS_H = 4, 4, 30
+_ANIM_PERIOD_S = 1.4
+
+
+def _anim_phase() -> float:
+    """0..1 animation phase from the wall clock — never from sleep() in render()."""
+    return (time.monotonic() % _ANIM_PERIOD_S) / _ANIM_PERIOD_S
 
 
 @flint_tool
@@ -57,9 +63,9 @@ h        This help
         self._gen = 0
         self._screen = _HOME
         self._sel = 0
-        self._home_items = [ListItem(label="Payloads", sublabel="Run or manage your scripts")]
-        self._home_menu = ListMenuScreen(items=self._home_items, on_select=self._home_select,
-                                         module_name="BadUSB")
+        self._home_items = [ListItem(label="Payloads")]
+        self._home_menu: ListMenuScreen
+        self._refresh_home_item()
         self._browse_screen = FileBrowserScreen(
             root=self._lib.user_root, on_select=self._open_payload, mode="file",
             filter=None, title="Payloads", bounded=True)
@@ -80,6 +86,16 @@ h        This help
         self._orphan()
         self._ctx = ctx
         self._screen, self._sel, self._modal, self._notice = _HOME, 0, None, None
+        self._refresh_home_item()
+
+    def _refresh_home_item(self) -> None:
+        if self._lib.has_database():
+            sub, badge = "Your scripts plus the community library", "DB"
+        else:
+            sub, badge = "Run or manage your scripts", None
+        self._home_items[0] = replace(self._home_items[0], sublabel=sub, badge=badge)
+        self._home_menu = ListMenuScreen(items=self._home_items, on_select=self._home_select,
+                                         module_name="BadUSB")
 
     def deinit(self, ctx: Any) -> None:
         self._orphan()
@@ -238,6 +254,8 @@ h        This help
         with self._lock:
             if gen == self._gen:
                 self._dl.update(result)
+                if result["state"] == "done":
+                    self._refresh_home_item()
 
     # ------------------------------------------------------------------ #
     # Render                                                              #
@@ -283,8 +301,9 @@ h        This help
             d["state"], 1 if d["stage"] == "download" else 0)
         StepTracker(_DL_STEPS, step).render(c, img, (x, y, w, _STEPS_H))
         y += _STEPS_H
+        remaining = max(18, h - _STEPS_H)
         if d["state"] == "confirm":
-            draw_alert(img, (x, y, x + w, y + 18),
+            draw_alert(img, (x, y, x + w, y + remaining),
                       "Press OK to download the community payload library.", draw=c,
                       variant="info")
         elif d["state"] == "running":
@@ -292,27 +311,35 @@ h        This help
             ProgressBar(fraction=frac).render(c, img, (x, y, w, 10))
             c.text((x, y + 14), f"{d['stage']}: {d['done']}" + (f"/{d['total']}" if d["total"] else ""),
                   fill=t.muted)
+            RadarPulse(phase=_anim_phase()).render(c, img, (x, y + 28, w, remaining - 28))
         elif d["state"] == "done":
-            draw_alert(img, (x, y, x + w, y + 18),
+            draw_alert(img, (x, y, x + w, y + remaining),
                       f"Downloaded {d['files']} payload(s). Press OK.", draw=c, variant="success")
         elif d["state"] == "error":
-            draw_alert(img, (x, y, x + w, y + 18), d["error"] or "Download failed.",
+            draw_alert(img, (x, y, x + w, y + remaining), d["error"] or "Download failed.",
                       draw=c, variant="error")
 
     def _render_run(self, c, img, t, body) -> None:
         x, y, w, h = body
         name = self._run_path.name if self._run_path else ""
         c.text((x, y), name, fill=t.fg)
+        name_h = 20
         if self._notice:
-            draw_alert(img, (x, y + 20, x + w, y + 38), self._notice, draw=c,
+            draw_alert(img, (x, y + name_h, x + w, y + h), self._notice, draw=c,
                       variant=self._notice_variant)
             return
         if self._running:
             done, total = self._run_progress
             frac = (done / total) if total else 0.0
-            ProgressBar(fraction=frac).render(c, img, (x, y + 20, w, 10))
-            c.text((x, y + 34), f"Line {done}/{total}", fill=t.muted)
+            bar_y = y + name_h
+            ProgressBar(fraction=frac).render(c, img, (x, bar_y, w, 10))
+            c.text((x, bar_y + 14),
+                  f"Sending key {done}/{total}" if total else "Sending keystrokes…",
+                  fill=t.muted)
+            pulse_top = bar_y + 30
+            if h - (pulse_top - y) > 12:
+                RadarPulse(phase=_anim_phase()).render(c, img, (x, pulse_top, w, h - (pulse_top - y)))
         else:
-            draw_alert(img, (x, y + 20, x + w, y + 54),
+            draw_alert(img, (x, y + name_h, x + w, y + h),
                       "Connect a cable to the RIGHT USB-C port and flip the "
                       "USB switch to Slave. Press OK to run.", draw=c, variant="info")
