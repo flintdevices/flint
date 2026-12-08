@@ -205,6 +205,20 @@ h        This help
                                 "device once so the new permissions apply.")
                             self._notice_variant = "error"
                     return
+                except BlockingIOError:
+                    # errno.EAGAIN: the dwc2 gadget refuses to queue a report
+                    # while the USB link is suspended (host asleep/idle or the
+                    # cable was unplugged) — confirmed via DSTS.SUSPSTS on a
+                    # real CardputerZero, 2026-12-08.
+                    with self._lock:
+                        if gen == self._gen:
+                            self._running = False
+                            self._notice = (
+                                "The USB host suspended the connection. "
+                                "Reconnect the cable (or wake the host) and "
+                                "try again.")
+                            self._notice_variant = "error"
+                    return
                 except OSError as exc:
                     with self._lock:
                         if gen == self._gen:
