@@ -208,17 +208,20 @@ h        This help
                             self._notice_variant = "error"
                     return
                 except BlockingIOError:
-                    # errno.EAGAIN: the dwc2 gadget refuses to queue a report
-                    # while the USB link is suspended (host asleep/idle or the
-                    # cable was unplugged) — confirmed via DSTS.SUSPSTS on a
-                    # real CardputerZero, 2026-12-08.
+                    # errno.EAGAIN: the dwc2 gadget's USB link is stuck in
+                    # suspend (confirmed via DSTS.SUSPSTS on a real
+                    # CardputerZero, 2026-12-08 — a known, unresolved dwc2
+                    # kernel issue, not a flint one). RealHidHAL.inject()
+                    # already retried and tried an automatic UDC rebind
+                    # before this surfaced, so only a physical replug is
+                    # left to try.
                     with self._lock:
                         if gen == self._gen:
                             self._running = False
                             self._notice = (
-                                "The USB host suspended the connection. "
-                                "Reconnect the cable (or wake the host) and "
-                                "try again.")
+                                "The USB connection is stuck (a known Pi "
+                                "USB quirk). Unplug and replug the cable, "
+                                "then try again.")
                             self._notice_variant = "error"
                     return
                 except OSError as exc:

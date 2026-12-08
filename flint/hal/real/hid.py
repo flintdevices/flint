@@ -1,5 +1,6 @@
 import re
 import time
+from pathlib import Path
 from typing import Callable
 
 from flint.core.errors import FlintHWUnavailableError
@@ -12,6 +13,17 @@ _HEX4_RE = re.compile(r"^[0-9a-fA-F]{4}$")
 _STRING_RE = re.compile(r"^[\x20-\x7e]{1,32}$")
 
 _HID_DEVICE = "/dev/hidg0"
+_GADGET_DIR = "/sys/kernel/config/usb_gadget/flint-hid"
+
+# A dwc2 gadget can get its USB link stuck in suspend (DSTS.SUSPSTS=1) even
+# with a genuine host attached — confirmed on a real CardputerZero (kernel
+# 6.18, 2026-12-08): usb_ep_queue kept returning -EAGAIN (BlockingIOError in
+# Python) indefinitely. This is a known, unresolved dwc2 issue, not a flint
+# bug — see https://lore.kernel.org/all/20201226004627.657ba339@gmail.com/T/
+# — so there is no in-kernel state to poll for instead of retrying.
+_WRITE_RETRIES = 3
+_WRITE_RETRY_DELAY_S = 0.05
+_RESUME_DELAY_S = 0.3
 
 # USB HID usage IDs (US layout). Each value is (modifier_bits, keycode) —
 # modifier_bits is 0 for a plain key, or the HID modifier byte bit(s) needed
@@ -90,9 +102,51 @@ class RealHidHAL(HidPort):
             raise NotImplementedError(f"hid_inject: only 'us' is supported, got {layout!r}")
         if not script:
             return
-        with open(_HID_DEVICE, "wb") as dev:
+        dev = open(_HID_DEVICE, "wb")
+        rebound = False
+        try:
             for line in script.splitlines():
-                self._exec_line(dev, line.strip())
+                stripped = line.strip()
+                for attempt in range(_WRITE_RETRIES):
+                    try:
+                        self._exec_line(dev, stripped)
+                        break
+                    except BlockingIOError:
+                        if attempt + 1 < _WRITE_RETRIES:
+                            time.sleep(_WRITE_RETRY_DELAY_S)
+                            continue
+                        if rebound:
+                            raise
+                        rebound = True
+                        dev.close()
+                        self._recover_suspended_link()
+                        dev = open(_HID_DEVICE, "wb")
+                        self._exec_line(dev, stripped)  # let a repeat failure propagate
+                        break
+        finally:
+            dev.close()
+
+    def _recover_suspended_link(self) -> None:
+        """One best-effort recovery attempt for a dwc2 gadget stuck in USB
+        suspend (see the module docstring constants above for the real-
+        hardware finding this responds to). Re-applies the gadget's own
+        current identity through the flint-hid-gadget setuid helper
+        (ADR-0032), which unbinds and rebinds the UDC — forcing the host to
+        re-enumerate is the community-reported workaround for this dwc2
+        issue; there is no confirmed in-kernel fix to wait for instead."""
+        try:
+            self.configure_gadget(*self._read_gadget_identity())
+        except (OSError, FlintHWUnavailableError, ValueError):
+            return  # best-effort; the caller's own retry surfaces the real error
+        time.sleep(_RESUME_DELAY_S)
+
+    def _read_gadget_identity(self) -> tuple[str, str, str, str]:
+        base = Path(_GADGET_DIR)
+        manufacturer = (base / "strings/0x409/manufacturer").read_text().strip()
+        product = (base / "strings/0x409/product").read_text().strip()
+        vid = (base / "idVendor").read_text().strip().removeprefix("0x")
+        pid = (base / "idProduct").read_text().strip().removeprefix("0x")
+        return manufacturer, product, vid, pid
 
     def _exec_line(self, dev, line: str) -> None:
         if not line or line.startswith("REM"):
