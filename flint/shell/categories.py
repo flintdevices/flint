@@ -18,5 +18,5 @@ CATEGORY_ICONS: dict[str, str] = {
     "GPS":            chr(0xF124),  # fa-location-arrow
     "LoRa":           chr(0xF519),  # fa-tower-broadcast
     "Tools":          chr(0xF0AD),  # fa-wrench
-    "BadUSB":         chr(0xF11C),  # fa-keyboard
+    "BadKB":          chr(0xF11C),  # fa-keyboard
 }

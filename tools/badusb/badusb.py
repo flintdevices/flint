@@ -1,4 +1,4 @@
-"""BadUSB: run DuckyScript payloads over the USB HID gadget (/dev/hidg0).
+"""BadKB: run DuckyScript payloads over the USB HID gadget (/dev/hidg0).
 
 Requires the CardputerZero's Host/Slave USB switch (left side) in Slave
 position and a cable in the right-side USB-C port — see
@@ -22,6 +22,7 @@ from pixie.screens.file_browser_screen import FileBrowserScreen
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.widgets import Modal, ProgressBar, RadarPulse, StepTracker
 from tools.badusb import _ducky, _payloaddb
+from tools.badusb._config import BadKbConfigStore
 from tools.badusb._library import PayloadLibrary
 
 _HOME, _BROWSE, _DOWNLOAD, _RUN = "home", "browse", "download", "run"
@@ -38,10 +39,10 @@ def _anim_phase() -> float:
 @flint_tool
 class BadUsbTool:
     id = "badusb"
-    name = "BadUSB"
-    category = "BadUSB"
+    name = "BadKB"
+    category = "BadKB"
     icon = ""  # fa-keyboard
-    help_text = """# BadUSB
+    help_text = """# BadKB
 Runs DuckyScript payloads as a USB keyboard against a connected host.
 
 # Hardware setup (required)
@@ -95,7 +96,7 @@ h        This help
             sub, badge = "Run or manage your scripts", None
         self._home_items[0] = replace(self._home_items[0], sublabel=sub, badge=badge)
         self._home_menu = ListMenuScreen(items=self._home_items, on_select=self._home_select,
-                                         module_name="BadUSB")
+                                         module_name="BadKB")
 
     def deinit(self, ctx: Any) -> None:
         self._orphan()
@@ -186,6 +187,7 @@ h        This help
                     self._notice, self._notice_variant = str(exc), "error"
             return
         total = len(lines)
+        layout = BadKbConfigStore.load().layout
         for i, line in enumerate(lines):
             with self._lock:
                 if gen != self._gen:
@@ -194,13 +196,13 @@ h        This help
                 time.sleep(int(line.split(None, 1)[1]) / 1000.0)
             else:
                 try:
-                    self._ctx.hal.hid_inject(line, layout="us")
+                    self._ctx.hal.hid_inject(line, layout=layout)
                 except PermissionError:
                     with self._lock:
                         if gen == self._gen:
                             self._running = False
                             self._notice = (
-                                "No permission for the HID device. If BadUSB "
+                                "No permission for the HID device. If BadKB "
                                 "was just installed or updated, reboot the "
                                 "device once so the new permissions apply.")
                             self._notice_variant = "error"
@@ -289,7 +291,7 @@ h        This help
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "BADUSB", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, "BADKB", title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
         actions = self._browse_actions() if self._screen == _BROWSE else []
         labels = [label for label, _ in actions]

@@ -178,7 +178,7 @@ def build_real_subhals(profile) -> dict:
         sound   = RealSoundHAL(exec_fn=sys_hal.exec),
         storage = RealStorageHAL(),
         sys     = sys_hal,
-        hid     = RealHidHAL(),
+        hid     = RealHidHAL(exec_fn=sys_hal.exec),
         rf      = rf_hal,
         nfc     = nfc_hal,
         lora    = lora_hal,

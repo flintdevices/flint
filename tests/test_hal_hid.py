@@ -90,3 +90,59 @@ def test_real_hid_inject_digit_and_punctuation_keys(monkeypatch, tmp_path):
     hal.inject("STRING 1,.\n")
     written = fake_dev.read_bytes()
     assert len(written) == 6 * 8               # 3 chars = 3 press+release pairs
+
+
+def test_mock_hid_configure_gadget_records_call(hal):
+    hal.hid_configure_gadget("acme", "acme kb", "dead", "beef")
+    assert hal._hid.last_gadget_config == {
+        "manufacturer": "acme", "product": "acme kb", "vid": "dead", "pid": "beef",
+    }
+
+
+def test_real_hid_configure_gadget_calls_helper_with_argv():
+    from flint.hal.real.hid import RealHidHAL
+
+    calls = []
+
+    def fake_exec(argv):
+        calls.append(argv)
+        return (0, "")
+
+    hal = RealHidHAL(exec_fn=fake_exec)
+    hal.configure_gadget("acme", "acme kb", "dead", "beef")
+    assert len(calls) == 1
+    argv = calls[0]
+    assert argv[0].endswith("flint-hid-gadget")
+    assert argv[1:] == ["acme", "acme kb", "dead", "beef"]
+
+
+def test_real_hid_configure_gadget_raises_on_helper_failure():
+    from flint.core.errors import FlintHWUnavailableError
+    from flint.hal.real.hid import RealHidHAL
+
+    hal = RealHidHAL(exec_fn=lambda argv: (1, "gadget dir missing"))
+    with pytest.raises(FlintHWUnavailableError):
+        hal.configure_gadget("acme", "acme kb", "dead", "beef")
+
+
+@pytest.mark.parametrize("manufacturer,product,vid,pid", [
+    ("", "acme kb", "dead", "beef"),            # empty manufacturer
+    ("acme", "acme kb", "ghij", "beef"),        # vid not hex
+    ("acme", "acme kb", "dead", "bee"),         # pid wrong length
+    ("a" * 33, "acme kb", "dead", "beef"),      # manufacturer too long
+])
+def test_real_hid_configure_gadget_rejects_invalid_input(manufacturer, product, vid, pid):
+    from flint.hal.real.hid import RealHidHAL
+
+    hal = RealHidHAL(exec_fn=lambda argv: (0, ""))
+    with pytest.raises(ValueError):
+        hal.configure_gadget(manufacturer, product, vid, pid)
+
+
+def test_real_hid_configure_gadget_without_exec_fn_raises():
+    from flint.core.errors import FlintHWUnavailableError
+    from flint.hal.real.hid import RealHidHAL
+
+    hal = RealHidHAL()
+    with pytest.raises(FlintHWUnavailableError):
+        hal.configure_gadget("acme", "acme kb", "dead", "beef")

@@ -1,6 +1,15 @@
+import re
 import time
+from typing import Callable
 
+from flint.core.errors import FlintHWUnavailableError
 from flint.hal.ports import HidPort
+from flint.hal.real._privileged import helper
+
+ExecFn = Callable[[list[str]], tuple[int, str]]
+
+_HEX4_RE = re.compile(r"^[0-9a-fA-F]{4}$")
+_STRING_RE = re.compile(r"^[\x20-\x7e]{1,32}$")
 
 _HID_DEVICE = "/dev/hidg0"
 
@@ -73,6 +82,9 @@ _KEY_RELEASE = bytes(8)  # 8 zero bytes = all keys released
 
 
 class RealHidHAL(HidPort):
+    def __init__(self, exec_fn: ExecFn | None = None) -> None:
+        self._exec = exec_fn
+
     def inject(self, script: str, layout: str = "us") -> None:
         if layout != "us":
             raise NotImplementedError(f"hid_inject: only 'us' is supported, got {layout!r}")
@@ -129,3 +141,24 @@ class RealHidHAL(HidPort):
         dev.flush()
         dev.write(_KEY_RELEASE)
         dev.flush()
+
+    def configure_gadget(self, manufacturer: str, product: str, vid: str, pid: str) -> None:
+        """Reconfigure the live USB HID gadget's identity via the setuid
+        flint-hid-gadget helper (ADR-0032) and persist it for the next boot.
+
+        Validated here too, defense in depth — the helper itself rejects
+        anything outside this allowlist before touching configfs.
+        """
+        if not _STRING_RE.match(manufacturer):
+            raise ValueError(f"invalid manufacturer string: {manufacturer!r}")
+        if not _STRING_RE.match(product):
+            raise ValueError(f"invalid product string: {product!r}")
+        if not _HEX4_RE.match(vid):
+            raise ValueError(f"invalid vid (expected 4 hex digits): {vid!r}")
+        if not _HEX4_RE.match(pid):
+            raise ValueError(f"invalid pid (expected 4 hex digits): {pid!r}")
+        if self._exec is None:
+            raise FlintHWUnavailableError("no exec function available to run flint-hid-gadget")
+        code, out = self._exec([helper("flint-hid-gadget"), manufacturer, product, vid, pid])
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-hid-gadget failed: {out.strip()}")
