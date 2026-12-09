@@ -73,6 +73,7 @@ from tools.rf.subghz_protocols.intertechno_v3 import decode_intertechno_v3, enco
 from tools.rf.subghz_protocols.kia_v1 import decode_kia_v1, encode_with_key_kia_v1
 from tools.rf.subghz_protocols.legrand import decode_legrand, encode_legrand
 from tools.rf.subghz_protocols.linear import decode_linear, encode_linear
+from tools.rf.subghz_protocols.mazda_v0 import decode_mazda_v0, encode_with_key_mazda_v0
 from tools.rf.subghz_protocols.nice_flo import decode_nice_flo, encode_nice_flo
 from tools.rf.subghz_protocols.princeton import (
     _encode_princeton_entry,
@@ -99,6 +100,7 @@ __all__ = [
     "decode_ford_v0", "encode_with_key_ford_v0",
     "decode_honda_v1", "encode_with_key_honda_v1",
     "decode_kia_v1", "encode_with_key_kia_v1",
+    "decode_mazda_v0", "encode_with_key_mazda_v0",
     "canonical_name", "decode", "encode", "encode_with_key", "try_decode",
 ]
 
@@ -127,6 +129,7 @@ _ROLLING_REGISTRY: tuple[_RollingProtocol, ...] = (
     _RollingProtocol("Ford V0", decode_ford_v0, encode_with_key_ford_v0),
     _RollingProtocol("Honda V1", decode_honda_v1, encode_with_key_honda_v1),
     _RollingProtocol("Kia V1", decode_kia_v1, encode_with_key_kia_v1),
+    _RollingProtocol("Mazda V0", decode_mazda_v0, encode_with_key_mazda_v0),
 )
 
 
