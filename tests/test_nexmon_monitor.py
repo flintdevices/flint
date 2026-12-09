@@ -9,7 +9,6 @@ from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
-from pixie.keys import KEY1, KEY2
 
 
 @pytest.fixture
@@ -46,98 +45,84 @@ def test_deinit_idempotent(tool, ctx):
     tool.deinit(ctx)
 
 
-def _wait_for_view(tool, view, timeout=1.0):
+def _wait_until(predicate, timeout=1.0):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if tool._view == view:
+        if predicate():
             return
         time.sleep(0.005)
-    raise AssertionError(f"tool never reached view {view!r} (stuck at {tool._view!r})")
+    raise AssertionError("condition never became true")
 
 
-def test_gates_to_activate_warn_when_firmware_not_active(tool, ctx):
+def test_gate_blocks_when_firmware_not_active(tool, ctx):
     ctx.hal.wifi_nexmon_restore_firmware()
     tool.init(ctx)
-    _wait_for_view(tool, "activate_warn")
+    _wait_until(lambda: not tool._gate._checking)
+    assert tool._gate.blocked is True
     tool.deinit(ctx)
 
 
-def test_gates_to_ready_when_firmware_active(tool, ctx):
+def test_gate_unblocks_when_firmware_active(tool, ctx):
     ctx.hal.wifi_nexmon_activate_firmware()
     tool.init(ctx)
-    _wait_for_view(tool, "ready")
+    _wait_until(lambda: not tool._gate._checking)
+    assert tool._gate.blocked is False
     tool.deinit(ctx)
 
 
-def test_render_every_view_does_not_raise(tool, ctx):
+def test_render_blocked_and_unblocked_does_not_raise(tool, ctx):
     ctx.hal.wifi_nexmon_restore_firmware()
     tool.init(ctx)
-    _wait_for_view(tool, "activate_warn")
+    _wait_until(lambda: not tool._gate._checking)
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
-    for view in [
-        "gate", "activate_warn", "activating", "activate_done",
-        "ready", "live", "restore_warn", "restoring", "restore_done", "error",
-    ]:
-        tool._view = view
-        tool._error = "boom"
-        tool.render(draw, img)
+    tool.render(draw, img)  # blocked
+
+    ctx.hal.wifi_nexmon_activate_firmware()
+    tool._gate.check(ctx)
+    _wait_until(lambda: not tool._gate._checking)
+    tool.render(draw, img)  # unblocked, idle
+    tool._running = True
+    tool._error = "boom"
+    tool.render(draw, img)  # error view
     tool.deinit(ctx)
 
 
-def test_full_activate_to_monitor_to_restore_flow(tool, ctx):
-    ctx.hal.wifi_nexmon_restore_firmware()
-    tool.init(ctx)
-    _wait_for_view(tool, "activate_warn")
-
-    tool.on_key(ctx, "OK")
-    _wait_for_view(tool, "activate_done")
-    assert ctx.hal.wifi_nexmon_fw_active() is True
-
-    # Re-gate as if the tool were reopened after the (simulated) reboot.
-    tool2 = type(tool)()
-    tool2.init(ctx)
-    _wait_for_view(tool2, "ready")
-
-    tool2.on_key(ctx, KEY1)  # turn monitor on
-    _wait_for_view(tool2, "live")
-    assert ctx.hal.wifi_nexmon_active() is True
-
-    tool2.on_key(ctx, KEY1)  # turn monitor off
-    assert tool2._view == "ready"
-    assert ctx.hal.wifi_nexmon_active() is False
-
-    tool2.on_key(ctx, KEY2)  # go to restore warning
-    assert tool2._view == "restore_warn"
-    tool2.on_key(ctx, "OK")
-    _wait_for_view(tool2, "restore_done")
-    assert ctx.hal.wifi_nexmon_fw_active() is False
-
-    tool2.deinit(ctx)
-    tool.deinit(ctx)
-
-
-def test_back_from_live_stops_monitor_mode(tool, ctx):
+def test_start_turns_nexmon_monitor_on_then_off_when_capture_ends(tool, ctx):
+    # MockWifiHAL's sniff_packets loop is short and finite, so this exercises
+    # swap(True) on start and swap(False) in the worker's own finally block
+    # without racing a second OK press against natural completion.
     ctx.hal.wifi_nexmon_activate_firmware()
     tool.init(ctx)
-    _wait_for_view(tool, "ready")
+    _wait_until(lambda: not tool._gate._checking)
+    assert tool._gate.blocked is False
 
-    tool.on_key(ctx, KEY1)
-    _wait_for_view(tool, "live")
+    tool.on_key(ctx, "OK")  # start
+    _wait_until(lambda: ctx.hal.wifi_nexmon_active() is True)
+    _wait_until(lambda: ctx.hal.wifi_nexmon_active() is False, timeout=2.0)
+    tool.deinit(ctx)
+
+
+def test_back_while_running_stops_monitor_mode(tool, ctx):
+    ctx.hal.wifi_nexmon_activate_firmware()
+    tool.init(ctx)
+    _wait_until(lambda: not tool._gate._checking)
+
+    tool.on_key(ctx, "OK")
+    _wait_until(lambda: ctx.hal.wifi_nexmon_active() is True)
 
     result = tool.on_key(ctx, "BACK")
     assert result == "BACK"
-    assert ctx.hal.wifi_nexmon_active() is False
-    tool.deinit(ctx)
+    _wait_until(lambda: ctx.hal.wifi_nexmon_active() is False)
 
 
-def test_deinit_while_live_stops_monitor_mode(tool, ctx):
+def test_deinit_while_running_stops_monitor_mode(tool, ctx):
     ctx.hal.wifi_nexmon_activate_firmware()
     tool.init(ctx)
-    _wait_for_view(tool, "ready")
+    _wait_until(lambda: not tool._gate._checking)
 
-    tool.on_key(ctx, KEY1)
-    _wait_for_view(tool, "live")
+    tool.on_key(ctx, "OK")
+    _wait_until(lambda: ctx.hal.wifi_nexmon_active() is True)
 
     tool.deinit(ctx)
-    assert ctx.hal.wifi_nexmon_active() is False
+    _wait_until(lambda: ctx.hal.wifi_nexmon_active() is False)

@@ -8,8 +8,9 @@ Keywords: nexmon, monitor mode, CYW43439, SDIO, brcmfmac, firmware, sniff, radio
 Summary: Native monitor mode on the CardputerZero's onboard CYW43439 chip is
 now supported, passive-only, via a prebuilt nexmon firmware fetched from a
 flintdevices/nexmon fork at .deb build time. No injection, no DKMS, no kernel
-patch. Ships as one new isolated tool, not a retrofit of the 14 existing
-USB-dongle monitor tools.
+patch. Ships as two new isolated tools — firmware management and monitor-mode
+consumption kept separate — not a retrofit of the 14 existing USB-dongle
+monitor tools.
 Related: ADR-0018 (USB dongle only — still the default/primary path), ADR-0006
 (setuid helper pattern)
 Date: 2026-12-08
@@ -78,13 +79,29 @@ The patch only exists for firmware build 7.95.49 (not the device's shipped
 5. **Only `-m1` (no radiotap) is ever invoked.** The toggle helper has no
    argument path that reaches `-m2`; it is not a configuration option.
 6. **No frame injection is exposed.** This is a passive sniffer only.
-7. **Ships as one new, isolated tool** (`tools/wifi/nexmon_monitor.py`,
-   category WiFi) — a firmware Activate/Restore flow (reusing the pre-0018
-   warning→run→reboot-notice screen pattern) plus a live frame-rate counter
-   reusing the existing generic `wifi_sniff_packets` HAL method pointed at
-   `wlan0`. It does **not** touch or extend the 14 existing USB-dongle
-   monitor-mode tools, `MonitorGate`, or `wifi_manager.py`'s dongle-based
-   Monitor Setup screen — those stay exactly as ADR-0018 left them.
+7. **Ships as two new, isolated tools (category WiFi), with firmware
+   management and monitor-mode consumption deliberately separated:**
+   - `tools/wifi/nexmon.py` ("Nexmon") owns only the firmware lifecycle —
+     Activate and Restore (reusing the pre-0018 warning→run→reboot-notice
+     screen pattern) — since both are reboot-gated and risky enough to
+     deserve one dedicated place. It does **not** toggle monitor mode
+     itself.
+   - `tools/wifi/nexmon_monitor.py` ("Nexmon Sniffer") is a *consumer*: it
+     turns nexmon monitor mode on for its own capture session and off when
+     it stops (`wifi_nexmon_swap`), exactly like the existing USB-dongle
+     tools turn their own monitor mode on/off around a capture session
+     (`tools/wifi/packet_monitor.py`). It gates on firmware being active via
+     a new `NexmonGate` (`flint/ui/nexmon_unavailable.py`, mirroring the
+     dongle path's `MonitorGate`) and, when blocked, tells the user to go
+     activate it in the Nexmon tool first — rather than offering its own
+     Activate/Restore flow.
+   - Both reuse the existing generic `wifi_sniff_packets` HAL method
+     pointed at `wlan0` for the frame-rate counter. Neither touches or
+     extends the 14 existing USB-dongle monitor-mode tools, `MonitorGate`,
+     or `wifi_manager.py`'s dongle-based Monitor Setup screen — those stay
+     exactly as ADR-0018 left them. Any future consumer tool that needs
+     nexmon monitor mode follows the same `NexmonGate`-plus-pointer pattern
+     instead of duplicating firmware-management UI.
 8. **ADR-0018's decision is not reversed.** The USB dongle remains flint's
    default, primary, injection-capable monitor-mode path. This ADR adds a
    second, narrower, CardputerZero-only, sniff-only path alongside it.
