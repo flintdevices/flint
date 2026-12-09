@@ -69,6 +69,11 @@ class CompositeHAL(FlintHAL):
     def wifi_monitor_iface(self):                                            return self._wifi.monitor_iface()
     def wifi_is_usb_dongle_iface(self, interface):                           return self._wifi.is_usb_dongle_iface(interface)
     def wifi_interfaces(self):                                               return self._wifi.interfaces()
+    def wifi_nexmon_fw_active(self):                                         return self._wifi.nexmon_fw_active()
+    def wifi_nexmon_activate_firmware(self):                                 return self._wifi.nexmon_activate_firmware()
+    def wifi_nexmon_restore_firmware(self):                                  return self._wifi.nexmon_restore_firmware()
+    def wifi_nexmon_active(self):                                            return self._wifi.nexmon_active()
+    def wifi_nexmon_swap(self, enable):                                      return self._wifi.nexmon_swap(enable)
 
     # Bluetooth
     def bt_scan(self):                                                     return self._bt.scan()

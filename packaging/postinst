@@ -176,7 +176,10 @@ chown root:root \
   /usr/lib/flint/helpers/flint-nat-up \
   /usr/lib/flint/helpers/flint-nat-down \
   /usr/lib/flint/helpers/flint-cap-overlay \
-  /usr/lib/flint/helpers/flint-hid-gadget
+  /usr/lib/flint/helpers/flint-hid-gadget \
+  /usr/lib/flint/helpers/flint-nexmon-activate \
+  /usr/lib/flint/helpers/flint-nexmon-restore \
+  /usr/lib/flint/helpers/flint-nexmon-toggle
 chmod 4755 \
   /usr/lib/flint/helpers/flint-iface-monitor \
   /usr/lib/flint/helpers/flint-iface-managed \
@@ -185,7 +188,30 @@ chmod 4755 \
   /usr/lib/flint/helpers/flint-nat-up \
   /usr/lib/flint/helpers/flint-nat-down \
   /usr/lib/flint/helpers/flint-cap-overlay \
-  /usr/lib/flint/helpers/flint-hid-gadget
+  /usr/lib/flint/helpers/flint-hid-gadget \
+  /usr/lib/flint/helpers/flint-nexmon-activate \
+  /usr/lib/flint/helpers/flint-nexmon-restore \
+  /usr/lib/flint/helpers/flint-nexmon-toggle
+
+# nexmon (CYW43439, CardputerZero only — /usr/lib/flint/nexmon/ is absent on
+# other targets, e.g. the armhf RPi 3B build, so this whole block is a no-op
+# there). Back up whatever SDIO firmware is live BEFORE the device has ever
+# had a chance to run the nexmon-patched build, so Restore always has a real
+# stock copy — even across reinstalls/upgrades, this only backs up once.
+NEXMON_DIR=/usr/lib/flint/nexmon
+NEXMON_STOCK_DIR="$NEXMON_DIR/stock"
+NEXMON_LIVE_FW=/lib/firmware/cypress/cyfmac43439-sdio.bin
+NEXMON_LIVE_CLM=/lib/firmware/cypress/cyfmac43439-sdio.clm_blob
+if [ -f "$NEXMON_DIR/cyfmac43439-sdio.49-nexmon.bin" ] && [ -f "$NEXMON_LIVE_FW" ] \
+   && [ ! -f "$NEXMON_STOCK_DIR/cyfmac43439-sdio.bin" ]; then
+  live_hash=$(sha256sum "$NEXMON_LIVE_FW" | cut -d' ' -f1)
+  patched_hash=$(sha256sum "$NEXMON_DIR/cyfmac43439-sdio.49-nexmon.bin" | cut -d' ' -f1)
+  if [ "$live_hash" != "$patched_hash" ]; then
+    mkdir -p "$NEXMON_STOCK_DIR"
+    cp "$NEXMON_LIVE_FW" "$NEXMON_STOCK_DIR/cyfmac43439-sdio.bin"
+    [ -f "$NEXMON_LIVE_CLM" ] && cp "$NEXMON_LIVE_CLM" "$NEXMON_STOCK_DIR/cyfmac43439-sdio.clm_blob"
+  fi
+fi
 
 # mdk4 (used by Beacon Spam) is a vendor binary, not one of ours, and it is
 # optional like arp-scan/iw/nmap below — but unlike those, `setcap` cannot make

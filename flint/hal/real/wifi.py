@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import re
+from pathlib import Path
 from typing import Callable
 
 from flint.core.errors import FlintHWUnavailableError
@@ -8,6 +10,22 @@ from flint.hal.ports import WifiPort
 from flint.hal.real._privileged import helper
 
 ExecFn = Callable[[list[str]], tuple[int, str]]
+
+# Where the package installs the nexmon-patched artifact (downgraded to
+# 7.95.49, the only build nexmon publishes a monitor-mode patch for — see
+# flintdevices/nexmon, flint-cpz branch) vs. where the live SDIO firmware
+# the brcmfmac driver actually loads lives. Comparing their contents is a
+# live filesystem probe, not a boot-time cached flag — same philosophy as
+# wifi_monitor_iface() (ADR-0018): a flag can go stale, a probe cannot.
+_NEXMON_FW_PATH = "/usr/lib/flint/nexmon/cyfmac43439-sdio.49-nexmon.bin"
+_LIVE_FW_PATH = "/lib/firmware/cypress/cyfmac43439-sdio.bin"
+
+
+def _sha256_of(path: str) -> str | None:
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
 
 
 def _parse_iw_link(output: str) -> tuple[int | None, int | None]:
@@ -53,8 +71,15 @@ def _parse_iw_dev(output: str) -> list[tuple[str, str, str]]:
 
 
 class RealWifiHAL(WifiPort):
-    def __init__(self, exec_fn: ExecFn) -> None:
+    def __init__(
+        self,
+        exec_fn: ExecFn,
+        nexmon_fw_path: str = _NEXMON_FW_PATH,
+        live_fw_path: str = _LIVE_FW_PATH,
+    ) -> None:
         self._exec = exec_fn
+        self._nexmon_fw_path = nexmon_fw_path
+        self._live_fw_path = live_fw_path
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -234,6 +259,71 @@ class RealWifiHAL(WifiPort):
             return False
         driver = dl_out.strip().split("/")[-1].lower()
         return driver in self._USB_DONGLE_DRIVERS
+
+    # ------------------------------------------------------------------
+    # nexmon (CYW43439 native-chip monitor mode — no DKMS, no kernel
+    # module replacement; see flintdevices/nexmon, flint-cpz branch).
+    # Passive sniffing only (nexutil -m1) — -m2 (radiotap) crashes the
+    # SDIO bus on this chip/firmware/driver combination; never call it.
+    # No frame injection exists for this chip.
+    # ------------------------------------------------------------------
+
+    def nexmon_fw_active(self) -> bool:
+        """True if the live SDIO firmware is the nexmon-patched build.
+
+        A live filesystem probe (hash comparison), not a cached flag — the
+        firmware file can change underneath flint (Activate/Restore, or a
+        user editing it directly) and the next call must see that.
+        """
+        live_hash = _sha256_of(self._live_fw_path)
+        if live_hash is None:
+            return False
+        return live_hash == _sha256_of(self._nexmon_fw_path)
+
+    def nexmon_activate_firmware(self) -> None:
+        """Copy the nexmon-patched firmware over the live SDIO firmware.
+
+        Does not reboot — the brcmfmac driver only reads firmware at probe
+        time, so monitor mode will not work until the caller reboots.
+        """
+        code, out = self._exec([helper("flint-nexmon-activate")])
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-nexmon-activate failed: {out.strip()}")
+
+    def nexmon_restore_firmware(self) -> None:
+        """Restore the live SDIO firmware from the stock backup.
+
+        The backup is made once, at package install time (before any
+        Activate is possible) — see packaging/postinst — so Restore always
+        has a known-good copy to fall back to. Does not reboot.
+        """
+        code, out = self._exec([helper("flint-nexmon-restore")])
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-nexmon-restore failed: {out.strip()}")
+
+    def nexmon_active(self) -> bool:
+        """True if nexmon monitor mode is currently toggled on (nexutil -m)."""
+        code, out = self._exec([helper("flint-nexmon-toggle"), "status"])
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-nexmon-toggle status failed: {out.strip()}")
+        return out.strip() == "1"
+
+    def nexmon_swap(self, enable: bool) -> None:
+        """Toggle monitor mode on/off (nexutil -m1 / -m0) on the nexmon-patched firmware.
+
+        Guarded on nexmon_fw_active() — sending the toggle IOVAR against
+        stock firmware hangs the SDIO bus (confirmed on hardware, see
+        project memory "project-nexmon-monitor-mode-firmware-guard"), so
+        this never even reaches the helper when the patched firmware isn't
+        the one currently loaded.
+        """
+        if not self.nexmon_fw_active():
+            raise FlintHWUnavailableError(
+                "nexmon firmware not active — activate it and reboot before toggling monitor mode"
+            )
+        code, out = self._exec([helper("flint-nexmon-toggle"), "on" if enable else "off"])
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-nexmon-toggle failed: {out.strip()}")
 
     def ap_up(self, interface: str, gateway_cidr: str) -> None:
         code, out = self._exec(
