@@ -16,10 +16,10 @@ from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from flint.ui.monitor_unavailable import MonitorGate
+from flint.ui.monitor_source_gate import MonitorSourceGate
 from pixie.widgets import ScrollableTable, ROW_H
 from tools.wifi._chanhop import channel_hop_loop
-from tools.wifi._iface import resolve_monitor_iface
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, monitor_source_ready
 
 _LOOT_DIR = str(Path.home() / "flint" / "loot" / "ProbesDump")
 _HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
@@ -50,7 +50,7 @@ ESC     Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
-        self._gate = MonitorGate()
+        self._gate = MonitorSourceGate()
         self._lock = threading.Lock()
         self._probes: dict[str, set[str]] = {}   # mac → set of SSIDs
         self._signal: dict[str, int] = {}         # mac → last rssi
@@ -90,7 +90,7 @@ ESC     Exit
         self._running = False
         if self._mon_iface is not None:
             try:
-                ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+                exit_monitor_mode(ctx, self._mon_iface)
             except Exception:
                 pass
             self._mon_iface = None
@@ -106,7 +106,7 @@ ESC     Exit
         if self._running:
             emit({"type": "line", "text": "probe scan is already running"})
             return
-        if ctx.hal.wifi_monitor_iface() is None:
+        if not monitor_source_ready(ctx):
             emit({"type": "line", "text": "monitor mode not available"})
             return
 
@@ -214,8 +214,7 @@ ESC     Exit
     def _sniff_worker(self, iface: str) -> None:
         self._mon_iface = None
         try:
-            iface = resolve_monitor_iface(self._ctx, iface)
-            self._mon_iface = self._ctx.hal.wifi_monitor_mode(iface)
+            self._mon_iface = enter_monitor_mode(self._ctx, iface)
             threading.Thread(
                 target=channel_hop_loop,
                 args=(self._ctx, self._mon_iface, lambda: self._running),
@@ -228,7 +227,7 @@ ESC     Exit
             self._running = False
             if self._mon_iface is not None:
                 try:
-                    self._ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+                    exit_monitor_mode(self._ctx, self._mon_iface)
                 except Exception:
                     pass
                 self._mon_iface = None

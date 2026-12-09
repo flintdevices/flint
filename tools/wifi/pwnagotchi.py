@@ -10,10 +10,10 @@ from flint.display.theme import ERROR, INFO
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from flint.ui.monitor_unavailable import MonitorGate
+from flint.ui.monitor_source_gate import MonitorSourceGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
-from tools.wifi._iface import resolve_monitor_iface
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, monitor_source_ready
 
 _HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X = 4
@@ -42,7 +42,7 @@ ESC     Exit
     ]
 
     def __init__(self) -> None:
-        self._gate = MonitorGate()
+        self._gate = MonitorSourceGate()
         self._running = False
         self._error: str | None = None
         self._iface: str = ""
@@ -58,7 +58,7 @@ ESC     Exit
         emit: Callable[[dict], None],
         should_stop: Callable[[], bool],
     ) -> None:
-        if ctx.hal.wifi_monitor_iface() is None:
+        if not monitor_source_ready(ctx):
             emit({"type": "line", "text": "monitor mode not available on this device"})
             return
         if self._running:
@@ -177,15 +177,16 @@ ESC     Exit
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _worker(self) -> None:
-        iface = resolve_monitor_iface(self._ctx, self._iface)
+        mon_iface = None
 
         def on_peer(peer: dict) -> None:
             key = peer.get("bssid", "")
             self._peers[key] = peer
 
         try:
+            mon_iface = enter_monitor_mode(self._ctx, self._iface)
             self._ctx.hal.wifi_sniff_pwnagotchi(
-                iface,
+                mon_iface,
                 on_peer,
                 lambda: self._stop_event.is_set(),
             )
@@ -193,3 +194,8 @@ ESC     Exit
             self._error = str(e)
         finally:
             self._running = False
+            if mon_iface is not None:
+                try:
+                    exit_monitor_mode(self._ctx, mon_iface)
+                except Exception:
+                    pass

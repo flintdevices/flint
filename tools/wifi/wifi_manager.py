@@ -4,11 +4,12 @@ import threading
 from typing import Any
 
 from flint.core.nav_mixin import NavigationMixin
+from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.theme import Theme
-from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
 from pixie.keys import KEY1, KEY2, KEY3
 from pixie.widgets.modal import Modal
 from pixie.widgets.scrollable_table import ScrollableTable
@@ -60,6 +61,7 @@ OK      Connect / Disconnect
 5       Rescan (4 = Join the selected network)
 
 # Controls — Monitor Setup
+4       Toggle source: USB Dongle / Onboard (nexmon)
 ▲▼      Scroll guide
 ESC     Back to Status
 """
@@ -110,12 +112,18 @@ ESC     Back to Status
 
     def _fetch_monitor_state(self, ctx) -> None:
         try:
-            iface = ctx.hal.wifi_monitor_iface()
-            monitor_iface = iface or ""
-            monitor_source = "USB Dongle" if iface else "UNAVAILABLE"
+            if PrefsStore.load().monitor_source == "onboard":
+                fw_active = bool(ctx.hal.wifi_nexmon_fw_active())
+                monitor_iface = "wlan0" if fw_active else ""
+                monitor_source = "Onboard (nexmon)" if fw_active else "UNAVAILABLE"
+            else:
+                iface = ctx.hal.wifi_monitor_iface()
+                monitor_iface = iface or ""
+                monitor_source = "USB Dongle" if iface else "UNAVAILABLE"
             with self._monitor_lock:
                 self._monitor_iface = monitor_iface
                 self._monitor_source = monitor_source
+                self._monitor_error = None
         except Exception as e:
             with self._monitor_lock:
                 self._monitor_error = str(e)
@@ -166,10 +174,9 @@ ESC     Back to Status
             self._render_monitor(c, img, t, y, font_sm, font_xs)
 
         if self._error:
-            # ADR-0023: "status" always draws the action bar and "networks"
-            # usually does too; reserve the taller footprint for both so this
-            # line never lands under the bar. "monitor" never shows it.
-            footer_h = HINT_H if self.current_view == "monitor" else ACTION_BAR_H
+            # ADR-0023: every view draws the action bar now; reserve its
+            # footprint so this line never lands under it.
+            footer_h = ACTION_BAR_H
             c.text(
                 (t.padding_x, img.height - footer_h - 14),
                 self._error[:50],
@@ -295,15 +302,17 @@ ESC     Back to Status
             monitor_error = self._monitor_error
             monitor_scroll = self._monitor_scroll
 
-        # ── Dongle status block ─────────────────────────────────────────────
-        c.text((x, y), "USB DONGLE", fill=t.accent, font=font_xs)
+        is_onboard = PrefsStore.load().monitor_source == "onboard"
+
+        # ── Source status block ─────────────────────────────────────────────
+        c.text((x, y), "ONBOARD (NEXMON)" if is_onboard else "USB DONGLE", fill=t.accent, font=font_xs)
 
         if monitor_iface:
-            badge, badge_color = "connected", SUCCESS
+            badge, badge_color = "active", SUCCESS
         else:
-            badge, badge_color = "not connected", t.muted
+            badge, badge_color = "not active", t.muted
 
-        badge_x = x + 72
+        badge_x = x + 112 if is_onboard else x + 72
         c.text((badge_x, y), f"[ {badge} ]", fill=badge_color, font=font_xs)
 
         y += 11
@@ -312,6 +321,8 @@ ESC     Back to Status
             c.text((x + 4, y), monitor_error[:48], fill=ERROR, font=font_xs)
         elif monitor_iface:
             c.text((x + 4, y), f"{monitor_iface} · {monitor_source}", fill=t.muted, font=font_xs)
+        elif is_onboard:
+            c.text((x + 4, y), "activate in Wi-Fi > Nexmon, then reboot", fill=t.muted, font=font_xs)
         else:
             c.text((x + 4, y), "plug in a dongle — detected automatically", fill=t.muted, font=font_xs)
         y += 12
@@ -335,7 +346,7 @@ ESC     Back to Status
             qr_y_base = t.status_bar_h + t.padding_y + 28
             img.paste(qr_img, (qr_x, qr_y_base))
 
-        render_key_hints(c, img, [("▲▼", "Scroll"), ("ESC", "Back")], text_color=t.muted)
+        render_action_bar(c, img, ["Source"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # key 4
 
     def _get_monitor_qr(self):
         if self._monitor_qr is not None:
@@ -462,6 +473,16 @@ ESC     Back to Status
         if key == "BACK":
             threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
             return self._nav_pop()
+        if key == KEY1:  # slot 1: toggle Dongle / Onboard (nexmon) — ADR-0022
+            prefs = PrefsStore.load()
+            prefs.monitor_source = "onboard" if prefs.monitor_source == "dongle" else "dongle"
+            PrefsStore.save(prefs)
+            with self._monitor_lock:
+                self._monitor_iface = ""
+                self._monitor_source = ""
+                self._monitor_error = None
+            threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
+            return None
         if key == "UP":
             with self._monitor_lock:
                 self._monitor_scroll = max(0, self._monitor_scroll - 1)

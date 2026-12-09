@@ -18,6 +18,7 @@ class Prefs:
     shortcut_right: str = "sysmon"
     show_home: bool = True
     beep_enabled: bool = True
+    monitor_source: str = "dongle"  # "dongle" or "onboard" (nexmon)
 
     def resolve_theme(self):  # returns flint.ui.theme.Theme
         from flint.ui.theme import Theme
@@ -68,6 +69,7 @@ class PrefsStore:
                 shortcut_right=data.get("shortcut_right", "sysmon"),
                 show_home=bool(data.get("show_home", True)),
                 beep_enabled=bool(data.get("beep_enabled", True)),
+                monitor_source=data.get("monitor_source", "dongle"),
             )
         except Exception:
             return Prefs()

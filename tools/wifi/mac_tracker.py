@@ -11,10 +11,10 @@ from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.theme import Theme
 from pixie.layout import text_row_height
-from flint.ui.monitor_unavailable import MonitorGate
+from flint.ui.monitor_source_gate import MonitorSourceGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, ROW_H
-from tools.wifi._iface import resolve_monitor_iface
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, monitor_source_ready
 
 # Custom flat header (title text at y=3, no gradient chrome); height derived
 # from font metrics instead of a hand-picked literal (ADR-0020). Theme(), not
@@ -43,7 +43,7 @@ ESC     Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
-        self._gate = MonitorGate()
+        self._gate = MonitorSourceGate()
         self._lock = threading.Lock()
         self._seen: dict[str, dict] = {}
         self._target_mac: str = ""
@@ -76,7 +76,7 @@ ESC     Exit
         if self._running:
             emit({"type": "line", "text": "mac tracker already running"})
             return
-        if ctx.hal.wifi_monitor_iface() is None:
+        if not monitor_source_ready(ctx):
             emit({"type": "line", "text": "monitor mode not available on this device"})
             emit({"type": "result", "data": {"error": "monitor mode not available"}})
             return
@@ -122,8 +122,7 @@ ESC     Exit
 
     def _worker(self, iface: str) -> None:
         try:
-            iface = resolve_monitor_iface(self._ctx, iface)
-            mon_iface = self._ctx.hal.wifi_monitor_mode(iface)
+            mon_iface = enter_monitor_mode(self._ctx, iface)
             self._mon_iface = mon_iface
             self._ctx.hal.wifi_sniff_probes(mon_iface, self._on_frame, lambda: not self._running)
         except Exception as e:
@@ -133,7 +132,7 @@ ESC     Exit
             self._running = False
             if self._mon_iface is not None:
                 try:
-                    self._ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+                    exit_monitor_mode(self._ctx, self._mon_iface)
                 except Exception:
                     pass
                 self._mon_iface = None
@@ -158,7 +157,7 @@ ESC     Exit
         self._running = False
         if self._mon_iface is not None:
             try:
-                ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+                exit_monitor_mode(ctx, self._mon_iface)
             except Exception:
                 pass
             self._mon_iface = None
