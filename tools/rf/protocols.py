@@ -83,6 +83,7 @@ from tools.rf.subghz_protocols.princeton import (
 from tools.rf.subghz_protocols.smc5326 import decode_smc5326, encode_smc5326
 from tools.rf.subghz_protocols.star_line import decode_star_line, encode_with_key_star_line
 from tools.rf.subghz_protocols.subaru import decode_subaru, encode_with_key_subaru
+from tools.rf.subghz_protocols.vag import decode_vag, encode_with_key_vag
 
 __all__ = [
     "decode_princeton", "encode_princeton",
@@ -105,6 +106,7 @@ __all__ = [
     "decode_mazda_v0", "encode_with_key_mazda_v0",
     "decode_subaru", "encode_with_key_subaru",
     "decode_star_line", "encode_with_key_star_line",
+    "decode_vag", "encode_with_key_vag",
     "canonical_name", "decode", "encode", "encode_with_key", "try_decode",
 ]
 
@@ -136,6 +138,7 @@ _ROLLING_REGISTRY: tuple[_RollingProtocol, ...] = (
     _RollingProtocol("Mazda V0", decode_mazda_v0, encode_with_key_mazda_v0),
     _RollingProtocol("Subaru", decode_subaru, encode_with_key_subaru),
     _RollingProtocol("StarLine", decode_star_line, encode_with_key_star_line),
+    _RollingProtocol("VAG", decode_vag, encode_with_key_vag),
 )
 
 
