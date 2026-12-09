@@ -1,21 +1,41 @@
-"""Flint adapter for pixie's generic BootstrapScreen.
-
-Renders an animated procedural logo in the splash screen instead of a static PNG.
-"""
 from __future__ import annotations
+
+from pathlib import Path
+
+from PIL import Image
 
 from pixie.screens.bootstrap_screen import BootstrapScreen as _PixieBootstrapScreen, BOOTSTRAP_DURATION  # noqa: F401
 
-from flint.display.config import _default_font
-from flint.gotchi.logo import draw_flint_logo
 from flint.ui.theme import Theme
 
-_LOGO_H = 84
-_FPS    = 20
+_FPS = 20
+_FRAMES_DIR = Path(__file__).resolve().parent.parent.parent / "assets" / "splash"
+
+# Decoded lazily, one frame at a time, so the splash never pays for all of them up front.
+_frame_cache: dict[int, Image.Image | None] = {}
+_frame_count: int | None = None
+
+
+def _count_frames() -> int:
+    global _frame_count
+    if _frame_count is None:
+        _frame_count = len(list(_FRAMES_DIR.glob("frame_*.png")))
+    return _frame_count
+
+
+def _load_frame(index: int) -> Image.Image | None:
+    """Return splash frame *index* as RGBA, or None if it is missing/unreadable."""
+    if index not in _frame_cache:
+        try:
+            with Image.open(_FRAMES_DIR / f"frame_{index:03d}.png") as im:
+                _frame_cache[index] = im.convert("RGBA")
+        except OSError:
+            _frame_cache[index] = None
+    return _frame_cache[index]
 
 
 class BootstrapScreen(_PixieBootstrapScreen):
-    """BootstrapScreen with animated Flint logo in the splash screen."""
+    """BootstrapScreen that plays the pre-rendered Flint mascot intro as the splash."""
 
     def __init__(self, missing_required, missing_optional):
         # Deferred import avoids a circular dependency at module load time
@@ -33,32 +53,12 @@ class BootstrapScreen(_PixieBootstrapScreen):
         super().render(draw, img, theme)
 
     def _render_splash(self, draw, img, w: int, h: int) -> None:
-        _t = self._theme
-        font_xl = _default_font(_t.font_size_lg)
-        font_xs = _default_font(_t.font_size_xs)
-
-        title_h  = 26
-        version_h = 14
-        gap      = 6
-        total_h  = title_h + gap + _LOGO_H + gap + version_h
-        y        = (h - total_h) // 2
-
-        title = "FLINT"
-        try:
-            tw = int(draw.textlength(title, font=font_xl))
-        except Exception:
-            tw = len(title) * 12
-        draw.text(((w - tw) // 2, y), title, font=font_xl, fill=_t.accent)
-        y += title_h + gap
-
-        frame = int(self._elapsed * _FPS)
-        draw_flint_logo(draw, w // 2, y + _LOGO_H // 2, frame)
-        y += _LOGO_H + gap
-
-        if self._version:
-            ver_text = f"v{self._version}"
-            try:
-                vw = int(draw.textlength(ver_text, font=font_xs))
-            except Exception:
-                vw = len(ver_text) * 6
-            draw.text(((w - vw) // 2, y), ver_text, font=font_xs, fill=_t.muted)
+        n = _count_frames()
+        if n == 0:
+            return
+        index = min(int(self._elapsed * _FPS), n - 1)
+        frame = _load_frame(index)
+        if frame is None:
+            return
+        # Masked paste keeps this safe through LogicalImage (ADR-0013).
+        img.paste(frame, ((w - frame.width) // 2, (h - frame.height) // 2), frame)

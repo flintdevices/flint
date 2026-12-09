@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.74] - 2026-12-09
+
+### Interface
+- **Improved:** Splash screen now features an animated mascot introduction, and the home screen displays the version number
+
+---
+
 ## [0.0.73] - 2026-12-08
 
 ### Wi-Fi

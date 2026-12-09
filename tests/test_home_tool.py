@@ -97,3 +97,16 @@ def test_deinit_is_idempotent():
     t, ctx = _tool()
     t.deinit(ctx)
     t.deinit(ctx)  # must not raise
+
+
+def test_render_shows_version_above_footer():
+    from flint.ui.key_hints import HINT_H
+
+    def _region(version: str) -> bytes:
+        t, _ctx = _tool()
+        img = _img()
+        with patch("flint.config.VERSION", version):
+            t.render(ScaledDraw(img), img)
+        return img.crop((DISPLAY_WIDTH // 2, DISPLAY_HEIGHT - HINT_H - 14, DISPLAY_WIDTH, DISPLAY_HEIGHT - HINT_H)).tobytes()
+
+    assert _region("1.2.3") != _region("9.9.9")

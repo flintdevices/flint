@@ -1,6 +1,6 @@
 [project]
 name = "flint"
-version = "0.0.73"
+version = "0.0.74"
 description = "Security research firmware for the M5Stack CardputerZero"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.11"
@@ -45,6 +45,7 @@ include = ["flint*", "tools*", "pixie*"]
 "flint" = [
     "assets/fonts/*.ttf",
     "assets/images/*.png",
+    "assets/splash/*.png",
     "web/static/*.html",
     "web/static/*.js",
     "web/static/*.css",
