@@ -6,6 +6,15 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.73] - 2026-12-08
+
+### Wi-Fi
+
+- **New:** Native Wi-Fi packet sniffer using the onboard CYW43439 chip—capture packets in real time without a USB dongle
+- **Improved:** Packet capture and monitoring tools can now run on the onboard Wi-Fi chip instead of requiring a USB dongle, selectable from Wi-Fi Settings > Monitor Setup
+
+---
+
 ## [0.0.72] - 2026-12-08
 
 ### BadKB
