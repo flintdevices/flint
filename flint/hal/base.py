@@ -198,6 +198,47 @@ class FlintHAL(ABC):
         """Return True if interface is backed by a supported USB dongle driver."""
         ...
 
+    @abstractmethod
+    def wifi_nexmon_fw_active(self) -> bool:
+        """True if the onboard chip's live SDIO firmware is the nexmon-patched build.
+
+        CYW43439 native-chip monitor mode (no DKMS, no kernel module
+        replacement — see flintdevices/nexmon, flint-cpz branch). A live
+        filesystem probe, not a cached flag.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_nexmon_activate_firmware(self) -> None:
+        """Copy the nexmon-patched firmware over the live SDIO firmware.
+
+        Does not reboot — the caller must reboot before monitor mode works.
+        Raises FlintHWUnavailableError if the copy fails.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_nexmon_restore_firmware(self) -> None:
+        """Restore the onboard chip's stock firmware from the packaged backup.
+
+        Does not reboot. Raises FlintHWUnavailableError if the restore fails.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_nexmon_active(self) -> bool:
+        """True if nexmon monitor mode is currently toggled on."""
+        ...
+
+    @abstractmethod
+    def wifi_nexmon_swap(self, enable: bool) -> None:
+        """Toggle nexmon monitor mode on/off.
+
+        Only safe when wifi_nexmon_fw_active() is True — toggling against
+        stock firmware hangs the SDIO bus (confirmed on hardware).
+        """
+        ...
+
     # Bluetooth
     @abstractmethod
     def bt_scan(self) -> list[dict]: ...

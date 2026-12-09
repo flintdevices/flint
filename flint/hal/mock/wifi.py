@@ -2,6 +2,7 @@ import random
 import time
 from typing import Any, Callable
 
+from flint.core.errors import FlintHWUnavailableError
 from flint.hal.ports import WifiPort
 
 _MOCK_PWNAGOTCHI_PEERS: list[dict[str, Any]] = [
@@ -28,6 +29,8 @@ class MockWifiHAL(WifiPort):
         self._enabled: bool = True
         self._connected_ssid: str | None = None
         self._iface_modes: dict[str, str] = {"wlan1": "managed", "wlan2": "monitor"}
+        self._nexmon_fw_active: bool = True
+        self._nexmon_monitor_active: bool = False
 
     def scan(self) -> list[dict]:
         time.sleep(0.1)
@@ -198,3 +201,23 @@ class MockWifiHAL(WifiPort):
 
     def is_usb_dongle_iface(self, interface: str) -> bool:
         return interface == "wlan0mon"
+
+    def nexmon_fw_active(self) -> bool:
+        return self._nexmon_fw_active
+
+    def nexmon_activate_firmware(self) -> None:
+        self._nexmon_fw_active = True
+
+    def nexmon_restore_firmware(self) -> None:
+        self._nexmon_fw_active = False
+        self._nexmon_monitor_active = False
+
+    def nexmon_active(self) -> bool:
+        return self._nexmon_monitor_active
+
+    def nexmon_swap(self, enable: bool) -> None:
+        if not self._nexmon_fw_active:
+            raise FlintHWUnavailableError(
+                "nexmon firmware not active — activate it and reboot before toggling monitor mode"
+            )
+        self._nexmon_monitor_active = enable

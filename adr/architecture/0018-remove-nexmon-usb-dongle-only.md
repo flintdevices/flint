@@ -13,6 +13,42 @@ Date: 2026-09-24
 
 ---
 
+## Correction (2026-12-08)
+
+The *decision* below stands — USB dongle is still the only working monitor-mode
+path, and native-chip monitor mode remains unshipped. But two factual claims in
+the Context/rationale were wrong, verified by direct SSH inspection of the live
+CardputerZero on 2026-12-08:
+
+- **Chip identity.** The onboard Wi-Fi chip is **CYW43439 / BCM43439** (dmesg
+  `chip BCM43439/5`, SDIO `04b4:bd3d`), stock firmware **`cyfmac43439-sdio.bin`
+  v7.95.75 (0a0104c CY, Nov 2023)**, on a "Compute Module 0 Rev 1.0" (bcm2837),
+  kernel 6.18.39 — **not** BCM43430A1 / firmware 7.45.96.s1 as recorded on
+  2026-09-24. The unit was either re-imaged or misidentified then.
+- **nexmon coverage.** Upstream nexmon **does** list this silicon
+  (`bcm43439a0`, firmware `7_95_49`, `patches/bcm43439a0/7_95_49_2271bb6/nexmon/`
+  with `monitormode.c`): monitor mode + RadioTap are marked supported, **frame
+  injection is not** (no `injection.c`). So "no upstream patch exists for the
+  chip" was false.
+
+Why the decision is nonetheless unchanged — the real blockers to using it on
+this device:
+
+1. nexmon's `bcm43439a0` support is **Pico-SDK / RP2040-only** (companion repo
+   `pico-nexmon`, dormant since Jan 2024, ships only ROM/console/ioctl apps — no
+   monitor app). **No Linux / brcmfmac / SDIO path exists or is documented** for
+   this chip; the firmware repackaging from nexmon's output into a
+   brcmfmac-loadable `cyfmac43439-sdio.bin` is unproven and would be first-of-its-kind.
+2. **Firmware build mismatch:** device runs 7.95.75; the patch targets 7.95.49
+   (offsets are per-build).
+3. **Kernel mismatch:** nexmon tops out at kernel 5.15; device runs 6.18.
+4. **No injection** for this chip — even a successful port yields passive
+   sniffing only, so the offensive Wi-Fi tools still require a USB dongle.
+
+A native-chip revisit is therefore a genuine firmware+driver R&D effort
+(monitor-only), de-risked by first proving a nexmon-patched 43439 firmware can
+load under brcmfmac/SDIO at all. See memory `project-cpz-wifi-chip-is-cyw43439`.
+
 ## Context
 
 ADR-0015 and ADR-0016 built nexmon support for the onboard WiFi chip as an
