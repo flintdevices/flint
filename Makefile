@@ -230,7 +230,7 @@ HELPERS_OUT = dist/helpers
 HELPERS_ARM64_OUT = dist/helpers-arm64
 HELPERS_ARMHF_OUT = dist/helpers-armhf
 
-HELPER_NAMES := flint-iface-monitor flint-iface-managed flint-ap-up flint-ap-down flint-nat-up flint-nat-down flint-cap-overlay flint-hid-gadget
+HELPER_NAMES := flint-iface-monitor flint-iface-managed flint-ap-up flint-ap-down flint-nat-up flint-nat-down flint-cap-overlay flint-hid-gadget flint-nexmon-activate flint-nexmon-restore flint-nexmon-toggle
 
 build-helpers:
 	mkdir -p $(HELPERS_OUT)
@@ -258,6 +258,15 @@ build-helpers:
 	$(CC) -Wall -Wextra -O2 -static \
 	    -o $(HELPERS_OUT)/flint-hid-gadget \
 	    $(HELPERS_DIR)/flint-hid-gadget.c
+	$(CC) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_OUT)/flint-nexmon-activate \
+	    $(HELPERS_DIR)/flint-nexmon-activate.c
+	$(CC) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_OUT)/flint-nexmon-restore \
+	    $(HELPERS_DIR)/flint-nexmon-restore.c
+	$(CC) -Wall -Wextra -O2 -static \
+	    -o $(HELPERS_OUT)/flint-nexmon-toggle \
+	    $(HELPERS_DIR)/flint-nexmon-toggle.c
 
 build-helpers-arm64:
 	mkdir -p $(HELPERS_ARM64_OUT)
@@ -268,6 +277,23 @@ build-helpers-armhf:
 	mkdir -p $(HELPERS_ARMHF_OUT)
 	$(foreach h,$(HELPER_NAMES),$(CC_ARMHF) -Wall -Wextra -O2 -static \
 	    -o $(HELPERS_ARMHF_OUT)/$(h) $(HELPERS_DIR)/$(h).c;)
+
+# nexmon (CYW43439, CardputerZero/arm64 only — see flintdevices/nexmon,
+# flint-cpz branch). Fetched at .deb build time so the flint repo stays free
+# of vendored binaries; pin the tag so builds are reproducible.
+NEXMON_RELEASE_TAG ?= cpz-7.95.49-cba75c9a
+NEXMON_ASSETS_URL = https://github.com/flintdevices/nexmon/releases/download/$(NEXMON_RELEASE_TAG)
+NEXMON_OUT = dist/nexmon
+
+fetch-nexmon-artifacts:
+	mkdir -p $(NEXMON_OUT)
+	curl -fL -o $(NEXMON_OUT)/cyfmac43439-sdio.49-nexmon.bin \
+	    $(NEXMON_ASSETS_URL)/cyfmac43439-sdio.49-nexmon.bin
+	curl -fL -o $(NEXMON_OUT)/cyfmac43439-sdio.49-nexmon.clm_blob \
+	    $(NEXMON_ASSETS_URL)/cyfmac43439-sdio.49-nexmon.clm_blob
+	curl -fL -o $(NEXMON_OUT)/nexutil \
+	    $(NEXMON_ASSETS_URL)/nexutil
+	chmod 755 $(NEXMON_OUT)/nexutil
 
 deb: build-helpers
 	rm -rf dist/deb
@@ -283,6 +309,9 @@ deb: build-helpers
 	   $(HELPERS_OUT)/flint-nat-down \
 	   $(HELPERS_OUT)/flint-cap-overlay \
    $(HELPERS_OUT)/flint-hid-gadget \
+	   $(HELPERS_OUT)/flint-nexmon-activate \
+	   $(HELPERS_OUT)/flint-nexmon-restore \
+	   $(HELPERS_OUT)/flint-nexmon-toggle \
 	   dist/deb/flint_$(DEB_VERSION)_all/usr/lib/flint/helpers/
 	chmod 755 dist/deb/flint_$(DEB_VERSION)_all/usr/lib/flint/helpers/*
 	cp -r flint tools pixie pyproject.toml flint.desktop \
@@ -314,12 +343,13 @@ deb: build-helpers
 	    dist/flint_$(DEB_VERSION)_all.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_all.deb"
 
-deb-arm64: build-helpers-arm64
+deb-arm64: build-helpers-arm64 fetch-nexmon-artifacts
 	rm -rf dist/deb-arm64
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/bin
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/helpers
+	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/nexmon
 	cp $(HELPERS_ARM64_OUT)/flint-iface-monitor \
 	   $(HELPERS_ARM64_OUT)/flint-iface-managed \
 	   $(HELPERS_ARM64_OUT)/flint-ap-up \
@@ -328,8 +358,18 @@ deb-arm64: build-helpers-arm64
 	   $(HELPERS_ARM64_OUT)/flint-nat-down \
 	   $(HELPERS_ARM64_OUT)/flint-cap-overlay \
    $(HELPERS_ARM64_OUT)/flint-hid-gadget \
+	   $(HELPERS_ARM64_OUT)/flint-nexmon-activate \
+	   $(HELPERS_ARM64_OUT)/flint-nexmon-restore \
+	   $(HELPERS_ARM64_OUT)/flint-nexmon-toggle \
 	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/helpers/
 	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/helpers/*
+	cp $(NEXMON_OUT)/cyfmac43439-sdio.49-nexmon.bin \
+	   $(NEXMON_OUT)/cyfmac43439-sdio.49-nexmon.clm_blob \
+	   $(NEXMON_OUT)/nexutil \
+	   dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/nexmon/
+	chmod 644 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/nexmon/cyfmac43439-sdio.49-nexmon.bin \
+	          dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/nexmon/cyfmac43439-sdio.49-nexmon.clm_blob
+	chmod 755 dist/deb-arm64/flint_$(DEB_VERSION)_arm64/usr/lib/flint/nexmon/nexutil
 	cp -r flint tools pixie pyproject.toml flint.desktop \
 	    dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint/share/images
@@ -373,6 +413,9 @@ deb-armhf: build-helpers-armhf
 	   $(HELPERS_ARMHF_OUT)/flint-nat-down \
 	   $(HELPERS_ARMHF_OUT)/flint-cap-overlay \
    $(HELPERS_ARMHF_OUT)/flint-hid-gadget \
+	   $(HELPERS_ARMHF_OUT)/flint-nexmon-activate \
+	   $(HELPERS_ARMHF_OUT)/flint-nexmon-restore \
+	   $(HELPERS_ARMHF_OUT)/flint-nexmon-toggle \
 	   dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/lib/flint/helpers/
 	chmod 755 dist/deb-armhf/flint_$(DEB_VERSION)_armhf/usr/lib/flint/helpers/*
 	cp -r flint tools pixie pyproject.toml flint.desktop \

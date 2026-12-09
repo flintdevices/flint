@@ -116,3 +116,20 @@ def test_prefsstore_load_missing_beep_enabled_uses_default(tmp_path, monkeypatch
     monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
     (tmp_path / "prefs.json").write_text('{"theme": "light"}')
     assert PrefsStore.load().beep_enabled is True
+
+
+def test_prefs_monitor_source_default():
+    assert Prefs().monitor_source == "dongle"
+
+
+def test_prefsstore_saves_and_reloads_monitor_source(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="onboard"))
+    loaded = PrefsStore.load()
+    assert loaded.monitor_source == "onboard"
+
+
+def test_prefsstore_load_missing_monitor_source_uses_default(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    (tmp_path / "prefs.json").write_text('{"theme": "light"}')
+    assert PrefsStore.load().monitor_source == "dongle"

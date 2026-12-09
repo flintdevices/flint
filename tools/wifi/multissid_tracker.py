@@ -16,11 +16,11 @@ from pixie.widgets import ROW_H
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from pixie.keys import KEY1, KEY2
 from flint.ui.theme import Theme
-from flint.ui.monitor_unavailable import MonitorGate
+from flint.ui.monitor_source_gate import MonitorSourceGate
 from pixie.screens.list_menu_screen import ListMenuScreen, ListItem
 from pixie.screens.param_screen import ParamDef
 from tools.wifi._chanhop import channel_hop_loop
-from tools.wifi._iface import resolve_monitor_iface
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode
 
 _LOOT_DIR = str(Path.home() / "flint" / "loot" / "MultiSSIDTracker")
 
@@ -52,7 +52,7 @@ ESC     Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
-        self._gate = MonitorGate()
+        self._gate = MonitorSourceGate()
         self._lock = threading.Lock()
         self._probes: dict[str, set[str]] = {}    # mac → set of SSIDs
         self._signal: dict[str, int] = {}          # mac → last rssi
@@ -134,7 +134,7 @@ ESC     Exit
         self._running = False
         if self._mon_iface is not None:
             try:
-                ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+                exit_monitor_mode(ctx, self._mon_iface)
             except Exception:
                 pass
             self._mon_iface = None
@@ -203,8 +203,7 @@ ESC     Exit
     def _sniff_worker(self, iface: str) -> None:
         self._mon_iface = None
         try:
-            iface = resolve_monitor_iface(self._ctx, iface)
-            self._mon_iface = self._ctx.hal.wifi_monitor_mode(iface)
+            self._mon_iface = enter_monitor_mode(self._ctx, iface)
             threading.Thread(
                 target=channel_hop_loop,
                 args=(self._ctx, self._mon_iface, lambda: self._running),
@@ -217,7 +216,7 @@ ESC     Exit
             self._running = False
             if self._mon_iface is not None:
                 try:
-                    self._ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+                    exit_monitor_mode(self._ctx, self._mon_iface)
                 except Exception:
                     pass
                 self._mon_iface = None

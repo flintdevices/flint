@@ -12,10 +12,10 @@ from flint.display.theme import WARNING, ERROR
 from flint.ui.key_hints import render_key_hints
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
-from flint.ui.monitor_unavailable import MonitorGate
+from flint.ui.monitor_source_gate import MonitorSourceGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, ROW_H
-from tools.wifi._iface import resolve_monitor_iface
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, monitor_source_ready
 
 _ASSETS = Path(__file__).parent / "assets"
 
@@ -66,7 +66,7 @@ ESC     Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
-        self._gate = MonitorGate()
+        self._gate = MonitorSourceGate()
         self._running = False
         self._error: str | None = None
         self._threats: list[dict] = []
@@ -86,7 +86,7 @@ ESC     Exit
         if self._running:
             emit({"type": "line", "text": "evil twin detect already running"})
             return
-        if ctx.hal.wifi_monitor_iface() is None:
+        if not monitor_source_ready(ctx):
             emit({"type": "line", "text": "monitor mode not available on this device"})
             emit({"type": "result", "data": {"error": "monitor mode not available"}})
             return
@@ -141,8 +141,7 @@ ESC     Exit
 
     def _worker(self) -> None:
         try:
-            self._iface = resolve_monitor_iface(self._ctx, self._iface)
-            self._iface = self._ctx.hal.wifi_monitor_mode(self._iface)
+            self._iface = enter_monitor_mode(self._ctx, self._iface)
             self._ctx.hal.wifi_sniff_beacons(
                 self._iface,
                 self._process_beacon,
@@ -152,7 +151,7 @@ ESC     Exit
             self._error = str(e)
         finally:
             try:
-                self._ctx.hal.wifi_disable_monitor_mode(self._iface)
+                exit_monitor_mode(self._ctx, self._iface)
             except Exception:
                 pass
             self._running = False
