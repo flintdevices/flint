@@ -10,7 +10,7 @@ from typing import Any, Callable
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.ui.theme import Theme
-from flint.ui.monitor_unavailable import MonitorGate
+from flint.ui.monitor_source_gate import MonitorSourceGate
 from pixie.keys import KEY1, KEY2, KEY3, KEY4
 from pixie.screens.param_screen import ParamDef
 from pixie.primitives import HEADER_H as _HEADER_H, draw_tool_header, draw_badge
@@ -18,7 +18,7 @@ from pixie.key_hints import render_key_hints
 from pixie.action_bar import ACTION_BAR_H, render_action_bar
 from pixie.tokens import WARNING, ERROR
 from pixie.widgets import LineChart, Canvas
-from tools.wifi._iface import resolve_monitor_iface
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, monitor_source_ready
 
 _PAD_X = 4
 _PAD_Y = 4
@@ -174,7 +174,7 @@ Radar view:
             return
 
         self.init(ctx)
-        if ctx.hal.wifi_monitor_iface() is None:
+        if not monitor_source_ready(ctx):
             emit({"type": "line", "text": "monitor mode not available on this device"})
             emit({"type": "result", "data": {"error": "monitor mode not available"}})
             return
@@ -199,7 +199,7 @@ Radar view:
         emit({"type": "result", "data": snap})
 
     def __init__(self) -> None:
-        self._gate = MonitorGate()
+        self._gate = MonitorSourceGate()
         self._engine = HumanDetectorEngine()
         self._stop = threading.Event()
         self._iface: str | None = None
@@ -241,8 +241,7 @@ Radar view:
         try:
             ifaces = ctx.hal.sys_net_interfaces() or []
             default_iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "")
-            default_iface = resolve_monitor_iface(ctx, default_iface)
-            iface = ctx.hal.wifi_monitor_mode(default_iface)
+            iface = enter_monitor_mode(ctx, default_iface)
             if not iface:
                 raise RuntimeError("monitor_mode returned empty interface name")
             self._iface = iface
@@ -264,7 +263,7 @@ Radar view:
         self._stop.set()
         if self._iface:
             try:
-                ctx.hal.wifi_disable_monitor_mode(self._iface)
+                exit_monitor_mode(ctx, self._iface)
             except Exception:
                 pass
         self._iface = None

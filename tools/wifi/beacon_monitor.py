@@ -8,12 +8,12 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO
 from flint.ui.key_hints import render_key_hints
-from flint.ui.monitor_unavailable import MonitorGate
+from flint.ui.monitor_source_gate import MonitorSourceGate
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, ROW_H
-from tools.wifi._iface import resolve_monitor_iface
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode
 
 _HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X = 4
@@ -47,7 +47,7 @@ ESC     Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
-        self._gate = MonitorGate()
+        self._gate = MonitorSourceGate()
         self._running = False
         self._error: str | None = None
         self._beacons: list[dict] = []
@@ -204,7 +204,7 @@ ESC     Exit
             if not self._iface:
                 self._error = "No wlan interface"
                 return
-            mon_iface = self._ctx.hal.wifi_monitor_mode(resolve_monitor_iface(self._ctx, self._iface))
+            mon_iface = enter_monitor_mode(self._ctx, self._iface)
             self._ctx.hal.wifi_sniff_beacons(
                 mon_iface,
                 on_beacon,
@@ -216,6 +216,6 @@ ESC     Exit
             self._running = False
             if mon_iface is not None:
                 try:
-                    self._ctx.hal.wifi_disable_monitor_mode(mon_iface)
+                    exit_monitor_mode(self._ctx, mon_iface)
                 except Exception:
                     pass
