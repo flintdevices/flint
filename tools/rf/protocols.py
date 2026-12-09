@@ -70,6 +70,7 @@ from tools.rf.subghz_protocols.holtek import decode_holtek, encode_holtek
 from tools.rf.subghz_protocols.honda_v1 import decode_honda_v1, encode_with_key_honda_v1
 from tools.rf.subghz_protocols.hormann import decode_hormann, encode_hormann
 from tools.rf.subghz_protocols.intertechno_v3 import decode_intertechno_v3, encode_intertechno_v3
+from tools.rf.subghz_protocols.kia_v1 import decode_kia_v1, encode_with_key_kia_v1
 from tools.rf.subghz_protocols.legrand import decode_legrand, encode_legrand
 from tools.rf.subghz_protocols.linear import decode_linear, encode_linear
 from tools.rf.subghz_protocols.nice_flo import decode_nice_flo, encode_nice_flo
@@ -97,6 +98,7 @@ __all__ = [
     "decode_chrysler_v0", "encode_with_key_chrysler_v0",
     "decode_ford_v0", "encode_with_key_ford_v0",
     "decode_honda_v1", "encode_with_key_honda_v1",
+    "decode_kia_v1", "encode_with_key_kia_v1",
     "canonical_name", "decode", "encode", "encode_with_key", "try_decode",
 ]
 
@@ -124,6 +126,7 @@ _ROLLING_REGISTRY: tuple[_RollingProtocol, ...] = (
     _RollingProtocol("Chrysler V0", decode_chrysler_v0, encode_with_key_chrysler_v0),
     _RollingProtocol("Ford V0", decode_ford_v0, encode_with_key_ford_v0),
     _RollingProtocol("Honda V1", decode_honda_v1, encode_with_key_honda_v1),
+    _RollingProtocol("Kia V1", decode_kia_v1, encode_with_key_kia_v1),
 )
 
 
