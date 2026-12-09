@@ -65,6 +65,58 @@ Phase 5 (asset sourcing) ──> independent, blocks only "ship keys/models with
 
 ---
 
+## GitHub issues created (flintdevices/flint, 2026-12-04)
+
+All 41 issues from this plan were opened on 2026-12-04. Numbers below are
+referenced by the "Depends on" columns throughout this document (e.g. "0.2"
+= #243).
+
+| Plan ref | Issue | Title |
+|---|---|---|
+| 0.1 | [#242](https://github.com/flintdevices/flint/issues/242) | FSK register images for CC1101 (RealRfHAL) |
+| 0.2 | [#243](https://github.com/flintdevices/flint/issues/243) | Shared crypto primitives (KeeLoq, AES-128, XTEA, AUT64, HITAG2) |
+| 0.3 | [#244](https://github.com/flintdevices/flint/issues/244) | Rolling-code protocol registry extension |
+| 0.4 | [#245](https://github.com/flintdevices/flint/issues/245) | User-supplied keystore storage |
+| 1A | [#246](https://github.com/flintdevices/flint/issues/246) | Chrysler V0 |
+| 1A | [#247](https://github.com/flintdevices/flint/issues/247) | Ford V0 |
+| 1A | [#248](https://github.com/flintdevices/flint/issues/248) | Honda V1 |
+| 1A | [#249](https://github.com/flintdevices/flint/issues/249) | Kia V1 |
+| 1A | [#250](https://github.com/flintdevices/flint/issues/250) | Mazda V0 (AM variant) |
+| 1A | [#251](https://github.com/flintdevices/flint/issues/251) | Subaru (PPM) |
+| 1B | [#252](https://github.com/flintdevices/flint/issues/252) | StarLine (KeeLoq) |
+| 1C | [#253](https://github.com/flintdevices/flint/issues/253) | VAG (AUT64/XTEA) |
+| 1C | [#254](https://github.com/flintdevices/flint/issues/254) | PSA — AM variant |
+| 1D | [#255](https://github.com/flintdevices/flint/issues/255) | Fiat V1 (HITAG2) |
+| 1D | [#256](https://github.com/flintdevices/flint/issues/256) | Renault V1 (HITAG2) |
+| 1E | [#257](https://github.com/flintdevices/flint/issues/257) | Fiat V0 (static-emu only) |
+| 1E | [#258](https://github.com/flintdevices/flint/issues/258) | Fiat V2 (decode-only) |
+| 1E | [#259](https://github.com/flintdevices/flint/issues/259) | Ford V3 — AM variant (decode-only) |
+| 1E | [#260](https://github.com/flintdevices/flint/issues/260) | Renault V0 (replay) |
+| 2 | [#261](https://github.com/flintdevices/flint/issues/261) | Kia V0 / Suzuki V0 / Honda V0 / Mitsubishi V0 (shared decoder) |
+| 2 | [#262](https://github.com/flintdevices/flint/issues/262) | Kia V2 |
+| 2 | [#263](https://github.com/flintdevices/flint/issues/263) | Kia V3/V4 (KeeLoq) |
+| 2 | [#264](https://github.com/flintdevices/flint/issues/264) | Kia V5 |
+| 2 | [#265](https://github.com/flintdevices/flint/issues/265) | Kia V6 (AES-128) |
+| 2 | [#266](https://github.com/flintdevices/flint/issues/266) | Kia V7 |
+| 2 | [#267](https://github.com/flintdevices/flint/issues/267) | Ford V1 |
+| 2 | [#268](https://github.com/flintdevices/flint/issues/268) | Ford V2 (simple replay, decode+encode) |
+| 2 | [#269](https://github.com/flintdevices/flint/issues/269) | Ford V3 — FM variant (decode-only) |
+| 2 | [#270](https://github.com/flintdevices/flint/issues/270) | Honda Static |
+| 2 | [#271](https://github.com/flintdevices/flint/issues/271) | Honda V2 |
+| 2 | [#272](https://github.com/flintdevices/flint/issues/272) | Mazda V0 — FM variant |
+| 2 | [#273](https://github.com/flintdevices/flint/issues/273) | PSA — FM variant |
+| 2 | [#274](https://github.com/flintdevices/flint/issues/274) | Scher-Khan (magic code, decode-only) |
+| 3 | [#275](https://github.com/flintdevices/flint/issues/275) | PSA key bruteforce engine |
+| 3 | [#276](https://github.com/flintdevices/flint/issues/276) | PSA bruteforce UI |
+| 4 | [#277](https://github.com/flintdevices/flint/issues/277) | Protocol Receiver radar + frequency hopping |
+| 4 | [#278](https://github.com/flintdevices/flint/issues/278) | Extend Saved Decode to the rolling-code registry |
+| 4 | [#279](https://github.com/flintdevices/flint/issues/279) | Timing Tuner |
+| 4 | [#280](https://github.com/flintdevices/flint/issues/280) | Car models database (frequency/preset by make/model) |
+| 4 | [#281](https://github.com/flintdevices/flint/issues/281) | Remote Analyzer capability investigation |
+| 5 | [#282](https://github.com/flintdevices/flint/issues/282) | Source and license-check ProtoPirate's models DB and keystore assets |
+
+---
+
 ## Phase 0 — Foundations
 
 | Issue title | Target | Depends on | Complexity | Notes |
