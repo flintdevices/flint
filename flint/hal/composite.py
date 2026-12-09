@@ -126,9 +126,9 @@ class CompositeHAL(FlintHAL):
     def rf_capabilities(self):                                             return self._rf.capabilities()
     def rf_scan_freq(self, freq_mhz, timeout_s=5.0):                      return self._rf.scan_freq(freq_mhz, timeout_s)
     def rf_rssi_at(self, freq_mhz):                                        return self._rf.rssi_at(freq_mhz)
-    def rf_receive(self, freq_mhz, timeout_s=10.0):                       return self._rf.receive(freq_mhz, timeout_s)
+    def rf_receive(self, freq_mhz, timeout_s=10.0, preset="ook"):          return self._rf.receive(freq_mhz, timeout_s, preset)
     def rf_transmit(self, signal, freq_mhz):                               return self._rf.transmit(signal, freq_mhz)
-    def rf_record(self, freq_mhz, stop, on_pulses, max_s=60.0):              return self._rf.record(freq_mhz, stop, on_pulses, max_s)
+    def rf_record(self, freq_mhz, stop, on_pulses, max_s=60.0, preset="ook"): return self._rf.record(freq_mhz, stop, on_pulses, max_s, preset)
 
     # NFC
     def nfc_capabilities(self):                                            return self._nfc.capabilities()

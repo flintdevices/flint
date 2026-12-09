@@ -457,8 +457,11 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
-    def rf_receive(self, freq_mhz: float, timeout_s: float = 10.0) -> "dict | None":
+    def rf_receive(self, freq_mhz: float, timeout_s: float = 10.0, preset: str = "ook") -> "dict | None":
         """Listen on freq_mhz for up to timeout_s; return signal dict or None on timeout.
+
+        `preset` selects the CC1101 modem format: "ook" (default, AM650),
+        "fm238" or "fm476" (2-FSK, automotive FM-registry protocols).
 
         Signal dict keys: freq_hz (int), protocol (str), preset (str), key (int),
         bit_len (int), te (int), data (str), manufacturer (str)
@@ -467,7 +470,11 @@ class FlintHAL(ABC):
 
     @abstractmethod
     def rf_transmit(self, signal: dict, freq_mhz: float) -> None:
-        """Replay a previously captured signal dict on freq_mhz."""
+        """Replay a previously captured signal dict on freq_mhz.
+
+        The modem format is taken from signal["preset"] (Flipper-style long or
+        short name); unrecognized or missing values fall back to OOK.
+        """
         ...
 
     @abstractmethod
@@ -477,8 +484,12 @@ class FlintHAL(ABC):
         stop: "Callable[[], bool]",
         on_pulses: "Callable[[list[int]], None]",
         max_s: float = 60.0,
+        preset: str = "ook",
     ) -> "dict | None":
         """Record everything on freq_mhz until stop() is true (Read RAW).
+
+        `preset` selects the CC1101 modem format: "ook" (default, AM650),
+        "fm238" or "fm476" (2-FSK, automotive FM-registry protocols).
 
         Unlike rf_receive, frames are not split: silences between repeats are kept
         (capped at 100 ms each). New pulses are passed to on_pulses in batches, from

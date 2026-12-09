@@ -38,6 +38,18 @@ Flipper's own decoders do for every protocol here except Princeton — none
 of them measure Te from the capture) so a decoded signal can be re-encoded
 immediately. Encoders honour whatever `te` is given (e.g. from a loaded
 .sub file), since a real file is free to record a different Te.
+
+Rolling-code registry (issue #244, part of the ProtoPirate port — see
+docs/superpowers/plans/2026-12-04-protopirate-port.md): a second, separate
+registry for dynamic/rolling-code protocols (KeeLoq, HITAG2, AES-128 and
+XTEA-keyed automotive remotes), added without touching the static-code
+registry above. A rolling protocol's decode() reports the same base keys
+plus "serial", "counter" and "encrypted" (bool: whether the counter/button
+fields need a key to decrypt). Static codes never need a key, so they keep
+using `encode()`; rolling codes that need one use `encode_with_key()`
+instead. Chrysler V0 (issue #246) is the first entry; the registry
+mechanics themselves are validated separately with a throwaway fake
+protocol in tests/test_rf_protocols.py.
 """
 from __future__ import annotations
 
@@ -46,21 +58,35 @@ from typing import Callable
 
 from tools.rf.subghz_protocols.came import decode_came, encode_came
 from tools.rf.subghz_protocols.cham_code import decode_cham_code, encode_cham_code
+from tools.rf.subghz_protocols.chrysler_v0 import (
+    decode_chrysler_v0,
+    encode_with_key_chrysler_v0,
+)
 from tools.rf.subghz_protocols.clemsa import decode_clemsa, encode_clemsa
 from tools.rf.subghz_protocols.dooya import decode_dooya, encode_dooya
+from tools.rf.subghz_protocols.fiat_v1 import decode_fiat_v1, encode_with_key_fiat_v1
+from tools.rf.subghz_protocols.ford_v0 import decode_ford_v0, encode_with_key_ford_v0
 from tools.rf.subghz_protocols.gate_tx import decode_gate_tx, encode_gate_tx
 from tools.rf.subghz_protocols.holtek import decode_holtek, encode_holtek
+from tools.rf.subghz_protocols.honda_v1 import decode_honda_v1, encode_with_key_honda_v1
 from tools.rf.subghz_protocols.hormann import decode_hormann, encode_hormann
 from tools.rf.subghz_protocols.intertechno_v3 import decode_intertechno_v3, encode_intertechno_v3
+from tools.rf.subghz_protocols.kia_v1 import decode_kia_v1, encode_with_key_kia_v1
 from tools.rf.subghz_protocols.legrand import decode_legrand, encode_legrand
 from tools.rf.subghz_protocols.linear import decode_linear, encode_linear
+from tools.rf.subghz_protocols.mazda_v0 import decode_mazda_v0, encode_with_key_mazda_v0
 from tools.rf.subghz_protocols.nice_flo import decode_nice_flo, encode_nice_flo
 from tools.rf.subghz_protocols.princeton import (
     _encode_princeton_entry,
     decode_princeton,
     encode_princeton,
 )
+from tools.rf.subghz_protocols.psa import decode_psa, encode_with_key_psa
+from tools.rf.subghz_protocols.renault_v1 import decode_renault_v1, encode_with_key_renault_v1
 from tools.rf.subghz_protocols.smc5326 import decode_smc5326, encode_smc5326
+from tools.rf.subghz_protocols.star_line import decode_star_line, encode_with_key_star_line
+from tools.rf.subghz_protocols.subaru import decode_subaru, encode_with_key_subaru
+from tools.rf.subghz_protocols.vag import decode_vag, encode_with_key_vag
 
 __all__ = [
     "decode_princeton", "encode_princeton",
@@ -76,7 +102,18 @@ __all__ = [
     "decode_smc5326", "encode_smc5326",
     "decode_hormann", "encode_hormann",
     "decode_intertechno_v3", "encode_intertechno_v3",
-    "canonical_name", "decode", "encode", "try_decode",
+    "decode_chrysler_v0", "encode_with_key_chrysler_v0",
+    "decode_fiat_v1", "encode_with_key_fiat_v1",
+    "decode_ford_v0", "encode_with_key_ford_v0",
+    "decode_honda_v1", "encode_with_key_honda_v1",
+    "decode_kia_v1", "encode_with_key_kia_v1",
+    "decode_mazda_v0", "encode_with_key_mazda_v0",
+    "decode_psa", "encode_with_key_psa",
+    "decode_renault_v1", "encode_with_key_renault_v1",
+    "decode_subaru", "encode_with_key_subaru",
+    "decode_star_line", "encode_with_key_star_line",
+    "decode_vag", "encode_with_key_vag",
+    "canonical_name", "decode", "encode", "encode_with_key", "try_decode",
 ]
 
 
@@ -85,6 +122,33 @@ class _Protocol:
     name: str
     decode: Callable[[str], dict | None]
     encode: Callable[[int, int, int], str | None]
+
+
+@dataclass(frozen=True)
+class _RollingProtocol:
+    """A dynamic/rolling-code protocol. `decode`'s result dict carries the
+    usual protocol/key/bit_len/te keys plus "serial", "counter" and
+    "encrypted". `encode_with_key` is None for decode-only protocols (no
+    known key-recovery/encoder path yet); otherwise it builds one frame's
+    durations from a secret key, a counter and a bit count."""
+    name: str
+    decode: Callable[[str], dict | None]
+    encode_with_key: "Callable[[bytes, int, int, int], str | None] | None"
+
+
+_ROLLING_REGISTRY: tuple[_RollingProtocol, ...] = (
+    _RollingProtocol("Chrysler V0", decode_chrysler_v0, encode_with_key_chrysler_v0),
+    _RollingProtocol("Fiat V1", decode_fiat_v1, encode_with_key_fiat_v1),
+    _RollingProtocol("Ford V0", decode_ford_v0, encode_with_key_ford_v0),
+    _RollingProtocol("Honda V1", decode_honda_v1, encode_with_key_honda_v1),
+    _RollingProtocol("Kia V1", decode_kia_v1, encode_with_key_kia_v1),
+    _RollingProtocol("Mazda V0", decode_mazda_v0, encode_with_key_mazda_v0),
+    _RollingProtocol("PSA", decode_psa, encode_with_key_psa),
+    _RollingProtocol("Renault V1", decode_renault_v1, encode_with_key_renault_v1),
+    _RollingProtocol("Subaru", decode_subaru, encode_with_key_subaru),
+    _RollingProtocol("StarLine", decode_star_line, encode_with_key_star_line),
+    _RollingProtocol("VAG", decode_vag, encode_with_key_vag),
+)
 
 
 _REGISTRY: tuple[_Protocol, ...] = (
@@ -111,9 +175,16 @@ def canonical_name(protocol: str) -> str:
 
 
 def decode(data: str) -> dict | None:
-    """Try every registered protocol in turn; first match wins."""
+    """Try every registered protocol -- static codes first, then rolling
+    codes -- in turn; first match wins. Callers never need to know which
+    registry matched: a rolling protocol's result dict already carries its
+    extra "serial"/"counter"/"encrypted" keys alongside the usual ones."""
     for proto in _REGISTRY:
         result = proto.decode(data)
+        if result is not None:
+            return result
+    for rolling in _ROLLING_REGISTRY:
+        result = rolling.decode(data)
         if result is not None:
             return result
     return None
@@ -121,11 +192,23 @@ def decode(data: str) -> dict | None:
 
 def encode(protocol: str, key: int, bits: int, te: int | None) -> str | None:
     """Build one frame's durations for `protocol`, or None if it isn't a
-    known, transmittable protocol/bit-count combination."""
+    known, transmittable protocol/bit-count combination. Static codes only
+    -- a rolling protocol that needs a key is built with encode_with_key()."""
     name = canonical_name(protocol)
     for proto in _REGISTRY:
         if proto.name == name:
             return proto.encode(key, bits, te or 0)
+    return None
+
+
+def encode_with_key(protocol: str, key: bytes, counter: int, bits: int, te: int | None) -> str | None:
+    """Build one frame's durations for a rolling-code `protocol` under a
+    secret `key`, or None if it isn't known, has no encoder yet, or the
+    bit-count/key combination can't be transmitted."""
+    name = canonical_name(protocol)
+    for rolling in _ROLLING_REGISTRY:
+        if rolling.name == name and rolling.encode_with_key is not None:
+            return rolling.encode_with_key(key, counter, bits, te or 0)
     return None
 
 

@@ -112,6 +112,86 @@ def test_canonical_name_strips_the_display_suffix():
     assert protocols.canonical_name("CAME") == "CAME"
 
 
+# --- rolling-code registry (#244) -------------------------------------------
+# A throwaway fake protocol validates the registry mechanics -- no real
+# rolling-code protocol exists yet (that starts with Phase 1).
+
+def _fake_rolling_decode(data: str) -> dict | None:
+    if not data.startswith("FAKE-ROLLING:"):
+        return None
+    serial, counter = (int(x) for x in data.split(":")[1].split(","))
+    return {
+        "protocol": "FakeRolling", "preset": "ook", "key": 0, "bit_len": 64,
+        "te": 400, "data": data, "manufacturer": "Unknown",
+        "serial": serial, "counter": counter, "encrypted": True,
+    }
+
+
+def _fake_rolling_encode_with_key(key: bytes, counter: int, bits: int, te: int) -> "str | None":
+    if bits != 64:
+        return None
+    return f"FAKE-ROLLING:{int.from_bytes(key, 'big')},{counter}"
+
+
+@pytest.fixture
+def fake_rolling_registry(monkeypatch):
+    fake = protocols._RollingProtocol("FakeRolling", _fake_rolling_decode, _fake_rolling_encode_with_key)
+    monkeypatch.setattr(protocols, "_ROLLING_REGISTRY", (fake,))
+    return fake
+
+
+def test_rolling_registry_has_chrysler_v0_registered():
+    names = [rolling.name for rolling in protocols._ROLLING_REGISTRY]
+    assert "Chrysler V0" in names
+
+
+def test_decode_falls_through_to_the_rolling_registry(fake_rolling_registry):
+    result = protocols.decode("FAKE-ROLLING:1234,5")
+    assert result is not None
+    assert result["protocol"] == "FakeRolling"
+    assert result["serial"] == 1234
+    assert result["counter"] == 5
+    assert result["encrypted"] is True
+
+
+def test_decode_still_tries_the_static_registry_first(fake_rolling_registry):
+    data = protocols.encode_came(0xABCDE1, bits=24, te=320)
+    result = protocols.decode(data)
+    assert result["protocol"] == "CAME"
+
+
+def test_encode_with_key_round_trips_through_decode(fake_rolling_registry):
+    data = protocols.encode_with_key("FakeRolling", key=(42).to_bytes(4, "big"), counter=7, bits=64, te=400)
+    assert data is not None
+    decoded = protocols.decode(data)
+    assert decoded["serial"] == 42
+    assert decoded["counter"] == 7
+
+
+def test_encode_with_key_returns_none_for_an_unregistered_protocol(fake_rolling_registry):
+    assert protocols.encode_with_key("NotRegistered", key=b"\x00", counter=0, bits=64, te=0) is None
+
+
+def test_encode_with_key_returns_none_when_the_protocol_has_no_encoder(monkeypatch):
+    decode_only = protocols._RollingProtocol("DecodeOnlyRolling", _fake_rolling_decode, None)
+    monkeypatch.setattr(protocols, "_ROLLING_REGISTRY", (decode_only,))
+    assert protocols.encode_with_key("DecodeOnlyRolling", key=b"\x00", counter=0, bits=64, te=0) is None
+
+
+def test_encode_with_key_strips_the_display_suffix(fake_rolling_registry):
+    data = protocols.encode_with_key("FakeRolling (fake)", key=(1).to_bytes(4, "big"), counter=0, bits=64, te=400)
+    assert data is not None
+
+
+def test_try_decode_overlays_rolling_fields(fake_rolling_registry):
+    signal = {"protocol": "RAW", "data": "FAKE-ROLLING:99,3", "key": 0, "bit_len": 1, "te": 1,
+              "preset": "ook", "manufacturer": "Unknown", "freq_hz": 433920000}
+    result = try_decode(signal)
+    assert result["protocol"] == "FakeRolling"
+    assert result["serial"] == 99
+    assert result["counter"] == 3
+
+
 # --- CAME ------------------------------------------------------------------- #
 
 @pytest.mark.parametrize("bits", [12, 24])

@@ -114,6 +114,18 @@ def test_mock_rf_transmit_does_not_raise():
     hal.rf_transmit(signal, 433.92)  # must not raise
 
 
+def test_mock_rf_receive_accepts_an_fsk_preset_without_raising():
+    hal = get_hal()
+    result = hal.rf_receive(433.92, timeout_s=1.0, preset="fm238")
+    assert result is None or isinstance(result, dict)
+
+
+def test_mock_rf_record_accepts_an_fsk_preset_without_raising():
+    hal = get_hal()
+    sig = hal.rf_record(433.92, stop=lambda: True, on_pulses=lambda b: None, preset="fm476")
+    assert sig is None or isinstance(sig, dict)
+
+
 def test_rf_record_abstract_on_base():
     assert getattr(inspect.getattr_static(FlintHAL, "rf_record"), "__isabstractmethod__", False)
 
