@@ -140,8 +140,9 @@ def fake_rolling_registry(monkeypatch):
     return fake
 
 
-def test_rolling_registry_starts_empty():
-    assert protocols._ROLLING_REGISTRY == ()
+def test_rolling_registry_has_chrysler_v0_registered():
+    names = [rolling.name for rolling in protocols._ROLLING_REGISTRY]
+    assert "Chrysler V0" in names
 
 
 def test_decode_falls_through_to_the_rolling_registry(fake_rolling_registry):

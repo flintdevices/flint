@@ -47,9 +47,9 @@ registry above. A rolling protocol's decode() reports the same base keys
 plus "serial", "counter" and "encrypted" (bool: whether the counter/button
 fields need a key to decrypt). Static codes never need a key, so they keep
 using `encode()`; rolling codes that need one use `encode_with_key()`
-instead. _ROLLING_REGISTRY starts empty -- no Phase 1/2 protocol has been
-ported yet; this issue is architecture only, validated with a throwaway
-fake protocol in tests/test_rf_protocols.py.
+instead. Chrysler V0 (issue #246) is the first entry; the registry
+mechanics themselves are validated separately with a throwaway fake
+protocol in tests/test_rf_protocols.py.
 """
 from __future__ import annotations
 
@@ -58,6 +58,10 @@ from typing import Callable
 
 from tools.rf.subghz_protocols.came import decode_came, encode_came
 from tools.rf.subghz_protocols.cham_code import decode_cham_code, encode_cham_code
+from tools.rf.subghz_protocols.chrysler_v0 import (
+    decode_chrysler_v0,
+    encode_with_key_chrysler_v0,
+)
 from tools.rf.subghz_protocols.clemsa import decode_clemsa, encode_clemsa
 from tools.rf.subghz_protocols.dooya import decode_dooya, encode_dooya
 from tools.rf.subghz_protocols.gate_tx import decode_gate_tx, encode_gate_tx
@@ -88,6 +92,7 @@ __all__ = [
     "decode_smc5326", "encode_smc5326",
     "decode_hormann", "encode_hormann",
     "decode_intertechno_v3", "encode_intertechno_v3",
+    "decode_chrysler_v0", "encode_with_key_chrysler_v0",
     "canonical_name", "decode", "encode", "encode_with_key", "try_decode",
 ]
 
@@ -111,7 +116,9 @@ class _RollingProtocol:
     encode_with_key: "Callable[[bytes, int, int, int], str | None] | None"
 
 
-_ROLLING_REGISTRY: tuple[_RollingProtocol, ...] = ()
+_ROLLING_REGISTRY: tuple[_RollingProtocol, ...] = (
+    _RollingProtocol("Chrysler V0", decode_chrysler_v0, encode_with_key_chrysler_v0),
+)
 
 
 _REGISTRY: tuple[_Protocol, ...] = (
