@@ -38,6 +38,18 @@ Flipper's own decoders do for every protocol here except Princeton — none
 of them measure Te from the capture) so a decoded signal can be re-encoded
 immediately. Encoders honour whatever `te` is given (e.g. from a loaded
 .sub file), since a real file is free to record a different Te.
+
+Rolling-code registry (issue #244, part of the ProtoPirate port — see
+docs/superpowers/plans/2026-12-04-protopirate-port.md): a second, separate
+registry for dynamic/rolling-code protocols (KeeLoq, HITAG2, AES-128 and
+XTEA-keyed automotive remotes), added without touching the static-code
+registry above. A rolling protocol's decode() reports the same base keys
+plus "serial", "counter" and "encrypted" (bool: whether the counter/button
+fields need a key to decrypt). Static codes never need a key, so they keep
+using `encode()`; rolling codes that need one use `encode_with_key()`
+instead. _ROLLING_REGISTRY starts empty -- no Phase 1/2 protocol has been
+ported yet; this issue is architecture only, validated with a throwaway
+fake protocol in tests/test_rf_protocols.py.
 """
 from __future__ import annotations
 
@@ -76,7 +88,7 @@ __all__ = [
     "decode_smc5326", "encode_smc5326",
     "decode_hormann", "encode_hormann",
     "decode_intertechno_v3", "encode_intertechno_v3",
-    "canonical_name", "decode", "encode", "try_decode",
+    "canonical_name", "decode", "encode", "encode_with_key", "try_decode",
 ]
 
 
@@ -85,6 +97,21 @@ class _Protocol:
     name: str
     decode: Callable[[str], dict | None]
     encode: Callable[[int, int, int], str | None]
+
+
+@dataclass(frozen=True)
+class _RollingProtocol:
+    """A dynamic/rolling-code protocol. `decode`'s result dict carries the
+    usual protocol/key/bit_len/te keys plus "serial", "counter" and
+    "encrypted". `encode_with_key` is None for decode-only protocols (no
+    known key-recovery/encoder path yet); otherwise it builds one frame's
+    durations from a secret key, a counter and a bit count."""
+    name: str
+    decode: Callable[[str], dict | None]
+    encode_with_key: "Callable[[bytes, int, int, int], str | None] | None"
+
+
+_ROLLING_REGISTRY: tuple[_RollingProtocol, ...] = ()
 
 
 _REGISTRY: tuple[_Protocol, ...] = (
@@ -111,9 +138,16 @@ def canonical_name(protocol: str) -> str:
 
 
 def decode(data: str) -> dict | None:
-    """Try every registered protocol in turn; first match wins."""
+    """Try every registered protocol -- static codes first, then rolling
+    codes -- in turn; first match wins. Callers never need to know which
+    registry matched: a rolling protocol's result dict already carries its
+    extra "serial"/"counter"/"encrypted" keys alongside the usual ones."""
     for proto in _REGISTRY:
         result = proto.decode(data)
+        if result is not None:
+            return result
+    for rolling in _ROLLING_REGISTRY:
+        result = rolling.decode(data)
         if result is not None:
             return result
     return None
@@ -121,11 +155,23 @@ def decode(data: str) -> dict | None:
 
 def encode(protocol: str, key: int, bits: int, te: int | None) -> str | None:
     """Build one frame's durations for `protocol`, or None if it isn't a
-    known, transmittable protocol/bit-count combination."""
+    known, transmittable protocol/bit-count combination. Static codes only
+    -- a rolling protocol that needs a key is built with encode_with_key()."""
     name = canonical_name(protocol)
     for proto in _REGISTRY:
         if proto.name == name:
             return proto.encode(key, bits, te or 0)
+    return None
+
+
+def encode_with_key(protocol: str, key: bytes, counter: int, bits: int, te: int | None) -> str | None:
+    """Build one frame's durations for a rolling-code `protocol` under a
+    secret `key`, or None if it isn't known, has no encoder yet, or the
+    bit-count/key combination can't be transmitted."""
+    name = canonical_name(protocol)
+    for rolling in _ROLLING_REGISTRY:
+        if rolling.name == name and rolling.encode_with_key is not None:
+            return rolling.encode_with_key(key, counter, bits, te or 0)
     return None
 
 
