@@ -45,6 +45,7 @@ include = ["flint*", "tools*", "pixie*"]
 "flint" = [
     "assets/fonts/*.ttf",
     "assets/images/*.png",
+    "assets/splash/*.png",
     "web/static/*.html",
     "web/static/*.js",
     "web/static/*.css",
