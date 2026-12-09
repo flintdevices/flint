@@ -210,3 +210,27 @@ def test_flint_splash_blink_frame_no_crash():
     s = _flint_screen()
     s._elapsed = 2 / 20  # frame 2 = mid-close
     _flint_render(s)
+
+
+# ------------------------------------------------------------------
+# Splash frames
+# ------------------------------------------------------------------
+
+def test_splash_frames_cover_the_whole_splash_duration():
+    from flint.ui.screens.bootstrap_screen import _FPS, _count_frames
+
+    assert _count_frames() >= int(BOOTSTRAP_DURATION * _FPS)
+
+
+def test_splash_draws_mascot_pixels_through_logical_image():
+    from flint.ui.screens.bootstrap_screen import BootstrapScreen as FlintBootstrap
+    from pixie.app_shell import LogicalImage
+
+    s = FlintBootstrap(missing_required=[], missing_optional=[])
+    s.tick(0.8)  # mid-flash
+    physical = Image.new("RGB", (640, 340))
+    img = LogicalImage(physical, 2)
+    s.render(ScaledDraw(physical, scale=2), img)
+    assert physical.getbbox() is not None
+    # the mascot is centred: the screen corner stays background, the centre does not
+    assert physical.getpixel((2, 2)) != physical.getpixel((320, 170))

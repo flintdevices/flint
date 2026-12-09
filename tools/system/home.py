@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.ui.key_hints import render_key_hints
+from flint.ui.key_hints import HINT_H, render_key_hints
 from flint.ui.mascot import load_mascot
 from flint.display.theme import EINK_INK, EINK_PAPER
 from flint.ui.primitives import HEADER_H
@@ -204,6 +204,17 @@ ESC     Exit
         c.line([(bx0, by0 + 6), (bx0 - 6, by0 + 9)], fill=t.accent, width=1)
         c.line([(bx0 - 6, by0 + 9), (bx0, by0 + 12)], fill=t.accent, width=1)
         c.text((bx0 + 6, by0 + 5), msg, fill=t.fg, font=font_xs)
+
+        # Version: small, muted, bottom-right just above the footer. The top-left of
+        # the screen belongs to the shell's status bar (it overdraws this screen's own).
+        from flint.config import VERSION
+        c.text(
+            (x0 + w - 4, y0 + h - HINT_H - 2),
+            f"v{VERSION}",
+            fill=t.muted,
+            font=font_xs,
+            anchor="rb",
+        )
 
         # Key hints
         render_key_hints(c, img, hints=[("OK", "Menu"), ("ESC 1s", "Exit")], text_color=t.muted, eink=_eink)
