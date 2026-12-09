@@ -104,7 +104,7 @@ def test_composite_delegates_rf_receive():
     subhals["rf"].receive.return_value = None
     c = CompositeHAL(**subhals)
     result = c.rf_receive(433.92, timeout_s=1.0)
-    subhals["rf"].receive.assert_called_once_with(433.92, 1.0)
+    subhals["rf"].receive.assert_called_once_with(433.92, 1.0, "ook")
     assert result is None
 
 

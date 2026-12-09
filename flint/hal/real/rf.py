@@ -107,6 +107,71 @@ _OOK_BASE: "tuple[tuple[int, int], ...]" = (
 _OOK_RX = _OOK_BASE + ((0x03, 0x07),)   # FIFOTHR
 _OOK_TX = _OOK_BASE + ((0x03, 0x47),)
 
+# 2-FSK async modem images, ported verbatim from Flipper firmware's
+# cc1101_configs.c (subghz_device_cc1101_preset_2fsk_dev2_38khz_async_regs /
+# _dev47_6khz_async_regs — confirmed via public mirror, 2026-12-09). Same GDO0
+# async-serial envelope as the OOK path above (_build_frames/_emit_durations
+# apply unchanged) — only the modulation register image differs. FM238/FM476
+# are the two automotive FM-registry presets named in the ProtoPirate port
+# plan (docs/superpowers/plans/2026-12-04-protopirate-port.md, issue #242).
+# "F4"/"Honda1" in that plan are ProtoPirate decoder *routing* categories
+# (protocol_items.c), not CC1101 register presets — no register table exists
+# for them. "FM12K" (2FSKDev12K) could not be sourced from any available
+# firmware mirror; it is intentionally left unimplemented rather than guessed.
+#
+# NOT YET VALIDATED ON A REAL CAP CC1101 (flint/hal/CLAUDE.md gate) — do not
+# merge/ship without real bring-up, same bar as the OOK path.
+_FSK_FM238_BASE: "tuple[tuple[int, int], ...]" = (
+    (0x02, 0x0D),  # IOCFG0 : GDO0 = async serial data
+    (0x0B, 0x06),  # FSCTRL1
+    (0x08, 0x32),  # PKTCTRL0: async serial mode, infinite length
+    (0x07, 0x04),  # PKTCTRL1
+    (0x14, 0x00),  # MDMCFG0
+    (0x13, 0x02),  # MDMCFG1
+    (0x12, 0x04),  # MDMCFG2: 2-FSK, no preamble/sync
+    (0x11, 0x83),  # MDMCFG3: ~4.798 kBaud
+    (0x10, 0x67),  # MDMCFG4: RX BW ~270 kHz
+    (0x15, 0x04),  # DEVIATN: 2.380 kHz
+    (0x18, 0x18),  # MCSM0  : auto-calibrate IDLE -> RX/TX
+    (0x19, 0x16),  # FOCCFG
+    (0x1D, 0x91),  # AGCCTRL0
+    (0x1C, 0x00),  # AGCCTRL1
+    (0x1B, 0x07),  # AGCCTRL2
+    (0x20, 0xFB),  # WORCTRL
+    (0x22, 0x10),  # FREND0
+    (0x21, 0x56),  # FREND1
+)
+_FSK_FM476_BASE: "tuple[tuple[int, int], ...]" = tuple(
+    (0x15, 0x47) if reg == 0x15 else (reg, val) for reg, val in _FSK_FM238_BASE
+)
+_FSK_FM238_RX = _FSK_FM238_BASE
+_FSK_FM238_TX = _FSK_FM238_BASE
+_FSK_FM476_RX = _FSK_FM476_BASE
+_FSK_FM476_TX = _FSK_FM476_BASE
+
+# Per-preset register images for "rx"/"tx" (mode-dependent but
+# modulation-independent "scan" keeps using the OOK scan image — see
+# _SCAN_OVERRIDES above; RSSI sweeps don't need a specific demod format).
+_PRESET_IMAGES: "dict[str, dict[str, tuple[tuple[int, int], ...]]]" = {
+    "ook": {"rx": _OOK_RX, "tx": _OOK_TX},
+    "fm238": {"rx": _FSK_FM238_RX, "tx": _FSK_FM238_TX},
+    "fm476": {"rx": _FSK_FM476_RX, "tx": _FSK_FM476_TX},
+}
+_PATABLE_FSK_TX = (0xC0,)  # single continuous-carrier level (no ASK keying)
+_PRESET_SIGNAL_NAME = {"ook": "FuriHalSubGhzPresetOok650Async", "fm238": "FM238", "fm476": "FM476"}
+
+
+def _preset_key(name: "str | None") -> str:
+    """Map a Flipper-style preset string (long or short) to an internal key.
+    Unrecognized/missing names fall back to "ook" -- the behaviour every
+    existing caller (pre-dating the `preset` param) already relies on."""
+    n = (name or "").lower()
+    if "476" in n:
+        return "fm476"
+    if "238" in n:
+        return "fm238"
+    return "ook"
+
 # RSSI profile for scan_freq()/rssi_at(). The OOK capture preset above lets the
 # AGC servo the gain to a fixed magnitude target, so RSSI reads a constant
 # (~-72 dBm on a real Cap, at every frequency) regardless of what is on the air.
@@ -251,7 +316,7 @@ class RealRfHAL(RfPort):
         self._spi_factory = spi_factory
         self._device_exists = device_exists
         self._spi: Any = None
-        self._mode: "str | None" = None
+        self._mode: "tuple[str, str] | None" = None
         self._floor_by_slot: dict[int, float] = {}
         self._freq_mhz: "float | None" = None
 
@@ -352,24 +417,30 @@ class RealRfHAL(RfPort):
         self._write_reg(_REG_IOCFG2, 0x6F if sw1 else 0x2F)
         self._freq_mhz = mhz
 
-    def _configure(self, mode: str, mhz: float) -> None:
-        """Bring the CC1101 into OOK-async `mode` ('rx' | 'scan' | 'tx') on `mhz`.
-        A full reset + register image is only needed when the mode changes;
-        retuning inside the same mode just reprograms FREQ/antenna."""
-        if self._mode != mode:
+    def _configure(self, mode: str, mhz: float, preset: str = "ook") -> None:
+        """Bring the CC1101 into async `mode` ('rx' | 'scan' | 'tx') on `mhz`,
+        using `preset`'s register image ('ook' | 'fm238' | 'fm476') for the
+        'rx'/'tx' modes -- 'scan' always uses the modulation-independent RSSI
+        sweep image, regardless of preset. A full reset + register image is
+        only needed when the (preset, mode) pair changes; retuning inside the
+        same one just reprograms FREQ/antenna."""
+        key = ("scan", "scan") if mode == "scan" else (preset, mode)
+        if self._mode != key:
             self._strobe(_CMD_SRES)
             time.sleep(_RESET_SETTLE_S)
-            for reg, val in _MODE_IMAGES[mode]:
+            image = _MODE_IMAGES["scan"] if mode == "scan" else _PRESET_IMAGES[preset][mode]
+            for reg, val in image:
                 self._write_reg(reg, val)
             if mode == "tx":
-                self._xfer([_REG_PATABLE | _BURST, *_PATABLE_OOK_TX])
-            self._mode = mode
+                patable = _PATABLE_OOK_TX if preset == "ook" else _PATABLE_FSK_TX
+                self._xfer([_REG_PATABLE | _BURST, *patable])
+            self._mode = key
             self._freq_mhz = None
         if self._freq_mhz != mhz:
             self._set_frequency(mhz)
 
-    def _enter_rx(self, mhz: float, mode: str = "rx") -> None:
-        self._configure(mode, mhz)
+    def _enter_rx(self, mhz: float, mode: str = "rx", preset: str = "ook") -> None:
+        self._configure(mode, mhz, preset)
         self._strobe(_CMD_SRX)
         time.sleep(_MODEM_SETTLE_S)
 
@@ -453,14 +524,15 @@ class RealRfHAL(RfPort):
         self._strobe(_CMD_SIDLE)
         return rssi
 
-    def receive(self, freq_mhz: float, timeout_s: float = 10.0) -> "dict | None":
-        """Capture one OOK frame from GDO0's demodulated envelope.
+    def receive(self, freq_mhz: float, timeout_s: float = 10.0, preset: str = "ook") -> "dict | None":
+        """Capture one frame from GDO0's demodulated envelope, in `preset`'s
+        modem format ('ook' | 'fm238' | 'fm476' -- see _PRESET_IMAGES).
 
         Returns the first frame (>=16 pulses after glitch filtering) closed by
         30 ms of silence, or None on timeout.
         """
         self._ensure_hw()
-        self._enter_rx(freq_mhz)
+        self._enter_rx(freq_mhz, preset=preset)
         g0 = self._pins.g0_pin
         self._gpio.request_input(g0, edge="both")  # drop edges queued before RX settled
 
@@ -491,7 +563,7 @@ class RealRfHAL(RfPort):
         return {
             "freq_hz": int(freq_mhz * 1e6),
             "protocol": "RAW",
-            "preset": "FuriHalSubGhzPresetOok650Async",
+            "preset": _PRESET_SIGNAL_NAME[preset],
             "key": 0,
             "bit_len": len(frame),
             "te": te,
@@ -505,15 +577,17 @@ class RealRfHAL(RfPort):
         stop: "Callable[[], bool]",
         on_pulses: "Callable[[list[int]], None]",
         max_s: float = 60.0,
+        preset: str = "ook",
     ) -> "dict | None":
-        """Read RAW: stream GDO0 edges as signed us durations until stop().
+        """Read RAW: stream GDO0 edges as signed us durations until stop(),
+        in `preset`'s modem format ('ook' | 'fm238' | 'fm476').
 
         Frames are not split; silences are capped at _RECORD_GAP_CAP_US. Glitches are
         merged once at the end (on_pulses gets the unfiltered batches, which is fine
         for a live picture).
         """
         self._ensure_hw()
-        self._enter_rx(freq_mhz)
+        self._enter_rx(freq_mhz, preset=preset)
         g0 = self._pins.g0_pin
         self._gpio.request_input(g0, edge="both")  # drop edges queued before RX settled
 
@@ -544,7 +618,7 @@ class RealRfHAL(RfPort):
         return {
             "freq_hz": int(freq_mhz * 1e6),
             "protocol": "RAW",
-            "preset": "FuriHalSubGhzPresetOok650Async",
+            "preset": _PRESET_SIGNAL_NAME[preset],
             "key": 0,
             "bit_len": len(frame),
             "te": _estimate_te(frame),
@@ -554,13 +628,16 @@ class RealRfHAL(RfPort):
         }
 
     def transmit(self, signal: dict, freq_mhz: float) -> None:
-        """Replay signed pulse durations (us) by keying GDO0 while in TX."""
+        """Replay signed pulse durations (us) by keying GDO0 while in TX, in
+        the modem format named by signal["preset"] (Flipper-style long or
+        short name -- see _preset_key(); unrecognized/missing names fall back
+        to OOK, matching every caller that predates FSK support)."""
         durations = [int(p) for p in str(signal.get("data", "")).split()]
         if not durations:
             return
         self._ensure_hw()
         g0 = self._pins.g0_pin
-        self._configure("tx", freq_mhz)
+        self._configure("tx", freq_mhz, preset=_preset_key(signal.get("preset")))
 
         self._gpio.request_output(g0, False)  # GDO0 is the modulation input in TX
         try:

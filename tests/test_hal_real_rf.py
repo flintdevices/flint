@@ -350,6 +350,82 @@ def test_transmit_aborts_if_chip_never_enters_tx(monkeypatch):
     assert spi.marc == 0x01
 
 
+def test_transmit_defaults_to_ook_when_signal_has_no_preset(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.transmit({"data": "100 -100"}, 433.92)
+    assert spi.regs[0x12] == 0x30          # MDMCFG2: still ASK/OOK
+    assert spi.patable == [0x00, 0xC0]     # two-level OOK keying table
+
+
+# --- FSK presets (FM238, FM476) -------------------------------------------------
+# Register values ported verbatim from Flipper firmware's cc1101_configs.c
+# (subghz_device_cc1101_preset_2fsk_dev2_38khz_async_regs /
+# _dev47_6khz_async_regs) -- see docs/superpowers/plans/2026-12-04-protopirate-port.md.
+# NOT yet validated on a real Cap CC1101 (flint/hal/CLAUDE.md gate): these tests
+# only lock in that the HAL writes the sourced register image, not that the
+# resulting RF behaviour is correct on air.
+
+def test_receive_fm238_writes_the_sourced_register_image(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.receive(433.92, timeout_s=0.02, preset="fm238")
+    assert spi.regs[0x12] == 0x04   # MDMCFG2: 2-FSK, no sync
+    assert spi.regs[0x11] == 0x83   # MDMCFG3
+    assert spi.regs[0x10] == 0x67   # MDMCFG4
+    assert spi.regs[0x15] == 0x04   # DEVIATN: 2.38 kHz
+    assert spi.regs[0x02] == 0x0D   # IOCFG0: async serial data
+    assert spi.regs[0x13] == 0x02   # MDMCFG1 (differs from OOK's 0x00)
+
+
+def test_receive_fm476_differs_from_fm238_only_in_deviation(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.receive(433.92, timeout_s=0.02, preset="fm476")
+    assert spi.regs[0x15] == 0x47   # DEVIATN: 47.6 kHz
+    assert spi.regs[0x12] == 0x04   # same modulation format as FM238
+    assert spi.regs[0x10] == 0x67   # same channel filter as FM238
+
+
+def test_receive_preset_defaults_to_ook(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.receive(433.92, timeout_s=0.02)
+    assert spi.regs[0x12] == 0x30   # unchanged: ASK/OOK
+
+
+def test_switching_preset_forces_a_full_chip_reset(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.receive(433.92, timeout_s=0.02, preset="ook")
+    resets = [c for c in spi.calls if c == [0x30]]
+    hal.receive(433.92, timeout_s=0.02, preset="fm238")
+    assert len([c for c in spi.calls if c == [0x30]]) == len(resets) + 1
+
+
+def test_transmit_fm238_signal_uses_fsk_registers_and_single_level_patable(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.transmit({"data": "100 -100", "preset": "FM238"}, 433.92)
+    assert spi.regs[0x12] == 0x04          # MDMCFG2: 2-FSK
+    assert spi.regs[0x15] == 0x04          # DEVIATN: 2.38 kHz
+    assert spi.patable == [0xC0]           # single continuous-carrier level
+
+
+def test_transmit_fm476_signal_uses_47_6khz_deviation(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.transmit({"data": "100 -100", "preset": "FM476"}, 433.92)
+    assert spi.regs[0x15] == 0x47
+
+
+def test_transmit_recognizes_long_flipper_preset_names(monkeypatch):
+    _fast(monkeypatch)
+    hal, gpio, ext5v, spi = _make_hal()
+    hal.transmit({"data": "100 -100", "preset": "FuriHalSubGhzPreset2FSKDev238Async"}, 433.92)
+    assert spi.regs[0x15] == 0x04
+
+
 def test_scan_uses_default_agc_so_rssi_tracks_the_air(monkeypatch):
     """The OOK capture preset pins RSSI at a constant on real hardware
     (-72.5 dBm at 315/433/868 alike); scanning must use the default AGC."""
@@ -447,7 +523,7 @@ def test_sleep_invalidates_cached_mode_and_frequency(monkeypatch):
     hal, *_ = _make_hal()
     hal._ensure_hw()
     hal._configure("rx", 433.92)
-    assert hal._mode == "rx" and hal._freq_mhz == 433.92
+    assert hal._mode == ("ook", "rx") and hal._freq_mhz == 433.92
     hal.sleep()
     assert hal._mode is None
     assert hal._freq_mhz is None

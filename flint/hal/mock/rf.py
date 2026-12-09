@@ -14,6 +14,8 @@ _MOCK_SIGNAL: dict = {
     "manufacturer": "Unknown",
 }
 
+_PRESET_SIGNAL_NAME = {"ook": "FuriHalSubGhzPresetOok650Async", "fm238": "FM238", "fm476": "FM476"}
+
 _MOCK_RAW_SIGNAL: dict = {
     "freq_hz": 433920000,
     "protocol": "RAW",
@@ -51,9 +53,13 @@ class MockRfHAL(RfPort):
         distance = abs(freq_mhz - 433.92)
         return max(-95.0, -40.0 - distance * 200.0)
 
-    def receive(self, freq_mhz: float, timeout_s: float = 10.0) -> "dict | None":
+    def receive(self, freq_mhz: float, timeout_s: float = 10.0, preset: str = "ook") -> "dict | None":
         time.sleep(0.001)
         self._receive_call += 1
+        if preset != "ook":
+            sig = dict(_MOCK_RAW_SIGNAL)
+            sig["preset"] = _PRESET_SIGNAL_NAME.get(preset, sig["preset"])
+            return sig
         if self._receive_call % 3 == 0:
             return dict(_MOCK_RAW_SIGNAL)
         return dict(_MOCK_SIGNAL)
@@ -64,6 +70,7 @@ class MockRfHAL(RfPort):
         stop: Callable[[], bool],
         on_pulses: Callable[[list[int]], None],
         max_s: float = 60.0,
+        preset: str = "ook",
     ) -> "dict | None":
         pattern = [int(x) for x in _MOCK_SIGNAL["data"].split()] + [-10000]
         out: list[int] = []
@@ -81,7 +88,7 @@ class MockRfHAL(RfPort):
         return {
             "freq_hz": int(freq_mhz * 1e6),
             "protocol": "RAW",
-            "preset": "FuriHalSubGhzPresetOok650Async",
+            "preset": _PRESET_SIGNAL_NAME.get(preset, "FuriHalSubGhzPresetOok650Async"),
             "key": 0,
             "bit_len": len(out),
             "te": _MOCK_SIGNAL["te"],
