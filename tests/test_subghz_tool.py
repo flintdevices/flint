@@ -184,6 +184,31 @@ def test_saved_decode_raw_offers_to_save_the_protocol_key(tool, ctx, lib, tmp_pa
     assert (decoded.protocol, decoded.key, decoded.bits) == ("CAME", 0x6AB234, 24)
 
 
+def test_saved_decode_recognizes_a_rolling_code_without_destroying_the_raw_file(tool, ctx, lib, tmp_path):
+    """Issue #278: Saved -> Decode now also tries the rolling-code registry
+    (tools/rf/protocols.py's _ROLLING_REGISTRY). A rolling-code match has no
+    flat "key" field (serial/counter instead) -- it must not be saved as an
+    all-zero-key Key file (unsendable, and it would destroy the only copy of
+    the capture): the RAW file stays untouched and the match is only
+    surfaced via a notice."""
+    from tools.rf import subghz
+    from tools.rf.subghz_protocols.fiat_v0 import encode_with_key_fiat_v0
+
+    key = bytes([0x11, 0x22, 0x33, 0x44, 0x08])  # serial + Unlock endbyte
+    raw = [int(p) for p in encode_with_key_fiat_v0(key, 0xAABBCCDD, 71, 0).split()]
+    lib.save(SubFile(frequency=433_920_000, raw=raw), "Fiat RAW")
+    _open_saved(tool, ctx)
+    tool.on_key(ctx, "OK")
+    assert tool._screen == subghz._FILE
+    assert tool._action_labels[:2] == ["Send", "Decode"]
+    tool.on_key(ctx, "KEY2")                        # Decode is slot 2 (key 5)
+    assert tool._screen == subghz._FILE             # no rename prompt
+    assert tool._notice is not None and "Fiat V0" in tool._notice
+    assert "11223344" in tool._notice.upper()
+    assert (tmp_path / "Fiat RAW.sub").exists()
+    assert list(tmp_path.glob("*.sub")) == [tmp_path / "Fiat RAW.sub"]  # nothing else saved
+
+
 def test_saved_decode_is_absent_for_an_undecodable_raw_file(tool, ctx, lib):
     lib.save(SubFile(frequency=433_920_000, raw=[350, -1050]), "Noise")
     _open_saved(tool, ctx)
