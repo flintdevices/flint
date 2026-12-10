@@ -562,9 +562,25 @@ h        This help
             self._notice = "No known protocol matched this recording."
             self._notice_variant = "warning"
             return
+        protocol = protocols.canonical_name(str(decoded["protocol"]))
+        key = decoded.get("key")
+        if key is None:
+            # A rolling-code match (tools/rf/protocols.py's _RollingProtocol,
+            # issue #260's work and earlier): its serial/counter don't fit
+            # the flat Key-file "Key" field the way a static code's single
+            # value does. Saving it as a Key file anyway would write an
+            # all-zero key (SubFile.key defaults to 0) -- an unsendable file
+            # that also destroys the only copy of the actual capture. Surface
+            # the recognition to the user instead and leave the RAW file
+            # untouched, so it's still re-sendable exactly as captured.
+            serial = decoded.get("serial", 0)
+            counter = decoded.get("counter", 0)
+            self._notice = f"Recognized: {protocol} (serial={serial:X} counter={counter})"
+            self._notice_variant = "success"
+            return
         sub = SubFile(frequency=self._file.frequency, preset=self._file.preset,
-                      protocol=protocols.canonical_name(str(decoded["protocol"])),
-                      bits=decoded.get("bit_len"), key=decoded.get("key"), te=decoded.get("te"))
+                      protocol=protocol, bits=decoded.get("bit_len"), key=key,
+                      te=decoded.get("te"))
         self._ask_name(sub, suggest_name(sub), _FILE)
 
     def _renamed(self, path: Path) -> None:
