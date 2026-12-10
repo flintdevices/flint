@@ -83,6 +83,7 @@ from tools.rf.subghz_protocols.kia_v2 import decode_kia_v2, encode_with_key_kia_
 from tools.rf.subghz_protocols.kia_v3_v4 import (
     decode_kia_v3_v4, encode_with_key_kia_v3, encode_with_key_kia_v4,
 )
+from tools.rf.subghz_protocols.kia_v5 import decode_kia_v5, encode_with_key_kia_v5
 from tools.rf.subghz_protocols.legrand import decode_legrand, encode_legrand
 from tools.rf.subghz_protocols.linear import decode_linear, encode_linear
 from tools.rf.subghz_protocols.mazda_v0 import decode_mazda_v0, encode_with_key_mazda_v0
@@ -126,6 +127,7 @@ __all__ = [
     "decode_kia_v1", "encode_with_key_kia_v1",
     "decode_kia_v2", "encode_with_key_kia_v2",
     "decode_kia_v3_v4", "encode_with_key_kia_v3", "encode_with_key_kia_v4",
+    "decode_kia_v5", "encode_with_key_kia_v5",
     "decode_mazda_v0", "encode_with_key_mazda_v0",
     "decode_psa", "encode_with_key_psa",
     "decode_renault_v0", "encode_with_key_renault_v0",
@@ -172,6 +174,7 @@ _ROLLING_REGISTRY: tuple[_RollingProtocol, ...] = (
     _RollingProtocol("Kia V2", decode_kia_v2, encode_with_key_kia_v2),
     _RollingProtocol("Kia V3", decode_kia_v3_v4, encode_with_key_kia_v3),
     _RollingProtocol("Kia V4", decode_kia_v3_v4, encode_with_key_kia_v4),
+    _RollingProtocol("Kia V5", decode_kia_v5, encode_with_key_kia_v5),
     _RollingProtocol("Mazda V0", decode_mazda_v0, encode_with_key_mazda_v0),
     _RollingProtocol("PSA", decode_psa, encode_with_key_psa),
     _RollingProtocol("Renault V0", decode_renault_v0, encode_with_key_renault_v0),
