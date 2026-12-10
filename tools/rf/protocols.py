@@ -74,6 +74,10 @@ from tools.rf.subghz_protocols.holtek import decode_holtek, encode_holtek
 from tools.rf.subghz_protocols.honda_v1 import decode_honda_v1, encode_with_key_honda_v1
 from tools.rf.subghz_protocols.hormann import decode_hormann, encode_hormann
 from tools.rf.subghz_protocols.intertechno_v3 import decode_intertechno_v3, encode_intertechno_v3
+from tools.rf.subghz_protocols.kia_v0 import (
+    decode_kia_v0, encode_with_key_honda_v0, encode_with_key_kia_v0,
+    encode_with_key_mitsubishi_v0, encode_with_key_suzuki_v0,
+)
 from tools.rf.subghz_protocols.kia_v1 import decode_kia_v1, encode_with_key_kia_v1
 from tools.rf.subghz_protocols.legrand import decode_legrand, encode_legrand
 from tools.rf.subghz_protocols.linear import decode_linear, encode_linear
@@ -113,6 +117,8 @@ __all__ = [
     "decode_ford_v0", "encode_with_key_ford_v0",
     "decode_ford_v3",
     "decode_honda_v1", "encode_with_key_honda_v1",
+    "decode_kia_v0", "encode_with_key_kia_v0", "encode_with_key_suzuki_v0",
+    "encode_with_key_honda_v0", "encode_with_key_mitsubishi_v0",
     "decode_kia_v1", "encode_with_key_kia_v1",
     "decode_mazda_v0", "encode_with_key_mazda_v0",
     "decode_psa", "encode_with_key_psa",
@@ -152,6 +158,10 @@ _ROLLING_REGISTRY: tuple[_RollingProtocol, ...] = (
     _RollingProtocol("Ford V0", decode_ford_v0, encode_with_key_ford_v0),
     _RollingProtocol("Ford V3", decode_ford_v3, None),
     _RollingProtocol("Honda V1", decode_honda_v1, encode_with_key_honda_v1),
+    _RollingProtocol("Kia V0", decode_kia_v0, encode_with_key_kia_v0),
+    _RollingProtocol("Suzuki V0", decode_kia_v0, encode_with_key_suzuki_v0),
+    _RollingProtocol("Honda V0", decode_kia_v0, encode_with_key_honda_v0),
+    _RollingProtocol("Mitsubishi V0", decode_kia_v0, encode_with_key_mitsubishi_v0),
     _RollingProtocol("Kia V1", decode_kia_v1, encode_with_key_kia_v1),
     _RollingProtocol("Mazda V0", decode_mazda_v0, encode_with_key_mazda_v0),
     _RollingProtocol("PSA", decode_psa, encode_with_key_psa),
