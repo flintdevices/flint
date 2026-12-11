@@ -22,6 +22,21 @@ ISM_FREQUENCIES_MHZ: tuple[float, ...] = (
     434.390, 434.420, 434.620, 434.775, 438.900, 440.175,
 )
 
+# Second curated sweep grid: the CC1101's upper two physical bands
+# (779-899 and 900-928 MHz — see flint/hal/real/rf.py's _BANDS), for
+# RF Spectrum's band-switch. Same density/spacing approach as the table
+# above: real-world 868/915 MHz remotes and sensors cluster on a handful
+# of known points rather than a continuum.
+ISM_FREQUENCIES_HIGH_MHZ: tuple[float, ...] = (
+    779.000, 783.000, 787.000, 791.000, 795.000, 799.000, 803.000, 807.000,
+    811.000, 815.000, 819.000, 823.000, 827.000, 831.000, 835.000, 839.000,
+    843.000, 847.000, 851.000, 855.000, 859.000, 863.000, 865.000, 866.000,
+    867.000, 868.000, 868.300, 868.350, 868.500, 869.000, 873.000, 877.000,
+    881.000, 885.000, 889.000, 893.000, 897.000, 902.000, 906.000, 908.000,
+    910.000, 912.000, 914.000, 914.500, 915.000, 915.500, 916.000, 918.000,
+    920.000, 922.000, 924.000, 926.000, 928.000,
+)
+
 # Default probe frequency (433.92 MHz — most common SubGHz band).
 DEFAULT_FREQ_MHZ = 433.92
 
