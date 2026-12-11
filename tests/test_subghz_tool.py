@@ -490,3 +490,61 @@ def test_saved_file_slot_delete_asks_first(tool, ctx, lib, tmp_path):
     assert tool._action_labels == ["Send", "Rename", "Delete"]
     tool.on_key(ctx, "KEY3")
     assert tool._modal is not None and (tmp_path / "Gate.sub").exists()
+
+
+# --- read: frequency hopping (issue #277) -----------------------------------
+
+def test_toggle_hop_sets_state_and_resets_frequency(tool, ctx):
+    from tools.rf.ism_frequencies import ISM_FREQUENCIES_MHZ
+    _start_read(tool, ctx)
+    tool._freq_mhz = 500.0   # arbitrary, not the hop table's first entry
+    tool.on_key(ctx, "KEY2")
+    assert tool._hopping is True
+    assert tool._freq_mhz == ISM_FREQUENCIES_MHZ[0]
+    assert tool._action_labels == ["Pause", "No Hop"]
+    tool.on_key(ctx, "KEY2")
+    assert tool._hopping is False
+    assert tool._action_labels == ["Pause", "Hop"]
+
+
+def test_advance_hop_frequency_cycles_the_table(tool, ctx):
+    from tools.rf.ism_frequencies import ISM_FREQUENCIES_MHZ
+    tool._freq_mhz = ISM_FREQUENCIES_MHZ[0]
+    tool._advance_hop_frequency()
+    assert tool._freq_mhz == ISM_FREQUENCIES_MHZ[1]
+    tool._freq_mhz = ISM_FREQUENCIES_MHZ[-1]
+    tool._advance_hop_frequency()
+    assert tool._freq_mhz == ISM_FREQUENCIES_MHZ[0]   # wraps
+
+
+def test_listen_loop_hops_when_no_signal(tool, ctx, monkeypatch):
+    from tools.rf.ism_frequencies import ISM_FREQUENCIES_MHZ
+    monkeypatch.setattr(ctx.hal, "rf_receive", lambda *a, **k: None)
+    _start_read(tool, ctx)
+    tool.on_key(ctx, "KEY2")   # enable hop
+    start = tool._freq_mhz
+    assert _wait(lambda: tool._freq_mhz != start)
+    assert tool._freq_mhz in ISM_FREQUENCIES_MHZ
+
+
+def test_listen_loop_pauses_hop_after_a_catch(tool, ctx, monkeypatch):
+    from flint.hal.mock.rf import _MOCK_SIGNAL
+    calls = {"n": 0}
+
+    def fake_receive(freq_mhz, timeout_s=10.0, preset="ook"):
+        # Only start "transmitting" once hopping is enabled, to avoid a race
+        # against the listen thread's first iteration landing before the
+        # KEY2 press below reaches it.
+        if not tool._hopping:
+            return None
+        calls["n"] += 1
+        return dict(_MOCK_SIGNAL) if calls["n"] == 1 else None
+
+    monkeypatch.setattr(ctx.hal, "rf_receive", fake_receive)
+    _start_read(tool, ctx)
+    tool.on_key(ctx, "KEY2")   # enable hop
+    assert _wait(lambda: len(tool._history) >= 1)
+    assert tool._hop_pause_until > time.monotonic()
+    freq_after_catch = tool._freq_mhz
+    time.sleep(0.05)
+    assert tool._freq_mhz == freq_after_catch   # still in the post-catch grace window
