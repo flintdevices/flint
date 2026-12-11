@@ -360,7 +360,12 @@ ESC     Go up / exit
         # FileBrowserScreen, which returns "ACTION" (ADR-0022).
         result = self._browser.on_key(key)
         if result == "ACTION":
-            self._enter_action_menu()
+            entry = self._browser.focused_entry
+            # ".." is a navigation shortcut (FileBrowserScreen), not a real
+            # folder — renaming/moving/deleting it would act on the parent
+            # directory itself, so it gets no action menu.
+            if entry is not None and entry.name != "..":
+                self._enter_action_menu()
         elif key == "OK" and self._browser.focused_entry and not self._browser.focused_entry.is_dir:
             self._enter_action_menu()
         return None

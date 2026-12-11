@@ -93,22 +93,38 @@ def test_ok_on_file_enters_action_menu(tmp_path):
     assert t._state == _State.ACTION_MENU
 
 
+def test_key1_on_dotdot_entry_does_not_open_action_menu(tmp_path):
+    from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "sub").mkdir()
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path / "sub"
+    t.init(ctx)
+    assert t._browser.focused_entry.name == ".."
+    t.on_key(ctx, "KEY1")
+    assert t._state == _State.BROWSE
+
+
 def test_action_signal_enters_action_menu(tmp_path):
     from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "file.txt").write_text("x")
     t = FileManagerTool()
     ctx = _make_ctx()
     t._root = tmp_path
     t.init(ctx)
+    t.on_key(ctx, "DOWN")  # skip ".." to focus a real entry
     t.on_key(ctx, "KEY1")
     assert t._state == _State.ACTION_MENU
 
 
 def test_back_in_action_menu_returns_to_browse(tmp_path):
     from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "file.txt").write_text("x")
     t = FileManagerTool()
     ctx = _make_ctx()
     t._root = tmp_path
     t.init(ctx)
+    t.on_key(ctx, "DOWN")  # skip ".." to focus a real entry
     t.on_key(ctx, "KEY1")
     assert t._state == _State.ACTION_MENU
     t.on_key(ctx, "BACK")
