@@ -11,7 +11,7 @@ These tools are intended for authorized security testing, penetration testing on
 4. Run `make test` — registry validates the contract automatically
 5. Open a PR
 
-Place tools in the relevant subdirectory (`tools/wifi/`, `tools/net/`, `tools/system/`, etc.). Create a new directory if a new category is justified. Naming convention: `tools/<category>/<tool_id>.py`.
+Place tools in the relevant subdirectory (`tools/wifi/`, `tools/net/`, `tools/rf/`, `tools/nfc/`, `tools/system/`, etc.). ShellTools go in `<category>/shell_tools/` next to their YAML. Create a new directory if a new category is justified. Naming convention: `tools/<category>/<tool_id>.py`.
 
 ## Mandatory contract
 
@@ -45,7 +45,7 @@ from flint.core.tool import flint_tool
 @flint_tool
 class PingTool(ShellTool):
     id = "ping"
-    tool_yaml = "tools/net/ping.yaml"   # YAML defines params, binary, args_order
+    tool_yaml = "tools/net/shell_tools/ping.yaml"   # YAML defines params, binary, args_order
 
     def display_parser(self, line: str) -> str | None:
         return line  # optional: filter or reformat output lines
@@ -123,12 +123,12 @@ See [flint/ui/CLAUDE.md](../flint/ui/CLAUDE.md) for the full widget and screen r
 Non-negotiable rules for tool code:
 
 - **Footer:** Always use `render_action_bar` or `render_key_hints` from `flint.ui.key_hints` (see Key assignment above). Never write `"[OK] ..."` strings directly in `render()`.
-- **Widgets:** Use `Button`, `TextInput`, `SelectField`, `Modal` from `flint.ui.widgets`. Do not reimplement these inline.
+- **Widgets:** Use `Button`, `TextInput`, `SelectField`, `Modal` etc. from `pixie.widgets` (flint.ui has no widgets module). Do not reimplement these inline.
 - **Focus:** Use `FocusRing` from `flint.ui.focus` for any screen with more than one interactive element.
 - **Drawing primitives:** Import `draw_button`, `draw_badge`, `draw_card`, `draw_alert` from `flint.ui.primitives`. Never from `flint.display.theme`.
 - **Color tokens:** Import colors and `TEXT_SIZE` from `flint.display.theme` only. No hardcoded hex values.
 - **Device capabilities:** Check `ctx.capabilities.has_keyboard` before assuming keyboard input.
-- **Layer graph:** Tools import from `flint.ui.*`, `flint.display.*`, `flint.hal.*`, `flint.core.*`. The only permitted import from `flint.shell.*` is `ShellTool`.
+- **Layer graph:** Tools import from `pixie.*`, `flint.ui.*`, `flint.display.*`, `flint.hal.*`, `flint.core.*`. The only permitted import from `flint.shell.*` is `ShellTool`.
 
 ## Rich visuals for beginners (product requirement)
 

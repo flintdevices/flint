@@ -52,7 +52,8 @@ pixie/
 ├── screen.py             # Screen protocol
 ├── keys.py               # UP DOWN LEFT RIGHT OK BACK TAB KEY1–KEY5
 ├── focus.py              # FocusRing for multi-element forms
-├── key_hints.py          # Footer hint bar
+├── key_hints.py          # Footer hint bar + positional action bar
+├── action_bar.py         # render_action_bar (slots over keys 4–8)
 ├── primitives.py         # draw_tool_header, draw_button, draw_badge, …
 ├── status_bar.py         # Fixed top bar (module name, battery, time, icons)
 ├── tokens.py             # Color, spacing, typography constants
@@ -76,6 +77,8 @@ pixie/
 | `OutputScreen` | Scrollable text from a subprocess |
 | `RichOutputScreen` | Multi-page structured widget layout |
 | `CarouselScreen` | LEFT/RIGHT paginated views |
+| `DetailScreen` | Single-record detail view |
+| `VirtualKeyboardScreen` | On-screen keyboard for text entry |
 | `FileBrowserScreen` | Directory navigator |
 | `ListMenuScreen` | Scrollable labeled list picker |
 | `BootstrapScreen` | Startup splash |
@@ -91,6 +94,8 @@ pixie/
 | `Sparkline` | — |
 | `LineChart` | — |
 | `ScrollableTable` | — |
+| `PieChart`, `StepHistogram`, `InfoPanel`, `BatteryIcon`, `CardGlyph` | — |
+| `SignalMeter`, `SpectrumBars`, `FreqDial`, `PulseTrain`, `RadarPulse`, `ProgressBar`, `StepTracker` | — (radio/signal visuals) |
 | `Canvas` | — (custom painter) |
 | `draw_scrollbar` | — (function) |
 | `StringEditor` | yes |
@@ -98,6 +103,7 @@ pixie/
 | `TextInput` | yes |
 | `SelectField` | yes |
 | `Modal` | yes |
+| `ToggleSwitch`, `ContextMenu`, `ButtonPad` | yes |
 
 Widget protocol: `render(draw, img, rect)`. Interactive widgets add `on_key(key) -> bool`.
 

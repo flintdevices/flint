@@ -19,10 +19,12 @@ they have not confirmed authorization for.
 
 ```bash
 make setup               # create venv, install deps, verify pygame
-make run                 # emulator mode (pygame window, mock HAL)
+make run                 # emulator mode (pygame window, mock HAL, web server on :8080)
 make run-no-mock          # emulator mode with real HAL (no mock)
-make run-web              # headless emulator + WebSocket server on :8080
 make run-real             # CardputerZero or RPi 3B (requires hardware)
+make run-dev HOST=pi@<ip> # rsync the working tree to /tmp/flint-dev on the device and run it
+make sync-live HOST=pi@<ip> # refresh the installed /opt/flint in place (stops APPLaunch first)
+make test-pixie           # pixie's own tests in an isolated Pillow-only venv
 make test                 # pytest, no hardware needed
 make lint                 # ruff + mypy + import-linter + custom guards
 make check-tools           # verify all declared tool binaries are installed
@@ -42,7 +44,7 @@ A task is only complete when `make lint` and `make test` both pass.
 
 | Variable | Default | Description |
 |---|---|---|
-| `FLINT_TARGET` | `emulator` | `emulator`, `cardputer`, or `flipperone` |
+| `FLINT_TARGET` | `emulator` | `emulator`, `cardputer`, `flipperone`, `rpi3b`, `rpi3b-eink` (the installed `/usr/local/bin/flint` wrapper defaults it to `cardputer`) |
 | `FLINT_MOCK_HAL` | `0` | Set to `1` to use mock HAL (always on in tests) |
 | `FLINT_HEADLESS` | `0` | Set to `1` to suppress pygame window |
 | `FLINT_WEB` | `0` | Set to `1` to start WebSocket server at launch |
@@ -61,6 +63,8 @@ A task is only complete when `make lint` and `make test` both pass.
 | Core     | `flint/core/`       | tool contract, registry, context                                                            | — |
 | Web      | `flint/web/`        | asyncio HTTP + WebSocket server                                                             | — |
 | Tools    | `tools/`            | one class per tool, discovered by registry                                                  | [tools/CLAUDE.md](tools/CLAUDE.md) |
+
+`make lint` also runs the custom guards `draw-guard`, `shell-override-guard`, `key-hint-guard`, `raw-color-guard` and `daemon-guard` (allowlists live next to them in `tools/*.txt`).
 
 Imports only flow downward through this table. `pixie/` must never import
 `flint.*` — this is enforced by `import-linter` (`pyproject.toml`), not just
