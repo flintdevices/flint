@@ -63,24 +63,52 @@ def _apply_modifiers(key: str, shift: bool, caps: bool) -> str:
     return key
 
 
-def _auto_detect_device() -> str:
-    device = os.environ.get("FLINT_KEYBOARD_DEVICE", "")
-    if device:
-        return device
+# Stock CardputerZero's TCA8418 keyboard, exposed at a stable by-path node
+# regardless of which /dev/input/eventN it enumerates as.
+_STOCK_BY_PATH = "/dev/input/by-path/platform-3f804000.i2c-event"
+
+# Both stock APPLaunch and Gh0st OS set these to name the keyboard device the
+# launcher has already granted this app access to — trust them before any
+# filesystem guessing (see flint issue #306).
+_LAUNCHER_ENV_VARS = (
+    "FLINT_KEYBOARD_DEVICE",
+    "APPLAUNCH_LINUX_KEYBOARD_DEVICE",
+    "LV_LINUX_KEYBOARD_DEVICE",
+)
+
+
+def _auto_detect_device() -> str | None:
+    for var in _LAUNCHER_ENV_VARS:
+        device = os.environ.get(var, "")
+        if device:
+            return device
+    if os.path.exists(_STOCK_BY_PATH):
+        return _STOCK_BY_PATH
+    return _scan_for_keyboard()
+
+
+def _scan_for_keyboard() -> str | None:
     try:
-        entries = os.listdir("/sys/class/input")
+        import evdev
+    except ImportError:
+        return None
+    try:
+        entries = sorted(os.listdir("/dev/input"))
     except OSError:
-        entries = [f"event{i}" for i in range(8)]
-    for name in sorted(entries):
+        return None
+    for name in entries:
         if not name.startswith("event"):
             continue
+        path = f"/dev/input/{name}"
         try:
-            with open(f"/sys/class/input/{name}/device/name") as f:
-                if "tca8418" in f.read().lower():
-                    return f"/dev/input/{name}"
-        except Exception:
-            pass
-    return "/dev/input/event3"
+            device = evdev.InputDevice(path)
+            keys = device.capabilities().get(evdev.ecodes.EV_KEY, [])
+            device.close()
+        except (OSError, PermissionError):
+            continue
+        if evdev.ecodes.KEY_A in keys:
+            return path
+    return None
 
 
 def _process_key_event(
