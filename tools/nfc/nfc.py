@@ -507,6 +507,7 @@ h       This help
         # 4–8 (ADR-0022); OK runs the first one.
         self._saved_actions: list[tuple[str, str]] = []
         self._saved_blocked_reason: "str | None" = None
+        self._saved_emulate_blocked = False
         self._saved_rename_editor: "StringEditor | None" = None
 
         # Emulate (Listener, #225)
@@ -923,6 +924,17 @@ h       This help
             status += " · stopped early"
         c.text((_PAD_X, top + 14), status, font=small, fill=SUCCESS if all_cracked else t.muted)
         list_top = top + 28
+        # ADR-0029: the ST25R3916 has no custom-parity support in listener
+        # mode, so MIFARE Classic emulation (Mimic) is blocked on this
+        # hardware -- confirmed end to end on real hardware, no workaround
+        # exists. This screen only ever shows Classic tags (_handle_found_tag
+        # routes them here before Mimic could even be offered), so the note
+        # is shown unconditionally instead of silently omitting a button the
+        # user might otherwise expect, mirroring the existing
+        # `_saved_write_blocked_reason` convention for "unsupported for this
+        # tag type" (see Saved -> file view's Write action).
+        c.text((_PAD_X, list_top), "Mimic: not supported on this hardware", font=small, fill=t.muted)
+        list_top += 14
         if self._classic_attack_save_msg:
             label, value = self._classic_attack_save_msg
             msg = "Saved: " + value if label == "SAVED" else value
@@ -943,13 +955,16 @@ h       This help
                                  result.sectors_total, content_bottom - list_top)
         self._classic_sector_table.render(c, img, (0, list_top, w, content_bottom - list_top))
 
-        # Emule (#225) only needs UID/ATQA/SAK, which are known the instant
-        # the tag is found -- unlike Save, it is never gated on any sector
-        # being cracked.
-        actions = (["Save"] if result.sectors_found else []) + ["Emule"]
-        render_action_bar(c, img, actions,
-                           base_centers=self._ctx.capabilities.action_slot_centers,
-                           key_labels=self._ctx.capabilities.action_slot_key_labels)
+        # No "Emule" slot here -- MIFARE Classic emulation is hardware-
+        # blocked (ADR-0029), see the note drawn above. Save stays gated on
+        # at least one cracked sector.
+        actions = ["Save"] if result.sectors_found else []
+        if actions:
+            render_action_bar(c, img, actions,
+                               base_centers=self._ctx.capabilities.action_slot_centers,
+                               key_labels=self._ctx.capabilities.action_slot_key_labels)
+        else:
+            render_key_hints(c, img, hints=[("▲▼", "Scroll"), ("ESC", "Back")], text_color=t.muted)
 
     def _render_read_classic_sector(self, c: Any, img: Any, theme: Any) -> None:
         from flint.display.config import _default_font
@@ -1012,25 +1027,9 @@ h       This help
                 if sr is not None and sr.blocks:
                     self._enter_classic_sector(sr)
                 return None
-        if result is not None:
-            mimic_key = KEY2 if result.sectors_found else KEY1
-            if key == KEY1 and result.sectors_found:
-                self._save_classic_attack_result(result)
-                return None
-            if key == mimic_key and self._classic_attack_tag is not None:
-                # Issue #225 follow-up: emulate() needs the blocks this
-                # attack just cracked (its own AUTH/READ serving, not just
-                # UID/ATQA/SAK) -- same merge _save_classic_attack_result()
-                # does for the .nfc file, so "Emule" straight from the
-                # attack screen behaves the same as Saved -> Mimic.
-                blocks: dict[int, bytes] = {}
-                for sector in result.sectors.values():
-                    blocks.update(sector.blocks)
-                tag = dict(self._classic_attack_tag)
-                if blocks:
-                    tag["classic_blocks"] = blocks
-                self._start_emulate(tag, "read_classic_attack")
-                return None
+        if result is not None and result.sectors_found and key == KEY1:
+            self._save_classic_attack_result(result)
+            return None
         if key == "BACK":
             self._start_read()
             self._screen = "read"
@@ -1139,12 +1138,23 @@ h       This help
         if blocked is None:
             actions.append(("Write", "write"))
         actions += [("Rename", "rename"), ("Delete", "delete")]
+        emulate_blocked = False
         if readable:
-            # Emulate (#225) needs UID/ATQA/SAK, which every readable .nfc
-            # device type has -- unlike Write, it is never blocked by type.
-            actions.append(("Emule", "emulate"))
+            if nfc_file.device_type == "Mifare Classic":
+                # ADR-0029: the ST25R3916 has no custom-parity support in
+                # listener mode -- MIFARE Classic emulation is blocked on
+                # this hardware with no known workaround, confirmed on real
+                # hardware. Never offer Mimic for it; the alert below
+                # explains why, same convention as the Write-blocked reason.
+                emulate_blocked = True
+            else:
+                # Emulate (#225) needs UID/ATQA/SAK, which every other
+                # readable .nfc device type has -- unlike Write, it is never
+                # blocked by type.
+                actions.append(("Emule", "emulate"))
         self._saved_actions = actions
         self._saved_blocked_reason = blocked
+        self._saved_emulate_blocked = emulate_blocked
 
     def _render_saved_file(self, c: Any, img: Any, theme: Any) -> None:
         from flint.ui.primitives import draw_alert
@@ -1197,9 +1207,20 @@ h       This help
         if unreadable_reason:
             draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), unreadable_reason, draw=c)
             pad_top += 20
-        elif self._saved_blocked_reason and "write" not in [a for _, a in self._saved_actions]:
-            draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16), self._saved_blocked_reason, draw=c)
-            pad_top += 20
+        else:
+            blocked_reasons = []
+            if self._saved_blocked_reason and "write" not in [a for _, a in self._saved_actions]:
+                blocked_reasons.append(self._saved_blocked_reason)
+            if self._saved_emulate_blocked:
+                # ADR-0029: no custom-parity support in listener mode on
+                # this hardware -- Mimic is never offered for a MIFARE
+                # Classic file (see _enter_saved_file()), this explains why
+                # instead of leaving the missing action unexplained.
+                blocked_reasons.append("Mimic: not supported on this hardware")
+            if blocked_reasons:
+                draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16),
+                           " / ".join(blocked_reasons), draw=c)
+                pad_top += 20
 
         if self._saved_msg:
             from flint.display.config import _default_font

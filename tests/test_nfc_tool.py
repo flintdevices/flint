@@ -710,6 +710,87 @@ def test_saved_file_emulate_serves_type2_read_and_write(tool, ctx, tmp_path):
     tool.deinit(ctx)
 
 
+def test_saved_file_never_offers_mimic_for_a_classic_file(tool, ctx, tmp_path):
+    """ADR-0029: the ST25R3916 has no custom-parity support in listener
+    mode, so MIFARE Classic emulation is blocked on real hardware with no
+    workaround. A saved MIFARE Classic (.nfc, SAK=0x08) file must never
+    offer "Emule"/Mimic -- not even the no-key-cracked '??' blocks case --
+    and pressing any slot key must never call nfc_emulate for it."""
+    tool._lib.user_root = tmp_path / "nfc"
+    from tools.nfc._nfcfile import build_mifare_classic
+    f = build_mifare_classic(bytes.fromhex("04ABCDEF"), bytes.fromhex("0004"), 0x08,
+                              "MIFARE Classic 1K", 64)
+    tool._lib.save("Classic Card", f)
+    tool.init(ctx)
+    tool._home_sel = 1
+    tool.on_key(ctx, "OK")   # Home -> Saved
+    tool.on_key(ctx, "OK")   # open the only file
+    # Write is also blocked for Classic (no keys), so the slots are only
+    # [Rename, Delete] -- "emulate" must not appear anywhere.
+    assert "emulate" not in [a for _, a in tool._saved_actions]
+    assert tool._saved_emulate_blocked is True
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)   # the not-supported alert must draw without crashing
+    for key in ("OK", "KEY1", "KEY2", "KEY3", "KEY4", "KEY5"):
+        tool.on_key(ctx, key)
+        assert tool._screen != "emulate"
+    tool.deinit(ctx)
+
+
+def test_emulate_calls_nfc_emulate_with_the_read_tags_uid(tool, ctx, monkeypatch):
+    """Mimic must call the HAL's nfc_emulate() with the exact UID (and
+    SAK/ATQA) of the tag that was just read, not a re-derived or default
+    one."""
+    calls = []
+    real_nfc_emulate = ctx.hal.nfc_emulate
+
+    def spy_emulate(tag, stop, on_event=None):
+        calls.append(tag)
+        return real_nfc_emulate(tag, stop, on_event=on_event)
+
+    monkeypatch.setattr(ctx.hal, "nfc_emulate", spy_emulate)
+    _enter_read_and_stop_scanning(tool, ctx)
+    tool._handle_found_tag({"uid": "04:AB:CD:EF", "type": "NFC-A", "atqa": "00:04", "sak": 0x00})
+    assert tool._screen == "read_detail"
+    tool.on_key(ctx, "KEY2")  # Emulate
+    assert tool._screen == "emulate"
+    _wait_until_not_running(tool)
+    assert len(calls) == 1
+    assert calls[0]["uid"] == "04:AB:CD:EF"
+    assert calls[0]["sak"] == 0x00
+    assert calls[0]["atqa"] == "00:04"
+    tool.deinit(ctx)
+
+
+def test_deinit_stops_emulation_and_is_idempotent(tool, ctx, monkeypatch):
+    """BACK/deinit must stop a running emulation worker (joined, not just
+    signalled) and deinit() must stay safe to call twice -- it is called
+    even when init() failed partially, and ToolScreen calls it on every
+    exit regardless of screen state."""
+    started = threading.Event()
+    release = threading.Event()
+
+    def blocking_emulate(tag, stop, on_event=None):
+        started.set()
+        while not stop():
+            if release.wait(timeout=0.01):
+                return
+
+    monkeypatch.setattr(ctx.hal, "nfc_emulate", blocking_emulate)
+    tool.init(ctx)
+    tool._start_emulate({"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00}, "home")
+    assert started.wait(timeout=2.0)
+    assert tool._emulate_thread is not None and tool._emulate_thread.is_alive()
+
+    tool.deinit(ctx)   # must join the worker, not just flag it
+    assert tool._emulate_stop.is_set()
+    assert not tool._emulate_thread.is_alive()
+
+    tool.deinit(ctx)   # idempotent -- no exception, no hang on a dead thread
+    release.set()
+
+
 def test_emulate_back_while_running_stops_and_navigates_in_one_step(tool):
     """Exercises _on_key_emulate()'s branches directly, with no real worker
     thread. Changed 2026-12-02 (user feedback): BACK used to only stop and
@@ -796,26 +877,32 @@ def test_attack_result_save_writes_an_nfc_file(tool, ctx, tmp_path):
     tool.deinit(ctx)
 
 
-def test_attack_result_mimic_starts_emulate_with_sectors_found(tool, ctx):
+def test_attack_result_never_offers_mimic_for_classic_with_sectors_found(tool, ctx):
+    """ADR-0029: the ST25R3916 has no custom-parity support in listener
+    mode, so MIFARE Classic emulation is blocked on real hardware with no
+    workaround. "Emule"/Mimic must never be reachable for a SAK=0x08 tag --
+    Save is the only slot, even once sectors are cracked, and pressing the
+    key that used to fire Mimic (KEY2) must not start emulation."""
     _find_classic_tag(tool, ctx)
     _wait_for_attack(tool)
     assert tool._classic_attack_result.sectors_found >= 1
-    tool.on_key(ctx, "KEY2")   # Emule is the 2nd slot once Save is also shown
-    assert tool._screen == "emulate"
-    assert tool._emulate_tag["uid"] == tool._classic_attack_tag["uid"]
-    _wait_until_not_running(tool)
-    tool.on_key(ctx, "BACK")
+    tool.on_key(ctx, "KEY2")
     assert tool._screen == "read_classic_attack"
+    assert tool._emulate_tag is None
     tool.deinit(ctx)
 
 
-def test_attack_result_mimic_is_the_only_slot_with_no_sectors_cracked(tool, ctx, monkeypatch):
+def test_attack_result_never_offers_mimic_for_classic_with_no_sectors_cracked(tool, ctx, monkeypatch):
+    """Same guarantee as above when no sector was cracked at all -- no
+    slot is bound (the action bar would otherwise be empty), and the old
+    "first slot" key (KEY1) must not start emulation either."""
     monkeypatch.setattr("tools.nfc.nfc.all_keys", lambda: [bytes.fromhex("000000000000")])
     _find_classic_tag(tool, ctx)
     _wait_for_attack(tool)
     assert tool._classic_attack_result.sectors_found == 0
-    tool.on_key(ctx, "KEY1")   # Emule is the only (1st) slot when nothing was cracked
-    assert tool._screen == "emulate"
+    tool.on_key(ctx, "KEY1")
+    assert tool._screen == "read_classic_attack"
+    assert tool._emulate_tag is None
     tool.deinit(ctx)
 
 
