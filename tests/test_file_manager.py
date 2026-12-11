@@ -93,22 +93,38 @@ def test_ok_on_file_enters_action_menu(tmp_path):
     assert t._state == _State.ACTION_MENU
 
 
+def test_key1_on_dotdot_entry_does_not_open_action_menu(tmp_path):
+    from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "sub").mkdir()
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path / "sub"
+    t.init(ctx)
+    assert t._browser.focused_entry.name == ".."
+    t.on_key(ctx, "KEY1")
+    assert t._state == _State.BROWSE
+
+
 def test_action_signal_enters_action_menu(tmp_path):
     from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "file.txt").write_text("x")
     t = FileManagerTool()
     ctx = _make_ctx()
     t._root = tmp_path
     t.init(ctx)
+    t.on_key(ctx, "DOWN")  # skip ".." to focus a real entry
     t.on_key(ctx, "KEY1")
     assert t._state == _State.ACTION_MENU
 
 
 def test_back_in_action_menu_returns_to_browse(tmp_path):
     from tools.system.file_manager import FileManagerTool, _State
+    (tmp_path / "file.txt").write_text("x")
     t = FileManagerTool()
     ctx = _make_ctx()
     t._root = tmp_path
     t.init(ctx)
+    t.on_key(ctx, "DOWN")  # skip ".." to focus a real entry
     t.on_key(ctx, "KEY1")
     assert t._state == _State.ACTION_MENU
     t.on_key(ctx, "BACK")
@@ -527,3 +543,130 @@ def test_browse_action_bar_uses_board_slot_geometry(tmp_path):
     _, kwargs = browser_render.call_args
     assert kwargs.get("slot_centers") == ctx.capabilities.action_slot_centers
     assert kwargs.get("slot_key_labels") == ctx.capabilities.action_slot_key_labels
+
+
+# --- Loot shortcut + loot-aware Details (folded in from the former
+# standalone "Loot Browser" tool — ADR-0034, single-file-browser decision) ---
+
+def test_key2_jumps_browser_to_loot_dir(tmp_path):
+    from tools.system.file_manager import FileManagerTool
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    loot_dir = tmp_path / "loot"
+    t._loot_dir = loot_dir
+    t.init(ctx)
+    t.on_key(ctx, "KEY2")
+    assert t._browser.cwd == loot_dir
+    assert loot_dir.is_dir()
+
+
+def _make_pcap(tmp_path, link_type=1):
+    import struct
+    header = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, link_type)
+    eth = b"\xff" * 6 + b"\x00" * 6 + b"\x08\x00" + b"\x00" * 20
+    rec = struct.pack("<IIII", 0, 0, len(eth), len(eth)) + eth
+    path = tmp_path / "capture.pcap"
+    path.write_bytes(header + rec)
+    return path
+
+
+def _make_hccapx(tmp_path):
+    essid = b"TestNet"
+    data = b"HCPX" + b"\x00" * 4 + b"\x00" + bytes([len(essid)]) + essid.ljust(32, b"\x00")
+    data += b"\x00" * 17  # keyver(1) + keymic(16) -> offset 59
+    data += bytes(range(6))  # mac_ap (6 bytes) at offset 59..65
+    path = tmp_path / "handshake.hccapx"
+    path.write_bytes(data)
+    return path
+
+
+def _make_cap(tmp_path):
+    # Same libpcap container as .pcap but with no parseable 802.11 beacon --
+    # exercises the "Unknown" fallback path of _extract_beacon.
+    import struct
+    header = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 105)
+    frame = b"\x08\x00" + b"\x00" * 22  # too short to be a valid beacon body
+    rec = struct.pack("<IIII", 0, 0, len(frame), len(frame)) + frame
+    path = tmp_path / "wifi.cap"
+    path.write_bytes(header + rec)
+    return path
+
+
+def _make_sub(tmp_path):
+    text = (
+        "Filetype: Flipper SubGhz RAW File\n"
+        "Version: 1\n"
+        "Frequency: 433920000\n"
+        "Preset: FuriHalSubGhzPresetOok650Async\n"
+        "Protocol: RAW\n"
+        "RAW_Data: 100 -100 200 -200\n"
+    )
+    path = tmp_path / "signal.sub"
+    path.write_text(text)
+    return path
+
+
+def _make_nfc(tmp_path):
+    text = (
+        "Filetype: Flipper NFC device\n"
+        "Version: 4\n"
+        "Device type: NTAG/Ultralight\n"
+        "UID: 04 11 22 33 44 55 66\n"
+        "ATQA: 00 44\n"
+        "SAK: 00\n"
+    )
+    path = tmp_path / "tag.nfc"
+    path.write_text(text)
+    return path
+
+
+def _make_loot_json(tmp_path):
+    import json
+    path = tmp_path / "card.json"
+    path.write_text(json.dumps({"uid": "AA:BB:CC", "type": "Mifare Classic"}))
+    return path
+
+
+def _enter_details_for(tmp_path, make_fixture):
+    from tools.system.file_manager import FileManagerTool, _State
+    make_fixture(tmp_path)
+    t = FileManagerTool()
+    ctx = _make_ctx()
+    t._root = tmp_path
+    t.init(ctx)
+    t.on_key(ctx, "DOWN")  # skip ".." to focus the fixture file
+    t.on_key(ctx, "KEY1")
+    for _ in range(4):
+        t.on_key(ctx, "DOWN")
+    t.on_key(ctx, "OK")
+    assert t._state == _State.DETAILS
+    return t, ctx
+
+
+def test_details_shows_loot_cards_for_every_recognized_extension(tmp_path):
+    for make in (_make_pcap, _make_hccapx, _make_cap, _make_sub, _make_nfc, _make_loot_json):
+        sub = tmp_path / make.__name__
+        sub.mkdir()
+        t, ctx = _enter_details_for(sub, make)
+        assert t._details_loot_cards is not None
+        _render(t, ctx)  # must not raise
+        t.on_key(ctx, "BACK")
+        assert t._state.name == "BROWSE"
+
+
+def test_details_nfc_extracts_uid(tmp_path):
+    t, ctx = _enter_details_for(tmp_path, _make_nfc)
+    values = [c.value for c in t._details_loot_cards]
+    assert any("04" in (v or "") for v in values)
+
+
+def test_details_sub_extracts_frequency(tmp_path):
+    t, ctx = _enter_details_for(tmp_path, _make_sub)
+    values = [c.value for c in t._details_loot_cards]
+    assert any("433.920" in (v or "") for v in values)
+
+
+def test_details_unrecognized_extension_falls_back_to_generic_grid(tmp_path):
+    t, ctx = _enter_details_for(tmp_path, lambda p: (p / "blob.bin").write_bytes(bytes(range(32))))
+    assert t._details_loot_cards is None
