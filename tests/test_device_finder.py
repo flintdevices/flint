@@ -116,3 +116,46 @@ def test_on_key_back_from_clients_returns_to_networks(tool, ctx):
     assert result is None
     assert tool.current_view == "networks"
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# rssi_to_beep (pure function)
+# ---------------------------------------------------------------------------
+
+from tools.wifi.device_finder import rssi_to_beep
+
+
+def test_rssi_to_beep_no_reading_is_slowest_lowest():
+    interval, freq = rssi_to_beep(None)
+    assert interval == 1.4
+    assert freq == 700
+
+
+def test_rssi_to_beep_at_floor_is_slowest_lowest():
+    interval, freq = rssi_to_beep(-90)
+    assert interval == 1.4
+    assert freq == 700
+
+
+def test_rssi_to_beep_below_floor_clamped():
+    interval, freq = rssi_to_beep(-110)
+    assert interval == 1.4
+    assert freq == 700
+
+
+def test_rssi_to_beep_at_ceiling_is_fastest_highest():
+    interval, freq = rssi_to_beep(-35)
+    assert abs(interval - 0.12) < 1e-9
+    assert freq == 1800
+
+
+def test_rssi_to_beep_above_ceiling_clamped():
+    interval, freq = rssi_to_beep(-10)
+    assert abs(interval - 0.12) < 1e-9
+    assert freq == 1800
+
+
+def test_rssi_to_beep_midpoint():
+    interval, freq = rssi_to_beep(-62.5)  # halfway between -90 and -35
+    assert abs(interval - 0.76) < 0.01
+    assert 1200 <= freq <= 1300
