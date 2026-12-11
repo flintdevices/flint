@@ -2,8 +2,11 @@ import os
 import time
 import threading
 import queue
+import logging
 from flint.input.base import Input
 from flint.input.keycodes import SYM_LAYER, FN_LAYER
+
+_log = logging.getLogger(__name__)
 
 _REPEAT_KEYS = {"UP", "DOWN"}
 _LONG_PRESS_KEYS = {"OK", "BACK"}
@@ -181,27 +184,39 @@ class EvdevInput(Input):
         self._press_times: dict[int, float] = {}
         self._locks: set[str] = set()
         self._device_path = _auto_detect_device()
+        self.keyboard_available = self._device_path is not None
         self._thread = threading.Thread(target=self._reader, daemon=True)
         self._thread.start()
 
     def _reader(self):
+        if self._device_path is None:
+            _log.warning("no keyboard device found — physical input disabled")
+            return
         try:
             import evdev
         except ImportError:
+            _log.warning("evdev module not available — physical input disabled")
             return
         device = None
+        logged_open_failure = False
         while True:
             try:
                 if device is None:
                     device = evdev.InputDevice(self._device_path)
+                    self.keyboard_available = True
+                    logged_open_failure = False
                 for event in device.read_loop():
                     if event.type != evdev.ecodes.EV_KEY:
                         continue
                     _process_key_event(
                         self._q, self._press_times, event, time.monotonic(), self._locks
                     )
-            except Exception:
+            except Exception as exc:
                 device = None
+                self.keyboard_available = False
+                if not logged_open_failure:
+                    _log.warning("keyboard device %s unavailable: %s", self._device_path, exc)
+                    logged_open_failure = True
                 time.sleep(0.5)
 
     def get_key(self) -> str | None:

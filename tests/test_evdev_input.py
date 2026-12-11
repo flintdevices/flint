@@ -1,8 +1,11 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import logging
+import sys
+
 import flint.input.evdev_input as evdev_input_mod
-from flint.input.evdev_input import _auto_detect_device
+from flint.input.evdev_input import _auto_detect_device, EvdevInput
 
 _ENV_VARS = (
     "FLINT_KEYBOARD_DEVICE",
@@ -112,6 +115,68 @@ def test_auto_detect_skips_unreadable_device(monkeypatch):
 
 
 def test_scan_returns_none_when_evdev_unavailable(monkeypatch):
-    import sys
     monkeypatch.setitem(sys.modules, "evdev", None)
     assert evdev_input_mod._scan_for_keyboard() is None
+
+
+def test_reader_logs_once_and_returns_when_no_device_found(caplog):
+    inp = EvdevInput.__new__(EvdevInput)
+    inp._device_path = None
+    inp.keyboard_available = False
+    with caplog.at_level(logging.WARNING, logger=evdev_input_mod.__name__):
+        inp._reader()
+    assert sum("no keyboard" in r.message.lower() for r in caplog.records) == 1
+
+
+def test_reader_logs_once_when_evdev_module_unavailable(monkeypatch, caplog):
+    monkeypatch.setitem(sys.modules, "evdev", None)
+    inp = EvdevInput.__new__(EvdevInput)
+    inp._device_path = "/dev/input/event0"
+    with caplog.at_level(logging.WARNING, logger=evdev_input_mod.__name__):
+        inp._reader()
+    assert sum("evdev module not available" in r.message for r in caplog.records) == 1
+
+
+def test_reader_logs_open_failure_once_not_every_retry(monkeypatch, caplog):
+    import evdev
+
+    call_count = {"n": 0}
+
+    class AlwaysFailsDevice:
+        def __init__(self, path):
+            call_count["n"] += 1
+            raise OSError("no such device")
+
+    monkeypatch.setattr(evdev, "InputDevice", AlwaysFailsDevice)
+
+    sleep_calls = {"n": 0}
+
+    def fake_sleep(_):
+        sleep_calls["n"] += 1
+        if sleep_calls["n"] >= 3:
+            raise SystemExit  # breaks the infinite retry loop for the test
+
+    monkeypatch.setattr(evdev_input_mod.time, "sleep", fake_sleep)
+
+    inp = EvdevInput.__new__(EvdevInput)
+    inp._device_path = "/dev/input/event0"
+    inp._press_times = {}
+    inp._locks = set()
+    inp._q = evdev_input_mod.queue.SimpleQueue()
+
+    with caplog.at_level(logging.WARNING, logger=evdev_input_mod.__name__):
+        try:
+            inp._reader()
+        except SystemExit:
+            pass
+
+    assert call_count["n"] == 3
+    assert inp.keyboard_available is False
+    assert sum("unavailable" in r.message for r in caplog.records) == 1
+
+
+def test_init_sets_keyboard_available_false_when_no_device(monkeypatch):
+    monkeypatch.setattr(evdev_input_mod, "_auto_detect_device", lambda: None)
+    inp = EvdevInput()
+    inp._thread.join(timeout=1)
+    assert inp.keyboard_available is False
