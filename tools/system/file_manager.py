@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import errno
 import hashlib
+import json
+import struct
 import threading
 import time
 from enum import Enum, auto
@@ -9,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 
+from flint.core.paths import flint_home
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.focus import FocusRing
@@ -16,16 +19,224 @@ from flint.ui.key_hints import render_key_hints, render_action_bar, ACTION_BAR_H
 from flint.ui.primitives import draw_tool_header, HEADER_H, draw_alert
 from pixie.screens.file_browser_screen import FileBrowserScreen
 from flint.ui.theme import Theme
-from pixie.keys import KEY1
+from pixie.keys import KEY1, KEY2
 from pixie.widgets.modal import Modal
 from pixie.widgets.context_menu import ContextMenu
 from pixie.widgets.stat_card import StatCard
 from pixie.text_entry import open_text_entry
 from pixie.widgets.stats_grid import StatsGrid
 from pixie.widgets.string_editor import StringEditor
+from tools.nfc._ndef import parse_message as _parse_ndef, NdefError
+from tools.nfc._nfcfile import parse_path as _parse_nfc_path, NfcFileError
+from tools.rf._subfile import load as _load_sub, SubFileError
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
+
+# --- Loot-aware Details (ADR-0034 canonical ~/.flint/loot; formerly a
+# separate "Loot Browser" tool, folded in here so there is exactly one file
+# browser — see adr/INDEX.md and the PR that merged the two). Parsing reuses
+# existing format modules where they exist (tools/nfc/_nfcfile.py,
+# tools/nfc/_ndef.py, tools/rf/_subfile.py); .hccapx/.pcap/.cap have no
+# parser elsewhere in the repo, so a minimal best-effort reader lives below.
+
+_PCAP_MAGIC_LE = b"\xd4\xc3\xb2\xa1"
+_PCAP_MAGIC_BE = b"\xa1\xb2\xc3\xd4"
+_LINKTYPE_NAMES = {1: "Ethernet", 105: "IEEE 802.11", 119: "Prism", 127: "Radiotap"}
+
+
+def _loot_format_size(n: int) -> str:
+    if n < 1024:
+        return f"{n} B"
+    if n < 1024 * 1024:
+        return f"{n // 1024} KB"
+    return f"{n / (1024 * 1024):.1f} MB"
+
+
+def _iter_pcap_packets(data: bytes):
+    """Minimal libpcap reader (no pcapng support). Yields (packet_bytes, linktype) pairs."""
+    if len(data) < 24:
+        return
+    if data[:4] == _PCAP_MAGIC_LE:
+        endian = "<"
+    elif data[:4] == _PCAP_MAGIC_BE:
+        endian = ">"
+    else:
+        return
+    linktype = struct.unpack(endian + "I", data[20:24])[0]
+    off = 24
+    while off + 16 <= len(data):
+        _, _, caplen, _ = struct.unpack(endian + "IIII", data[off:off + 16])
+        off += 16
+        if caplen < 0 or off + caplen > len(data):
+            break
+        yield data[off:off + caplen], linktype
+        off += caplen
+
+
+def _pcap_summary(data: bytes) -> tuple[int, list[tuple[str, int]]]:
+    count = 0
+    proto_counts: dict[str, int] = {}
+    for pkt, linktype in _iter_pcap_packets(data):
+        count += 1
+        if linktype == 1 and len(pkt) >= 14:
+            ethertype = struct.unpack(">H", pkt[12:14])[0]
+            name = {0x0800: "IPv4", 0x0806: "ARP", 0x86DD: "IPv6"}.get(ethertype, f"0x{ethertype:04X}")
+        else:
+            name = _LINKTYPE_NAMES.get(linktype, f"link {linktype}")
+        proto_counts[name] = proto_counts.get(name, 0) + 1
+    top = sorted(proto_counts.items(), key=lambda kv: -kv[1])[:3]
+    return count, top
+
+
+def _extract_beacon(data: bytes) -> tuple[str | None, str | None]:
+    """First beacon/probe-response frame's SSID + BSSID from a pcap capture
+    (radiotap or bare 802.11 link type). Best-effort — no 802.11 frame parser
+    exists elsewhere in the repo for loot files."""
+    for pkt, linktype in _iter_pcap_packets(data):
+        frame = pkt
+        if linktype == 127:  # radiotap
+            if len(frame) < 4:
+                continue
+            rt_len = struct.unpack("<H", frame[2:4])[0]
+            if rt_len > len(frame):
+                continue
+            frame = frame[rt_len:]
+        elif linktype != 105:
+            continue
+        if len(frame) < 24:
+            continue
+        fc0 = frame[0]
+        ftype = (fc0 >> 2) & 0x3
+        subtype = (fc0 >> 4) & 0xF
+        if ftype != 0 or subtype not in (5, 8):  # probe response / beacon
+            continue
+        bssid = frame[10:16]
+        body = frame[24:]
+        if subtype == 8 and len(body) >= 12:
+            body = body[12:]  # fixed fields: timestamp(8) + interval(2) + capability(2)
+        ssid = None
+        i = 0
+        while i + 2 <= len(body):
+            tag_id, tag_len = body[i], body[i + 1]
+            if i + 2 + tag_len > len(body):
+                break
+            if tag_id == 0:
+                ssid = body[i + 2:i + 2 + tag_len].decode("utf-8", "replace")
+                break
+            i += 2 + tag_len
+        return ssid, ":".join(f"{b:02x}" for b in bssid)
+    return None, None
+
+
+def _parse_hccapx(data: bytes) -> tuple[str, str]:
+    """hashcat hccapx v4 fixed record: signature(4) version(4)
+    message_pair(1) essid_len(1) essid(32) keyver(1) keymic(16) mac_ap(6)...
+    No parser for this format exists elsewhere in the repo."""
+    if len(data) < 65 or data[:4] != b"HCPX":
+        raise ValueError("not a valid .hccapx file")
+    essid_len = data[9]
+    essid = data[10:10 + min(essid_len, 32)].decode("utf-8", "replace")
+    bssid = ":".join(f"{b:02x}" for b in data[59:65])
+    return essid, bssid
+
+
+def _loot_handshake_cards(path: Path, ext: str) -> list[StatCard]:
+    data = path.read_bytes()
+    ssid: str | None
+    bssid: str | None
+    if ext == ".hccapx":
+        ssid, bssid = _parse_hccapx(data)
+    else:
+        ssid, bssid = _extract_beacon(data)
+    ts = time.strftime("%Y-%m-%d %H:%M", time.localtime(path.stat().st_mtime))
+    return [
+        StatCard("SSID", ssid or "Unknown"),
+        StatCard("BSSID", bssid or "Unknown"),
+        StatCard("TIMESTAMP", ts),
+    ]
+
+
+def _loot_pcap_cards(path: Path) -> list[StatCard]:
+    data = path.read_bytes()
+    count, top = _pcap_summary(data)
+    top_str = ", ".join(f"{name}:{n}" for name, n in top) or "—"
+    return [
+        StatCard("PACKETS", str(count)),
+        StatCard("SIZE", _loot_format_size(path.stat().st_size)),
+        StatCard("TOP PROTO", top_str[:20]),
+    ]
+
+
+def _loot_sub_cards(path: Path) -> list[StatCard]:
+    sub = _load_sub(path)
+    info = f"{len(sub.raw)} samples" if sub.is_raw else f"key={sub.key:X} bits={sub.bits}"
+    return [
+        StatCard("PROTOCOL", sub.protocol),
+        StatCard("FREQUENCY", f"{sub.freq_mhz:.3f} MHz"),
+        StatCard("INFO", info),
+    ]
+
+
+def _loot_nfc_cards(path: Path) -> list[StatCard]:
+    nfc_file = _parse_nfc_path(path)
+    uid = " ".join(f"{b:02X}" for b in nfc_file.uid) or "—"
+    ndef_summary = "—"
+    pages = nfc_file.get_prefixed("Page ")
+    if pages:
+        try:
+            raw = b"".join(bytes.fromhex(v.replace(" ", "")) for _, v in pages)
+        except ValueError:
+            raw = b""
+        idx = raw.find(b"\x03")
+        if idx != -1 and idx + 1 < len(raw):
+            length = raw[idx + 1]
+            payload = raw[idx + 2:idx + 2 + length]
+            try:
+                records = _parse_ndef(payload)
+                if records:
+                    ndef_summary = records[0].summary or records[0].type or "—"
+            except NdefError:
+                ndef_summary = "unreadable"
+    return [
+        StatCard("UID", uid),
+        StatCard("TAG TYPE", nfc_file.device_type or nfc_file.filetype),
+        StatCard("NDEF", ndef_summary[:20]),
+    ]
+
+
+def _loot_json_cards(path: Path) -> list[StatCard]:
+    obj = json.loads(path.read_text())
+    data = obj if isinstance(obj, dict) else {}
+    uid = str(data.get("uid") or data.get("pan") or "—")
+    tag_type = str(data.get("device_type") or data.get("type") or "—")
+    ndef = str(data.get("ndef") or data.get("ssid") or "—")
+    return [
+        StatCard("UID", uid[:20]),
+        StatCard("TAG TYPE", tag_type[:20]),
+        StatCard("NDEF", ndef[:20]),
+    ]
+
+
+def _loot_detail_cards(path: Path) -> list[StatCard] | None:
+    """Domain-specific detail cards for a recognized loot artifact type, or
+    None if the extension isn't one of them — the caller then falls back to
+    the generic size/modified/md5/created grid."""
+    ext = path.suffix.lower()
+    try:
+        if ext in (".hccapx", ".cap"):
+            return _loot_handshake_cards(path, ext)
+        if ext == ".pcap":
+            return _loot_pcap_cards(path)
+        if ext == ".sub":
+            return _loot_sub_cards(path)
+        if ext == ".nfc":
+            return _loot_nfc_cards(path)
+        if ext == ".json":
+            return _loot_json_cards(path)
+    except (OSError, ValueError, NfcFileError, NdefError, SubFileError, json.JSONDecodeError):
+        return None
+    return None
 
 
 class _State(Enum):
@@ -51,6 +262,7 @@ Browse, view, and manage files on the device storage.
 ▲▼      Navigate
 OK      Open / enter
 4       Menu: rename, move, delete…
+5       Jump to the loot folder
 ESC     Go up / exit
 
 # Editor / Move
@@ -59,6 +271,7 @@ ESC     Go up / exit
 
     def __init__(self) -> None:
         self._root: Path = Path.home()
+        self._loot_dir: Path = flint_home() / "loot"
         self._state: _State = _State.BROWSE
         self._browser: FileBrowserScreen | None = None
         self._ctx: FlintContext | None = None
@@ -86,6 +299,7 @@ ESC     Go up / exit
         self._editor_focus: FocusRing = FocusRing(1)
         self._line_editor: StringEditor | None = None
         self._mkdir_editor: StringEditor | None = None
+        self._details_loot_cards: list[StatCard] | None = None
 
     def init(self, ctx: FlintContext) -> None:
         self._ctx = ctx
@@ -135,6 +349,12 @@ ESC     Go up / exit
             result = self._browser.on_key("BACK")
             if result == "BACK":
                 return "BACK"
+            return None
+        if key == KEY2:
+            # Slot 2 (physical key 5): jump straight to the canonical loot
+            # folder (ADR-0034) instead of navigating there by hand.
+            self._loot_dir.mkdir(parents=True, exist_ok=True)
+            self._browser.open_path(self._loot_dir)
             return None
         # Slot 1 (KEY1, physical key 4) opens the action menu — handled by
         # FileBrowserScreen, which returns "ACTION" (ADR-0022).
@@ -387,6 +607,7 @@ ESC     Go up / exit
         self._details_path = path
         self._details_md5 = None
         self._details_ready = False
+        self._details_loot_cards = None
         try:
             stat = path.stat()
             size = stat.st_size
@@ -404,7 +625,12 @@ ESC     Go up / exit
             self._details_ctime = "?"
         self._state = _State.DETAILS
         if path.is_file():
-            threading.Thread(target=self._compute_md5, args=(path,), daemon=True).start()
+            self._details_loot_cards = _loot_detail_cards(path)
+            if self._details_loot_cards is not None:
+                self._details_md5 = "N/A"
+                self._details_ready = True
+            else:
+                threading.Thread(target=self._compute_md5, args=(path,), daemon=True).start()
         else:
             self._details_md5 = "N/A"
             self._details_ready = True
@@ -432,14 +658,18 @@ ESC     Go up / exit
         name = self._details_path.name if self._details_path else ""
         c.text((4, HEADER_H + 3), name, fill=t.accent, font=font)
 
-        md5_display = (self._details_md5[:8] + "…") if self._details_md5 else "Computing…"
+        if self._details_loot_cards is not None:
+            cards = self._details_loot_cards
+        else:
+            md5_display = (self._details_md5[:8] + "…") if self._details_md5 else "Computing…"
+            cards = [
+                StatCard("SIZE",     self._details_size),
+                StatCard("MODIFIED", self._details_mtime),
+                StatCard("MD5",      md5_display),
+                StatCard("CREATED",  self._details_ctime),
+            ]
 
-        grid = StatsGrid(cards=[
-            StatCard("SIZE",     self._details_size),
-            StatCard("MODIFIED", self._details_mtime),
-            StatCard("MD5",      md5_display),
-            StatCard("CREATED",  self._details_ctime),
-        ])
+        grid = StatsGrid(cards=cards)
         top = HEADER_H + t.font_size_sm + 8
         grid.render(c, img, rect=(4, top, w - 8, h - top - _HINT_H - 4))
 
@@ -569,7 +799,7 @@ ESC     Go up / exit
         if self._state == _State.BROWSE:
             assert self._browser is not None
             assert self._ctx is not None
-            self._browser.render(c, img, t, actions=["Menu"], slot_centers=self._ctx.capabilities.action_slot_centers, slot_key_labels=self._ctx.capabilities.action_slot_key_labels)
+            self._browser.render(c, img, t, actions=["Menu", "Loot"], slot_centers=self._ctx.capabilities.action_slot_centers, slot_key_labels=self._ctx.capabilities.action_slot_key_labels)
         elif self._state == _State.ACTION_MENU:
             assert self._browser is not None
             self._browser.render(c, img, t)
