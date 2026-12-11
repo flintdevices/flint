@@ -142,6 +142,16 @@ chore(deps): update pillow to 10.x
 
 Format: `type(scope): description`
 
+## Pull request descriptions
+
+Every PR description must list which tools (`tools/<category>/<tool_id>.py`) were directly
+or indirectly affected by the change, so a reviewer or the user knows exactly what to test on
+real hardware before merging. "Directly affected" means a tool file was touched; "indirectly
+affected" means a shared layer the tool depends on changed (HAL port, `pixie/` widget or
+screen, `flint/ui/`, `flint/shell/shell_tool.py`, `DeviceCapabilities`, canonical paths, etc.)
+even though the tool's own file wasn't edited. If a change is infrastructure-only with no
+tool impact (e.g. an ADR, CI config, docs), say so explicitly instead of omitting the list.
+
 ## Release flow
 
 ```bash
