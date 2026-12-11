@@ -4,3 +4,4 @@ Exec=/usr/bin/flint
 Terminal=false
 Icon=share/images/flint.png
 Type=Application
+X-Gh0st-Permissions=network

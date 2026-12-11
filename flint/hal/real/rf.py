@@ -119,8 +119,17 @@ _OOK_TX = _OOK_BASE + ((0x03, 0x47),)
 # for them. "FM12K" (2FSKDev12K) could not be sourced from any available
 # firmware mirror; it is intentionally left unimplemented rather than guessed.
 #
-# NOT YET VALIDATED ON A REAL CAP CC1101 (flint/hal/CLAUDE.md gate) — do not
-# merge/ship without real bring-up, same bar as the OOK path.
+# Real-hardware bring-up confirmed on a CardputerZero Cap CC1101, 2026-12-10
+# (flint/hal/CLAUDE.md gate): VERSION read 0x14 (known-good) before any FSK
+# write, after writing fm476, after writing fm238, and after switching back to
+# ook -- repeated twice. receive(preset="fm476") and receive(preset="fm238")
+# each ran to completion within the timeout, returning a normally-shaped
+# frame (ambient RF noise at 433.92MHz; no real automotive fob was available
+# to test against, so this confirms the chip accepts and survives the
+# register image and that the GDO0 envelope path works in FSK mode, not that
+# a real FM238/FM476 automotive remote decodes correctly). transmit(preset=
+# "fm476") completed without raising. The chip never lost VERSION/MARCSTATE
+# sanity across any of these switches.
 _FSK_FM238_BASE: "tuple[tuple[int, int], ...]" = (
     (0x02, 0x0D),  # IOCFG0 : GDO0 = async serial data
     (0x0B, 0x06),  # FSCTRL1

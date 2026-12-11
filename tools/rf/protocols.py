@@ -64,14 +64,35 @@ from tools.rf.subghz_protocols.chrysler_v0 import (
 )
 from tools.rf.subghz_protocols.clemsa import decode_clemsa, encode_clemsa
 from tools.rf.subghz_protocols.dooya import decode_dooya, encode_dooya
+from tools.rf.subghz_protocols.fiat_v0 import decode_fiat_v0, encode_with_key_fiat_v0
 from tools.rf.subghz_protocols.fiat_v1 import decode_fiat_v1, encode_with_key_fiat_v1
+from tools.rf.subghz_protocols.fiat_v2 import decode_fiat_v2
 from tools.rf.subghz_protocols.ford_v0 import decode_ford_v0, encode_with_key_ford_v0
+from tools.rf.subghz_protocols.ford_v3 import decode_ford_v3
 from tools.rf.subghz_protocols.gate_tx import decode_gate_tx, encode_gate_tx
 from tools.rf.subghz_protocols.holtek import decode_holtek, encode_holtek
+from tools.rf.subghz_protocols.honda_static import (
+    decode_honda_static,
+    encode_with_key_honda_static,
+)
 from tools.rf.subghz_protocols.honda_v1 import decode_honda_v1, encode_with_key_honda_v1
+from tools.rf.subghz_protocols.honda_v2 import decode_honda_v2, encode_with_key_honda_v2
 from tools.rf.subghz_protocols.hormann import decode_hormann, encode_hormann
 from tools.rf.subghz_protocols.intertechno_v3 import decode_intertechno_v3, encode_intertechno_v3
+from tools.rf.subghz_protocols.kia_v0 import (
+    decode_kia_v0, encode_with_key_honda_v0, encode_with_key_kia_v0,
+    encode_with_key_mitsubishi_v0, encode_with_key_suzuki_v0,
+)
 from tools.rf.subghz_protocols.kia_v1 import decode_kia_v1, encode_with_key_kia_v1
+from tools.rf.subghz_protocols.kia_v2 import decode_kia_v2, encode_with_key_kia_v2
+from tools.rf.subghz_protocols.kia_v3_v4 import (
+    decode_kia_v3_v4, encode_with_key_kia_v3, encode_with_key_kia_v4,
+)
+from tools.rf.subghz_protocols.kia_v5 import decode_kia_v5, encode_with_key_kia_v5
+from tools.rf.subghz_protocols.kia_v6 import decode_kia_v6, encode_with_key_kia_v6
+from tools.rf.subghz_protocols.kia_v7 import decode_kia_v7, encode_with_key_kia_v7
+from tools.rf.subghz_protocols.ford_v1 import decode_ford_v1, encode_with_key_ford_v1
+from tools.rf.subghz_protocols.ford_v2 import decode_ford_v2, encode_with_key_ford_v2
 from tools.rf.subghz_protocols.legrand import decode_legrand, encode_legrand
 from tools.rf.subghz_protocols.linear import decode_linear, encode_linear
 from tools.rf.subghz_protocols.mazda_v0 import decode_mazda_v0, encode_with_key_mazda_v0
@@ -82,7 +103,9 @@ from tools.rf.subghz_protocols.princeton import (
     encode_princeton,
 )
 from tools.rf.subghz_protocols.psa import decode_psa, encode_with_key_psa
+from tools.rf.subghz_protocols.renault_v0 import decode_renault_v0, encode_with_key_renault_v0
 from tools.rf.subghz_protocols.renault_v1 import decode_renault_v1, encode_with_key_renault_v1
+from tools.rf.subghz_protocols.scher_khan import decode_scher_khan
 from tools.rf.subghz_protocols.smc5326 import decode_smc5326, encode_smc5326
 from tools.rf.subghz_protocols.star_line import decode_star_line, encode_with_key_star_line
 from tools.rf.subghz_protocols.subaru import decode_subaru, encode_with_key_subaru
@@ -103,13 +126,29 @@ __all__ = [
     "decode_hormann", "encode_hormann",
     "decode_intertechno_v3", "encode_intertechno_v3",
     "decode_chrysler_v0", "encode_with_key_chrysler_v0",
+    "decode_fiat_v0", "encode_with_key_fiat_v0",
     "decode_fiat_v1", "encode_with_key_fiat_v1",
+    "decode_fiat_v2",
     "decode_ford_v0", "encode_with_key_ford_v0",
+    "decode_ford_v3",
+    "decode_honda_static", "encode_with_key_honda_static",
     "decode_honda_v1", "encode_with_key_honda_v1",
+    "decode_honda_v2", "encode_with_key_honda_v2",
+    "decode_kia_v0", "encode_with_key_kia_v0", "encode_with_key_suzuki_v0",
+    "encode_with_key_honda_v0", "encode_with_key_mitsubishi_v0",
     "decode_kia_v1", "encode_with_key_kia_v1",
+    "decode_kia_v2", "encode_with_key_kia_v2",
+    "decode_kia_v3_v4", "encode_with_key_kia_v3", "encode_with_key_kia_v4",
+    "decode_kia_v5", "encode_with_key_kia_v5",
+    "decode_kia_v6", "encode_with_key_kia_v6",
+    "decode_kia_v7", "encode_with_key_kia_v7",
+    "decode_ford_v1", "encode_with_key_ford_v1",
+    "decode_ford_v2", "encode_with_key_ford_v2",
     "decode_mazda_v0", "encode_with_key_mazda_v0",
     "decode_psa", "encode_with_key_psa",
+    "decode_renault_v0", "encode_with_key_renault_v0",
     "decode_renault_v1", "encode_with_key_renault_v1",
+    "decode_scher_khan",
     "decode_subaru", "encode_with_key_subaru",
     "decode_star_line", "encode_with_key_star_line",
     "decode_vag", "encode_with_key_vag",
@@ -138,13 +177,32 @@ class _RollingProtocol:
 
 _ROLLING_REGISTRY: tuple[_RollingProtocol, ...] = (
     _RollingProtocol("Chrysler V0", decode_chrysler_v0, encode_with_key_chrysler_v0),
+    _RollingProtocol("Fiat V0", decode_fiat_v0, encode_with_key_fiat_v0),
     _RollingProtocol("Fiat V1", decode_fiat_v1, encode_with_key_fiat_v1),
+    _RollingProtocol("Fiat V2", decode_fiat_v2, None),
     _RollingProtocol("Ford V0", decode_ford_v0, encode_with_key_ford_v0),
+    _RollingProtocol("Ford V3", decode_ford_v3, None),
+    _RollingProtocol("Honda Static", decode_honda_static, encode_with_key_honda_static),
     _RollingProtocol("Honda V1", decode_honda_v1, encode_with_key_honda_v1),
+    _RollingProtocol("Honda V2", decode_honda_v2, encode_with_key_honda_v2),
+    _RollingProtocol("Kia V0", decode_kia_v0, encode_with_key_kia_v0),
+    _RollingProtocol("Suzuki V0", decode_kia_v0, encode_with_key_suzuki_v0),
+    _RollingProtocol("Honda V0", decode_kia_v0, encode_with_key_honda_v0),
+    _RollingProtocol("Mitsubishi V0", decode_kia_v0, encode_with_key_mitsubishi_v0),
     _RollingProtocol("Kia V1", decode_kia_v1, encode_with_key_kia_v1),
+    _RollingProtocol("Kia V2", decode_kia_v2, encode_with_key_kia_v2),
+    _RollingProtocol("Kia V3", decode_kia_v3_v4, encode_with_key_kia_v3),
+    _RollingProtocol("Kia V4", decode_kia_v3_v4, encode_with_key_kia_v4),
+    _RollingProtocol("Kia V5", decode_kia_v5, encode_with_key_kia_v5),
+    _RollingProtocol("Kia V6", decode_kia_v6, encode_with_key_kia_v6),
+    _RollingProtocol("Kia V7", decode_kia_v7, encode_with_key_kia_v7),
+    _RollingProtocol("Ford V1", decode_ford_v1, encode_with_key_ford_v1),
+    _RollingProtocol("Ford V2", decode_ford_v2, encode_with_key_ford_v2),
     _RollingProtocol("Mazda V0", decode_mazda_v0, encode_with_key_mazda_v0),
     _RollingProtocol("PSA", decode_psa, encode_with_key_psa),
+    _RollingProtocol("Renault V0", decode_renault_v0, encode_with_key_renault_v0),
     _RollingProtocol("Renault V1", decode_renault_v1, encode_with_key_renault_v1),
+    _RollingProtocol("Scher-Khan", decode_scher_khan, None),
     _RollingProtocol("Subaru", decode_subaru, encode_with_key_subaru),
     _RollingProtocol("StarLine", decode_star_line, encode_with_key_star_line),
     _RollingProtocol("VAG", decode_vag, encode_with_key_vag),
