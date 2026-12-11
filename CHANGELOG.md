@@ -6,6 +6,27 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.75] - 2026-12-11
+
+### Input
+- **Improved:** Keyboard detection now works reliably under Gh0st OS and other sandboxed launcher environments, with better error reporting for missing or unavailable keyboard devices
+
+### Sub-GHz
+
+#### RF Hardware
+- **New:** Support for FSK modulation on the onboard CC1101 chip (FM238/FM476 automotive frequencies), validated on real hardware
+
+#### RF Protocols — Rolling Codes
+- **New:** Support for 28+ automotive rolling-code protocols: Chrysler V0, Ford V0/V1/V2/V3, Honda V0/V1/V2, Kia V0/V1/V2/V3/V4/V5/V6/V7, Mazda V0, Subaru PPM, StarLine (KeeLoq), Peugeot/Citroën PSA (Mode 0x23/0x36), Fiat V0/V1/V2, Renault V0/V1, VAG (Type 2/AES-128), and Scher-Khan PWM. Covers both cleartext and encrypted codes from real vehicles
+
+#### Sub-GHz Tools — Phase 1
+- **New:** Frequency hopping scanner that cycles through ISM bands when no signal is found, with manual toggle control
+- **New:** PSA bruteforce tool with hex key entry and progress tracking to recover keys from captured signals
+- **New:** Timing Tuner debugging tool to compare captured signal pulse timings against protocol specifications
+- **Improved:** Saved Decode now correctly handles rolling-code captures instead of corrupting them, and displays recognized protocol name, serial, and counter
+
+---
+
 ## [0.0.74] - 2026-12-09
 
 ### Interface
