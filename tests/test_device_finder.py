@@ -8,6 +8,7 @@ from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
+from tools.wifi.device_finder import rssi_to_beep
 
 
 @pytest.fixture
@@ -122,9 +123,6 @@ def test_on_key_back_from_clients_returns_to_networks(tool, ctx):
 # rssi_to_beep (pure function)
 # ---------------------------------------------------------------------------
 
-from tools.wifi.device_finder import rssi_to_beep
-
-
 def test_rssi_to_beep_no_reading_is_slowest_lowest():
     interval, freq = rssi_to_beep(None)
     assert interval == 1.4
@@ -159,3 +157,86 @@ def test_rssi_to_beep_midpoint():
     interval, freq = rssi_to_beep(-62.5)  # halfway between -90 and -35
     assert abs(interval - 0.76) < 0.01
     assert 1200 <= freq <= 1300
+
+
+# ---------------------------------------------------------------------------
+# Hunt view
+# ---------------------------------------------------------------------------
+
+def test_start_hunt_on_ap_sets_target_and_pushes_hunt_view(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -45}}
+    tool.on_key(ctx, "KEY2")
+    assert tool.current_view == "hunt"
+    assert tool._hunt_target == {"kind": "ap", "mac": "AA:BB:CC:DD:EE:01", "label": "FlintLab"}
+    tool.deinit(ctx)
+
+
+def test_start_hunt_on_client_from_clients_view(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    _inject_one_network_with_client(tool)
+    tool._nav_push("clients")
+    tool.on_key(ctx, "OK")
+    assert tool.current_view == "hunt"
+    assert tool._hunt_target == {"kind": "client", "mac": "11:22:33:44:55:66", "label": "11:22:33:44:55:66"}
+    tool.deinit(ctx)
+
+
+def test_hunt_loop_reads_live_rssi_from_aps(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -40}}
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
+    time.sleep(0.05)
+    assert tool._last_rssi == -40
+    tool.deinit(ctx)
+
+
+def test_hunt_loop_no_reading_when_target_missing(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:99", "Ghost")
+    time.sleep(0.05)
+    assert tool._last_rssi is None
+    tool.deinit(ctx)
+
+
+def test_render_hunt_meter_view_does_not_raise(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -40}}
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
+    time.sleep(0.05)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_hunt_chart_view_does_not_raise(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -40}}
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
+    time.sleep(0.05)
+    tool.on_key(ctx, "KEY1")  # toggle to chart view
+    assert tool._hunt_view == "chart"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_on_key_back_from_hunt_stops_beeper_and_returns(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    _inject_one_network_with_client(tool)
+    tool._nav_push("clients")
+    tool.on_key(ctx, "OK")
+    assert tool.current_view == "hunt"
+    tool.on_key(ctx, "BACK")
+    assert tool.current_view == "clients"
+    assert tool._hunt_active is False
+    tool.deinit(ctx)
