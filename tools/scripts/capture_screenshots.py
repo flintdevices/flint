@@ -145,8 +145,8 @@ _TO_HANDSHAKE_STATUS = nav_to("WiFi", "handshake_capture") + ["OK"] + ["DOWN"] *
 _TO_PROBE_SCAN = nav_to("WiFi", "probe_scan") + ["OK"]       # OK starts capture
 
 _TO_TETRIS = nav_to("Games", "tetris")
-# Signal Monitor / Station Scan: auto-start on open
-_TO_SIGMON = nav_to("WiFi", "sigmon")
+# Device Finder / Station Scan: auto-start on open
+_TO_DEVICE_FINDER = nav_to("WiFi", "device_finder")
 _TO_STATION_SCAN = nav_to("WiFi", "station_scan")
 # Anomaly Detector: monitoring starts as soon as it opens
 _START_ANOMALY = nav_to("Network", "anomaly_detector")
@@ -274,14 +274,14 @@ SHOTS: list[tuple[Shot, list[str]]] = [
     ),
     (
         Shot(
-            slug="10_signal_monitor",
-            title="Signal Monitor",
-            description="Real-time RSSI line chart: signal strength over time for nearby APs.",
+            slug="10_device_finder",
+            title="Device Finder",
+            description="Find a Wi-Fi device by proximity: a beep that speeds up as you get closer.",
             screen_type="RichOutputScreen",
             category="WiFi",
-            tags=["sigmon", "rssi", "line-chart", "wifi"],
+            tags=["device-finder", "rssi", "hunt", "wifi"],
         ),
-        _TO_SIGMON,
+        _TO_DEVICE_FINDER,
     ),
     (
         Shot(
@@ -773,7 +773,7 @@ async def _navigate_and_capture(
         "07_beacon_spam_running": 6.0,
         "08_handshake_capture": 6.0,
         "09_probe_scan": 6.0,
-        "10_signal_monitor": 4.0,
+        "10_device_finder": 4.0,
         "11_station_scan": 5.0,
         "12_anomaly_detector": 6.0,
         "13_cctv_scanner": 10.0,

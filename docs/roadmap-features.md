@@ -22,7 +22,7 @@
 |---|---------|--------|:----------:|-------------| --- |
 | 1.1 | Access Point Scan | ✅ | — | `tools/wifi/wifi_scan.py` |
 | 1.2 | Station/Client Scan | ✅ | 🟡 | `tools/wifi/station_scan.py` |
-| 1.3 | Real-time RSSI Monitor | ✅ | 🟢 | `tools/wifi/sigmon.py` |
+| 1.3 | Real-time RSSI Monitor | ✅ | 🟢 | `tools/wifi/device_finder.py` (superseded sigmon.py 2026-12-11) |
 | 1.4 | Probe Request Capture | ✅ | 🟡 | `tools/wifi/probe_scan.py` |
 | 1.5 | Beacon Frame Capture | ✅ | — | `tools/wifi/beacon_monitor.py` |
 | 1.6 | PMKID Capture (WPA/WPA2) | ✅ | 🟡 | `tools/wifi/pmkid_capture.py` |
