@@ -76,3 +76,43 @@ def test_on_key_ok_pushes_clients_view(tool, ctx):
 
 def test_cli_params_declared(tool):
     assert tool.cli_params == []
+
+
+def _inject_one_network_with_client(tool) -> None:
+    tool._aps = {
+        "AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -45},
+    }
+    tool._clients = [
+        {"mac": "11:22:33:44:55:66", "bssid": "AA:BB:CC:DD:EE:01", "power": -55,
+         "packets": 10, "probes": [], "vendor": "Apple", "essid": "FlintLab"},
+    ]
+
+
+def test_render_clients_view_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    _inject_one_network_with_client(tool)
+    tool._nav_push("clients")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_clients_view_empty_state_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -45}}
+    tool._nav_push("clients")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_on_key_back_from_clients_returns_to_networks(tool, ctx):
+    tool.init(ctx)
+    _inject_one_network_with_client(tool)
+    tool._nav_push("clients")
+    result = tool.on_key(ctx, "BACK")
+    assert result is None
+    assert tool.current_view == "networks"
+    tool.deinit(ctx)
