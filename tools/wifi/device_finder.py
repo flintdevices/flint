@@ -11,14 +11,14 @@ from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
-from flint.ui.monitor_source_gate import MonitorSourceGate
+from flint.ui.monitor_unavailable import MonitorGate
 from flint.ui.primitives import HEADER_H, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import LineChart, RadarPulse, ScrollableTable, SignalMeter
 from tools.wifi._airodump import parse_airodump_csv
-from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode
+from tools.wifi._iface import resolve_monitor_iface
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -81,7 +81,7 @@ ESC     Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
-        self._gate = MonitorSourceGate()
+        self._gate = MonitorGate()
         self._lock = threading.Lock()
         self._aps: dict[str, dict] = {}
         self._clients: list[dict] = []
@@ -132,7 +132,8 @@ ESC     Exit
                 self._running = False
                 return
 
-            self._mon_iface = enter_monitor_mode(self._ctx, iface)
+            iface = resolve_monitor_iface(self._ctx, iface)
+            self._mon_iface = self._ctx.hal.wifi_monitor_mode(iface)
 
             argv = [
                 "airodump-ng", self._mon_iface,
@@ -170,7 +171,7 @@ ESC     Exit
         self._spawn_thread = None
         if self._mon_iface:
             try:
-                exit_monitor_mode(ctx, self._mon_iface)
+                ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
             except Exception:
                 pass
             self._mon_iface = None
@@ -184,6 +185,10 @@ ESC     Exit
     ) -> None:
         if self._running:
             emit({"type": "line", "text": "device finder is already running"})
+            return
+        if ctx.hal.wifi_monitor_iface() is None:
+            emit({"type": "line", "text": "monitor mode not available"})
+            emit({"type": "result", "data": {"error": "monitor mode not available"}})
             return
 
         self._ctx = ctx

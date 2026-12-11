@@ -79,6 +79,15 @@ def test_cli_params_declared(tool):
     assert tool.cli_params == []
 
 
+def test_cli_run_rejects_when_no_monitor_dongle(tool, ctx, monkeypatch):
+    monkeypatch.setattr(ctx.hal, "wifi_monitor_iface", lambda: None)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert tool._running is False
+    assert any("monitor mode not available" in e.get("text", "") for e in events)
+    assert events[-1] == {"type": "result", "data": {"error": "monitor mode not available"}}
+
+
 def _inject_one_network_with_client(tool) -> None:
     tool._aps = {
         "AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -45},
