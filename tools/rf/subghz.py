@@ -20,7 +20,7 @@ from pixie.screens.file_browser_screen import FileBrowserScreen
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
 from pixie.widgets import (
     ROW_H, FreqDial, Modal, ProgressBar, PulseTrain, RadarPulse,
-    StepTracker, draw_scrollbar,
+    SpectrumBars, StepTracker, draw_scrollbar,
 )
 from pixie.widgets.string_editor import StringEditor
 from tools.rf import _subdb, _subsend
@@ -61,14 +61,28 @@ _SENT_FLASH_S = 2.0
 # that bar; a decoded protocol's own (lower) bit count always passes.
 _RAW_MIN_PULSES = 128
 
-_HOME, _READ, _DETAIL, _RAW, _BROWSE, _FILE, _NAME, _DOWNLOAD = (
-    "home", "read", "detail", "raw", "browse", "file", "name", "download",
+# Freq Analyzer (issue #141): no ctx.hal.rf_spectrum_scan exists anywhere in
+# the HAL (flint/hal/base.py, flint/hal/real/rf.py, flint/hal/mock/rf.py) —
+# rf_rssi_at is the documented primitive for exactly this "sweep many
+# frequencies to find the strongest one (spectrum views)" use (its own
+# docstring in flint/hal/base.py), and tools/rf/rf_spectrum.py already
+# sweeps a band the same way. Reusing it here instead of adding a parallel,
+# unused HAL method (no second real consumer) per the "no abstractions
+# without a current consumer" rule.
+_SPEC_N_POINTS = 41                 # sweep points per pass (odd -> a center bin)
+_SPEC_DWELL_S = 0.01                # per-point pacing, mirrors rf_spectrum.py's live sweep
+_SPEC_ZOOM_SPANS_MHZ: tuple[float, ...] = (20.0, 10.0, 5.0, 2.0, 1.0)  # half-span, coarse->fine
+_SPEC_DEFAULT_ZOOM = 1
+
+_HOME, _READ, _DETAIL, _RAW, _BROWSE, _FILE, _NAME, _DOWNLOAD, _SPECTRUM = (
+    "home", "read", "detail", "raw", "browse", "file", "name", "download", "spectrum",
 )
-_HOME_ROWS = ("Read", "Read RAW", "Saved")
+_HOME_ROWS = ("Read", "Read RAW", "Saved", "Freq Analyzer")
 _HOME_BLURBS = (
     "Catch a remote and see its code",
     "Record anything, replay it exactly",
     "Your recordings and keys",
+    "Live signal strength across the band",
 )
 _READ_STEPS = ["Tune", "Listen", "Pick"]
 _RAW_STEPS = ["Tune", "Record", "Result"]
@@ -101,11 +115,18 @@ key as a separate file instead of just the raw timing.
 (GPL-3.0) into Community Database/, read-only. Files flint can't send yet
 are marked when you browse them.
 
+# Freq Analyzer
+A live picture of signal strength around the tuned frequency. OK starts
+or stops the sweep; zoom in for a close look, zoom out to see more band
+at once.
+
 # Controls
 Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)
 OK       Open / start / stop / run the selected action
 4        Read: Pause / Resume listening without losing what you caught
+         Freq Analyzer: Zoom in
 5        Read: Toggle frequency hopping (cycles ISM frequencies while listening)
+         Freq Analyzer: Zoom out
 4…8      Saved: the actions shown in the footer
          (Download/Update the database, Delete a file)
 ESC      Back / stop / exit
@@ -172,6 +193,14 @@ h        This help
         # saved: database download
         self._dl: dict[str, Any] = {"state": "confirm", "stage": "", "done": 0,
                                      "total": None, "files": 0, "error": None}
+        # freq analyzer
+        self._spec_running = False
+        self._spec_error: str | None = None
+        self._spec_zoom_idx = _SPEC_DEFAULT_ZOOM
+        self._spec_values: list[float | None] = [None] * _SPEC_N_POINTS
+        self._spec_peak_idx: int | None = None
+        self._spec_lo = 0.0
+        self._spec_hi = 0.0
 
     # ------------------------------------------------------------------ #
     # Contract                                                            #
@@ -186,6 +215,7 @@ h        This help
         self._sent_at = None
         self._history.clear()
         self._has_radio = None
+        self._spec_running = False
         # capabilities() powers up and probes the CC1101 (> 250 ms): never in init().
         threading.Thread(target=self._probe_worker, args=(gen,), daemon=True).start()
 
@@ -193,6 +223,7 @@ h        This help
         self._orphan()
         self._rec_stop.set()
         self._sending = self._listening = self._recording = False
+        self._spec_running = False
 
     def _orphan(self) -> int:
         with self._lock:
@@ -228,6 +259,7 @@ h        This help
             _HOME: self._key_home, _NAME: self._key_name,
             _BROWSE: self._key_browse, _FILE: self._key_file, _DOWNLOAD: self._key_download,
             _RAW: self._key_raw, _READ: self._key_read, _DETAIL: self._key_detail,
+            _SPECTRUM: self._key_spectrum,
         }[self._screen]
         return handler(key)
 
@@ -291,12 +323,14 @@ h        This help
 
     def _home_select(self, i: int) -> None:
         self._sel = i
-        if i in (0, 1) and self._has_radio is False:
+        if i in (0, 1, 3) and self._has_radio is False:
             return                           # the alert on screen says why
         if i == 0:
             self._enter_read()
         elif i == 1:
             self._enter_raw()
+        elif i == 3:
+            self._enter_spectrum()
         else:
             self._browse_screen.open_path(self._lib.user_root)
             self._goto(_BROWSE)
@@ -504,6 +538,100 @@ h        This help
                 self._notice_variant = "warning"
         if sig and self._beep_enabled:
             self._ctx.hal.sound_notify()
+
+    # --- freq analyzer -------------------------------------------------------
+
+    def _enter_spectrum(self) -> None:
+        self._spec_running = False
+        self._spec_error = None
+        self._spec_values = [None] * _SPEC_N_POINTS
+        self._spec_peak_idx = None
+        self._update_spec_range()
+        self._set_actions(["Zoom+", "Zoom-"])
+        self._goto(_SPECTRUM)
+
+    def _update_spec_range(self) -> None:
+        span = _SPEC_ZOOM_SPANS_MHZ[self._spec_zoom_idx]
+        self._spec_lo = max(_FREQ_MIN_MHZ, self._freq_mhz - span)
+        self._spec_hi = min(_FREQ_MAX_MHZ, self._freq_mhz + span)
+
+    def _key_spectrum(self, key: str) -> str | None:
+        if key == "OK":
+            self._toggle_spectrum()
+            return None
+        if key == KEY1:                      # zoom in (ADR-0022 slot 1)
+            self._spec_zoom_idx = min(len(_SPEC_ZOOM_SPANS_MHZ) - 1, self._spec_zoom_idx + 1)
+            self._update_spec_range()
+            return None
+        if key == KEY2:                      # zoom out (ADR-0022 slot 2)
+            self._spec_zoom_idx = max(0, self._spec_zoom_idx - 1)
+            self._update_spec_range()
+            return None
+        if key == "BACK":
+            self._stop_spectrum()
+            self._set_actions([])
+            self._goto(_HOME, 3)
+            return None
+        return None
+
+    def _toggle_spectrum(self) -> None:
+        if self._spec_running:
+            self._stop_spectrum()
+        else:
+            self._start_spectrum()
+
+    def _start_spectrum(self) -> None:
+        gen = self._orphan()
+        self._spec_running, self._spec_error = True, None
+        threading.Thread(target=self._spectrum_worker, args=(gen,), daemon=True).start()
+
+    def _stop_spectrum(self) -> None:
+        self._orphan()
+        self._spec_running = False
+
+    def _spectrum_worker(self, gen: int) -> None:
+        """Freq Analyzer: repeatedly sweep the zoomed band around the tuned
+        frequency with rf_rssi_at (one radio call at a time, via
+        self._radio — shared with Read/RAW), publishing a fresh snapshot
+        each pass for render() to pick up. No rf_spectrum_scan exists on the
+        HAL (see the module-level comment above _SPEC_N_POINTS); this mirrors
+        tools/rf/rf_spectrum.py's own live-sweep loop."""
+        while True:
+            with self._lock:
+                if gen != self._gen:
+                    return
+                span = _SPEC_ZOOM_SPANS_MHZ[self._spec_zoom_idx]
+                center = self._freq_mhz
+            lo = max(_FREQ_MIN_MHZ, center - span)
+            hi = min(_FREQ_MAX_MHZ, center + span)
+            step = (hi - lo) / (_SPEC_N_POINTS - 1) if _SPEC_N_POINTS > 1 else 0.0
+            values: list[float | None] = [None] * _SPEC_N_POINTS
+            peak_idx: int | None = None
+            peak_val: float | None = None
+            for i in range(_SPEC_N_POINTS):
+                with self._lock:
+                    if gen != self._gen:
+                        return
+                freq = lo + i * step
+                try:
+                    with self._radio:
+                        rssi = self._ctx.hal.rf_rssi_at(freq)
+                except Exception as exc:  # noqa: BLE001 — shown on screen
+                    with self._lock:
+                        if gen == self._gen:
+                            self._spec_error = str(exc)[:50]
+                            self._spec_running = False
+                    return
+                values[i] = rssi
+                if peak_val is None or rssi > peak_val:
+                    peak_val, peak_idx = rssi, i
+                time.sleep(_SPEC_DWELL_S)
+            with self._lock:
+                if gen != self._gen:
+                    return
+                self._spec_values = values
+                self._spec_peak_idx = peak_idx
+                self._spec_lo, self._spec_hi = lo, hi
 
     def _key_browse(self, key: str) -> str | None:
         # Action slots (number keys 4–8) are handled here; everything else —
@@ -825,6 +953,7 @@ h        This help
             _BROWSE: self._render_browse, _FILE: self._render_file,
             _DOWNLOAD: self._render_download,
             _RAW: self._render_raw, _READ: self._render_read, _DETAIL: self._render_detail,
+            _SPECTRUM: self._render_spectrum,
         }[self._screen](c, img, t, body)
         if self._modal is not None and self._modal.active:
             self._modal.render(c, img)
@@ -912,7 +1041,7 @@ h        This help
         x, y, w, h = body
         radio_ok = self._has_radio is not False
         for i, item in enumerate(self._home_items):
-            item.badge = "no radio" if (not radio_ok and i in (0, 1)) else None
+            item.badge = "no radio" if (not radio_ok and i in (0, 1, 3)) else None
         self._home_menu.select(self._sel)
         # same vertical rhythm as every other screen in this tool: reserve
         # HEADER_H (not ListMenuScreen's own default status_bar_h) below the
@@ -1107,6 +1236,41 @@ h        This help
             idle = "Saved." if e.saved else "Send it, or save it for later."
             self._send_status(c, img, t, x, y + 52, w, idle)
         self._notice_bar(c, img, t, (x, y, w, h))
+        self._action_footer(c, img, t)
+
+    # --- freq analyzer -------------------------------------------------------
+
+    def _render_spectrum(self, c, img, t, body) -> None:
+        x, y, w, h = body
+        xs = _default_font(t.font_size_xs)
+        bw = self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz", y=y + 2)
+        if self._spec_error:
+            draw_alert(img, (x, y + 4, x + w - bw - 6, y + 22),
+                       f"Error: {self._spec_error[:28]}", draw=c, variant="error")
+            self._action_footer(c, img, t)
+            return
+        info_h = 28     # two text rows + a little breathing room
+        bars_h = h - info_h - 2
+        n = len(self._spec_values)
+        SpectrumBars(
+            values=list(self._spec_values),
+            peak_idx=self._spec_peak_idx,
+            x_labels=[(0, f"{self._spec_lo:.1f}"), (n - 1, f"{self._spec_hi:.1f}")],
+        ).render(c, img, (x, y, w, bars_h))
+        info_y = y + bars_h + 2
+        if self._spec_running:
+            RadarPulse(anim_phase(0.8), color=t.accent, bg=t.bg, outward=True).render(
+                c, img, (x, info_y - 2, 18, 18))
+            c.text((x + 22, info_y), "Sweeping...", font=xs, fill=t.accent)
+        else:
+            c.text((x, info_y), "Stopped. Press OK to sweep.", font=xs, fill=t.muted)
+        if self._spec_peak_idx is not None and self._spec_values[self._spec_peak_idx] is not None:
+            span = self._spec_hi - self._spec_lo
+            step = span / max(1, n - 1)
+            peak_freq = self._spec_lo + self._spec_peak_idx * step
+            peak_rssi = self._spec_values[self._spec_peak_idx]
+            c.text((x, info_y + 13), f"Peak {peak_freq:.3f} MHz  {peak_rssi:.0f} dBm",
+                   font=xs, fill=t.fg)
         self._action_footer(c, img, t)
 
     # --- naming ------------------------------------------------------------
