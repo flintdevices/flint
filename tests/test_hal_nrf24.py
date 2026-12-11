@@ -2,8 +2,10 @@ import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import inspect
+import pytest
 from flint.hal.factory import get_hal
 from flint.hal.base import FlintHAL
+from flint.core.errors import FlintHWUnavailableError
 
 
 def test_nrf24_capabilities_on_base():
@@ -71,3 +73,29 @@ def test_mock_nrf24_inject_does_not_raise():
         "device_type": "logitech",
     }
     hal.nrf24_inject(target=target, text="hello")
+
+
+# Real-hardware fallback (no nRF24L01+ driver exists yet — issue #117):
+# real assembly must report the capability as absent, not hand out mock data.
+
+def test_unavailable_nrf24_reports_capability_false():
+    from flint.hal.real.nrf24 import UnavailableNrf24HAL
+
+    hal = UnavailableNrf24HAL()
+    assert hal.capabilities() == {"has_nrf24": False}
+
+
+def test_unavailable_nrf24_scan_raises_hw_unavailable():
+    from flint.hal.real.nrf24 import UnavailableNrf24HAL
+
+    hal = UnavailableNrf24HAL()
+    with pytest.raises(FlintHWUnavailableError):
+        hal.scan(on_target=lambda t: None, stop_flag=lambda: True)
+
+
+def test_unavailable_nrf24_inject_raises_hw_unavailable():
+    from flint.hal.real.nrf24 import UnavailableNrf24HAL
+
+    hal = UnavailableNrf24HAL()
+    with pytest.raises(FlintHWUnavailableError):
+        hal.inject(target={"address": "AA:BB:CC:DD:EE"}, text="hello")
