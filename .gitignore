@@ -150,3 +150,6 @@ Thumbs.db
 
 .worktrees/
 .superpowers/
+
+# Third-party Gh0st OS app skills (installed locally, not part of this repo)
+.claude/skills/gh0st-*
