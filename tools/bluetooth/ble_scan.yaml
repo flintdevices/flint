@@ -1,0 +1,6 @@
+name: BLE Scan
+category: Bluetooth
+binary: hcitool
+args_order: []
+
+params: {}
