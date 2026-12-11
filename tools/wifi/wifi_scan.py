@@ -11,6 +11,10 @@ from flint.ui.key_hints import render_key_hints
 from pixie.screens.param_screen import ParamDef
 
 
+def _ssid_label(ssid: "str | None") -> str:
+    return ssid if ssid else "<hidden>"
+
+
 @flint_tool
 class WifiScan:
     id = "wifi_scan"
@@ -106,7 +110,7 @@ ESC     Exit
 
         y = y_start + 18
         for i, ap in enumerate(self._aps[:7]):
-            ssid = ap.get("ssid", "?")[:16]
+            ssid = _ssid_label(ap.get("ssid"))[:16]
             rssi = ap.get("rssi", 0)
             sec  = ap.get("security", "?")[:4]
             c.text((t.padding_x, y), f"{ssid:<16} {rssi:>4}dBm {sec}", fill=t.fg, font=font_mono)
