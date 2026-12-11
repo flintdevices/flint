@@ -8,6 +8,7 @@ from flint.display.config import _default_font
 from flint.display.theme import (
     WARNING, ERROR,
 )
+from flint.ui.primitives import draw_alert
 from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
 from pixie.keys import KEY1, KEY2
 from flint.ui.theme import Theme
@@ -24,10 +25,11 @@ _HEADER_H = 3 + text_row_height(Theme().font_size_xs)
 _PAD_X    = 4
 _PAD_Y    = 2
 
-_STATE_IDLE     = "idle"
-_STATE_SCANNING = "scanning"
-_STATE_TARGETS  = "targets"
-_STATE_INJECT   = "inject"
+_STATE_IDLE        = "idle"
+_STATE_SCANNING    = "scanning"
+_STATE_TARGETS     = "targets"
+_STATE_INJECT      = "inject"
+_STATE_UNAVAILABLE = "unavailable"
 
 
 @flint_tool
@@ -72,6 +74,11 @@ ESC     Exit
         self._error = None
         self._selected_idx = 0
         self._scan_stop = threading.Event()
+
+        if not ctx.hal.nrf24_capabilities().get("has_nrf24"):
+            self._state = _STATE_UNAVAILABLE
+            return
+
         self._state = _STATE_SCANNING
         threading.Thread(target=self._scan_worker, daemon=True).start()
 
@@ -136,6 +143,8 @@ ESC     Exit
             self._render_targets(c, img, w, content_top, content_bottom, font_sm, font_xs, _t)
         elif self._state == _STATE_INJECT:
             self._render_inject(c, img, w, content_top, content_bottom, font_sm, font_xs, _t)
+        elif self._state == _STATE_UNAVAILABLE:
+            self._render_unavailable(c, img, w, content_top, content_bottom)
 
         # Footer
         if self._state == _STATE_SCANNING:
@@ -154,6 +163,15 @@ ESC     Exit
         c.text((_PAD_X, count_y), f"Targets: {len(self._targets)}", font=font_sm, fill=_t.muted)
         if self._error:
             c.text((_PAD_X, count_y + 14), self._error[:40], font=font_sm, fill=ERROR)
+
+    def _render_unavailable(self, c, img, w, top, bottom) -> None:
+        draw_alert(
+            img,
+            (_PAD_X, top, w - _PAD_X, top + 36),
+            "nRF24 hardware not available on this device.",
+            draw=c,
+            variant="warning",
+        )
 
     def _render_targets(self, c, img, w, top, bottom, font_sm, font_xs, _t) -> None:
         if not self._targets:
@@ -263,6 +281,11 @@ ESC     Exit
     ) -> None:
         if self._state == _STATE_SCANNING:
             emit({"type": "line", "text": "nrf24 mousejack is already scanning"})
+            return
+
+        if not ctx.hal.nrf24_capabilities().get("has_nrf24"):
+            emit({"type": "line", "text": "nRF24 hardware not available on this device"})
+            emit({"type": "result", "data": {"targets": [], "injected": False}})
             return
 
         self._ctx = ctx
