@@ -1,0 +1,484 @@
+from __future__ import annotations
+
+import glob
+import threading
+import time
+from collections import deque
+from typing import TYPE_CHECKING, Any, Callable
+
+from flint.core.nav_mixin import NavigationMixin
+from flint.core.tool import flint_tool
+from flint.display.config import ScaledDraw, _default_font
+from flint.display.theme import ERROR, SUCCESS, WARNING
+from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
+from flint.ui.monitor_source_gate import MonitorSourceGate
+from flint.ui.primitives import HEADER_H, draw_tool_header
+from flint.ui.theme import Theme
+from pixie.keys import KEY1, KEY2
+from pixie.screens.param_screen import ParamDef
+from pixie.widgets import LineChart, RadarPulse, ScrollableTable, SignalMeter
+from tools.wifi._airodump import parse_airodump_csv
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode
+
+if TYPE_CHECKING:
+    from flint.core.context import FlintContext
+
+_HEADER_H = HEADER_H
+_PAD_X = 4
+_PAD_Y = 2
+_CONTENT_TOP = _HEADER_H + _PAD_Y
+_ACTION_BAR_BOTTOM_OFFSET = ACTION_BAR_H + 1
+_ROW_H = 14
+
+_CSV_PREFIX = "/tmp/flint_devfinder"
+_POLL_INTERVAL = 0.5
+
+# RSSI -> beep mapping (docs/superpowers/specs/2026-12-11-device-finder-design.md)
+_MIN_DBM = -90.0
+_MAX_DBM = -35.0
+_MAX_INTERVAL_S = 1.4
+_MIN_INTERVAL_S = 0.12
+_MIN_FREQ_HZ = 700
+_MAX_FREQ_HZ = 1800
+_BEEP_DURATION_MS = 80
+_MAX_CHART_SAMPLES = 60
+
+
+def rssi_to_beep(rssi: "int | float | None") -> tuple[float, int]:
+    """Map an RSSI reading to (interval_seconds, freq_hz) for the hunt beep.
+
+    None (no reading) and anything at/below _MIN_DBM gets the slowest,
+    lowest-pitched beep. At/above _MAX_DBM gets the fastest, highest-pitched
+    ("FOUND") beep. Linear in between, clamped.
+    """
+    if rssi is None:
+        return _MAX_INTERVAL_S, _MIN_FREQ_HZ
+    frac = (float(rssi) - _MIN_DBM) / (_MAX_DBM - _MIN_DBM)
+    frac = max(0.0, min(1.0, frac))
+    interval = _MAX_INTERVAL_S + (_MIN_INTERVAL_S - _MAX_INTERVAL_S) * frac
+    freq = round(_MIN_FREQ_HZ + (_MAX_FREQ_HZ - _MIN_FREQ_HZ) * frac)
+    return interval, freq
+
+
+@flint_tool
+class DeviceFinder(NavigationMixin):
+    id = "device_finder"
+    name = "Device Finder"
+    category = "WiFi"
+    icon = chr(0xF1EB)  # fa-wifi
+    help_text = """\
+Find a Wi-Fi device by walking toward it — pick a network (hidden ones
+show up too) or one of its connected clients, then listen: the beep
+speeds up and rises in pitch as you get closer.
+
+# Controls
+OK / 4  Open the selected network's clients
+5       Hunt the selected network directly (it may be the device itself)
+▲▼      Scroll
+ESC     Exit
+"""
+
+    cli_params: list[ParamDef] = []
+
+    def __init__(self) -> None:
+        self._gate = MonitorSourceGate()
+        self._lock = threading.Lock()
+        self._aps: dict[str, dict] = {}
+        self._clients: list[dict] = []
+        self._running = False
+        self._error: str | None = None
+        self._selected_network = 0
+        self._selected_client = 0
+        self._net_table: ScrollableTable | None = None
+        self._cli_table: ScrollableTable | None = None
+        self._spawn_thread: threading.Thread | None = None
+        self._mon_iface: str | None = None
+        self._iface: str = ""
+        self._hunt_target: dict | None = None
+        self._hunt_active = False
+        self._hunt_thread: threading.Thread | None = None
+        self._hunt_view = "meter"
+        self._samples: deque[float] = deque(maxlen=_MAX_CHART_SAMPLES)
+        self._last_rssi: "int | None" = None
+        self._last_interval: float = _MAX_INTERVAL_S
+
+    def init(self, ctx: "FlintContext") -> None:
+        self._gate.check(ctx)
+        self._ctx = ctx
+        self._running = True
+        self._error = None
+        self._aps = {}
+        self._clients = []
+        self._selected_network = 0
+        self._selected_client = 0
+        self._nav_init("networks")
+        mac_w = int(_default_font(Theme().font_size_xs).getlength("00:11:22:33:44:55")) + 8
+        self._net_table = ScrollableTable(
+            columns=["BSSID", "ESSID", "CH", "ENC"],
+            col_widths=[mac_w, 108, 28, 40],
+        )
+        self._cli_table = ScrollableTable(
+            columns=["MAC", "VENDOR", "PWR", "PKTS"],
+            col_widths=[mac_w, 92, 36, 38],
+        )
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
+        threading.Thread(target=self._worker, args=(self._iface,), daemon=True).start()
+
+    def _worker(self, iface: str) -> None:
+        try:
+            if not iface:
+                self._error = "No wlan interface"
+                self._running = False
+                return
+
+            self._mon_iface = enter_monitor_mode(self._ctx, iface)
+
+            argv = [
+                "airodump-ng", self._mon_iface,
+                "--write", _CSV_PREFIX,
+                "--output-format", "csv",
+                "--write-interval", "1",
+                "-a",
+            ]
+            self._spawn_thread = threading.Thread(
+                target=self._ctx.hal.sys_spawn,
+                args=(argv, lambda _: None, lambda: not self._running),
+                daemon=True,
+            )
+            self._spawn_thread.start()
+
+            while self._running:
+                csv_files = sorted(glob.glob(_CSV_PREFIX + "*.csv"))
+                if csv_files:
+                    clients, aps = parse_airodump_csv(csv_files[-1])
+                    with self._lock:
+                        self._clients = clients
+                        self._aps = aps
+                time.sleep(_POLL_INTERVAL)
+
+        except Exception as e:
+            self._error = str(e)[:40]
+        finally:
+            self._running = False
+
+    def deinit(self, ctx: "FlintContext") -> None:
+        self._running = False
+        self._stop_hunt()
+        if self._spawn_thread and self._spawn_thread.is_alive():
+            self._spawn_thread.join(timeout=5.0)
+        self._spawn_thread = None
+        if self._mon_iface:
+            try:
+                exit_monitor_mode(ctx, self._mon_iface)
+            except Exception:
+                pass
+            self._mon_iface = None
+
+    def cli_run(
+        self,
+        ctx: Any,
+        args: dict,
+        emit: Callable[[dict], None],
+        should_stop: Callable[[], bool],
+    ) -> None:
+        if self._running:
+            emit({"type": "line", "text": "device finder is already running"})
+            return
+
+        self._ctx = ctx
+        self._running = True
+        self._error = None
+        self._aps = {}
+        self._clients = []
+        ifaces = ctx.hal.sys_net_interfaces() or []
+        self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
+        threading.Thread(target=self._worker, args=(self._iface,), daemon=True).start()
+        emit({"type": "line", "text": f"device finder starting: iface={self._iface}"})
+
+        reported = 0
+        while self._running and not should_stop():
+            with self._lock:
+                count = len(self._aps)
+            if count != reported:
+                emit({"type": "line", "text": f"networks seen: {count}"})
+                reported = count
+            time.sleep(0.5)
+
+        self.deinit(ctx)
+
+        error = self._error
+        if error:
+            emit({"type": "line", "text": f"error: {error}"})
+        with self._lock:
+            aps = dict(self._aps)
+            clients = list(self._clients)
+        emit({"type": "result", "data": {"aps": aps, "clients": clients}})
+
+    # ---- data helpers ----
+
+    def _networks(self) -> list[tuple[str, dict]]:
+        with self._lock:
+            return sorted(self._aps.items())
+
+    def _selected_network_bssid(self) -> "str | None":
+        networks = self._networks()
+        if 0 <= self._selected_network < len(networks):
+            return networks[self._selected_network][0]
+        return None
+
+    def _network_clients(self, bssid: "str | None") -> list[dict]:
+        if not bssid:
+            return []
+        with self._lock:
+            return [c for c in self._clients if c["bssid"] == bssid]
+
+    def _clamp_table_scroll(self, table: ScrollableTable, selected: int, rect_h: int) -> None:
+        max_rows = max(1, (rect_h - _ROW_H) // _ROW_H)
+        if selected < table.scroll_offset:
+            table.scroll_offset = selected
+        elif selected >= table.scroll_offset + max_rows:
+            table.scroll_offset = selected - max_rows + 1
+
+    # ---- render ----
+
+    def render(self, c: "ScaledDraw", img, theme=None) -> None:
+        if self._gate.blocked:
+            self._gate.render(c, img, theme or Theme())
+            return
+        _t = theme or Theme()
+        w, h = img.width, img.height
+        font_sm = _default_font(_t.font_size_sm)
+        font_xs = _default_font(_t.font_size_xs)
+
+        c.rectangle([(0, 0), (w, h)], fill=_t.bg)
+        title = {"networks": "NETWORKS", "clients": "CLIENTS", "hunt": "HUNT"}[self.current_view]
+        draw_tool_header(c, img, title, title_color=_t.accent, bg_color=_t.status_bg)
+
+        if self._error:
+            c.text((_PAD_X, _CONTENT_TOP + 4), f"ERR: {self._error}", font=font_xs, fill=ERROR)
+            render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
+            return
+
+        content_top = _CONTENT_TOP
+        content_h = h - content_top - _ACTION_BAR_BOTTOM_OFFSET
+
+        if self.current_view == "networks":
+            self._render_networks(c, img, content_top, content_h, w, font_xs, _t)
+        elif self.current_view == "clients":
+            self._render_clients(c, img, content_top, content_h, w, font_xs, _t)
+        else:
+            self._render_hunt(c, img, content_top, content_h, w, font_sm, font_xs, _t)
+
+    def _render_networks(self, c, img, content_top, content_h, w, font_xs, _t) -> None:
+        networks = self._networks()
+        if not networks:
+            c.text(
+                (_PAD_X, content_top + 8),
+                "Scanning for networks..." if self._running else "No networks found",
+                font=font_xs,
+                fill=WARNING if self._running else _t.muted,
+            )
+        else:
+            rows = []
+            for bssid, ap in networks:
+                rows.append([
+                    bssid[-8:],
+                    (ap.get("essid") or "<hidden>")[:13],
+                    str(ap.get("channel", 0)),
+                    (ap.get("encryption") or "?")[:4],
+                ])
+            assert self._net_table is not None
+            self._net_table.rows = rows
+            self._net_table.selected_index = self._selected_network
+            self._clamp_table_scroll(self._net_table, self._selected_network, content_h)
+            self._net_table.render(c, img, rect=(0, content_top, w, content_h))
+
+        render_action_bar(
+            c, img, ["Open", "Hunt"],
+            base_centers=self._ctx.capabilities.action_slot_centers,
+            key_labels=self._ctx.capabilities.action_slot_key_labels,
+        )
+
+    def _render_clients(self, c, img, content_top, content_h, w, font_xs, _t) -> None:
+        bssid = self._selected_network_bssid()
+        clients = self._network_clients(bssid)
+        if not clients:
+            c.text(
+                (_PAD_X, content_top + 8),
+                "No devices connected to this network yet",
+                font=font_xs,
+                fill=_t.muted,
+            )
+        else:
+            rows = [
+                [cl["mac"][-8:], (cl["vendor"] or "Unknown")[:12], str(cl["power"]), str(cl["packets"])]
+                for cl in clients
+            ]
+            assert self._cli_table is not None
+            self._cli_table.rows = rows
+            self._cli_table.selected_index = self._selected_client
+            self._clamp_table_scroll(self._cli_table, self._selected_client, content_h)
+            self._cli_table.render(c, img, rect=(0, content_top, w, content_h))
+
+        render_action_bar(
+            c, img, ["Hunt", "Net"],
+            base_centers=self._ctx.capabilities.action_slot_centers,
+            key_labels=self._ctx.capabilities.action_slot_key_labels,
+        )
+
+    def _render_hunt(self, c, img, content_top, content_h, w, font_sm, font_xs, _t) -> None:
+        target = self._hunt_target
+        label = (target["label"][:26] if target else "?")
+        c.text((_PAD_X, content_top), label, font=font_sm, fill=_t.accent)
+
+        rssi = self._last_rssi
+        interval = self._last_interval
+        found = rssi is not None and rssi >= _MAX_DBM
+
+        area_top = content_top + 16
+        area_h = content_h - 16
+
+        if self._hunt_view == "chart":
+            with self._lock:
+                samples = list(self._samples)
+            if len(samples) >= 2:
+                chart = LineChart(samples=samples, label="dBm", color=_t.accent)
+                chart.render(c, img, (_PAD_X, area_top, w - _PAD_X * 2, area_h))
+            else:
+                c.text((_PAD_X, area_top + 4), "COLLECTING DATA...", font=font_sm, fill=_t.muted)
+        else:
+            meter_h = 14
+            # lo/hi match this module's own _MIN_DBM/_MAX_DBM, not the
+            # widget's default (-110/-40) — the meter's WEAK/FAIR/STRONG
+            # word must agree with what the beep is doing, not use a
+            # different scale that happens to also produce a color.
+            SignalMeter(dbm=float(rssi) if rssi is not None else None, lo=_MIN_DBM, hi=_MAX_DBM).render(
+                c, img, (_PAD_X, area_top, w - _PAD_X * 2, meter_h)
+            )
+            pulse_top = area_top + meter_h + 4
+            pulse_h = area_h - meter_h - 4
+            if pulse_h > 10:
+                phase = (time.monotonic() % interval) / interval
+                RadarPulse(phase=phase, color=_t.accent).render(
+                    c, img, (_PAD_X, pulse_top, w - _PAD_X * 2, pulse_h)
+                )
+            if found:
+                found_w = int(c.textlength("FOUND!", font=font_sm))
+                c.text(((w - found_w) // 2, pulse_top + 2), "FOUND!", font=font_sm, fill=SUCCESS)
+
+        render_action_bar(
+            c, img, ["Chart"],
+            base_centers=self._ctx.capabilities.action_slot_centers,
+            key_labels=self._ctx.capabilities.action_slot_key_labels,
+        )
+
+    # ---- input ----
+
+    def on_key(self, ctx: "FlintContext", key: str) -> "str | None":
+        if self._gate.blocked:
+            return self._gate.on_key(ctx, key)
+
+        view = self.current_view
+
+        if view == "networks":
+            return self._on_key_networks(key)
+        if view == "clients":
+            return self._on_key_clients(key)
+        return self._on_key_hunt(key)
+
+    def _on_key_networks(self, key: str) -> "str | None":
+        if key == KEY1:
+            key = "OK"
+        networks = self._networks()
+        if key == "OK":
+            if networks:
+                self._selected_client = 0
+                self._nav_push("clients")
+        elif key == KEY2:
+            if networks:
+                bssid, ap = networks[self._selected_network]
+                self._start_hunt("ap", bssid, ap.get("essid") or "<hidden>")
+        elif key == "UP":
+            self._selected_network = max(0, self._selected_network - 1)
+        elif key == "DOWN":
+            self._selected_network = min(max(0, len(networks) - 1), self._selected_network + 1)
+        elif key == "BACK":
+            return self._nav_pop()
+        return None
+
+    def _on_key_clients(self, key: str) -> "str | None":
+        if key == KEY1:
+            key = "OK"
+        bssid = self._selected_network_bssid()
+        clients = self._network_clients(bssid)
+        if key == "OK":
+            if clients and 0 <= self._selected_client < len(clients):
+                cl = clients[self._selected_client]
+                self._start_hunt("client", cl["mac"], cl["mac"])
+        elif key == KEY2:
+            networks = self._networks()
+            if 0 <= self._selected_network < len(networks):
+                nb, ap = networks[self._selected_network]
+                self._start_hunt("ap", nb, ap.get("essid") or "<hidden>")
+        elif key == "UP":
+            self._selected_client = max(0, self._selected_client - 1)
+        elif key == "DOWN":
+            self._selected_client = min(max(0, len(clients) - 1), self._selected_client + 1)
+        elif key == "BACK":
+            return self._nav_pop()
+        return None
+
+    def _on_key_hunt(self, key: str) -> "str | None":
+        if key == KEY1:
+            self._hunt_view = "chart" if self._hunt_view == "meter" else "meter"
+        elif key == "BACK":
+            self._stop_hunt()
+            return self._nav_pop()
+        return None
+
+    # ---- hunt ----
+
+    def _lookup_rssi(self) -> "int | None":
+        target = self._hunt_target
+        if target is None:
+            return None
+        with self._lock:
+            if target["kind"] == "ap":
+                ap = self._aps.get(target["mac"])
+                return ap["power"] if ap else None
+            return next((c["power"] for c in self._clients if c["mac"] == target["mac"]), None)
+
+    def _hunt_loop(self) -> None:
+        while self._hunt_active:
+            rssi = self._lookup_rssi()
+            interval, freq = rssi_to_beep(rssi)
+            self._last_rssi = rssi
+            self._last_interval = interval
+            with self._lock:
+                self._samples.append(float(rssi) if rssi is not None else -100.0)
+            started = time.monotonic()
+            try:
+                self._ctx.hal.sound_beep(freq, _BEEP_DURATION_MS)
+            except Exception:
+                pass
+            elapsed = time.monotonic() - started
+            time.sleep(max(0.0, interval - elapsed))
+
+    def _start_hunt(self, kind: str, mac: str, label: str) -> None:
+        self._hunt_target = {"kind": kind, "mac": mac, "label": label}
+        with self._lock:
+            self._samples.clear()
+        self._last_rssi = None
+        self._last_interval = _MAX_INTERVAL_S
+        self._hunt_view = "meter"
+        self._hunt_active = True
+        self._hunt_thread = threading.Thread(target=self._hunt_loop, daemon=True)
+        self._hunt_thread.start()
+        self._nav_push("hunt")
+
+    def _stop_hunt(self) -> None:
+        self._hunt_active = False
+        if self._hunt_thread and self._hunt_thread.is_alive():
+            self._hunt_thread.join(timeout=2.0)
+        self._hunt_thread = None
