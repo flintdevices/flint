@@ -129,3 +129,10 @@ def test_cli_run_reports_scanned_aps(tool, ctx, monkeypatch):
     result = next(e for e in events if e["type"] == "result")
     assert len(result["data"]["aps"]) > 0
     tool.deinit(ctx)
+
+
+def test_ssid_label_blank_shows_hidden():
+    from tools.wifi.wifi_scan import _ssid_label
+    assert _ssid_label("") == "<hidden>"
+    assert _ssid_label(None) == "<hidden>"
+    assert _ssid_label("FlintLab") == "FlintLab"

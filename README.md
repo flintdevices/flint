@@ -159,7 +159,7 @@ flint
 | `multissid_tracker` | Track devices across multiple SSIDs |
 | `eapol_inject` | Inject EAPOL frames |
 | `pwnagotchi` | Detect nearby Pwnagotchi devices |
-| `sigmon` | Signal strength monitor |
+| `device_finder` | Find a Wi-Fi device by proximity (beep + signal meter) |
 | `wifi_manager` | WiFi connection manager |
 | `airodump_ng` | Capture packets (airodump-ng) |
 | `aireplay_ng` | Inject packets (aireplay-ng) |
