@@ -8,6 +8,7 @@ from PIL import Image
 
 from flint.core.context import FlintContext
 from flint.display.config import ScaledDraw
+from flint.hal.capabilities import DeviceCapabilities
 from flint.hal.factory import get_hal
 from tools.bluetooth.ble_scan import BleScanTool
 
@@ -86,6 +87,41 @@ def test_feed_line_dedupes_by_address():
     tool._feed_line("AA:BB:CC:DD:EE:FF Updated Name")
 
     assert tool._rows == [["AA:BB:CC:DD:EE:FF", "Updated Name", "--"]]
+
+
+def test_init_shows_unavailable_state_when_no_ble_hardware(tool, ctx, monkeypatch):
+    monkeypatch.setattr(
+        ctx.hal, "capabilities",
+        lambda: DeviceCapabilities(has_keyboard=True, display_width=320, display_height=170, has_ble=False),
+    )
+    tool.init(ctx)
+    assert tool._unavailable is True
+    assert tool._param_screen is None  # super().init() must not have run
+
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)  # must not crash
+
+    assert tool.on_key(ctx, "BACK") == "BACK"
+    assert tool.on_key(ctx, "KEY1") is None  # no slot action while unavailable
+
+    tool.deinit(ctx)  # must not raise even though super().init() never ran
+
+
+def test_init_starts_normally_when_ble_hardware_present(tool, ctx, monkeypatch):
+    monkeypatch.setattr(
+        ctx.hal, "capabilities",
+        lambda: DeviceCapabilities(has_keyboard=True, display_width=320, display_height=170, has_ble=True),
+    )
+    tool.init(ctx)
+    assert tool._unavailable is False
+    assert tool._param_screen is not None
+    tool.deinit(ctx)
+
+
+def test_build_screens_advertises_clear_hint_in_rich_output_footer(tool):
+    rich, _text_screen = tool._build_screens()
+    assert rich._extra_hints == [("4", "Clear")]
 
 
 def test_key1_clears_list_while_output_active(tool, ctx):

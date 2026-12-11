@@ -5,7 +5,9 @@ from typing import TYPE_CHECKING
 from flint.config import DISPLAY_HEIGHT, DISPLAY_WIDTH
 from flint.core.tool import flint_tool
 from flint.shell.shell_tool import ShellTool
-from flint.ui.key_hints import HINT_H
+from flint.ui.key_hints import render_key_hints, HINT_H
+from flint.ui.primitives import draw_alert, draw_tool_header
+from pixie.keys import KEY1
 from pixie.screens.output_screen import OutputScreen
 from pixie.screens.rich_output_screen import HEADER_H, RichOutputScreen, WidgetLayout
 from pixie.widgets.scrollable_table import ScrollableTable
@@ -49,9 +51,22 @@ ESC     Exit (stops the scan)
         self._rows: list[list[str]] = []
         self._row_by_addr: dict[str, int] = {}
         self._text_screen: OutputScreen | None = None
+        self._unavailable: bool = False
+
+    def init(self, ctx: "FlintContext") -> None:
+        # DeviceCapabilities.has_ble (ADR-0001/flint/hal/capabilities.py) is
+        # a board-level fact — no HAL port/radio call needed, unlike
+        # nrf24_mousejack.py's per-scan ctx.hal.nrf24_capabilities() check.
+        if not getattr(ctx.capabilities, "has_ble", False):
+            self._ctx = ctx
+            self._unavailable = True
+            return
+        self._unavailable = False
+        super().init(ctx)
 
     def deinit(self, ctx: "FlintContext") -> None:
-        super().deinit(ctx)
+        if not self._unavailable:
+            super().deinit(ctx)
         self._rows.clear()
         self._row_by_addr.clear()
         self._text_screen = None
@@ -67,7 +82,10 @@ ESC     Exit (stops the scan)
             rows=self._rows,
         )
         page = [WidgetLayout(widget=table, rect=(0, HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
-        rich = RichOutputScreen(title=self.name, pages=[page])
+        # KEY1 ("4") clears the list — advertised here since RichOutputScreen
+        # owns this screen's footer (ADR-0011); on_key() below is what
+        # actually handles the key.
+        rich = RichOutputScreen(title=self.name, pages=[page], extra_hints=[("4", "Clear")])
         text_screen = OutputScreen(self.name, display_parser=self.display_parser)
         self._text_screen = text_screen
         return [rich, text_screen]
@@ -114,11 +132,27 @@ ESC     Exit (stops the scan)
             self._rows.append(row)
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | tuple | None:
-        # KEY1 clears the live list while the scan is running/output is shown.
-        # Not handled by the ShellTool base class, so intercept it here rather
-        # than touching _start_run (ADR-0011).
-        if self._active == "OUTPUT" and key == "KEY1":
+        if self._unavailable:
+            return "BACK" if key == "BACK" else None
+        # Clear-list slot clears the live list while the scan is running/output
+        # is shown. Not handled by the ShellTool base class, so intercept it
+        # here rather than touching _start_run (ADR-0011).
+        if self._active == "OUTPUT" and key == KEY1:
             self._rows.clear()
             self._row_by_addr.clear()
             return None
         return super().on_key(ctx, key)
+
+    def render(self, draw, img, theme=None) -> None:
+        if self._unavailable:
+            draw_tool_header(draw, img, self.name)
+            draw_alert(
+                img,
+                (4, HEADER_H + 4, img.width - 4, HEADER_H + 40),
+                "Bluetooth hardware not available on this board.",
+                draw=draw,
+                variant="warning",
+            )
+            render_key_hints(draw, img, hints=[("ESC", "Exit")])
+            return
+        super().render(draw, img, theme)

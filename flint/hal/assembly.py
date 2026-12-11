@@ -208,6 +208,7 @@ def mock_caps(target: str) -> "DeviceCapabilities":
         soft_key_count=base.soft_key_count,
         action_slot_centers=base.action_slot_centers,
         action_slot_key_labels=base.action_slot_key_labels,
+        has_ble=base.has_ble,
     )
 
 
@@ -226,4 +227,5 @@ def build_real_caps(profile: "Any") -> "DeviceCapabilities":
         soft_key_count=base.soft_key_count,
         action_slot_centers=base.action_slot_centers,
         action_slot_key_labels=base.action_slot_key_labels,
+        has_ble=base.has_ble,
     )

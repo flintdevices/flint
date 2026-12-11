@@ -31,12 +31,24 @@ class WidgetLayout:
 
 
 class RichOutputScreen:
-    def __init__(self, title: str, pages: list[list[WidgetLayout]]) -> None:
+    def __init__(
+        self,
+        title: str,
+        pages: list[list[WidgetLayout]],
+        extra_hints: "list[tuple[str, str]] | None" = None,
+    ) -> None:
         self._title = title
         self._pages = pages
         self.page_idx: int = 0
         self.status: str = "RUNNING"
         self.kill_requested: bool = False
+        # Lets a ShellTool subclass that layers an extra key (e.g. a Clear
+        # slot not handled by ShellTool.on_key, ADR-0011) advertise it in
+        # this screen's own footer instead of adding a second
+        # render_key_hints call on top (forbidden — RichOutputScreen owns
+        # its footer). Capped so ◄► / extras / ESC never exceed the
+        # text-hint footer's 4-hint budget (ADR-0022).
+        self._extra_hints = list(extra_hints or [])[:2]
 
     def finish(self, returncode: int) -> None:
         self.status = "DONE" if returncode == 0 else f"ERR:{returncode}"
@@ -86,4 +98,5 @@ class RichOutputScreen:
             layout.widget.render(draw, img, layout.rect)
 
     def _render_footer(self, draw: "RenderTarget", img: "Image.Image") -> None:
-        render_key_hints(draw, img, [("◄ ►", "Screens"), ("ESC", "Back")])
+        hints = [("◄ ►", "Screens"), *self._extra_hints, ("ESC", "Back")]
+        render_key_hints(draw, img, hints)
