@@ -357,6 +357,15 @@ class RealWifiHAL(WifiPort):
     ) -> None:
         """Sniff Probe Request frames on *interface* using scapy.
 
+        Filters by type/subtype in Python rather than a kernel-level BPF
+        filter string: libpcap compiles "type mgt subtype probe-req" only
+        against an 802.11-flavored datalink type, and this interface can
+        report as plain Ethernet (e.g. nexmon's onboard monitor mode on
+        CYW43439, which delivers raw 802.11 frames over a netdev the kernel
+        still reports as EN10MB) — the BPF compile then fails outright and
+        no frame is ever seen. Checking type==0/subtype==4 after capture
+        works regardless of what the interface claims its datalink type is.
+
         Blocking. Returns when stop_flag() is True.
         """
         try:
@@ -367,6 +376,8 @@ class RealWifiHAL(WifiPort):
         def _handler(pkt: object) -> None:
             dot11 = getattr(pkt, "getlayer", lambda _: None)(Dot11)
             if dot11 is None:
+                return
+            if getattr(dot11, "type", None) != 0 or getattr(dot11, "subtype", None) != 4:
                 return
             src = getattr(dot11, "addr2", None)
             if not src or src == "ff:ff:ff:ff:ff:ff":
@@ -385,7 +396,6 @@ class RealWifiHAL(WifiPort):
         scapy_sniff(
             iface=interface,
             prn=_handler,
-            filter="type mgt subtype probe-req",
             stop_filter=lambda _: stop_flag(),
             store=0,
         )
