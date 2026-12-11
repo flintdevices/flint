@@ -2,8 +2,11 @@ import os
 import time
 import threading
 import queue
+import logging
 from flint.input.base import Input
 from flint.input.keycodes import SYM_LAYER, FN_LAYER
+
+_log = logging.getLogger(__name__)
 
 _REPEAT_KEYS = {"UP", "DOWN"}
 _LONG_PRESS_KEYS = {"OK", "BACK"}
@@ -63,24 +66,52 @@ def _apply_modifiers(key: str, shift: bool, caps: bool) -> str:
     return key
 
 
-def _auto_detect_device() -> str:
-    device = os.environ.get("FLINT_KEYBOARD_DEVICE", "")
-    if device:
-        return device
+# Stock CardputerZero's TCA8418 keyboard, exposed at a stable by-path node
+# regardless of which /dev/input/eventN it enumerates as.
+_STOCK_BY_PATH = "/dev/input/by-path/platform-3f804000.i2c-event"
+
+# Both stock APPLaunch and Gh0st OS set these to name the keyboard device the
+# launcher has already granted this app access to — trust them before any
+# filesystem guessing (see flint issue #306).
+_LAUNCHER_ENV_VARS = (
+    "FLINT_KEYBOARD_DEVICE",
+    "APPLAUNCH_LINUX_KEYBOARD_DEVICE",
+    "LV_LINUX_KEYBOARD_DEVICE",
+)
+
+
+def _auto_detect_device() -> str | None:
+    for var in _LAUNCHER_ENV_VARS:
+        device = os.environ.get(var, "")
+        if device:
+            return device
+    if os.path.exists(_STOCK_BY_PATH):
+        return _STOCK_BY_PATH
+    return _scan_for_keyboard()
+
+
+def _scan_for_keyboard() -> str | None:
     try:
-        entries = os.listdir("/sys/class/input")
+        import evdev
+    except ImportError:
+        return None
+    try:
+        entries = sorted(os.listdir("/dev/input"))
     except OSError:
-        entries = [f"event{i}" for i in range(8)]
-    for name in sorted(entries):
+        return None
+    for name in entries:
         if not name.startswith("event"):
             continue
+        path = f"/dev/input/{name}"
         try:
-            with open(f"/sys/class/input/{name}/device/name") as f:
-                if "tca8418" in f.read().lower():
-                    return f"/dev/input/{name}"
-        except Exception:
-            pass
-    return "/dev/input/event3"
+            device = evdev.InputDevice(path)
+            keys = device.capabilities().get(evdev.ecodes.EV_KEY, [])
+            device.close()
+        except (OSError, PermissionError):
+            continue
+        if evdev.ecodes.KEY_A in keys:
+            return path
+    return None
 
 
 def _process_key_event(
@@ -153,27 +184,39 @@ class EvdevInput(Input):
         self._press_times: dict[int, float] = {}
         self._locks: set[str] = set()
         self._device_path = _auto_detect_device()
+        self.keyboard_available = self._device_path is not None
         self._thread = threading.Thread(target=self._reader, daemon=True)
         self._thread.start()
 
     def _reader(self):
+        if self._device_path is None:
+            _log.warning("no keyboard device found — physical input disabled")
+            return
         try:
             import evdev
         except ImportError:
+            _log.warning("evdev module not available — physical input disabled")
             return
         device = None
+        logged_open_failure = False
         while True:
             try:
                 if device is None:
                     device = evdev.InputDevice(self._device_path)
+                    self.keyboard_available = True
+                    logged_open_failure = False
                 for event in device.read_loop():
                     if event.type != evdev.ecodes.EV_KEY:
                         continue
                     _process_key_event(
                         self._q, self._press_times, event, time.monotonic(), self._locks
                     )
-            except Exception:
+            except Exception as exc:
                 device = None
+                self.keyboard_available = False
+                if not logged_open_failure:
+                    _log.warning("keyboard device %s unavailable: %s", self._device_path, exc)
+                    logged_open_failure = True
                 time.sleep(0.5)
 
     def get_key(self) -> str | None:
