@@ -44,6 +44,8 @@ _FREQ_MIN_MHZ = 300.0
 _FREQ_MAX_MHZ = 928.0
 _LISTEN_SLICE_S = 1.0            # rf_receive timeout per loop, so BACK is honoured quickly
 _LISTEN_PACE_S = 0.05            # breather after each hit (mocks return instantly)
+_HOP_PAUSE_S = 5.0               # frequency-hop grace period after a catch (issue #277,
+                                 # matches ProtoPirate's 50-tick @ ~100ms key_found pause)
 _REC_MAX_S = 60.0                # provisional until GDO0 noise is measured on device
 _LIVE_TAIL = 400                 # pulses kept for the scrolling REC waveform
 _SENT_FLASH_S = 2.0
@@ -103,6 +105,7 @@ are marked when you browse them.
 Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)
 OK       Open / start / stop / run the selected action
 4        Read: Pause / Resume listening without losing what you caught
+5        Read: Toggle frequency hopping (cycles ISM frequencies while listening)
 4…8      Saved: the actions shown in the footer
          (Download/Update the database, Delete a file)
 ESC      Back / stop / exit
@@ -145,6 +148,10 @@ h        This help
         self._paused = False
         self._detail: HistoryEntry | None = None
         self._read_sel = 0
+        # read: frequency hopping (issue #277 — ported from ProtoPirate's
+        # ProtoPirateHopperState / protopirate_hopper_update, see _advance_hop_frequency)
+        self._hopping = False
+        self._hop_pause_until = 0.0
         # read raw
         self._recording = False
         self._rec_stop = threading.Event()
@@ -299,6 +306,8 @@ h        This help
         self._history.clear()
         self._listening = False
         self._paused = False
+        self._hopping = False
+        self._hop_pause_until = 0.0
         self._set_actions([])
         self._goto(_READ)
 
@@ -314,6 +323,9 @@ h        This help
         if key == KEY1:
             self._toggle_pause()
             return None
+        if key == KEY2:
+            self._toggle_hop()
+            return None
         n = len(self._history)
         if key in ("UP", "DOWN"):
             self._move(key, n)
@@ -327,26 +339,56 @@ h        This help
         self._orphan()
         self._listening = False
         self._paused = False
+        self._hopping = False
         self._history.clear()
         self._sel = 0
         self._set_actions([])
 
+    def _read_actions(self) -> list[str]:
+        return [("Resume" if self._paused else "Pause"), ("No Hop" if self._hopping else "Hop")]
+
     def _start_listen(self) -> None:
         gen = self._orphan()
         self._listening, self._paused, self._notice = True, False, None
-        self._set_actions(["Pause"])
+        self._set_actions(self._read_actions())
         threading.Thread(target=self._listen_loop, args=(gen,), daemon=True).start()
 
     def _toggle_pause(self) -> None:
         if self._paused:
             gen = self._orphan()
             self._paused = False
-            self._set_actions(["Pause"])
+            self._set_actions(self._read_actions())
             threading.Thread(target=self._listen_loop, args=(gen,), daemon=True).start()
         else:
             self._orphan()           # stops the running listen loop
             self._paused = True
-            self._set_actions(["Resume"])
+            self._set_actions(self._read_actions())
+
+    def _toggle_hop(self) -> None:
+        """ADR-0022 slot action — ported from ProtoPirate's Hopping config
+        toggle (scenes/plugins/protopirate_config_plugin.c:
+        protopirate_scene_receiver_config_set_hopping_running), which starts
+        the hopper at the first entry of its frequency table on enable."""
+        self._hopping = not self._hopping
+        if self._hopping:
+            self._freq_mhz = ISM_FREQUENCIES_MHZ[0]
+            self._hop_pause_until = 0.0
+        self._set_actions(self._read_actions())
+
+    def _advance_hop_frequency(self) -> None:
+        """Round-robin step to the next frequency in the curated ISM table —
+        ported from protopirate_txrx.c's protopirate_hopper_update, which
+        advances hopper_idx_frequency through subghz_setting's hopper table
+        each time no signal is caught. flint's rf_receive() already blocks
+        and demodulates for one dwell (_LISTEN_SLICE_S) per call, taking the
+        place of the origin's per-tick RSSI pre-check (ProtoPirateHopperState
+        RSSITimeOut) — there is no separate mid-dwell RSSI poll here."""
+        freqs = ISM_FREQUENCIES_MHZ
+        try:
+            idx = freqs.index(self._freq_mhz)
+        except ValueError:
+            idx = -1
+        self._freq_mhz = freqs[(idx + 1) % len(freqs)]
 
     def _open_detail(self, i: int) -> None:
         self._read_sel = i
@@ -747,9 +789,19 @@ h        This help
                 with self._lock:
                     if gen == self._gen:
                         self._history.add(decoded, time.monotonic())
+                        if self._hopping:
+                            # Hold this frequency for a while after a catch —
+                            # ported from protopirate_txrx.c's key_found ->
+                            # ProtoPirateHopperStatePause (50 ticks @ ~100ms
+                            # each ≈ 5s), so repeated remote presses land here.
+                            self._hop_pause_until = time.monotonic() + _HOP_PAUSE_S
                 if self._beep_enabled:
                     self._ctx.hal.sound_notify()
                 time.sleep(_LISTEN_PACE_S)
+            elif self._hopping:
+                with self._lock:
+                    if gen == self._gen and time.monotonic() >= self._hop_pause_until:
+                        self._advance_hop_frequency()
 
     def _sent_recently(self) -> bool:
         return self._sent_at is not None and time.monotonic() - self._sent_at < _SENT_FLASH_S
@@ -1024,7 +1076,9 @@ h        This help
             c.text((x + 26, y + 3), f"Paused on {self._freq_mhz:.2f} MHz", font=sm, fill=t.muted)
         else:
             RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (x, y, 20, 20))
-            c.text((x + 26, y + 3), f"Listening on {self._freq_mhz:.2f} MHz", font=sm, fill=WARNING)
+            label = (f"Hopping · {self._freq_mhz:.2f} MHz" if self._hopping
+                      else f"Listening on {self._freq_mhz:.2f} MHz")
+            c.text((x + 26, y + 3), label, font=sm, fill=WARNING)
         now = time.monotonic()
         rows = [(entry_label(e), entry_tag(e, now)) for e in self._history.entries]
         list_h = h - 24 - (18 if self._notice else 0)
