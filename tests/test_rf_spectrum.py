@@ -8,7 +8,8 @@ from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
-from tools.rf.ism_frequencies import ISM_FREQUENCIES_MHZ
+from tools.rf.ism_frequencies import ISM_FREQUENCIES_MHZ, ISM_FREQUENCIES_HIGH_MHZ
+from pixie.keys import KEY3
 
 
 @pytest.fixture
@@ -99,6 +100,83 @@ def test_worker_sweeps_the_full_ism_table(tool, ctx):
     peak_idx = ISM_FREQUENCIES_MHZ.index(433.920)
     off_idx = ISM_FREQUENCIES_MHZ.index(315.000)
     assert tool._rssi_by_freq[peak_idx] > tool._rssi_by_freq[off_idx]
+
+
+def test_defaults_to_low_band(tool):
+    assert tool._band == 0
+    assert tool._active_table() == ISM_FREQUENCIES_MHZ
+
+
+def test_toggle_band_switches_table_and_resets_sweep(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)  # let the worker populate some rssi values
+    assert any(v is not None for v in tool._rssi_by_freq)
+
+    tool._toggle_band()
+
+    assert tool._band == 1
+    assert tool._active_table() == ISM_FREQUENCIES_HIGH_MHZ
+    assert all(v is None for v in tool._rssi_by_freq)
+    assert len(tool._rssi_by_freq) == len(ISM_FREQUENCIES_HIGH_MHZ)
+    assert tool._peak_idx is None
+    assert tool._peak_rssi is None
+    tool.deinit(ctx)
+
+
+def test_toggle_band_twice_returns_to_low_band(tool, ctx):
+    tool.init(ctx)
+    tool._toggle_band()
+    tool._toggle_band()
+    assert tool._band == 0
+    assert tool._active_table() == ISM_FREQUENCIES_MHZ
+    tool.deinit(ctx)
+
+
+def test_worker_sweeps_the_full_high_band_table_after_toggle(tool, ctx):
+    tool.init(ctx)
+    tool._toggle_band()
+    deadline = time.time() + 2.0
+    while time.time() < deadline and any(v is None for v in tool._rssi_by_freq):
+        time.sleep(0.02)
+    tool.deinit(ctx)
+    assert all(v is not None for v in tool._rssi_by_freq)
+
+
+def test_render_does_not_raise_on_high_band(tool, ctx):
+    tool.init(ctx)
+    tool._toggle_band()
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_axis_labels_differ_by_band(tool):
+    low_labels = tool._axis_labels()
+    tool._band = 1
+    high_labels = tool._axis_labels()
+    assert low_labels != high_labels
+    assert len(high_labels) > 0
+
+
+def test_key3_toggles_band(tool, ctx):
+    tool.init(ctx)
+    assert tool._band == 0
+    tool.on_key(ctx, KEY3)
+    assert tool._band == 1
+    tool.on_key(ctx, KEY3)
+    assert tool._band == 0
+    tool.deinit(ctx)
+
+
+def test_key3_does_nothing_while_locked(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)
+    tool.on_key(ctx, "OK")  # Lock
+    assert tool._locked
+    tool.on_key(ctx, KEY3)
+    assert tool._band == 0  # unchanged — band switch only applies while sweeping
+    tool.deinit(ctx)
 
 
 def test_lock_refines_toward_the_strongest_frequency(tool):
