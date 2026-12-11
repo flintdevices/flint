@@ -548,3 +548,90 @@ def test_listen_loop_pauses_hop_after_a_catch(tool, ctx, monkeypatch):
     freq_after_catch = tool._freq_mhz
     time.sleep(0.05)
     assert tool._freq_mhz == freq_after_catch   # still in the post-catch grace window
+
+
+# --- freq analyzer (issue #141) --------------------------------------------
+
+def _enter_spectrum(tool, ctx):
+    from tools.rf import subghz
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "OK")
+    assert tool._screen == subghz._SPECTRUM
+
+
+def test_home_navigation_opens_freq_analyzer(tool, ctx):
+    _enter_spectrum(tool, ctx)
+
+
+def test_spectrum_renders_on_an_empty_initial_snapshot(tool, ctx):
+    _enter_spectrum(tool, ctx)
+    assert tool._spec_peak_idx is None
+    assert all(v is None for v in tool._spec_values)
+    _render(tool)   # must not raise with an all-None snapshot
+
+
+def test_spectrum_init_returns_under_16ms(ctx, lib):
+    from tools.rf.subghz import SubGhzTool
+    t = SubGhzTool(library=lib)
+    start = time.perf_counter()
+    t.init(ctx)
+    elapsed = time.perf_counter() - start
+    t._home_select(3)   # enter the Freq Analyzer page without a worker started yet
+    t.deinit(ctx)
+    assert elapsed < 0.016, f"init took {elapsed * 1000:.1f}ms"
+
+
+def test_spectrum_ok_toggles_sweep_start_and_stop(tool, ctx):
+    _enter_spectrum(tool, ctx)
+    assert tool._spec_running is False
+    tool.on_key(ctx, "OK")
+    assert tool._spec_running is True
+    assert _wait(lambda: tool._spec_peak_idx is not None)   # worker published a snapshot
+    tool.on_key(ctx, "OK")
+    assert tool._spec_running is False
+
+
+def test_spectrum_zoom_in_and_out_change_displayed_range(tool, ctx):
+    from tools.rf import subghz
+    _enter_spectrum(tool, ctx)
+    span0 = tool._spec_hi - tool._spec_lo
+
+    tool.on_key(ctx, "KEY1")   # zoom in -> narrower span
+    span_in = tool._spec_hi - tool._spec_lo
+    assert span_in < span0
+
+    tool.on_key(ctx, "KEY2")
+    tool.on_key(ctx, "KEY2")   # zoom out twice -> wider than the original
+    span_out = tool._spec_hi - tool._spec_lo
+    assert span_out > span0
+
+    # clamped at both ends of the configured zoom levels
+    for _ in range(len(subghz._SPEC_ZOOM_SPANS_MHZ)):
+        tool.on_key(ctx, "KEY1")
+    assert tool._spec_zoom_idx == len(subghz._SPEC_ZOOM_SPANS_MHZ) - 1
+    for _ in range(len(subghz._SPEC_ZOOM_SPANS_MHZ)):
+        tool.on_key(ctx, "KEY2")
+    assert tool._spec_zoom_idx == 0
+
+
+def test_spectrum_back_stops_sweep_and_returns_home(tool, ctx):
+    from tools.rf import subghz
+    _enter_spectrum(tool, ctx)
+    tool.on_key(ctx, "OK")
+    assert tool._spec_running is True
+    tool.on_key(ctx, "BACK")
+    assert tool._screen == subghz._HOME
+    assert tool._spec_running is False
+
+
+def test_spectrum_no_radio_disables_entry(tool, ctx):
+    from tools.rf import subghz
+    assert _wait(lambda: tool._has_radio is not None)
+    tool._has_radio = False
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "DOWN")
+    tool.on_key(ctx, "OK")
+    assert tool._screen == subghz._HOME

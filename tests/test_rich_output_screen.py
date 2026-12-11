@@ -62,3 +62,26 @@ def test_finish_nonzero_sets_error_status():
     screen = _make_screen()
     screen.finish(2)
     assert screen.status == "ERR:2"
+
+
+def test_extra_hints_render_without_raising():
+    card = StatCard(label="AVG", value="12ms", color=TEXT_PRIMARY)
+    pages = [[WidgetLayout(widget=card, rect=(0, 18, 200, 138))]]
+    screen = RichOutputScreen(title="Ping", pages=pages, extra_hints=[("4", "Clear")])
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    screen.render(draw, img)  # must not crash with a footer hint added
+
+
+def test_extra_hints_are_capped_at_two_to_respect_the_four_hint_budget():
+    pages = [[]]
+    screen = RichOutputScreen(
+        title="Ping", pages=pages,
+        extra_hints=[("4", "A"), ("5", "B"), ("6", "C"), ("7", "D")],
+    )
+    assert screen._extra_hints == [("4", "A"), ("5", "B")]
+
+
+def test_no_extra_hints_keeps_the_original_two_hint_footer():
+    screen = _make_screen()
+    assert screen._extra_hints == []

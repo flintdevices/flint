@@ -27,6 +27,7 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 import pytest
 
+from flint.core.errors import FlintHWLimitationError
 from flint.hal.boards.profile import NfcPins
 from flint.hal.cap_descriptor import CapOverlay
 from flint.hal.mock.ext5v import MockExt5vPower
@@ -301,14 +302,16 @@ def test_emulate_resets_no_tx_par_no_rx_par_left_from_a_classic_dictionary_attac
     # DS12484 Rev 8 Table 27, footnote 1: ISO14443A_SETTINGS's no_tx_par/
     # no_rx_par bits (set by the MIFARE Classic Crypto1 custom-parity path,
     # ADR-0027) are "Supported in reader modes only, not supported in card
-    # emulation modes". A Read -> Mimic flow that ran a Classic dictionary
-    # attack earlier in the same process would otherwise enter listen mode
-    # with these left set -- the same leftover-initiator-state class of bug
-    # already fixed for tx_en/no_crc_rx.
+    # emulation modes". An earlier real Classic dictionary attack (reader
+    # mode, ADR-0027, mifare_classic_auth()) left these registers set --
+    # emulate() must clear them before entering listen mode regardless of
+    # the tag being emulated now (Classic emulation itself is separately
+    # blocked by ADR-0029, so this uses a Type 2 tag, not a Classic one, to
+    # isolate the register-hygiene behavior this test actually checks).
     hal, chip = _make_hal(select_on_sense_number=1)
     hal._ensure_hw()  # bring-up already ran, as if an earlier HAL call did it
     chip.regs[0x05] = 0x80 | 0x40  # simulate leftover no_tx_par | no_rx_par
-    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00}
     hal.emulate(tag, stop=_stop_after(2), on_event=None)
 
     assert chip.regs[0x05] == 0x00
@@ -316,13 +319,13 @@ def test_emulate_resets_no_tx_par_no_rx_par_left_from_a_classic_dictionary_attac
 
 def test_emulate_loads_pt_memory_and_mode_for_a_4_byte_uid():
     hal, chip = _make_hal(select_on_sense_number=1)
-    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00}
     events = []
     hal.emulate(tag, stop=_stop_after(2), on_event=events.append)
 
     assert chip.pt_memory[0:4] == _UID4            # NFCID1
     assert chip.pt_memory[10:12] == _ATQA           # SENS_RES
-    assert chip.pt_memory[12] == 0x08               # SEL_RES level 1 == the real SAK (single cascade)
+    assert chip.pt_memory[12] == 0x00               # SEL_RES level 1 == the real SAK (single cascade)
     # 0x88 = targ=1 (bit7) | om=0001 (ISO14443A passive target); 0x08 is the
     # restore-to-initiator write _exit_listen_mode() makes once emulate()
     # returns, so both must appear, in that order.
@@ -450,7 +453,7 @@ def test_emulate_ignores_get_version_when_the_tag_has_none():
 def test_emulate_re_arms_sense_after_a_halt():
     script = [[0x50, 0x00]]  # HLTA right after selection
     hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
-    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00}
     events = []
     hal.emulate(tag, stop=_stop_after(3), on_event=events.append)
 
@@ -466,7 +469,7 @@ def test_emulate_re_arms_sense_after_a_halt():
 
 def test_emulate_stop_true_immediately_never_selects():
     hal, chip = _make_hal(select_on_sense_number=1)
-    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00}
     events = []
     hal.emulate(tag, stop=lambda: True, on_event=events.append)
     assert events == []
@@ -477,7 +480,7 @@ def test_emulate_restores_initiator_mode_on_exit():
     # select_on_sense_number=99: never reached within this short run, so the
     # outer loop just idles and times out via the heartbeat path.
     hal, chip = _make_hal(select_on_sense_number=99)
-    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00}
     hal.emulate(tag, stop=_stop_after(1))
     assert chip.regs.get(_REG_MODE_DEFINITION) == 0x08  # targ bit cleared again
     assert chip.regs.get(_REG_AUX_DEFINITION, 0) & 0x30 == 0  # nfc_id bits cleared again
@@ -493,7 +496,7 @@ def test_emulate_puts_cc1101_to_sleep_before_entering_listen_mode():
         cc1101_sleep=lambda: calls.append("sleep"),
         cc1101_wake=lambda: calls.append("wake"),
     )
-    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00}
     hal.emulate(tag, stop=_stop_after(1))
     assert calls == ["sleep", "wake"]  # sleep before listening, wake after
 
@@ -510,7 +513,7 @@ def test_emulate_wakes_cc1101_even_if_entering_listen_mode_raises(monkeypatch):
         raise RuntimeError("listen mode entry failed")
 
     monkeypatch.setattr(hal, "_enter_listen_mode", boom)
-    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00}
     with pytest.raises(RuntimeError):
         hal.emulate(tag, stop=_stop_after(1))
     assert calls == ["sleep", "wake"]
@@ -520,7 +523,7 @@ def test_emulate_runs_normally_without_cc1101_coordination_wired():
     """No cc1101_sleep/cc1101_wake injected (e.g. a board profile with no
     CC1101) must behave exactly as before this ADR."""
     hal, chip = _make_hal(select_on_sense_number=99)
-    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+    tag = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00}
     hal.emulate(tag, stop=_stop_after(1))  # must not raise
 
 
@@ -589,7 +592,7 @@ def test_listen_wait_rx_logs_distinctly_on_rx_error(caplog):
 # "Thirty-first round". Every tweak must restore the value it found.
 # ---------------------------------------------------------------------------
 
-_TAG4 = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x08}
+_TAG4 = {"uid": "04:AB:CD:EF", "atqa": "00:04", "sak": 0x00}
 _CMD_UNMASK_RECEIVE_DATA = 0xD1
 
 
@@ -969,103 +972,42 @@ def test_the_fifo_size_is_read_once_per_received_frame():
 
 
 # ---------------------------------------------------------------------------
-# MIFARE Classic emulation (issue #225 follow-up): AUTH + READ against a
-# cracked sector's saved key/block data. No hardware -- exercises
-# RealNfcHAL._listen_serve_classic_commands()/_listen_serve_classic_auth()/
-# _listen_serve_classic_reads() through the same FakeListenerChip used for
-# Type 2 above, with the reader's {NR,AR}/command frames precomputed with
-# flint.hal._mifare_classic's own reader-side functions (the same ones
-# RealNfcHAL.mifare_classic_auth()/mifare_classic_read_block() use) so this
-# proves the tag-side (Listener) functions agree with the already-proven
-# reader-side ones end to end, same spirit as
-# test_full_classic_session_round_trip_reader_and_tag_stay_in_sync() in
-# test_mifare_classic_crypto.py but through RealNfcHAL's actual register
-# sequence instead of calling the pure functions directly.
 # ---------------------------------------------------------------------------
-from flint.hal import _mifare_classic  # noqa: E402
+# MIFARE Classic emulation is blocked at the HAL boundary (ADR-0029): the
+# ST25R3916 cannot send custom-parity frames in listener mode, so a real
+# reader always rejects the AT reply and restarts with WUPA -- there is no
+# code path that makes this work on current hardware. emulate() now raises
+# FlintHWLimitationError immediately for any SAK implying a MIFARE Classic
+# tag, before ever entering listen mode, as defense in depth alongside the
+# UI never offering "Mimic" for a SAK=0x08 tag (tools/nfc/nfc.py).
+#
+# RealNfcHAL._listen_serve_classic_commands()/_listen_serve_classic_auth()/
+# _listen_serve_classic_reads() (issue #225's AUTH+READ-against-cracked-
+# sector logic, proven end to end against the same FakeListenerChip used
+# for Type 2 above) are intentionally left in the HAL unreachable rather
+# than deleted -- see the ADR-0034 backlog note for why -- but are no
+# longer exercised through emulate() now that the guard below makes them
+# provably dead code.
+# ---------------------------------------------------------------------------
 
-_CLASSIC_KEY = bytes.fromhex("A0A1A2A3A4A5")
-_CLASSIC_NT = bytes.fromhex("9E3D1A7C")
-_CLASSIC_NR = bytes.fromhex("01020304")
 _CLASSIC_UID = "04:AB:CD:EF"
-_CLASSIC_CUID = 0x04ABCDEF
 
 
 def _classic_tag(blocks: "dict[int, bytes]") -> dict:
     return {"uid": _CLASSIC_UID, "atqa": "00:04", "sak": 0x08, "classic_blocks": blocks}
 
 
-def test_emulate_classic_serves_a_read_after_successful_auth(monkeypatch):
-    trailer = bytearray(16)
-    trailer[0:6] = _CLASSIC_KEY            # key A
-    trailer[6:10] = bytes([0xFF, 0x07, 0x80, 0x69])  # access bits + GPB (default-ish)
-    trailer[10:16] = bytes.fromhex("B0B1B2B3B4B5")   # key B (unused here)
-    target_block_data = bytes(range(16))
-    blocks = {3: bytes(trailer), 1: target_block_data}
-
-    reader_enc8, reader_parity8, reader_cipher = _mifare_classic.encrypt_reader_nonce(
-        _CLASSIC_KEY, _CLASSIC_CUID, _CLASSIC_NT, _CLASSIC_NR)
-    auth_response_fifo, _full, _trailing = _mifare_classic.pack_bits_with_parity(
-        reader_enc8, reader_parity8)
-
-    # The tag's AT occupies 32 bits of keystream the reader must also
-    # consume before any further command, even though it never checks AT's
-    # content (RealNfcHAL.mifare_classic_auth() does the same real advance).
-    _mifare_classic.crypto1_word(reader_cipher, 0, False)
-    read_cmd_plain = bytes([0x30, 1]) + _mifare_classic.crc_a(bytes([0x30, 1]))
-    read_cmd_cipher, read_cmd_parity = _mifare_classic.encrypt_plain_frame(reader_cipher, read_cmd_plain)
-    read_cmd_fifo, _full2, _trailing2 = _mifare_classic.pack_bits_with_parity(
-        read_cmd_cipher, read_cmd_parity)
-
-    script = [[0x60, 1], auth_response_fifo, read_cmd_fifo]
-    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
-    monkeypatch.setattr("flint.hal.real.nfc.os.urandom", lambda n: _CLASSIC_NT)
-
-    events = []
-    hal.emulate(_classic_tag(blocks), stop=_stop_after(len(script) + 3), on_event=events.append)
-
-    assert [e["kind"] for e in events] == ["selected", "read"]
-    assert events[1]["page"] == 1
-    # sent_frames[0] is NT, sent through the standard-parity path (it is
-    # plaintext, not Crypto1 keystream -- see _listen_serve_classic_auth()'s
-    # docstring on why only no_rx_par, not no_tx_par, is armed before it);
-    # [1] is AT (raw, packed); [2] is the encrypted block-1 reply (raw,
-    # packed) -- unpack it against the SAME reader-side cipher advanced by
-    # the AT's 32 bits, like a real reader.
-    assert bytes(chip.sent_frames[0]) == _CLASSIC_NT
-    reply_cipher_bytes = _mifare_classic.unpack_data_bytes(chip.sent_frames[2], 18)
-    reply_plain = _mifare_classic.decrypt_bytes(reader_cipher, bytes(reply_cipher_bytes))
-    assert reply_plain[:16] == target_block_data
-    assert reply_plain[16:] == _mifare_classic.crc_a(target_block_data)
+def test_emulate_classic_tag_raises_hw_limitation_before_entering_listen_mode():
+    hal, chip = _make_hal(select_on_sense_number=1)
+    with pytest.raises(FlintHWLimitationError, match="ADR-0029"):
+        hal.emulate(_classic_tag({}), stop=_stop_after(3), on_event=None)
+    # Never even reached listen mode -- no sense/select activity at all.
+    assert chip.sense_calls == 0
+    assert chip.sent_frames == []
 
 
-def test_emulate_classic_stays_silent_for_an_uncracked_sector(monkeypatch):
-    script = [[0x60, 1]]  # AUTH for a block whose sector was never cracked
-    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
-    events = []
-    hal.emulate(_classic_tag({}), stop=_stop_after(len(script) + 3), on_event=events.append)
-
-    assert [e["kind"] for e in events] == ["selected"]
-    assert chip.sent_frames == []  # no NT, no AT -- a real card with no key stays silent too
-
-
-def test_emulate_classic_rejects_wrong_key_ar(monkeypatch):
-    trailer = bytearray(16)
-    trailer[0:6] = _CLASSIC_KEY
-    blocks = {3: bytes(trailer)}
-
-    wrong_key = bytes.fromhex("B0B1B2B3B4B5")
-    reader_enc8, reader_parity8, _c = _mifare_classic.encrypt_reader_nonce(
-        wrong_key, _CLASSIC_CUID, _CLASSIC_NT, _CLASSIC_NR)
-    auth_response_fifo, _full, _trailing = _mifare_classic.pack_bits_with_parity(
-        reader_enc8, reader_parity8)
-
-    script = [[0x60, 1], auth_response_fifo]
-    hal, chip = _make_hal(reader_script=script, select_on_sense_number=1)
-    monkeypatch.setattr("flint.hal.real.nfc.os.urandom", lambda n: _CLASSIC_NT)
-
-    events = []
-    hal.emulate(_classic_tag(blocks), stop=_stop_after(len(script) + 3), on_event=events.append)
-
-    assert [e["kind"] for e in events] == ["selected"]
-    assert len(chip.sent_frames) == 1  # NT only -- no AT, since AR never verified
+def test_emulate_classic_tag_raises_regardless_of_cracked_block_data():
+    trailer = bytes(16)
+    hal, chip = _make_hal(select_on_sense_number=1)
+    with pytest.raises(FlintHWLimitationError):
+        hal.emulate(_classic_tag({3: trailer}), stop=_stop_after(3), on_event=None)

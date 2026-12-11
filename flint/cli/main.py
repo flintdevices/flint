@@ -4,12 +4,12 @@ import argparse
 import asyncio
 import os
 import sys
-from pathlib import Path
 
 from flint.cli.client import FlintCliClient, FlintCliError
 from flint.cli.format import format_event
+from flint.core.paths import flint_home
 
-_TOKEN_PATH = Path.home() / ".config" / "flint" / "token"
+_TOKEN_PATH = flint_home() / "token"
 
 
 def _read_token() -> str | None:

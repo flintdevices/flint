@@ -24,3 +24,4 @@ class DeviceCapabilities:
     soft_key_count: int = 4
     action_slot_centers: tuple[int, ...] = (49, 105, 161, 217, 273)
     action_slot_key_labels: tuple[str, ...] = ("4", "5", "6", "7", "8")
+    has_ble: bool = False  # True only for boards with a confirmed onboard BLE radio

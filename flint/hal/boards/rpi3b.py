@@ -14,6 +14,10 @@ RPI3B_PROFILE = BoardProfile(
         pixel_format=PixelFormat.RGB565,
         display_refresh_interval_ms=0,
         soft_key_count=5,
+        # Raspberry Pi 3B's SoC (BCM2837) is paired with a BCM43438 Wi-Fi/BT
+        # combo chip on every stock Pi 3B — BLE is onboard, not a pinmap
+        # question like the modules below.
+        has_ble=True,
     ),
     ir_pins=None,    # PENDING: no onboard IR on RPi3B
     gps_pins=None,   # PENDING: RPi3B GPS UART pinmap TBD

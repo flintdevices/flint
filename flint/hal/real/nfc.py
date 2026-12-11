@@ -49,6 +49,7 @@ from typing import Any, Callable
 
 import os
 
+from flint.core.errors import FlintHWLimitationError
 from flint.hal import _mifare_classic
 from flint.hal.cap_descriptor import CapSpiDescriptor
 from flint.hal.ports import NfcPort
@@ -2279,11 +2280,22 @@ class RealNfcHAL(NfcPort):
         uid_bytes = bytes(int(b, 16) for b in tag["uid"].split(":"))
         atqa_bytes = bytes(int(b, 16) for b in tag["atqa"].split(":"))
         sak = tag["sak"]
+        classic_block_count = _mifare_classic.block_count_for_sak(sak)
+        if classic_block_count is not None:
+            # ADR-0029: the ST25R3916 cannot send custom-parity frames in
+            # listener mode, so a real reader always rejects the AT reply
+            # and restarts with WUPA — there is no code path that makes
+            # this work on current hardware. Guarded here, at the HAL
+            # boundary, in addition to the UI never offering "Mimic" for a
+            # SAK=0x08 tag (tools/nfc/nfc.py), so a caller that reaches
+            # emulate() directly (flint-cli, a future tool) gets the same
+            # refusal instead of a doomed listen-mode session.
+            raise FlintHWLimitationError(
+                "MIFARE Classic card emulation is not supported on this "
+                "hardware (ADR-0029) — reading/cloning is unaffected."
+            )
         pages = copy.deepcopy(tag.get("pages")) or []
         version = tag.get("version")
-        classic_block_count = _mifare_classic.block_count_for_sak(sak)
-        classic_blocks = copy.deepcopy(tag.get("classic_blocks")) or {}
-        cuid = int.from_bytes(uid_bytes[-4:], "big")
 
         # TEMPORARY diagnostic instrumentation for issue #225's on-device
         # bring-up -- _log.warning() so it shows up with no logging setup
@@ -2314,10 +2326,9 @@ class RealNfcHAL(NfcPort):
                     continue
                 _log.warning("nfc_emulate: selected (I_wu_a/I_wu_a*), serving commands")
                 fire({"kind": "selected"})
-                if classic_block_count is not None:
-                    self._listen_serve_classic_commands(classic_block_count, classic_blocks, cuid, stop, fire)
-                else:
-                    self._listen_serve_commands(pages, version, stop, fire)
+                # classic_block_count is always None here — the MIFARE
+                # Classic branch returned FlintHWLimitationError above.
+                self._listen_serve_commands(pages, version, stop, fire)
                 _log.warning("nfc_emulate: command session ended, re-arming")
                 self._arm_sense()
                 last_heartbeat = time.monotonic()

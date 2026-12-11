@@ -160,20 +160,25 @@ def test_parse_aircrack_key_found_returns_none_on_miss():
 
 
 # ---------------------------------------------------------------------------
-# Loot path
+# Loot path (ADR-0034: canonical ~/.flint root)
 # ---------------------------------------------------------------------------
 
-def test_loot_path_is_under_root_loot():
+def test_loot_path_is_under_canonical_flint_loot_dir():
+    from flint.core.paths import flint_home
     from tools.wifi.wpa_crack import _LOOT_DIR
-    assert str(_LOOT_DIR).startswith("/root/loot")
+    assert str(_LOOT_DIR).startswith(str(flint_home() / "loot"))
 
 
-def test_handshake_dir_is_under_root_loot():
+def test_handshake_dirs_are_under_canonical_flint_loot_or_pwnagotchi():
+    from flint.core.paths import flint_home
     from tools.wifi.wpa_crack import _HANDSHAKE_DIRS
     assert isinstance(_HANDSHAKE_DIRS, list)
     assert len(_HANDSHAKE_DIRS) > 0
+    flint_loot = str(flint_home() / "loot")
     for d in _HANDSHAKE_DIRS:
-        assert str(d).startswith("/root/loot")
+        # Pwnagotchi's own handshake dir is a different application's data,
+        # not flint's, so it is deliberately left outside flint_home().
+        assert str(d).startswith(flint_loot) or str(d).startswith("/root/loot/Pwnagotchi")
 
 
 # ---------------------------------------------------------------------------
