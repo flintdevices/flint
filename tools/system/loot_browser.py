@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from flint.core.paths import flint_home
 from flint.core.tool import flint_tool
 from flint.ui.key_hints import render_key_hints, HINT_H
 from flint.ui.primitives import draw_tool_header, draw_alert, HEADER_H
@@ -32,11 +33,10 @@ from tools.rf._subfile import load as _load_sub, SubFileError
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
-# No HAL storage-path helper exists for a shared loot root (verified:
-# flint/hal/ports.py's StoragePort is only a per-tool key/value store).
-# Existing loot writers (tools/wifi/multissid_tracker.py, probe_scan.py) use
-# this same Path.home()/"flint"/"loot" root; this browser roots there too.
-_LOOT_DIR = Path.home() / "flint" / "loot"
+# Canonical loot directory (ADR-0034). No HAL storage-path helper exists for
+# a shared loot root (verified: flint/hal/ports.py's StoragePort is only a
+# per-tool key/value store) — every loot writer roots under ~/.flint/loot.
+_LOOT_DIR = flint_home() / "loot"
 
 _PCAP_MAGIC_LE = b"\xd4\xc3\xb2\xa1"
 _PCAP_MAGIC_BE = b"\xa1\xb2\xc3\xd4"
@@ -87,7 +87,7 @@ ESC     Go up / exit
             return "BACK"
         return None
 
-    def render(self, draw: Any, img: Any, theme: Theme | None = None) -> None:
+    def render(self, draw: Any, img: Any, theme: Any = None) -> None:
         t = theme or Theme()
         assert self._browser is not None
         self._browser.render(draw, img, t)
@@ -228,6 +228,8 @@ class LootDetailScreen:
 
     def _load_handshake(self, ext: str) -> list[StatCard]:
         data = self._path.read_bytes()
+        ssid: str | None
+        bssid: str | None
         if ext == ".hccapx":
             ssid, bssid = _parse_hccapx(data)
         else:
@@ -333,7 +335,7 @@ class LootDetailScreen:
             return "BACK"
         return None
 
-    def render(self, draw: Any, img: Any, theme: Theme | None = None) -> None:
+    def render(self, draw: Any, img: Any, theme: Any = None) -> None:
         t = theme or Theme()
         if self._output is not None:
             self._output.render(draw, img, t)

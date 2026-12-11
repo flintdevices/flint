@@ -18,6 +18,7 @@ from collections import Counter, deque
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from flint.core.paths import flint_home
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS
@@ -50,12 +51,11 @@ _PACKET_BUFFER_MAXLEN = 3000
 _RATE_WINDOW_SEC = 3.0
 _RATE_SAMPLES_MAXLEN = 4000
 
-# Loot directory convention used by other tools (tools/wifi/probe_scan.py,
-# tools/wifi/multissid_tracker.py) — there is no ctx.hal.storage_path() HAL
-# method for arbitrary file saves (only storage_get/set/delete for small
-# key-value blobs), so this follows the existing non-HAL loot-dir pattern
-# rather than inventing one.
-_LOOT_DIR = Path.home() / "flint" / "loot" / "PacketSniffer"
+# Canonical loot directory (ADR-0034) — there is no ctx.hal.storage_path()
+# HAL method for arbitrary file saves (only storage_get/set/delete for small
+# key-value blobs), so this writes directly under ~/.flint/loot rather than
+# inventing a new HAL method.
+_LOOT_DIR = flint_home() / "loot" / "PacketSniffer"
 
 _PROTO_ORDER = ["TCP", "UDP", "ARP", "ICMP", "DNS"]
 

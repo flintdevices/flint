@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 
+from flint.core.paths import flint_home
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, WARNING, ERROR, INFO
@@ -22,9 +23,12 @@ _HEADER_H = 3 + text_row_height(Theme().font_size_xs)
 _PAD_X = 4
 _PAD_Y = 2
 
-_LOOT_DIR = Path("/root/loot/CrackedWPA")
+# Canonical loot directory (ADR-0034). Pwnagotchi's own handshake directory
+# is a different application's data, not flint's — left as its real absolute
+# path (pwnagotchi runs as root) rather than folded into flint_home().
+_LOOT_DIR = flint_home() / "loot" / "CrackedWPA"
 _HANDSHAKE_DIRS: list[Path] = [
-    Path("/root/loot/Handshakes"),
+    flint_home() / "loot" / "Handshakes",
     Path("/root/loot/Pwnagotchi/handshakes"),
 ]
 
@@ -278,7 +282,7 @@ ESC     Exit
             Path("/usr/share/wordlists/rockyou.txt"),
             Path("/usr/share/wordlists/rockyou.txt.gz"),
             Path("/usr/share/john/password.lst"),
-            Path("/root/loot/wordlists"),
+            flint_home() / "loot" / "wordlists",
         ]
         found = []
         for p in candidates:

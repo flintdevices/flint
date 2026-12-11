@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 
 from flint.core.nav_mixin import NavigationMixin
+from flint.core.paths import flint_home
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
@@ -22,7 +23,7 @@ from pixie.screens.param_screen import ParamDef
 from tools.wifi._chanhop import channel_hop_loop
 from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode
 
-_LOOT_DIR = str(Path.home() / "flint" / "loot" / "MultiSSIDTracker")
+_LOOT_DIR = str(flint_home() / "loot" / "MultiSSIDTracker")
 
 _MULTISSID_THRESHOLD = 3  # Marauder: MULTISSID_THRESHOLD = 3
 

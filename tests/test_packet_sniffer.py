@@ -115,11 +115,14 @@ def test_key2_save_with_no_packets_sets_status(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_save_pcap_uses_loot_dir_convention(tool, ctx, monkeypatch):
-    """PCAP save must land under the loot-dir convention (ADR-0005 note in
-    packet_sniffer.py): Path.home()/flint/loot/PacketSniffer — there is no
-    ctx.hal.storage_path() HAL method for arbitrary file writes."""
+def test_save_pcap_uses_loot_dir_convention(tool, ctx, monkeypatch, tmp_path):
+    """PCAP save must land under the canonical loot directory (ADR-0034):
+    ~/.flint/loot/PacketSniffer — there is no ctx.hal.storage_path() HAL
+    method for arbitrary file writes."""
     import scapy.utils as scapy_utils
+    from tools.net import packet_sniffer
+
+    monkeypatch.setattr(packet_sniffer, "_LOOT_DIR", tmp_path / "loot" / "PacketSniffer")
     captured = {}
 
     def fake_wrpcap(path, pkts):

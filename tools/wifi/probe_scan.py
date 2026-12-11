@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 
 from flint.core.nav_mixin import NavigationMixin
+from flint.core.paths import flint_home
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO, SUCCESS, WARNING
@@ -21,7 +22,7 @@ from pixie.widgets import ScrollableTable, ROW_H
 from tools.wifi._chanhop import channel_hop_loop
 from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, monitor_source_ready
 
-_LOOT_DIR = str(Path.home() / "flint" / "loot" / "ProbesDump")
+_LOOT_DIR = str(flint_home() / "loot" / "ProbesDump")
 _HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _FOOTER_H = HINT_H    # tracks render_key_hints' footer height
 _PAD_X = 4
