@@ -6,6 +6,14 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.78] - 2026-12-12
+
+### Wi-Fi
+- **New:** Consolidated Wi-Fi management hub that combines settings, monitor mode, and firmware updates in one place
+- **Improved:** Firmware activation now shows a pending reboot state for clearer user feedback
+
+---
+
 ## [0.0.77] - 2026-12-12
 
 ### Wi-Fi
