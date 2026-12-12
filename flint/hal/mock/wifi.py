@@ -221,3 +221,15 @@ class MockWifiHAL(WifiPort):
                 "nexmon firmware not active — activate it and reboot before toggling monitor mode"
             )
         self._nexmon_monitor_active = enable
+
+    def nexmon_last_rssi_mac(self) -> tuple[int | None, str | None]:
+        if not self._nexmon_monitor_active:
+            return None, None
+        # Draws from the same _MOCK_APS pool sniff_beacons() uses, so a
+        # consumer correlating this MAC against an already-discovered AP
+        # (the real IOCTL's rssi/mac pair is a single global, matched by
+        # MAC — see RealWifiHAL.nexmon_last_rssi_mac) gets a believable hit
+        # instead of always missing against unrelated mock MACs.
+        ap = random.choice(_MOCK_APS)
+        rssi = ap["rssi"] + random.randint(-5, 5)
+        return rssi, ap["bssid"]

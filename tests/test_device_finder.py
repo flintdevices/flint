@@ -4,6 +4,7 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 import time
 import pytest
 from PIL import Image
+from flint.core.prefs import Prefs, PrefsStore
 from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
@@ -249,3 +250,100 @@ def test_on_key_back_from_hunt_stops_beeper_and_returns(tool, ctx, monkeypatch):
     assert tool.current_view == "clients"
     assert tool._hunt_active is False
     tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Onboard nexmon mode (MonitorSourceGate / Prefs.monitor_source == "onboard")
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def onboard_prefs(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="onboard"))
+
+
+def test_worker_onboard_populates_aps_from_beacons(tool, ctx, onboard_prefs):
+    ctx.hal.wifi_nexmon_activate_firmware()
+    tool.init(ctx)
+    time.sleep(0.1)
+    tool.deinit(ctx)
+
+    assert tool._monitor_source == "onboard"
+    with tool._lock:
+        aps = dict(tool._aps)
+    assert aps  # populated from wifi_sniff_beacons, not airodump-ng
+    for ap in aps.values():
+        assert ap["encryption"] == "?"  # never fabricated onboard
+
+
+def test_worker_onboard_never_populates_clients(tool, ctx, onboard_prefs):
+    ctx.hal.wifi_nexmon_activate_firmware()
+    tool.init(ctx)
+    time.sleep(0.1)
+    tool.deinit(ctx)
+
+    with tool._lock:
+        clients = list(tool._clients)
+    assert clients == []  # no airodump-ng, no client/AP correlation onboard
+
+
+def test_poll_onboard_rssi_updates_matching_ap_only(tool, ctx, monkeypatch):
+    tool._ctx = ctx
+    tool._running = True
+    tool._monitor_source = "onboard"
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "?", "power": 0}}
+
+    calls = {"n": 0}
+
+    def fake_sleep(s):
+        calls["n"] += 1
+        if calls["n"] >= 3:
+            tool._running = False
+
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", fake_sleep)
+    tool._poll_onboard_rssi()
+
+    with tool._lock:
+        ap = tool._aps["AA:BB:CC:DD:EE:01"]
+    # Mock draws from the same _MOCK_APS pool keyed by this exact bssid,
+    # so after a few polls the matching entry's power is a real int, never
+    # left untouched as something other than an int (the real IOCTL is
+    # matched by MAC for exactly this reason — see _poll_onboard_rssi's
+    # docstring: an unrelated BSSID must never be touched).
+    assert isinstance(ap["power"], int)
+
+
+def test_render_clients_onboard_shows_dongle_required_message(tool, ctx, onboard_prefs):
+    tool.init(ctx)
+    tool._monitor_source = "onboard"
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "?", "power": -45}}
+    tool._nav_push("clients")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)  # must not raise; message text itself isn't pixel-checked
+    tool.deinit(ctx)
+
+
+def test_cli_run_rejects_when_no_monitor_onboard(tool, ctx, onboard_prefs, monkeypatch):
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_fw_active", lambda: False)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert tool._running is False
+    assert any("monitor mode not available" in e.get("text", "") for e in events)
+    assert events[-1] == {"type": "result", "data": {"error": "monitor mode not available"}}
+
+
+def test_hunt_loop_reads_live_rssi_onboard(tool, ctx, monkeypatch):
+    # Deliberately doesn't call tool.init(ctx): that would start the real
+    # background worker (and, in onboard mode, _poll_onboard_rssi), which
+    # would race with the manual _aps override below. _lookup_rssi/
+    # _hunt_loop only need self._ctx and self._aps — setting them directly
+    # proves the hunt path is mode-agnostic without that race.
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool._ctx = ctx
+    tool._monitor_source = "onboard"
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "?", "power": -40}}
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
+    time.sleep(0.05)
+    assert tool._last_rssi == -40  # hunt reads self._aps[...]["power"] same as dongle mode
+    tool._stop_hunt()

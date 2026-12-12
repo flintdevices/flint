@@ -20,6 +20,9 @@ ExecFn = Callable[[list[str]], tuple[int, str]]
 _NEXMON_FW_PATH = "/usr/lib/flint/nexmon/cyfmac43439-sdio.49-nexmon.bin"
 _LIVE_FW_PATH = "/lib/firmware/cypress/cyfmac43439-sdio.bin"
 
+# flint-nexmon-toggle rssi-mac prints "RSSI:<int> MAC:aa:bb:cc:dd:ee:ff"
+_RSSI_MAC_RE = re.compile(r"RSSI:(?P<rssi>-?\d+)\s+MAC:(?P<mac>[0-9a-f:]{17})", re.IGNORECASE)
+
 
 def _sha256_of(path: str) -> str | None:
     try:
@@ -325,6 +328,22 @@ class RealWifiHAL(WifiPort):
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-toggle failed: {out.strip()}")
 
+    def nexmon_last_rssi_mac(self) -> tuple[int | None, str | None]:
+        """Read (rssi, mac) of the most recently received frame via nexutil.
+
+        Polled continuously by a hunt loop, so this deliberately swallows
+        failures (helper missing, monitor mode off, malformed output) and
+        returns (None, None) rather than raising — same contract as
+        device_finder's existing airodump-based _lookup_rssi().
+        """
+        code, out = self._exec([helper("flint-nexmon-toggle"), "rssi-mac"])
+        if code != 0:
+            return None, None
+        m = _RSSI_MAC_RE.match(out.strip())
+        if not m:
+            return None, None
+        return int(m.group("rssi")), m.group("mac")
+
     def ap_up(self, interface: str, gateway_cidr: str) -> None:
         code, out = self._exec(
             [helper("flint-ap-up"), interface, gateway_cidr]
@@ -457,14 +476,25 @@ class RealWifiHAL(WifiPort):
             dot11 = pkt.getlayer(Dot11)  # type: ignore[attr-defined]
             bssid = dot11.addr3 or ""
             ssid = ""
+            # DS Parameter Set (IE ID 3) carries the channel in the frame
+            # body itself, independent of RadioTap — the only channel
+            # source available on nexmon onboard captures, which never
+            # carry a RadioTap header (-m1, no radiotap; see ADR-0033).
+            # Walk every element rather than stopping at the first match,
+            # since ID 3 normally follows ID 0 (SSID) in beacon IE order.
+            channel_ie = 0
             elt = pkt.getlayer(Dot11Elt)  # type: ignore[attr-defined]
             while elt is not None:
-                if elt.ID == 0:
+                if elt.ID == 0 and not ssid:
                     try:
                         ssid = elt.info.decode("utf-8", errors="replace")
                     except Exception:
                         ssid = ""
-                    break
+                elif elt.ID == 3 and elt.info:
+                    try:
+                        channel_ie = int(elt.info[0])
+                    except Exception:
+                        channel_ie = 0
                 elt = elt.payload.getlayer(Dot11Elt) if elt.payload else None
             channel = 0
             if pkt.haslayer(RadioTap):  # type: ignore[attr-defined]
@@ -472,6 +502,8 @@ class RealWifiHAL(WifiPort):
                     channel = int(pkt[RadioTap].Channel) if hasattr(pkt[RadioTap], "Channel") else 0  # type: ignore[index]
                 except Exception:
                     channel = 0
+            if not channel:
+                channel = channel_ie
             rssi = 0
             if pkt.haslayer(RadioTap):  # type: ignore[attr-defined]
                 try:

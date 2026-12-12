@@ -164,3 +164,41 @@ class TestWifiNexmonActiveSwap:
             hal.nexmon_swap(True)
 
         assert calls == []
+
+
+class TestWifiNexmonLastRssiMac:
+    def test_parses_rssi_and_mac(self):
+        hal = RealWifiHAL(_make_exec({
+            "/usr/lib/flint/helpers/flint-nexmon-toggle rssi-mac": (0, "RSSI:-66 MAC:ea:a2:c7:0e:30:ae\n"),
+        }))
+
+        rssi, mac = hal.nexmon_last_rssi_mac()
+
+        assert rssi == -66
+        assert mac == "ea:a2:c7:0e:30:ae"
+
+    def test_passes_the_rssi_mac_action(self):
+        calls = []
+
+        def exec_fn(argv):
+            calls.append(argv)
+            return (0, "RSSI:-50 MAC:aa:bb:cc:dd:ee:ff\n")
+
+        hal = RealWifiHAL(exec_fn)
+        hal.nexmon_last_rssi_mac()
+
+        assert calls == [["/usr/lib/flint/helpers/flint-nexmon-toggle", "rssi-mac"]]
+
+    def test_returns_none_none_on_helper_failure(self):
+        hal = RealWifiHAL(_make_exec({
+            "/usr/lib/flint/helpers/flint-nexmon-toggle rssi-mac": (1, "nexutil -g 450 (rssi) failed\n"),
+        }))
+
+        assert hal.nexmon_last_rssi_mac() == (None, None)
+
+    def test_returns_none_none_on_malformed_output(self):
+        hal = RealWifiHAL(_make_exec({
+            "/usr/lib/flint/helpers/flint-nexmon-toggle rssi-mac": (0, "garbage\n"),
+        }))
+
+        assert hal.nexmon_last_rssi_mac() == (None, None)

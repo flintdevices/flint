@@ -239,6 +239,22 @@ class FlintHAL(ABC):
         """
         ...
 
+    @abstractmethod
+    def wifi_nexmon_last_rssi_mac(self) -> "tuple[int | None, str | None]":
+        """Return (rssi, mac) of the most recently received 802.11 frame.
+
+        Reads two custom vendor IOCTLs (NEX_GET_LAST_RSSI, NEX_GET_LAST_MAC)
+        added to the nexmon firmware patch — captured on every frame while
+        -m1 passive monitor mode runs, with no radiotap/xmit involved (that
+        path crashes the SDIO bus on this chip; see flintdevices/nexmon,
+        flint-cpz branch). Requires wifi_nexmon_active() to be True — the
+        values are stale/sentinel otherwise.
+
+        mac is a lowercase colon-separated string (e.g. "ea:a2:c7:0e:30:ae").
+        Returns (None, None) if the read fails for any reason.
+        """
+        ...
+
     # Bluetooth
     @abstractmethod
     def bt_scan(self) -> list[dict]: ...

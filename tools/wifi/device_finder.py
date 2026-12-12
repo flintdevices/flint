@@ -7,18 +7,19 @@ from collections import deque
 from typing import TYPE_CHECKING, Any, Callable
 
 from flint.core.nav_mixin import NavigationMixin
+from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
-from flint.ui.monitor_unavailable import MonitorGate
+from flint.ui.monitor_source_gate import MonitorSourceGate
 from flint.ui.primitives import HEADER_H, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import LineChart, RadarPulse, ScrollableTable, SignalMeter
 from tools.wifi._airodump import parse_airodump_csv
-from tools.wifi._iface import resolve_monitor_iface
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, monitor_source_ready
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -32,6 +33,7 @@ _ROW_H = 14
 
 _CSV_PREFIX = "/tmp/flint_devfinder"
 _POLL_INTERVAL = 0.5
+_ONBOARD_RSSI_POLL_S = 0.2
 
 # RSSI -> beep mapping (docs/superpowers/specs/2026-12-11-device-finder-design.md)
 _MIN_DBM = -90.0
@@ -81,12 +83,13 @@ ESC     Exit
     cli_params: list[ParamDef] = []
 
     def __init__(self) -> None:
-        self._gate = MonitorGate()
+        self._gate = MonitorSourceGate()
         self._lock = threading.Lock()
         self._aps: dict[str, dict] = {}
         self._clients: list[dict] = []
         self._running = False
         self._error: str | None = None
+        self._monitor_source: str = "dongle"
         self._selected_network = 0
         self._selected_client = 0
         self._net_table: ScrollableTable | None = None
@@ -132,36 +135,89 @@ ESC     Exit
                 self._running = False
                 return
 
-            iface = resolve_monitor_iface(self._ctx, iface)
-            self._mon_iface = self._ctx.hal.wifi_monitor_mode(iface)
+            self._monitor_source = PrefsStore.load().monitor_source
+            self._mon_iface = enter_monitor_mode(self._ctx, iface)
 
-            argv = [
-                "airodump-ng", self._mon_iface,
-                "--write", _CSV_PREFIX,
-                "--output-format", "csv",
-                "--write-interval", "1",
-                "-a",
-            ]
-            self._spawn_thread = threading.Thread(
-                target=self._ctx.hal.sys_spawn,
-                args=(argv, lambda _: None, lambda: not self._running),
-                daemon=True,
-            )
-            self._spawn_thread.start()
-
-            while self._running:
-                csv_files = sorted(glob.glob(_CSV_PREFIX + "*.csv"))
-                if csv_files:
-                    clients, aps = parse_airodump_csv(csv_files[-1])
-                    with self._lock:
-                        self._clients = clients
-                        self._aps = aps
-                time.sleep(_POLL_INTERVAL)
+            if self._monitor_source == "onboard":
+                self._worker_onboard(self._mon_iface)
+            else:
+                self._worker_dongle(self._mon_iface)
 
         except Exception as e:
             self._error = str(e)[:40]
         finally:
             self._running = False
+
+    def _worker_dongle(self, mon_iface: str) -> None:
+        argv = [
+            "airodump-ng", mon_iface,
+            "--write", _CSV_PREFIX,
+            "--output-format", "csv",
+            "--write-interval", "1",
+            "-a",
+        ]
+        self._spawn_thread = threading.Thread(
+            target=self._ctx.hal.sys_spawn,
+            args=(argv, lambda _: None, lambda: not self._running),
+            daemon=True,
+        )
+        self._spawn_thread.start()
+
+        while self._running:
+            csv_files = sorted(glob.glob(_CSV_PREFIX + "*.csv"))
+            if csv_files:
+                clients, aps = parse_airodump_csv(csv_files[-1])
+                with self._lock:
+                    self._clients = clients
+                    self._aps = aps
+            time.sleep(_POLL_INTERVAL)
+
+    def _worker_onboard(self, mon_iface: str) -> None:
+        """Onboard nexmon has no airodump-ng equivalent: no radiotap means
+        no per-client correlation (see ADR-0033, project memory
+        "project-nexmon-cyw43439-radiotap-crash-bisection"). Networks come
+        from wifi_sniff_beacons (SSID/BSSID/channel — encryption stays
+        unknown); there is no client list onboard, ever.
+
+        RSSI for whichever AP the hunt screen is tracking is
+        opportunistically refreshed by a background poll of
+        wifi_nexmon_last_rssi_mac(). That IOCTL reports a single global
+        "most recent frame" value overwritten by *every* frame received,
+        not just the hunted AP's, so a reading is only ever applied after
+        matching its MAC against an already-discovered AP — a stale/
+        foreign reading is silently dropped rather than risk pointing the
+        hunt beep at the wrong device.
+        """
+        poll_thread = threading.Thread(target=self._poll_onboard_rssi, daemon=True)
+        poll_thread.start()
+        try:
+            self._ctx.hal.wifi_sniff_beacons(mon_iface, self._on_onboard_beacon, lambda: not self._running)
+        finally:
+            poll_thread.join(timeout=2.0)
+
+    def _on_onboard_beacon(self, beacon: dict) -> None:
+        bssid = beacon.get("bssid") or ""
+        if not bssid:
+            return
+        with self._lock:
+            entry = self._aps.setdefault(bssid, {"essid": "", "channel": 0, "encryption": "?", "power": 0})
+            entry["essid"] = beacon.get("ssid") or entry["essid"]
+            if beacon.get("channel"):
+                entry["channel"] = beacon["channel"]
+
+    def _poll_onboard_rssi(self) -> None:
+        while self._running:
+            try:
+                rssi, mac = self._ctx.hal.wifi_nexmon_last_rssi_mac()
+            except Exception:
+                rssi, mac = None, None
+            if rssi is not None and mac:
+                with self._lock:
+                    for bssid, ap in self._aps.items():
+                        if bssid.lower() == mac.lower():
+                            ap["power"] = rssi
+                            break
+            time.sleep(_ONBOARD_RSSI_POLL_S)
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._running = False
@@ -171,7 +227,7 @@ ESC     Exit
         self._spawn_thread = None
         if self._mon_iface:
             try:
-                ctx.hal.wifi_disable_monitor_mode(self._mon_iface)
+                exit_monitor_mode(ctx, self._mon_iface)
             except Exception:
                 pass
             self._mon_iface = None
@@ -186,7 +242,7 @@ ESC     Exit
         if self._running:
             emit({"type": "line", "text": "device finder is already running"})
             return
-        if ctx.hal.wifi_monitor_iface() is None:
+        if not monitor_source_ready(ctx):
             emit({"type": "line", "text": "monitor mode not available"})
             emit({"type": "result", "data": {"error": "monitor mode not available"}})
             return
@@ -309,9 +365,14 @@ ESC     Exit
         bssid = self._selected_network_bssid()
         clients = self._network_clients(bssid)
         if not clients:
+            msg = (
+                "Client list needs a USB monitor dongle"
+                if self._monitor_source == "onboard"
+                else "No devices connected to this network yet"
+            )
             c.text(
                 (_PAD_X, content_top + 8),
-                "No devices connected to this network yet",
+                msg,
                 font=font_xs,
                 fill=_t.muted,
             )
