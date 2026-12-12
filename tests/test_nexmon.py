@@ -69,6 +69,17 @@ def test_gates_to_ready_when_firmware_active(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_gates_to_pending_reboot_when_activated_but_not_rebooted(tool, ctx, monkeypatch):
+    """Activate ran (file copied) but the device hasn't rebooted since —
+    wifi_nexmon_fw_active() is False, same as "never activated", but the
+    tool must tell the user to reboot, not to Activate again."""
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_fw_active", lambda: False)
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_activation_pending_reboot", lambda: True)
+    tool.init(ctx)
+    _wait_for_view(tool, "pending_reboot")
+    tool.deinit(ctx)
+
+
 def test_render_every_view_does_not_raise(tool, ctx):
     ctx.hal.wifi_nexmon_restore_firmware()
     tool.init(ctx)
@@ -77,7 +88,8 @@ def test_render_every_view_does_not_raise(tool, ctx):
     draw = ScaledDraw(img)
     for view in [
         "gate", "activate_warn", "activating", "activate_done",
-        "ready", "restore_warn", "restoring", "restore_done", "error",
+        "pending_reboot", "ready", "restore_warn", "restoring",
+        "restore_done", "error",
     ]:
         tool._view = view
         tool._error = "boom"

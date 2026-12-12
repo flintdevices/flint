@@ -206,6 +206,12 @@ class MockWifiHAL(WifiPort):
     def nexmon_fw_active(self) -> bool:
         return self._nexmon_fw_active
 
+    def nexmon_activation_pending_reboot(self) -> bool:
+        # The mock has no process boundary to reboot across — Activate
+        # takes effect immediately here. Always False; see RealWifiHAL for
+        # the real reboot-gating logic this models.
+        return False
+
     def nexmon_activate_firmware(self) -> None:
         self._nexmon_fw_active = True
 

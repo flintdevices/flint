@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -29,6 +30,20 @@ def _sha256_of(path: str) -> str | None:
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()
     except OSError:
         return None
+
+
+def _system_boot_time() -> float:
+    """Wall-clock time the system booted, derived from /proc/uptime.
+
+    Used to tell apart "firmware file is the patched build because it was
+    already active before this boot" (brcmfmac loaded it at probe time)
+    from "firmware file is the patched build because Activate just copied
+    it over" (brcmfmac is still running the old image in memory until the
+    next reboot) — see nexmon_fw_active()/nexmon_activation_pending_reboot().
+    """
+    with open("/proc/uptime") as f:
+        uptime_seconds = float(f.read().split()[0])
+    return time.time() - uptime_seconds
 
 
 def _parse_iw_link(output: str) -> tuple[int | None, int | None]:
@@ -79,10 +94,12 @@ class RealWifiHAL(WifiPort):
         exec_fn: ExecFn,
         nexmon_fw_path: str = _NEXMON_FW_PATH,
         live_fw_path: str = _LIVE_FW_PATH,
+        boot_time_fn: Callable[[], float] = _system_boot_time,
     ) -> None:
         self._exec = exec_fn
         self._nexmon_fw_path = nexmon_fw_path
         self._live_fw_path = live_fw_path
+        self._boot_time_fn = boot_time_fn
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -274,17 +291,43 @@ class RealWifiHAL(WifiPort):
     # "project-nexmon-181-txh-layer-blocker").
     # ------------------------------------------------------------------
 
-    def nexmon_fw_active(self) -> bool:
-        """True if the live SDIO firmware is the nexmon-patched build.
-
-        A live filesystem probe (hash comparison), not a cached flag — the
-        firmware file can change underneath flint (Activate/Restore, or a
-        user editing it directly) and the next call must see that.
-        """
+    def _live_fw_is_patched_build(self) -> bool:
         live_hash = _sha256_of(self._live_fw_path)
         if live_hash is None:
             return False
         return live_hash == _sha256_of(self._nexmon_fw_path)
+
+    def nexmon_fw_active(self) -> bool:
+        """True if the nexmon-patched firmware is the one brcmfmac actually
+        has loaded right now — not just the one sitting on disk.
+
+        A live filesystem probe (hash comparison), not a cached flag — the
+        firmware file can change underneath flint (Activate/Restore, or a
+        user editing it directly) and the next call must see that. But the
+        hash alone is not enough: brcmfmac only reads firmware at probe
+        time, so a file that was copied into place *after* this boot
+        started cannot be the image the driver is running — that is
+        nexmon_activation_pending_reboot(), not an active firmware.
+        """
+        if not self._live_fw_is_patched_build():
+            return False
+        try:
+            fw_mtime = Path(self._live_fw_path).stat().st_mtime
+        except OSError:
+            return False
+        return fw_mtime <= self._boot_time_fn()
+
+    def nexmon_activation_pending_reboot(self) -> bool:
+        """True if Activate copied the patched firmware onto disk, but the
+        device has not rebooted since — so brcmfmac is still running the
+        old (stock) image in memory. See nexmon_fw_active()."""
+        if not self._live_fw_is_patched_build():
+            return False
+        try:
+            fw_mtime = Path(self._live_fw_path).stat().st_mtime
+        except OSError:
+            return False
+        return fw_mtime > self._boot_time_fn()
 
     def nexmon_activate_firmware(self) -> None:
         """Copy the nexmon-patched firmware over the live SDIO firmware.
@@ -322,11 +365,23 @@ class RealWifiHAL(WifiPort):
         project memory "project-nexmon-monitor-mode-firmware-guard"), so
         this never even reaches the helper when the patched firmware isn't
         the one currently loaded.
+
+        NetworkManager must first let go of wlan0, same as
+        nexmon_set_channel() — it otherwise silently re-associates and can
+        interfere with the raw nexmon state (issue #176). Best-effort: an
+        nmcli failure (e.g. wlan0 already unmanaged) does not block the
+        toggle itself.
         """
         if not self.nexmon_fw_active():
+            if self.nexmon_activation_pending_reboot():
+                raise FlintHWUnavailableError(
+                    "nexmon firmware activated but reboot still pending — "
+                    "reboot before toggling monitor mode"
+                )
             raise FlintHWUnavailableError(
                 "nexmon firmware not active — activate it and reboot before toggling monitor mode"
             )
+        self._exec(["nmcli", "device", "set", "wlan0", "managed", "no"])
         code, out = self._exec([helper("flint-nexmon-toggle"), "on" if enable else "off"])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-toggle failed: {out.strip()}")

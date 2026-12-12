@@ -99,12 +99,18 @@ ESC     Exit
         try:
             fw_active = ctx.hal.wifi_nexmon_fw_active()
             monitor_on = ctx.hal.wifi_nexmon_active() if fw_active else False
+            pending_reboot = False if fw_active else ctx.hal.wifi_nexmon_activation_pending_reboot()
         except Exception as e:
             self._error = str(e)
             self._view = "error"
             return
         self._monitor_on = monitor_on
-        self._view = "ready" if fw_active else "activate_warn"
+        if fw_active:
+            self._view = "ready"
+        elif pending_reboot:
+            self._view = "pending_reboot"
+        else:
+            self._view = "activate_warn"
 
     # ------------------------------------------------------------------
     # Input
@@ -116,6 +122,7 @@ ESC     Exit
             "activate_warn": self._on_key_activate_warn,
             "activating": self._on_key_exit_only,
             "activate_done": self._on_key_done,
+            "pending_reboot": self._on_key_error,
             "ready": self._on_key_ready,
             "restore_warn": self._on_key_restore_warn,
             "restoring": self._on_key_exit_only,
@@ -218,6 +225,7 @@ ESC     Exit
             "activate_warn": self._render_activate_warn,
             "activating": self._render_activating,
             "activate_done": self._render_activate_done,
+            "pending_reboot": self._render_pending_reboot,
             "ready": self._render_ready,
             "restore_warn": self._render_restore_warn,
             "restoring": self._render_restoring,
@@ -264,6 +272,18 @@ ESC     Exit
             draw=c, variant="warning", font=font_xs,
         )
         render_key_hints(c, img, [("OK", "Done")], text_color=_t.muted)
+
+    def _render_pending_reboot(self, c, img, _t, font_sm, font_xs, top, bottom, w, h) -> None:
+        self._step_tracker.steps = _ACTIVATE_STEPS
+        self._step_tracker.current = 1
+        self._step_tracker.render(c, img, (_PAD_X, top, w - _PAD_X * 2, 16))
+        draw_alert(
+            img, (_PAD_X, top + 22, w - _PAD_X, bottom),
+            "Firmware activated. Reboot the device now — "
+            "monitor mode will not work until you do.",
+            draw=c, variant="warning", font=font_xs,
+        )
+        render_key_hints(c, img, [("OK", "Check again"), ("ESC", "Exit")], text_color=_t.muted)
 
     def _render_ready(self, c, img, _t, font_sm, font_xs, top, bottom, w, h) -> None:
         c.text((_PAD_X, top + 2), "FIRMWARE", fill=_t.accent, font=font_xs)

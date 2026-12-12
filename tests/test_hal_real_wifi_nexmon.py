@@ -38,9 +38,16 @@ def live_fw_path(tmp_path):
 
 
 class TestWifiNexmonFwActive:
-    def test_true_when_live_firmware_matches_patched_reference(self, patched_fw, live_fw_path):
+    def test_true_when_live_firmware_matches_patched_reference_and_predates_boot(self, patched_fw, live_fw_path):
+        """The file was already in place before this boot — the driver had
+        the chance to actually load it at probe time."""
         live_fw_path.write_bytes(patched_fw.read_bytes())
-        hal = RealWifiHAL(_make_exec({}), nexmon_fw_path=str(patched_fw), live_fw_path=str(live_fw_path))
+        hal = RealWifiHAL(
+            _make_exec({}),
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
 
         assert hal.nexmon_fw_active() is True
 
@@ -55,6 +62,45 @@ class TestWifiNexmonFwActive:
         hal = RealWifiHAL(_make_exec({}), nexmon_fw_path=str(patched_fw), live_fw_path=str(missing))
 
         assert hal.nexmon_fw_active() is False
+
+    def test_false_when_firmware_copied_after_boot_pending_reboot(self, patched_fw, live_fw_path):
+        """Activate just ran: the file on disk matches, but it was written
+        after this boot started, so brcmfmac is still running the old image
+        in memory (it only reads firmware at probe time). Reporting this as
+        active would let a caller send the monitor-mode toggle IOVAR against
+        stock firmware and hang the SDIO bus (ADR-0033)."""
+        live_fw_path.write_bytes(patched_fw.read_bytes())
+        hal = RealWifiHAL(
+            _make_exec({}),
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime - 1,
+        )
+
+        assert hal.nexmon_fw_active() is False
+        assert hal.nexmon_activation_pending_reboot() is True
+
+    def test_pending_reboot_false_when_firmware_is_stock(self, patched_fw, live_fw_path):
+        live_fw_path.write_bytes(b"stock-firmware-bytes-completely-different")
+        hal = RealWifiHAL(
+            _make_exec({}),
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime - 1,
+        )
+
+        assert hal.nexmon_activation_pending_reboot() is False
+
+    def test_pending_reboot_false_once_rebooted(self, patched_fw, live_fw_path):
+        live_fw_path.write_bytes(patched_fw.read_bytes())
+        hal = RealWifiHAL(
+            _make_exec({}),
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
+
+        assert hal.nexmon_activation_pending_reboot() is False
 
 
 class TestWifiNexmonActivateRestore:
@@ -117,10 +163,39 @@ class TestWifiNexmonActiveSwap:
             calls.append(argv)
             return (0, "")
 
-        hal = RealWifiHAL(exec_fn, nexmon_fw_path=str(patched_fw), live_fw_path=str(live_fw_path))
+        hal = RealWifiHAL(
+            exec_fn,
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
         hal.nexmon_swap(True)
 
-        assert calls == [["/usr/lib/flint/helpers/flint-nexmon-toggle", "on"]]
+        assert calls == [
+            ["nmcli", "device", "set", "wlan0", "managed", "no"],
+            ["/usr/lib/flint/helpers/flint-nexmon-toggle", "on"],
+        ]
+
+    def test_swap_detaches_wlan0_from_networkmanager_first(self, patched_fw, live_fw_path):
+        """nexmon_set_channel() already defends against NetworkManager
+        silently re-associating wlan0 and clobbering raw nexmon state
+        (issue #176). nexmon_swap() operates on the exact same interface
+        and must do the same — an nmcli failure (already unmanaged, nmcli
+        missing) must not block the toggle itself."""
+        live_fw_path.write_bytes(patched_fw.read_bytes())
+
+        def exec_fn(argv):
+            if argv[0] == "nmcli":
+                return (1, "not found")
+            return (0, "")
+
+        hal = RealWifiHAL(
+            exec_fn,
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
+        hal.nexmon_swap(True)  # must not raise
 
     def test_swap_off_calls_toggle_off(self, patched_fw, live_fw_path):
         live_fw_path.write_bytes(patched_fw.read_bytes())
@@ -130,10 +205,18 @@ class TestWifiNexmonActiveSwap:
             calls.append(argv)
             return (0, "")
 
-        hal = RealWifiHAL(exec_fn, nexmon_fw_path=str(patched_fw), live_fw_path=str(live_fw_path))
+        hal = RealWifiHAL(
+            exec_fn,
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
         hal.nexmon_swap(False)
 
-        assert calls == [["/usr/lib/flint/helpers/flint-nexmon-toggle", "off"]]
+        assert calls == [
+            ["nmcli", "device", "set", "wlan0", "managed", "no"],
+            ["/usr/lib/flint/helpers/flint-nexmon-toggle", "off"],
+        ]
 
     def test_swap_raises_on_helper_failure(self, patched_fw, live_fw_path):
         live_fw_path.write_bytes(patched_fw.read_bytes())
@@ -141,6 +224,7 @@ class TestWifiNexmonActiveSwap:
             _make_exec({"/usr/lib/flint/helpers/flint-nexmon-toggle": (1, "bus is down")}),
             nexmon_fw_path=str(patched_fw),
             live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
         )
         with pytest.raises(FlintHWUnavailableError, match="bus is down"):
             hal.nexmon_swap(True)
@@ -161,6 +245,30 @@ class TestWifiNexmonActiveSwap:
         hal = RealWifiHAL(exec_fn, nexmon_fw_path=str(patched_fw), live_fw_path=str(live))
 
         with pytest.raises(FlintHWUnavailableError, match="firmware.*not active"):
+            hal.nexmon_swap(True)
+
+        assert calls == []
+
+    def test_swap_refuses_when_firmware_active_but_reboot_still_pending(self, patched_fw, live_fw_path):
+        """Activate ran but the device hasn't rebooted yet — the file on
+        disk matches the patched build, but brcmfmac is still running the
+        old firmware image in memory. Must refuse exactly like the stock-
+        firmware case, not just check the file hash."""
+        live_fw_path.write_bytes(patched_fw.read_bytes())
+        calls = []
+
+        def exec_fn(argv):
+            calls.append(argv)
+            return (0, "")
+
+        hal = RealWifiHAL(
+            exec_fn,
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime - 1,
+        )
+
+        with pytest.raises(FlintHWUnavailableError, match="reboot"):
             hal.nexmon_swap(True)
 
         assert calls == []
