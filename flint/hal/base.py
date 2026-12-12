@@ -209,6 +209,17 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
+    def wifi_nexmon_activation_pending_reboot(self) -> bool:
+        """True if Activate copied the patched firmware onto disk but the
+        device has not rebooted since — brcmfmac only reads firmware at
+        probe time, so it is still running the old image in memory.
+        wifi_nexmon_fw_active() is False in this state; this method tells
+        a caller *why*, so the UI can ask for a reboot instead of Activate
+        again.
+        """
+        ...
+
+    @abstractmethod
     def wifi_nexmon_activate_firmware(self) -> None:
         """Copy the nexmon-patched firmware over the live SDIO firmware.
 

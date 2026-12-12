@@ -120,8 +120,8 @@ def nav_to(category: str, tool_id: str | None = None) -> list[str]:
 
 _TO_HOME_MENU = ["OK"]  # Home screen → menu carousel
 
-# Within WiFi carousel: Settings is pinned last
-_TO_WIFI_SETTINGS = nav_to("WiFi", "wifi_manager") + ["RIGHT", "OK", "OK"]
+# Within WiFi carousel: Settings is pinned last. KEY2 opens Networks.
+_TO_WIFI_SETTINGS = nav_to("WiFi", "wifi_manager") + [KEY2, "OK", "OK"]
 
 # GPS: opens with live polling
 _START_GPS_INFO = nav_to("GPS", "gps_info")

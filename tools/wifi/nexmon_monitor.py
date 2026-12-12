@@ -4,7 +4,8 @@ A consumer of nexmon, not its manager: this tool turns nexmon monitor mode
 on for its own capture session and off when it stops — exactly like the
 USB-dongle tools (tools/wifi/packet_monitor.py) turn their own monitor mode
 on/off around a capture session. Firmware Activate/Restore is a separate
-concern owned by tools/wifi/nexmon.py; this tool gates on NexmonGate and
+concern owned by the Settings hub's Firmware view
+(tools/wifi/_firmware_view.py); this tool gates on NexmonGate and
 points the user there if the patched firmware isn't active yet.
 
 No radiotap, no injection — a frame-rate counter, not a packet decoder.
@@ -42,7 +43,7 @@ Live frame-rate counter over nexmon monitor mode on the onboard
 WiFi chip (CardputerZero only). No radiotap, no injection — this
 counts frames, it does not decode them.
 
-Requires nexmon firmware active first (Wi-Fi > Nexmon).
+Requires nexmon firmware active first (Wi-Fi > Settings > Firmware).
 
 # Controls
 OK      Start / stop

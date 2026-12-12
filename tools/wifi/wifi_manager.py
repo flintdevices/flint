@@ -10,29 +10,13 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.theme import Theme
 from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
-from pixie.keys import KEY1, KEY2, KEY3
+from pixie.keys import KEY1, KEY2, KEY3, KEY4
 from pixie.widgets.modal import Modal
 from pixie.widgets.scrollable_table import ScrollableTable
 from pixie.text_entry import open_text_entry
 from pixie.widgets.string_editor import StringEditor
-
-_MONITOR_GUIDE_URL = "https://github.com/flintdevices/flint-community#hardware-prerequisites"
-
-
-
-_MONITOR_GUIDE_LINES = [
-    "MONITOR MODE",
-    "Capture raw 802.11 frames without",
-    "associating to a network.",
-    "",
-    "USB DONGLE (no firmware changes)",
-    "Supported: MT7612U, AR9271.",
-    "Plug in — detected automatically.",
-    "Managed WiFi keeps working in",
-    "parallel on the onboard chip.",
-    "",
-    "Full install guide: scan QR code",
-]
+from tools.wifi._firmware_view import FirmwareView
+from tools.wifi._monitor_view import MonitorView
 
 # AP table columns and widths (px) for _render_networks
 _AP_COLUMNS  = ["SSID", "dBm", "SEC"]
@@ -50,20 +34,33 @@ Connect to, disconnect from, and manage Wi-Fi networks.
 
 # Controls — Status
 OK      Toggle radio on/off
-►       Go to Networks
-6       Sniff: go to monitor-mode setup (4 = Radio, 5 = Networks)
+4       Radio on/off (same as OK)
+5       Networks: join and scan
+6       Monitor: source and adapters
+7       Firmware: activate/restore nexmon
 ESC     Exit
 
 # Controls — Networks
 ▲▼      Navigate APs
 OK      Connect / Disconnect
-◄       Back to Status
-5       Rescan (4 = Join the selected network)
-
-# Controls — Monitor Setup
-4       Toggle source: USB Dongle / Onboard (nexmon)
-▲▼      Scroll guide
+4       Join the selected network
+5       Rescan
 ESC     Back to Status
+
+# Controls — Monitor
+4       Toggle source: USB Dongle / Onboard (nexmon)
+▲▼      Select an adapter
+OK      Toggle monitor / managed
+5       Detect adapters again
+6       Firmware
+ESC     Back to Status
+
+# Controls — Firmware
+OK      Activate nexmon firmware
+4       Restore stock firmware (when active)
+ESC     Back to Status
+
+Turning the radio off also turns off onboard monitor mode.
 """
 
     _STATUS_ICON = chr(0xF1EB)  # fa-wifi
@@ -82,13 +79,19 @@ ESC     Back to Status
         self._pending_ap: dict | None = None
         self._ctx: Any = None
         self._icon_lock = threading.Lock()
-        # Monitor state — guarded by _monitor_lock
+        # Monitor/Firmware state — guarded by _monitor_lock
         self._monitor_lock = threading.Lock()
         self._monitor_source: str = ""
         self._monitor_iface: str = ""
-        self._monitor_scroll: int = 0
         self._monitor_error: str | None = None
-        self._monitor_qr: Any = None  # cached QR PIL Image
+        self._monitor_source_pref: str = "dongle"
+        self._fw_active: bool = False
+        self._pending_reboot: bool = False
+        self._monitor_on: bool = False
+        self._interfaces: list[dict] = []
+        self._probed: bool = False
+        self._monitor_view = MonitorView()
+        self._firmware_view = FirmwareView()
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -96,37 +99,81 @@ ESC     Back to Status
 
     def init(self, ctx) -> None:
         self._ctx = ctx
-        self._scanning = True
+        self._scanning = False
         self._nav_init("status")
-        threading.Thread(target=self._fetch_status, args=(ctx,), daemon=True).start()
-        threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
+        self._monitor_view.reset()
+        self._firmware_view.reset()
+        with self._monitor_lock:
+            self._probed = False
+        self._start_probe(ctx)
 
-    def _fetch_status(self, ctx) -> None:
-        try:
-            self._status = ctx.hal.wifi_status()
-        except Exception as e:
-            self._error = str(e)
-        finally:
-            self._scanning = False
-            self._sync_icon(ctx)
+    def _start_probe(self, ctx) -> None:
+        if self._ctx is None or self._scanning:
+            return
+        self._scanning = True
+        threading.Thread(target=self._probe_all, args=(ctx,), daemon=True).start()
 
-    def _fetch_monitor_state(self, ctx) -> None:
+    def _probe_all(self, ctx) -> None:
         try:
-            if PrefsStore.load().monitor_source == "onboard":
-                fw_active = bool(ctx.hal.wifi_nexmon_fw_active())
+            status = ctx.hal.wifi_status()
+            source = PrefsStore.load().monitor_source
+            fw_active = bool(ctx.hal.wifi_nexmon_fw_active())
+            pending = (
+                False
+                if fw_active
+                else bool(ctx.hal.wifi_nexmon_activation_pending_reboot())
+            )
+            monitor_on = (
+                bool(ctx.hal.wifi_nexmon_active())
+                if (fw_active and status.get("enabled"))
+                else False
+            )
+            if source == "onboard":
                 monitor_iface = "wlan0" if fw_active else ""
                 monitor_source = "Onboard (nexmon)" if fw_active else "UNAVAILABLE"
             else:
                 iface = ctx.hal.wifi_monitor_iface()
                 monitor_iface = iface or ""
                 monitor_source = "USB Dongle" if iface else "UNAVAILABLE"
+            interfaces = ctx.hal.wifi_interfaces()
             with self._monitor_lock:
+                self._status = status
+                self._monitor_source_pref = source
+                self._fw_active = fw_active
+                self._pending_reboot = pending
+                self._monitor_on = monitor_on
                 self._monitor_iface = monitor_iface
                 self._monitor_source = monitor_source
                 self._monitor_error = None
+                self._interfaces = interfaces
+                self._probed = True
         except Exception as e:
             with self._monitor_lock:
                 self._monitor_error = str(e)
+                self._probed = True
+        finally:
+            self._scanning = False
+            self._sync_icon(ctx)
+
+    def _snapshot(self) -> dict:
+        with self._monitor_lock:
+            return {
+                "status": self._status,
+                "source_pref": self._monitor_source_pref,
+                "fw_active": self._fw_active,
+                "pending_reboot": self._pending_reboot,
+                "monitor_on": self._monitor_on,
+                "monitor_iface": self._monitor_iface,
+                "interfaces": list(self._interfaces),
+                "error": self._monitor_error,
+                "probed": self._probed,
+                "slot_centers": (
+                    self._ctx.capabilities.action_slot_centers if self._ctx else None
+                ),
+                "slot_key_labels": (
+                    self._ctx.capabilities.action_slot_key_labels if self._ctx else None
+                ),
+            }
 
     def deinit(self, ctx) -> None:
         self._scanning = False
@@ -140,9 +187,18 @@ ESC     Back to Status
         self._ap_table = None
         self._cursor = 0
         self._error = None
+        self._monitor_view.close()
+        self._firmware_view.reset()
         with self._monitor_lock:
-            self._monitor_toggling = False
-        self._monitor_qr = None
+            self._monitor_iface = ""
+            self._monitor_source = ""
+            self._monitor_source_pref = "dongle"
+            self._fw_active = False
+            self._pending_reboot = False
+            self._monitor_on = False
+            self._interfaces = []
+            self._monitor_error = None
+            self._probed = False
 
     def _sync_icon(self, ctx) -> None:
         if ctx is None:
@@ -171,9 +227,11 @@ ESC     Back to Status
         elif self.current_view == "networks":
             self._render_networks(c, img, t, y, font_sm, font_xs)
         elif self.current_view == "monitor":
-            self._render_monitor(c, img, t, y, font_sm, font_xs)
+            self._monitor_view.render(c, img, t, self._snapshot())
+        elif self.current_view == "firmware":
+            self._firmware_view.render(c, img, t, self._snapshot())
 
-        if self._error:
+        if self._error and self.current_view in ("status", "networks"):
             # ADR-0023: every view draws the action bar now; reserve its
             # footprint so this line never lands under it.
             footer_h = ACTION_BAR_H
@@ -257,7 +315,7 @@ ESC     Back to Status
         else:
             c.text((x + 4, y), "OFF", fill=ERROR, font=font_xs)
 
-        render_action_bar(c, img, ["Radio", "Nets", "Sniff"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5, 6
+        render_action_bar(c, img, ["Radio", "Nets", "Setup", "Firm"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5, 6, 7
 
     def _render_networks(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
@@ -293,75 +351,6 @@ ESC     Back to Status
 
         render_action_bar(c, img, ["Join", "Scan"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
-    def _render_monitor(self, c, img, t, y, font_sm, font_xs) -> None:
-        x = t.padding_x
-
-        with self._monitor_lock:
-            monitor_iface = self._monitor_iface
-            monitor_source = self._monitor_source
-            monitor_error = self._monitor_error
-            monitor_scroll = self._monitor_scroll
-
-        is_onboard = PrefsStore.load().monitor_source == "onboard"
-
-        # ── Source status block ─────────────────────────────────────────────
-        c.text((x, y), "ONBOARD (NEXMON)" if is_onboard else "USB DONGLE", fill=t.accent, font=font_xs)
-
-        if monitor_iface:
-            badge, badge_color = "active", SUCCESS
-        else:
-            badge, badge_color = "not active", t.muted
-
-        badge_x = x + 112 if is_onboard else x + 72
-        c.text((badge_x, y), f"[ {badge} ]", fill=badge_color, font=font_xs)
-
-        y += 11
-
-        if monitor_error:
-            c.text((x + 4, y), monitor_error[:48], fill=ERROR, font=font_xs)
-        elif monitor_iface:
-            c.text((x + 4, y), f"{monitor_iface} · {monitor_source}", fill=t.muted, font=font_xs)
-        elif is_onboard:
-            c.text((x + 4, y), "activate in Wi-Fi > Nexmon, then reboot", fill=t.muted, font=font_xs)
-        else:
-            c.text((x + 4, y), "plug in a dongle — detected automatically", fill=t.muted, font=font_xs)
-        y += 12
-
-        # ── Guide + QR ────────────────────────────────────────────────────────
-        c.line([(x, y), (img.width - x, y)], fill=t.muted, width=1)
-        y += 4
-
-        qr_size = 60
-        text_area_w = img.width - x * 2 - qr_size - 6
-        visible_lines = _MONITOR_GUIDE_LINES[monitor_scroll:monitor_scroll + 6]
-        for line in visible_lines:
-            is_heading = line and line[0].isupper() and len(line) > 4
-            c.text((x, y), line[:text_area_w // 6], fill=t.accent if is_heading else t.muted, font=font_xs)
-            y += 11
-
-        # QR code — generated once, cached
-        qr_img = self._get_monitor_qr()
-        if qr_img is not None:
-            qr_x = img.width - x - qr_size
-            qr_y_base = t.status_bar_h + t.padding_y + 28
-            img.paste(qr_img, (qr_x, qr_y_base))
-
-        render_action_bar(c, img, ["Source"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # key 4
-
-    def _get_monitor_qr(self):
-        if self._monitor_qr is not None:
-            return self._monitor_qr
-        try:
-            import qrcode  # type: ignore[import]
-            qr = qrcode.QRCode(box_size=2, border=1)
-            qr.add_data(_MONITOR_GUIDE_URL)
-            qr.make(fit=True)
-            raw = qr.make_image(fill_color="white", back_color="black").convert("RGB")
-            self._monitor_qr = raw.resize((60, 60), 0)  # 0 = NEAREST resampling
-        except Exception:
-            self._monitor_qr = False  # mark as unavailable so we don't retry
-        return self._monitor_qr if self._monitor_qr is not False else None
-
     # ------------------------------------------------------------------
     # Input
     # ------------------------------------------------------------------
@@ -392,38 +381,48 @@ ESC     Back to Status
             return self._on_key_networks(ctx, key)
         elif self.current_view == "monitor":
             return self._on_key_monitor(ctx, key)
+        elif self.current_view == "firmware":
+            return self._on_key_firmware(ctx, key)
         return None
 
     def _on_key_status(self, ctx, key: str) -> str | None:
         if key == "BACK":
             return self._nav_pop()
-        # Slots (ADR-0022): 4 mirrors OK (Radio), 5 mirrors ► (Networks),
-        # 6 opens the monitor-mode (sniffing) setup view.
-        key = {KEY1: "OK", KEY2: "RIGHT", KEY3: "SNIFF"}.get(key, key)
+        # Slots (ADR-0022): 4 mirrors OK (Radio), 5 opens Networks,
+        # 6 opens Monitor setup, 7 opens Firmware.
+        if key == KEY1:
+            key = "OK"
+        elif key == KEY2:
+            self._open_networks(ctx)
+            return None
+        elif key == KEY3:
+            self._nav_push("monitor")
+            self._start_probe(ctx)
+            return None
+        elif key == KEY4:
+            self._nav_push("firmware")
+            self._start_probe(ctx)
+            return None
         if key == "OK":
             self._error = None
             if self._status.get("enabled"):
                 threading.Thread(target=self._do_disable, args=(ctx,), daemon=True).start()
             else:
                 threading.Thread(target=self._do_enable, args=(ctx,), daemon=True).start()
-        elif key == "RIGHT":
-            self._nav_push("networks")
-            if self._status.get("enabled"):
-                with self._scan_lock:
-                    if not self._scanning:
-                        self._scanning = True
-                        should_scan = True
-                    else:
-                        should_scan = False
-                if should_scan:
-                    self._error = None
-                    threading.Thread(target=self._do_scan, args=(ctx,), daemon=True).start()
-        elif key == "SNIFF":
-            self._nav_push("monitor")
-            with self._monitor_lock:
-                self._monitor_scroll = 0
-            threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
         return None
+
+    def _open_networks(self, ctx) -> None:
+        self._nav_push("networks")
+        if self._status.get("enabled"):
+            with self._scan_lock:
+                if not self._scanning:
+                    self._scanning = True
+                    should_scan = True
+                else:
+                    should_scan = False
+            if should_scan:
+                self._error = None
+                threading.Thread(target=self._do_scan, args=(ctx,), daemon=True).start()
 
     def _on_key_networks(self, ctx, key: str) -> str | tuple | None:
         if key in ("BACK", "LEFT"):
@@ -470,28 +469,22 @@ ESC     Back to Status
         t.selected_index = self._cursor
 
     def _on_key_monitor(self, ctx, key: str) -> str | tuple | None:
-        if key == "BACK":
-            threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
+        action = self._monitor_view.on_key(
+            ctx, key, self._snapshot(), lambda: self._start_probe(ctx)
+        )
+        if action == "POP":
             return self._nav_pop()
-        if key == KEY1:  # slot 1: toggle Dongle / Onboard (nexmon) — ADR-0022
-            prefs = PrefsStore.load()
-            prefs.monitor_source = "onboard" if prefs.monitor_source == "dongle" else "dongle"
-            PrefsStore.save(prefs)
-            with self._monitor_lock:
-                self._monitor_iface = ""
-                self._monitor_source = ""
-                self._monitor_error = None
-            threading.Thread(target=self._fetch_monitor_state, args=(ctx,), daemon=True).start()
-            return None
-        if key == "UP":
-            with self._monitor_lock:
-                self._monitor_scroll = max(0, self._monitor_scroll - 1)
-        elif key == "DOWN":
-            with self._monitor_lock:
-                self._monitor_scroll = min(
-                    max(0, len(_MONITOR_GUIDE_LINES) - 6),
-                    self._monitor_scroll + 1,
-                )
+        if action == "FIRM":
+            self._nav_push("firmware")
+            self._start_probe(ctx)
+        return None
+
+    def _on_key_firmware(self, ctx, key: str) -> str | tuple | None:
+        action = self._firmware_view.on_key(
+            ctx, key, self._snapshot(), lambda: self._start_probe(ctx)
+        )
+        if action == "POP":
+            return self._nav_pop()
         return None
 
     def _handle_ok_networks(self, ctx) -> tuple | None:

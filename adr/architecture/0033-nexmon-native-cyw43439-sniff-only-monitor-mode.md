@@ -142,3 +142,50 @@ The patch only exists for firmware build 7.95.49 (not the device's shipped
    capability split (sniff-only vs. needs-injection) that is better designed
    once, as its own backlog item, than rushed alongside this firmware/HAL
    work.
+
+## Amendment — 2026-12-12 (ADR-0035)
+
+The firmware-lifecycle tool in item 7 is no longer a standalone
+`tools/wifi/nexmon.py`. It became the **Firmware** view of the Settings hub
+(`tools/wifi/wifi_manager.py` + `tools/wifi/_firmware_view.py`), reached via
+`Wi-Fi > Settings > Firmware` (slot 7 on the Status view). The
+`nexmon_monitor.py` consumer tool and its `NexmonGate` pointer are unchanged
+apart from that path. The principle in item 7 — firmware lifecycle separate
+from monitor-mode consumption — still holds; the firmware side is now a
+shared Settings view instead of its own tool entry.
+
+## Amendment — 2026-12-12 (issue #181: injection is feasible)
+
+The "no injection, unconditionally" rationale below is **superseded, not the
+product decision**. A real-hardware investigation (issue #181) wrote the
+missing injection path and verified transmission over the air:
+
+- The upstream-reserved `NEX_INJECT_FRAME=408` (`nexioctls.h`) is now
+  implemented in this chip's `wlc_ioctl_hook`, mirroring BCM43430a1's
+  `sendframe.c`: `pkt_buf_get_skb` → `wlc_d11hdrs` → `wlc_get_txh_info` →
+  `wlc_txfifo` (ROM wrappers `0x8929FC` / `0x82B8FC` / `0x834194`), with the
+  scb written to the pktpool `pkttag` slot at `p+0x28` (load-bearing — the
+  43439 `sk_buff` has no named `scb` field; omitting it crashes the firmware
+  on first frame). See `flintdevices/nexmon` branch `flint-cpz`, commit
+  `619a2d22`.
+- Proven: an injected probe request (`SSID "FLINT42"`) from the cpz `wlan0`
+  (`f0:40:af:90:2c:80`, channel 4) was captured by an independent ESP32 radio
+  (Bruce/Marauder sniffer). Deauth/EAPOL/beacon-spam frame formats still need
+  per-attack verification; only raw management-frame TX is proven so far.
+- **Not production-ready for sustained injection.** In `-m1` monitor mode each
+  injected frame leaks its packet (the TX-complete path never frees it in
+  monitor mode), so the packet pool exhausts after ~8–16 frames and
+  `pkt_buf_get_skb` blocks forever — the SDIO bus wedges (`brcmf_proto_bcdc_msg
+  failed w/status -110`) and needs a reboot. Managed-associated injection is
+  stable (90+ frames) but is channel-/AP-bound, so it cannot drive deauth/beacon
+  spam on arbitrary channels. Manual free/deferred free/`txpktpend=0` all fail
+  (crash or not fixed). Tracked as a follow-up; until the TX-complete leak is
+  fixed in the firmware, deauth/beacon-spam/eapol-inject stay dongle-only.
+
+Corrections to the body: "transmit-side attacks are out of scope, unconditionally",
+"this chip cannot do [injection] at all", and "this chip's nexmon patch does not
+support [injection] at all" are all wrong as capability statements (they were only
+"no upstream `injection.c` exists"). The decisions/scope they backed are unchanged:
+flint still ships this path **sniff-only** (Decision item 6), the USB dongle remains
+the default injection-capable path (Decision item 8, ADR-0018), and per-tool
+retrofitting for on-chip injection stays a backlog item (Alternatives item 3).

@@ -29,6 +29,12 @@ class _HAL:
     def wifi_scan(self):                     return self._wifi.scan()
     def wifi_connect(self, ssid, password):  return self._wifi.connect(ssid, password)
     def wifi_disconnect(self):               return self._wifi.disconnect()
+    def wifi_monitor_iface(self):            return self._wifi.monitor_iface()
+    def wifi_interfaces(self):               return self._wifi.interfaces()
+    def wifi_nexmon_fw_active(self):         return self._wifi.nexmon_fw_active()
+    def wifi_nexmon_activation_pending_reboot(self):
+        return self._wifi.nexmon_activation_pending_reboot()
+    def wifi_nexmon_active(self):            return self._wifi.nexmon_active()
     def capabilities(self):                  return _Caps()
 
 
@@ -177,15 +183,22 @@ def test_render_networks_view_radio_off():
 def test_navigate_to_networks():
     tool, ctx = _make_tool()
     assert tool.current_view == "status"
-    tool.on_key(ctx, "RIGHT")
+    tool.on_key(ctx, "KEY2")
     assert tool.current_view == "networks"
 
 
 def test_navigate_to_networks_triggers_scan():
     tool, ctx = _make_tool()
     tool._status = {"enabled": True, "connected_ssid": None, "ip": None}
-    tool.on_key(ctx, "RIGHT")
-    assert tool._scanning is True
+    calls = []
+    real_scan = ctx.hal.wifi_scan
+    ctx.hal.wifi_scan = lambda: (calls.append(1), real_scan())[1]
+    tool.on_key(ctx, "KEY2")
+    for _ in range(20):
+        if calls:
+            break
+        time.sleep(0.05)
+    assert calls
 
 
 def test_navigate_back_to_status():

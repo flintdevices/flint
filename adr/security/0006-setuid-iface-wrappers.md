@@ -119,3 +119,12 @@ call the HAL — never the wrappers directly.
 - Hardware caveat: the wrappers use `ip` + `iw ... set type monitor`. Out-of-tree USB
   drivers (e.g. rtl88x2bu on the TP-Link Archer T3U Plus from the report) may not support
   that sequence; this is unverified on hardware and not covered by this decision.
+
+## Amendment — 2026-12-12 (ADR-0035)
+
+The `monitor_mode` tool (`tools/wifi/monitor_mode.py`) referenced above was
+absorbed into the Settings hub as its **Monitor** view
+(`tools/wifi/_monitor_view.py`, `Wi-Fi > Settings > Monitor`). It still
+lists adapters through `wifi_interfaces()` and switches them via
+`wifi_monitor_mode()` / `wifi_disable_monitor_mode()` — i.e. through the
+wrappers, never directly. The wrapper-only rule is unchanged.
