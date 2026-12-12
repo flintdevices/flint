@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.77] - 2026-12-12
+
+### Wi-Fi
+- **Fixed:** Onboard Wi-Fi scanning (Device Finder, Beacon Monitor, and similar tools) now works reliably in installed packages
+
+---
+
 ## [0.0.76] - 2026-12-12
 
 ### File Manager
