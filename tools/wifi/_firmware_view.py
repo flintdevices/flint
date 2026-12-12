@@ -176,7 +176,7 @@ class FirmwareView:
         font_xs = _default_font(_t.font_size_xs)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "NEXMON", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, "FIRMWARE", title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top = HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
@@ -265,7 +265,7 @@ class FirmwareView:
         )
         c.text((_PAD_X, top + 54), "sniffing tools under WiFi.", fill=_t.muted, font=font_xs)
         render_action_bar(
-            c, img, ["Reset"],
+            c, img, ["Revert"],
             base_centers=state.get("slot_centers"),
             key_labels=state.get("slot_key_labels"),
         )

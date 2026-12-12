@@ -318,6 +318,138 @@ class TestWifiNexmonLastRssiMac:
         assert hal.nexmon_last_rssi_mac() == (None, None)
 
 
+class TestSniffBeaconsNexmonEn10mb:
+    """Onboard nexmon monitor mode (-m1) delivers raw 802.11 frames over a
+    netdev the kernel still reports as EN10MB, so scapy dissects them as
+    Ethernet and haslayer(Dot11) is always False. sniff_beacons() must
+    re-dissect the raw bytes as Dot11 or it records no beacons at all —
+    the exact "stuck scanning, never advances" symptom reported on device.
+    """
+
+    @staticmethod
+    def _build_raw_beacon(bssid: str = "aa:bb:cc:dd:ee:ff") -> bytes:
+        from scapy.layers.dot11 import Dot11, Dot11Beacon, Dot11Elt
+
+        pkt = (
+            Dot11(type=0, subtype=8, addr1="ff:ff:ff:ff:ff:ff", addr2=bssid, addr3=bssid)
+            / Dot11Beacon()
+            / Dot11Elt(ID=0, info=b"TestNet")
+            / Dot11Elt(ID=3, info=bytes([6]))
+        )
+        return bytes(pkt)
+
+    def test_beacon_is_dissected_even_when_scapy_reads_en10mb(self, monkeypatch):
+        from scapy.layers.dot11 import Dot11
+        from scapy.layers.l2 import Ether
+
+        raw_frame = self._build_raw_beacon()
+        # Reproduce scapy's mis-dissection on the EN10MB netdev: the raw
+        # 802.11 bytes come back wrapped as Ethernet, with no Dot11 layer.
+        misdissected = Ether(raw_frame)
+        assert not misdissected.haslayer(Dot11)
+
+        import scapy.all
+
+        def fake_sniff(iface=None, prn=None, stop_filter=None, store=False, **kwargs):
+            prn(misdissected)
+
+        monkeypatch.setattr(scapy.all, "sniff", fake_sniff)
+
+        hal = RealWifiHAL(_make_exec({}))
+        seen: list[dict] = []
+        hal.sniff_beacons("wlan0", seen.append, lambda: False)
+
+        assert seen == [
+            {"ssid": "TestNet", "bssid": "aa:bb:cc:dd:ee:ff", "channel": 6, "rssi": 0}
+        ]
+
+    def test_non_beacon_frames_are_skipped(self, monkeypatch):
+        from scapy.layers.dot11 import Dot11
+
+        data_frame = bytes(Dot11(type=2, subtype=0, addr1="ff:ff:ff:ff:ff:ff",
+                                 addr2="aa:bb:cc:dd:ee:ff", addr3="aa:bb:cc:dd:ee:ff"))
+        from scapy.layers.l2 import Ether
+        misdissected = Ether(data_frame)
+
+        import scapy.all
+
+        def fake_sniff(iface=None, prn=None, stop_filter=None, store=False, **kwargs):
+            prn(misdissected)
+
+        monkeypatch.setattr(scapy.all, "sniff", fake_sniff)
+
+        hal = RealWifiHAL(_make_exec({}))
+        seen: list[dict] = []
+        hal.sniff_beacons("wlan0", seen.append, lambda: False)
+
+        assert seen == []
+
+
+class TestSniffProbesAndPwnagotchiEn10mb:
+    """The same EN10MB mis-dissection affects sniff_probes and
+    sniff_pwnagotchi — they must re-dissect raw bytes as Dot11 too."""
+
+    @staticmethod
+    def _fake_sniff(pkt):
+        def fake(iface=None, prn=None, stop_filter=None, store=False, **kwargs):
+            prn(pkt)
+
+        return fake
+
+    def test_sniff_probes_dissects_en10mb_probe_request(self, monkeypatch):
+        from scapy.layers.dot11 import Dot11, Dot11ProbeReq, Dot11Elt
+        from scapy.layers.l2 import Ether
+
+        probe = bytes(
+            Dot11(type=0, subtype=4, addr1="ff:ff:ff:ff:ff:ff",
+                  addr2="aa:bb:cc:dd:ee:ff", addr3="ff:ff:ff:ff:ff:ff")
+            / Dot11ProbeReq()
+            / Dot11Elt(ID=0, info=b"MyNet")
+        )
+        misdissected = Ether(probe)
+        assert not misdissected.haslayer(Dot11)
+
+        monkeypatch.setattr("scapy.all.sniff", self._fake_sniff(misdissected))
+
+        hal = RealWifiHAL(_make_exec({}))
+        seen: list[tuple] = []
+        hal.sniff_probes(
+            "wlan0",
+            lambda src, ssid, rssi: seen.append((src, ssid, rssi)),
+            lambda: False,
+        )
+
+        assert seen == [("AA:BB:CC:DD:EE:FF", "MyNet", None)]
+
+    def test_sniff_pwnagotchi_dissects_en10mb_peer(self, monkeypatch):
+        from scapy.layers.dot11 import Dot11, Dot11Beacon, Dot11Elt
+        from scapy.layers.l2 import Ether
+
+        json_payload = (
+            b'{"name":"pwny","face":"(^_^)","pwnd_tot":5,"pwnd_run":1,'
+            b'"uptime":100,"version":"1.5.3"}'
+        )
+        pkt = bytes(
+            Dot11(type=0, subtype=8, addr1="ff:ff:ff:ff:ff:ff",
+                  addr2="de:ad:be:ef:de:ad", addr3="aa:bb:cc:dd:ee:ff")
+            / Dot11Beacon()
+            / Dot11Elt(ID=221, info=json_payload)
+        )
+        misdissected = Ether(pkt)
+        assert not misdissected.haslayer(Dot11)
+
+        monkeypatch.setattr("scapy.all.sniff", self._fake_sniff(misdissected))
+
+        hal = RealWifiHAL(_make_exec({}))
+        seen: list[dict] = []
+        hal.sniff_pwnagotchi("wlan0", seen.append, lambda: False)
+
+        assert len(seen) == 1
+        assert seen[0]["name"] == "pwny"
+        assert seen[0]["pwnd_tot"] == 5
+        assert seen[0]["bssid"] == "aa:bb:cc:dd:ee:ff"
+
+
 class TestWifiNexmonSetChannel:
     def test_sets_channel_via_toggle_helper(self):
         calls = []

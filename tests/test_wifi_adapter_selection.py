@@ -366,6 +366,8 @@ def test_human_detector_uses_monitor_capable_iface(ctx):
     t = HumanDetector()
     try:
         t.init(ctx)
+        # monitor-mode entry now runs in the sniff worker, not init()
+        time.sleep(0.05)
         assert calls == ["wlan0mon"]
     finally:
         ctx.hal.wifi_monitor_mode = original

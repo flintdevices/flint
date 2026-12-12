@@ -88,6 +88,25 @@ def _parse_iw_dev(output: str) -> list[tuple[str, str, str]]:
     return result
 
 
+def _as_dot11(pkt: object) -> "object | None":
+    """Return `pkt` re-dissected as an 802.11 frame when scapy read it as Ethernet.
+
+    nexmon onboard monitor mode (-m1) delivers raw 802.11 frames over a netdev
+    the kernel still reports as EN10MB, so scapy dissects them as Ethernet and
+    haslayer(Dot11) is always False. A USB monitor dongle already yields Dot11
+    (with a RadioTap header), so those pass through unchanged. Returns None when
+    the frame cannot be dissected as Dot11.
+    """
+    from scapy.layers.dot11 import Dot11
+
+    if getattr(pkt, "haslayer", lambda _: False)(Dot11):
+        return pkt
+    try:
+        return Dot11(bytes(pkt))  # type: ignore[call-overload]
+    except Exception:
+        return None
+
+
 class RealWifiHAL(WifiPort):
     def __init__(
         self,
@@ -488,9 +507,10 @@ class RealWifiHAL(WifiPort):
             raise FlintHWUnavailableError("scapy is not installed") from exc
 
         def _handler(pkt: object) -> None:
-            dot11 = getattr(pkt, "getlayer", lambda _: None)(Dot11)
-            if dot11 is None:
+            pkt = _as_dot11(pkt)
+            if pkt is None:
                 return
+            dot11 = getattr(pkt, "getlayer", lambda _: None)(Dot11)
             if getattr(dot11, "type", None) != 0 or getattr(dot11, "subtype", None) != 4:
                 return
             src = getattr(dot11, "addr2", None)
@@ -566,7 +586,8 @@ class RealWifiHAL(WifiPort):
         def _handle(pkt: object) -> None:
             if stop_flag():
                 return
-            if not (pkt.haslayer(Dot11Beacon) and pkt.haslayer(Dot11)):  # type: ignore[attr-defined]
+            pkt = _as_dot11(pkt)
+            if pkt is None or not pkt.haslayer(Dot11Beacon):  # type: ignore[attr-defined]
                 return
             dot11 = pkt.getlayer(Dot11)  # type: ignore[attr-defined]
             bssid = dot11.addr3 or ""
@@ -753,7 +774,8 @@ class RealWifiHAL(WifiPort):
         def _handle(pkt: object) -> None:
             if stop_flag():
                 return
-            if not (pkt.haslayer(Dot11Beacon) and pkt.haslayer(Dot11)):  # type: ignore[attr-defined]
+            pkt = _as_dot11(pkt)
+            if pkt is None or not pkt.haslayer(Dot11Beacon):  # type: ignore[attr-defined]
                 return
             dot11 = pkt.getlayer(Dot11)  # type: ignore[attr-defined]
             try:
