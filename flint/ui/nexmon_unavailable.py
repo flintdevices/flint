@@ -15,7 +15,7 @@ _BODY = [
     "onboard WiFi chip (no dongle).",
     "",
     "Go activate it:",
-    "  Wi-Fi > Nexmon",
+    "  Wi-Fi > Settings > Firmware",
     "",
     "A reboot is required after",
     "activating, before this works.",
@@ -30,8 +30,8 @@ class NexmonGate:
     Mirrors MonitorGate (flint/ui/monitor_unavailable.py) for the USB-dongle
     path. Probes ctx.hal.wifi_nexmon_fw_active() in a background thread — it
     hashes a firmware file, so it must never run on the render/init hot path
-    directly — so activating firmware via the Nexmon tool while this tool is
-    open (then coming back) is picked up without restarting flint.
+    directly — so activating firmware via Settings > Firmware while this tool
+    is open (then coming back) is picked up without restarting flint.
 
     Usage in a tool:
         __init__:  self._gate = NexmonGate()

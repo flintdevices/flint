@@ -148,14 +148,31 @@ class RealWifiHAL(WifiPort):
             raise FlintHWUnavailableError(f"nmcli radio wifi on failed: {out.strip()}")
 
     def disable(self) -> None:
+        # Invariant (ADR-0036): radio OFF ⇒ onboard monitor OFF. Turning the
+        # radio off while nexmon monitor mode is active wedges the SDIO bus
+        # (brcmf_proto_bcdc_msg -110), so stop the monitor and hand wlan0
+        # back to NetworkManager first. If any of that cannot be done, keep
+        # the radio on and surface the error instead of risking the bus.
+        if self.nexmon_fw_active():
+            try:
+                monitor_on = self.nexmon_active()
+            except FlintHWUnavailableError as e:
+                raise FlintHWUnavailableError(
+                    f"cannot turn Wi-Fi radio off: {e}"
+                ) from e
+            if monitor_on:
+                try:
+                    self.nexmon_swap(False)
+                except FlintHWUnavailableError as e:
+                    raise FlintHWUnavailableError(
+                        f"cannot turn Wi-Fi radio off: {e}"
+                    ) from e
+            code, out = self._exec(["nmcli", "device", "set", "wlan0", "managed", "yes"])
+            if code != 0:
+                raise FlintHWUnavailableError(f"nmcli manage wlan0 failed: {out.strip()}")
         code, out = self._exec(["nmcli", "radio", "wifi", "off"])
         if code != 0:
-            msg = out.strip()
-            # NetworkManager cannot toggle the radio when wlan0 is in monitor mode
-            # (it is unmanaged). This is not an error worth surfacing to the user.
-            if "failed to set" in msg.lower() or "not managed" in msg.lower():
-                return
-            raise FlintHWUnavailableError(f"nmcli radio wifi off failed: {msg}")
+            raise FlintHWUnavailableError(f"nmcli radio wifi off failed: {out.strip()}")
 
     def status(self) -> dict:
         code, out = self._exec(["nmcli", "-t", "-f", "WIFI", "radio"])
@@ -381,6 +398,13 @@ class RealWifiHAL(WifiPort):
             raise FlintHWUnavailableError(
                 "nexmon firmware not active — activate it and reboot before toggling monitor mode"
             )
+        if enable:
+            # Monitor mode needs the radio on. A sniffer started while the
+            # radio was off would otherwise recreate the invalid state that
+            # wedges the SDIO bus (see disable() / ADR-0036).
+            code, out = self._exec(["nmcli", "radio", "wifi", "on"])
+            if code != 0:
+                raise FlintHWUnavailableError(f"nmcli radio wifi on failed: {out.strip()}")
         self._exec(["nmcli", "device", "set", "wlan0", "managed", "no"])
         code, out = self._exec([helper("flint-nexmon-toggle"), "on" if enable else "off"])
         if code != 0:

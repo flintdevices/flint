@@ -53,6 +53,9 @@ class MockWifiHAL(WifiPort):
         self._enabled = True
 
     def disable(self) -> None:
+        # Mirror RealWifiHAL.disable() / ADR-0036: never leave monitor mode
+        # active while the radio is off.
+        self._nexmon_monitor_active = False
         self._enabled = False
         self._connected_ssid = None
 
@@ -227,6 +230,9 @@ class MockWifiHAL(WifiPort):
             raise FlintHWUnavailableError(
                 "nexmon firmware not active — activate it and reboot before toggling monitor mode"
             )
+        if enable:
+            # Mirror RealWifiHAL: a monitor session requires the radio on.
+            self._enabled = True
         self._nexmon_monitor_active = enable
 
     def nexmon_last_rssi_mac(self) -> tuple[int | None, str | None]:

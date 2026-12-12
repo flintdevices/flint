@@ -142,3 +142,14 @@ The patch only exists for firmware build 7.95.49 (not the device's shipped
    capability split (sniff-only vs. needs-injection) that is better designed
    once, as its own backlog item, than rushed alongside this firmware/HAL
    work.
+
+## Amendment — 2026-12-12 (ADR-0035)
+
+The firmware-lifecycle tool in item 7 is no longer a standalone
+`tools/wifi/nexmon.py`. It became the **Firmware** view of the Settings hub
+(`tools/wifi/wifi_manager.py` + `tools/wifi/_firmware_view.py`), reached via
+`Wi-Fi > Settings > Firmware` (slot 7 on the Status view). The
+`nexmon_monitor.py` consumer tool and its `NexmonGate` pointer are unchanged
+apart from that path. The principle in item 7 — firmware lifecycle separate
+from monitor-mode consumption — still holds; the firmware side is now a
+shared Settings view instead of its own tool entry.

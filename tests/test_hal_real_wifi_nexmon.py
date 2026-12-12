@@ -172,6 +172,7 @@ class TestWifiNexmonActiveSwap:
         hal.nexmon_swap(True)
 
         assert calls == [
+            ["nmcli", "radio", "wifi", "on"],
             ["nmcli", "device", "set", "wlan0", "managed", "no"],
             ["/usr/lib/flint/helpers/flint-nexmon-toggle", "on"],
         ]
@@ -185,6 +186,8 @@ class TestWifiNexmonActiveSwap:
         live_fw_path.write_bytes(patched_fw.read_bytes())
 
         def exec_fn(argv):
+            if argv[0] == "nmcli" and "radio" in argv:
+                return (0, "")  # the radio must be on before monitor mode
             if argv[0] == "nmcli":
                 return (1, "not found")
             return (0, "")
@@ -221,7 +224,10 @@ class TestWifiNexmonActiveSwap:
     def test_swap_raises_on_helper_failure(self, patched_fw, live_fw_path):
         live_fw_path.write_bytes(patched_fw.read_bytes())
         hal = RealWifiHAL(
-            _make_exec({"/usr/lib/flint/helpers/flint-nexmon-toggle": (1, "bus is down")}),
+            _make_exec({
+                "nmcli radio wifi on": (0, ""),
+                "/usr/lib/flint/helpers/flint-nexmon-toggle": (1, "bus is down"),
+            }),
             nexmon_fw_path=str(patched_fw),
             live_fw_path=str(live_fw_path),
             boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
@@ -347,3 +353,126 @@ class TestWifiNexmonSetChannel:
 
         with pytest.raises(FlintHWUnavailableError, match="nexutil -k failed"):
             hal.nexmon_set_channel(1)
+
+
+class TestWifiDisableRadioCoordination:
+    """Radio off must never happen while the onboard nexmon monitor is on.
+
+    Turning the radio off with monitor mode active wedges the SDIO bus
+    (brcmf_proto_bcdc_msg -110, journalctl -b -1 on cpz2) and leaves
+    flint-nexmon-toggle status blocking past its 10 s timeout.
+    """
+
+    @staticmethod
+    def _hal(patched_fw, live_fw_path, calls, status_response=(0, "1\n")):
+        live_fw_path.write_bytes(patched_fw.read_bytes())
+
+        def exec_fn(argv):
+            calls.append(argv)
+            if argv[-1] == "status":
+                return status_response
+            return (0, "")
+
+        return RealWifiHAL(
+            exec_fn,
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
+
+    def test_disable_stops_monitor_and_remans_wlan0_before_radio_off(self, patched_fw, live_fw_path):
+        calls = []
+        hal = self._hal(patched_fw, live_fw_path, calls)
+
+        hal.disable()
+
+        assert calls == [
+            ["/usr/lib/flint/helpers/flint-nexmon-toggle", "status"],
+            ["nmcli", "device", "set", "wlan0", "managed", "no"],
+            ["/usr/lib/flint/helpers/flint-nexmon-toggle", "off"],
+            ["nmcli", "device", "set", "wlan0", "managed", "yes"],
+            ["nmcli", "radio", "wifi", "off"],
+        ]
+
+    def test_disable_refuses_radio_off_when_monitor_state_is_unreadable(self, patched_fw, live_fw_path):
+        calls = []
+        hal = self._hal(
+            patched_fw, live_fw_path, calls,
+            status_response=(1, "Command timed out after 10 seconds"),
+        )
+
+        with pytest.raises(FlintHWUnavailableError, match="cannot turn Wi-Fi radio off"):
+            hal.disable()
+
+        assert ["nmcli", "radio", "wifi", "off"] not in calls
+
+    def test_disable_remans_wlan0_even_when_monitor_is_already_off(self, patched_fw, live_fw_path):
+        calls = []
+        hal = self._hal(patched_fw, live_fw_path, calls, status_response=(0, "0\n"))
+
+        hal.disable()
+
+        assert ["nmcli", "device", "set", "wlan0", "managed", "yes"] in calls
+        assert ["/usr/lib/flint/helpers/flint-nexmon-toggle", "off"] not in calls
+        assert calls[-1] == ["nmcli", "radio", "wifi", "off"]
+
+    def test_disable_skips_nexmon_when_firmware_is_stock(self, patched_fw, live_fw_path):
+        live_fw_path.write_bytes(b"stock-firmware-bytes")
+        calls = []
+
+        def exec_fn(argv):
+            calls.append(argv)
+            return (0, "")
+
+        hal = RealWifiHAL(
+            exec_fn,
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+        )
+
+        hal.disable()
+
+        assert calls == [["nmcli", "radio", "wifi", "off"]]
+
+    def test_disable_surfaces_radio_off_failure(self, patched_fw, live_fw_path):
+        live_fw_path.write_bytes(b"stock-firmware-bytes")
+        calls = []
+
+        def exec_fn(argv):
+            calls.append(argv)
+            if argv[:4] == ["nmcli", "radio", "wifi", "off"]:
+                return (1, "not managed")
+            return (0, "")
+
+        hal = RealWifiHAL(
+            exec_fn,
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+        )
+
+        with pytest.raises(FlintHWUnavailableError, match="not managed"):
+            hal.disable()
+
+
+class TestWifiNexmonSwapRadioPower:
+    def test_swap_on_raises_when_radio_cannot_be_enabled(self, patched_fw, live_fw_path):
+        live_fw_path.write_bytes(patched_fw.read_bytes())
+        calls = []
+
+        def exec_fn(argv):
+            calls.append(argv)
+            if argv[:4] == ["nmcli", "radio", "wifi", "on"]:
+                return (1, "radio blocked by rfkill")
+            return (0, "")
+
+        hal = RealWifiHAL(
+            exec_fn,
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
+
+        with pytest.raises(FlintHWUnavailableError, match="radio blocked"):
+            hal.nexmon_swap(True)
+
+        assert ["/usr/lib/flint/helpers/flint-nexmon-toggle", "on"] not in calls

@@ -1,6 +1,7 @@
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import threading
 import time
 
 import pytest
@@ -11,7 +12,7 @@ from flint.core.errors import FlintHWUnavailableError
 from flint.display.config import ScaledDraw
 from flint.hal.factory import get_hal
 from flint.ui.theme import Theme
-from tools.wifi.monitor_mode import MonitorModeTool
+from tools.wifi.wifi_manager import WifiManagerTool
 
 
 @pytest.fixture
@@ -21,7 +22,7 @@ def ctx():
 
 @pytest.fixture
 def tool(ctx):
-    t = MonitorModeTool()
+    t = WifiManagerTool()
     yield t
     t.deinit(ctx)
 
@@ -38,69 +39,79 @@ def _wait(cond, timeout=2.0):
 def _render(tool):
     img = Image.new("RGB", (320, 170))
     tool.render(ScaledDraw(img), img, Theme())
+    return img
 
 
-def _loaded(tool):
-    """Render once (applies worker results) and report whether rows are ready."""
+def _wait_probe(tool):
+    assert _wait(lambda: tool._probed and not tool._scanning)
+
+
+def _open_monitor(tool, ctx):
+    tool.init(ctx)
+    _wait_probe(tool)
+    tool.on_key(ctx, "KEY3")
+    assert tool.current_view == "monitor"
     _render(tool)
-    return tool.rows is not None
 
 
-def _item(tool, name):
-    return next(i for i in tool.rows if getattr(i, "name", None) == name)
+def _modes(tool):
+    return {i["name"]: i.get("mode") for i in tool._snapshot()["interfaces"]}
+
+
+def _wait_mode(tool, name, mode, timeout=2.0):
+    def cond():
+        _render(tool)
+        return _modes(tool).get(name) == mode
+
+    assert _wait(cond, timeout), f"{name} never reached {mode!r}: {_modes(tool)}"
 
 
 def test_init_is_fast_and_loads_interfaces(tool, ctx):
     t0 = time.perf_counter()
     tool.init(ctx)
     assert time.perf_counter() - t0 < 0.016
-    assert _wait(lambda: _loaded(tool))
-    names = [getattr(i, "name", None) for i in tool.rows]
-    assert "wlan1" in names
-    assert _item(tool, "wlan1").label == "wlan1 USB"
-    assert _item(tool, "wlan2").label == "wlan2"
-    assert _item(tool, "wlan1").value == "managed"
-    assert _item(tool, "wlan2").value == "monitor"
+    _wait_probe(tool)
+    ifaces = {i["name"]: i for i in tool._snapshot()["interfaces"]}
+    assert "wlan1" in ifaces
+    assert ifaces["wlan1"].get("usb") is True
+    assert ifaces["wlan1"].get("mode") == "managed"
+    assert ifaces["wlan2"].get("mode") == "monitor"
 
 
 def test_ok_switches_managed_interface_to_monitor(tool, ctx):
-    tool.init(ctx)
-    assert _wait(lambda: _loaded(tool))
-    assert tool.rows[0].name == "wlan1"
+    _open_monitor(tool, ctx)
+    assert tool._monitor_view._cursor == 0
+    assert _modes(tool)["wlan1"] == "managed"
 
     assert tool.on_key(ctx, "OK") is None
 
-    assert _wait(lambda: (_render(tool), _item(tool, "wlan1").value == "monitor" and not tool.busy)[1])
+    _wait_mode(tool, "wlan1", "monitor")
     assert {i["name"]: i["mode"] for i in ctx.hal.wifi_interfaces()}["wlan1"] == "monitor"
 
 
 def test_switch_back_to_managed(tool, ctx):
-    tool.init(ctx)
-    assert _wait(lambda: _loaded(tool))
+    _open_monitor(tool, ctx)
     tool.on_key(ctx, "DOWN")  # wlan2, already monitor
     tool.on_key(ctx, "OK")
-    assert _wait(lambda: (_render(tool), _item(tool, "wlan2").value == "managed" and not tool.busy)[1])
+    _wait_mode(tool, "wlan2", "managed")
     assert {i["name"]: i["mode"] for i in ctx.hal.wifi_interfaces()}["wlan2"] == "managed"
 
 
-def test_failure_reverts_value_and_shows_error(tool, ctx, monkeypatch):
+def test_failure_shows_error_and_keeps_mode(tool, ctx, monkeypatch):
     def boom(iface):
         raise FlintHWUnavailableError("flint-iface-monitor failed: kaboom")
 
     monkeypatch.setattr(ctx.hal, "wifi_monitor_mode", boom)
-    tool.init(ctx)
-    assert _wait(lambda: _loaded(tool))
+    _open_monitor(tool, ctx)
 
     tool.on_key(ctx, "OK")
 
-    assert _wait(lambda: (_render(tool), not tool.busy)[1])
-    item = _item(tool, "wlan1")
-    assert item.value == "managed"
-    assert "kaboom" in (item.sublabel or "")
+    assert _wait(lambda: (_render(tool), not tool._monitor_view.busy)[1])
+    assert "kaboom" in (tool._monitor_view._error or "")
+    assert _modes(tool)["wlan1"] == "managed"
 
 
 def test_keys_ignored_while_switch_in_flight(tool, ctx, monkeypatch):
-    import threading
     gate = threading.Event()
     calls = []
 
@@ -110,13 +121,12 @@ def test_keys_ignored_while_switch_in_flight(tool, ctx, monkeypatch):
         return iface
 
     monkeypatch.setattr(ctx.hal, "wifi_monitor_mode", slow)
-    tool.init(ctx)
-    assert _wait(lambda: _loaded(tool))
+    _open_monitor(tool, ctx)
 
     tool.on_key(ctx, "OK")
     tool.on_key(ctx, "OK")  # second press while first is running
     gate.set()
-    assert _wait(lambda: (_render(tool), not tool.busy)[1])
+    assert _wait(lambda: (_render(tool), not tool._monitor_view.busy)[1])
     assert calls == ["wlan1"]
 
 
@@ -129,20 +139,22 @@ def test_detect_slot_refreshes_list(tool, ctx, monkeypatch):
         return real()
 
     monkeypatch.setattr(ctx.hal, "wifi_interfaces", counting)
-    tool.init(ctx)
-    assert _wait(lambda: _loaded(tool))
-    tool.on_key(ctx, "KEY1")
-    assert _wait(lambda: (_render(tool), len(seen) >= 2)[1])
+    _open_monitor(tool, ctx)
+    before = len(seen)
+    tool.on_key(ctx, "KEY2")
+    assert _wait(lambda: (_render(tool), len(seen) > before)[1])
 
 
 def test_empty_list_shows_hint(tool, ctx, monkeypatch):
+    calls = []
     monkeypatch.setattr(ctx.hal, "wifi_interfaces", lambda: [])
-    tool.init(ctx)
-    assert _wait(lambda: _loaded(tool))
-    assert len(tool.rows) == 1
-    assert tool.rows[0].choices is None
-    assert "monitor" in (tool.rows[0].sublabel or "").lower()
+    monkeypatch.setattr(ctx.hal, "wifi_monitor_mode", lambda iface: calls.append(iface))
+    _open_monitor(tool, ctx)
+
+    assert tool._snapshot()["interfaces"] == []
     assert tool.on_key(ctx, "OK") is None  # nothing to toggle, no crash
+    assert calls == []
+    _render(tool)
 
 
 def test_listing_error_is_shown(tool, ctx, monkeypatch):
@@ -150,22 +162,31 @@ def test_listing_error_is_shown(tool, ctx, monkeypatch):
         raise FlintHWUnavailableError("iw dev failed — no wireless subsystem?")
 
     monkeypatch.setattr(ctx.hal, "wifi_interfaces", boom)
-    tool.init(ctx)
-    assert _wait(lambda: _loaded(tool))
-    assert "iw dev failed" in (tool.rows[0].sublabel or "")
+    _open_monitor(tool, ctx)
+    assert "iw dev failed" in (tool._snapshot()["error"] or "")
+    _render(tool)  # must not raise
 
 
-def test_back_exits(tool, ctx):
+def test_back_exits_from_status_and_monitor_pops(tool, ctx):
     tool.init(ctx)
+    _wait_probe(tool)
+
     assert tool.on_key(ctx, "BACK") == "BACK"
 
+    tool.init(ctx)
+    _wait_probe(tool)
+    tool.on_key(ctx, "KEY3")
+    assert tool.current_view == "monitor"
+    assert tool.on_key(ctx, "BACK") is None
+    assert tool.current_view == "status"
 
-def test_render_before_load_does_not_raise(tool, ctx):
-    _render(tool)  # init not called yet / still loading
+
+def test_render_before_load_does_not_raise(tool):
+    _render(tool)  # init not called yet
 
 
 def test_deinit_is_idempotent_and_late_results_are_safe(tool, ctx):
-    tool.init(ctx)
+    _open_monitor(tool, ctx)
     tool.deinit(ctx)
     tool.deinit(ctx)
     time.sleep(0.05)
@@ -174,5 +195,7 @@ def test_deinit_is_idempotent_and_late_results_are_safe(tool, ctx):
 
 def test_screen_uses_board_slot_geometry(tool, ctx):
     tool.init(ctx)
-    assert tool._screen.slot_centers == ctx.capabilities.action_slot_centers
-    assert tool._screen.slot_key_labels == ctx.capabilities.action_slot_key_labels
+    _wait_probe(tool)
+    snap = tool._snapshot()
+    assert snap["slot_centers"] == ctx.capabilities.action_slot_centers
+    assert snap["slot_key_labels"] == ctx.capabilities.action_slot_key_labels

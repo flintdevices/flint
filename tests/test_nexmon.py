@@ -9,6 +9,7 @@ from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
+from flint.ui.theme import Theme
 from pixie.keys import KEY1
 
 
@@ -19,14 +20,19 @@ def ctx():
 
 @pytest.fixture
 def tool():
-    from tools.wifi.nexmon import NexmonTool
-    return NexmonTool()
+    from tools.wifi.wifi_manager import WifiManagerTool
+    return WifiManagerTool()
 
 
-def test_tool_registered():
+def _render(tool):
+    img = Image.new("RGB", (320, 170))
+    tool.render(ScaledDraw(img), img, Theme())
+
+
+def test_hub_registered_with_firmware_view():
     reg = Registry()
     reg.discover("tools")
-    tool = reg.get("nexmon")
+    tool = reg.get("wifi_manager")
     assert tool is not None
     assert tool.name
     assert tool.category == "WiFi"
@@ -49,22 +55,32 @@ def test_deinit_idempotent(tool, ctx):
 def _wait_for_view(tool, view, timeout=1.0):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if tool._view == view:
+        _render(tool)
+        if tool._firmware_view._view == view:
             return
         time.sleep(0.005)
-    raise AssertionError(f"tool never reached view {view!r} (stuck at {tool._view!r})")
+    raise AssertionError(
+        f"firmware view never reached {view!r} "
+        f"(stuck at {tool._firmware_view._view!r})"
+    )
+
+
+def _open_firmware(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "KEY4")
+    assert tool.current_view == "firmware"
 
 
 def test_gates_to_activate_warn_when_firmware_not_active(tool, ctx):
     ctx.hal.wifi_nexmon_restore_firmware()
-    tool.init(ctx)
+    _open_firmware(tool, ctx)
     _wait_for_view(tool, "activate_warn")
     tool.deinit(ctx)
 
 
 def test_gates_to_ready_when_firmware_active(tool, ctx):
     ctx.hal.wifi_nexmon_activate_firmware()
-    tool.init(ctx)
+    _open_firmware(tool, ctx)
     _wait_for_view(tool, "ready")
     tool.deinit(ctx)
 
@@ -72,34 +88,36 @@ def test_gates_to_ready_when_firmware_active(tool, ctx):
 def test_gates_to_pending_reboot_when_activated_but_not_rebooted(tool, ctx, monkeypatch):
     """Activate ran (file copied) but the device hasn't rebooted since —
     wifi_nexmon_fw_active() is False, same as "never activated", but the
-    tool must tell the user to reboot, not to Activate again."""
+    view must tell the user to reboot, not to Activate again."""
     monkeypatch.setattr(ctx.hal, "wifi_nexmon_fw_active", lambda: False)
     monkeypatch.setattr(ctx.hal, "wifi_nexmon_activation_pending_reboot", lambda: True)
-    tool.init(ctx)
+    _open_firmware(tool, ctx)
     _wait_for_view(tool, "pending_reboot")
     tool.deinit(ctx)
 
 
 def test_render_every_view_does_not_raise(tool, ctx):
     ctx.hal.wifi_nexmon_restore_firmware()
-    tool.init(ctx)
+    _open_firmware(tool, ctx)
     _wait_for_view(tool, "activate_warn")
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
+    state = tool._snapshot()
+    state["probed"] = False
     for view in [
         "gate", "activate_warn", "activating", "activate_done",
         "pending_reboot", "ready", "restore_warn", "restoring",
         "restore_done", "error",
     ]:
-        tool._view = view
-        tool._error = "boom"
-        tool.render(draw, img)
+        tool._firmware_view._view = view
+        tool._firmware_view._error = "boom"
+        tool._firmware_view.render(draw, img, Theme(), state)
     tool.deinit(ctx)
 
 
 def test_full_activate_to_restore_flow(tool, ctx):
     ctx.hal.wifi_nexmon_restore_firmware()
-    tool.init(ctx)
+    _open_firmware(tool, ctx)
     _wait_for_view(tool, "activate_warn")
 
     tool.on_key(ctx, "OK")
@@ -108,11 +126,11 @@ def test_full_activate_to_restore_flow(tool, ctx):
 
     # Re-gate as if the tool were reopened after the (simulated) reboot.
     tool2 = type(tool)()
-    tool2.init(ctx)
+    _open_firmware(tool2, ctx)
     _wait_for_view(tool2, "ready")
 
     tool2.on_key(ctx, KEY1)  # go to restore warning
-    assert tool2._view == "restore_warn"
+    assert tool2._firmware_view._view == "restore_warn"
     tool2.on_key(ctx, "OK")
     _wait_for_view(tool2, "restore_done")
     assert ctx.hal.wifi_nexmon_fw_active() is False
@@ -122,10 +140,10 @@ def test_full_activate_to_restore_flow(tool, ctx):
 
 
 def test_ready_view_does_not_toggle_monitor_mode(tool, ctx):
-    # This tool manages firmware only — monitor on/off is a consumer
-    # tool's concern (e.g. tools/wifi/nexmon_monitor.py), not this one's.
+    # Firmware view manages firmware only — monitor on/off is a consumer
+    # tool's concern (e.g. tools/wifi/nexmon_monitor.py), not this view's.
     ctx.hal.wifi_nexmon_activate_firmware()
-    tool.init(ctx)
+    _open_firmware(tool, ctx)
     _wait_for_view(tool, "ready")
 
     tool.on_key(ctx, "OK")

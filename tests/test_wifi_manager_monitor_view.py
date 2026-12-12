@@ -94,26 +94,35 @@ def test_monitor_view_renders_probe_error(tool, ctx, monkeypatch):
     tool.deinit(ctx)
 
 
-def test_monitor_view_has_no_toggle_or_install_actions(tool, ctx):
-    """Monitor Setup is a read-only dongle status view — OK is not wired to anything."""
+def test_monitor_view_ok_toggles_adapter(tool, ctx):
+    """OK on the Monitor view switches the selected adapter to monitor mode."""
     tool.init(ctx)
     time.sleep(0.05)
     tool.on_key(ctx, "KEY3")
-    result = tool.on_key(ctx, "OK")
-    assert result is None
+    assert tool._snapshot()["interfaces"]
+    assert tool.on_key(ctx, "OK") is None
+
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline:
+        img = Image.new("RGB", (320, 170))
+        tool.render(ScaledDraw(img), img, Theme())
+        modes = {i["name"]: i["mode"] for i in tool._snapshot()["interfaces"]}
+        if modes.get("wlan1") == "monitor":
+            break
+        time.sleep(0.01)
+    assert modes.get("wlan1") == "monitor"
     tool.deinit(ctx)
 
 
-def test_up_down_in_monitor_scrolls_guide(tool, ctx):
+def test_up_down_in_monitor_moves_adapter_cursor(tool, ctx):
     tool.init(ctx)
     time.sleep(0.05)
     tool.on_key(ctx, "KEY3")
+    assert tool._monitor_view._cursor == 0
     tool.on_key(ctx, "DOWN")
-    with tool._monitor_lock:
-        assert tool._monitor_scroll == 1
+    assert tool._monitor_view._cursor == 1
     tool.on_key(ctx, "UP")
-    with tool._monitor_lock:
-        assert tool._monitor_scroll == 0
+    assert tool._monitor_view._cursor == 0
     tool.deinit(ctx)
 
 
@@ -128,7 +137,7 @@ def test_networks_view_not_blocked_when_dongle_connected(tool, ctx, monkeypatch)
 
     tool.init(ctx)
     time.sleep(0.05)
-    tool.on_key(ctx, "RIGHT")  # go to networks
+    tool.on_key(ctx, "KEY2")  # go to networks
     assert tool.current_view == "networks"
 
     img = Image.new("RGB", (320, 170))
