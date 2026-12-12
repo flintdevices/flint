@@ -202,3 +202,40 @@ class TestWifiNexmonLastRssiMac:
         }))
 
         assert hal.nexmon_last_rssi_mac() == (None, None)
+
+
+class TestWifiNexmonSetChannel:
+    def test_sets_channel_via_toggle_helper(self):
+        calls = []
+
+        def exec_fn(argv):
+            calls.append(argv)
+            return (0, "")
+
+        hal = RealWifiHAL(exec_fn)
+        hal.nexmon_set_channel(6)
+
+        assert ["nmcli", "device", "set", "wlan0", "managed", "no"] in calls
+        assert ["/usr/lib/flint/helpers/flint-nexmon-toggle", "channel", "6"] in calls
+
+    def test_nmcli_failure_does_not_block_channel_set(self):
+        """nmcli may fail harmlessly (e.g. wlan0 already unmanaged) -- only
+        the nexutil channel set itself must be able to raise."""
+        def exec_fn(argv):
+            if argv[0] == "nmcli":
+                return (1, "not found")
+            return (0, "")
+
+        hal = RealWifiHAL(exec_fn)
+        hal.nexmon_set_channel(11)  # must not raise
+
+    def test_raises_on_helper_failure(self):
+        def exec_fn(argv):
+            if argv[0] == "nmcli":
+                return (0, "")
+            return (1, "nexutil -k failed")
+
+        hal = RealWifiHAL(exec_fn)
+
+        with pytest.raises(FlintHWUnavailableError, match="nexutil -k failed"):
+            hal.nexmon_set_channel(1)

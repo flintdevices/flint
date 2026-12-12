@@ -19,7 +19,12 @@ from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import LineChart, RadarPulse, ScrollableTable, SignalMeter
 from tools.wifi._airodump import parse_airodump_csv
-from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, monitor_source_ready
+from tools.wifi._iface import (
+    enter_monitor_mode,
+    exit_monitor_mode,
+    monitor_source_ready,
+    start_onboard_channel_hop,
+)
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -96,6 +101,7 @@ ESC     Exit
         self._cli_table: ScrollableTable | None = None
         self._spawn_thread: threading.Thread | None = None
         self._mon_iface: str | None = None
+        self._stop_hop: Callable[[], None] | None = None
         self._iface: str = ""
         self._hunt_target: dict | None = None
         self._hunt_active = False
@@ -137,6 +143,7 @@ ESC     Exit
 
             self._monitor_source = PrefsStore.load().monitor_source
             self._mon_iface = enter_monitor_mode(self._ctx, iface)
+            self._stop_hop = start_onboard_channel_hop(self._ctx)
 
             if self._monitor_source == "onboard":
                 self._worker_onboard(self._mon_iface)
@@ -225,6 +232,9 @@ ESC     Exit
         if self._spawn_thread and self._spawn_thread.is_alive():
             self._spawn_thread.join(timeout=5.0)
         self._spawn_thread = None
+        if self._stop_hop:
+            self._stop_hop()
+            self._stop_hop = None
         if self._mon_iface:
             try:
                 exit_monitor_mode(ctx, self._mon_iface)

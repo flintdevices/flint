@@ -73,8 +73,8 @@ static int run_capture_bytes(char *const argv[], unsigned char *out, size_t want
 }
 
 int main(int argc, char *argv[]) {
-    if (argc != 2) {
-        fprintf(stderr, "Usage: flint-nexmon-toggle <status|on|off>\n");
+    if (argc < 2) {
+        fprintf(stderr, "Usage: flint-nexmon-toggle <status|on|off|channel <1-14>|rssi-mac>\n");
         return 1;
     }
     const char *action = argv[1];
@@ -147,6 +147,33 @@ int main(int argc, char *argv[]) {
 
         printf("RSSI:%d MAC:%02x:%02x:%02x:%02x:%02x:%02x\n",
                rssi, mac_buf[0], mac_buf[1], mac_buf[2], mac_buf[3], mac_buf[4], mac_buf[5]);
+        return 0;
+    }
+
+    if (strcmp(action, "channel") == 0) {
+        /* issue #176 -- `nexutil -k<ch>/20` sets chanspec correctly on this
+           chip/firmware, but only once NetworkManager has let go of wlan0
+           (it otherwise silently re-associates and overwrites the raw
+           chanspec); the caller is responsible for that (and for not
+           calling this within ~3s of a just-ended capture session on this
+           interface, which reproducibly hangs the SDIO bus -- see
+           project memory "project-nexmon-backlog-closed-2026-12-12"). */
+        if (argc != 3) {
+            fprintf(stderr, "Usage: flint-nexmon-toggle channel <1-14>\n");
+            return 1;
+        }
+        int ch = atoi(argv[2]);
+        if (ch < 1 || ch > 14) {
+            fprintf(stderr, "channel out of range (1-14): %d\n", ch);
+            return 1;
+        }
+        char chanspec[8];
+        snprintf(chanspec, sizeof(chanspec), "%d/20", ch);
+        char *cmd[] = {NEXUTIL, "-I", IFACE, "-k", chanspec, NULL};
+        if (run(cmd) != 0) {
+            fprintf(stderr, "nexutil -k failed\n");
+            return 1;
+        }
         return 0;
     }
 

@@ -13,6 +13,7 @@ class _FakeHal:
         self.swapped_on = False
         self.disabled_iface = None
         self.monitor_mode_calls = []
+        self.channel_calls = []
 
     def wifi_monitor_iface(self):
         return self._monitor_iface
@@ -31,6 +32,9 @@ class _FakeHal:
         if enable and not self._nexmon_fw_active:
             raise FlintHWUnavailableError("nexmon firmware not active")
         self.swapped_on = enable
+
+    def wifi_nexmon_set_channel(self, channel):
+        self.channel_calls.append(channel)
 
 
 class _FakeCtx:
@@ -120,3 +124,59 @@ def test_exit_monitor_mode_onboard_path(tmp_path, monkeypatch):
     exit_monitor_mode(ctx, "wlan0")
     assert ctx.hal.swapped_on is False
     assert ctx.hal.disabled_iface is None
+
+
+def test_channel_hop_is_noop_on_dongle_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="dongle"))
+    from tools.wifi._iface import start_onboard_channel_hop
+
+    ctx = _FakeCtx(monitor_iface="wlan1")
+    stop = start_onboard_channel_hop(ctx)
+    stop()
+    assert ctx.hal.channel_calls == []
+
+
+def test_channel_hop_cycles_channels_on_onboard_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="onboard"))
+    import tools.wifi._iface as iface_mod
+
+    monkeypatch.setattr(iface_mod, "_HOP_INTERVAL_S", 0.01)
+    monkeypatch.setattr(iface_mod, "_POST_HOP_SETTLE_S", 0.0)
+
+    ctx = _FakeCtx(nexmon_fw_active=True)
+    stop = iface_mod.start_onboard_channel_hop(ctx)
+    # Let the loop run through at least one full cycle before stopping.
+    import time
+    time.sleep(0.05)
+    stop()
+
+    assert ctx.hal.channel_calls, "expected at least one channel set"
+    assert set(ctx.hal.channel_calls).issubset(set(iface_mod._HOP_CHANNELS))
+
+
+def test_channel_hop_tolerates_hal_failures(tmp_path, monkeypatch):
+    """A single failed channel set (e.g. transient nexutil error) must not
+    kill the hop loop — the next cycle should keep trying."""
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="onboard"))
+    import tools.wifi._iface as iface_mod
+
+    monkeypatch.setattr(iface_mod, "_HOP_INTERVAL_S", 0.01)
+    monkeypatch.setattr(iface_mod, "_POST_HOP_SETTLE_S", 0.0)
+
+    ctx = _FakeCtx(nexmon_fw_active=True)
+
+    def flaky_set_channel(channel):
+        ctx.hal.channel_calls.append(channel)
+        raise FlintHWUnavailableError("transient")
+
+    ctx.hal.wifi_nexmon_set_channel = flaky_set_channel
+
+    stop = iface_mod.start_onboard_channel_hop(ctx)
+    import time
+    time.sleep(0.05)
+    stop()
+
+    assert len(ctx.hal.channel_calls) >= 1

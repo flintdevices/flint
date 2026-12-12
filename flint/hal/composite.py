@@ -75,6 +75,7 @@ class CompositeHAL(FlintHAL):
     def wifi_nexmon_active(self):                                            return self._wifi.nexmon_active()
     def wifi_nexmon_swap(self, enable):                                      return self._wifi.nexmon_swap(enable)
     def wifi_nexmon_last_rssi_mac(self):                                     return self._wifi.nexmon_last_rssi_mac()
+    def wifi_nexmon_set_channel(self, channel):                             return self._wifi.nexmon_set_channel(channel)
 
     # Bluetooth
     def bt_scan(self):                                                     return self._bt.scan()

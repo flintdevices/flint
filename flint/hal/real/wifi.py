@@ -268,7 +268,10 @@ class RealWifiHAL(WifiPort):
     # module replacement; see flintdevices/nexmon, flint-cpz branch).
     # Passive sniffing only (nexutil -m1) — -m2 (radiotap) crashes the
     # SDIO bus on this chip/firmware/driver combination; never call it.
-    # No frame injection exists for this chip.
+    # No frame injection exists for this chip (issue #181 — confirmed the
+    # low-level xmit() reached requires a TX descriptor only a still-
+    # unresolved firmware function builds; see project memory
+    # "project-nexmon-181-txh-layer-blocker").
     # ------------------------------------------------------------------
 
     def nexmon_fw_active(self) -> bool:
@@ -327,6 +330,19 @@ class RealWifiHAL(WifiPort):
         code, out = self._exec([helper("flint-nexmon-toggle"), "on" if enable else "off"])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-toggle failed: {out.strip()}")
+
+    def nexmon_set_channel(self, channel: int) -> None:
+        """Set the onboard chip's channel (nexutil -k<channel>/20) for the hop loop.
+
+        NetworkManager must first let go of wlan0 — it otherwise silently
+        re-associates and overwrites the raw chanspec (issue #176). This
+        call is best-effort for that step: a `nmcli` failure (e.g. wlan0
+        already unmanaged) does not block the channel set itself.
+        """
+        self._exec(["nmcli", "device", "set", "wlan0", "managed", "no"])
+        code, out = self._exec([helper("flint-nexmon-toggle"), "channel", str(channel)])
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-nexmon-toggle channel failed: {out.strip()}")
 
     def nexmon_last_rssi_mac(self) -> tuple[int | None, str | None]:
         """Read (rssi, mac) of the most recently received frame via nexutil.

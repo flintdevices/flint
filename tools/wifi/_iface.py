@@ -1,8 +1,24 @@
 from __future__ import annotations
 
-from typing import Any
+import threading
+import time
+from typing import Any, Callable
 
 from flint.core.prefs import PrefsStore
+
+# Non-overlapping 2.4GHz channels — this chip has no 5GHz radio. Dongle
+# sources already see every channel via airodump-ng's own hopping; onboard
+# nexmon has none of its own and otherwise sits on whatever channel wlan0
+# last happened to be tuned to (issue #176/#182).
+_HOP_CHANNELS = (1, 6, 11)
+_HOP_INTERVAL_S = 1.0
+# Issue #176 confirmed setting chanspec right after a capture session ends
+# on this interface reproducibly hangs the SDIO bus; this is the same
+# margin applied before the final nexutil -m0 in stop_onboard_channel_hop().
+# Hopping *while* a capture is running (as opposed to right after one ends)
+# has not been separately exercised on hardware — treat this as unverified
+# until confirmed, not as equivalent to the tested case.
+_POST_HOP_SETTLE_S = 3.0
 
 
 def enter_monitor_mode(ctx: Any, fallback: str) -> str:
@@ -43,6 +59,44 @@ def exit_monitor_mode(ctx: Any, iface: str) -> None:
         ctx.hal.wifi_nexmon_swap(False)
     else:
         ctx.hal.wifi_disable_monitor_mode(iface)
+
+
+def start_onboard_channel_hop(ctx: Any) -> Callable[[], None]:
+    """Start hopping the onboard chip across _HOP_CHANNELS; returns a stop function.
+
+    No-op (returns a no-op stop function) unless Prefs.monitor_source is
+    "onboard" — callers invoke this unconditionally right after
+    enter_monitor_mode(), the same way exit_monitor_mode() mirrors
+    enter_monitor_mode() regardless of source. Must only be started while
+    onboard monitor mode is already active (enter_monitor_mode() does this)
+    and stopped with the returned function before exit_monitor_mode()
+    disables it — see _POST_HOP_SETTLE_S.
+    """
+    if PrefsStore.load().monitor_source != "onboard":
+        return lambda: None
+
+    stop_event = threading.Event()
+
+    def _loop() -> None:
+        while not stop_event.is_set():
+            for channel in _HOP_CHANNELS:
+                if stop_event.is_set():
+                    return
+                try:
+                    ctx.hal.wifi_nexmon_set_channel(channel)
+                except Exception:
+                    pass
+                stop_event.wait(_HOP_INTERVAL_S)
+
+    thread = threading.Thread(target=_loop, daemon=True)
+    thread.start()
+
+    def _stop() -> None:
+        stop_event.set()
+        thread.join(timeout=2.0)
+        time.sleep(_POST_HOP_SETTLE_S)
+
+    return _stop
 
 
 def resolve_monitor_iface(ctx: Any, fallback: str) -> str:

@@ -31,6 +31,7 @@ class MockWifiHAL(WifiPort):
         self._iface_modes: dict[str, str] = {"wlan1": "managed", "wlan2": "monitor"}
         self._nexmon_fw_active: bool = True
         self._nexmon_monitor_active: bool = False
+        self._nexmon_channel: int = 1
 
     def scan(self) -> list[dict]:
         time.sleep(0.1)
@@ -233,3 +234,8 @@ class MockWifiHAL(WifiPort):
         ap = random.choice(_MOCK_APS)
         rssi = ap["rssi"] + random.randint(-5, 5)
         return rssi, ap["bssid"]
+
+    def nexmon_set_channel(self, channel: int) -> None:
+        if not self._nexmon_monitor_active:
+            raise FlintHWUnavailableError("nexmon monitor mode not active — enable it before setting a channel")
+        self._nexmon_channel = channel
