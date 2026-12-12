@@ -155,3 +155,49 @@ def test_cli_run_injects_payload_to_target(tool, ctx, monkeypatch):
     ctx.hal.nrf24_inject.assert_called_once()
     result = next(e for e in events if e["type"] == "result")
     assert result["data"]["injected"] is True
+
+
+# Real-hardware honesty (issue #117): init() must check capabilities and
+# never start a scan — real or mock — when no nRF24 driver is present.
+
+def test_init_shows_unavailable_state_when_no_nrf24(tool, ctx, monkeypatch):
+    from tools.rf.nrf24_mousejack import _STATE_UNAVAILABLE
+
+    monkeypatch.setattr(ctx.hal, "nrf24_capabilities", lambda: {"has_nrf24": False})
+    scan_mock = MagicMock()
+    monkeypatch.setattr(ctx.hal, "nrf24_scan", scan_mock)
+
+    tool.init(ctx)
+    time.sleep(0.02)
+
+    assert tool._state == _STATE_UNAVAILABLE
+    scan_mock.assert_not_called()
+    tool.deinit(ctx)
+
+
+def test_cli_run_reports_unavailable_when_no_nrf24(tool, ctx, monkeypatch):
+    monkeypatch.setattr(ctx.hal, "nrf24_capabilities", lambda: {"has_nrf24": False})
+    scan_mock = MagicMock()
+    monkeypatch.setattr(ctx.hal, "nrf24_scan", scan_mock)
+
+    events = []
+    tool.cli_run(ctx, {"payload": "", "target_index": 0}, events.append, lambda: False)
+
+    scan_mock.assert_not_called()
+    assert any("not available" in e.get("text", "") for e in events if e["type"] == "line")
+    result = next(e for e in events if e["type"] == "result")
+    assert result["data"]["targets"] == []
+    assert result["data"]["injected"] is False
+
+
+def test_render_unavailable_state_does_not_raise(tool, ctx, monkeypatch):
+    from flint.ui.theme import Theme
+
+    monkeypatch.setattr(ctx.hal, "nrf24_capabilities", lambda: {"has_nrf24": False})
+    tool.init(ctx)
+
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img, theme=Theme())
+
+    tool.deinit(ctx)

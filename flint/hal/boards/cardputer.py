@@ -11,6 +11,9 @@ CARDPUTER_PROFILE = BoardProfile(
         pixel_format=PixelFormat.RGB565,
         display_refresh_interval_ms=0,
         soft_key_count=5,
+        # Onboard radio is a CYW43439 Wi-Fi/BT combo chip (ADR-0018, ADR-0033)
+        # — BLE is a stock feature of that silicon, not board-specific wiring.
+        has_ble=True,
     ),
     ir_pins=IrPins(tx_gpio=12, rx_gpio=13),  # dtoverlay=pwm-ir-tx,gpio_pin=12 / dtoverlay=gpio-ir,gpio_pin=13
     gps_pins=GpsPins(

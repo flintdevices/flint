@@ -15,7 +15,12 @@ from flint.ui.theme import Theme
 from flint.ui.monitor_source_gate import MonitorSourceGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, ROW_H
-from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, monitor_source_ready
+from tools.wifi._iface import (
+    enter_monitor_mode,
+    exit_monitor_mode,
+    monitor_source_ready,
+    start_onboard_channel_hop,
+)
 
 _ASSETS = Path(__file__).parent / "assets"
 
@@ -140,8 +145,10 @@ ESC     Exit
         self._ctx = None
 
     def _worker(self) -> None:
+        stop_hop = None
         try:
             self._iface = enter_monitor_mode(self._ctx, self._iface)
+            stop_hop = start_onboard_channel_hop(self._ctx)
             self._ctx.hal.wifi_sniff_beacons(
                 self._iface,
                 self._process_beacon,
@@ -150,6 +157,8 @@ ESC     Exit
         except Exception as e:
             self._error = str(e)
         finally:
+            if stop_hop:
+                stop_hop()
             try:
                 exit_monitor_mode(self._ctx, self._iface)
             except Exception:

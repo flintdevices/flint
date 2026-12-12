@@ -37,6 +37,7 @@ class WifiPort(Protocol):
     def nexmon_restore_firmware(self) -> None: ...
     def nexmon_active(self) -> bool: ...
     def nexmon_swap(self, enable: bool) -> None: ...
+    def nexmon_last_rssi_mac(self) -> tuple[int | None, str | None]: ...
 
 
 @runtime_checkable
@@ -122,7 +123,14 @@ class NfcPort(Protocol):
     def emulate(
         self, tag: dict, stop: Callable[[], bool],
         on_event: "Callable[[dict], None] | None" = None,
-    ) -> None: ...
+    ) -> None:
+        """Emulates tag (NTAG/Ultralight only).
+
+        Raises FlintHWLimitationError for a MIFARE Classic tag (sak implies
+        a classic block count) — card emulation is permanently blocked on
+        the ST25R3916's listener mode (ADR-0029), independent of UI gating.
+        """
+        ...
 
 
 @runtime_checkable

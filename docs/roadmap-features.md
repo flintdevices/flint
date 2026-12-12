@@ -22,7 +22,7 @@
 |---|---------|--------|:----------:|-------------| --- |
 | 1.1 | Access Point Scan | ✅ | — | `tools/wifi/wifi_scan.py` |
 | 1.2 | Station/Client Scan | ✅ | 🟡 | `tools/wifi/station_scan.py` |
-| 1.3 | Real-time RSSI Monitor | ✅ | 🟢 | `tools/wifi/sigmon.py` |
+| 1.3 | Real-time RSSI Monitor | ✅ | 🟢 | `tools/wifi/device_finder.py` (superseded sigmon.py 2026-12-11) |
 | 1.4 | Probe Request Capture | ✅ | 🟡 | `tools/wifi/probe_scan.py` |
 | 1.5 | Beacon Frame Capture | ✅ | — | `tools/wifi/beacon_monitor.py` |
 | 1.6 | PMKID Capture (WPA/WPA2) | ✅ | 🟡 | `tools/wifi/pmkid_capture.py` |
@@ -249,7 +249,7 @@
 | # | Feature | Status | Complexity | Target file | Issue |
 |---|---------|--------|:----------:|-------------| --- |
 | 17.1 | WebUI / Screen Cast | ⚠️ | — | `flint/web/` | [#105](https://github.com/flintdevices/flint/issues/105) |
-| 17.2 | Loot Browser | 🔲 | 🟡 | `tools/system/loot_browser.py` | [#106](https://github.com/flintdevices/flint/issues/106) |
+| 17.2 | Loot Browser | ✅ | 🟡 | folded into `tools/system/file_manager.py` (Details view + loot shortcut) | [#106](https://github.com/flintdevices/flint/issues/106) |
 | 17.3 | QR Code Generator | 🔲 | 🟢 | `tools/system/qr_gen.py` | [#107](https://github.com/flintdevices/flint/issues/107) |
 | 17.4 | QR Code Scanner | 🔲 | 🟢 | `tools/system/qr_scan.py` | [#108](https://github.com/flintdevices/flint/issues/108) |
 | 17.5 | Audio Player / Recorder | 🔲 | 🟡 | `tools/system/audio_player.py` | [#109](https://github.com/flintdevices/flint/issues/109) |
@@ -397,12 +397,11 @@
 | 4 | IR Learn | `tools/ir/ir_learn.py` |
 | 5 | IR Replay | `tools/ir/ir_replay.py` |
 | 6 | BLE Skimmer Detect | `tools/ble/skimmer_detect.py` |
-| 7 | Loot Browser | `tools/system/loot_browser.py` |
-| 8 | Reverse Shell Generator | `tools/system/revshell_gen.py` |
-| 9 | System Monitor | `tools/system/sysmon.py` |
-| 10 | Serial Terminal | `tools/system/serial_terminal.py` |
-| 11 | BT L2CAP Flood | `tools/ble/bt_dos.py` |
-| 12 | TV-B-Gone expansion | `tools/ir/data/tvbgone.ir` |
+| 7 | Reverse Shell Generator | `tools/system/revshell_gen.py` |
+| 8 | System Monitor | `tools/system/sysmon.py` |
+| 9 | Serial Terminal | `tools/system/serial_terminal.py` |
+| 10 | BT L2CAP Flood | `tools/ble/bt_dos.py` |
+| 11 | TV-B-Gone expansion | `tools/ir/data/tvbgone.ir` |
 | 13 | Wigle Upload | `tools/wifi/wigle_upload.py` |
 | 14 | Log Cleaner | `tools/system/log_cleaner.py` |
 | 15 | Timer | `tools/system/timer.py` |

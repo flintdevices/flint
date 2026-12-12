@@ -239,6 +239,38 @@ class FlintHAL(ABC):
         """
         ...
 
+    @abstractmethod
+    def wifi_nexmon_last_rssi_mac(self) -> "tuple[int | None, str | None]":
+        """Return (rssi, mac) of the most recently received 802.11 frame.
+
+        Reads two custom vendor IOCTLs (NEX_GET_LAST_RSSI, NEX_GET_LAST_MAC)
+        added to the nexmon firmware patch — captured on every frame while
+        -m1 passive monitor mode runs, with no radiotap/xmit involved (that
+        path crashes the SDIO bus on this chip; see flintdevices/nexmon,
+        flint-cpz branch). Requires wifi_nexmon_active() to be True — the
+        values are stale/sentinel otherwise.
+
+        mac is a lowercase colon-separated string (e.g. "ea:a2:c7:0e:30:ae").
+        Returns (None, None) if the read fails for any reason.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_nexmon_set_channel(self, channel: int) -> None:
+        """Set the onboard chip's channel (1-14) while nexmon monitor mode is on.
+
+        Confirmed working on hardware (issue #176): `nexutil -k<channel>/20`
+        sets the chanspec correctly, but only once NetworkManager has let go
+        of wlan0. Requires wifi_nexmon_active() to be True. Raises
+        FlintHWUnavailableError if the underlying nexutil call fails.
+
+        Callers that hop channels in a loop must not call this within ~3s
+        of a capture session just ending on this interface — doing so
+        reproducibly hangs the SDIO bus (see project memory
+        "project-nexmon-backlog-closed-2026-12-12").
+        """
+        ...
+
     # Bluetooth
     @abstractmethod
     def bt_scan(self) -> list[dict]: ...

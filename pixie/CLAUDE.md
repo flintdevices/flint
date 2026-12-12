@@ -65,6 +65,13 @@ Tools and screens **must not call PIL draw methods directly**. All drawing goes 
 | `PulseTrain` | render-only | Square-wave picture of signed-µs pulses (`pulse_points()` does the layout) |
 | `FreqDial` | render-only | Radio-style tuning ruler with a centre pointer and known-frequency marks |
 | `SpectrumBars` | render-only | Bar spectrum with dBm grid, peak highlight, sweep cursor and x-axis labels |
+| `ToggleSwitch` | interactive | On/off switch |
+| `ContextMenu` | interactive | Popup action list over a screen |
+| `InfoPanel` | render-only | Titled key-value panel |
+| `PieChart` | render-only | Proportional pie chart |
+| `StepHistogram` | render-only | Step-shaped histogram |
+| `BatteryIcon` | render-only | Battery glyph for the status bar |
+| `CardGlyph` | render-only | Card/tag pictogram |
 | `draw_scrollbar` | function | Vertical scrollbar; renders only when `total > visible` |
 
 All widgets follow the `Widget` protocol: `render(draw, img, rect)`. Interactive widgets also expose `on_key(key) -> bool`, returning `True` when the key was consumed.
@@ -78,11 +85,13 @@ All widgets follow the `Widget` protocol: `render(draw, img, rect)`. Interactive
 | `OutputScreen` | Scrollable text output from a subprocess. |
 | `RichOutputScreen` | Multi-page widget layout for structured data. |
 | `CarouselScreen` | LEFT/RIGHT paginated layout for multi-view tools. |
+| `DetailScreen` | Single-record detail view. |
+| `VirtualKeyboardScreen` | On-screen keyboard for text entry without a physical keyboard. |
 | `FileBrowserScreen` | Directory/file navigator with scroll. |
 | `ListMenuScreen` | Scrollable labeled list picker. |
 | `BootstrapScreen` | Startup splash / loading screen. |
 | `WarningScreen` | Full-screen authorization gate; blocks until user presses OK. |
-| `CommandRunnerScreen` | Output screen driven by a shell command string; uses `ProcessRunner`. |
+| `CommandRunnerScreen` | Output screen driven by a shell command string; uses `ProcessRunner` (lives in `pixie/command_runner_screen.py`). |
 
 ## Protocols consumed by pixie
 

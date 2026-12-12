@@ -4,8 +4,13 @@ pyproject.toml's [tool.setuptools.package-data], so `pip install` silently
 dropped it from the installed wheel -- `make test`/mock-HAL tests read the
 file straight off disk and never noticed, but a real deploy's installed
 package raised FileNotFoundError the moment a user touched a card. This
-checks every tools/<category>/assets/ directory's files are covered by a
-package-data glob, so a new asset file can't ship broken the same way.
+checks every non-.py file under tools/<category>/ (assets/, shell_tools/*.yaml,
+or a loose file like tools/bluetooth/ble_scan.yaml) is covered by a
+package-data glob, so a new data file can't ship broken the same way --
+confirmed on real hardware again 2026-12-11 (device_finder CLI test):
+tools/bluetooth/ble_scan.yaml had no package-data entry at all, so
+list_schemas(include_shell=True) 500'd for every CLI tool invocation, not
+just ble_scan's own.
 """
 from __future__ import annotations
 
@@ -21,20 +26,24 @@ def _package_data() -> dict[str, list[str]]:
     return data["tool"]["setuptools"]["package-data"]
 
 
-def test_every_tools_assets_file_is_covered_by_package_data():
+def test_every_tools_data_file_is_covered_by_package_data():
     package_data = _package_data()
     missing = []
-    for assets_dir in sorted((REPO_ROOT / "tools").glob("*/assets")):
-        pkg = f"tools.{assets_dir.parent.name}"
+    for category_dir in sorted((REPO_ROOT / "tools").iterdir()):
+        if not category_dir.is_dir() or category_dir.name == "__pycache__":
+            continue
+        pkg = f"tools.{category_dir.name}"
         patterns = package_data.get(pkg, [])
-        for f in sorted(assets_dir.rglob("*")):
-            if not f.is_file():
+        for f in sorted(category_dir.rglob("*")):
+            if not f.is_file() or f.suffix in (".py", ".pyc", ".md"):
                 continue
-            rel = f.relative_to(assets_dir.parent).as_posix()
+            if "__pycache__" in f.parts:
+                continue
+            rel = f.relative_to(category_dir).as_posix()
             if not any(fnmatch(rel, pat) for pat in patterns):
                 missing.append(f"{pkg}: {rel} (declared patterns: {patterns})")
     assert not missing, (
-        "These tools/*/assets files are not covered by any "
+        "These tools/*/ data files are not covered by any "
         "[tool.setuptools.package-data] glob, so `pip install` drops them "
         "from the real package -- add a matching pattern:\n" + "\n".join(missing)
     )

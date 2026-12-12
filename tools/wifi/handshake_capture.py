@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
+from flint.core.paths import flint_home
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, ERROR, INFO
@@ -28,17 +29,16 @@ _PAD_X = 4
 _PAD_Y = 2
 _FOOTER_H = HINT_H  # ADR-0020: tracks render_key_hints' footer height
 
-_LOOT_DIR = Path("/root/loot/Handshakes")
-_LOOT_DIR_FALLBACK = Path.home() / "loot" / "Handshakes"
+# Canonical loot directory (ADR-0034). The former hardcoded /root/loot path
+# (with a ~/loot fallback for the non-root dev/emulator case) is gone: using
+# flint_home(), which is already Path.home()-relative, makes root vs.
+# non-root resolve to the right writable directory on its own.
+_LOOT_DIR = flint_home() / "loot" / "Handshakes"
 
 
 def _writable_loot_dir() -> Path:
-    try:
-        _LOOT_DIR.mkdir(parents=True, exist_ok=True)
-        return _LOOT_DIR
-    except (PermissionError, OSError):
-        _LOOT_DIR_FALLBACK.mkdir(parents=True, exist_ok=True)
-        return _LOOT_DIR_FALLBACK
+    _LOOT_DIR.mkdir(parents=True, exist_ok=True)
+    return _LOOT_DIR
 
 
 @flint_tool

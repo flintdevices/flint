@@ -6,12 +6,17 @@ from flint.core.context import FlintContext
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
-from pixie.keys import KEY1, KEY2
+from pixie.keys import KEY1, KEY2, KEY3
 from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from flint.ui.primitives import draw_alert
 from pixie.widgets import FreqDial, ProgressBar, SignalMeter, SpectrumBars
-from tools.rf.ism_frequencies import BAND_PRESETS_MHZ, ISM_FREQUENCIES_MHZ, describe_frequency
+from tools.rf.ism_frequencies import (
+    BAND_PRESETS_MHZ,
+    ISM_FREQUENCIES_MHZ,
+    ISM_FREQUENCIES_HIGH_MHZ,
+    describe_frequency,
+)
 
 _HEADER_H = HEADER_H
 _PAD_X    = 4
@@ -33,12 +38,6 @@ _FINE_STEP_MHZ = 0.02
 _FINE_HALF_SPAN_MHZ = 0.15
 
 
-def _axis_labels() -> list[tuple[int, str]]:
-    """Frequency labels under the bars: the band edges plus the two bands people look for."""
-    marks = {300.0: "300", 315.0: "315", 433.92: "434", 440.175: "440"}
-    return [(ISM_FREQUENCIES_MHZ.index(f), t) for f, t in marks.items() if f in ISM_FREQUENCIES_MHZ]
-
-
 @flint_tool
 class RfSpectrumTool:
     id       = "rf_spectrum"
@@ -46,14 +45,16 @@ class RfSpectrumTool:
     category = "RF"
     icon     = ""  # fa-chart-bar
     help_text = """# RF Spectrum
-A live picture of the radio bands (300-440 MHz) using the CC1101 module.
+A live picture of the radio bands using the CC1101 module.
 Each bar is one frequency; the taller the bar, the stronger the signal there.
 The orange bar is the strongest. Press your remote and watch it jump.
 Use it to find an active channel before recording with RF Scan.
+Switch between the 300-440 MHz band and the 779-928 MHz band with 6.
 
 # Controls
 OK      Lock onto the strongest frequency / unlock
 5       Reset: restart the live sweep (4 = Lock/Unlock)
+6       Switch band (only while sweeping)
 ESC     Exit
 """
 
@@ -62,6 +63,7 @@ ESC     Exit
         self._running = False
         self._error: str | None = None
         self._thread: threading.Thread | None = None
+        self._band = 0  # 0 = 300-440 MHz, 1 = 779-928 MHz
         self._rssi_by_freq: list[float | None] = [None] * len(ISM_FREQUENCIES_MHZ)
         self._peak_idx: int | None = None
         self._peak_rssi: float | None = None
@@ -128,28 +130,31 @@ ESC     Exit
         # would clip it to a sliver, see other commits in this series) —
         # the "Peak ... MHz" text below the bars already shows it.
 
-        n = len(ISM_FREQUENCIES_MHZ)
+        table = self._active_table()
+        n = len(table)
         info_h = 28  # two text rows + a little breathing room
         bars_h = content_bottom - content_top - 2 - info_h
         SpectrumBars(
             values=list(self._rssi_by_freq),
             peak_idx=self._peak_idx,
             cursor_idx=self._probe_idx,
-            x_labels=_axis_labels(),
+            x_labels=self._axis_labels(),
         ).render(c, img, (_PAD_X, content_top, body_w, bars_h))
 
         info_y = content_top + bars_h + 2
         if self._peak_idx is None or self._peak_rssi is None:
             ProgressBar(self._sweep_progress(n), color=_t.accent).render(
                 c, img, (_PAD_X, info_y + 4, body_w, 8))
-            c.text((_PAD_X, info_y + 14), "Sweeping 300-440 MHz...", font=small, fill=_t.muted)
+            band_range = "779-928 MHz" if self._band else "300-440 MHz"
+            c.text((_PAD_X, info_y + 14), f"Sweeping {band_range}...", font=small, fill=_t.muted)
         else:
             SignalMeter(self._peak_rssi).render(c, img, (_PAD_X, info_y, 150, 24))
-            peak_freq = ISM_FREQUENCIES_MHZ[self._peak_idx]
+            peak_freq = table[self._peak_idx]
             c.text((166, info_y), f"Peak {peak_freq:.3f} MHz", font=small, fill=_t.fg)
             c.text((166, info_y + 12), describe_frequency(peak_freq), font=small, fill=_t.muted)
         assert self._ctx is not None
-        render_action_bar(c, img, ["Lock", "Reset"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+        band_label = "865-928" if self._band == 0 else "300-440"
+        render_action_bar(c, img, ["Lock", "Reset", band_label], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5, 6
 
     def _sweep_progress(self, n: int) -> float:
         done = sum(1 for v in self._rssi_by_freq if v is not None)
@@ -173,6 +178,10 @@ ESC     Exit
                 self._thread = threading.Thread(target=self._worker, daemon=True)
                 self._thread.start()
             return None
+        if key == KEY3:
+            if not self._locked:
+                self._toggle_band()
+            return None
 
         if key == "BACK":
             self._running = False
@@ -183,8 +192,25 @@ ESC     Exit
     # Sweep / lock logic                                                   #
     # ------------------------------------------------------------------ #
 
+    def _active_table(self) -> "tuple[float, ...]":
+        return ISM_FREQUENCIES_HIGH_MHZ if self._band else ISM_FREQUENCIES_MHZ
+
+    def _toggle_band(self) -> None:
+        self._band = 1 - self._band
+        self._reset_sweep()
+
+    def _axis_labels(self) -> list[tuple[int, str]]:
+        """Frequency labels under the bars: a few recognisable points for
+        whichever band is currently active."""
+        table = self._active_table()
+        if self._band:
+            marks = {868.350: "868", 915.000: "915"}
+        else:
+            marks = {300.0: "300", 315.0: "315", 433.92: "434", 440.175: "440"}
+        return [(table.index(f), t) for f, t in marks.items() if f in table]
+
     def _reset_sweep(self) -> None:
-        self._rssi_by_freq = [None] * len(ISM_FREQUENCIES_MHZ)
+        self._rssi_by_freq = [None] * len(self._active_table())
         self._peak_idx = None
         self._peak_rssi = None
 
@@ -192,7 +218,8 @@ ESC     Exit
         """One coarse pass across the curated ISM table."""
         if self._ctx is None:
             return
-        for i, freq in enumerate(ISM_FREQUENCIES_MHZ):
+        table = self._active_table()
+        for i, freq in enumerate(table):
             if not self._running or self._locked:
                 return
             self._probe_idx = i
@@ -207,7 +234,7 @@ ESC     Exit
         if self._ctx is None or self._peak_idx is None:
             return
         self._locked = True
-        base_freq = ISM_FREQUENCIES_MHZ[self._peak_idx]
+        base_freq = self._active_table()[self._peak_idx]
 
         steps = int(_FINE_HALF_SPAN_MHZ / _FINE_STEP_MHZ)
         best_freq = base_freq

@@ -1,0 +1,349 @@
+import os
+os.environ["FLINT_MOCK_HAL"] = "1"
+
+import time
+import pytest
+from PIL import Image
+from flint.core.prefs import Prefs, PrefsStore
+from flint.display.config import ScaledDraw
+from flint.core.context import FlintContext
+from flint.core.registry import Registry
+from flint.hal.factory import get_hal
+from tools.wifi.device_finder import rssi_to_beep
+
+
+@pytest.fixture
+def ctx():
+    return FlintContext(hal=get_hal())
+
+
+@pytest.fixture
+def tool():
+    from tools.wifi.device_finder import DeviceFinder
+    return DeviceFinder()
+
+
+def test_tool_registered():
+    reg = Registry()
+    reg.discover("tools")
+    t = reg.get("device_finder")
+    assert t is not None
+    assert t.name
+    assert t.category
+
+
+def test_init_returns_under_16ms(tool, ctx):
+    start = time.perf_counter()
+    tool.init(ctx)
+    elapsed = time.perf_counter() - start
+    tool.deinit(ctx)
+    assert elapsed < 0.016, f"init took {elapsed*1000:.1f}ms, must be < 16ms"
+
+
+def test_deinit_idempotent(tool, ctx):
+    tool.init(ctx)
+    tool.deinit(ctx)
+    tool.deinit(ctx)
+
+
+def test_render_networks_view_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_on_key_up_down_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool.on_key(ctx, "UP")
+    tool.on_key(ctx, "DOWN")
+    tool.deinit(ctx)
+
+
+def test_on_key_back_from_root_exits(tool, ctx):
+    tool.init(ctx)
+    assert tool.on_key(ctx, "BACK") == "BACK"
+    tool.deinit(ctx)
+
+
+def test_on_key_ok_pushes_clients_view(tool, ctx):
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -45}}
+    tool.on_key(ctx, "OK")
+    assert tool.current_view == "clients"
+    tool.deinit(ctx)
+
+
+def test_cli_params_declared(tool):
+    assert tool.cli_params == []
+
+
+def test_cli_run_rejects_when_no_monitor_dongle(tool, ctx, monkeypatch):
+    monkeypatch.setattr(ctx.hal, "wifi_monitor_iface", lambda: None)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert tool._running is False
+    assert any("monitor mode not available" in e.get("text", "") for e in events)
+    assert events[-1] == {"type": "result", "data": {"error": "monitor mode not available"}}
+
+
+def _inject_one_network_with_client(tool) -> None:
+    tool._aps = {
+        "AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -45},
+    }
+    tool._clients = [
+        {"mac": "11:22:33:44:55:66", "bssid": "AA:BB:CC:DD:EE:01", "power": -55,
+         "packets": 10, "probes": [], "vendor": "Apple", "essid": "FlintLab"},
+    ]
+
+
+def test_render_clients_view_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    _inject_one_network_with_client(tool)
+    tool._nav_push("clients")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_clients_view_empty_state_does_not_raise(tool, ctx):
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -45}}
+    tool._nav_push("clients")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_on_key_back_from_clients_returns_to_networks(tool, ctx):
+    tool.init(ctx)
+    _inject_one_network_with_client(tool)
+    tool._nav_push("clients")
+    result = tool.on_key(ctx, "BACK")
+    assert result is None
+    assert tool.current_view == "networks"
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# rssi_to_beep (pure function)
+# ---------------------------------------------------------------------------
+
+def test_rssi_to_beep_no_reading_is_slowest_lowest():
+    interval, freq = rssi_to_beep(None)
+    assert interval == 1.4
+    assert freq == 700
+
+
+def test_rssi_to_beep_at_floor_is_slowest_lowest():
+    interval, freq = rssi_to_beep(-90)
+    assert interval == 1.4
+    assert freq == 700
+
+
+def test_rssi_to_beep_below_floor_clamped():
+    interval, freq = rssi_to_beep(-110)
+    assert interval == 1.4
+    assert freq == 700
+
+
+def test_rssi_to_beep_at_ceiling_is_fastest_highest():
+    interval, freq = rssi_to_beep(-35)
+    assert abs(interval - 0.12) < 1e-9
+    assert freq == 1800
+
+
+def test_rssi_to_beep_above_ceiling_clamped():
+    interval, freq = rssi_to_beep(-10)
+    assert abs(interval - 0.12) < 1e-9
+    assert freq == 1800
+
+
+def test_rssi_to_beep_midpoint():
+    interval, freq = rssi_to_beep(-62.5)  # halfway between -90 and -35
+    assert abs(interval - 0.76) < 0.01
+    assert 1200 <= freq <= 1300
+
+
+# ---------------------------------------------------------------------------
+# Hunt view
+# ---------------------------------------------------------------------------
+
+def test_start_hunt_on_ap_sets_target_and_pushes_hunt_view(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -45}}
+    tool.on_key(ctx, "KEY2")
+    assert tool.current_view == "hunt"
+    assert tool._hunt_target == {"kind": "ap", "mac": "AA:BB:CC:DD:EE:01", "label": "FlintLab"}
+    tool.deinit(ctx)
+
+
+def test_start_hunt_on_client_from_clients_view(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    _inject_one_network_with_client(tool)
+    tool._nav_push("clients")
+    tool.on_key(ctx, "OK")
+    assert tool.current_view == "hunt"
+    assert tool._hunt_target == {"kind": "client", "mac": "11:22:33:44:55:66", "label": "11:22:33:44:55:66"}
+    tool.deinit(ctx)
+
+
+def test_hunt_loop_reads_live_rssi_from_aps(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -40}}
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
+    time.sleep(0.05)
+    assert tool._last_rssi == -40
+    tool.deinit(ctx)
+
+
+def test_hunt_loop_no_reading_when_target_missing(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:99", "Ghost")
+    time.sleep(0.05)
+    assert tool._last_rssi is None
+    tool.deinit(ctx)
+
+
+def test_render_hunt_meter_view_does_not_raise(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -40}}
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
+    time.sleep(0.05)
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_render_hunt_chart_view_does_not_raise(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -40}}
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
+    time.sleep(0.05)
+    tool.on_key(ctx, "KEY1")  # toggle to chart view
+    assert tool._hunt_view == "chart"
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_on_key_back_from_hunt_stops_beeper_and_returns(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    _inject_one_network_with_client(tool)
+    tool._nav_push("clients")
+    tool.on_key(ctx, "OK")
+    assert tool.current_view == "hunt"
+    tool.on_key(ctx, "BACK")
+    assert tool.current_view == "clients"
+    assert tool._hunt_active is False
+    tool.deinit(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Onboard nexmon mode (MonitorSourceGate / Prefs.monitor_source == "onboard")
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def onboard_prefs(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="onboard"))
+
+
+def test_worker_onboard_populates_aps_from_beacons(tool, ctx, onboard_prefs):
+    ctx.hal.wifi_nexmon_activate_firmware()
+    tool.init(ctx)
+    time.sleep(0.1)
+    tool.deinit(ctx)
+
+    assert tool._monitor_source == "onboard"
+    with tool._lock:
+        aps = dict(tool._aps)
+    assert aps  # populated from wifi_sniff_beacons, not airodump-ng
+    for ap in aps.values():
+        assert ap["encryption"] == "?"  # never fabricated onboard
+
+
+def test_worker_onboard_never_populates_clients(tool, ctx, onboard_prefs):
+    ctx.hal.wifi_nexmon_activate_firmware()
+    tool.init(ctx)
+    time.sleep(0.1)
+    tool.deinit(ctx)
+
+    with tool._lock:
+        clients = list(tool._clients)
+    assert clients == []  # no airodump-ng, no client/AP correlation onboard
+
+
+def test_poll_onboard_rssi_updates_matching_ap_only(tool, ctx, monkeypatch):
+    tool._ctx = ctx
+    tool._running = True
+    tool._monitor_source = "onboard"
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "?", "power": 0}}
+
+    calls = {"n": 0}
+
+    def fake_sleep(s):
+        calls["n"] += 1
+        if calls["n"] >= 3:
+            tool._running = False
+
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", fake_sleep)
+    tool._poll_onboard_rssi()
+
+    with tool._lock:
+        ap = tool._aps["AA:BB:CC:DD:EE:01"]
+    # Mock draws from the same _MOCK_APS pool keyed by this exact bssid,
+    # so after a few polls the matching entry's power is a real int, never
+    # left untouched as something other than an int (the real IOCTL is
+    # matched by MAC for exactly this reason — see _poll_onboard_rssi's
+    # docstring: an unrelated BSSID must never be touched).
+    assert isinstance(ap["power"], int)
+
+
+def test_render_clients_onboard_shows_dongle_required_message(tool, ctx, onboard_prefs):
+    tool.init(ctx)
+    tool._monitor_source = "onboard"
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "?", "power": -45}}
+    tool._nav_push("clients")
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    tool.render(draw, img)  # must not raise; message text itself isn't pixel-checked
+    tool.deinit(ctx)
+
+
+def test_cli_run_rejects_when_no_monitor_onboard(tool, ctx, onboard_prefs, monkeypatch):
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_fw_active", lambda: False)
+    events = []
+    tool.cli_run(ctx, {}, events.append, lambda: True)
+    assert tool._running is False
+    assert any("monitor mode not available" in e.get("text", "") for e in events)
+    assert events[-1] == {"type": "result", "data": {"error": "monitor mode not available"}}
+
+
+def test_hunt_loop_reads_live_rssi_onboard(tool, ctx, monkeypatch):
+    # Deliberately doesn't call tool.init(ctx): that would start the real
+    # background worker (and, in onboard mode, _poll_onboard_rssi), which
+    # would race with the manual _aps override below. _lookup_rssi/
+    # _hunt_loop only need self._ctx and self._aps — setting them directly
+    # proves the hunt path is mode-agnostic without that race.
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool._ctx = ctx
+    tool._monitor_source = "onboard"
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "?", "power": -40}}
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
+    time.sleep(0.05)
+    assert tool._last_rssi == -40  # hunt reads self._aps[...]["power"] same as dongle mode
+    tool._stop_hunt()

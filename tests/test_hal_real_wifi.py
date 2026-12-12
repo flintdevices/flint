@@ -541,6 +541,55 @@ def test_sniff_probes_raises_when_scapy_missing(no_scapy):
         hal.sniff_probes("wlan0mon", lambda *a: None, lambda: True)
 
 
+def test_sniff_probes_does_not_pass_kernel_bpf_filter(monkeypatch):
+    """Regression test: a kernel-level filter= string fails to compile on an
+    interface libpcap doesn't recognize as 802.11 (e.g. nexmon onboard
+    monitor mode on CYW43439, which the kernel still reports as plain
+    Ethernet) -- "Cannot set filter: Failed to compile filter expression",
+    confirmed on real hardware 2026-12-11. sniff_probes must filter by
+    type/subtype in Python instead, like sniff_beacons already does.
+    """
+    from scapy.all import sniff as real_sniff
+
+    captured_kwargs = {}
+
+    def fake_sniff(**kwargs):
+        captured_kwargs.update(kwargs)
+
+    monkeypatch.setattr("scapy.all.sniff", fake_sniff)
+    hal = RealWifiHAL(exec_fn=lambda argv: (0, ""))
+    hal.sniff_probes("wlan0mon", lambda *a: None, lambda: True)
+
+    assert "filter" not in captured_kwargs
+    assert real_sniff is not fake_sniff  # sanity: we didn't break the real import
+
+
+def test_sniff_probes_filters_probe_requests_by_type_subtype_in_python(monkeypatch):
+    from scapy.layers.dot11 import Dot11, Dot11Beacon, Dot11Elt, Dot11ProbeReq
+
+    seen = []
+
+    def fake_sniff(prn=None, **kwargs):
+        probe_req = (
+            Dot11(addr2="11:22:33:44:55:66", addr3="ff:ff:ff:ff:ff:ff")
+            / Dot11ProbeReq()
+            / Dot11Elt(ID=0, info=b"flintlab")
+        )
+        beacon = (
+            Dot11(addr2="aa:bb:cc:dd:ee:ff", addr3="ff:ff:ff:ff:ff:ff")
+            / Dot11Beacon()
+            / Dot11Elt(ID=0, info=b"not-a-probe")
+        )
+        prn(probe_req)
+        prn(beacon)
+
+    monkeypatch.setattr("scapy.all.sniff", fake_sniff)
+    hal = RealWifiHAL(exec_fn=lambda argv: (0, ""))
+    hal.sniff_probes("wlan0mon", lambda mac, ssid, rssi: seen.append((mac, ssid)), lambda: True)
+
+    assert seen == [("11:22:33:44:55:66".upper(), "flintlab")]
+
+
 def test_sniff_eapol_raises_when_scapy_missing(no_scapy):
     hal = RealWifiHAL(exec_fn=lambda argv: (0, ""))
     with pytest.raises(FlintHWUnavailableError, match="scapy is not installed"):

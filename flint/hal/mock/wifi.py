@@ -31,6 +31,7 @@ class MockWifiHAL(WifiPort):
         self._iface_modes: dict[str, str] = {"wlan1": "managed", "wlan2": "monitor"}
         self._nexmon_fw_active: bool = True
         self._nexmon_monitor_active: bool = False
+        self._nexmon_channel: int = 1
 
     def scan(self) -> list[dict]:
         time.sleep(0.1)
@@ -221,3 +222,20 @@ class MockWifiHAL(WifiPort):
                 "nexmon firmware not active — activate it and reboot before toggling monitor mode"
             )
         self._nexmon_monitor_active = enable
+
+    def nexmon_last_rssi_mac(self) -> tuple[int | None, str | None]:
+        if not self._nexmon_monitor_active:
+            return None, None
+        # Draws from the same _MOCK_APS pool sniff_beacons() uses, so a
+        # consumer correlating this MAC against an already-discovered AP
+        # (the real IOCTL's rssi/mac pair is a single global, matched by
+        # MAC — see RealWifiHAL.nexmon_last_rssi_mac) gets a believable hit
+        # instead of always missing against unrelated mock MACs.
+        ap = random.choice(_MOCK_APS)
+        rssi = ap["rssi"] + random.randint(-5, 5)
+        return rssi, ap["bssid"]
+
+    def nexmon_set_channel(self, channel: int) -> None:
+        if not self._nexmon_monitor_active:
+            raise FlintHWUnavailableError("nexmon monitor mode not active — enable it before setting a channel")
+        self._nexmon_channel = channel

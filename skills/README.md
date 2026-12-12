@@ -1,11 +1,10 @@
 # Skills
 
-Project-specific AI skills live here. These complement the shared skills
-in `kit/skills/` but are tailored to this project's domain.
+Project-specific AI skills live here (the skills Claude Code loads from `.claude/skills/` are listed in the root [CLAUDE.md](../CLAUDE.md)).
 
 ## Format
 
-Follow the pattern in `docs/skills-pattern.md`.
+Each skill is a directory with a `skill.md`.
 
 ```text
 skills/

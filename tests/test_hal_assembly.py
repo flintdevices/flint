@@ -234,6 +234,19 @@ def test_build_real_subhals_rpi3b_does_not_raise():
     assert "lora" in result
 
 
+def test_build_real_subhals_nrf24_reports_unavailable():
+    """Issue #117: real assembly must not hand out MockNrf24HAL's fabricated
+    scan data on real hardware — no nRF24L01+ driver exists yet."""
+    profile = _stub_profile()
+
+    patches = _patch_real_constructors()
+    with patches[0], patches[1], patches[2], patches[3], patches[4]:
+        from flint.hal.assembly import build_real_subhals
+        result = build_real_subhals(profile)
+
+    assert result["nrf24"].capabilities() == {"has_nrf24": False}
+
+
 def test_build_real_subhals_logs_warning_when_pins_none(caplog):
     """Missing pinmaps must produce warning log entries, not silent failures."""
     import logging

@@ -281,7 +281,7 @@ build-helpers-armhf:
 # nexmon (CYW43439, CardputerZero/arm64 only — see flintdevices/nexmon,
 # flint-cpz branch). Fetched at .deb build time so the flint repo stays free
 # of vendored binaries; pin the tag so builds are reproducible.
-NEXMON_RELEASE_TAG ?= cpz-7.95.49-cba75c9a
+NEXMON_RELEASE_TAG ?= cpz-7.95.49-6987f3d4
 NEXMON_ASSETS_URL = https://github.com/flintdevices/nexmon/releases/download/$(NEXMON_RELEASE_TAG)
 NEXMON_OUT = dist/nexmon
 

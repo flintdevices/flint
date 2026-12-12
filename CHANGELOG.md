@@ -6,6 +6,23 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.76] - 2026-12-12
+
+### File Manager
+- **Improved:** File Manager now includes Loot Browser functionality with a quick shortcut to the captures folder and smart details for wireless captures (SSIDs, packet counts, capture type)
+
+### Hardware
+- **Fixed:** MouseJack now correctly reports nRF24 hardware as unavailable instead of showing fake scan results
+
+### RF
+- **Improved:** RF Spectrum tool now covers the full CC1101 frequency range (300-440 MHz and 779-928 MHz) with a band-switch button
+
+### Wi-Fi
+- **New:** Device Finder discovers nearby wireless networks with live signal strength tracking
+- **Improved:** Onboard Wi-Fi scanning tools now feature fast automatic channel hopping and correct detection of hardware-specific limitations
+
+---
+
 ## [0.0.75] - 2026-12-11
 
 ### Input

@@ -14,6 +14,9 @@ RPI3B_EINK_PROFILE = BoardProfile(
         pixel_format=PixelFormat.MONO1BIT,
         display_refresh_interval_ms=2000,
         soft_key_count=5,
+        # Same RPi 3B SoC/combo chip as flint/hal/boards/rpi3b.py; only the
+        # display differs.
+        has_ble=True,
     ),
     ir_pins=None,
     gps_pins=None,

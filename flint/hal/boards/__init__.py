@@ -22,6 +22,7 @@ def _get_registry() -> dict[str, "BoardProfile"]:
                 pixel_format=PixelFormat.RGB565,
                 display_refresh_interval_ms=0,
                 soft_key_count=5,
+                has_ble=True,  # mirrors CARDPUTER_PROFILE's onboard CYW43439
             ),
             ir_pins=None,
             gps_pins=CARDPUTER_PROFILE.gps_pins,

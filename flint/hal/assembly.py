@@ -94,11 +94,11 @@ def build_real_subhals(profile) -> dict:
     from flint.hal.real.nfc     import RealNfcHAL
     from flint.hal.real.lora    import RealLoraHAL
     from flint.hal.real.storage import RealStorageHAL
+    from flint.hal.real.nrf24   import UnavailableNrf24HAL
     from flint.hal.mock.ir      import MockIrHAL
     from flint.hal.mock.rf      import MockRfHAL
     from flint.hal.mock.nfc     import MockNfcHAL
     from flint.hal.mock.lora    import MockLoraHAL
-    from flint.hal.mock.nrf24   import MockNrf24HAL
 
     from flint.core.hw_config import HwConfigStore
     from flint.hal.boards.profile import GpsPins as _GpsPins, RfPins as _RfPins, NfcPins as _NfcPins, LoraPins as _LoraPins
@@ -182,7 +182,7 @@ def build_real_subhals(profile) -> dict:
         rf      = rf_hal,
         nfc     = nfc_hal,
         lora    = lora_hal,
-        nrf24   = MockNrf24HAL(),    # PENDING: requires nRF24L01+ SPI wiring
+        nrf24   = UnavailableNrf24HAL(),    # PENDING: requires nRF24L01+ SPI wiring (issue #117)
     )
 
 
@@ -208,6 +208,7 @@ def mock_caps(target: str) -> "DeviceCapabilities":
         soft_key_count=base.soft_key_count,
         action_slot_centers=base.action_slot_centers,
         action_slot_key_labels=base.action_slot_key_labels,
+        has_ble=base.has_ble,
     )
 
 
@@ -226,4 +227,5 @@ def build_real_caps(profile: "Any") -> "DeviceCapabilities":
         soft_key_count=base.soft_key_count,
         action_slot_centers=base.action_slot_centers,
         action_slot_key_labels=base.action_slot_key_labels,
+        has_ble=base.has_ble,
     )

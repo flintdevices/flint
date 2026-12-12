@@ -1,6 +1,6 @@
 # Specs
 
-Feature specifications live here. Use the template at `kit/templates/spec.md`.
+Feature specifications live here.
 
 ## Structure
 

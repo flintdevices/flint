@@ -91,7 +91,7 @@ make run-real
 git clone https://github.com/flintdevices/flint
 cd flint
 make setup
-make run        # opens pygame emulator window
+make run        # opens the pygame emulator window (mock HAL)
 ```
 
 ## Running flint
@@ -100,10 +100,11 @@ make run        # opens pygame emulator window
 
 | Command | Description |
 |---------|-------------|
-| `make run` | Emulator — pygame window, mock HAL |
-| `make run-web` | Emulator — headless, web UI at `http://localhost:8080` |
+| `make run` | Emulator — pygame window, mock HAL, web UI at `http://localhost:8080` |
+| `make run-no-mock` | Emulator — pygame window, real HAL, web UI enabled |
 | `make run-real` | CardputerZero or RPi 3B — framebuffer + evdev |
 | `make deploy HOST=pi@<ip>` | Deploy via rsync and restart |
+| `make run-dev HOST=pi@<ip>` | Sync the working tree to `/tmp/flint-dev` on the device and run it there |
 
 ### After installing the `.deb`
 
@@ -119,7 +120,7 @@ FLINT_WEB=1 FLINT_WEB_PORT=9090 flint       # custom port
 | `FLINT_WEB` | `0` | Set to `1` to start the WebSocket/HTTP server |
 | `FLINT_WEB_PORT` | `8080` | Default port for the web UI (a port saved in the Web Server tool takes precedence) |
 | `FLINT_HEADLESS` | `0` | Set to `1` to suppress the pygame/framebuffer window |
-| `FLINT_TARGET` | `cardputer` | `cardputer`, `emulator`, or `flipperone` |
+| `FLINT_TARGET` | `cardputer` (installed wrapper) / `emulator` (from source) | `cardputer`, `emulator`, `flipperone`, `rpi3b`, `rpi3b-eink` |
 
 ## APPLaunch integration
 
@@ -158,7 +159,7 @@ flint
 | `multissid_tracker` | Track devices across multiple SSIDs |
 | `eapol_inject` | Inject EAPOL frames |
 | `pwnagotchi` | Detect nearby Pwnagotchi devices |
-| `sigmon` | Signal strength monitor |
+| `device_finder` | Find a Wi-Fi device by proximity (beep + signal meter) |
 | `wifi_manager` | WiFi connection manager |
 | `airodump_ng` | Capture packets (airodump-ng) |
 | `aireplay_ng` | Inject packets (aireplay-ng) |
@@ -167,6 +168,10 @@ flint
 | `iw` | Wireless interface control (iw) |
 | `nmcli` | NetworkManager CLI (nmcli) |
 | `wavemon` | Wireless signal monitor (wavemon) |
+| `wps_attack` | WPS attack |
+| `human_detector` | Detect human presence from Wi-Fi signal |
+| `nexmon` | Manage the nexmon firmware for the onboard chip |
+| `nexmon_monitor` | Passive sniffing on the onboard chip via nexmon (sniff-only, no injection) |
 
 ### Network
 
@@ -191,6 +196,8 @@ flint
 | `socat` | Multipurpose relay (socat) |
 | `dns_spoof` | DNS spoofing with local HTTP server |
 | `cctv_scanner` | Scan for open CCTV/IP cameras |
+| `msfvenom` | Payload generator (msfvenom) |
+| `payload_gen` | Payload generator |
 | `anomaly_detector` | Network traffic anomaly detection |
 
 ### Bluetooth
@@ -202,6 +209,8 @@ flint
 | `bleah` | BLE scanner and enumerator |
 | `gatttool` | GATT attribute reader/writer |
 | `ubertooth` | Ubertooth One BLE sniffer |
+| `ble_spam` | BLE advertisement spam |
+| `findmy_beacon` | FindMy beacon |
 
 ### IR
 
@@ -210,11 +219,47 @@ flint
 | `tvbgone` | Broadcast TV power-off IR signals |
 | `ir_remote` | Universal remotes (TVs, projectors, ACs, fans, LEDs…), saved `.ir` remotes, and learning new ones. one-key download of the Flipper-IRDB (thousands of ready-made remotes) |
 
+### RF (Sub-GHz / 2.4 GHz)
+
+| Tool | Description |
+|------|-------------|
+| `subghz` | Read, read RAW, save and replay Sub-GHz signals (with frequency hopping) |
+| `subghz_wardriving` | Sub-GHz wardriving |
+| `rf_scan` | Scan for active frequencies |
+| `rf_spectrum` | Spectrum analyzer for a band |
+| `rf_signal_gen` | Signal generator |
+| `rf_bruteforce` | Fixed-code RF bruteforce |
+| `psa_bruteforce` | PSA bruteforce |
+| `timing_tuner` | Timing tuner |
+| `nrf24_mousejack` | MouseJack (nRF24) |
+| `rf_settings` | RF hardware settings |
+
+### NFC
+
+| Tool | Description |
+|------|-------------|
+| `nfc` | Read, save, write and emulate NFC tags |
+| `nfc_apdu` | APDU shell for ISO-DEP cards |
+| `emv_read` | Read EMV card data |
+| `nfc_settings` | NFC hardware settings |
+
+### LoRa, GPS and BadKB
+
+| Tool | Description |
+|------|-------------|
+| `lora_radio` | LoRa radio |
+| `gps_info` | GPS fix and satellite info |
+| `badkb` | BadKB (HID keystroke injection) |
+| `codegotchi` | CodeGotchi companion |
+
+Each of these also has a `*_settings` tool for pin/source configuration.
+
 ### System
 
 | Tool | Description |
 |------|-------------|
 | `sysmon` | CPU, memory and system monitor |
+| `file_manager` | Browse and manage files |
 | `web_server` | Start the asyncio web UI server |
 | `settings` | Device settings |
 | `about` | Firmware version and device info |
@@ -245,7 +290,7 @@ from flint.core.tool import flint_tool
 @flint_tool
 class PingTool(ShellTool):
     id = "ping"
-    tool_yaml = "tools/net/ping.yaml"
+    tool_yaml = "tools/net/shell_tools/ping.yaml"
 ```
 
 To generate a YAML skeleton from a tool's `--help`:
@@ -254,13 +299,16 @@ To generate a YAML skeleton from a tool's `--help`:
 python tools/scripts/gen_yaml.py ping
 ```
 
+Override `_build_argv` to customise the command line — never `_start_run`.
+
 ## Layer overview
 
 | Layer | Module | Responsibility |
 |-------|--------|----------------|
 | Display | `flint/display/` | PIL Image → framebuffer or pygame; color/font tokens only |
 | Input | `flint/input/` | evdev TCA8418, pygame keyboard, WebSocket |
-| UI | `flint/ui/` | widget library, screens, focus management, key hints |
+| UI kit | `pixie/` | standalone widget/screen kit (Pillow only, zero `flint.*` imports) |
+| UI | `flint/ui/` | adapter wiring flint's HAL/context into pixie |
 | Shell | `flint/shell/` | menu↔tool state machine (no UI components) |
 | HAL | `flint/hal/` | Wi-Fi, BT, IR, storage, system, device capabilities |
 | Core | `flint/core/` | tool contract, registry, context |
@@ -269,25 +317,22 @@ python tools/scripts/gen_yaml.py ping
 
 ## UI components
 
-Tools have access to a ready-made widget library under `flint/ui/`:
+Widgets and screens live in the standalone [`pixie/`](pixie/README.md) kit; `flint/ui/` only adapts it to flint. Tools import them directly:
 
-| Component | Import | Description |
-|-----------|--------|-------------|
-| `render_key_hints` | `flint.ui.key_hints` | Consistent footer hint bar |
-| `FocusRing` | `flint.ui.focus` | Focus state for multi-element forms |
-| `Button` | `flint.ui.widgets` | Focusable activatable element |
-| `TextInput` | `flint.ui.widgets` | Labeled text field, keyboard-adaptive |
-| `SelectField` | `flint.ui.widgets` | LEFT/RIGHT enum picker |
-| `Modal` | `flint.ui.widgets` | Confirmation overlay |
-| `StatCard` | `flint.ui.widgets` | Label + value card |
-| `StatsGrid` | `flint.ui.widgets` | 2×2 grid of StatCards |
-| `Sparkline` | `flint.ui.widgets` | Minimal line mini-chart |
-| `LineChart` | `flint.ui.widgets` | Full line chart with axes |
-| `ScrollableTable` | `flint.ui.widgets` | Tabular data with scroll |
-| `StringEditor` | `flint.ui.widgets` | In-place string editor |
-| `ParamScreen` | `flint.ui.screens` | Form with multiple fields and RUN button |
-| `OutputScreen` | `flint.ui.screens` | Scrollable subprocess output |
-| `RichOutputScreen` | `flint.ui.screens` | Multi-page widget layout for structured output |
+```python
+from pixie.widgets import Button, TextInput, SelectField, Modal, Canvas
+from pixie.screens.param_screen import ParamScreen
+from pixie.screens.output_screen import OutputScreen
+from flint.ui.key_hints import render_key_hints, render_action_bar
+```
+
+| Group | Components |
+|-------|------------|
+| Forms and input | `Button`, `TextInput`, `SelectField`, `ToggleSwitch`, `StringEditor`, `Modal`, `ContextMenu`, `ButtonPad`, `FocusRing` |
+| Data display | `StatCard`, `StatsGrid`, `InfoPanel`, `ScrollableTable`, `Sparkline`, `LineChart`, `PieChart`, `StepHistogram` |
+| Radio / signal visuals | `SignalMeter`, `SpectrumBars`, `FreqDial`, `PulseTrain`, `RadarPulse`, `ProgressBar`, `StepTracker` |
+| Screens | `FormScreenBase`, `ParamScreen`, `OutputScreen`, `RichOutputScreen`, `CarouselScreen`, `DetailScreen`, `ListMenuScreen`, `FileBrowserScreen`, `VirtualKeyboardScreen`, `WarningScreen` |
+| Footers | `render_action_bar` (positional, keys 4–8) or `render_key_hints` (text) — one per screen, never both |
 
 Device capabilities (keyboard presence, screen size) are available via `ctx.capabilities`.
 
@@ -307,7 +352,7 @@ class MyTool:
     def init(self, ctx): pass
     def deinit(self, ctx): pass
     def render(self, draw, img): pass
-    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/TAB/KEY1-5 (keys 4–8)/BACK
+    def on_key(self, ctx, key): pass   # UP/DOWN/LEFT/RIGHT/OK/TAB/KEY1-5 (keys 4–8)/BACK (HELP is handled by the shell)
 ```
 
 See [docs/tool-development.md](docs/tool-development.md) for the full guide.
@@ -315,6 +360,10 @@ See [docs/tool-development.md](docs/tool-development.md) for the full guide.
 ## Docs
 
 - [Architecture](docs/architecture.md) — threading model, design decisions
+- [Design system](docs/design-system.md) — visual identity, tokens, layout rules
+- [flint-cli](docs/flint-cli.md) — drive tools from the command line
+- [Releasing](docs/releasing.md) — release process
+- [ADRs](adr/INDEX.md) — architecture decision records
 - [Prerequisites](docs/prerequisites.md) — platform setup
 - [Tool development](docs/tool-development.md) — step-by-step guide
 - [Contributing](CONTRIBUTING.md) — PR process, full guide at [docs/contributing.md](docs/contributing.md)
