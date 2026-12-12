@@ -1,6 +1,6 @@
 [project]
 name = "flint"
-version = "0.0.76"
+version = "0.0.77"
 description = "Security research firmware for the M5Stack CardputerZero"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.11"
