@@ -31,6 +31,16 @@ def build_display(caps: "DeviceCapabilities | None" = None) -> Display:
     if FLINT_TARGET == TARGET_FLIPPERONE:
         raise NotImplementedError("Flipper One target is not yet implemented")
 
+    backend = os.environ.get("FLINT_DISPLAY_BACKEND", "auto").strip().lower()
+    if backend not in {"auto", "framebuffer", "wayland"}:
+        raise ValueError(f"Unsupported FLINT_DISPLAY_BACKEND: {backend!r}")
+    if backend == "framebuffer":
+        from flint.display.framebuffer import FramebufferDisplay
+        return FramebufferDisplay(caps)
+    if backend == "wayland":
+        from flint.display.wayland_sdl_display import WaylandSDLDisplay
+        return WaylandSDLDisplay(caps)
+
     if FLINT_TARGET == TARGET_EMULATOR:
         from flint.display.pygame_display import PygameDisplay
         return PygameDisplay(caps)

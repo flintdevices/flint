@@ -33,6 +33,36 @@ def test_build_display_uses_framebuffer_without_wayland_display(monkeypatch):
         assert isinstance(result, FramebufferDisplay)
 
 
+def test_build_display_honors_framebuffer_override_in_wayland_session(monkeypatch):
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    monkeypatch.setenv("FLINT_DISPLAY_BACKEND", "framebuffer")
+    with patch("flint.display.factory.FLINT_TARGET", "cardputer"), \
+         patch("flint.display.factory.HEADLESS", False), \
+         patch("flint.display.framebuffer.FramebufferDisplay.__init__", return_value=None), \
+         patch("flint.display.wayland_sdl_display.WaylandSDLDisplay.__init__", return_value=None) as wayland_init:
+        from flint.display.factory import build_display
+        from flint.display.framebuffer import FramebufferDisplay
+
+        result = build_display()
+
+    assert isinstance(result, FramebufferDisplay)
+    wayland_init.assert_not_called()
+
+
+def test_build_display_honors_wayland_override_without_wayland_variable(monkeypatch):
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setenv("FLINT_DISPLAY_BACKEND", "wayland")
+    with patch("flint.display.factory.FLINT_TARGET", "cardputer"), \
+         patch("flint.display.factory.HEADLESS", False), \
+         patch("flint.display.wayland_sdl_display.WaylandSDLDisplay.__init__", return_value=None):
+        from flint.display.factory import build_display
+        from flint.display.wayland_sdl_display import WaylandSDLDisplay
+
+        result = build_display()
+
+    assert isinstance(result, WaylandSDLDisplay)
+
+
 # ---------------------------------------------------------------------------
 # WaylandSDLDisplay behaviour
 # ---------------------------------------------------------------------------
