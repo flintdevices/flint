@@ -15,7 +15,7 @@ _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
-.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
+.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy deploy-fast deploy-require-host run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airodump-ng aplay arp-scan avahi-browse \
@@ -105,7 +105,36 @@ lint:
 #    confirmed on hardware 2026-12-01 (tools/nfc/assets/mifare_classic_system_keys.txt,
 #    issue #224). tests/test_packaging_assets.py catches this for every
 #    tools/*/assets file; add a package-data entry when it fails.
-deploy:
+deploy: $(if $(strip $(HOST)),fetch-nexmon-artifacts,deploy-require-host)
+	@test -n "$(HOST)" || { echo "[ERROR] Usage: make deploy HOST=pi@<ip>"; exit 1; }
+	@set -e; \
+	  trap '$(_SSH) $(HOST) "rm -rf /tmp/flint_sync" >/dev/null 2>&1 || true' EXIT; \
+	  $(_SSH) $(HOST) "rm -rf /tmp/flint_sync && mkdir -p /tmp/flint_sync/flint /tmp/flint_sync/tools /tmp/flint_sync/pixie /tmp/flint_sync/packaging /tmp/flint_sync/share/images /tmp/flint_sync/nexmon"; \
+	  $(_RSYNC) -az --exclude='__pycache__' -e ssh tools/ $(HOST):/tmp/flint_sync/tools/; \
+	  $(_RSYNC) -az --exclude='__pycache__' -e ssh flint/ $(HOST):/tmp/flint_sync/flint/; \
+	  $(_RSYNC) -az --exclude='__pycache__' -e ssh pixie/ $(HOST):/tmp/flint_sync/pixie/; \
+	  $(_RSYNC) -az --exclude='__pycache__' -e ssh packaging/ $(HOST):/tmp/flint_sync/packaging/; \
+	  $(_RSYNC) -az -e ssh pyproject.toml flint.desktop $(HOST):/tmp/flint_sync/; \
+	  $(_RSYNC) -az -e ssh share/images/flint.png $(HOST):/tmp/flint_sync/share/images/; \
+	  $(_RSYNC) -az -e ssh dist/nexmon/ $(HOST):/tmp/flint_sync/nexmon/; \
+	  $(_SSH) $(HOST) "set -eu; \
+	    applaunch_was_active=0; \
+	    if systemctl --user is-active --quiet APPLaunch.service; then applaunch_was_active=1; fi; \
+	    trap 'if [ \$$applaunch_was_active -eq 1 ]; then systemctl --user start APPLaunch.service >/dev/null 2>&1 || true; fi; rm -rf /tmp/flint_sync' EXIT; \
+	    if [ \$$applaunch_was_active -eq 1 ]; then systemctl --user stop APPLaunch.service; fi; \
+	    $(_SUDO) bash -c 'set -euo pipefail; \
+	      stage=\$$(mktemp -d /var/tmp/flint-deploy.XXXXXX); \
+	      trap \"rm -rf \$$stage\" EXIT; \
+	      rsync -a --safe-links --delete /tmp/flint_sync/ \"\$$stage/\"; \
+	      chown -R root:root \"\$$stage\"; \
+	      chmod -R a-w \"\$$stage\"; \
+	      bash \"\$$stage/packaging/deploy.sh\" \"\$$stage\"'"; \
+	  echo "Deployed to $(HOST): package runtime and helpers installed, postinst completed, APPLaunch restarted."
+
+deploy-require-host:
+	@test -n "$(HOST)" || { echo "[ERROR] Usage: make deploy HOST=pi@<ip>"; exit 1; }
+
+deploy-fast: $(if $(strip $(HOST)),deploy-require-host)
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make deploy HOST=pi@<ip>"; exit 1; }
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync && mkdir -p /tmp/flint_sync/tools /tmp/flint_sync/flint /tmp/flint_sync/pixie"
 	$(_RSYNC) -az --exclude='__pycache__' -e ssh tools/ $(HOST):/tmp/flint_sync/tools/
@@ -117,6 +146,7 @@ deploy:
 	  rsync -a --delete /tmp/flint_sync/flint/ /opt/flint/flint/ && \
 	  rsync -a --delete /tmp/flint_sync/pixie/ /opt/flint/pixie/ && \
 	  cp /tmp/flint_sync/pyproject.toml /opt/flint/pyproject.toml && \
+	  chmod 0755 /usr/lib/flint/helpers && \
 	  rm -rf /opt/flint/build /opt/flint/*.egg-info && \
 	  /opt/flint/.venv/bin/pip install --quiet --no-deps --force-reinstall /opt/flint'"
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync"
