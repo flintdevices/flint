@@ -167,9 +167,12 @@ int main(int argc, char *argv[]) {
             fprintf(stderr, "channel out of range (1-14): %d\n", ch);
             return 1;
         }
-        char chanspec[8];
-        snprintf(chanspec, sizeof(chanspec), "%d/20", ch);
-        char *cmd[] = {NEXUTIL, "-I", IFACE, "-k", chanspec, NULL};
+        /* -k takes an optional argument and only parses it when attached
+           (-k1/20). With a space, argp reads the chanspec as a stray
+           positional and nexutil exits with "Too many arguments". */
+        char chanspec_arg[16];
+        snprintf(chanspec_arg, sizeof(chanspec_arg), "-k%d/20", ch);
+        char *cmd[] = {NEXUTIL, "-I", IFACE, chanspec_arg, NULL};
         if (run(cmd) != 0) {
             fprintf(stderr, "nexutil -k failed\n");
             return 1;
