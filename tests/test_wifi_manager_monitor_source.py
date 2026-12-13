@@ -38,6 +38,26 @@ def test_source_slot_toggles_pref_to_onboard(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_source_pref_is_loaded_after_reopening_settings(tool, ctx):
+    tool.init(ctx)
+    time.sleep(0.05)
+    tool.on_key(ctx, "KEY3")
+    tool.on_key(ctx, "KEY1")
+    assert PrefsStore.load().monitor_source == "onboard"
+    tool.deinit(ctx)
+
+    from tools.wifi.wifi_manager import WifiManagerTool
+
+    reopened = WifiManagerTool()
+    reopened.init(ctx)
+    deadline = time.monotonic() + 1.0
+    while time.monotonic() < deadline and not reopened._snapshot()["probed"]:
+        time.sleep(0.01)
+
+    assert reopened._snapshot()["source_pref"] == "onboard"
+    reopened.deinit(ctx)
+
+
 def test_source_slot_toggles_back_to_dongle(tool, ctx):
     PrefsStore.save(Prefs(monitor_source="onboard"))
     tool.init(ctx)
@@ -46,6 +66,16 @@ def test_source_slot_toggles_back_to_dongle(tool, ctx):
     tool.on_key(ctx, "KEY1")
     assert PrefsStore.load().monitor_source == "dongle"
     tool.deinit(ctx)
+
+
+def test_dongle_source_does_not_query_nexmon_monitor_state(tool, ctx, monkeypatch):
+    calls = []
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_active", lambda: calls.append("nexmon") or False)
+
+    tool._probe_all(ctx)
+
+    assert PrefsStore.load().monitor_source == "dongle"
+    assert calls == []
 
 
 def test_onboard_pref_fetches_nexmon_state(tool, ctx, monkeypatch):

@@ -57,6 +57,12 @@ def test_render_no_monitor_shows_check_again_and_exit_hints():
     assert not any("nexmon" in line.lower() for line in _BODY)
 
 
+def test_no_monitor_alternative_body_explains_how_to_select_nexmon():
+    from flint.ui.monitor_unavailable import _NEXMON_ALTERNATIVE_BODY
+    assert any("Nexmon" in line for line in _NEXMON_ALTERNATIVE_BODY)
+    assert any("Source (key 4)" in line for line in _NEXMON_ALTERNATIVE_BODY)
+
+
 # ---------------------------------------------------------------------------
 # MonitorGate unit tests
 # ---------------------------------------------------------------------------

@@ -22,6 +22,12 @@ _BODY = [
 ]
 
 _CHECKING = "Checking for a monitor-capable adapter..."
+_NEXMON_ALTERNATIVE_BODY = [
+    "USB dongle selected, not found.",
+    "Nexmon firmware is ready.",
+    "To switch: Wi-Fi > Settings",
+    "> Monitor > Source (key 4).",
+]
 
 
 class MonitorGate:
@@ -77,7 +83,13 @@ class MonitorGate:
         render_no_monitor(draw, img, theme, checking=self._checking)
 
 
-def render_no_monitor(draw: ScaledDraw, img, theme, checking: bool = False) -> None:
+def render_no_monitor(
+    draw: ScaledDraw,
+    img,
+    theme,
+    checking: bool = False,
+    nexmon_available: bool = False,
+) -> None:
     """Render the monitor mode unavailable screen."""
     t = theme
     draw.rectangle([(0, 0), (getattr(img, "width", 320), getattr(img, "height", 170))], fill=t.bg)
@@ -88,7 +100,8 @@ def render_no_monitor(draw: ScaledDraw, img, theme, checking: bool = False) -> N
     if checking:
         draw.text((4, y), _CHECKING, fill=t.muted, font=font)
         y += 16
-    for line in _BODY:
+    body = _NEXMON_ALTERNATIVE_BODY if nexmon_available and not checking else _BODY
+    for line in body:
         color = WARNING if line.startswith("Connect") else t.fg
         draw.text((4, y), line, fill=color, font=font)
         y += 12

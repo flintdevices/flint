@@ -125,7 +125,7 @@ Turning the radio off also turns off onboard monitor mode.
             )
             monitor_on = (
                 bool(ctx.hal.wifi_nexmon_active())
-                if (fw_active and status.get("enabled"))
+                if (source == "onboard" and fw_active and status.get("enabled"))
                 else False
             )
             if source == "onboard":

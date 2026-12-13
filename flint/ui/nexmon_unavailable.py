@@ -22,6 +22,12 @@ _BODY = [
 ]
 
 _CHECKING = "Checking nexmon firmware state..."
+_DONGLE_ALTERNATIVE_BODY = [
+    "Nexmon selected, firmware inactive.",
+    "A USB monitor dongle is present.",
+    "To switch: Wi-Fi > Settings",
+    "> Monitor > Source (key 4).",
+]
 
 
 class NexmonGate:
@@ -78,7 +84,13 @@ class NexmonGate:
         render_no_nexmon(draw, img, theme, checking=self._checking)
 
 
-def render_no_nexmon(draw: ScaledDraw, img, theme, checking: bool = False) -> None:
+def render_no_nexmon(
+    draw: ScaledDraw,
+    img,
+    theme,
+    checking: bool = False,
+    dongle_available: bool = False,
+) -> None:
     """Render the nexmon-firmware-not-active screen."""
     t = theme
     draw.rectangle([(0, 0), (getattr(img, "width", 320), getattr(img, "height", 170))], fill=t.bg)
@@ -89,7 +101,8 @@ def render_no_nexmon(draw: ScaledDraw, img, theme, checking: bool = False) -> No
     if checking:
         draw.text((4, y), _CHECKING, fill=t.muted, font=font)
         y += 16
-    for line in _BODY:
+    body = _DONGLE_ALTERNATIVE_BODY if dongle_available and not checking else _BODY
+    for line in body:
         color = WARNING if line.strip().startswith("Wi-Fi") else t.fg
         draw.text((4, y), line, fill=color, font=font)
         y += 12
