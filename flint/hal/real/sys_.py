@@ -5,6 +5,7 @@ import threading
 import time
 from typing import Callable
 
+from flint.core.errors import FlintHWUnavailableError
 from flint.hal.ports import SysPort
 
 class RealSysHAL(SysPort):
@@ -240,6 +241,11 @@ class RealSysHAL(SysPort):
                 fh.write(str(level))
         except OSError:
             pass
+
+    def reboot(self) -> None:
+        code, out = self.exec(["systemctl", "reboot"])
+        if code != 0:
+            raise FlintHWUnavailableError(f"reboot failed: {out.strip()}")
 
     def iface_ips(self) -> list[tuple[str, str]]:
         results: list[tuple[str, str]] = []

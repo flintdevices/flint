@@ -1,8 +1,9 @@
 """Firmware view for the Settings hub — the old NEXMON tool as a section.
 
 Owns the firmware lifecycle only: Activate (swap to the nexmon-patched
-build) and Restore (swap back to stock) — both reboot-gated, rare, and
-risky enough to keep an explicit warning.
+build) and Restore (swap back to stock) — both rare and risky enough to keep
+an explicit warning, and both reboot the device automatically because
+brcmfmac only loads firmware at boot.
 
 The hub owns the probe and hands this view a snapshot; the view never calls
 wifi_nexmon_active() itself. See ADR-0033 and ADR-0035.
@@ -10,6 +11,7 @@ wifi_nexmon_active() itself. See ADR-0033 and ADR-0035.
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any, Callable
 
 from flint.core.errors import FlintHWUnavailableError
@@ -27,24 +29,28 @@ _PAD_Y = 2
 _ACTIVATE_STEPS = ["Activate", "Reboot"]
 _RESTORE_STEPS = ["Restore", "Reboot"]
 
+# brcmfmac only reads firmware at probe time, so the swap is followed by an
+# automatic reboot. Keep the "rebooting" frame on screen briefly before the
+# display goes dark, otherwise the user sees it flash by without context.
+_REBOOT_VISIBLE_S = 1.5
+
 _ACTIVATE_LINES = [
     "This swaps the onboard WiFi chip's",
     "firmware for the nexmon-patched",
-    "build. Monitor mode will NOT work",
-    "until you manually reboot after.",
+    "build, then reboots automatically.",
+    "Monitor mode works after the reboot.",
     "",
     "wlan0 keeps using stock firmware",
-    "until reboot — this step alone is",
-    "safe and reversible.",
+    "until the reboot completes.",
     "",
     "Recommended: keep eth0 connected.",
 ]
 
 _RESTORE_LINES = [
     "This reverts the onboard WiFi chip",
-    "back to its stock firmware.",
-    "Monitor mode stops working until",
-    "you Activate again.",
+    "back to its stock firmware, then",
+    "reboots automatically.",
+    "Monitor mode stops working.",
     "",
     "Recommended: keep eth0 connected.",
 ]
@@ -55,12 +61,14 @@ class FirmwareView:
         self._view: str = "gate"
         self._error: str | None = None
         self._step_tracker = StepTracker(steps=[], current=0)
+        self._action_steps: list[str] = _ACTIVATE_STEPS
 
     def reset(self) -> None:
         self._view = "gate"
         self._error = None
         self._step_tracker.steps = []
         self._step_tracker.current = 0
+        self._action_steps = _ACTIVATE_STEPS
 
     def apply(self, state: dict) -> None:
         """Map the hub probe to a gate state without clobbering an action."""
@@ -89,16 +97,14 @@ class FirmwareView:
             if self._view == "restore_warn":
                 self._view = "ready"
                 return None
-            if self._view in ("activating", "restoring"):
+            if self._view in ("activating", "restoring", "rebooting"):
                 return None
             return "POP"
         handler = {
             "activate_warn": self._on_activate_warn,
             "ready": self._on_ready,
             "restore_warn": self._on_restore_warn,
-            "activate_done": self._on_done,
-            "restore_done": self._on_done,
-            "pending_reboot": self._on_retry,
+            "pending_reboot": self._on_pending_reboot,
             "error": self._on_retry,
         }.get(self._view)
         if handler is None:
@@ -120,9 +126,10 @@ class FirmwareView:
             self._start_restore(ctx, refresh)
         return None
 
-    def _on_done(self, ctx: Any, key: str, refresh: Callable[[], None]) -> str | None:
-        if key in ("OK", "BACK"):
-            return "POP"
+    def _on_pending_reboot(self, ctx: Any, key: str, refresh: Callable[[], None]) -> str | None:
+        if key == "OK":
+            self._action_steps = _ACTIVATE_STEPS
+            threading.Thread(target=self._reboot, args=(ctx, refresh), daemon=True).start()
         return None
 
     def _on_retry(self, ctx: Any, key: str, refresh: Callable[[], None]) -> str | None:
@@ -138,31 +145,47 @@ class FirmwareView:
 
     def _start_activate(self, ctx: Any, refresh: Callable[[], None]) -> None:
         self._view = "activating"
+        self._action_steps = _ACTIVATE_STEPS
 
         def _run() -> None:
             try:
                 ctx.hal.wifi_nexmon_activate_firmware()
-                self._view = "activate_done"
             except FlintHWUnavailableError as e:
                 self._error = str(e)
                 self._view = "error"
-            refresh()
+                refresh()
+                return
+            self._reboot(ctx, refresh)
 
         threading.Thread(target=_run, daemon=True).start()
 
     def _start_restore(self, ctx: Any, refresh: Callable[[], None]) -> None:
         self._view = "restoring"
+        self._action_steps = _RESTORE_STEPS
 
         def _run() -> None:
             try:
                 ctx.hal.wifi_nexmon_restore_firmware()
-                self._view = "restore_done"
             except FlintHWUnavailableError as e:
                 self._error = str(e)
                 self._view = "error"
-            refresh()
+                refresh()
+                return
+            self._reboot(ctx, refresh)
 
         threading.Thread(target=_run, daemon=True).start()
+
+    def _reboot(self, ctx: Any, refresh: Callable[[], None]) -> None:
+        """Show the reboot step, then reboot the device automatically."""
+        self._view = "rebooting"
+        refresh()
+        time.sleep(_REBOOT_VISIBLE_S)
+        try:
+            ctx.hal.sys_reboot()
+        except FlintHWUnavailableError as e:
+            self._error = f"Reboot failed: {e}"
+            self._view = "error"
+            refresh()
 
     # ------------------------------------------------------------------
     # Render
@@ -185,12 +208,11 @@ class FirmwareView:
             "gate": self._render_gate,
             "activate_warn": self._render_activate_warn,
             "activating": self._render_activating,
-            "activate_done": self._render_activate_done,
+            "rebooting": self._render_rebooting,
             "pending_reboot": self._render_pending_reboot,
             "ready": self._render_ready,
             "restore_warn": self._render_restore_warn,
             "restoring": self._render_restoring,
-            "restore_done": self._render_restore_done,
             "error": self._render_error,
         }
         renderer = renderers.get(self._view, self._render_gate)
@@ -223,16 +245,16 @@ class FirmwareView:
         c.text((_PAD_X, top + 24), "Activating...", fill=_t.muted, font=font_xs)
         render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
 
-    def _render_activate_done(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
-        self._step_tracker.steps = _ACTIVATE_STEPS
+    def _render_rebooting(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
+        self._step_tracker.steps = self._action_steps
         self._step_tracker.current = 2
         self._step_tracker.render(c, img, (_PAD_X, top, w - _PAD_X * 2, 16))
-        draw_alert(
-            img, (_PAD_X, top + 22, w - _PAD_X, bottom),
-            "REBOOT REQUIRED: WiFi stays disabled until you reboot.",
-            draw=c, variant="warning", font=font_xs,
+        c.text((_PAD_X, top + 24), "Rebooting automatically...", fill=_t.muted, font=font_xs)
+        c.text(
+            (_PAD_X, top + 38),
+            "The device restarts to load the firmware.",
+            fill=_t.muted, font=font_xs,
         )
-        render_key_hints(c, img, [("OK", "Done")], text_color=_t.muted)
 
     def _render_pending_reboot(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
         self._step_tracker.steps = _ACTIVATE_STEPS
@@ -240,11 +262,11 @@ class FirmwareView:
         self._step_tracker.render(c, img, (_PAD_X, top, w - _PAD_X * 2, 16))
         draw_alert(
             img, (_PAD_X, top + 22, w - _PAD_X, bottom),
-            "Firmware activated. Reboot the device now — "
-            "monitor mode will not work until you do.",
+            "Firmware copied, but the device has not rebooted yet. "
+            "Reboot now to load it.",
             draw=c, variant="warning", font=font_xs,
         )
-        render_key_hints(c, img, [("OK", "Check again"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", "Reboot"), ("ESC", "Exit")], text_color=_t.muted)
 
     def _render_ready(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
         monitor_on = bool(state.get("monitor_on"))
@@ -280,17 +302,6 @@ class FirmwareView:
         self._step_tracker.render(c, img, (_PAD_X, top, w - _PAD_X * 2, 16))
         c.text((_PAD_X, top + 24), "Restoring...", fill=_t.muted, font=font_xs)
         render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
-
-    def _render_restore_done(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
-        self._step_tracker.steps = _RESTORE_STEPS
-        self._step_tracker.current = 2
-        self._step_tracker.render(c, img, (_PAD_X, top, w - _PAD_X * 2, 16))
-        draw_alert(
-            img, (_PAD_X, top + 22, w - _PAD_X, bottom),
-            "REBOOT REQUIRED: reboot now to get stock WiFi back.",
-            draw=c, variant="warning", font=font_xs,
-        )
-        render_key_hints(c, img, [("OK", "Done")], text_color=_t.muted)
 
     def _render_error(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
         draw_alert(

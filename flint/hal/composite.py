@@ -121,6 +121,7 @@ class CompositeHAL(FlintHAL):
     def sys_battery_charging(self):                                        return self._sys.battery_charging()
     def sys_sd_disk_gb(self):                                              return self._sys.sd_disk_gb()
     def sys_backlight(self, level):                                        return self._sys.backlight(level)
+    def sys_reboot(self):                                                  return self._sys.reboot()
 
     # Capabilities — injected by assembly, no inline if-sprawl
     def capabilities(self) -> "DeviceCapabilities":                        return self._caps

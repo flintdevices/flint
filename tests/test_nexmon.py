@@ -96,6 +96,29 @@ def test_gates_to_pending_reboot_when_activated_but_not_rebooted(tool, ctx, monk
     tool.deinit(ctx)
 
 
+def test_pending_reboot_ok_reboots_the_device(tool, ctx, monkeypatch):
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_fw_active", lambda: False)
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_activation_pending_reboot", lambda: True)
+    _open_firmware(tool, ctx)
+    _wait_for_view(tool, "pending_reboot")
+
+    tool.on_key(ctx, "OK")
+    _wait_for_view(tool, "rebooting")
+
+    deadline = time.monotonic() + 3.0
+    while time.monotonic() < deadline and getattr(ctx.hal._sys, "reboot_calls", 0) == 0:
+        time.sleep(0.01)
+    assert getattr(ctx.hal._sys, "reboot_calls", 0) >= 1
+    tool.deinit(ctx)
+
+
+def test_activate_and_restore_warnings_say_they_reboot_automatically():
+    from tools.wifi._firmware_view import _ACTIVATE_LINES, _RESTORE_LINES
+
+    assert any("reboots automatically" in line for line in _ACTIVATE_LINES)
+    assert any("reboots automatically" in line for line in _RESTORE_LINES)
+
+
 def test_render_every_view_does_not_raise(tool, ctx):
     ctx.hal.wifi_nexmon_restore_firmware()
     _open_firmware(tool, ctx)
@@ -105,9 +128,9 @@ def test_render_every_view_does_not_raise(tool, ctx):
     state = tool._snapshot()
     state["probed"] = False
     for view in [
-        "gate", "activate_warn", "activating", "activate_done",
+        "gate", "activate_warn", "activating", "rebooting",
         "pending_reboot", "ready", "restore_warn", "restoring",
-        "restore_done", "error",
+        "error",
     ]:
         tool._firmware_view._view = view
         tool._firmware_view._error = "boom"
@@ -121,7 +144,7 @@ def test_full_activate_to_restore_flow(tool, ctx):
     _wait_for_view(tool, "activate_warn")
 
     tool.on_key(ctx, "OK")
-    _wait_for_view(tool, "activate_done")
+    _wait_for_view(tool, "rebooting")
     assert ctx.hal.wifi_nexmon_fw_active() is True
 
     # Re-gate as if the tool were reopened after the (simulated) reboot.
@@ -132,7 +155,7 @@ def test_full_activate_to_restore_flow(tool, ctx):
     tool2.on_key(ctx, KEY1)  # go to restore warning
     assert tool2._firmware_view._view == "restore_warn"
     tool2.on_key(ctx, "OK")
-    _wait_for_view(tool2, "restore_done")
+    _wait_for_view(tool2, "rebooting")
     assert ctx.hal.wifi_nexmon_fw_active() is False
 
     tool2.deinit(ctx)

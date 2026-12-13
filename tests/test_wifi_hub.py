@@ -134,8 +134,9 @@ def test_firmware_activate_flow(tool, ctx):
     assert _wait_render(tool, lambda: tool._firmware_view._view == "activate_warn")
 
     tool.on_key(ctx, "OK")
-    assert _wait_render(tool, lambda: tool._firmware_view._view == "activate_done")
+    assert _wait_render(tool, lambda: tool._firmware_view._view == "rebooting")
     assert ctx.hal.wifi_nexmon_fw_active() is True
+    assert _wait(lambda: getattr(ctx.hal._sys, "reboot_calls", 0) >= 1)
 
 
 def test_firmware_restore_flow(tool, ctx):
@@ -146,8 +147,9 @@ def test_firmware_restore_flow(tool, ctx):
     tool.on_key(ctx, "KEY1")
     assert tool._firmware_view._view == "restore_warn"
     tool.on_key(ctx, "OK")
-    assert _wait_render(tool, lambda: tool._firmware_view._view == "restore_done")
+    assert _wait_render(tool, lambda: tool._firmware_view._view == "rebooting")
     assert ctx.hal.wifi_nexmon_fw_active() is False
+    assert _wait(lambda: getattr(ctx.hal._sys, "reboot_calls", 0) >= 1)
 
 
 def test_radio_off_stops_onboard_monitor(tool, ctx):

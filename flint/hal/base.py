@@ -474,6 +474,16 @@ class FlintHAL(ABC):
         ...
 
     @abstractmethod
+    def sys_reboot(self) -> None:
+        """Reboot the device now.
+
+        Used after a firmware swap that only takes effect at boot. Raises
+        FlintHWUnavailableError if the reboot could not be scheduled. The mock
+        records the request instead of rebooting its host process.
+        """
+        ...
+
+    @abstractmethod
     def capabilities(self) -> "DeviceCapabilities": ...
 
     # RF / SubGHz
