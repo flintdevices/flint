@@ -148,7 +148,13 @@ ESC     Exit
         stop_hop = None
         try:
             self._iface = enter_monitor_mode(self._ctx, self._iface)
-            stop_hop = start_onboard_channel_hop(self._ctx)
+
+            def on_hop_error(exc: Exception) -> None:
+                self._error = f"Channel hop: {exc}"
+                self._stop_event.set()
+                self._running = False
+
+            stop_hop = start_onboard_channel_hop(self._ctx, on_hop_error)
             self._ctx.hal.wifi_sniff_beacons(
                 self._iface,
                 self._process_beacon,

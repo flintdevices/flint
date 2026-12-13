@@ -38,7 +38,12 @@ _ROW_H = 14
 
 _CSV_PREFIX = "/tmp/flint_devfinder"
 _POLL_INTERVAL = 0.5
-_ONBOARD_RSSI_POLL_S = 0.2
+# Each rssi-mac poll forks two nexutil processes against the same SDIO chip
+# as the channel-hop loop. Keep it slow and only run it while a hunt is on
+# the screen: the old 0.2 s cadence hammered the bus during a plain scan and
+# could wedge it (brcmf_proto_bcdc_msg -110) within seconds.
+_ONBOARD_RSSI_POLL_S = 1.0
+_ONBOARD_RSSI_IDLE_S = 0.5
 
 # RSSI -> beep mapping (docs/superpowers/specs/2026-12-11-device-finder-design.md)
 _MIN_DBM = -90.0
@@ -142,8 +147,16 @@ ESC     Exit
                 return
 
             self._monitor_source = PrefsStore.load().monitor_source
+            if not monitor_source_ready(self._ctx):
+                self._error = "Selected monitor source is unavailable"
+                return
             self._mon_iface = enter_monitor_mode(self._ctx, iface)
-            self._stop_hop = start_onboard_channel_hop(self._ctx)
+
+            def on_hop_error(exc: Exception) -> None:
+                self._error = f"Channel hop: {exc}"[:40]
+                self._running = False
+
+            self._stop_hop = start_onboard_channel_hop(self._ctx, on_hop_error)
 
             if self._monitor_source == "onboard":
                 self._worker_onboard(self._mon_iface)
@@ -214,6 +227,9 @@ ESC     Exit
 
     def _poll_onboard_rssi(self) -> None:
         while self._running:
+            if not self._hunt_active:
+                time.sleep(_ONBOARD_RSSI_IDLE_S)
+                continue
             try:
                 rssi, mac = self._ctx.hal.wifi_nexmon_last_rssi_mac()
             except Exception:

@@ -144,3 +144,24 @@ def test_cli_run_reports_beacons(tool, ctx, monkeypatch):
     assert results
     assert results[0]["beacons"]
     tool.deinit(ctx)
+
+
+def test_channel_hop_failure_stops_and_reports_scan(tool, ctx, monkeypatch):
+    error = RuntimeError("nexutil channel timed out")
+    tool._ctx = ctx
+    tool._iface = "wlan0"
+    tool._running = True
+    tool._stop_event.clear()
+    monkeypatch.setattr("tools.wifi.beacon_monitor.enter_monitor_mode", lambda *_args: "wlan0")
+
+    def fail_hop(_ctx, on_error):
+        on_error(error)
+        return lambda: None
+
+    monkeypatch.setattr("tools.wifi.beacon_monitor.start_onboard_channel_hop", fail_hop)
+
+    tool._worker()
+
+    assert tool._error == "Channel hop: nexutil channel timed out"
+    assert tool._stop_event.is_set()
+    assert tool._running is False

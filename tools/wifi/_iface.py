@@ -61,7 +61,10 @@ def exit_monitor_mode(ctx: Any, iface: str) -> None:
         ctx.hal.wifi_disable_monitor_mode(iface)
 
 
-def start_onboard_channel_hop(ctx: Any) -> Callable[[], None]:
+def start_onboard_channel_hop(
+    ctx: Any,
+    on_error: Callable[[Exception], None],
+) -> Callable[[], None]:
     """Start hopping the onboard chip across _HOP_CHANNELS; returns a stop function.
 
     No-op (returns a no-op stop function) unless Prefs.monitor_source is
@@ -84,8 +87,9 @@ def start_onboard_channel_hop(ctx: Any) -> Callable[[], None]:
                     return
                 try:
                     ctx.hal.wifi_nexmon_set_channel(channel)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    on_error(exc)
+                    return
                 stop_event.wait(_HOP_INTERVAL_S)
 
     thread = threading.Thread(target=_loop, daemon=True)

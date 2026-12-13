@@ -461,30 +461,67 @@ class TestWifiNexmonSetChannel:
         hal = RealWifiHAL(exec_fn)
         hal.nexmon_set_channel(6)
 
-        assert ["nmcli", "device", "set", "wlan0", "managed", "no"] in calls
-        assert ["/usr/lib/flint/helpers/flint-nexmon-toggle", "channel", "6"] in calls
+        assert calls == [["/usr/lib/flint/helpers/flint-nexmon-toggle", "channel", "6"]]
 
-    def test_nmcli_failure_does_not_block_channel_set(self):
-        """nmcli may fail harmlessly (e.g. wlan0 already unmanaged) -- only
-        the nexutil channel set itself must be able to raise."""
+    def test_hop_loop_does_not_churn_nmcli(self):
+        """NM is detached once in nexmon_swap(); the once-per-second hop
+        must not send an nmcli DBus call every time."""
+        calls = []
+
         def exec_fn(argv):
-            if argv[0] == "nmcli":
-                return (1, "not found")
+            calls.append(argv)
             return (0, "")
 
         hal = RealWifiHAL(exec_fn)
-        hal.nexmon_set_channel(11)  # must not raise
+        for channel in (1, 6, 11):
+            hal.nexmon_set_channel(channel)
+
+        assert not any(argv[0] == "nmcli" for argv in calls)
 
     def test_raises_on_helper_failure(self):
         def exec_fn(argv):
-            if argv[0] == "nmcli":
-                return (0, "")
             return (1, "nexutil -k failed")
 
         hal = RealWifiHAL(exec_fn)
 
         with pytest.raises(FlintHWUnavailableError, match="nexutil -k failed"):
             hal.nexmon_set_channel(1)
+
+    def test_concurrent_helper_calls_are_serialized(self):
+        """A channel hop and the rssi-mac poll run on different threads.
+        Two nexutil processes racing on the same SDIO chip can wedge it, so
+        every helper invocation must hold the shared lock."""
+        import threading
+        import time
+
+        state = {"active": 0, "max_active": 0}
+        state_lock = threading.Lock()
+
+        def exec_fn(argv):
+            with state_lock:
+                state["active"] += 1
+                state["max_active"] = max(state["max_active"], state["active"])
+            time.sleep(0.02)
+            with state_lock:
+                state["active"] -= 1
+            if argv[-1] == "rssi-mac":
+                return (0, "RSSI:-50 MAC:aa:bb:cc:dd:ee:ff\n")
+            if argv[-1] == "status":
+                return (0, "1\n")
+            return (0, "")
+
+        hal = RealWifiHAL(exec_fn)
+        threads = [
+            threading.Thread(target=hal.nexmon_set_channel, args=(1,)),
+            threading.Thread(target=hal.nexmon_last_rssi_mac),
+            threading.Thread(target=hal.nexmon_active),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=2.0)
+
+        assert state["max_active"] == 1
 
 
 class TestWifiDisableRadioCoordination:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Callable
@@ -23,6 +24,12 @@ _LIVE_FW_PATH = "/lib/firmware/cypress/cyfmac43439-sdio.bin"
 
 # flint-nexmon-toggle rssi-mac prints "RSSI:<int> MAC:aa:bb:cc:dd:ee:ff"
 _RSSI_MAC_RE = re.compile(r"RSSI:(?P<rssi>-?\d+)\s+MAC:(?P<mac>[0-9a-f:]{17})", re.IGNORECASE)
+
+# Every flint-nexmon-* helper drives nexutil IOCTLs against the same SDIO
+# chip. Two nexutil processes racing (e.g. Device Finder's channel hop and
+# its concurrent rssi-mac poll) can wedge the bus until reboot
+# (brcmf_proto_bcdc_msg -110). Serialize all helper invocations process-wide.
+_NEXMON_LOCK = threading.Lock()
 
 
 def _sha256_of(path: str) -> str | None:
@@ -371,7 +378,8 @@ class RealWifiHAL(WifiPort):
         Does not reboot — the brcmfmac driver only reads firmware at probe
         time, so monitor mode will not work until the caller reboots.
         """
-        code, out = self._exec([helper("flint-nexmon-activate")])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-activate")])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-activate failed: {out.strip()}")
 
@@ -382,13 +390,15 @@ class RealWifiHAL(WifiPort):
         Activate is possible) — see packaging/postinst — so Restore always
         has a known-good copy to fall back to. Does not reboot.
         """
-        code, out = self._exec([helper("flint-nexmon-restore")])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-restore")])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-restore failed: {out.strip()}")
 
     def nexmon_active(self) -> bool:
         """True if nexmon monitor mode is currently toggled on (nexutil -m)."""
-        code, out = self._exec([helper("flint-nexmon-toggle"), "status"])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-toggle"), "status"])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-toggle status failed: {out.strip()}")
         return out.strip() == "1"
@@ -425,20 +435,22 @@ class RealWifiHAL(WifiPort):
             if code != 0:
                 raise FlintHWUnavailableError(f"nmcli radio wifi on failed: {out.strip()}")
         self._exec(["nmcli", "device", "set", "wlan0", "managed", "no"])
-        code, out = self._exec([helper("flint-nexmon-toggle"), "on" if enable else "off"])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-toggle"), "on" if enable else "off"])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-toggle failed: {out.strip()}")
 
     def nexmon_set_channel(self, channel: int) -> None:
         """Set the onboard chip's channel (nexutil -k<channel>/20) for the hop loop.
 
-        NetworkManager must first let go of wlan0 — it otherwise silently
-        re-associates and overwrites the raw chanspec (issue #176). This
-        call is best-effort for that step: a `nmcli` failure (e.g. wlan0
-        already unmanaged) does not block the channel set itself.
+        NetworkManager is detached from wlan0 once, when monitor mode is
+        enabled (nexmon_swap), so the hop loop does not send an `nmcli`
+        DBus call every second. The nexutil IOCTL itself runs under the
+        shared _NEXMON_LOCK so it can never race the rssi-mac polling or
+        another helper invocation on the same chip.
         """
-        self._exec(["nmcli", "device", "set", "wlan0", "managed", "no"])
-        code, out = self._exec([helper("flint-nexmon-toggle"), "channel", str(channel)])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-toggle"), "channel", str(channel)])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-toggle channel failed: {out.strip()}")
 
@@ -450,7 +462,8 @@ class RealWifiHAL(WifiPort):
         returns (None, None) rather than raising — same contract as
         device_finder's existing airodump-based _lookup_rssi().
         """
-        code, out = self._exec([helper("flint-nexmon-toggle"), "rssi-mac"])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-toggle"), "rssi-mac"])
         if code != 0:
             return None, None
         m = _RSSI_MAC_RE.match(out.strip())

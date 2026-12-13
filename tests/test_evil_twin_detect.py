@@ -170,3 +170,25 @@ def test_cli_run_reports_captured_threats(tool, ctx, monkeypatch):
     result = next(e for e in events if e["type"] == "result")
     assert isinstance(result["data"]["threats"], list)
     tool.deinit(ctx)
+
+
+def test_channel_hop_failure_stops_and_reports_scan(tool, ctx, monkeypatch):
+    error = RuntimeError("nexutil channel timed out")
+    tool._ctx = ctx
+    tool._iface = "wlan0"
+    tool._running = True
+    tool._stop_event.clear()
+    monkeypatch.setattr("tools.wifi.evil_twin_detect.enter_monitor_mode", lambda *_args: "wlan0")
+    monkeypatch.setattr("tools.wifi.evil_twin_detect.exit_monitor_mode", lambda *_args: None)
+
+    def fail_hop(_ctx, on_error):
+        on_error(error)
+        return lambda: None
+
+    monkeypatch.setattr("tools.wifi.evil_twin_detect.start_onboard_channel_hop", fail_hop)
+
+    tool._worker()
+
+    assert tool._error == "Channel hop: nexutil channel timed out"
+    assert tool._stop_event.is_set()
+    assert tool._running is False

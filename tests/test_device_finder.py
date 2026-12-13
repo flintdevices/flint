@@ -290,6 +290,7 @@ def test_worker_onboard_never_populates_clients(tool, ctx, onboard_prefs):
 def test_poll_onboard_rssi_updates_matching_ap_only(tool, ctx, monkeypatch):
     tool._ctx = ctx
     tool._running = True
+    tool._hunt_active = True
     tool._monitor_source = "onboard"
     tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "?", "power": 0}}
 
@@ -313,6 +314,33 @@ def test_poll_onboard_rssi_updates_matching_ap_only(tool, ctx, monkeypatch):
     assert isinstance(ap["power"], int)
 
 
+def test_poll_onboard_rssi_does_not_touch_the_bus_when_not_hunting(tool, ctx, monkeypatch):
+    """Plain scans must not poll rssi-mac: each poll forks two nexutil
+    processes onto the same SDIO chip the channel-hop loop is driving."""
+    tool._ctx = ctx
+    tool._running = True
+    tool._hunt_active = False
+
+    calls = {"n": 0}
+
+    def fake_last_rssi_mac():
+        calls["n"] += 1
+        return -50, "aa:bb:cc:dd:ee:01"
+
+    monkeypatch.setattr(ctx.hal, "wifi_nexmon_last_rssi_mac", fake_last_rssi_mac)
+    sleeps = {"n": 0}
+
+    def fake_sleep(s):
+        sleeps["n"] += 1
+        if sleeps["n"] >= 3:
+            tool._running = False
+
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", fake_sleep)
+    tool._poll_onboard_rssi()
+
+    assert calls["n"] == 0
+
+
 def test_render_clients_onboard_shows_dongle_required_message(tool, ctx, onboard_prefs):
     tool.init(ctx)
     tool._monitor_source = "onboard"
@@ -331,6 +359,47 @@ def test_cli_run_rejects_when_no_monitor_onboard(tool, ctx, onboard_prefs, monke
     assert tool._running is False
     assert any("monitor mode not available" in e.get("text", "") for e in events)
     assert events[-1] == {"type": "result", "data": {"error": "monitor mode not available"}}
+
+
+def test_worker_does_not_fall_back_to_wlan0_when_source_is_unavailable(
+    tool, ctx, onboard_prefs, monkeypatch
+):
+    entered: list[tuple] = []
+    monkeypatch.setattr("tools.wifi.device_finder.monitor_source_ready", lambda _ctx: False)
+    monkeypatch.setattr(
+        "tools.wifi.device_finder.enter_monitor_mode",
+        lambda *args: entered.append(args) or "wlan0",
+    )
+    monkeypatch.setattr(
+        "tools.wifi.device_finder.start_onboard_channel_hop",
+        lambda _ctx, _on_error: (lambda: None),
+    )
+    monkeypatch.setattr(tool, "_worker_onboard", lambda _iface: None)
+    tool._ctx = ctx
+    tool._running = True
+
+    tool._worker("wlan0")
+
+    assert entered == []
+    assert tool._error == "Selected monitor source is unavailable"
+    assert tool._running is False
+
+
+def test_worker_surfaces_channel_hop_failure(tool, ctx, onboard_prefs, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.monitor_source_ready", lambda _ctx: True)
+    monkeypatch.setattr("tools.wifi.device_finder.enter_monitor_mode", lambda *_args: "wlan0")
+    monkeypatch.setattr(tool, "_worker_onboard", lambda _iface: None)
+    monkeypatch.setattr(
+        "tools.wifi.device_finder.start_onboard_channel_hop",
+        lambda _ctx, on_error: (on_error(RuntimeError("nexutil channel timed out")) or (lambda: None)),
+    )
+    tool._ctx = ctx
+    tool._running = True
+
+    tool._worker("wlan0")
+
+    assert tool._error == "Channel hop: nexutil channel timed out"
+    assert tool._running is False
 
 
 def test_hunt_loop_reads_live_rssi_onboard(tool, ctx, monkeypatch):

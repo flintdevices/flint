@@ -132,7 +132,7 @@ def test_channel_hop_is_noop_on_dongle_path(tmp_path, monkeypatch):
     from tools.wifi._iface import start_onboard_channel_hop
 
     ctx = _FakeCtx(monitor_iface="wlan1")
-    stop = start_onboard_channel_hop(ctx)
+    stop = start_onboard_channel_hop(ctx, lambda _exc: None)
     stop()
     assert ctx.hal.channel_calls == []
 
@@ -146,7 +146,7 @@ def test_channel_hop_cycles_channels_on_onboard_path(tmp_path, monkeypatch):
     monkeypatch.setattr(iface_mod, "_POST_HOP_SETTLE_S", 0.0)
 
     ctx = _FakeCtx(nexmon_fw_active=True)
-    stop = iface_mod.start_onboard_channel_hop(ctx)
+    stop = iface_mod.start_onboard_channel_hop(ctx, lambda _exc: None)
     # Let the loop run through at least one full cycle before stopping.
     import time
     time.sleep(0.05)
@@ -156,9 +156,8 @@ def test_channel_hop_cycles_channels_on_onboard_path(tmp_path, monkeypatch):
     assert set(ctx.hal.channel_calls).issubset(set(iface_mod._HOP_CHANNELS))
 
 
-def test_channel_hop_tolerates_hal_failures(tmp_path, monkeypatch):
-    """A single failed channel set (e.g. transient nexutil error) must not
-    kill the hop loop — the next cycle should keep trying."""
+def test_channel_hop_reports_failure_and_stops(tmp_path, monkeypatch):
+    """A failed channel set is reported once instead of being swallowed."""
     monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
     PrefsStore.save(Prefs(monitor_source="onboard"))
     import tools.wifi._iface as iface_mod
@@ -167,16 +166,19 @@ def test_channel_hop_tolerates_hal_failures(tmp_path, monkeypatch):
     monkeypatch.setattr(iface_mod, "_POST_HOP_SETTLE_S", 0.0)
 
     ctx = _FakeCtx(nexmon_fw_active=True)
+    errors = []
 
     def flaky_set_channel(channel):
         ctx.hal.channel_calls.append(channel)
-        raise FlintHWUnavailableError("transient")
+        raise FlintHWUnavailableError("nexutil channel timed out")
 
     ctx.hal.wifi_nexmon_set_channel = flaky_set_channel
 
-    stop = iface_mod.start_onboard_channel_hop(ctx)
+    stop = iface_mod.start_onboard_channel_hop(ctx, errors.append)
     import time
     time.sleep(0.05)
     stop()
 
-    assert len(ctx.hal.channel_calls) >= 1
+    assert len(ctx.hal.channel_calls) == 1
+    assert len(errors) == 1
+    assert str(errors[0]) == "nexutil channel timed out"
