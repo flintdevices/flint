@@ -142,10 +142,12 @@ class MockWifiHAL(WifiPort):
         interface: str,
         on_beacon: "Callable[[dict], None]",
         stop_flag: "Callable[[], bool]",
+        timeout: float | None = None,
     ) -> None:
-        while not stop_flag():
+        deadline = time.monotonic() + timeout if timeout is not None else None
+        while not stop_flag() and (deadline is None or time.monotonic() < deadline):
             for ap in _MOCK_APS:
-                if stop_flag():
+                if stop_flag() or (deadline is not None and time.monotonic() >= deadline):
                     return
                 on_beacon({
                     "ssid": ap["ssid"],

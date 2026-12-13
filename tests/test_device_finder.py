@@ -370,10 +370,6 @@ def test_worker_does_not_fall_back_to_wlan0_when_source_is_unavailable(
         "tools.wifi.device_finder.enter_monitor_mode",
         lambda *args: entered.append(args) or "wlan0",
     )
-    monkeypatch.setattr(
-        "tools.wifi.device_finder.start_onboard_channel_hop",
-        lambda _ctx, _on_error: (lambda: None),
-    )
     monkeypatch.setattr(tool, "_worker_onboard", lambda _iface: None)
     tool._ctx = ctx
     tool._running = True
@@ -388,11 +384,11 @@ def test_worker_does_not_fall_back_to_wlan0_when_source_is_unavailable(
 def test_worker_surfaces_channel_hop_failure(tool, ctx, onboard_prefs, monkeypatch):
     monkeypatch.setattr("tools.wifi.device_finder.monitor_source_ready", lambda _ctx: True)
     monkeypatch.setattr("tools.wifi.device_finder.enter_monitor_mode", lambda *_args: "wlan0")
-    monkeypatch.setattr(tool, "_worker_onboard", lambda _iface: None)
-    monkeypatch.setattr(
-        "tools.wifi.device_finder.start_onboard_channel_hop",
-        lambda _ctx, on_error: (on_error(RuntimeError("nexutil channel timed out")) or (lambda: None)),
-    )
+
+    def fail_sweep(_ctx, _sniff_window, _stop_flag, on_error):
+        on_error(RuntimeError("nexutil channel timed out"))
+
+    monkeypatch.setattr("tools.wifi.device_finder.run_onboard_channel_sweep", fail_sweep)
     tool._ctx = ctx
     tool._running = True
 

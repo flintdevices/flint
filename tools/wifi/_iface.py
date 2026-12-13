@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import threading
 import time
 from typing import Any, Callable
 
@@ -10,15 +9,18 @@ from flint.core.prefs import PrefsStore
 # sources already see every channel via airodump-ng's own hopping; onboard
 # nexmon has none of its own and otherwise sits on whatever channel wlan0
 # last happened to be tuned to (issue #176/#182).
-_HOP_CHANNELS = (1, 6, 11)
-_HOP_INTERVAL_S = 1.0
+_ONBOARD_CHANNELS = (1, 6, 11)
+# The CYW43439 can wedge SDIO if nexutil changes chanspec during a capture.
+# Bound each capture, then keep the documented issue #176 margin before the
+# next channel change (and before the final monitor-mode toggle).
+_ONBOARD_SNIFF_WINDOW_S = 2.0
 # Issue #176 confirmed setting chanspec right after a capture session ends
-# on this interface reproducibly hangs the SDIO bus; this is the same
-# margin applied before the final nexutil -m0 in stop_onboard_channel_hop().
-# Hopping *while* a capture is running (as opposed to right after one ends)
-# has not been separately exercised on hardware — treat this as unverified
-# until confirmed, not as equivalent to the tested case.
-_POST_HOP_SETTLE_S = 3.0
+# on this interface reproducibly hangs the SDIO bus; this is also the margin
+# applied before the final nexutil -m0.
+# A 2026-12-13 hardware reproduction also wedged during continuous hopping
+# while a beacon capture was open, so every channel change now happens between
+# bounded capture windows and after this full settle interval.
+_POST_CAPTURE_SETTLE_S = 3.0
 
 
 def enter_monitor_mode(ctx: Any, fallback: str) -> str:
@@ -61,46 +63,33 @@ def exit_monitor_mode(ctx: Any, iface: str) -> None:
         ctx.hal.wifi_disable_monitor_mode(iface)
 
 
-def start_onboard_channel_hop(
+def run_onboard_channel_sweep(
     ctx: Any,
+    sniff_window: Callable[[Callable[[], bool], float], None],
+    stop_flag: Callable[[], bool],
     on_error: Callable[[Exception], None],
-) -> Callable[[], None]:
-    """Start hopping the onboard chip across _HOP_CHANNELS; returns a stop function.
+) -> None:
+    """Capture each onboard channel in a bounded window, never hopping live.
 
-    No-op (returns a no-op stop function) unless Prefs.monitor_source is
-    "onboard" — callers invoke this unconditionally right after
-    enter_monitor_mode(), the same way exit_monitor_mode() mirrors
-    enter_monitor_mode() regardless of source. Must only be started while
-    onboard monitor mode is already active (enter_monitor_mode() does this)
-    and stopped with the returned function before exit_monitor_mode()
-    disables it — see _POST_HOP_SETTLE_S.
+    Each channel change happens after the previous beacon capture has ended
+    and the full issue #176 settle interval has elapsed. The final settle also
+    completes after stop is requested, so callers may safely disable monitor
+    mode immediately after this function returns.
     """
-    if PrefsStore.load().monitor_source != "onboard":
-        return lambda: None
+    while not stop_flag():
+        for channel in _ONBOARD_CHANNELS:
+            if stop_flag():
+                return
+            try:
+                ctx.hal.wifi_nexmon_set_channel(channel)
+            except Exception as exc:
+                on_error(exc)
+                return
 
-    stop_event = threading.Event()
-
-    def _loop() -> None:
-        while not stop_event.is_set():
-            for channel in _HOP_CHANNELS:
-                if stop_event.is_set():
-                    return
-                try:
-                    ctx.hal.wifi_nexmon_set_channel(channel)
-                except Exception as exc:
-                    on_error(exc)
-                    return
-                stop_event.wait(_HOP_INTERVAL_S)
-
-    thread = threading.Thread(target=_loop, daemon=True)
-    thread.start()
-
-    def _stop() -> None:
-        stop_event.set()
-        thread.join(timeout=2.0)
-        time.sleep(_POST_HOP_SETTLE_S)
-
-    return _stop
+            sniff_window(stop_flag, _ONBOARD_SNIFF_WINDOW_S)
+            time.sleep(_POST_CAPTURE_SETTLE_S)
+            if stop_flag():
+                return
 
 
 def resolve_monitor_iface(ctx: Any, fallback: str) -> str:

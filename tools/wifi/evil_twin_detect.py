@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 
+from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import WARNING, ERROR
@@ -19,7 +20,7 @@ from tools.wifi._iface import (
     enter_monitor_mode,
     exit_monitor_mode,
     monitor_source_ready,
-    start_onboard_channel_hop,
+    run_onboard_channel_sweep,
 )
 
 _ASSETS = Path(__file__).parent / "assets"
@@ -80,6 +81,7 @@ ESC     Exit
         self._stop_event = threading.Event()
         self._table: ScrollableTable | None = None
         self._ctx: Any = None
+        self._worker_thread: threading.Thread | None = None
 
     def cli_run(
         self,
@@ -105,8 +107,8 @@ ESC     Exit
         ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
         self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0])
         self._running = True
-        t = threading.Thread(target=self._worker, daemon=True)
-        t.start()
+        self._worker_thread = threading.Thread(target=self._worker, daemon=True)
+        self._worker_thread.start()
         emit({"type": "line", "text": f"evil twin detect starting on {self._iface}"})
 
         reported = 0
@@ -120,7 +122,9 @@ ESC     Exit
 
         self._stop_event.set()
         self._running = False
-        t.join(timeout=2.0)
+        if self._worker_thread and self._worker_thread.is_alive():
+            self._worker_thread.join(timeout=8.0)
+        self._worker_thread = None
 
         if self._error:
             emit({"type": "line", "text": f"error: {self._error}"})
@@ -137,36 +141,49 @@ ESC     Exit
         self._stop_event = threading.Event()
         ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
         self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0])
-        threading.Thread(target=self._worker, daemon=True).start()
+        self._worker_thread = threading.Thread(target=self._worker, daemon=True)
+        self._worker_thread.start()
 
     def deinit(self, ctx: Any) -> None:
         self._stop_event.set()
         self._running = False
+        if self._worker_thread and self._worker_thread.is_alive():
+            self._worker_thread.join(timeout=8.0)
+        self._worker_thread = None
         self._ctx = None
 
     def _worker(self) -> None:
-        stop_hop = None
+        ctx = self._ctx
+        stop_event = self._stop_event
         try:
-            self._iface = enter_monitor_mode(self._ctx, self._iface)
+            self._iface = enter_monitor_mode(ctx, self._iface)
 
             def on_hop_error(exc: Exception) -> None:
                 self._error = f"Channel hop: {exc}"
-                self._stop_event.set()
+                stop_event.set()
                 self._running = False
 
-            stop_hop = start_onboard_channel_hop(self._ctx, on_hop_error)
-            self._ctx.hal.wifi_sniff_beacons(
-                self._iface,
-                self._process_beacon,
-                self._stop_event.is_set,
-            )
+            if PrefsStore.load().monitor_source == "onboard":
+                def sniff_window(window_stop: Callable[[], bool], timeout: float) -> None:
+                    ctx.hal.wifi_sniff_beacons(
+                        self._iface,
+                        self._process_beacon,
+                        window_stop,
+                        timeout=timeout,
+                    )
+
+                run_onboard_channel_sweep(ctx, sniff_window, stop_event.is_set, on_hop_error)
+            else:
+                ctx.hal.wifi_sniff_beacons(
+                    self._iface,
+                    self._process_beacon,
+                    stop_event.is_set,
+                )
         except Exception as e:
             self._error = str(e)
         finally:
-            if stop_hop:
-                stop_hop()
             try:
-                exit_monitor_mode(self._ctx, self._iface)
+                exit_monitor_mode(ctx, self._iface)
             except Exception:
                 pass
             self._running = False

@@ -463,9 +463,9 @@ class TestWifiNexmonSetChannel:
 
         assert calls == [["/usr/lib/flint/helpers/flint-nexmon-toggle", "channel", "6"]]
 
-    def test_hop_loop_does_not_churn_nmcli(self):
-        """NM is detached once in nexmon_swap(); the once-per-second hop
-        must not send an nmcli DBus call every time."""
+    def test_setting_channel_does_not_churn_nmcli(self):
+        """NM is detached once in nexmon_swap(); setting channels must not
+        send an nmcli DBus call each time."""
         calls = []
 
         def exec_fn(argv):

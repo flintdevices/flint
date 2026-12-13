@@ -180,12 +180,13 @@ def test_channel_hop_failure_stops_and_reports_scan(tool, ctx, monkeypatch):
     tool._stop_event.clear()
     monkeypatch.setattr("tools.wifi.evil_twin_detect.enter_monitor_mode", lambda *_args: "wlan0")
     monkeypatch.setattr("tools.wifi.evil_twin_detect.exit_monitor_mode", lambda *_args: None)
+    from flint.core.prefs import Prefs, PrefsStore
+    monkeypatch.setattr(PrefsStore, "load", lambda: Prefs(monitor_source="onboard"))
 
-    def fail_hop(_ctx, on_error):
+    def fail_sweep(_ctx, _sniff_window, _stop_flag, on_error):
         on_error(error)
-        return lambda: None
 
-    monkeypatch.setattr("tools.wifi.evil_twin_detect.start_onboard_channel_hop", fail_hop)
+    monkeypatch.setattr("tools.wifi.evil_twin_detect.run_onboard_channel_sweep", fail_sweep)
 
     tool._worker()
 

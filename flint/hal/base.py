@@ -118,12 +118,14 @@ class FlintHAL(ABC):
         interface: str,
         on_beacon: "Callable[[dict], None]",
         stop_flag: "Callable[[], bool]",
+        timeout: float | None = None,
     ) -> None:
         """Sniff 802.11 beacon frames on interface, calling on_beacon for each beacon frame received.
 
         on_beacon receives: {"ssid": str, "bssid": str, "channel": int, "rssi": int}
         Deduplication is the caller's responsibility.
-        Returns when stop_flag() returns True.
+        Returns when stop_flag() returns True or timeout seconds have elapsed.
+        A timeout of None keeps the sniff open until stop_flag() returns True.
         """
         ...
 

@@ -17,6 +17,20 @@ def test_wifi_sniff_beacons_on_base_is_abstract():
     )
 
 
+def test_real_wifi_sniff_beacons_forwards_window_timeout(monkeypatch):
+    import scapy.all
+
+    from flint.hal.real.wifi import RealWifiHAL
+
+    calls = []
+    monkeypatch.setattr(scapy.all, "sniff", lambda **kwargs: calls.append(kwargs))
+    hal = RealWifiHAL(exec_fn=lambda _argv: (0, ""))
+
+    hal.sniff_beacons("wlan0", lambda _beacon: None, lambda: False, timeout=2.0)
+
+    assert calls[0]["timeout"] == 2.0
+
+
 def test_mock_wifi_sniff_beacons_calls_on_beacon_with_expected_schema():
     hal = get_hal()
     received: list[dict] = []

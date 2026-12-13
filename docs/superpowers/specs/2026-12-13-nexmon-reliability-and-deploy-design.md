@@ -50,7 +50,8 @@ when the selected source is `dongle`.
 `Prefs.monitor_source` remains either `dongle` or `onboard`. Installing or
 activating Nexmon does not automatically change it: a USB dongle and the
 onboard radio can coexist, and the onboard path has different capabilities.
-The current `dongle` preference on `cpz` will be preserved.
+Deployment preserves the user's value; `cpz` is configured as `onboard` for
+the follow-up hardware validation.
 
 When a `MonitorSourceGate` blocks because the selected dongle is absent but
 Nexmon firmware is active, its guidance will say which source is selected and
@@ -62,11 +63,27 @@ is enabled.
 
 ### Channel-hop errors are surfaced
 
-`start_onboard_channel_hop` will stop its loop after a failed channel change
-and call an error callback. `device_finder`, `beacon_monitor`, and
-`evil_twin_detect` will surface the failure through their existing error
-state. The current retry-and-swallow behavior is removed; repeated calls
-cannot conceal a permanently invalid helper.
+Onboard channel changes must not run concurrently with a beacon capture.
+`run_onboard_channel_sweep` will set one channel, capture beacons for a
+bounded 2-second window, wait 3 seconds after capture ends, then advance to the
+next channel. The settle always completes on stop as well, so monitor mode is
+not disabled until at least 3 seconds after the final capture window. The
+three-channel cycle is approximately 15 seconds. The HAL
+beacon-sniff operation accepts an optional timeout so quiet channels cannot
+leave a window open indefinitely. `device_finder`, `beacon_monitor`, and
+`evil_twin_detect` use the same sweep and surface channel-setting failures
+through their existing error state.
+
+This replaces continuous 1 Hz hopping. On 2026-12-13 hardware testing, a
+rendering Device Finder reproduction made 185 successful channel changes;
+the 186th helper call, for channel 11, timed out after about 3 seconds. The
+kernel logged `brcmf_proto_bcdc_msg failed w/status -110` during that call. No
+RSSI poll or concurrent Nexmon helper call was active. Three earlier
+90-second CLI scans had passed, confirming the failure is intermittent rather
+than ruled out by short clean runs. The toggle helper already documents that
+a chanspec change within about 3 seconds of a capture ending can wedge SDIO.
+Windowed capture avoids changing channel during capture and observes that
+settling interval before the next change.
 
 ### Nexmon child operations have a bounded deadline
 
@@ -128,8 +145,8 @@ permissions, services, capability bits, and firmware backup setup.
 
 - A source mismatch is displayed with an explicit instruction; the tool does
   not mutate `monitor_source`.
-- A failed channel change stops the hopper and is shown by the consuming
-  tool, rather than retrying silently forever.
+- A failed channel change stops the sweep and is shown by the consuming tool,
+  rather than retrying silently forever.
 - A blocked `nexutil` action returns a helper error within the helper deadline
   when the child can be signaled; the HAL/tool displays the returned error.
 - A deploy failure restarts APPLaunch via the registered trap and reports the
@@ -143,13 +160,15 @@ permissions, services, capability bits, and firmware backup setup.
   and hopper failure reporting in each consumer.
 - Compile the C helper in a test using a fake `nexutil`; verify the attached
   channel argument and bounded timeout behavior for a blocking fake child.
+- Test that each onboard channel change occurs between bounded beacon-capture
+  windows, that the 3-second settle is interruptible, and that failures stop
+  the sweep and reach each consumer.
 - Exercise deploy staging/commands with a dry run or targeted Makefile checks.
 - Run `make lint` and `make test`.
 - On `cpz`, run `make deploy HOST=pi@cpz`, verify the installed helper matches
-  the current build, and run a short Device Finder test using a temporary
-  `onboard` preference. Launch Flint from APPLaunch and confirm its UI appears
-  on the 320×170 panel and returns to APPLaunch when closed. Restore temporary
-  state and leave the persisted preference at `dongle`.
+  the current build, and run Device Finder with the persisted `onboard`
+  preference. Launch Flint from APPLaunch and confirm its UI appears on the
+  320×170 panel and returns to APPLaunch when closed. Preserve the preference.
 - Commit the verified changes on `develop`, push to `origin`, and deploy that
   pushed revision to `cpz`.
 
@@ -164,5 +183,16 @@ permissions, services, capability bits, and firmware backup setup.
   `probe_scan.py`. The shared helper is also used by other `enter_monitor_mode`
   consumers when `monitor_source` is `onboard`.
 
-The implementation will add/update ADR entries for the bounded helper
-behavior and deploy parity, and update `adr/INDEX.md`.
+The implementation adds ADR entries for bounded helper behavior, deploy parity,
+APPLaunch framebuffer selection, and windowed Nexmon channel scanning.
+
+## Follow-up hardware result — 2026-12-13
+
+The windowed implementation was deployed to `cpz` and exercised through the
+framebuffer-rendering Device Finder path for 10 minutes. It completed 116
+channel changes with no helper failures and no kernel `-110` events; the
+slowest channel helper call was 0.07 seconds. The scan ended without a tool
+error, found 14 networks, exited monitor mode successfully, and wlan0
+reconnected to `Casita`. Beacon Monitor and Evil Twin Detect each ran for 30
+seconds on onboard mode with no errors; kernel `-110` remained at zero and the
+Nexmon status helper returned `0` with the monitor toggle off afterward.

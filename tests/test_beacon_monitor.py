@@ -154,14 +154,33 @@ def test_channel_hop_failure_stops_and_reports_scan(tool, ctx, monkeypatch):
     tool._stop_event.clear()
     monkeypatch.setattr("tools.wifi.beacon_monitor.enter_monitor_mode", lambda *_args: "wlan0")
 
-    def fail_hop(_ctx, on_error):
-        on_error(error)
-        return lambda: None
+    from flint.core.prefs import Prefs, PrefsStore
+    monkeypatch.setattr(PrefsStore, "load", lambda: Prefs(monitor_source="onboard"))
 
-    monkeypatch.setattr("tools.wifi.beacon_monitor.start_onboard_channel_hop", fail_hop)
+    def fail_sweep(_ctx, _sniff_window, _stop_flag, on_error):
+        on_error(error)
+
+    monkeypatch.setattr("tools.wifi.beacon_monitor.run_onboard_channel_sweep", fail_sweep)
 
     tool._worker()
 
     assert tool._error == "Channel hop: nexutil channel timed out"
     assert tool._stop_event.is_set()
     assert tool._running is False
+
+
+def test_ok_does_not_start_second_worker_while_stopped_capture_finishes(tool, ctx, monkeypatch):
+    class _FinishingWorker:
+        @staticmethod
+        def is_alive():
+            return True
+
+    starts = []
+    tool._running = False
+    tool._gate._available = True
+    tool._worker_thread = _FinishingWorker()
+    monkeypatch.setattr(tool, "_start_scan", lambda: starts.append(True))
+
+    tool.on_key(ctx, "OK")
+
+    assert starts == []

@@ -26,9 +26,10 @@ _LIVE_FW_PATH = "/lib/firmware/cypress/cyfmac43439-sdio.bin"
 _RSSI_MAC_RE = re.compile(r"RSSI:(?P<rssi>-?\d+)\s+MAC:(?P<mac>[0-9a-f:]{17})", re.IGNORECASE)
 
 # Every flint-nexmon-* helper drives nexutil IOCTLs against the same SDIO
-# chip. Two nexutil processes racing (e.g. Device Finder's channel hop and
-# its concurrent rssi-mac poll) can wedge the bus until reboot
-# (brcmf_proto_bcdc_msg -110). Serialize all helper invocations process-wide.
+# chip. Serialize helper invocations process-wide so two nexutil children can
+# never overlap. This does not make channel changes safe during an active
+# beacon capture; onboard consumers must use the windowed sweep in
+# tools/wifi/_iface.py.
 _NEXMON_LOCK = threading.Lock()
 
 
@@ -589,6 +590,7 @@ class RealWifiHAL(WifiPort):
         interface: str,
         on_beacon: Callable[[dict], None],
         stop_flag: Callable[[], bool],
+        timeout: float | None = None,
     ) -> None:
         try:
             from scapy.all import sniff as scapy_sniff
@@ -646,6 +648,7 @@ class RealWifiHAL(WifiPort):
             prn=_handle,
             stop_filter=lambda _: stop_flag(),
             store=False,
+            timeout=timeout,
         )
 
     def sniff_eapol(
