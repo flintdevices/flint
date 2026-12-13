@@ -30,6 +30,15 @@ def _capture_iface(ctx, hal_method_name: str) -> list:
     return calls, original
 
 
+def _wait_until(predicate, timeout: float = 1.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.005)
+    return predicate()
+
+
 # ── probe_scan ────────────────────────────────────────────────────────────────
 
 def test_probe_scan_stores_iface_on_init(ctx):
@@ -213,6 +222,7 @@ def test_human_detector_iface_is_wlan_on_init(ctx):
     from tools.wifi.human_detector import HumanDetector
     t = HumanDetector()
     t.init(ctx)
+    assert _wait_until(lambda: t._iface is not None)
     t._stop.set()
     # sys_net_interfaces returns ["eth0", "wlan0", "wlan0mon"]; first wlan* = "wlan0"
     assert t._iface is not None
