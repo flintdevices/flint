@@ -6,6 +6,14 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.79] - 2026-12-13
+
+### Wi-Fi
+- **Fixed:** Nexmon channel hop
+- **Improved:** Wi-Fi settings hub with Nexmon
+
+---
+
 ## [0.0.78] - 2026-12-12
 
 ### Wi-Fi
