@@ -157,7 +157,7 @@ def test_channel_hop_failure_stops_and_reports_scan(tool, ctx, monkeypatch):
     from flint.core.prefs import Prefs, PrefsStore
     monkeypatch.setattr(PrefsStore, "load", lambda: Prefs(monitor_source="onboard"))
 
-    def fail_sweep(_ctx, _sniff_window, _stop_flag, on_error):
+    def fail_sweep(_ctx, _interface, _on_beacon, _stop_flag, on_error):
         on_error(error)
 
     monkeypatch.setattr("tools.wifi.beacon_monitor.run_onboard_channel_sweep", fail_sweep)

@@ -74,10 +74,10 @@ class FirmwareView:
         """Map the hub probe to a gate state without clobbering an action."""
         if self._view not in ("gate", "activate_warn", "ready", "pending_reboot"):
             return
-        if not state.get("probed"):
+        if not state.get("firmware_probed"):
             return
-        if state.get("error"):
-            self._error = str(state["error"])
+        if state.get("firmware_error"):
+            self._error = str(state["firmware_error"])
             self._view = "error"
             return
         if state.get("fw_active"):

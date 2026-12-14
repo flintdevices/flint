@@ -164,15 +164,13 @@ ESC     Exit
                 self._running = False
 
             if PrefsStore.load().monitor_source == "onboard":
-                def sniff_window(window_stop: Callable[[], bool], timeout: float) -> None:
-                    ctx.hal.wifi_sniff_beacons(
-                        self._iface,
-                        self._process_beacon,
-                        window_stop,
-                        timeout=timeout,
-                    )
-
-                run_onboard_channel_sweep(ctx, sniff_window, stop_event.is_set, on_hop_error)
+                run_onboard_channel_sweep(
+                    ctx,
+                    self._iface,
+                    self._process_beacon,
+                    stop_event.is_set,
+                    on_hop_error,
+                )
             else:
                 ctx.hal.wifi_sniff_beacons(
                     self._iface,

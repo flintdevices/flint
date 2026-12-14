@@ -6,7 +6,7 @@ real and mock are interchangeable. Method sets mirror composite.py delegation.
 """
 from __future__ import annotations
 
-from typing import Callable, Protocol, runtime_checkable
+from typing import Callable, ContextManager, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -32,6 +32,12 @@ class WifiPort(Protocol):
         stop_flag: Callable[[], bool],
         timeout: float | None = None,
     ) -> None: ...
+    def beacon_capture_session(
+        self,
+        interface: str,
+        on_beacon: Callable[[dict], None],
+        stop_flag: Callable[[], bool],
+    ) -> ContextManager[Callable[[float | None], None]]: ...
     def sniff_eapol(self, interface: str, on_frame: Callable[[dict], None], stop_flag: Callable[[], bool]) -> None: ...
     def inject_eapol_msg1(self, interface: str, bssid: str, client_mac: str, channel: int) -> None: ...
     def sniff_pwnagotchi(self, interface: str, on_peer: Callable[[dict], None], stop_flag: Callable[[], bool]) -> None: ...

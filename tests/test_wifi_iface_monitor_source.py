@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import pytest
 
 from flint.core.errors import FlintHWUnavailableError
@@ -14,6 +16,7 @@ class _FakeHal:
         self.disabled_iface = None
         self.monitor_mode_calls = []
         self.channel_calls = []
+        self.capture_events = []
 
     def wifi_monitor_iface(self):
         return self._monitor_iface
@@ -35,6 +38,19 @@ class _FakeHal:
 
     def wifi_nexmon_set_channel(self, channel):
         self.channel_calls.append(channel)
+
+    @contextmanager
+    def wifi_beacon_capture_session(self, interface, on_beacon, stop_flag):
+        self.capture_events.append(("open", interface))
+
+        def capture(timeout):
+            self.capture_events.append(("sniff", timeout))
+            on_beacon({"ssid": "Test", "bssid": "aa:bb:cc:dd:ee:ff", "channel": 1, "rssi": -40})
+
+        try:
+            yield capture
+        finally:
+            self.capture_events.append(("close", interface))
 
 
 class _FakeCtx:
@@ -126,7 +142,7 @@ def test_exit_monitor_mode_onboard_path(tmp_path, monkeypatch):
     assert ctx.hal.disabled_iface is None
 
 
-def test_windowed_sweep_sniffs_each_channel_before_advancing(tmp_path, monkeypatch):
+def test_windowed_sweep_closes_capture_session_before_each_channel_hop(tmp_path, monkeypatch):
     monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
     PrefsStore.save(Prefs(monitor_source="onboard"))
     import tools.wifi._iface as iface_mod
@@ -134,11 +150,13 @@ def test_windowed_sweep_sniffs_each_channel_before_advancing(tmp_path, monkeypat
     monkeypatch.setattr(iface_mod, "_POST_CAPTURE_SETTLE_S", 0.0, raising=False)
     ctx = _FakeCtx(nexmon_fw_active=True)
     events = []
+    ctx.hal.capture_events = events
     stopped = [False]
+    beacons_seen = [0]
 
-    def sniff_window(stop_flag, timeout):
-        events.append(("sniff", timeout))
-        if len([event for event in events if event[0] == "sniff"]) == 3:
+    def on_beacon(_beacon):
+        beacons_seen[0] += 1
+        if beacons_seen[0] >= 3:
             stopped[0] = True
 
     original_set_channel = ctx.hal.wifi_nexmon_set_channel
@@ -148,12 +166,18 @@ def test_windowed_sweep_sniffs_each_channel_before_advancing(tmp_path, monkeypat
         events.append(("channel", channel))
 
     ctx.hal.wifi_nexmon_set_channel = set_channel
-    iface_mod.run_onboard_channel_sweep(ctx, sniff_window, lambda: stopped[0], lambda _exc: None)
+    iface_mod.run_onboard_channel_sweep(
+        ctx,
+        "wlan0",
+        on_beacon,
+        lambda: stopped[0],
+        lambda _exc: None,
+    )
 
     assert events == [
-        ("channel", 1), ("sniff", 2.0),
-        ("channel", 6), ("sniff", 2.0),
-        ("channel", 11), ("sniff", 2.0),
+        ("channel", 1), ("open", "wlan0"), ("sniff", 2.0), ("close", "wlan0"),
+        ("channel", 6), ("open", "wlan0"), ("sniff", 2.0), ("close", "wlan0"),
+        ("channel", 11), ("open", "wlan0"), ("sniff", 2.0), ("close", "wlan0"),
     ]
 
 
@@ -165,23 +189,32 @@ def test_windowed_sweep_reports_channel_failure_and_stops(tmp_path, monkeypatch)
     monkeypatch.setattr(iface_mod, "_POST_CAPTURE_SETTLE_S", 0.0, raising=False)
     ctx = _FakeCtx(nexmon_fw_active=True)
     errors = []
-    windows = []
+    events = []
+    ctx.hal.capture_events = events
 
     def set_channel(channel):
         ctx.hal.channel_calls.append(channel)
+        events.append(("channel", channel))
         if channel == 6:
             raise FlintHWUnavailableError("nexutil channel timed out")
 
     ctx.hal.wifi_nexmon_set_channel = set_channel
     iface_mod.run_onboard_channel_sweep(
         ctx,
-        lambda _stop, timeout: windows.append(timeout),
+        "wlan0",
+        lambda _beacon: None,
         lambda: False,
         errors.append,
     )
 
     assert ctx.hal.channel_calls == [1, 6]
-    assert windows == [2.0]
+    assert events == [
+        ("channel", 1),
+        ("open", "wlan0"),
+        ("sniff", 2.0),
+        ("close", "wlan0"),
+        ("channel", 6),
+    ]
     assert [str(error) for error in errors] == ["nexutil channel timed out"]
 
 
@@ -192,8 +225,17 @@ def test_windowed_sweep_finishes_settle_then_stops_before_next_channel(tmp_path,
 
     monkeypatch.setattr(iface_mod, "_POST_CAPTURE_SETTLE_S", 1.0, raising=False)
     ctx = _FakeCtx(nexmon_fw_active=True)
+    events = []
+    ctx.hal.capture_events = events
     stopped = [False]
     sleeps = []
+    original_set_channel = ctx.hal.wifi_nexmon_set_channel
+
+    def set_channel(channel):
+        original_set_channel(channel)
+        events.append(("channel", channel))
+
+    ctx.hal.wifi_nexmon_set_channel = set_channel
 
     def stop_after_first_settle_sleep(seconds):
         sleeps.append(seconds)
@@ -202,10 +244,17 @@ def test_windowed_sweep_finishes_settle_then_stops_before_next_channel(tmp_path,
     monkeypatch.setattr(iface_mod.time, "sleep", stop_after_first_settle_sleep)
     iface_mod.run_onboard_channel_sweep(
         ctx,
-        lambda _stop, _timeout: None,
+        "wlan0",
+        lambda _beacon: None,
         lambda: stopped[0],
         lambda _exc: None,
     )
 
     assert ctx.hal.channel_calls == [1]
     assert sleeps == [1.0]
+    assert events == [
+        ("channel", 1),
+        ("open", "wlan0"),
+        ("sniff", 2.0),
+        ("close", "wlan0"),
+    ]

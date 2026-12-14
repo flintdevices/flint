@@ -9,6 +9,9 @@ from flint.display.config import ScaledDraw
 from flint.core.context import FlintContext
 from flint.core.registry import Registry
 from flint.hal.factory import get_hal
+from flint.ui.key_hints import HINT_H
+from flint.ui.theme import Theme
+from tools.wifi.device_finder import _CONTENT_TOP
 from tools.wifi.device_finder import rssi_to_beep
 
 
@@ -381,12 +384,33 @@ def test_worker_does_not_fall_back_to_wlan0_when_source_is_unavailable(
     assert tool._running is False
 
 
+def test_worker_preserves_full_generic_exception(tool, ctx, onboard_prefs, monkeypatch):
+    detail = "monitor setup failed: helper exited with a detailed diagnostic"
+    monkeypatch.setattr("tools.wifi.device_finder.monitor_source_ready", lambda _ctx: True)
+
+    def fail_enter(*_args):
+        raise RuntimeError(detail)
+
+    monkeypatch.setattr("tools.wifi.device_finder.enter_monitor_mode", fail_enter)
+    tool._ctx = ctx
+    tool._running = True
+
+    tool._worker("wlan0")
+
+    assert tool._error == detail
+    assert tool._running is False
+
+
 def test_worker_surfaces_channel_hop_failure(tool, ctx, onboard_prefs, monkeypatch):
     monkeypatch.setattr("tools.wifi.device_finder.monitor_source_ready", lambda _ctx: True)
     monkeypatch.setattr("tools.wifi.device_finder.enter_monitor_mode", lambda *_args: "wlan0")
+    detail = (
+        "flint-nexmon-toggle channel failed: "
+        "nexutil channel 11 timed out after 3 seconds"
+    )
 
-    def fail_sweep(_ctx, _sniff_window, _stop_flag, on_error):
-        on_error(RuntimeError("nexutil channel timed out"))
+    def fail_sweep(_ctx, _interface, _on_beacon, _stop_flag, on_error):
+        on_error(RuntimeError(detail))
 
     monkeypatch.setattr("tools.wifi.device_finder.run_onboard_channel_sweep", fail_sweep)
     tool._ctx = ctx
@@ -394,8 +418,36 @@ def test_worker_surfaces_channel_hop_failure(tool, ctx, onboard_prefs, monkeypat
 
     tool._worker("wlan0")
 
-    assert tool._error == "Channel hop: nexutil channel timed out"
+    assert tool._error == f"Channel hop: {detail}"
     assert tool._running is False
+
+
+def test_channel_hop_error_render_wraps_full_helper_diagnostic(tool, monkeypatch):
+    detail = (
+        "Channel hop: flint-nexmon-toggle channel failed: "
+        "nexutil channel 11 timed out after 3 seconds"
+    )
+    tool._gate._available = True
+    tool._nav_init("networks")
+    tool._error = detail
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    rendered = []
+    original_text = ScaledDraw.text
+
+    def capture_text(target, xy, text, *args, **kwargs):
+        rendered.append((xy, str(text)))
+        return original_text(target, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(ScaledDraw, "text", capture_text)
+    tool.render(draw, img, Theme())
+
+    error_lines = [
+        text for (x, y), text in rendered
+        if y >= _CONTENT_TOP and y < img.height - HINT_H
+    ]
+    assert len(error_lines) > 1
+    assert "timed out after 3 seconds" in " ".join(error_lines)
 
 
 def test_hunt_loop_reads_live_rssi_onboard(tool, ctx, monkeypatch):

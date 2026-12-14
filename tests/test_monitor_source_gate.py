@@ -171,6 +171,31 @@ def test_render_dispatches_to_render_no_nexmon_for_onboard(tmp_path, monkeypatch
     gate.render(draw, img, Theme())  # must not raise
 
 
+def test_nexmon_gate_checking_does_not_show_activation_instructions(monkeypatch):
+    from PIL import Image
+
+    from flint.display.config import ScaledDraw
+    from flint.ui.nexmon_unavailable import render_no_nexmon
+    from flint.ui.theme import Theme
+
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    rendered = []
+    original_text = ScaledDraw.text
+
+    def capture_text(target, xy, text, *args, **kwargs):
+        rendered.append(str(text))
+        return original_text(target, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(ScaledDraw, "text", capture_text)
+    render_no_nexmon(draw, img, Theme(), checking=True)
+
+    text = " ".join(rendered).lower()
+    assert "checking nexmon firmware state" in text
+    assert "go activate it" not in text
+    assert "check again" not in text
+
+
 def test_back_key_exits():
     from flint.ui.monitor_source_gate import MonitorSourceGate
 

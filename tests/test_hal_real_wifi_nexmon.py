@@ -219,7 +219,45 @@ class TestWifiNexmonActiveSwap:
         assert calls == [
             ["nmcli", "device", "set", "wlan0", "managed", "no"],
             ["/usr/lib/flint/helpers/flint-nexmon-toggle", "off"],
+            ["nmcli", "device", "set", "wlan0", "managed", "yes"],
         ]
+
+    def test_swap_off_does_not_restore_managed_when_toggle_fails(self, patched_fw, live_fw_path):
+        live_fw_path.write_bytes(patched_fw.read_bytes())
+        calls = []
+
+        def exec_fn(argv):
+            calls.append(argv)
+            if argv[-1] == "off":
+                return (1, "monitor toggle failed")
+            return (0, "")
+
+        hal = RealWifiHAL(
+            exec_fn,
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
+
+        with pytest.raises(FlintHWUnavailableError, match="monitor toggle failed"):
+            hal.nexmon_swap(False)
+
+        assert ["nmcli", "device", "set", "wlan0", "managed", "yes"] not in calls
+
+    def test_swap_off_surfaces_managed_restore_failure(self, patched_fw, live_fw_path):
+        live_fw_path.write_bytes(patched_fw.read_bytes())
+        hal = RealWifiHAL(
+            _make_exec({
+                "/usr/lib/flint/helpers/flint-nexmon-toggle off": (0, ""),
+                "nmcli device set wlan0 managed yes": (1, "rebind failed"),
+            }),
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
+
+        with pytest.raises(FlintHWUnavailableError, match="rebind failed"):
+            hal.nexmon_swap(False)
 
     def test_swap_raises_on_helper_failure(self, patched_fw, live_fw_path):
         live_fw_path.write_bytes(patched_fw.read_bytes())

@@ -10,10 +10,10 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import ERROR, SUCCESS, WARNING
-from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
+from flint.display.theme import SUCCESS, WARNING
+from flint.ui.key_hints import ACTION_BAR_H, HINT_H, render_action_bar, render_key_hints
 from flint.ui.monitor_source_gate import MonitorSourceGate
-from flint.ui.primitives import HEADER_H, draw_tool_header
+from flint.ui.primitives import HEADER_H, draw_alert, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
@@ -158,7 +158,7 @@ ESC     Exit
                 self._worker_dongle(self._mon_iface)
 
         except Exception as e:
-            self._error = str(e)[:40]
+            self._error = str(e)
         finally:
             self._running = False
 
@@ -205,22 +205,15 @@ ESC     Exit
         poll_thread = threading.Thread(target=self._poll_onboard_rssi, daemon=True)
         poll_thread.start()
 
-        def sniff_window(stop_flag: Callable[[], bool], timeout: float) -> None:
-            self._ctx.hal.wifi_sniff_beacons(
-                mon_iface,
-                self._on_onboard_beacon,
-                stop_flag,
-                timeout=timeout,
-            )
-
         def on_hop_error(exc: Exception) -> None:
-            self._error = f"Channel hop: {exc}"[:40]
+            self._error = f"Channel hop: {exc}"
             self._running = False
 
         try:
             run_onboard_channel_sweep(
                 self._ctx,
-                sniff_window,
+                mon_iface,
+                self._on_onboard_beacon,
                 lambda: not self._running,
                 on_hop_error,
             )
@@ -356,7 +349,14 @@ ESC     Exit
         draw_tool_header(c, img, title, title_color=_t.accent, bg_color=_t.status_bg)
 
         if self._error:
-            c.text((_PAD_X, _CONTENT_TOP + 4), f"ERR: {self._error}", font=font_xs, fill=ERROR)
+            draw_alert(
+                img,
+                (_PAD_X, _CONTENT_TOP, w - _PAD_X, h - HINT_H - _PAD_Y),
+                self._error,
+                draw=c,
+                variant="error",
+                font=font_xs,
+            )
             render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
             return
 

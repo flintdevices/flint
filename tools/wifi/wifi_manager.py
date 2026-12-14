@@ -71,6 +71,8 @@ Turning the radio off also turns off onboard monitor mode.
         self._ap_table: ScrollableTable | None = None
         self._scanning: bool = False
         self._scan_lock = threading.Lock()
+        self._radio_busy: bool = False
+        self._radio_lock = threading.Lock()
         self._connecting: bool = False
         self._error: str | None = None
         self._cursor: int = 0
@@ -87,9 +89,18 @@ Turning the radio off also turns off onboard monitor mode.
         self._monitor_source_pref: str = "dongle"
         self._fw_active: bool = False
         self._pending_reboot: bool = False
-        self._monitor_on: bool = False
+        self._monitor_on: bool | None = False
         self._interfaces: list[dict] = []
         self._probed: bool = False
+        self._radio_probed: bool = False
+        self._firmware_probed: bool = False
+        self._monitor_probed: bool = False
+        self._radio_error: str | None = None
+        self._firmware_error: str | None = None
+        self._radio_probe_running = False
+        self._firmware_probe_running = False
+        self._monitor_probe_running = False
+        self._probe_generation = 0
         self._monitor_view = MonitorView()
         self._firmware_view = FirmwareView()
 
@@ -103,57 +114,223 @@ Turning the radio off also turns off onboard monitor mode.
         self._nav_init("status")
         self._monitor_view.reset()
         self._firmware_view.reset()
+        source = PrefsStore.load().monitor_source
         with self._monitor_lock:
+            self._probe_generation += 1
+            generation = self._probe_generation
             self._probed = False
-        self._start_probe(ctx)
+            self._radio_probed = False
+            self._firmware_probed = False
+            self._monitor_probed = False
+            self._radio_error = None
+            self._firmware_error = None
+            self._monitor_error = None
+            self._monitor_source_pref = source
+            self._monitor_source = "Onboard (nexmon)" if source == "onboard" else "USB Dongle"
+            self._monitor_iface = "wlan0" if source == "onboard" else ""
+            self._monitor_on = None
+            self._interfaces = []
+            self._radio_probe_running = False
+            self._firmware_probe_running = False
+            self._monitor_probe_running = False
+            self._monitor_probe_requested = False
+        self._start_radio_probe(ctx, generation)
+        self._start_firmware_probe(ctx, generation)
 
-    def _start_probe(self, ctx) -> None:
-        if self._ctx is None or self._scanning:
-            return
-        self._scanning = True
-        threading.Thread(target=self._probe_all, args=(ctx,), daemon=True).start()
+    def _start_radio_probe(self, ctx, generation: int | None = None) -> None:
+        with self._monitor_lock:
+            generation = self._probe_generation if generation is None else generation
+            if (
+                self._ctx is not ctx
+                or generation != self._probe_generation
+                or self._radio_probe_running
+            ):
+                return
+            self._radio_probe_running = True
+            self._radio_probed = False
+            self._radio_error = None
+        threading.Thread(
+            target=self._probe_radio, args=(ctx, generation), daemon=True
+        ).start()
 
-    def _probe_all(self, ctx) -> None:
+    def _probe_radio(self, ctx, generation: int) -> None:
+        status = self._status
+        radio_error: str | None = None
         try:
             status = ctx.hal.wifi_status()
-            source = PrefsStore.load().monitor_source
+        except Exception as e:
+            radio_error = str(e)
+        with self._monitor_lock:
+            if self._ctx is ctx and self._probe_generation == generation:
+                if radio_error is None:
+                    self._status = status
+                self._radio_error = radio_error
+                self._radio_probed = True
+                self._probed = self._radio_probed and self._firmware_probed
+                self._radio_probe_running = False
+        if self._ctx is ctx and self._probe_generation == generation:
+            self._sync_icon(ctx)
+            self._maybe_start_monitor_probe(ctx, generation)
+
+    def _start_firmware_probe(self, ctx, generation: int | None = None) -> None:
+        with self._monitor_lock:
+            generation = self._probe_generation if generation is None else generation
+            if (
+                self._ctx is not ctx
+                or generation != self._probe_generation
+                or self._firmware_probe_running
+            ):
+                return
+            self._firmware_probe_running = True
+            self._firmware_probed = False
+            self._firmware_error = None
+        threading.Thread(
+            target=self._probe_firmware, args=(ctx, generation), daemon=True
+        ).start()
+
+    def _probe_firmware(self, ctx, generation: int) -> None:
+        fw_active = self._fw_active
+        pending = self._pending_reboot
+        firmware_error: str | None = None
+        try:
             fw_active = bool(ctx.hal.wifi_nexmon_fw_active())
             pending = (
                 False
                 if fw_active
                 else bool(ctx.hal.wifi_nexmon_activation_pending_reboot())
             )
-            monitor_on = (
-                bool(ctx.hal.wifi_nexmon_active())
-                if (source == "onboard" and fw_active and status.get("enabled"))
-                else False
+        except Exception as e:
+            firmware_error = str(e)
+        with self._monitor_lock:
+            if self._ctx is ctx and self._probe_generation == generation:
+                if firmware_error is None:
+                    self._fw_active = fw_active
+                    self._pending_reboot = pending
+                self._firmware_error = firmware_error
+                self._firmware_probed = True
+                self._probed = self._radio_probed and self._firmware_probed
+                self._firmware_probe_running = False
+        if self._ctx is ctx and self._probe_generation == generation:
+            self._maybe_start_monitor_probe(ctx, generation)
+
+    def _start_monitor_probe(self, ctx) -> None:
+        """Refresh monitor-only details when the Monitor view is requested."""
+        source = PrefsStore.load().monitor_source
+        with self._monitor_lock:
+            if self._ctx is not ctx:
+                return
+            if not (self._radio_probed and self._firmware_probed):
+                self._monitor_probe_requested = True
+                return
+            if self._monitor_probe_running:
+                self._monitor_probe_requested = True
+                self._monitor_source_pref = source
+                self._monitor_source = "Onboard (nexmon)" if source == "onboard" else "USB Dongle"
+                self._monitor_iface = "wlan0" if source == "onboard" else ""
+                self._monitor_on = None
+                self._monitor_error = None
+                self._monitor_probed = False
+                self._interfaces = []
+                return
+            self._monitor_probe_running = True
+            self._monitor_probed = False
+            self._monitor_error = None
+            self._monitor_source_pref = source
+            self._monitor_source = "Onboard (nexmon)" if source == "onboard" else "USB Dongle"
+            self._monitor_iface = "wlan0" if source == "onboard" else ""
+            self._monitor_on = None
+            self._interfaces = []
+            generation = self._probe_generation
+
+        threading.Thread(
+            target=self._probe_monitor, args=(ctx, source, generation), daemon=True
+        ).start()
+
+    def _maybe_start_monitor_probe(self, ctx, generation: int) -> None:
+        with self._monitor_lock:
+            if self.current_view != "monitor":
+                self._monitor_probe_requested = False
+            should_start = (
+                self._ctx is ctx
+                and self._probe_generation == generation
+                and self.current_view == "monitor"
+                and self._monitor_probe_requested
+                and self._radio_probed
+                and self._firmware_probed
+                and not self._monitor_probe_running
             )
-            if source == "onboard":
-                monitor_iface = "wlan0" if fw_active else ""
-                monitor_source = "Onboard (nexmon)" if fw_active else "UNAVAILABLE"
-            else:
+            if should_start:
+                self._monitor_probe_requested = False
+        if should_start:
+            self._start_monitor_probe(ctx)
+
+    def _probe_monitor(self, ctx, source: str, generation: int) -> None:
+        monitor_on: bool | None = False
+        monitor_iface = ""
+        monitor_source = "UNAVAILABLE"
+        monitor_error = None
+        interfaces: list[dict] = []
+        with self._monitor_lock:
+            fw_active = self._fw_active
+            radio_enabled = bool(self._status.get("enabled"))
+        if source == "onboard":
+            monitor_iface = "wlan0" if fw_active else ""
+            monitor_source = "Onboard (nexmon)" if fw_active else "UNAVAILABLE"
+            if fw_active and radio_enabled:
+                try:
+                    monitor_on = bool(ctx.hal.wifi_nexmon_active())
+                except Exception as e:
+                    monitor_on = None
+                    monitor_error = str(e)
+        else:
+            try:
                 iface = ctx.hal.wifi_monitor_iface()
                 monitor_iface = iface or ""
                 monitor_source = "USB Dongle" if iface else "UNAVAILABLE"
-            interfaces = ctx.hal.wifi_interfaces()
-            with self._monitor_lock:
-                self._status = status
-                self._monitor_source_pref = source
-                self._fw_active = fw_active
-                self._pending_reboot = pending
-                self._monitor_on = monitor_on
-                self._monitor_iface = monitor_iface
-                self._monitor_source = monitor_source
-                self._monitor_error = None
-                self._interfaces = interfaces
-                self._probed = True
-        except Exception as e:
-            with self._monitor_lock:
-                self._monitor_error = str(e)
-                self._probed = True
-        finally:
-            self._scanning = False
-            self._sync_icon(ctx)
+            except Exception as e:
+                monitor_error = str(e)
+            try:
+                interfaces = [
+                    iface for iface in ctx.hal.wifi_interfaces()
+                    if iface.get("usb") is True
+                ]
+            except Exception as e:
+                monitor_error = monitor_error or str(e)
+        latest_source = PrefsStore.load().monitor_source
+        source_changed = latest_source != source
+        with self._monitor_lock:
+            if self._ctx is ctx and self._probe_generation == generation:
+                if source_changed:
+                    self._monitor_source_pref = latest_source
+                    self._monitor_source = (
+                        "Onboard (nexmon)"
+                        if latest_source == "onboard"
+                        else "USB Dongle"
+                    )
+                    self._monitor_iface = "wlan0" if latest_source == "onboard" else ""
+                    self._monitor_on = None
+                    self._monitor_error = None
+                    self._monitor_probed = False
+                    self._interfaces = []
+                else:
+                    self._monitor_source_pref = source
+                    self._monitor_on = monitor_on
+                    self._monitor_iface = monitor_iface
+                    self._monitor_source = monitor_source
+                    self._monitor_error = monitor_error
+                    self._monitor_probed = True
+                    self._interfaces = interfaces
+                self._monitor_probe_running = False
+            rerun = (
+                self._ctx is ctx
+                and self._probe_generation == generation
+                and (self._monitor_probe_requested or source_changed)
+                and self.current_view == "monitor"
+            )
+            if self._ctx is ctx and self._probe_generation == generation:
+                self._monitor_probe_requested = False
+        if rerun:
+            self._start_monitor_probe(ctx)
 
     def _snapshot(self) -> dict:
         with self._monitor_lock:
@@ -164,9 +341,17 @@ Turning the radio off also turns off onboard monitor mode.
                 "pending_reboot": self._pending_reboot,
                 "monitor_on": self._monitor_on,
                 "monitor_iface": self._monitor_iface,
+                "monitor_source": self._monitor_source,
                 "interfaces": list(self._interfaces),
                 "error": self._monitor_error,
                 "probed": self._probed,
+                "radio_probed": self._radio_probed,
+                "firmware_probed": self._firmware_probed,
+                "monitor_probed": self._monitor_probed,
+                "radio_error": self._radio_error,
+                "firmware_error": self._firmware_error,
+                "monitor_error": self._monitor_error,
+                "radio_busy": self._radio_busy,
                 "slot_centers": (
                     self._ctx.capabilities.action_slot_centers if self._ctx else None
                 ),
@@ -190,6 +375,7 @@ Turning the radio off also turns off onboard monitor mode.
         self._monitor_view.close()
         self._firmware_view.reset()
         with self._monitor_lock:
+            self._probe_generation += 1
             self._monitor_iface = ""
             self._monitor_source = ""
             self._monitor_source_pref = "dongle"
@@ -197,6 +383,15 @@ Turning the radio off also turns off onboard monitor mode.
             self._pending_reboot = False
             self._monitor_on = False
             self._interfaces = []
+            self._radio_probed = False
+            self._firmware_probed = False
+            self._monitor_probed = False
+            self._radio_error = None
+            self._firmware_error = None
+            self._radio_probe_running = False
+            self._firmware_probe_running = False
+            self._monitor_probe_running = False
+            self._monitor_probe_requested = False
             self._monitor_error = None
             self._probed = False
 
@@ -253,11 +448,18 @@ Turning the radio off also turns off onboard monitor mode.
 
     def _render_status(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
+        state = self._snapshot()
 
         # ── MANAGED ──────────────────────────────────────────────────────────
         c.text((x, y), "MANAGED", fill=t.accent, font=font_xs)
         y += 12
-        if not self._status.get("enabled"):
+        if not state["radio_probed"]:
+            c.text((x + 4, y), "Checking radio...", fill=t.muted, font=font_xs)
+        elif state["radio_error"]:
+            c.text((x + 4, y), str(state["radio_error"])[:32], fill=ERROR, font=font_xs)
+        elif self._radio_busy:
+            c.text((x + 4, y), "Updating radio...", fill=WARNING, font=font_xs)
+        elif not self._status.get("enabled"):
             c.text((x + 4, y), "RADIO OFF", fill=ERROR, font=font_xs)
         elif self._status.get("connected_ssid"):
             ssid = self._status["connected_ssid"]
@@ -279,11 +481,15 @@ Turning the radio off also turns off onboard monitor mode.
         # ── MONITOR ──────────────────────────────────────────────────────────
         c.text((x, y), "MONITOR", fill=t.accent, font=font_xs)
         y += 12
-        with self._monitor_lock:
-            monitor_source = self._monitor_source
-            monitor_iface = self._monitor_iface
+        monitor_source = state["monitor_source"]
+        monitor_iface = state["monitor_iface"]
 
-        if monitor_iface:
+        if not state["monitor_probed"]:
+            source_label = "Onboard (nexmon)" if state["source_pref"] == "onboard" else "USB Dongle"
+            c.text((x + 4, y), f"{source_label} selected", fill=t.muted, font=font_xs)
+        elif state["monitor_error"]:
+            c.text((x + 4, y), str(state["monitor_error"])[:32], fill=ERROR, font=font_xs)
+        elif monitor_iface:
             c.text((x + 4, y), monitor_iface, fill=t.fg, font=font_xs)
             try:
                 iface_w = int(c.textlength(monitor_iface, font=font_xs))
@@ -300,7 +506,11 @@ Turning the radio off also turns off onboard monitor mode.
         # ── RADIO ─────────────────────────────────────────────────────────────
         c.text((x, y), "RADIO", fill=t.accent, font=font_xs)
         y += 12
-        if self._status.get("enabled"):
+        if not state["radio_probed"]:
+            c.text((x + 4, y), "Checking radio...", fill=t.muted, font=font_xs)
+        elif state["radio_error"]:
+            c.text((x + 4, y), "Unavailable", fill=ERROR, font=font_xs)
+        elif self._status.get("enabled"):
             ch = self._status.get("channel")
             rssi = self._status.get("rssi")
             band = self._channel_band(ch)
@@ -315,10 +525,34 @@ Turning the radio off also turns off onboard monitor mode.
         else:
             c.text((x + 4, y), "OFF", fill=ERROR, font=font_xs)
 
-        render_action_bar(c, img, ["Radio", "Nets", "Setup", "Firm"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5, 6, 7
+        radio_action = (
+            "Busy"
+            if self._radio_busy
+            else "Wait"
+            if not state["radio_probed"]
+            else "Retry"
+            if state["radio_error"]
+            else "Radio"
+        )
+        render_action_bar(c, img, [radio_action, "Nets", "Setup", "Firm"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5, 6, 7
 
     def _render_networks(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
+
+        if self._radio_busy:
+            c.text((x, y), "RADIO UPDATING...", fill=WARNING, font=font_sm)
+            render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
+            return
+
+        if not self._radio_probed:
+            c.text((x, y), "Checking radio...", fill=t.muted, font=font_sm)
+            render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
+            return
+
+        if self._radio_error:
+            c.text((x, y), str(self._radio_error)[:48], fill=ERROR, font=font_xs)
+            render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
+            return
 
         if not self._status.get("enabled"):
             c.text((x, y), "RADIO IS OFF", fill=WARNING, font=font_sm)
@@ -397,13 +631,20 @@ Turning the radio off also turns off onboard monitor mode.
             return None
         elif key == KEY3:
             self._nav_push("monitor")
-            self._start_probe(ctx)
+            self._start_monitor_probe(ctx)
             return None
         elif key == KEY4:
             self._nav_push("firmware")
-            self._start_probe(ctx)
+            self._start_firmware_probe(ctx)
             return None
         if key == "OK":
+            if not self._radio_probed or self._radio_error:
+                self._start_radio_probe(ctx)
+                return None
+            with self._radio_lock:
+                if self._radio_busy:
+                    return None
+                self._radio_busy = True
             self._error = None
             if self._status.get("enabled"):
                 threading.Thread(target=self._do_disable, args=(ctx,), daemon=True).start()
@@ -413,7 +654,12 @@ Turning the radio off also turns off onboard monitor mode.
 
     def _open_networks(self, ctx) -> None:
         self._nav_push("networks")
-        if self._status.get("enabled"):
+        if (
+            not self._radio_busy
+            and self._radio_probed
+            and not self._radio_error
+            and self._status.get("enabled")
+        ):
             with self._scan_lock:
                 if not self._scanning:
                     self._scanning = True
@@ -431,11 +677,19 @@ Turning the radio off also turns off onboard monitor mode.
             key = "OK"
         if key == KEY2:
             with self._scan_lock:
-                if self._scanning or not self._status.get("enabled"):
+                if (
+                    self._scanning
+                    or self._radio_busy
+                    or not self._radio_probed
+                    or self._radio_error
+                    or not self._status.get("enabled")
+                ):
                     return None
                 self._scanning = True
             self._error = None
             threading.Thread(target=self._do_scan, args=(ctx,), daemon=True).start()
+            return None
+        if self._radio_busy:
             return None
         if not self._aps or not self._status.get("enabled"):
             return None
@@ -470,18 +724,18 @@ Turning the radio off also turns off onboard monitor mode.
 
     def _on_key_monitor(self, ctx, key: str) -> str | tuple | None:
         action = self._monitor_view.on_key(
-            ctx, key, self._snapshot(), lambda: self._start_probe(ctx)
+            ctx, key, self._snapshot(), lambda: self._start_monitor_probe(ctx)
         )
         if action == "POP":
             return self._nav_pop()
         if action == "FIRM":
             self._nav_push("firmware")
-            self._start_probe(ctx)
+            self._start_firmware_probe(ctx)
         return None
 
     def _on_key_firmware(self, ctx, key: str) -> str | tuple | None:
         action = self._firmware_view.on_key(
-            ctx, key, self._snapshot(), lambda: self._start_probe(ctx)
+            ctx, key, self._snapshot(), lambda: self._start_firmware_probe(ctx)
         )
         if action == "POP":
             return self._nav_pop()
@@ -525,18 +779,17 @@ Turning the radio off also turns off onboard monitor mode.
     # ------------------------------------------------------------------
 
     def _do_enable(self, ctx) -> None:
-        self._scanning = True
         try:
             ctx.hal.wifi_enable()
             self._status = ctx.hal.wifi_status()
         except Exception as e:
             self._error = str(e)
         finally:
-            self._scanning = False
+            with self._radio_lock:
+                self._radio_busy = False
             self._sync_icon(ctx)
 
     def _do_disable(self, ctx) -> None:
-        self._scanning = True
         try:
             ctx.hal.wifi_disable()
             self._status = ctx.hal.wifi_status()
@@ -545,7 +798,8 @@ Turning the radio off also turns off onboard monitor mode.
         except Exception as e:
             self._error = str(e)
         finally:
-            self._scanning = False
+            with self._radio_lock:
+                self._radio_busy = False
             self._sync_icon(ctx)
 
     def _do_scan(self, ctx) -> None:

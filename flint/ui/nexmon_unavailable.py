@@ -100,8 +100,9 @@ def render_no_nexmon(
     y = HEADER_H + 4
     if checking:
         draw.text((4, y), _CHECKING, fill=t.muted, font=font)
-        y += 16
-    body = _DONGLE_ALTERNATIVE_BODY if dongle_available and not checking else _BODY
+        render_key_hints(draw, img, [("ESC", "Exit")], text_color=t.muted)
+        return
+    body = _DONGLE_ALTERNATIVE_BODY if dongle_available else _BODY
     for line in body:
         color = WARNING if line.strip().startswith("Wi-Fi") else t.fg
         draw.text((4, y), line, fill=color, font=font)

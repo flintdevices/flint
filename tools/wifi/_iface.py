@@ -65,31 +65,35 @@ def exit_monitor_mode(ctx: Any, iface: str) -> None:
 
 def run_onboard_channel_sweep(
     ctx: Any,
-    sniff_window: Callable[[Callable[[], bool], float], None],
+    interface: str,
+    on_beacon: Callable[[dict], None],
     stop_flag: Callable[[], bool],
     on_error: Callable[[Exception], None],
 ) -> None:
     """Capture each onboard channel in a bounded window, never hopping live.
 
-    Each channel change happens after the previous beacon capture has ended
-    and the full issue #176 settle interval has elapsed. The final settle also
-    completes after stop is requested, so callers may safely disable monitor
-    mode immediately after this function returns.
+    Each 2-second window owns a non-promiscuous capture socket, which closes
+    before the full issue #176 settle interval and next channel change. The
+    final settle also completes after stop is requested, so callers may safely
+    disable monitor mode immediately after this function returns.
     """
+    channel_index = 0
     while not stop_flag():
-        for channel in _ONBOARD_CHANNELS:
-            if stop_flag():
-                return
-            try:
-                ctx.hal.wifi_nexmon_set_channel(channel)
-            except Exception as exc:
-                on_error(exc)
-                return
+        try:
+            ctx.hal.wifi_nexmon_set_channel(_ONBOARD_CHANNELS[channel_index])
+        except Exception as exc:
+            on_error(exc)
+            return
+        if stop_flag():
+            return
 
-            sniff_window(stop_flag, _ONBOARD_SNIFF_WINDOW_S)
-            time.sleep(_POST_CAPTURE_SETTLE_S)
-            if stop_flag():
-                return
+        with ctx.hal.wifi_beacon_capture_session(interface, on_beacon, stop_flag) as capture_window:
+            capture_window(_ONBOARD_SNIFF_WINDOW_S)
+
+        time.sleep(_POST_CAPTURE_SETTLE_S)
+        if stop_flag():
+            return
+        channel_index = (channel_index + 1) % len(_ONBOARD_CHANNELS)
 
 
 def resolve_monitor_iface(ctx: Any, fallback: str) -> str:

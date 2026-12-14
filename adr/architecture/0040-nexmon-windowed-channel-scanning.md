@@ -7,8 +7,8 @@ Tags: [wifi, nexmon, monitor-mode, reliability, sdio]
 Keywords: CYW43439, chanspec, channel hop, beacon capture, brcmf_proto_bcdc_msg -110
 Summary: Onboard scans set a channel only between bounded beacon captures. Each
 capture lasts 2 seconds and is followed by a 3-second settle before the next
-channel change, avoiding the intermittent SDIO wedge observed during continuous
-1 Hz hopping.
+channel change. Each window uses a non-promiscuous HAL packet socket that is
+closed before the settle and next channel change.
 Related: ADR-0033 (Nexmon monitor mode), ADR-0036 (radio and monitor coupling),
 ADR-0038 (bounded Nexmon helper processes)
 Date: 2026-12-13
@@ -40,14 +40,32 @@ Onboard beacon consumers use one shared windowed sweep:
 4. Advance to the next channel and repeat until stopped.
 
 The final settle also completes when stopping, so monitor mode is not toggled
-off immediately after a capture. The HAL beacon-sniff method accepts an
-optional timeout; existing callers without a timeout retain their previous
-stop-flag-only behavior. Device Finder, Beacon Monitor, and Evil Twin Detect
-share this onboard sweep. USB-dongle scanning remains unchanged.
+off immediately after a capture. Device Finder, Beacon Monitor, and Evil Twin
+Detect share this onboard sweep. USB-dongle scanning remains unchanged.
+
+### Amendment — 2026-12-14: persistent capture socket
+
+A cold-start run showed two successful 2-second Scapy windows, followed about
+0.5 seconds after the second window by `BRCMF_C_SET_PROMISC failed, err=-110`,
+before the next channel change. Scapy's ordinary `sniff()` opens and closes its
+packet socket for each call; that repeatedly toggles promiscuous mode on the
+onboard interface.
+
+Two later hardware runs kept a socket open across windows. With Scapy's
+default `promisc=True`, one promiscuous-mode entry/exit occurred and
+`nexutil -k6` timed out after about 53 seconds, without a kernel `-110`. Setting
+`promisc=False` prevented the kernel promiscuous-mode events, but the channel
+timeout still occurred. This points to the open packet socket itself, rather
+than only promiscuous membership, as a possible conflict with chanspec changes.
+The sweep now opens a non-promiscuous HAL socket for one 2-second window, closes
+it, waits the existing 3-second settle, then changes channel. This latest
+approach still needs user-coordinated hardware verification.
 
 ## Consequences
 
 - No onboard channel change is issued while a beacon capture window is open.
+- Each 2-second capture uses a non-promiscuous packet socket that is closed
+  before the 3-second settle and the next channel change.
 - A complete three-channel cycle takes approximately 15 seconds. Networks
   discovered in earlier windows remain visible while later channels are
   scanned.

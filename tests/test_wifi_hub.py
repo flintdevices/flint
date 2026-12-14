@@ -7,6 +7,7 @@ See docs/superpowers/specs/2026-12-12-wifi-hub-consolidation-design.md.
 import os
 os.environ["FLINT_MOCK_HAL"] = "1"
 
+import threading
 import time
 
 import pytest
@@ -60,7 +61,7 @@ def tool(ctx):
     from tools.wifi.wifi_manager import WifiManagerTool
     t = WifiManagerTool()
     t.init(ctx)
-    assert _wait(lambda: not t._scanning)
+    assert _wait(lambda: t._radio_probed and t._firmware_probed)
     yield t
     t.deinit(ctx)
 
@@ -92,9 +93,47 @@ def test_status_slots_open_each_view(tool, ctx):
     assert tool.current_view == "status"
 
 
+def test_status_shows_loading_instead_of_radio_off_before_probe_finishes(
+    ctx, monkeypatch
+):
+    from flint.display.config import ScaledDraw
+    from tools.wifi.wifi_manager import WifiManagerTool
+
+    started = threading.Event()
+    release = threading.Event()
+    real_status = ctx.hal.wifi_status
+
+    def slow_status():
+        started.set()
+        release.wait(1.0)
+        return real_status()
+
+    monkeypatch.setattr(ctx.hal, "wifi_status", slow_status)
+    tool = WifiManagerTool()
+    tool.init(ctx)
+    assert started.wait(1.0)
+
+    texts = []
+    original_text = ScaledDraw.text
+
+    def capture_text(draw, xy, text, *args, **kwargs):
+        texts.append(str(text))
+        return original_text(draw, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(ScaledDraw, "text", capture_text)
+    try:
+        _render(tool)
+        assert any("Checking radio" in text for text in texts)
+        assert not any("RADIO OFF" in text for text in texts)
+    finally:
+        release.set()
+        tool.deinit(ctx)
+
+
 def test_monitor_lists_adapters_and_toggles_mode(tool, ctx):
     tool.on_key(ctx, "KEY3")
-    assert _wait(lambda: len(tool._snapshot()["interfaces"]) >= 2)
+    assert _wait(lambda: len(tool._snapshot()["interfaces"]) == 1)
+    assert {i["name"] for i in tool._snapshot()["interfaces"]} == {"wlan1"}
     _render(tool)
 
     before = {i["name"]: i["mode"] for i in ctx.hal.wifi_interfaces()}

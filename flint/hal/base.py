@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, ContextManager
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -126,6 +126,21 @@ class FlintHAL(ABC):
         Deduplication is the caller's responsibility.
         Returns when stop_flag() returns True or timeout seconds have elapsed.
         A timeout of None keeps the sniff open until stop_flag() returns True.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_beacon_capture_session(
+        self,
+        interface: str,
+        on_beacon: Callable[[dict], None],
+        stop_flag: Callable[[], bool],
+    ) -> ContextManager[Callable[[float | None], None]]:
+        """Open one beacon capture socket for one or more bounded sniff windows.
+
+        The yielded callable performs one capture window, with the same beacon
+        schema and timeout behavior as wifi_sniff_beacons(). The socket remains
+        open between calls and is closed when the context exits.
         """
         ...
 

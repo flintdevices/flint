@@ -1,6 +1,7 @@
 import random
 import time
-from typing import Any, Callable
+from contextlib import contextmanager
+from typing import Any, Callable, Iterator
 
 from flint.core.errors import FlintHWUnavailableError
 from flint.hal.ports import WifiPort
@@ -156,6 +157,18 @@ class MockWifiHAL(WifiPort):
                     "rssi": ap["rssi"] + random.randint(-5, 5),
                 })
                 time.sleep(0.005)
+
+    @contextmanager
+    def beacon_capture_session(
+        self,
+        interface: str,
+        on_beacon: Callable[[dict], None],
+        stop_flag: Callable[[], bool],
+    ) -> Iterator[Callable[[float | None], None]]:
+        def capture_window(timeout: float | None) -> None:
+            self.sniff_beacons(interface, on_beacon, stop_flag, timeout=timeout)
+
+        yield capture_window
 
     def sniff_eapol(
         self,

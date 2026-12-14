@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 import time
 
 from PIL import Image
@@ -58,7 +59,7 @@ def _make_tool(ctx=None):
         ctx = _Ctx()
     tool.init(ctx)
     for _ in range(20):
-        if not tool._scanning:
+        if tool._radio_probed and tool._firmware_probed:
             break
         time.sleep(0.05)
     return tool, ctx
@@ -176,6 +177,46 @@ def test_render_networks_view_radio_off():
     tool.render(draw, img)
 
 
+def test_networks_shows_loading_not_radio_off_before_initial_status(
+    monkeypatch,
+):
+    from tools.wifi.wifi_manager import WifiManagerTool
+    from flint.display.config import ScaledDraw
+
+    ctx = _Ctx()
+    tool = WifiManagerTool()
+    started = threading.Event()
+    release = threading.Event()
+    real_status = ctx.hal.wifi_status
+
+    def slow_status():
+        started.set()
+        release.wait(1.0)
+        return real_status()
+
+    monkeypatch.setattr(ctx.hal, "wifi_status", slow_status)
+    tool.init(ctx)
+    assert started.wait(1.0)
+    tool.on_key(ctx, "KEY2")
+
+    texts = []
+    original_text = ScaledDraw.text
+
+    def capture_text(draw, xy, text, *args, **kwargs):
+        texts.append(str(text))
+        return original_text(draw, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(ScaledDraw, "text", capture_text)
+    try:
+        draw, img = _make_draw()
+        tool.render(draw, img)
+        assert any("Checking radio" in text for text in texts)
+        assert not any("RADIO IS OFF" in text for text in texts)
+    finally:
+        release.set()
+        tool.deinit(ctx)
+
+
 # ---------------------------------------------------------------------------
 # Task 4: view switching + radio toggle
 # ---------------------------------------------------------------------------
@@ -215,7 +256,7 @@ def test_toggle_disables_radio():
     tool._status = ctx.hal.wifi_status()
     tool.on_key(ctx, "OK")
     for _ in range(20):
-        if not tool._scanning:
+        if not tool._radio_busy:
             break
         time.sleep(0.05)
     assert not tool._status["enabled"]
@@ -227,7 +268,7 @@ def test_toggle_enables_radio():
     tool._status = ctx.hal.wifi_status()
     tool.on_key(ctx, "OK")
     for _ in range(20):
-        if not tool._scanning:
+        if not tool._radio_busy:
             break
         time.sleep(0.05)
     assert tool._status["enabled"]
@@ -302,3 +343,101 @@ def test_error_displayed_on_connect_fail():
         time.sleep(0.05)
     assert tool._error is not None
     assert "auth failure" in tool._error
+
+
+def test_repeated_radio_toggle_does_not_start_concurrent_hal_operations(
+    monkeypatch,
+):
+    tool, ctx = _make_tool()
+    ctx.hal.wifi_enable()
+    tool._status = ctx.hal.wifi_status()
+
+    entered = threading.Event()
+    release = threading.Event()
+    finished = threading.Event()
+    calls = []
+    real_disable = ctx.hal.wifi_disable
+
+    def slow_disable():
+        calls.append("disable")
+        entered.set()
+        release.wait(1.0)
+        real_disable()
+        finished.set()
+
+    monkeypatch.setattr(ctx.hal, "wifi_disable", slow_disable)
+
+    tool.on_key(ctx, "OK")
+    assert entered.wait(1.0)
+    tool.on_key(ctx, "KEY1")
+    release.set()
+    assert finished.wait(1.0)
+    time.sleep(0.05)
+
+    assert calls == ["disable"]
+
+
+def test_radio_toggle_is_ignored_until_initial_status_is_known(monkeypatch):
+    from tools.wifi.wifi_manager import WifiManagerTool
+
+    ctx = _Ctx()
+    tool = WifiManagerTool()
+    started = threading.Event()
+    release = threading.Event()
+    calls = []
+    real_status = ctx.hal.wifi_status
+
+    def slow_status():
+        started.set()
+        release.wait(1.0)
+        return real_status()
+
+    monkeypatch.setattr(ctx.hal, "wifi_status", slow_status)
+    monkeypatch.setattr(ctx.hal, "wifi_enable", lambda: calls.append("enable"))
+    monkeypatch.setattr(ctx.hal, "wifi_disable", lambda: calls.append("disable"))
+
+    tool.init(ctx)
+    assert started.wait(1.0)
+    tool.on_key(ctx, "OK")
+    assert calls == []
+
+    release.set()
+    for _ in range(20):
+        if tool._radio_probed:
+            break
+        time.sleep(0.05)
+    assert tool._radio_probed
+    tool.deinit(ctx)
+
+
+def test_network_scan_does_not_start_while_radio_transition_is_busy(monkeypatch):
+    tool, ctx = _make_tool()
+    ctx.hal.wifi_enable()
+    tool._status = ctx.hal.wifi_status()
+
+    entered = threading.Event()
+    release = threading.Event()
+    scan_started = threading.Event()
+    real_disable = ctx.hal.wifi_disable
+
+    def slow_disable():
+        entered.set()
+        release.wait(1.0)
+        real_disable()
+
+    def scan():
+        scan_started.set()
+        return []
+
+    monkeypatch.setattr(ctx.hal, "wifi_disable", slow_disable)
+    monkeypatch.setattr(ctx.hal, "wifi_scan", scan)
+
+    tool.on_key(ctx, "OK")
+    assert entered.wait(1.0)
+    tool.on_key(ctx, "KEY2")
+
+    try:
+        assert not scan_started.wait(0.1)
+    finally:
+        release.set()
+        tool.deinit(ctx)

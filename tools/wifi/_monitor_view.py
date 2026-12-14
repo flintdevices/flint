@@ -80,6 +80,14 @@ class MonitorView:
         if key == KEY3:
             return "FIRM"
 
+        if state.get("radio_busy"):
+            return None
+
+        if state.get("source_pref") == "onboard":
+            # Nexmon monitor mode belongs to the capture session. Generic
+            # iw helpers must never switch the onboard interface.
+            return None
+
         ifaces = state.get("interfaces") or []
         if not ifaces:
             return None
@@ -94,6 +102,8 @@ class MonitorView:
 
     def _toggle(self, ctx: Any, iface: dict, refresh: Callable[[], None]) -> None:
         if self._busy or self._closed:
+            return
+        if iface.get("usb") is not True:
             return
         name = iface.get("name")
         if not name:
@@ -130,14 +140,18 @@ class MonitorView:
         source = state.get("source_pref", "dongle")
         fw_active = bool(state.get("fw_active"))
         pending = bool(state.get("pending_reboot"))
-        monitor_on = bool(state.get("monitor_on"))
+        monitor_on = state.get("monitor_on")
+        monitor_probed = bool(state.get("monitor_probed"))
         ifaces = state.get("interfaces") or []
         if self._cursor >= len(ifaces):
             self._cursor = max(0, len(ifaces) - 1)
 
         header = "ONBOARD (NEXMON)" if source == "onboard" else "USB DONGLE"
         c.text((x, y), header, fill=_t.accent, font=font_xs)
-        if source == "onboard":
+        if not monitor_probed:
+            badge = "checking"
+            badge_color = _t.muted
+        elif source == "onboard":
             badge = "active" if fw_active else ("reboot" if pending else "off")
             badge_color = SUCCESS if fw_active else (_t.muted if pending else ERROR)
         else:
@@ -156,9 +170,18 @@ class MonitorView:
         elif state.get("error"):
             c.text((x + 4, y), str(state["error"])[:48], fill=ERROR, font=font_xs)
             y += _ROW_H
+        elif state.get("radio_busy"):
+            c.text((x + 4, y), "Radio updating...", fill=_t.muted, font=font_xs)
+            y += _ROW_H
+        elif not monitor_probed:
+            c.text((x + 4, y), "Checking monitor status...", fill=_t.muted, font=font_xs)
+            y += _ROW_H
         elif source == "onboard":
             if fw_active:
-                detail = "wlan0 · monitor on" if monitor_on else "wlan0 · monitor off"
+                if monitor_on is None:
+                    detail = "wlan0 · monitor status unavailable"
+                else:
+                    detail = "wlan0 · monitor on" if monitor_on else "wlan0 · monitor off"
                 c.text((x + 4, y), detail, fill=_t.muted, font=font_xs)
             elif pending:
                 c.text((x + 4, y), "firmware copied — reboot to activate", fill=_t.muted, font=font_xs)
@@ -171,7 +194,19 @@ class MonitorView:
         c.line([(x, y), (img.width - x, y)], fill=_t.muted, width=1)
         y += 4
 
-        if not ifaces:
+        if source == "onboard":
+            c.text(
+                (x + 4, y),
+                "Monitor mode is per capture tool",
+                fill=_t.muted, font=font_xs,
+            )
+        elif not monitor_probed:
+            c.text(
+                (x + 4, y),
+                "Checking USB adapters...",
+                fill=_t.muted, font=font_xs,
+            )
+        elif not ifaces:
             c.text(
                 (x + 4, y),
                 "plug in a dongle — detected automatically",
