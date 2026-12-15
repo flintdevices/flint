@@ -95,8 +95,8 @@ Estimate: ~3–4 days.
   assumed.
 - Per-category migration, one PR per category (Wi-Fi, BT, NFC, IR, LoRa, RF,
   Net, …), each shrinking the lint allowlist and adding pt-BR strings.
-- Open item decided with the first migrated category: translate `help_text`
-  as one msgid per block, or line by line (blocks carry column alignment).
+- `help_text` is translated as one msgid per block (decided in #191; see
+  `docs/i18n.md`).
 
 Estimate: ~2–3 days for selector and catalog plumbing; category migration is
 incremental beyond that.
