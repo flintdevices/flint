@@ -19,6 +19,7 @@ class Prefs:
     show_home: bool = True
     beep_enabled: bool = True
     monitor_source: str = "dongle"  # "dongle" or "onboard" (nexmon)
+    language: str = "en"  # gettext language code, e.g. "pt_BR"
 
     def resolve_theme(self):  # returns flint.ui.theme.Theme
         from flint.ui.theme import Theme
@@ -70,6 +71,7 @@ class PrefsStore:
                 show_home=bool(data.get("show_home", True)),
                 beep_enabled=bool(data.get("beep_enabled", True)),
                 monitor_source=data.get("monitor_source", "dongle"),
+                language=str(data.get("language", "en")),
             )
         except Exception:
             return Prefs()
