@@ -181,6 +181,7 @@ dpkg-deb --contents dist/flint_0.0.0-test_all.deb
 - [docs/flint-cli.md](docs/flint-cli.md) — flint-cli usage, architecture, adding CLI support to a tool
 - [docs/releasing.md](docs/releasing.md) — full release process
 - [docs/contributing.md](docs/contributing.md) — PR process, code style
+- [docs/i18n.md](docs/i18n.md) — translating strings, adding a language, migrating a file
 - [CardputerZero key specification](https://cardputer.cc/#/documents/cp0-keys) — official physical key behavior, modifier keys, fn combinations
 - [CardputerZero app development guidelines](https://cardputer.cc/#/documents/cp0-dev) — official AppStore metadata, permissions, fonts, storage conventions (see `app-builder.json`)
 

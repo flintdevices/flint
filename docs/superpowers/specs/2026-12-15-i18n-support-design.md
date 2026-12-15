@@ -115,6 +115,22 @@ Filed in `flintdevices/issues-internal`, with a reply on #338 linking the plan:
 - One issue per additional language, depending on the spike.
 - Web UI i18n and shell-tool YAML extraction as separate items.
 
+## Implementation notes (Stage 1)
+
+Deviations from the first draft, decided while planning:
+
+- The translation function is `tr()`, not `_()`: `_` is already a throwaway
+  variable in ~99 places in the repo.
+- The module lives at `flint/core/i18n.py` (not `flint/i18n`) so every layer,
+  including tools, may import it without breaking the layer table.
+- `set_language()` installs the pixie hook itself instead of `flint/ui`.
+- The lint guard uses an opt-in list of migrated files (`i18n_migrated.txt`)
+  instead of an allowlist of unmigrated ones: same ratchet, no 250-line
+  generated list.
+- Pixie modals and the action bar have no built-in strings (callers pass the
+  labels), so they are translated at the call sites in Stage 2. A pseudo-locale
+  for overflow testing is deferred to Stage 2.
+
 ## Risks / unknowns
 
 - Hardware/image: whether a CJK font already exists on the CardputerZero image
