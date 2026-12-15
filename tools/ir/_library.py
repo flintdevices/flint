@@ -10,6 +10,7 @@ import re
 import struct
 from pathlib import Path
 
+from flint.core.i18n import N_
 from tools.ir._parser import raw_entry, read_entries, write_entries
 
 USER_ROOT = Path.home() / ".flint" / "ir"
@@ -88,7 +89,7 @@ class Library:
     def remote_path(self, remote: str) -> Path:
         name = clean_name(remote)
         if not name:
-            raise ValueError("remote name must not be empty")
+            raise ValueError(N_("remote name must not be empty"))
         return self.user_root / f"{name}.ir"
 
     def save_button(
@@ -97,7 +98,7 @@ class Library:
         """Add (or replace by name) a learned button in the remote's ``.ir`` file."""
         button = clean_name(button)
         if not button:
-            raise ValueError("button name must not be empty")
+            raise ValueError(N_("button name must not be empty"))
         path = self.remote_path(remote)
         entries = self.entries(path) if path.exists() else []
         entry = raw_entry(button, freq, duty, timings_of(data))

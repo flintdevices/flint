@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from flint.core.i18n import N_
 from pixie.widgets.button_pad import PadButton
 from tools.ir._parser import entry_to_code, read_entries
 
@@ -30,47 +31,47 @@ def _b(record: str, label: str, glyph: str, col: int, row: int, **kw) -> PadButt
     return PadButton(record, label, glyph, col, row, **kw)
 
 
-_TV = (_b("Power", "POWER", "power", 0, 0), _b("Mute", "MUTE", "mute", 1, 0),
-       _b("Ch_next", "CH+", "up", 0, 1), _b("Vol_up", "VOL+", "plus", 1, 1),
-       _b("Ch_prev", "CH-", "down", 0, 2), _b("Vol_dn", "VOL-", "minus", 1, 2))
+_TV = (_b("Power", N_("POWER"), "power", 0, 0), _b("Mute", N_("MUTE"), "mute", 1, 0),
+       _b("Ch_next", N_("CH+"), "up", 0, 1), _b("Vol_up", N_("VOL+"), "plus", 1, 1),
+       _b("Ch_prev", N_("CH-"), "down", 0, 2), _b("Vol_dn", N_("VOL-"), "minus", 1, 2))
 
 CATEGORIES: tuple[Category, ...] = (
-    Category("tv", "TVs", "Power, volume, channel", "tv.ir", _TV),
-    Category("projectors", "Projectors", "Power, volume, play", "projectors.ir", (
-        _b("Power", "POWER", "power", 0, 0), _b("Mute", "MUTE", "mute", 1, 0),
-        _b("Play", "PLAY", "play", 0, 1), _b("Vol_up", "VOL+", "plus", 1, 1),
-        _b("Pause", "PAUSE", "pause", 0, 2), _b("Vol_dn", "VOL-", "minus", 1, 2))),
-    Category("audio", "Audio players", "Speakers, receivers", "audio.ir", (
-        _b("Power", "POWER", "power", 0, 0), _b("Mute", "MUTE", "mute", 1, 0),
-        _b("Play", "PLAY", "play", 0, 1), _b("Vol_up", "VOL+", "plus", 1, 1),
-        _b("Pause", "PAUSE", "pause", 0, 2), _b("Vol_dn", "VOL-", "minus", 1, 2),
-        _b("Prev", "PREV", "prev", 0, 3), _b("Next", "NEXT", "next", 1, 3))),
-    Category("bluray_dvd", "Blu-ray / DVD", "Disc players", "bluray_dvd.ir", (
-        _b("Power", "POWER", "power", 0, 0), _b("Eject", "EJECT", "eject", 1, 0),
-        _b("Play", "PLAY", "play", 0, 1), _b("Pause", "PAUSE", "pause", 1, 1),
-        _b("Fast_ba", "REW", "rew", 0, 2), _b("Fast_fo", "FF", "ff", 1, 2),
-        _b("Ok", "OK", "ok", 0, 3), _b("Subtitle", "SUBS", "text", 1, 3))),
-    Category("ac", "Air conditioners", "Off, dry, cool, heat", "ac.ir", (
-        _b("Off", "OFF", "power", 0, 0), _b("Dh", "DRY", "text", 1, 0),
-        _b("Cool_hi", "COOL+", "text", 0, 1), _b("Heat_hi", "HEAT+", "text", 1, 1),
-        _b("Cool_lo", "COOL-", "text", 0, 2), _b("Heat_lo", "HEAT-", "text", 1, 2))),
-    Category("fans", "Fans", "Power, speed, timer", "fans.ir", (
-        _b("Power", "POWER", "power", 0, 0), _b("Mode", "MODE", "mode", 1, 0),
-        _b("Rotate", "SWING", "rotate", 0, 1), _b("Speed_up", "SPD+", "plus", 1, 1),
-        _b("Timer", "TIMER", "timer", 0, 2), _b("Speed_dn", "SPD-", "minus", 1, 2))),
-    Category("leds", "LED lights", "On/off, brightness, colour", "leds.ir", (
-        _b("Power_on", "ON", "power", 0, 0), _b("Power_off", "OFF", "exit", 1, 0),
-        _b("Brightness_up", "BRIGHT+", "plus", 0, 1), _b("Brightness_dn", "BRIGHT-", "minus", 1, 1),
-        _b("Red", "RED", "dot", 0, 2, color=(255, 59, 92)),
-        _b("Green", "GREEN", "dot", 1, 2, color=(0, 255, 157)),
-        _b("Blue", "BLUE", "dot", 0, 3, color=(0, 150, 255)),
-        _b("White", "WHITE", "dot", 1, 3, color=(232, 234, 242)))),
-    Category("monitor", "Monitors", "Power, input, menu", "monitor.ir", (
-        _b("POWER", "POWER", "power", 0, 0), _b("SOURCE", "INPUT", "input", 1, 0),
-        _b("MENU", "MENU", "menu", 0, 1), _b("EXIT", "EXIT", "exit", 1, 1))),
-    Category("digital_sign", "Digital signs", "Power, source, play", "digital_sign.ir", (
-        _b("POWER", "POWER", "power", 0, 0), _b("SOURCE", "INPUT", "input", 1, 0),
-        _b("PLAY", "PLAY", "play", 0, 1), _b("STOP", "STOP", "stop", 1, 1))),
+    Category("tv", N_("TVs"), N_("Power, volume, channel"), "tv.ir", _TV),
+    Category("projectors", N_("Projectors"), N_("Power, volume, play"), "projectors.ir", (
+        _b("Power", N_("POWER"), "power", 0, 0), _b("Mute", N_("MUTE"), "mute", 1, 0),
+        _b("Play", N_("PLAY"), "play", 0, 1), _b("Vol_up", N_("VOL+"), "plus", 1, 1),
+        _b("Pause", N_("PAUSE"), "pause", 0, 2), _b("Vol_dn", N_("VOL-"), "minus", 1, 2))),
+    Category("audio", N_("Audio players"), N_("Speakers, receivers"), "audio.ir", (
+        _b("Power", N_("POWER"), "power", 0, 0), _b("Mute", N_("MUTE"), "mute", 1, 0),
+        _b("Play", N_("PLAY"), "play", 0, 1), _b("Vol_up", N_("VOL+"), "plus", 1, 1),
+        _b("Pause", N_("PAUSE"), "pause", 0, 2), _b("Vol_dn", N_("VOL-"), "minus", 1, 2),
+        _b("Prev", N_("PREV"), "prev", 0, 3), _b("Next", N_("NEXT"), "next", 1, 3))),
+    Category("bluray_dvd", N_("Blu-ray / DVD"), N_("Disc players"), "bluray_dvd.ir", (
+        _b("Power", N_("POWER"), "power", 0, 0), _b("Eject", N_("EJECT"), "eject", 1, 0),
+        _b("Play", N_("PLAY"), "play", 0, 1), _b("Pause", N_("PAUSE"), "pause", 1, 1),
+        _b("Fast_ba", N_("REW"), "rew", 0, 2), _b("Fast_fo", N_("FF"), "ff", 1, 2),
+        _b("Ok", N_("OK"), "ok", 0, 3), _b("Subtitle", N_("SUBS"), "text", 1, 3))),
+    Category("ac", N_("Air conditioners"), N_("Off, dry, cool, heat"), "ac.ir", (
+        _b("Off", N_("OFF"), "power", 0, 0), _b("Dh", N_("DRY"), "text", 1, 0),
+        _b("Cool_hi", N_("COOL+"), "text", 0, 1), _b("Heat_hi", N_("HEAT+"), "text", 1, 1),
+        _b("Cool_lo", N_("COOL-"), "text", 0, 2), _b("Heat_lo", N_("HEAT-"), "text", 1, 2))),
+    Category("fans", N_("Fans"), N_("Power, speed, timer"), "fans.ir", (
+        _b("Power", N_("POWER"), "power", 0, 0), _b("Mode", N_("MODE"), "mode", 1, 0),
+        _b("Rotate", N_("SWING"), "rotate", 0, 1), _b("Speed_up", N_("SPD+"), "plus", 1, 1),
+        _b("Timer", N_("TIMER"), "timer", 0, 2), _b("Speed_dn", N_("SPD-"), "minus", 1, 2))),
+    Category("leds", N_("LED lights"), N_("On/off, brightness, colour"), "leds.ir", (
+        _b("Power_on", N_("ON"), "power", 0, 0), _b("Power_off", N_("OFF"), "exit", 1, 0),
+        _b("Brightness_up", N_("BRIGHT+"), "plus", 0, 1), _b("Brightness_dn", N_("BRIGHT-"), "minus", 1, 1),
+        _b("Red", N_("RED"), "dot", 0, 2, color=(255, 59, 92)),
+        _b("Green", N_("GREEN"), "dot", 1, 2, color=(0, 255, 157)),
+        _b("Blue", N_("BLUE"), "dot", 0, 3, color=(0, 150, 255)),
+        _b("White", N_("WHITE"), "dot", 1, 3, color=(232, 234, 242)))),
+    Category("monitor", N_("Monitors"), N_("Power, input, menu"), "monitor.ir", (
+        _b("POWER", N_("POWER"), "power", 0, 0), _b("SOURCE", N_("INPUT"), "input", 1, 0),
+        _b("MENU", N_("MENU"), "menu", 0, 1), _b("EXIT", N_("EXIT"), "exit", 1, 1))),
+    Category("digital_sign", N_("Digital signs"), N_("Power, source, play"), "digital_sign.ir", (
+        _b("POWER", N_("POWER"), "power", 0, 0), _b("SOURCE", N_("INPUT"), "input", 1, 0),
+        _b("PLAY", N_("PLAY"), "play", 0, 1), _b("STOP", N_("STOP"), "stop", 1, 1))),
 )
 
 

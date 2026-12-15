@@ -75,4 +75,13 @@ tools/rf/rf_spectrum.py
 tools/rf/subghz.py
 tools/rf/subghz_wardriving.py
 tools/rf/timing_tuner.py
+tools/ir/_encoders.py
+tools/ir/_irdb.py
+tools/ir/_library.py
+tools/ir/_parser.py
+tools/ir/_universal.py
+tools/ir/_visuals.py
+tools/ir/ir_remote.py
+tools/ir/ir_settings.py
+tools/ir/tvbgone.py
 tools/rf/timing_tuner_data.py

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 
+from flint.core.i18n import N_, ntr, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -31,7 +32,7 @@ _HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 4
 _ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
-_STEPS = ["Pick", "Blast", "Done"]
+_STEPS = [N_("Pick"), N_("Blast"), N_("Done")]
 _STEPS_H = 30
 _GAP_S = 0.205  # 205 ms inter-code gap
 _MAX_CONSECUTIVE_FAILURES = 3   # abort the run when the device keeps failing
@@ -42,6 +43,11 @@ _REGION_FILE = _DATA_DIR / "tvbgone.ir"
 _BRANDS_FILE = _DATA_DIR / "tvbgone_brands.ir"
 
 _REGIONS = ("ALL", "NA", "EU")
+_REGION_LABELS = {
+    "ALL": N_("NA + EU"),
+    "NA": N_("North America / Asia"),
+    "EU": N_("Europe / Middle East"),
+}
 _FOCUS_REGION = 0
 _FOCUS_BRAND = 1
 
@@ -128,10 +134,10 @@ def _is_fatal(exc: BaseException) -> bool:
 @flint_tool
 class TvBGoneTool:
     id = "tvbgone"
-    name = "TV-B-Gone"
-    category = "IR"
+    name = N_("TV-B-Gone")
+    category = N_("IR")
     icon = ""
-    help_text = """\
+    help_text = N_("""\
 Sends IR power-off codes for hundreds of TV models.
 Aim the device's IR window at the TV (within a few
 metres) and press OK. The TV switches off when it
@@ -157,16 +163,16 @@ Pausing lets you step through the list with
 ◄ ► and fire OK on just one code at a time —
 useful for zeroing in on the right one once
 you've seen the TV react.
-"""
+""")
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="region", label="Region", type="enum", default="ALL", choices=list(_REGIONS)),
-        ParamDef(key="brand", label="Brand", type="enum", default="", choices=[""] + _brand_list),
+        ParamDef(key="region", label=tr("Region"), type="enum", default="ALL", choices=list(_REGIONS)),
+        ParamDef(key="brand", label=tr("Brand"), type="enum", default="", choices=[""] + _brand_list),
     ]
 
     def __init__(self) -> None:
-        self._region_sel = SelectField("Region", list(_REGIONS), _REGIONS[0])
-        self._brand_sel = SelectField("Brand", _brand_list, _brand_list[0] if _brand_list else "")
+        self._region_sel = SelectField(tr("Region"), list(_REGIONS), _REGIONS[0])
+        self._brand_sel = SelectField(tr("Brand"), _brand_list, _brand_list[0] if _brand_list else "")
         self._focus = FocusRing(2, _FOCUS_REGION)
         # Run state. Everything below is guarded by _lock: the UI thread and the
         # worker thread both touch it. _run_id identifies the current run — a
@@ -235,12 +241,12 @@ you've seen the TV react.
         codes = self._selected_codes()
         if not codes:
             with self._lock:
-                self._error = "No codes for selection"
+                self._error = N_("No codes for selection")
                 self._state = "error"
             return
         if self._ctx is None:
             with self._lock:
-                self._error = "Tool not initialised"
+                self._error = N_("Tool not initialised")
                 self._state = "error"
             return
         self._begin_run(self._ctx, codes)
@@ -532,7 +538,7 @@ you've seen the TV react.
         font_xs = _default_font(t.font_size_xs)
 
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "TV-B-GONE", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("TV-B-GONE"), title_color=t.accent, bg_color=t.status_bg)
 
         if self._state == "idle":
             self._render_idle(c, img, t, w, h, font_sm, font_xs)
@@ -544,7 +550,8 @@ you've seen the TV react.
             self._render_error(c, img, t, w, h, font_sm, font_xs)
 
     def _steps(self, c, img, current: int, body_top: int, w: int) -> int:
-        StepTracker(_STEPS, current).render(c, img, (_PAD_X, body_top, w - 2 * _PAD_X, _STEPS_H))
+        StepTracker([tr(label) for label in _STEPS], current).render(
+            c, img, (_PAD_X, body_top, w - 2 * _PAD_X, _STEPS_H))
         return body_top + _STEPS_H
 
     def _status(self, c, w: int, text: str, color: Any, font: Any) -> None:
@@ -553,7 +560,7 @@ you've seen the TV react.
     def _target_label(self) -> str:
         if self._focus.index == _FOCUS_BRAND:
             return _brand_display(self._brand_slug)
-        return f"region {self._region_sel.value}"
+        return tr("Region {region}").format(region=self._region_sel.value)
 
     def _render_idle(self, c, img, t, w, h, font_sm, font_xs) -> None:
         y = self._steps(c, img, 0, _HEADER_H + _PAD_Y, w)
@@ -566,37 +573,47 @@ you've seen the TV react.
             y += field_h + 1
 
         if self._focus.index == _FOCUS_BRAND:
-            desc = f"{len(_codes_for_brand(self._brand_slug))} codes for this brand only"
+            count = len(_codes_for_brand(self._brand_slug))
+            desc = ntr("1 code for this brand only", "{n} codes for this brand only", count).format(
+                n=count)
         else:
             region = self._region_sel.value
-            where = {"ALL": "NA + EU", "NA": "North America / Asia", "EU": "Europe / Middle East"}[region]
-            desc = f"{_REGION_COUNTS[region]} codes  ({where})"
+            where = tr(_REGION_LABELS[region])
+            count = _REGION_COUNTS[region]
+            desc = ntr("1 code  ({where})", "{n} codes  ({where})", count).format(
+                n=count, where=where)
         c.text((_PAD_X, y + 1), desc, fill=t.muted, font=font_xs)
         y += _ROW_H
         draw_alert(img, (_PAD_X, y, w - _PAD_X, y + 18),
-                   "Aim at the TV, then press OK.", draw=c, variant="info")
-        render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Focus"), ("◄ ►", "Select"), ("ESC", "Exit")], text_color=t.muted)
+                   tr("Aim at the TV, then press OK."), draw=c, variant="info")
+        render_key_hints(c, img, [("OK", tr("Start")), ("▲▼", tr("Focus")),
+                                  ("◄ ►", tr("Select")), ("ESC", tr("Exit"))],
+                         text_color=t.muted)
 
     def _render_running(self, c, img, t, w, h, font_sm, font_xs) -> None:
         if self._state == "paused":
             self._render_paused(c, img, t, w, h, font_sm, font_xs)
             return
-        self._status(c, w, "SENDING", t.accent, font_sm)
+        self._status(c, w, tr("SENDING"), t.accent, font_sm)
         y = self._steps(c, img, 1, _HEADER_H + _PAD_Y, w)
 
         RadarPulse(anim_phase(0.9), color=t.accent, bg=t.bg).render(c, img, (_PAD_X, y, 54, 54))
         tx = _PAD_X + 64
         pct = self._index / max(self._total, 1)
-        c.text((tx, y), f"Trying {clip(self._target_label(), 18)}", fill=t.fg, font=font_sm)
-        c.text((tx, y + 16), f"Code {self._index + 1} of {self._total}", fill=t.muted, font=font_xs)
+        c.text((tx, y), tr("Trying {target}").format(
+            target=clip(self._target_label(), 18)), fill=t.fg, font=font_sm)
+        c.text((tx, y + 16), tr("Code {current} of {total}").format(
+            current=self._index + 1, total=self._total), fill=t.muted, font=font_xs)
         PulseTrain(durations_of(self._cur_data), color=t.accent).render(
             c, img, (tx, y + 30, w - tx - _PAD_X, 24))
         ProgressBar(pct, color=t.accent).render(c, img, (_PAD_X, y + 60, w - _PAD_X * 2, 8))
-        c.text((_PAD_X, y + 72), "Keep it aimed at the TV until it finishes.", fill=t.muted, font=font_xs)
-        render_key_hints(c, img, [("OK", "Pause"), ("ESC", "Cancel")], text_color=t.muted)
+        c.text((_PAD_X, y + 72), tr("Keep it aimed at the TV until it finishes."),
+               fill=t.muted, font=font_xs)
+        render_key_hints(c, img, [("OK", tr("Pause")), ("ESC", tr("Cancel"))],
+                         text_color=t.muted)
 
     def _render_paused(self, c, img, t, w, h, font_sm, font_xs) -> None:
-        self._status(c, w, "PAUSED", WARNING, font_sm)
+        self._status(c, w, tr("PAUSED"), WARNING, font_sm)
         y = self._steps(c, img, 1, _HEADER_H + _PAD_Y, w)
 
         focus = self._focus_index
@@ -606,52 +623,62 @@ you've seen the TV react.
             name, data = self._cur_name, self._cur_data
         RadarPulse(0.0, color=WARNING, bg=t.bg, outward=False).render(c, img, (_PAD_X, y, 54, 54))
         tx = _PAD_X + 64
-        c.text((tx, y), f"Focused on {clip(name, 18)}", fill=t.fg, font=font_sm)
-        c.text((tx, y + 16), f"Code {focus + 1} of {self._total}", fill=t.muted, font=font_xs)
+        c.text((tx, y), tr("Focused on {name}").format(name=clip(name, 18)),
+               fill=t.fg, font=font_sm)
+        c.text((tx, y + 16), tr("Code {current} of {total}").format(
+            current=focus + 1, total=self._total), fill=t.muted, font=font_xs)
         PulseTrain(durations_of(data), color=WARNING).render(c, img, (tx, y + 30, w - tx - _PAD_X, 24))
         just_sent = (self._manual_sent_at is not None
                      and time.monotonic() - self._manual_sent_at < _SENT_FLASH_S)
         if self._manual_sending:
-            msg, color = "Sending...", t.fg
+            msg, color = tr("Sending..."), t.fg
         elif just_sent:
-            msg, color = "Sent!", SUCCESS
+            msg, color = tr("Sent!"), SUCCESS
         else:
-            msg, color = "OK sends this code. ◄► fine-tunes.", t.muted
+            msg, color = tr("OK sends this code. ◄► fine-tunes."), t.muted
         c.text((_PAD_X, y + 60), msg, fill=color, font=font_xs)
         caps = getattr(self._ctx, "capabilities", None)
-        render_action_bar(c, img, ["Resume"],
+        render_action_bar(c, img, [tr("Resume")],
                           base_centers=caps.action_slot_centers if caps else None,
                           key_labels=caps.action_slot_key_labels if caps else None)
 
     def _render_done(self, c, img, t, w, h, font_sm, font_xs) -> None:
         failed = self._failed
-        self._status(c, w, "DONE", SUCCESS, font_sm)
+        self._status(c, w, tr("DONE"), SUCCESS, font_sm)
         y = self._steps(c, img, 3, _HEADER_H + _PAD_Y, w)
         StatsGrid([
-            StatCard("Sent", str(self._sent), color=SUCCESS),
-            StatCard("Failed", str(failed), color=WARNING if failed else t.muted),
-            StatCard("Total", str(self._total), color=t.fg),
-            StatCard("Target", clip(self._target_label(), 10), color=t.accent),
+            StatCard(tr("Sent"), str(self._sent), color=SUCCESS),
+            StatCard(tr("Failed"), str(failed), color=WARNING if failed else t.muted),
+            StatCard(tr("Total"), str(self._total), color=t.fg),
+            StatCard(tr("Target"), clip(self._target_label(), 10), color=t.accent),
         ]).render(c, img, (_PAD_X, y, w - _PAD_X * 2, 56))
         y += 58
         if failed:
-            msg = clip(f"{failed} codes failed: {self._error or 'device error'}", 42)
+            msg = clip(ntr(
+                "1 code failed: {error}", "{n} codes failed: {error}", failed,
+            ).format(n=failed, error=self._error or tr("device error")), 42)
             draw_alert(img, (_PAD_X, y, w - _PAD_X, y + 18), msg, draw=c, variant="warning")
         else:
             draw_alert(img, (_PAD_X, y, w - _PAD_X, y + 18),
-                       "All sent. Did the TV turn off? OK = again.", draw=c, variant="success")
-        render_key_hints(c, img, [("OK", "Again"), ("ESC", "Back")], text_color=t.muted)
+                       tr("All sent. Did the TV turn off? OK = again."),
+                       draw=c, variant="success")
+        render_key_hints(c, img, [("OK", tr("Again")), ("ESC", tr("Back"))],
+                         text_color=t.muted)
 
     def _render_error(self, c, img, t, w, h, font_sm, font_xs) -> None:
-        self._status(c, w, "ERROR", ERROR, font_sm)
+        self._status(c, w, tr("ERROR"), ERROR, font_sm)
         y = self._steps(c, img, 1, _HEADER_H + _PAD_Y, w)
-        msg = self._error or "Unknown error"
+        msg = tr(self._error) if self._error else tr("Unknown error")
         draw_alert(img, (_PAD_X, y, w - _PAD_X, y + 18), clip(msg, 42), draw=c, variant="error")
         y += 24
-        tried = f"Tried {self._sent} of {self._total} codes." if self._total else "Nothing was sent."
-        tips = [tried, "Check the IR transmitter pin in", "IR > Settings, then press OK to retry."]
-        if msg == "No codes for selection":
-            tips = ["That brand has no codes.", "Pick another brand or a region,", "then press OK."]
+        tried = (tr("Tried {sent} of {total} codes.").format(
+            sent=self._sent, total=self._total) if self._total else tr("Nothing was sent."))
+        tips = [tried, tr("Check the IR transmitter pin in"),
+                tr("IR > Settings, then press OK to retry.")]
+        if self._error == "No codes for selection":
+            tips = [tr("That brand has no codes."), tr("Pick another brand or a region,"),
+                    tr("then press OK.")]
         for i, line in enumerate(tips):
             c.text((_PAD_X, y + i * 14), line, fill=t.fg if i == 0 else t.muted, font=font_xs)
-        render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Back")], text_color=t.muted)
+        render_key_hints(c, img, [("OK", tr("Retry")), ("ESC", tr("Back"))],
+                         text_color=t.muted)

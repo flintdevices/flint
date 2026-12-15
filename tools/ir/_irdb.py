@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
+from flint.core.i18n import tr
 from flint.core._community_db import fetch_tarball
 from flint.core._downloader import Cancelled, DownloadError
 
@@ -45,7 +46,7 @@ def download_database(
         accept=_accept_ir,
         on_progress=on_progress,
         should_stop=should_stop,
-        empty_message="The archive contained no .ir files.",
+        empty_message=tr("The archive contained no .ir files."),
         max_archive_bytes=MAX_ARCHIVE_BYTES,
         max_unpacked_bytes=MAX_UNPACKED_BYTES,
         max_file_bytes=MAX_FILE_BYTES,

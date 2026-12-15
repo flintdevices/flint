@@ -63,3 +63,20 @@ def test_nfc_modules_are_all_listed_as_migrated():
     }
 
     assert expected <= migrated
+
+
+def test_ir_modules_are_all_listed_as_migrated():
+    migrated = set(i18n_guard._load_migrated(i18n_guard._MIGRATED_FILE))
+    expected = {
+        "tools/ir/_encoders.py",
+        "tools/ir/_irdb.py",
+        "tools/ir/_library.py",
+        "tools/ir/_parser.py",
+        "tools/ir/_universal.py",
+        "tools/ir/_visuals.py",
+        "tools/ir/ir_remote.py",
+        "tools/ir/ir_settings.py",
+        "tools/ir/tvbgone.py",
+    }
+
+    assert expected <= migrated
