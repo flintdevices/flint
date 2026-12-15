@@ -1,0 +1,105 @@
+# Portuguese (Brazil) translations for flint.
+# This file is distributed under the same license as the flint project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: flint\n"
+"POT-Creation-Date: 2026-12-15 14:49-0300\n"
+"PO-Revision-Date: 2026-12-15 14:49-0300\n"
+"Language: pt_BR\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % "
+"1000000 == 0 ? 1 : 2;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+msgid "! Tool Error"
+msgstr "! Erro na ferramenta"
+
+msgid "Back"
+msgstr "Voltar"
+
+msgid "Beep"
+msgstr "Bipe"
+
+msgid ""
+"Configure theme, display, and device preferences.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"Configure tema, tela e preferências do dispositivo.\n"
+"\n"
+"# Controles\n"
+"▲▼      Navegar\n"
+"◄ ►     Mudar valor\n"
+"OK      Salvar\n"
+"ESC     Sair\n"
+
+msgid "Cycle"
+msgstr "Ciclar"
+
+msgid "Exit"
+msgstr "Sair"
+
+msgid "Exit app"
+msgstr "Sair do app"
+
+msgid "Home"
+msgstr "Início"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Navigate"
+msgstr "Navegar"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Scan"
+msgstr "Buscar"
+
+msgid "Scroll"
+msgstr "Rolar"
+
+msgid "Select"
+msgstr "Sel."
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Shell Tools"
+msgstr "Ferramentas Shell"
+
+msgid "Shortcut ▲"
+msgstr "Atalho ▲"
+
+msgid "Shortcut ►"
+msgstr "Atalho ►"
+
+msgid "Shortcut ▼"
+msgstr "Atalho ▼"
+
+msgid "Shortcut ◄"
+msgstr "Atalho ◄"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "h:help"
+msgstr "h:ajuda"
+
+msgid "scan"
+msgstr "buscar"
+

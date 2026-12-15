@@ -83,23 +83,23 @@ setup:
 	  || echo "[WARN] evdev not available — physical input disabled (normal on macOS/WSL)"
 	@$(MAKE) check-tools
 
-run:
+run: i18n-compile
 	FLINT_TARGET=emulator FLINT_MOCK_HAL=1 FLINT_WEB=1 $(PYTHON) -m flint
 
-run-cgroup:
+run-cgroup: i18n-compile
 	systemd-run --user --scope --property=MemoryMax=$(FLINT_MEM_LIMIT) \
 	  env FLINT_TARGET=emulator FLINT_MOCK_HAL=1 $(PYTHON) -m flint
 
-run-no-mock:
+run-no-mock: i18n-compile
 	FLINT_TARGET=emulator FLINT_MOCK_HAL=0 FLINT_WEB=1 $(PYTHON) -m flint
 
 screenshots:
 	$(PYTHON) tools/scripts/capture_screenshots.py
 
-run-real:
+run-real: i18n-compile
 	FLINT_TARGET=cardputer $(PYTHON) -m flint
 
-run-dev-eink:
+run-dev-eink: i18n-compile
 	$(MAKE) run-dev DEV_TARGET=rpi3b-eink DEV_HEADLESS=0 DEV_WEB=1
 
 test:
@@ -138,7 +138,7 @@ lint:
 #    confirmed on hardware 2026-12-01 (tools/nfc/assets/mifare_classic_system_keys.txt,
 #    issue #224). tests/test_packaging_assets.py catches this for every
 #    tools/*/assets file; add a package-data entry when it fails.
-deploy: $(if $(strip $(HOST)),fetch-nexmon-artifacts,deploy-require-host)
+deploy: i18n-compile $(if $(strip $(HOST)),fetch-nexmon-artifacts,deploy-require-host)
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make deploy HOST=pi@<ip>"; exit 1; }
 	@set -e; \
 	  trap '$(_SSH) $(HOST) "rm -rf /tmp/flint_sync" >/dev/null 2>&1 || true' EXIT; \
@@ -185,7 +185,7 @@ deploy-fast: $(if $(strip $(HOST)),deploy-require-host)
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync"
 	@echo "Deployed to $(HOST):/opt/flint. APPLaunch left running; relaunch flint to pick up changes."
 
-run-dev:
+run-dev: i18n-compile
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make run-dev HOST=pi@<ip> [SSH_PASS=xxx] [DEV_TARGET=rpi3b] [DEV_HEADLESS=1] [DEV_WEB=1] [DEV_KEYBOARD_DEVICE=/dev/input/cardputerzero-kbd]"; exit 1; }
 	$(_RSYNC) -az --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
 	  . $(HOST):/tmp/flint-dev/
@@ -233,7 +233,7 @@ run-dev:
 # it and the panel goes black until flint is started manually.
 # pip step uses --force-reinstall and clears build/ + *.egg-info first for the
 # same reasons as `deploy` above.
-sync-live:
+sync-live: i18n-compile
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make sync-live HOST=flint@<ip> [SSH_PASS=xxx]"; exit 1; }
 	$(_SSH) $(HOST) "systemctl --user stop APPLaunch.service 2>/dev/null || true"
 	$(_SSH) $(HOST) "$(_SUDO) bash -c 'echo 50 > /sys/class/backlight/backlight/brightness' 2>/dev/null || true"

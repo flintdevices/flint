@@ -86,3 +86,19 @@ def test_category_icons_known_categories_present():
         assert cat in CATEGORY_ICONS, f"Missing category icon: {cat}"
         assert isinstance(CATEGORY_ICONS[cat], str)
         assert len(CATEGORY_ICONS[cat]) == 1, f"Icon for {cat} should be a single char"
+
+
+def test_reload_rereads_language_and_rebuilds_menus(shell, use_language):
+    from unittest.mock import patch
+    from flint.core import i18n
+    from flint.core.prefs import Prefs
+
+    use_language("pt_BR", {"System": "Sistema"})
+    old_app_shell = shell._app_shell
+    i18n.set_language("en")
+    with patch("flint.shell.shell.PrefsStore.load", return_value=Prefs(language="pt_BR")):
+        with patch.object(old_app_shell, "on_key", return_value="RELOAD"):
+            shell.on_key("BACK")
+    assert i18n.get_language() == "pt_BR"
+    assert i18n.tr("System") == "Sistema"
+    assert shell._app_shell is not old_app_shell
