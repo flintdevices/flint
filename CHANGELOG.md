@@ -6,6 +6,16 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.80] - 2026-12-15
+
+### BadKB
+- **Fixed:** BadKB no longer disables Android Debug Bridge (ADB) when not active — USB HID gadget now binds only when the tool is open
+
+### Wi-Fi
+- **Fixed:** Device Finder and beacon monitoring no longer wedge — the firmware issue was permanently fixed upstream, and temporary workarounds have been removed
+
+---
+
 ## [0.0.79] - 2026-12-13
 
 ### Wi-Fi
