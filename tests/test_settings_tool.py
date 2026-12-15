@@ -143,3 +143,34 @@ def test_settings_back_saves_shortcuts():
     saved: Prefs = mock_save.call_args[0][0]
     assert saved.shortcut_up == "settings"
     assert saved.shortcut_right == "sysmon"
+
+
+def test_back_preserves_prefs_that_settings_does_not_edit():
+    """Regression: BACK used to rebuild Prefs from 7 fields and reset the rest."""
+    from flint.core.prefs import Prefs
+
+    stored = Prefs(show_home=False, monitor_source="onboard", language="pt_BR")
+    tool = SettingsTool()
+    with patch("tools.system.settings.PrefsStore.load", return_value=stored):
+        tool.init(MagicMock())
+    with patch("tools.system.settings.PrefsStore.save") as mock_save:
+        tool.on_key(MagicMock(), "BACK")
+    saved = mock_save.call_args.args[0]
+    assert saved.show_home is False
+    assert saved.monitor_source == "onboard"
+    assert saved.language == "pt_BR"
+
+
+def test_class_attributes_stay_plain_english():
+    assert SettingsTool.name == "Settings"
+    assert SettingsTool.category == "System"
+
+
+def test_settings_rows_are_translated(use_language):
+    use_language(
+        "pt_BR",
+        {"Theme": "Tema", "Menu": "Menu", "Beep": "Bipe", "Shortcut ▲": "Atalho ▲"},
+    )
+    tool = _tool()
+    labels = [item.label for item in tool._screen._items]
+    assert labels[:4] == ["Tema", "Menu", "Bipe", "Atalho ▲"]

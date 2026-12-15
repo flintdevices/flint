@@ -50,6 +50,7 @@ cover/
 # Translations
 *.mo
 *.pot
+!flint/locale/flint.pot
 
 # Django stuff
 *.log

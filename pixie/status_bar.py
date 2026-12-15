@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from pixie.font import load_font, load_icon_font
+from pixie.i18n import N_, tr
 from pixie.tokens import ERROR, STONE_500, STONE_700, STONE_800, SUCCESS, WARNING
 
 if TYPE_CHECKING:
@@ -25,7 +26,7 @@ def _charge_color(pct: int, charging: bool = False) -> tuple[int, int, int]:
 
 
 # Shown next to the module name when the active screen has help (`h` key).
-HELP_MARKER = "h:help"
+HELP_MARKER = N_("h:help")
 
 
 class StatusBar:
@@ -114,7 +115,7 @@ class StatusBar:
             title_w = int(draw.textlength(title, font=font))
             draw.text(
                 (theme.padding_x + title_w + theme.padding_x, theme.padding_y),
-                HELP_MARKER,
+                tr(HELP_MARKER),
                 fill=theme.muted,
                 font=font,
             )

@@ -15,7 +15,7 @@ _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
-.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy deploy-fast deploy-require-host run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
+.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy deploy-fast deploy-require-host run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship i18n-extract i18n-compile i18n-init
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airodump-ng aplay arp-scan avahi-browse \
@@ -42,9 +42,29 @@ check-tools:
 	  echo "All tool binaries present."; \
 	fi
 
+I18N_KEYWORDS := -k tr -k N_ -k ptr:1c,2 -k ntr:1,2
+
+i18n-extract:
+	mkdir -p flint/locale
+	$(VENV)/bin/pybabel extract -F babel.cfg $(I18N_KEYWORDS) --no-location --sort-output \
+	  --project flint -o flint/locale/flint.pot .
+
+# make i18n-init LANG_CODE=pt_BR
+i18n-init:
+	$(VENV)/bin/pybabel init -D flint -i flint/locale/flint.pot -d flint/locale -l $(LANG_CODE)
+
+# .mo files are build artifacts (gitignored): compile before packaging.
+i18n-compile:
+	@if ls flint/locale/*/LC_MESSAGES/flint.po >/dev/null 2>&1; then \
+	  $(VENV)/bin/pybabel compile -D flint -d flint/locale; \
+	else \
+	  echo "[i18n] no catalogs to compile"; \
+	fi
+
 setup:
 	python3 -m venv $(VENV)
 	$(PIP) install -e ".[dev]"
+	@$(MAKE) i18n-compile
 	$(PYTHON) -c "import pygame; pygame.init(); pygame.quit(); print('pygame OK')"
 	$(PYTHON) -c "import evdev; print('evdev OK')" 2>/dev/null \
 	  || echo "[WARN] evdev not available — physical input disabled (normal on macOS/WSL)"
@@ -80,7 +100,7 @@ test-pixie:
 	@rm -rf /tmp/pixie-isolated-venv
 
 lint:
-	$(RUFF) check . && $(MYPY) flint/ tools/ && $(VENV)/bin/lint-imports && $(VENV)/bin/draw-guard && $(VENV)/bin/shell-override-guard && $(VENV)/bin/key-hint-guard && $(VENV)/bin/raw-color-guard && $(VENV)/bin/daemon-guard
+	$(RUFF) check . && $(MYPY) flint/ tools/ && $(VENV)/bin/lint-imports && $(VENV)/bin/draw-guard && $(VENV)/bin/shell-override-guard && $(VENV)/bin/key-hint-guard && $(VENV)/bin/raw-color-guard && $(VENV)/bin/daemon-guard && $(VENV)/bin/i18n-guard
 
 # Two things are required below, not cosmetic, to keep /opt/flint/tools in
 # sync with what the running flint actually imports:
@@ -325,7 +345,7 @@ fetch-nexmon-artifacts:
 	    $(NEXMON_ASSETS_URL)/nexutil
 	chmod 755 $(NEXMON_OUT)/nexutil
 
-deb: build-helpers
+deb: build-helpers i18n-compile
 	rm -rf dist/deb
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/DEBIAN
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint
@@ -373,7 +393,7 @@ deb: build-helpers
 	    dist/flint_$(DEB_VERSION)_all.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_all.deb"
 
-deb-arm64: build-helpers-arm64 fetch-nexmon-artifacts
+deb-arm64: build-helpers-arm64 fetch-nexmon-artifacts i18n-compile
 	rm -rf dist/deb-arm64
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint
@@ -429,7 +449,7 @@ deb-arm64: build-helpers-arm64 fetch-nexmon-artifacts
 	    dist/flint_$(DEB_VERSION)_arm64.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_arm64.deb"
 
-deb-armhf: build-helpers-armhf
+deb-armhf: build-helpers-armhf i18n-compile
 	rm -rf dist/deb-armhf
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/DEBIAN
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint

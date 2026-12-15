@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import dataclasses
+
 from flint.core.prefs import Prefs, PrefsStore
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from pixie.screens.list_menu_screen import ListItem, ListMenuScreen
@@ -9,20 +12,20 @@ _THEME_CHOICES = ["dark-cyan", "dark-green", "light", "flipper"]
 _MENU_CHOICES = ["carousel", "list"]
 _BEEP_CHOICES = ["on", "off"]
 _DIR_LABELS = [
-    ("shortcut_up",    "Shortcut ▲"),
-    ("shortcut_down",  "Shortcut ▼"),
-    ("shortcut_left",  "Shortcut ◄"),
-    ("shortcut_right", "Shortcut ►"),
+    ("shortcut_up",    N_("Shortcut ▲")),
+    ("shortcut_down",  N_("Shortcut ▼")),
+    ("shortcut_left",  N_("Shortcut ◄")),
+    ("shortcut_right", N_("Shortcut ►")),
 ]
 
 
 @flint_tool
 class SettingsTool:
     id = "settings"
-    name = "Settings"
-    category = "System"
+    name = N_("Settings")
+    category = N_("System")
     icon = chr(0xF013)  # fa-gear
-    help_text = """\
+    help_text = N_("""\
 Configure theme, display, and device preferences.
 
 # Controls
@@ -30,9 +33,10 @@ Configure theme, display, and device preferences.
 ◄ ►     Change value
 OK      Save
 ESC     Exit
-"""
+""")
 
     def __init__(self) -> None:
+        self._prefs: Prefs = Prefs()
         self._theme = _THEME_CHOICES[0]
         self._menu_mode = _MENU_CHOICES[0]
         self._beep_enabled: bool = True
@@ -45,19 +49,19 @@ ESC     Exit
     def _build_screen(self, tool_choices: list[str]) -> ListMenuScreen:
         items = [
             ListItem(
-                label="Theme",
+                label=tr("Theme"),
                 choices=_THEME_CHOICES,
                 value=self._theme,
                 on_change=self._on_theme_change,
             ),
             ListItem(
-                label="Menu",
+                label=tr("Menu"),
                 choices=_MENU_CHOICES,
                 value=self._menu_mode,
                 on_change=self._on_menu_change,
             ),
             ListItem(
-                label="Beep",
+                label=tr("Beep"),
                 choices=_BEEP_CHOICES,
                 value="on" if self._beep_enabled else "off",
                 on_change=self._on_beep_change,
@@ -66,12 +70,12 @@ ESC     Exit
         for attr, label in _DIR_LABELS:
             current = getattr(self, f"_{attr}")
             items.append(ListItem(
-                label=label,
+                label=tr(label),
                 choices=tool_choices,
                 value=current if current in tool_choices else (tool_choices[0] if tool_choices else ""),
                 on_change=lambda v, a=attr: setattr(self, f"_{a}", v),  # type: ignore[misc]
             ))
-        return ListMenuScreen(items=items, on_select=lambda i: None, module_name="Settings")
+        return ListMenuScreen(items=items, on_select=lambda i: None, module_name=tr("Settings"))
 
     def _on_theme_change(self, value: str) -> None:
         self._theme = value
@@ -84,6 +88,7 @@ ESC     Exit
 
     def init(self, ctx) -> None:
         prefs = PrefsStore.load()
+        self._prefs = prefs
         self._theme = prefs.theme
         self._menu_mode = prefs.menu_mode
         self._shortcut_up = prefs.shortcut_up
@@ -105,7 +110,8 @@ ESC     Exit
         if self._screen is None:
             return None
         if key == "BACK":
-            PrefsStore.save(Prefs(
+            PrefsStore.save(dataclasses.replace(
+                self._prefs,
                 theme=self._theme,
                 menu_mode=self._menu_mode,
                 shortcut_up=self._shortcut_up,

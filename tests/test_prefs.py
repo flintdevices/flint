@@ -133,3 +133,21 @@ def test_prefsstore_load_missing_monitor_source_uses_default(tmp_path, monkeypat
     monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
     (tmp_path / "prefs.json").write_text('{"theme": "light"}')
     assert PrefsStore.load().monitor_source == "dongle"
+
+
+def test_prefs_language_defaults_to_english():
+    assert Prefs().language == "en"
+
+
+def test_prefsstore_language_round_trips(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(language="pt_BR"))
+    assert PrefsStore.load().language == "pt_BR"
+
+
+def test_prefsstore_load_old_file_without_language(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    (tmp_path / "prefs.json").write_text('{"theme": "light"}')
+    p = PrefsStore.load()
+    assert p.theme == "light"
+    assert p.language == "en"

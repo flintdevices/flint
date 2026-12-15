@@ -159,3 +159,13 @@ def test_charging_draws_bolt_glyph():
 def test_not_charging_omits_bolt_glyph():
     from pixie.status_bar import _FA_BOLT
     assert _FA_BOLT not in _render_spy(charging=False)
+
+
+def test_help_marker_is_translated():
+    from pixie import i18n as pixie_i18n
+
+    pixie_i18n.set_translator(lambda s: {"h:help": "h:ajuda"}.get(s, s))
+    try:
+        assert "h:ajuda" in _render_spy(help_hint=True)
+    finally:
+        pixie_i18n.set_translator(None)
