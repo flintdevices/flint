@@ -108,7 +108,7 @@ def test_monitor_view_ok_toggles_adapter(tool, ctx):
     tool.init(ctx)
     time.sleep(0.05)
     tool.on_key(ctx, "KEY3")
-    assert tool._snapshot()["interfaces"]
+    assert _wait(lambda: tool._snapshot()["interfaces"])
     assert tool.on_key(ctx, "OK") is None
 
     deadline = time.monotonic() + 2.0
