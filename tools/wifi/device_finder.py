@@ -10,10 +10,10 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
-from flint.display.theme import ERROR, SUCCESS, WARNING
-from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
+from flint.display.theme import SUCCESS, WARNING
+from flint.ui.key_hints import ACTION_BAR_H, HINT_H, render_action_bar, render_key_hints
 from flint.ui.monitor_source_gate import MonitorSourceGate
-from flint.ui.primitives import HEADER_H, draw_tool_header
+from flint.ui.primitives import HEADER_H, draw_alert, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
@@ -23,7 +23,7 @@ from tools.wifi._iface import (
     enter_monitor_mode,
     exit_monitor_mode,
     monitor_source_ready,
-    start_onboard_channel_hop,
+    run_onboard_channel_sweep,
 )
 
 if TYPE_CHECKING:
@@ -38,7 +38,11 @@ _ROW_H = 14
 
 _CSV_PREFIX = "/tmp/flint_devfinder"
 _POLL_INTERVAL = 0.5
-_ONBOARD_RSSI_POLL_S = 0.2
+# Each rssi-mac poll forks two nexutil processes against the same SDIO chip.
+# The HAL serializes these calls; keep the poll limited to an active hunt so
+# ordinary discovery scans do not make unnecessary IOCTLs.
+_ONBOARD_RSSI_POLL_S = 1.0
+_ONBOARD_RSSI_IDLE_S = 0.5
 
 # RSSI -> beep mapping (docs/superpowers/specs/2026-12-11-device-finder-design.md)
 _MIN_DBM = -90.0
@@ -100,8 +104,8 @@ ESC     Exit
         self._net_table: ScrollableTable | None = None
         self._cli_table: ScrollableTable | None = None
         self._spawn_thread: threading.Thread | None = None
+        self._worker_thread: threading.Thread | None = None
         self._mon_iface: str | None = None
-        self._stop_hop: Callable[[], None] | None = None
         self._iface: str = ""
         self._hunt_target: dict | None = None
         self._hunt_active = False
@@ -132,7 +136,8 @@ ESC     Exit
         )
         ifaces = ctx.hal.sys_net_interfaces() or []
         self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
-        threading.Thread(target=self._worker, args=(self._iface,), daemon=True).start()
+        self._worker_thread = threading.Thread(target=self._worker, args=(self._iface,), daemon=True)
+        self._worker_thread.start()
 
     def _worker(self, iface: str) -> None:
         try:
@@ -142,8 +147,10 @@ ESC     Exit
                 return
 
             self._monitor_source = PrefsStore.load().monitor_source
+            if not monitor_source_ready(self._ctx):
+                self._error = "Selected monitor source is unavailable"
+                return
             self._mon_iface = enter_monitor_mode(self._ctx, iface)
-            self._stop_hop = start_onboard_channel_hop(self._ctx)
 
             if self._monitor_source == "onboard":
                 self._worker_onboard(self._mon_iface)
@@ -151,7 +158,7 @@ ESC     Exit
                 self._worker_dongle(self._mon_iface)
 
         except Exception as e:
-            self._error = str(e)[:40]
+            self._error = str(e)
         finally:
             self._running = False
 
@@ -197,8 +204,19 @@ ESC     Exit
         """
         poll_thread = threading.Thread(target=self._poll_onboard_rssi, daemon=True)
         poll_thread.start()
+
+        def on_hop_error(exc: Exception) -> None:
+            self._error = f"Channel hop: {exc}"
+            self._running = False
+
         try:
-            self._ctx.hal.wifi_sniff_beacons(mon_iface, self._on_onboard_beacon, lambda: not self._running)
+            run_onboard_channel_sweep(
+                self._ctx,
+                mon_iface,
+                self._on_onboard_beacon,
+                lambda: not self._running,
+                on_hop_error,
+            )
         finally:
             poll_thread.join(timeout=2.0)
 
@@ -214,6 +232,9 @@ ESC     Exit
 
     def _poll_onboard_rssi(self) -> None:
         while self._running:
+            if not self._hunt_active:
+                time.sleep(_ONBOARD_RSSI_IDLE_S)
+                continue
             try:
                 rssi, mac = self._ctx.hal.wifi_nexmon_last_rssi_mac()
             except Exception:
@@ -232,9 +253,9 @@ ESC     Exit
         if self._spawn_thread and self._spawn_thread.is_alive():
             self._spawn_thread.join(timeout=5.0)
         self._spawn_thread = None
-        if self._stop_hop:
-            self._stop_hop()
-            self._stop_hop = None
+        if self._worker_thread and self._worker_thread.is_alive():
+            self._worker_thread.join(timeout=8.0)
+        self._worker_thread = None
         if self._mon_iface:
             try:
                 exit_monitor_mode(ctx, self._mon_iface)
@@ -264,7 +285,8 @@ ESC     Exit
         self._clients = []
         ifaces = ctx.hal.sys_net_interfaces() or []
         self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
-        threading.Thread(target=self._worker, args=(self._iface,), daemon=True).start()
+        self._worker_thread = threading.Thread(target=self._worker, args=(self._iface,), daemon=True)
+        self._worker_thread.start()
         emit({"type": "line", "text": f"device finder starting: iface={self._iface}"})
 
         reported = 0
@@ -327,7 +349,14 @@ ESC     Exit
         draw_tool_header(c, img, title, title_color=_t.accent, bg_color=_t.status_bg)
 
         if self._error:
-            c.text((_PAD_X, _CONTENT_TOP + 4), f"ERR: {self._error}", font=font_xs, fill=ERROR)
+            draw_alert(
+                img,
+                (_PAD_X, _CONTENT_TOP, w - _PAD_X, h - HINT_H - _PAD_Y),
+                self._error,
+                draw=c,
+                variant="error",
+                font=font_xs,
+            )
             render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
             return
 

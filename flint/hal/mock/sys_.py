@@ -162,6 +162,9 @@ class MockSysHAL(SysPort):
     def backlight(self, level: int) -> None:
         pass
 
+    def reboot(self) -> None:
+        self.reboot_calls = getattr(self, "reboot_calls", 0) + 1
+
     def iface_ips(self) -> list[tuple[str, str]]:
         return [
             ("eth0", "192.168.1.10"),

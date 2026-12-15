@@ -62,7 +62,10 @@ class CompositeHAL(FlintHAL):
     def wifi_nat_down(self):                                               return self._wifi.nat_down()
     def wifi_sniff_probes(self, interface, callback, stop_flag):           return self._wifi.sniff_probes(interface, callback, stop_flag)
     def wifi_sniff_packets(self, interface, on_tick, stop_flag):           return self._wifi.sniff_packets(interface, on_tick, stop_flag)
-    def wifi_sniff_beacons(self, interface, on_beacon, stop_flag):         return self._wifi.sniff_beacons(interface, on_beacon, stop_flag)
+    def wifi_sniff_beacons(self, interface, on_beacon, stop_flag, timeout=None):
+        return self._wifi.sniff_beacons(interface, on_beacon, stop_flag, timeout)
+    def wifi_beacon_capture_session(self, interface, on_beacon, stop_flag):
+        return self._wifi.beacon_capture_session(interface, on_beacon, stop_flag)
     def wifi_sniff_eapol(self, interface, on_frame, stop_flag):            return self._wifi.sniff_eapol(interface, on_frame, stop_flag)
     def wifi_inject_eapol_msg1(self, interface, bssid, client_mac, channel): return self._wifi.inject_eapol_msg1(interface, bssid, client_mac, channel)
     def wifi_sniff_pwnagotchi(self, interface, on_peer, stop_flag):        return self._wifi.sniff_pwnagotchi(interface, on_peer, stop_flag)
@@ -102,6 +105,8 @@ class CompositeHAL(FlintHAL):
     # HID
     def hid_inject(self, script, layout="us"):                             return self._hid.inject(script, layout)
     def hid_configure_gadget(self, manufacturer, product, vid, pid):       return self._hid.configure_gadget(manufacturer, product, vid, pid)
+    def hid_bind_gadget(self):                                            return self._hid.bind_gadget()
+    def hid_unbind_gadget(self):                                          return self._hid.unbind_gadget()
 
     # System
     def sys_exec(self, argv):                                              return self._sys.exec(argv)
@@ -121,6 +126,7 @@ class CompositeHAL(FlintHAL):
     def sys_battery_charging(self):                                        return self._sys.battery_charging()
     def sys_sd_disk_gb(self):                                              return self._sys.sd_disk_gb()
     def sys_backlight(self, level):                                        return self._sys.backlight(level)
+    def sys_reboot(self):                                                  return self._sys.reboot()
 
     # Capabilities — injected by assembly, no inline if-sprawl
     def capabilities(self) -> "DeviceCapabilities":                        return self._caps

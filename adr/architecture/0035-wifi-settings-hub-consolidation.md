@@ -104,3 +104,32 @@ convention and keeps the modules out of tool discovery.
   `help_text` so the adapter list and the source badge stay visible. This is
   a deliberate trade-off, not an oversight.
 - `make lint` keeps the action-bar label budget (48 px) enforced.
+
+## Amendment — 2026-12-13 (probe isolation and recovery)
+
+The original **One probe, one snapshot** decision is superseded for data
+acquisition. On real CardputerZero hardware an optional `wifi_interfaces()`
+probe can fail when `iw` is unavailable or slow. Because the old `_probe_all()`
+committed all values only after that call, the failure left radio and firmware
+fields at their defaults and also blocked the Firmware Restore flow.
+
+- Radio status and file-based firmware state are probed and published
+  independently on entry. Neither waits for adapter enumeration or a
+  `wifi_nexmon_active()` IOCTL.
+- The Monitor view starts its own monitor-state probe. Errors are scoped to
+  Monitor and cannot hide radio or firmware state.
+- The onboard Nexmon monitor is session-owned: Settings reports its status but
+  does not send generic `iw` monitor/managed operations to `wlan0`. Generic
+  mode toggles are offered only for USB-capable adapters.
+- Loading is explicit rather than showing default radio-off/firmware-inactive
+  values before probes complete.
+- Radio on/off transitions are serialized. `_scanning` remains scoped to
+  network-list scans; network scans and USB monitor-mode toggles do not start
+  while the radio is changing.
+
+`tests/test_wifi_manager_monitor_source.py`, `tests/test_wifi_hub.py`,
+`tests/test_wifi_monitor_view.py`, and `tests/test_wifi_manager.py` cover
+failure isolation, per-view probing, source changes during probing, and
+repeated radio-toggle input. This amendment does not change the Nexmon
+channel-sweep algorithm or claim to resolve the intermittent Device Finder
+SDIO timeout.

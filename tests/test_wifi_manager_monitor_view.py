@@ -10,6 +10,15 @@ from flint.hal.factory import get_hal
 from flint.ui.theme import Theme
 
 
+def _wait(predicate, timeout=1.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.01)
+    return bool(predicate())
+
+
 @pytest.fixture
 def ctx():
     return FlintContext(hal=get_hal())
@@ -99,7 +108,7 @@ def test_monitor_view_ok_toggles_adapter(tool, ctx):
     tool.init(ctx)
     time.sleep(0.05)
     tool.on_key(ctx, "KEY3")
-    assert tool._snapshot()["interfaces"]
+    assert _wait(lambda: tool._snapshot()["interfaces"])
     assert tool.on_key(ctx, "OK") is None
 
     deadline = time.monotonic() + 2.0
@@ -114,10 +123,19 @@ def test_monitor_view_ok_toggles_adapter(tool, ctx):
     tool.deinit(ctx)
 
 
-def test_up_down_in_monitor_moves_adapter_cursor(tool, ctx):
+def test_up_down_in_monitor_moves_adapter_cursor(tool, ctx, monkeypatch):
+    real_interfaces = ctx.hal.wifi_interfaces
+    monkeypatch.setattr(
+        ctx.hal,
+        "wifi_interfaces",
+        lambda: real_interfaces() + [
+            {"name": "wlan3", "mode": "managed", "usb": True}
+        ],
+    )
     tool.init(ctx)
     time.sleep(0.05)
     tool.on_key(ctx, "KEY3")
+    assert _wait(lambda: tool._snapshot()["monitor_probed"])
     assert tool._monitor_view._cursor == 0
     tool.on_key(ctx, "DOWN")
     assert tool._monitor_view._cursor == 1
@@ -175,7 +193,8 @@ def test_monitor_source_usb_dongle_when_iface_is_dongle(tool, ctx, monkeypatch):
     monkeypatch.setattr(ctx.hal, "wifi_is_usb_dongle_iface", lambda iface: iface == "wlan1")
 
     tool.init(ctx)
-    time.sleep(0.3)  # wait for _fetch_monitor_state
+    tool.on_key(ctx, "KEY3")
+    assert _wait(lambda: tool._snapshot()["monitor_probed"])
 
     with tool._monitor_lock:
         source = tool._monitor_source
@@ -190,7 +209,8 @@ def test_monitor_source_unavailable_when_no_dongle(tool, ctx, monkeypatch):
     monkeypatch.setattr(ctx.hal, "wifi_monitor_iface", lambda: None)
 
     tool.init(ctx)
-    time.sleep(0.3)
+    tool.on_key(ctx, "KEY3")
+    assert _wait(lambda: tool._snapshot()["monitor_probed"])
 
     with tool._monitor_lock:
         source = tool._monitor_source

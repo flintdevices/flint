@@ -170,3 +170,26 @@ def test_cli_run_reports_captured_threats(tool, ctx, monkeypatch):
     result = next(e for e in events if e["type"] == "result")
     assert isinstance(result["data"]["threats"], list)
     tool.deinit(ctx)
+
+
+def test_channel_hop_failure_stops_and_reports_scan(tool, ctx, monkeypatch):
+    error = RuntimeError("nexutil channel timed out")
+    tool._ctx = ctx
+    tool._iface = "wlan0"
+    tool._running = True
+    tool._stop_event.clear()
+    monkeypatch.setattr("tools.wifi.evil_twin_detect.enter_monitor_mode", lambda *_args: "wlan0")
+    monkeypatch.setattr("tools.wifi.evil_twin_detect.exit_monitor_mode", lambda *_args: None)
+    from flint.core.prefs import Prefs, PrefsStore
+    monkeypatch.setattr(PrefsStore, "load", lambda: Prefs(monitor_source="onboard"))
+
+    def fail_sweep(_ctx, _interface, _on_beacon, _stop_flag, on_error):
+        on_error(error)
+
+    monkeypatch.setattr("tools.wifi.evil_twin_detect.run_onboard_channel_sweep", fail_sweep)
+
+    tool._worker()
+
+    assert tool._error == "Channel hop: nexutil channel timed out"
+    assert tool._stop_event.is_set()
+    assert tool._running is False

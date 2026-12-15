@@ -3,6 +3,9 @@ os.environ["FLINT_MOCK_HAL"] = "1"
 
 import inspect
 from unittest.mock import mock_open, patch
+
+import pytest
+
 from flint.hal.factory import get_hal
 from flint.hal.base import FlintHAL
 
@@ -169,6 +172,42 @@ def test_real_sys_backlight_silences_oserror():
     sys_hal = RealSysHAL()
     with patch("builtins.open", side_effect=OSError("no device")):
         sys_hal.backlight(50)  # must not raise
+
+
+def test_sys_reboot_is_abstract():
+    assert hasattr(FlintHAL, "sys_reboot")
+    assert _is_abstract("sys_reboot")
+
+
+def test_mock_sys_reboot_records_request_without_rebooting():
+    from flint.hal.mock.sys_ import MockSysHAL
+
+    hal = MockSysHAL()
+    hal.reboot()
+    hal.reboot()
+
+    assert hal.reboot_calls == 2
+
+
+def test_real_sys_reboot_runs_systemctl_reboot():
+    from flint.hal.real.sys_ import RealSysHAL
+
+    calls = []
+    hal = RealSysHAL()
+    with patch.object(hal, "exec", lambda argv: calls.append(argv) or (0, "")):
+        hal.reboot()
+
+    assert calls == [["systemctl", "reboot"]]
+
+
+def test_real_sys_reboot_raises_when_systemctl_fails():
+    from flint.core.errors import FlintHWUnavailableError
+    from flint.hal.real.sys_ import RealSysHAL
+
+    hal = RealSysHAL()
+    with patch.object(hal, "exec", lambda argv: (1, "polkit denied")):
+        with pytest.raises(FlintHWUnavailableError, match="polkit denied"):
+            hal.reboot()
 
 
 def test_cpu_percent_state_is_per_instance():

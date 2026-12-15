@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import threading
 import time
 from typing import Any, Callable
 
@@ -10,15 +9,36 @@ from flint.core.prefs import PrefsStore
 # sources already see every channel via airodump-ng's own hopping; onboard
 # nexmon has none of its own and otherwise sits on whatever channel wlan0
 # last happened to be tuned to (issue #176/#182).
-_HOP_CHANNELS = (1, 6, 11)
-_HOP_INTERVAL_S = 1.0
+_ONBOARD_CHANNELS = (1, 6, 11)
+# The CYW43439 can wedge SDIO if nexutil changes chanspec during a capture.
+# Bound each capture, then keep the documented issue #176 margin before the
+# next channel change (and before the final monitor-mode toggle).
+_ONBOARD_SNIFF_WINDOW_S = 2.0
 # Issue #176 confirmed setting chanspec right after a capture session ends
-# on this interface reproducibly hangs the SDIO bus; this is the same
-# margin applied before the final nexutil -m0 in stop_onboard_channel_hop().
-# Hopping *while* a capture is running (as opposed to right after one ends)
-# has not been separately exercised on hardware — treat this as unverified
-# until confirmed, not as equivalent to the tested case.
-_POST_HOP_SETTLE_S = 3.0
+# on this interface reproducibly hangs the SDIO bus; this is also the margin
+# applied before the final nexutil -m0.
+# A 2026-12-13 hardware reproduction also wedged during continuous hopping
+# while a beacon capture was open, so every channel change now happens between
+# bounded capture windows and after this full settle interval (ADR-0040).
+#
+# Between 2026-12-14 and 2026-12-15, repeated hardware wedges on this exact
+# per-window design were blamed on timing (a longer settle, a hard cap on
+# chanspec changes per sweep, throttling the UI's own render loop) and none
+# of those mitigations reliably prevented the wedge. The actual root cause
+# was a nexmon firmware bug: wl_monitor_hook() ran the #180/#181 diagnostic
+# chain-walk unconditionally on every received frame, in every monitor
+# submode, including the -m1 passive mode flint always uses — a ROM-adjacent
+# pointer walk the firmware's own #180 comment already documented as capable
+# of hanging the chip on a bad read. Fixed upstream in
+# flintdevices/nexmon@0cc66be0 (gated to MONITOR_RADIOTAP, which flint never
+# uses) and validated on real hardware: a 7.5-minute headless CLI soak and an
+# ~8-minute real on-device-UI run, both clean. See
+# flintdevices/issues-internal#184.
+#
+# With the real cause fixed, the settle reverts to ADR-0040's original
+# validated value and the hop-cap/UI-FPS-throttle mitigations are removed —
+# they existed only to reduce exposure to a bug that no longer exists.
+_POST_CAPTURE_SETTLE_S = 3.0
 
 
 def enter_monitor_mode(ctx: Any, fallback: str) -> str:
@@ -61,42 +81,37 @@ def exit_monitor_mode(ctx: Any, iface: str) -> None:
         ctx.hal.wifi_disable_monitor_mode(iface)
 
 
-def start_onboard_channel_hop(ctx: Any) -> Callable[[], None]:
-    """Start hopping the onboard chip across _HOP_CHANNELS; returns a stop function.
+def run_onboard_channel_sweep(
+    ctx: Any,
+    interface: str,
+    on_beacon: Callable[[dict], None],
+    stop_flag: Callable[[], bool],
+    on_error: Callable[[Exception], None],
+) -> None:
+    """Capture each onboard channel in a bounded window, never hopping live.
 
-    No-op (returns a no-op stop function) unless Prefs.monitor_source is
-    "onboard" — callers invoke this unconditionally right after
-    enter_monitor_mode(), the same way exit_monitor_mode() mirrors
-    enter_monitor_mode() regardless of source. Must only be started while
-    onboard monitor mode is already active (enter_monitor_mode() does this)
-    and stopped with the returned function before exit_monitor_mode()
-    disables it — see _POST_HOP_SETTLE_S.
+    Each 2-second window owns a non-promiscuous capture socket, which closes
+    before the full issue #176 settle interval and next channel change. The
+    final settle also completes after stop is requested, so callers may safely
+    disable monitor mode immediately after this function returns.
     """
-    if PrefsStore.load().monitor_source != "onboard":
-        return lambda: None
+    channel_index = 0
+    while not stop_flag():
+        try:
+            ctx.hal.wifi_nexmon_set_channel(_ONBOARD_CHANNELS[channel_index])
+        except Exception as exc:
+            on_error(exc)
+            return
+        if stop_flag():
+            return
 
-    stop_event = threading.Event()
+        with ctx.hal.wifi_beacon_capture_session(interface, on_beacon, stop_flag) as capture_window:
+            capture_window(_ONBOARD_SNIFF_WINDOW_S)
 
-    def _loop() -> None:
-        while not stop_event.is_set():
-            for channel in _HOP_CHANNELS:
-                if stop_event.is_set():
-                    return
-                try:
-                    ctx.hal.wifi_nexmon_set_channel(channel)
-                except Exception:
-                    pass
-                stop_event.wait(_HOP_INTERVAL_S)
-
-    thread = threading.Thread(target=_loop, daemon=True)
-    thread.start()
-
-    def _stop() -> None:
-        stop_event.set()
-        thread.join(timeout=2.0)
-        time.sleep(_POST_HOP_SETTLE_S)
-
-    return _stop
+        time.sleep(_POST_CAPTURE_SETTLE_S)
+        if stop_flag():
+            return
+        channel_index = (channel_index + 1) % len(_ONBOARD_CHANNELS)
 
 
 def resolve_monitor_iface(ctx: Any, fallback: str) -> str:

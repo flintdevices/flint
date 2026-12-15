@@ -52,6 +52,74 @@ def test_dongle_pref_ignores_nexmon_firmware(tmp_path, monkeypatch):
     assert gate.blocked is True
 
 
+def test_dongle_gate_reports_available_onboard_alternative(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="dongle"))
+    from flint.ui.monitor_source_gate import MonitorSourceGate
+
+    gate = MonitorSourceGate()
+    gate.check(_FakeCtx(monitor_iface=None, nexmon_fw_active=True))
+
+    assert _wait_for(lambda: gate._available is False and gate.alternate_available)
+    assert gate.blocked is True
+    assert PrefsStore.load().monitor_source == "dongle"
+
+
+def test_dongle_gate_checks_alternative_even_if_selected_probe_raises(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="dongle"))
+    from flint.ui.monitor_source_gate import MonitorSourceGate
+
+    class BrokenDongleHal(_FakeHal):
+        def wifi_monitor_iface(self):
+            raise RuntimeError("iw unavailable")
+
+    class BrokenDongleCtx:
+        hal = BrokenDongleHal(monitor_iface=None, nexmon_fw_active=True)
+
+    gate = MonitorSourceGate()
+    gate.check(BrokenDongleCtx())
+
+    assert _wait_for(lambda: gate._available is False and gate._checking is False)
+    assert gate.alternate_available is True
+    assert gate.blocked is True
+
+
+def test_onboard_gate_reports_available_dongle_alternative(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="onboard"))
+    from flint.ui.monitor_source_gate import MonitorSourceGate
+
+    gate = MonitorSourceGate()
+    gate.check(_FakeCtx(monitor_iface="wlan1", nexmon_fw_active=False))
+
+    assert _wait_for(lambda: gate._available is False and gate.alternate_available)
+    assert gate.blocked is True
+    assert PrefsStore.load().monitor_source == "onboard"
+
+
+def test_render_passes_alternative_availability_to_selected_source_message(
+    tmp_path, monkeypatch
+):
+    import flint.ui.monitor_source_gate as gate_module
+
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="dongle"))
+    captured = {}
+    monkeypatch.setattr(
+        gate_module,
+        "render_no_monitor",
+        lambda *_args, **kwargs: captured.update(kwargs),
+    )
+
+    gate = gate_module.MonitorSourceGate()
+    gate.check(_FakeCtx(monitor_iface=None, nexmon_fw_active=True))
+    assert _wait_for(lambda: gate._available is False and gate.alternate_available)
+    gate.render(None, None, None)
+
+    assert captured["nexmon_available"] is True
+
+
 def test_onboard_pref_checks_nexmon_firmware(tmp_path, monkeypatch):
     monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
     PrefsStore.save(Prefs(monitor_source="onboard"))
@@ -101,6 +169,31 @@ def test_render_dispatches_to_render_no_nexmon_for_onboard(tmp_path, monkeypatch
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     gate.render(draw, img, Theme())  # must not raise
+
+
+def test_nexmon_gate_checking_does_not_show_activation_instructions(monkeypatch):
+    from PIL import Image
+
+    from flint.display.config import ScaledDraw
+    from flint.ui.nexmon_unavailable import render_no_nexmon
+    from flint.ui.theme import Theme
+
+    img = Image.new("RGB", (320, 170))
+    draw = ScaledDraw(img)
+    rendered = []
+    original_text = ScaledDraw.text
+
+    def capture_text(target, xy, text, *args, **kwargs):
+        rendered.append(str(text))
+        return original_text(target, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(ScaledDraw, "text", capture_text)
+    render_no_nexmon(draw, img, Theme(), checking=True)
+
+    text = " ".join(rendered).lower()
+    assert "checking nexmon firmware state" in text
+    assert "go activate it" not in text
+    assert "check again" not in text
 
 
 def test_back_key_exits():

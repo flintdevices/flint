@@ -216,3 +216,22 @@ class RealHidHAL(HidPort):
         code, out = self._exec([helper("flint-hid-gadget"), manufacturer, product, vid, pid])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-hid-gadget failed: {out.strip()}")
+
+    def bind_gadget(self) -> None:
+        """Bind the boot-created, inert USB HID gadget to the UDC (ADR-0041).
+        Tolerant of "no UDC present" (Host/Slave switch in Host mode) — same
+        WARN-and-succeed behavior as the boot service used to have."""
+        if self._exec is None:
+            raise FlintHWUnavailableError("no exec function available to run flint-hid-gadget")
+        code, out = self._exec([helper("flint-hid-gadget"), "--bind"])
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-hid-gadget --bind failed: {out.strip()}")
+
+    def unbind_gadget(self) -> None:
+        """Unbind the USB HID gadget from the UDC, freeing it for stock USB
+        behavior (e.g. ADB) while BadKB is not in use (ADR-0041)."""
+        if self._exec is None:
+            raise FlintHWUnavailableError("no exec function available to run flint-hid-gadget")
+        code, out = self._exec([helper("flint-hid-gadget"), "--unbind"])
+        if code != 0:
+            raise FlintHWUnavailableError(f"flint-hid-gadget --unbind failed: {out.strip()}")

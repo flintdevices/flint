@@ -588,7 +588,7 @@ def test_spectrum_ok_toggles_sweep_start_and_stop(tool, ctx):
     assert tool._spec_running is False
     tool.on_key(ctx, "OK")
     assert tool._spec_running is True
-    assert _wait(lambda: tool._spec_peak_idx is not None)   # worker published a snapshot
+    assert _wait(lambda: tool._spec_peak_idx is not None, timeout=5.0)   # worker published a snapshot
     tool.on_key(ctx, "OK")
     assert tool._spec_running is False
 

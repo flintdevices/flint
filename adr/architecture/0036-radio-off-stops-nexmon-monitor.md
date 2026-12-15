@@ -57,7 +57,18 @@ gets the same ordering.
 3. `nmcli device set wlan0 managed no`.
 4. Toggle monitor on.
 
-`nexmon_swap(False)` is unchanged (it already leaves the device managed).
+`RealWifiHAL.nexmon_swap(False)` now runs:
+
+1. `nmcli device set wlan0 managed no` — best effort, since wlan0 may already
+   be unmanaged.
+2. Toggle monitor off; failures propagate and managed mode is not restored
+   while monitor state is uncertain.
+3. `nmcli device set wlan0 managed yes` — failures propagate.
+
+`RealWifiHAL.disable()` avoids repeating the managed=yes transition after
+`nexmon_swap(False)`, but still restores managed mode when monitor is already
+off. This also ensures capture tools that stop Nexmon directly return wlan0 to
+NetworkManager.
 
 **Mock parity.** `MockWifiHAL.disable()` clears
 `_nexmon_monitor_active`; `MockWifiHAL.nexmon_swap(True)` sets `_enabled`.

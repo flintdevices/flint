@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import re
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 
 from flint.core.errors import FlintHWUnavailableError
 from flint.hal.ports import WifiPort
@@ -23,6 +25,13 @@ _LIVE_FW_PATH = "/lib/firmware/cypress/cyfmac43439-sdio.bin"
 
 # flint-nexmon-toggle rssi-mac prints "RSSI:<int> MAC:aa:bb:cc:dd:ee:ff"
 _RSSI_MAC_RE = re.compile(r"RSSI:(?P<rssi>-?\d+)\s+MAC:(?P<mac>[0-9a-f:]{17})", re.IGNORECASE)
+
+# Every flint-nexmon-* helper drives nexutil IOCTLs against the same SDIO
+# chip. Serialize helper invocations process-wide so two nexutil children can
+# never overlap. This does not make channel changes safe during an active
+# beacon capture; onboard consumers must use the windowed sweep in
+# tools/wifi/_iface.py.
+_NEXMON_LOCK = threading.Lock()
 
 
 def _sha256_of(path: str) -> str | None:
@@ -86,6 +95,25 @@ def _parse_iw_dev(output: str) -> list[tuple[str, str, str]]:
             result.append((name, phy, m.group(1)))
             name = ""
     return result
+
+
+def _as_dot11(pkt: object) -> "object | None":
+    """Return `pkt` re-dissected as an 802.11 frame when scapy read it as Ethernet.
+
+    nexmon onboard monitor mode (-m1) delivers raw 802.11 frames over a netdev
+    the kernel still reports as EN10MB, so scapy dissects them as Ethernet and
+    haslayer(Dot11) is always False. A USB monitor dongle already yields Dot11
+    (with a RadioTap header), so those pass through unchanged. Returns None when
+    the frame cannot be dissected as Dot11.
+    """
+    from scapy.layers.dot11 import Dot11
+
+    if getattr(pkt, "haslayer", lambda _: False)(Dot11):
+        return pkt
+    try:
+        return Dot11(bytes(pkt))  # type: ignore[call-overload]
+    except Exception:
+        return None
 
 
 class RealWifiHAL(WifiPort):
@@ -167,9 +195,10 @@ class RealWifiHAL(WifiPort):
                     raise FlintHWUnavailableError(
                         f"cannot turn Wi-Fi radio off: {e}"
                     ) from e
-            code, out = self._exec(["nmcli", "device", "set", "wlan0", "managed", "yes"])
-            if code != 0:
-                raise FlintHWUnavailableError(f"nmcli manage wlan0 failed: {out.strip()}")
+            else:
+                code, out = self._exec(["nmcli", "device", "set", "wlan0", "managed", "yes"])
+                if code != 0:
+                    raise FlintHWUnavailableError(f"nmcli manage wlan0 failed: {out.strip()}")
         code, out = self._exec(["nmcli", "radio", "wifi", "off"])
         if code != 0:
             raise FlintHWUnavailableError(f"nmcli radio wifi off failed: {out.strip()}")
@@ -352,7 +381,8 @@ class RealWifiHAL(WifiPort):
         Does not reboot — the brcmfmac driver only reads firmware at probe
         time, so monitor mode will not work until the caller reboots.
         """
-        code, out = self._exec([helper("flint-nexmon-activate")])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-activate")])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-activate failed: {out.strip()}")
 
@@ -363,13 +393,15 @@ class RealWifiHAL(WifiPort):
         Activate is possible) — see packaging/postinst — so Restore always
         has a known-good copy to fall back to. Does not reboot.
         """
-        code, out = self._exec([helper("flint-nexmon-restore")])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-restore")])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-restore failed: {out.strip()}")
 
     def nexmon_active(self) -> bool:
         """True if nexmon monitor mode is currently toggled on (nexutil -m)."""
-        code, out = self._exec([helper("flint-nexmon-toggle"), "status"])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-toggle"), "status"])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-toggle status failed: {out.strip()}")
         return out.strip() == "1"
@@ -385,9 +417,10 @@ class RealWifiHAL(WifiPort):
 
         NetworkManager must first let go of wlan0, same as
         nexmon_set_channel() — it otherwise silently re-associates and can
-        interfere with the raw nexmon state (issue #176). Best-effort: an
-        nmcli failure (e.g. wlan0 already unmanaged) does not block the
-        toggle itself.
+        interfere with the raw nexmon state (issue #176). That detach is
+        best-effort because wlan0 may already be unmanaged. After a successful
+        monitor-off toggle, wlan0 is returned to NetworkManager; a failure to
+        restore managed mode is surfaced.
         """
         if not self.nexmon_fw_active():
             if self.nexmon_activation_pending_reboot():
@@ -406,20 +439,26 @@ class RealWifiHAL(WifiPort):
             if code != 0:
                 raise FlintHWUnavailableError(f"nmcli radio wifi on failed: {out.strip()}")
         self._exec(["nmcli", "device", "set", "wlan0", "managed", "no"])
-        code, out = self._exec([helper("flint-nexmon-toggle"), "on" if enable else "off"])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-toggle"), "on" if enable else "off"])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-toggle failed: {out.strip()}")
+        if not enable:
+            code, out = self._exec(["nmcli", "device", "set", "wlan0", "managed", "yes"])
+            if code != 0:
+                raise FlintHWUnavailableError(f"nmcli manage wlan0 failed: {out.strip()}")
 
     def nexmon_set_channel(self, channel: int) -> None:
         """Set the onboard chip's channel (nexutil -k<channel>/20) for the hop loop.
 
-        NetworkManager must first let go of wlan0 — it otherwise silently
-        re-associates and overwrites the raw chanspec (issue #176). This
-        call is best-effort for that step: a `nmcli` failure (e.g. wlan0
-        already unmanaged) does not block the channel set itself.
+        NetworkManager is detached from wlan0 once, when monitor mode is
+        enabled (nexmon_swap), so the hop loop does not send an `nmcli`
+        DBus call every second. The nexutil IOCTL itself runs under the
+        shared _NEXMON_LOCK so it can never race the rssi-mac polling or
+        another helper invocation on the same chip.
         """
-        self._exec(["nmcli", "device", "set", "wlan0", "managed", "no"])
-        code, out = self._exec([helper("flint-nexmon-toggle"), "channel", str(channel)])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-toggle"), "channel", str(channel)])
         if code != 0:
             raise FlintHWUnavailableError(f"flint-nexmon-toggle channel failed: {out.strip()}")
 
@@ -431,7 +470,8 @@ class RealWifiHAL(WifiPort):
         returns (None, None) rather than raising — same contract as
         device_finder's existing airodump-based _lookup_rssi().
         """
-        code, out = self._exec([helper("flint-nexmon-toggle"), "rssi-mac"])
+        with _NEXMON_LOCK:
+            code, out = self._exec([helper("flint-nexmon-toggle"), "rssi-mac"])
         if code != 0:
             return None, None
         m = _RSSI_MAC_RE.match(out.strip())
@@ -488,9 +528,10 @@ class RealWifiHAL(WifiPort):
             raise FlintHWUnavailableError("scapy is not installed") from exc
 
         def _handler(pkt: object) -> None:
-            dot11 = getattr(pkt, "getlayer", lambda _: None)(Dot11)
-            if dot11 is None:
+            pkt = _as_dot11(pkt)
+            if pkt is None:
                 return
+            dot11 = getattr(pkt, "getlayer", lambda _: None)(Dot11)
             if getattr(dot11, "type", None) != 0 or getattr(dot11, "subtype", None) != 4:
                 return
             src = getattr(dot11, "addr2", None)
@@ -556,17 +597,34 @@ class RealWifiHAL(WifiPort):
         interface: str,
         on_beacon: Callable[[dict], None],
         stop_flag: Callable[[], bool],
+        timeout: float | None = None,
     ) -> None:
         try:
             from scapy.all import sniff as scapy_sniff
-            from scapy.layers.dot11 import Dot11, Dot11Beacon, Dot11Elt, RadioTap
+            handle = self._beacon_handler(on_beacon, stop_flag)
         except ImportError as exc:
             raise FlintHWUnavailableError("scapy is not installed") from exc
+
+        scapy_sniff(
+            iface=interface,
+            prn=handle,
+            stop_filter=lambda _: stop_flag(),
+            store=False,
+            timeout=timeout,
+        )
+
+    def _beacon_handler(
+        self,
+        on_beacon: Callable[[dict], None],
+        stop_flag: Callable[[], bool],
+    ) -> Callable[[object], None]:
+        from scapy.layers.dot11 import Dot11, Dot11Beacon, Dot11Elt, RadioTap
 
         def _handle(pkt: object) -> None:
             if stop_flag():
                 return
-            if not (pkt.haslayer(Dot11Beacon) and pkt.haslayer(Dot11)):  # type: ignore[attr-defined]
+            pkt = _as_dot11(pkt)
+            if pkt is None or not pkt.haslayer(Dot11Beacon):  # type: ignore[attr-defined]
                 return
             dot11 = pkt.getlayer(Dot11)  # type: ignore[attr-defined]
             bssid = dot11.addr3 or ""
@@ -607,12 +665,38 @@ class RealWifiHAL(WifiPort):
                     rssi = 0
             on_beacon({"ssid": ssid, "bssid": bssid, "channel": channel, "rssi": rssi})
 
-        scapy_sniff(
-            iface=interface,
-            prn=_handle,
-            stop_filter=lambda _: stop_flag(),
-            store=False,
-        )
+        return _handle
+
+    @contextmanager
+    def beacon_capture_session(
+        self,
+        interface: str,
+        on_beacon: Callable[[dict], None],
+        stop_flag: Callable[[], bool],
+    ) -> Iterator[Callable[[float | None], None]]:
+        try:
+            from scapy.all import conf, sniff as scapy_sniff
+            handle = self._beacon_handler(on_beacon, stop_flag)
+        except ImportError as exc:
+            raise FlintHWUnavailableError("scapy is not installed") from exc
+
+        # Nexmon has already put wlan0 into passive 802.11 monitor mode. Do not
+        # ask Scapy to add PACKET_MR_PROMISC membership: on this driver that
+        # toggles interface promiscuity and can interfere with chanspec IOCTLs.
+        packet_socket = conf.L2listen(iface=interface, promisc=False)
+        try:
+            def _capture_window(timeout: float | None) -> None:
+                scapy_sniff(
+                    opened_socket=packet_socket,
+                    prn=handle,
+                    stop_filter=lambda _: stop_flag(),
+                    store=False,
+                    timeout=timeout,
+                )
+
+            yield _capture_window
+        finally:
+            packet_socket.close()
 
     def sniff_eapol(
         self,
@@ -753,7 +837,8 @@ class RealWifiHAL(WifiPort):
         def _handle(pkt: object) -> None:
             if stop_flag():
                 return
-            if not (pkt.haslayer(Dot11Beacon) and pkt.haslayer(Dot11)):  # type: ignore[attr-defined]
+            pkt = _as_dot11(pkt)
+            if pkt is None or not pkt.haslayer(Dot11Beacon):  # type: ignore[attr-defined]
                 return
             dot11 = pkt.getlayer(Dot11)  # type: ignore[attr-defined]
             try:

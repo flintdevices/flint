@@ -31,6 +31,7 @@ class MonitorSourceGate:
 
     def __init__(self) -> None:
         self._available: bool | None = None  # None = not checked yet / checking
+        self._alternate_available = False
         self._checking = False
         self._source = "dongle"
 
@@ -38,6 +39,11 @@ class MonitorSourceGate:
     def blocked(self) -> bool:
         """True unless the configured monitor source has just been confirmed ready."""
         return self._available is not True
+
+    @property
+    def alternate_available(self) -> bool:
+        """True when the unselected monitor source is ready to use."""
+        return self._alternate_available
 
     def check(self, ctx: Any) -> None:
         """Kick a background probe if one isn't already in flight."""
@@ -55,7 +61,16 @@ class MonitorSourceGate:
                     available = ctx.hal.wifi_monitor_iface() is not None
             except Exception:
                 available = False
+
+            try:
+                if source == "onboard":
+                    alternate_available = ctx.hal.wifi_monitor_iface() is not None
+                else:
+                    alternate_available = bool(ctx.hal.wifi_nexmon_fw_active())
+            except Exception:
+                alternate_available = False
             self._available = available
+            self._alternate_available = alternate_available
             self._checking = False
 
         threading.Thread(target=_probe, daemon=True).start()
@@ -71,6 +86,18 @@ class MonitorSourceGate:
 
     def render(self, draw: ScaledDraw, img: Any, theme: Any) -> None:
         if self._source == "onboard":
-            render_no_nexmon(draw, img, theme, checking=self._checking)
+            render_no_nexmon(
+                draw,
+                img,
+                theme,
+                checking=self._checking,
+                dongle_available=self._alternate_available,
+            )
         else:
-            render_no_monitor(draw, img, theme, checking=self._checking)
+            render_no_monitor(
+                draw,
+                img,
+                theme,
+                checking=self._checking,
+                nexmon_available=self._alternate_available,
+            )

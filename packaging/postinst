@@ -308,12 +308,17 @@ EOF
   systemctl enable --now flint-caps.service || true
 fi
 
-# Create flint-hid-gadget.service — binds a USB HID gadget (/dev/hidg0) at
-# boot for the BadKB tool. Only takes effect when the CardputerZero's
-# physical Host/Slave USB switch is in Slave position with a cable in the
-# right-side USB-C port (see docs/cardputer/hardware-cardputerzero.md) — in
-# Host mode there is no UDC to bind to, and the ExecStart below degrades to a
-# harmless no-op (logged WARN, service still reports success).
+# Create flint-hid-gadget.service — builds the USB HID gadget (/dev/hidg0)
+# the BadKB tool uses, but leaves it UNBOUND from any UDC (USB Device
+# Controller). The CardputerZero's dwc2 controller has exactly one UDC, the
+# same one stock USB ADB needs; binding it unconditionally at boot — the
+# previous behavior — broke ADB for every user, even those who never opened
+# BadKB, and was not undone by uninstalling flint (flintdevices/flint#342).
+# BadKB itself binds/unbinds via the flint-hid-gadget setuid helper's
+# --bind/--unbind verbs (ADR-0041) when its tool opens/closes, so the UDC is
+# only taken while BadKB is actually in use. This service only needs to run
+# once per boot (configfs under /sys/kernel/config is volatile) and is a
+# harmless no-op on a re-run.
 #
 # max_speed must be capped to full-speed: a configfs gadget left at its
 # kernel default (super-speed-plus) advertises USB 3.x BOS/LPM capability
@@ -356,9 +361,7 @@ ExecStart=/bin/sh -c '\
   echo 1 > functions/hid.usb0/subclass; \
   echo 8 > functions/hid.usb0/report_length; \
   printf "\\x05\\x01\\x09\\x06\\xa1\\x01\\x05\\x07\\x19\\xe0\\x29\\xe7\\x15\\x00\\x25\\x01\\x75\\x01\\x95\\x08\\x81\\x02\\x95\\x06\\x75\\x08\\x15\\x00\\x25\\x65\\x05\\x07\\x19\\x00\\x29\\x65\\x81\\x00\\xc0" > functions/hid.usb0/report_desc; \
-  ln -s functions/hid.usb0 configs/c.1/; \
-  UDC=$(ls /sys/class/udc | head -n1); \
-  [ -n "$UDC" ] && echo "$UDC" > UDC || echo "WARN: no UDC found, gadget not bound" >&2'
+  ln -s functions/hid.usb0 configs/c.1/'
 
 [Install]
 WantedBy=multi-user.target

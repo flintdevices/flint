@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, ContextManager
 
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
@@ -118,12 +118,29 @@ class FlintHAL(ABC):
         interface: str,
         on_beacon: "Callable[[dict], None]",
         stop_flag: "Callable[[], bool]",
+        timeout: float | None = None,
     ) -> None:
         """Sniff 802.11 beacon frames on interface, calling on_beacon for each beacon frame received.
 
         on_beacon receives: {"ssid": str, "bssid": str, "channel": int, "rssi": int}
         Deduplication is the caller's responsibility.
-        Returns when stop_flag() returns True.
+        Returns when stop_flag() returns True or timeout seconds have elapsed.
+        A timeout of None keeps the sniff open until stop_flag() returns True.
+        """
+        ...
+
+    @abstractmethod
+    def wifi_beacon_capture_session(
+        self,
+        interface: str,
+        on_beacon: Callable[[dict], None],
+        stop_flag: Callable[[], bool],
+    ) -> ContextManager[Callable[[float | None], None]]:
+        """Open one beacon capture socket for one or more bounded sniff windows.
+
+        The yielded callable performs one capture window, with the same beacon
+        schema and timeout behavior as wifi_sniff_beacons(). The socket remains
+        open between calls and is closed when the context exits.
         """
         ...
 
@@ -377,6 +394,18 @@ class FlintHAL(ABC):
         4-hex-digit vid/pid) and persist it for the next boot."""
         ...
 
+    @abstractmethod
+    def hid_bind_gadget(self) -> None:
+        """Bind the (already-created, boot-inert) USB HID gadget to the UDC so it
+        enumerates to a connected host. Call when BadKB starts using it."""
+        ...
+
+    @abstractmethod
+    def hid_unbind_gadget(self) -> None:
+        """Unbind the USB HID gadget from the UDC, freeing it for stock USB
+        behavior (e.g. ADB). Call when BadKB stops using it."""
+        ...
+
     # System
     @abstractmethod
     def sys_exec(self, argv: list[str]) -> tuple[int, str]:
@@ -470,6 +499,16 @@ class FlintHAL(ABC):
         level: 0 (off) – 100 (full). Values outside this range are clamped.
         Writes to /sys/class/backlight/backlight/brightness via the
         m5stack,pwm-backlight kernel driver. Silences OSError on unsupported targets.
+        """
+        ...
+
+    @abstractmethod
+    def sys_reboot(self) -> None:
+        """Reboot the device now.
+
+        Used after a firmware swap that only takes effect at boot. Raises
+        FlintHWUnavailableError if the reboot could not be scheduled. The mock
+        records the request instead of rebooting its host process.
         """
         ...
 

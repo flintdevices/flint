@@ -219,7 +219,45 @@ class TestWifiNexmonActiveSwap:
         assert calls == [
             ["nmcli", "device", "set", "wlan0", "managed", "no"],
             ["/usr/lib/flint/helpers/flint-nexmon-toggle", "off"],
+            ["nmcli", "device", "set", "wlan0", "managed", "yes"],
         ]
+
+    def test_swap_off_does_not_restore_managed_when_toggle_fails(self, patched_fw, live_fw_path):
+        live_fw_path.write_bytes(patched_fw.read_bytes())
+        calls = []
+
+        def exec_fn(argv):
+            calls.append(argv)
+            if argv[-1] == "off":
+                return (1, "monitor toggle failed")
+            return (0, "")
+
+        hal = RealWifiHAL(
+            exec_fn,
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
+
+        with pytest.raises(FlintHWUnavailableError, match="monitor toggle failed"):
+            hal.nexmon_swap(False)
+
+        assert ["nmcli", "device", "set", "wlan0", "managed", "yes"] not in calls
+
+    def test_swap_off_surfaces_managed_restore_failure(self, patched_fw, live_fw_path):
+        live_fw_path.write_bytes(patched_fw.read_bytes())
+        hal = RealWifiHAL(
+            _make_exec({
+                "/usr/lib/flint/helpers/flint-nexmon-toggle off": (0, ""),
+                "nmcli device set wlan0 managed yes": (1, "rebind failed"),
+            }),
+            nexmon_fw_path=str(patched_fw),
+            live_fw_path=str(live_fw_path),
+            boot_time_fn=lambda: live_fw_path.stat().st_mtime + 1,
+        )
+
+        with pytest.raises(FlintHWUnavailableError, match="rebind failed"):
+            hal.nexmon_swap(False)
 
     def test_swap_raises_on_helper_failure(self, patched_fw, live_fw_path):
         live_fw_path.write_bytes(patched_fw.read_bytes())
@@ -318,6 +356,138 @@ class TestWifiNexmonLastRssiMac:
         assert hal.nexmon_last_rssi_mac() == (None, None)
 
 
+class TestSniffBeaconsNexmonEn10mb:
+    """Onboard nexmon monitor mode (-m1) delivers raw 802.11 frames over a
+    netdev the kernel still reports as EN10MB, so scapy dissects them as
+    Ethernet and haslayer(Dot11) is always False. sniff_beacons() must
+    re-dissect the raw bytes as Dot11 or it records no beacons at all —
+    the exact "stuck scanning, never advances" symptom reported on device.
+    """
+
+    @staticmethod
+    def _build_raw_beacon(bssid: str = "aa:bb:cc:dd:ee:ff") -> bytes:
+        from scapy.layers.dot11 import Dot11, Dot11Beacon, Dot11Elt
+
+        pkt = (
+            Dot11(type=0, subtype=8, addr1="ff:ff:ff:ff:ff:ff", addr2=bssid, addr3=bssid)
+            / Dot11Beacon()
+            / Dot11Elt(ID=0, info=b"TestNet")
+            / Dot11Elt(ID=3, info=bytes([6]))
+        )
+        return bytes(pkt)
+
+    def test_beacon_is_dissected_even_when_scapy_reads_en10mb(self, monkeypatch):
+        from scapy.layers.dot11 import Dot11
+        from scapy.layers.l2 import Ether
+
+        raw_frame = self._build_raw_beacon()
+        # Reproduce scapy's mis-dissection on the EN10MB netdev: the raw
+        # 802.11 bytes come back wrapped as Ethernet, with no Dot11 layer.
+        misdissected = Ether(raw_frame)
+        assert not misdissected.haslayer(Dot11)
+
+        import scapy.all
+
+        def fake_sniff(iface=None, prn=None, stop_filter=None, store=False, **kwargs):
+            prn(misdissected)
+
+        monkeypatch.setattr(scapy.all, "sniff", fake_sniff)
+
+        hal = RealWifiHAL(_make_exec({}))
+        seen: list[dict] = []
+        hal.sniff_beacons("wlan0", seen.append, lambda: False)
+
+        assert seen == [
+            {"ssid": "TestNet", "bssid": "aa:bb:cc:dd:ee:ff", "channel": 6, "rssi": 0}
+        ]
+
+    def test_non_beacon_frames_are_skipped(self, monkeypatch):
+        from scapy.layers.dot11 import Dot11
+
+        data_frame = bytes(Dot11(type=2, subtype=0, addr1="ff:ff:ff:ff:ff:ff",
+                                 addr2="aa:bb:cc:dd:ee:ff", addr3="aa:bb:cc:dd:ee:ff"))
+        from scapy.layers.l2 import Ether
+        misdissected = Ether(data_frame)
+
+        import scapy.all
+
+        def fake_sniff(iface=None, prn=None, stop_filter=None, store=False, **kwargs):
+            prn(misdissected)
+
+        monkeypatch.setattr(scapy.all, "sniff", fake_sniff)
+
+        hal = RealWifiHAL(_make_exec({}))
+        seen: list[dict] = []
+        hal.sniff_beacons("wlan0", seen.append, lambda: False)
+
+        assert seen == []
+
+
+class TestSniffProbesAndPwnagotchiEn10mb:
+    """The same EN10MB mis-dissection affects sniff_probes and
+    sniff_pwnagotchi — they must re-dissect raw bytes as Dot11 too."""
+
+    @staticmethod
+    def _fake_sniff(pkt):
+        def fake(iface=None, prn=None, stop_filter=None, store=False, **kwargs):
+            prn(pkt)
+
+        return fake
+
+    def test_sniff_probes_dissects_en10mb_probe_request(self, monkeypatch):
+        from scapy.layers.dot11 import Dot11, Dot11ProbeReq, Dot11Elt
+        from scapy.layers.l2 import Ether
+
+        probe = bytes(
+            Dot11(type=0, subtype=4, addr1="ff:ff:ff:ff:ff:ff",
+                  addr2="aa:bb:cc:dd:ee:ff", addr3="ff:ff:ff:ff:ff:ff")
+            / Dot11ProbeReq()
+            / Dot11Elt(ID=0, info=b"MyNet")
+        )
+        misdissected = Ether(probe)
+        assert not misdissected.haslayer(Dot11)
+
+        monkeypatch.setattr("scapy.all.sniff", self._fake_sniff(misdissected))
+
+        hal = RealWifiHAL(_make_exec({}))
+        seen: list[tuple] = []
+        hal.sniff_probes(
+            "wlan0",
+            lambda src, ssid, rssi: seen.append((src, ssid, rssi)),
+            lambda: False,
+        )
+
+        assert seen == [("AA:BB:CC:DD:EE:FF", "MyNet", None)]
+
+    def test_sniff_pwnagotchi_dissects_en10mb_peer(self, monkeypatch):
+        from scapy.layers.dot11 import Dot11, Dot11Beacon, Dot11Elt
+        from scapy.layers.l2 import Ether
+
+        json_payload = (
+            b'{"name":"pwny","face":"(^_^)","pwnd_tot":5,"pwnd_run":1,'
+            b'"uptime":100,"version":"1.5.3"}'
+        )
+        pkt = bytes(
+            Dot11(type=0, subtype=8, addr1="ff:ff:ff:ff:ff:ff",
+                  addr2="de:ad:be:ef:de:ad", addr3="aa:bb:cc:dd:ee:ff")
+            / Dot11Beacon()
+            / Dot11Elt(ID=221, info=json_payload)
+        )
+        misdissected = Ether(pkt)
+        assert not misdissected.haslayer(Dot11)
+
+        monkeypatch.setattr("scapy.all.sniff", self._fake_sniff(misdissected))
+
+        hal = RealWifiHAL(_make_exec({}))
+        seen: list[dict] = []
+        hal.sniff_pwnagotchi("wlan0", seen.append, lambda: False)
+
+        assert len(seen) == 1
+        assert seen[0]["name"] == "pwny"
+        assert seen[0]["pwnd_tot"] == 5
+        assert seen[0]["bssid"] == "aa:bb:cc:dd:ee:ff"
+
+
 class TestWifiNexmonSetChannel:
     def test_sets_channel_via_toggle_helper(self):
         calls = []
@@ -329,30 +499,67 @@ class TestWifiNexmonSetChannel:
         hal = RealWifiHAL(exec_fn)
         hal.nexmon_set_channel(6)
 
-        assert ["nmcli", "device", "set", "wlan0", "managed", "no"] in calls
-        assert ["/usr/lib/flint/helpers/flint-nexmon-toggle", "channel", "6"] in calls
+        assert calls == [["/usr/lib/flint/helpers/flint-nexmon-toggle", "channel", "6"]]
 
-    def test_nmcli_failure_does_not_block_channel_set(self):
-        """nmcli may fail harmlessly (e.g. wlan0 already unmanaged) -- only
-        the nexutil channel set itself must be able to raise."""
+    def test_setting_channel_does_not_churn_nmcli(self):
+        """NM is detached once in nexmon_swap(); setting channels must not
+        send an nmcli DBus call each time."""
+        calls = []
+
         def exec_fn(argv):
-            if argv[0] == "nmcli":
-                return (1, "not found")
+            calls.append(argv)
             return (0, "")
 
         hal = RealWifiHAL(exec_fn)
-        hal.nexmon_set_channel(11)  # must not raise
+        for channel in (1, 6, 11):
+            hal.nexmon_set_channel(channel)
+
+        assert not any(argv[0] == "nmcli" for argv in calls)
 
     def test_raises_on_helper_failure(self):
         def exec_fn(argv):
-            if argv[0] == "nmcli":
-                return (0, "")
             return (1, "nexutil -k failed")
 
         hal = RealWifiHAL(exec_fn)
 
         with pytest.raises(FlintHWUnavailableError, match="nexutil -k failed"):
             hal.nexmon_set_channel(1)
+
+    def test_concurrent_helper_calls_are_serialized(self):
+        """A channel hop and the rssi-mac poll run on different threads.
+        Two nexutil processes racing on the same SDIO chip can wedge it, so
+        every helper invocation must hold the shared lock."""
+        import threading
+        import time
+
+        state = {"active": 0, "max_active": 0}
+        state_lock = threading.Lock()
+
+        def exec_fn(argv):
+            with state_lock:
+                state["active"] += 1
+                state["max_active"] = max(state["max_active"], state["active"])
+            time.sleep(0.02)
+            with state_lock:
+                state["active"] -= 1
+            if argv[-1] == "rssi-mac":
+                return (0, "RSSI:-50 MAC:aa:bb:cc:dd:ee:ff\n")
+            if argv[-1] == "status":
+                return (0, "1\n")
+            return (0, "")
+
+        hal = RealWifiHAL(exec_fn)
+        threads = [
+            threading.Thread(target=hal.nexmon_set_channel, args=(1,)),
+            threading.Thread(target=hal.nexmon_last_rssi_mac),
+            threading.Thread(target=hal.nexmon_active),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=2.0)
+
+        assert state["max_active"] == 1
 
 
 class TestWifiDisableRadioCoordination:

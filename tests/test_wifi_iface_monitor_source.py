@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import pytest
 
 from flint.core.errors import FlintHWUnavailableError
@@ -14,6 +16,7 @@ class _FakeHal:
         self.disabled_iface = None
         self.monitor_mode_calls = []
         self.channel_calls = []
+        self.capture_events = []
 
     def wifi_monitor_iface(self):
         return self._monitor_iface
@@ -36,10 +39,24 @@ class _FakeHal:
     def wifi_nexmon_set_channel(self, channel):
         self.channel_calls.append(channel)
 
+    @contextmanager
+    def wifi_beacon_capture_session(self, interface, on_beacon, stop_flag):
+        self.capture_events.append(("open", interface))
+
+        def capture(timeout):
+            self.capture_events.append(("sniff", timeout))
+            on_beacon({"ssid": "Test", "bssid": "aa:bb:cc:dd:ee:ff", "channel": 1, "rssi": -40})
+
+        try:
+            yield capture
+        finally:
+            self.capture_events.append(("close", interface))
+
 
 class _FakeCtx:
     def __init__(self, **kw):
         self.hal = _FakeHal(**kw)
+        self.ui_fps_cap = None
 
 
 def test_enter_monitor_mode_dongle_path(tmp_path, monkeypatch):
@@ -126,57 +143,119 @@ def test_exit_monitor_mode_onboard_path(tmp_path, monkeypatch):
     assert ctx.hal.disabled_iface is None
 
 
-def test_channel_hop_is_noop_on_dongle_path(tmp_path, monkeypatch):
-    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
-    PrefsStore.save(Prefs(monitor_source="dongle"))
-    from tools.wifi._iface import start_onboard_channel_hop
-
-    ctx = _FakeCtx(monitor_iface="wlan1")
-    stop = start_onboard_channel_hop(ctx)
-    stop()
-    assert ctx.hal.channel_calls == []
-
-
-def test_channel_hop_cycles_channels_on_onboard_path(tmp_path, monkeypatch):
+def test_windowed_sweep_closes_capture_session_before_each_channel_hop(tmp_path, monkeypatch):
     monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
     PrefsStore.save(Prefs(monitor_source="onboard"))
     import tools.wifi._iface as iface_mod
 
-    monkeypatch.setattr(iface_mod, "_HOP_INTERVAL_S", 0.01)
-    monkeypatch.setattr(iface_mod, "_POST_HOP_SETTLE_S", 0.0)
-
+    monkeypatch.setattr(iface_mod, "_POST_CAPTURE_SETTLE_S", 0.0, raising=False)
     ctx = _FakeCtx(nexmon_fw_active=True)
-    stop = iface_mod.start_onboard_channel_hop(ctx)
-    # Let the loop run through at least one full cycle before stopping.
-    import time
-    time.sleep(0.05)
-    stop()
+    events = []
+    ctx.hal.capture_events = events
+    stopped = [False]
+    beacons_seen = [0]
 
-    assert ctx.hal.channel_calls, "expected at least one channel set"
-    assert set(ctx.hal.channel_calls).issubset(set(iface_mod._HOP_CHANNELS))
+    def on_beacon(_beacon):
+        beacons_seen[0] += 1
+        if beacons_seen[0] >= 3:
+            stopped[0] = True
+
+    original_set_channel = ctx.hal.wifi_nexmon_set_channel
+
+    def set_channel(channel):
+        original_set_channel(channel)
+        events.append(("channel", channel))
+
+    ctx.hal.wifi_nexmon_set_channel = set_channel
+    iface_mod.run_onboard_channel_sweep(
+        ctx,
+        "wlan0",
+        on_beacon,
+        lambda: stopped[0],
+        lambda _exc: None,
+    )
+
+    assert events == [
+        ("channel", 1), ("open", "wlan0"), ("sniff", 2.0), ("close", "wlan0"),
+        ("channel", 6), ("open", "wlan0"), ("sniff", 2.0), ("close", "wlan0"),
+        ("channel", 11), ("open", "wlan0"), ("sniff", 2.0), ("close", "wlan0"),
+    ]
 
 
-def test_channel_hop_tolerates_hal_failures(tmp_path, monkeypatch):
-    """A single failed channel set (e.g. transient nexutil error) must not
-    kill the hop loop — the next cycle should keep trying."""
+def test_windowed_sweep_reports_channel_failure_and_stops(tmp_path, monkeypatch):
     monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
     PrefsStore.save(Prefs(monitor_source="onboard"))
     import tools.wifi._iface as iface_mod
 
-    monkeypatch.setattr(iface_mod, "_HOP_INTERVAL_S", 0.01)
-    monkeypatch.setattr(iface_mod, "_POST_HOP_SETTLE_S", 0.0)
-
+    monkeypatch.setattr(iface_mod, "_POST_CAPTURE_SETTLE_S", 0.0, raising=False)
     ctx = _FakeCtx(nexmon_fw_active=True)
+    errors = []
+    events = []
+    ctx.hal.capture_events = events
 
-    def flaky_set_channel(channel):
+    def set_channel(channel):
         ctx.hal.channel_calls.append(channel)
-        raise FlintHWUnavailableError("transient")
+        events.append(("channel", channel))
+        if channel == 6:
+            raise FlintHWUnavailableError("nexutil channel timed out")
 
-    ctx.hal.wifi_nexmon_set_channel = flaky_set_channel
+    ctx.hal.wifi_nexmon_set_channel = set_channel
+    iface_mod.run_onboard_channel_sweep(
+        ctx,
+        "wlan0",
+        lambda _beacon: None,
+        lambda: False,
+        errors.append,
+    )
 
-    stop = iface_mod.start_onboard_channel_hop(ctx)
-    import time
-    time.sleep(0.05)
-    stop()
+    assert ctx.hal.channel_calls == [1, 6]
+    assert events == [
+        ("channel", 1),
+        ("open", "wlan0"),
+        ("sniff", 2.0),
+        ("close", "wlan0"),
+        ("channel", 6),
+    ]
+    assert [str(error) for error in errors] == ["nexutil channel timed out"]
 
-    assert len(ctx.hal.channel_calls) >= 1
+
+def test_windowed_sweep_finishes_settle_then_stops_before_next_channel(tmp_path, monkeypatch):
+    monkeypatch.setattr(PrefsStore, "_path", lambda: tmp_path / "prefs.json")
+    PrefsStore.save(Prefs(monitor_source="onboard"))
+    import tools.wifi._iface as iface_mod
+
+    monkeypatch.setattr(iface_mod, "_POST_CAPTURE_SETTLE_S", 1.0, raising=False)
+    ctx = _FakeCtx(nexmon_fw_active=True)
+    events = []
+    ctx.hal.capture_events = events
+    stopped = [False]
+    sleeps = []
+    original_set_channel = ctx.hal.wifi_nexmon_set_channel
+
+    def set_channel(channel):
+        original_set_channel(channel)
+        events.append(("channel", channel))
+
+    ctx.hal.wifi_nexmon_set_channel = set_channel
+
+    def stop_after_first_settle_sleep(seconds):
+        sleeps.append(seconds)
+        stopped[0] = True
+
+    monkeypatch.setattr(iface_mod.time, "sleep", stop_after_first_settle_sleep)
+    iface_mod.run_onboard_channel_sweep(
+        ctx,
+        "wlan0",
+        lambda _beacon: None,
+        lambda: stopped[0],
+        lambda _exc: None,
+    )
+
+    assert ctx.hal.channel_calls == [1]
+    assert sleeps == [1.0]
+    assert events == [
+        ("channel", 1),
+        ("open", "wlan0"),
+        ("sniff", 2.0),
+        ("close", "wlan0"),
+    ]

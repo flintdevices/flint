@@ -139,6 +139,81 @@ def test_real_hid_configure_gadget_rejects_invalid_input(manufacturer, product, 
         hal.configure_gadget(manufacturer, product, vid, pid)
 
 
+def test_mock_hid_bind_unbind_gadget_tracks_state(hal):
+    assert hal._hid.bound is False
+    hal.hid_bind_gadget()
+    assert hal._hid.bound is True
+    hal.hid_unbind_gadget()
+    assert hal._hid.bound is False
+
+
+def test_real_hid_bind_gadget_calls_helper_with_bind_flag():
+    from flint.hal.real.hid import RealHidHAL
+
+    calls = []
+
+    def fake_exec(argv):
+        calls.append(argv)
+        return (0, "")
+
+    hal = RealHidHAL(exec_fn=fake_exec)
+    hal.bind_gadget()
+    assert len(calls) == 1
+    assert calls[0][0].endswith("flint-hid-gadget")
+    assert calls[0][1:] == ["--bind"]
+
+
+def test_real_hid_unbind_gadget_calls_helper_with_unbind_flag():
+    from flint.hal.real.hid import RealHidHAL
+
+    calls = []
+
+    def fake_exec(argv):
+        calls.append(argv)
+        return (0, "")
+
+    hal = RealHidHAL(exec_fn=fake_exec)
+    hal.unbind_gadget()
+    assert len(calls) == 1
+    assert calls[0][1:] == ["--unbind"]
+
+
+def test_real_hid_bind_gadget_raises_on_helper_failure():
+    from flint.core.errors import FlintHWUnavailableError
+    from flint.hal.real.hid import RealHidHAL
+
+    hal = RealHidHAL(exec_fn=lambda argv: (1, "gadget dir missing"))
+    with pytest.raises(FlintHWUnavailableError):
+        hal.bind_gadget()
+
+
+def test_real_hid_unbind_gadget_raises_on_helper_failure():
+    from flint.core.errors import FlintHWUnavailableError
+    from flint.hal.real.hid import RealHidHAL
+
+    hal = RealHidHAL(exec_fn=lambda argv: (1, "boom"))
+    with pytest.raises(FlintHWUnavailableError):
+        hal.unbind_gadget()
+
+
+def test_real_hid_bind_gadget_without_exec_fn_raises():
+    from flint.core.errors import FlintHWUnavailableError
+    from flint.hal.real.hid import RealHidHAL
+
+    hal = RealHidHAL()
+    with pytest.raises(FlintHWUnavailableError):
+        hal.bind_gadget()
+
+
+def test_real_hid_unbind_gadget_without_exec_fn_raises():
+    from flint.core.errors import FlintHWUnavailableError
+    from flint.hal.real.hid import RealHidHAL
+
+    hal = RealHidHAL()
+    with pytest.raises(FlintHWUnavailableError):
+        hal.unbind_gadget()
+
+
 def test_real_hid_configure_gadget_without_exec_fn_raises():
     from flint.core.errors import FlintHWUnavailableError
     from flint.hal.real.hid import RealHidHAL

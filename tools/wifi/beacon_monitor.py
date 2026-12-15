@@ -4,6 +4,7 @@ import time
 from typing import Any, Callable
 
 
+from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR, INFO
@@ -13,7 +14,7 @@ from flint.ui.primitives import draw_tool_header, HEADER_H
 from flint.ui.theme import Theme
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable, ROW_H
-from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, start_onboard_channel_hop
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, run_onboard_channel_sweep
 
 _HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X = 4
@@ -55,6 +56,7 @@ ESC     Exit
         self._ctx: Any = None
         self._iface: str = ""
         self._stop_event = threading.Event()
+        self._worker_thread: threading.Thread | None = None
         self._table: ScrollableTable | None = None
 
     def cli_run(
@@ -89,6 +91,9 @@ ESC     Exit
 
         self._stop_event.set()
         self._running = False
+        if self._worker_thread and self._worker_thread.is_alive():
+            self._worker_thread.join(timeout=8.0)
+        self._worker_thread = None
         if self._error:
             emit({"type": "line", "text": f"error: {self._error}"})
         emit({"type": "result", "data": {"beacons": list(self._beacons)}})
@@ -109,6 +114,9 @@ ESC     Exit
     def deinit(self, ctx: Any) -> None:
         self._stop_event.set()
         self._running = False
+        if self._worker_thread and self._worker_thread.is_alive():
+            self._worker_thread.join(timeout=8.0)
+        self._worker_thread = None
         self._ctx = None
 
     def on_key(self, ctx: Any, key: str) -> str | None:
@@ -119,6 +127,8 @@ ESC     Exit
                 self._stop_event.set()
                 self._running = False
             else:
+                if self._worker_thread and self._worker_thread.is_alive():
+                    return None
                 self._error = None
                 self._stop_event = threading.Event()
                 self._start_scan()
@@ -189,9 +199,12 @@ ESC     Exit
 
     def _start_scan(self) -> None:
         self._running = True
-        threading.Thread(target=self._worker, daemon=True).start()
+        self._worker_thread = threading.Thread(target=self._worker, daemon=True)
+        self._worker_thread.start()
 
     def _worker(self) -> None:
+        ctx = self._ctx
+        stop_event = self._stop_event
         mon_iface = None
         seen: dict[str, dict] = {}
 
@@ -204,22 +217,27 @@ ESC     Exit
             if not self._iface:
                 self._error = "No wlan interface"
                 return
-            mon_iface = enter_monitor_mode(self._ctx, self._iface)
-            stop_hop = start_onboard_channel_hop(self._ctx)
-            try:
-                self._ctx.hal.wifi_sniff_beacons(
+            mon_iface = enter_monitor_mode(ctx, self._iface)
+
+            def on_hop_error(exc: Exception) -> None:
+                self._error = f"Channel hop: {exc}"
+                stop_event.set()
+                self._running = False
+
+            if PrefsStore.load().monitor_source == "onboard":
+                run_onboard_channel_sweep(ctx, mon_iface, on_beacon, stop_event.is_set, on_hop_error)
+            else:
+                ctx.hal.wifi_sniff_beacons(
                     mon_iface,
                     on_beacon,
-                    lambda: self._stop_event.is_set(),
+                    stop_event.is_set,
                 )
-            finally:
-                stop_hop()
         except Exception as e:
             self._error = str(e)
         finally:
             self._running = False
-            if mon_iface is not None:
+            if mon_iface is not None and ctx is not None:
                 try:
-                    exit_monitor_mode(self._ctx, mon_iface)
+                    exit_monitor_mode(ctx, mon_iface)
                 except Exception:
                     pass

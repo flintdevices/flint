@@ -51,7 +51,42 @@ def _open_monitor(tool, ctx):
     _wait_probe(tool)
     tool.on_key(ctx, "KEY3")
     assert tool.current_view == "monitor"
+    assert _wait(lambda: tool._snapshot()["monitor_probed"])
     _render(tool)
+
+
+def test_monitor_view_shows_loading_while_adapter_probe_is_pending(
+    tool, ctx, monkeypatch
+):
+    entered = threading.Event()
+    release = threading.Event()
+
+    def slow_interfaces():
+        entered.set()
+        release.wait(1.0)
+        return []
+
+    monkeypatch.setattr(ctx.hal, "wifi_interfaces", slow_interfaces)
+    tool.init(ctx)
+    _wait_probe(tool)
+    tool.on_key(ctx, "KEY3")
+    assert entered.wait(1.0)
+
+    texts = []
+    original_text = ScaledDraw.text
+
+    def capture_text(draw, xy, text, *args, **kwargs):
+        texts.append(str(text))
+        return original_text(draw, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(ScaledDraw, "text", capture_text)
+    try:
+        _render(tool)
+        assert any("Checking monitor" in text for text in texts)
+        assert not any("plug in a dongle" in text for text in texts)
+    finally:
+        release.set()
+        tool.deinit(ctx)
 
 
 def _modes(tool):
@@ -71,11 +106,12 @@ def test_init_is_fast_and_loads_interfaces(tool, ctx):
     tool.init(ctx)
     assert time.perf_counter() - t0 < 0.016
     _wait_probe(tool)
+    tool.on_key(ctx, "KEY3")
+    assert _wait(lambda: tool._snapshot()["monitor_probed"])
     ifaces = {i["name"]: i for i in tool._snapshot()["interfaces"]}
-    assert "wlan1" in ifaces
+    assert set(ifaces) == {"wlan1"}
     assert ifaces["wlan1"].get("usb") is True
     assert ifaces["wlan1"].get("mode") == "managed"
-    assert ifaces["wlan2"].get("mode") == "monitor"
 
 
 def test_ok_switches_managed_interface_to_monitor(tool, ctx):
@@ -89,12 +125,47 @@ def test_ok_switches_managed_interface_to_monitor(tool, ctx):
     assert {i["name"]: i["mode"] for i in ctx.hal.wifi_interfaces()}["wlan1"] == "monitor"
 
 
+def test_usb_monitor_toggle_waits_while_radio_transition_is_busy(
+    tool, ctx, monkeypatch
+):
+    calls = []
+    monkeypatch.setattr(ctx.hal, "wifi_monitor_mode", lambda iface: calls.append(iface))
+    _open_monitor(tool, ctx)
+    tool._radio_busy = True
+
+    tool.on_key(ctx, "OK")
+
+    assert calls == []
+    tool._radio_busy = False
+
+
+def test_monitor_view_explains_when_radio_transition_blocks_controls(
+    tool, ctx, monkeypatch
+):
+    _open_monitor(tool, ctx)
+    tool._radio_busy = True
+    texts = []
+    original_text = ScaledDraw.text
+
+    def capture_text(draw, xy, text, *args, **kwargs):
+        texts.append(str(text))
+        return original_text(draw, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(ScaledDraw, "text", capture_text)
+    try:
+        _render(tool)
+        assert any("Radio updating" in text for text in texts)
+    finally:
+        tool._radio_busy = False
+
+
 def test_switch_back_to_managed(tool, ctx):
     _open_monitor(tool, ctx)
-    tool.on_key(ctx, "DOWN")  # wlan2, already monitor
     tool.on_key(ctx, "OK")
-    _wait_mode(tool, "wlan2", "managed")
-    assert {i["name"]: i["mode"] for i in ctx.hal.wifi_interfaces()}["wlan2"] == "managed"
+    _wait_mode(tool, "wlan1", "monitor")
+    tool.on_key(ctx, "OK")
+    _wait_mode(tool, "wlan1", "managed")
+    assert {i["name"]: i["mode"] for i in ctx.hal.wifi_interfaces()}["wlan1"] == "managed"
 
 
 def test_failure_shows_error_and_keeps_mode(tool, ctx, monkeypatch):

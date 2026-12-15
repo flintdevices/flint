@@ -1,18 +1,30 @@
 /* packaging/helpers/flint-hid-gadget.c
  * Usage: flint-hid-gadget <manufacturer> <product> <vid> <pid>
- * Runs as setuid root. Reconfigures the identity of the flint USB HID
- * gadget (configfs at GADGET_DIR below, created at boot by
- * flint-hid-gadget.service in packaging/postinst) without a reboot, then
- * persists the new identity to CONF_PATH so the next boot recreates the
- * gadget with the same values.
+ *        flint-hid-gadget --bind
+ *        flint-hid-gadget --unbind
+ * Runs as setuid root.
+ *
+ * The 4-arg form reconfigures the identity of the flint USB HID gadget
+ * (configfs at GADGET_DIR below, created inert — i.e. built but never bound
+ * to a UDC — at boot by flint-hid-gadget.service in packaging/postinst)
+ * without a reboot, then persists the new identity to CONF_PATH so the next
+ * boot recreates the gadget with the same values.
  *
  * A configfs gadget's string/ID files are only writable while the gadget is
  * unbound from its UDC (USB Device Controller) — writing them while bound
- * fails with EBUSY. So this unbinds, rewrites idVendor/idProduct/strings,
- * then rebinds to the first UDC found under /sys/class/udc. If no UDC is
- * present (e.g. the Host/Slave switch is in Host mode), the new identity is
- * still written and persisted — it takes effect next time a UDC appears
- * (switch flipped to Slave, or next boot).
+ * fails with EBUSY. So the 4-arg form unbinds, rewrites idVendor/idProduct/
+ * strings, then rebinds to the first UDC found under /sys/class/udc. If no
+ * UDC is present (e.g. the Host/Slave switch is in Host mode), the new
+ * identity is still written and persisted — it takes effect next time a UDC
+ * appears (switch flipped to Slave, or next boot).
+ *
+ * --bind/--unbind only touch the UDC file: BadKB binds the gadget to a UDC
+ * when its tool opens and unbinds when it closes (or flint exits), so the
+ * single on-board UDC — the same one stock USB ADB needs — is not grabbed
+ * by flint's HID gadget while BadKB is not in use (flintdevices/flint#342).
+ * --bind is tolerant of "no UDC present" (same WARN-and-succeed behavior as
+ * the boot service); --unbind is always best-effort (empty-to-UDC is a
+ * harmless no-op on an already-unbound gadget).
  *
  * Strict allowlist validation before any filesystem write: vid/pid must be
  * exactly 4 hex digits, manufacturer/product must be printable ASCII
@@ -119,9 +131,43 @@ static int persist_config(const char *manuf, const char *prod, const char *vid, 
     return 0;
 }
 
+static int do_bind(void) {
+    if (access(GADGET_DIR, F_OK) != 0) {
+        fprintf(stderr, "%s does not exist — is flint-hid-gadget.service enabled?\n", GADGET_DIR);
+        return 1;
+    }
+    char udc[256];
+    if (first_udc(udc, sizeof(udc)) != 0) {
+        fprintf(stderr, "WARN: no UDC found, gadget left unbound\n");
+        return 0;
+    }
+    char udc_nl[260];
+    snprintf(udc_nl, sizeof(udc_nl), "%s\n", udc);
+    if (write_file(UDC_FILE, udc_nl) != 0) {
+        return 1;
+    }
+    return 0;
+}
+
+static int do_unbind(void) {
+    if (access(GADGET_DIR, F_OK) != 0) {
+        return 0;  /* nothing to unbind */
+    }
+    unbind();
+    return 0;
+}
+
 int main(int argc, char *argv[]) {
+    if (argc == 2 && strcmp(argv[1], "--bind") == 0) {
+        return do_bind();
+    }
+    if (argc == 2 && strcmp(argv[1], "--unbind") == 0) {
+        return do_unbind();
+    }
     if (argc != 5) {
         fprintf(stderr, "Usage: flint-hid-gadget <manufacturer> <product> <vid> <pid>\n");
+        fprintf(stderr, "       flint-hid-gadget --bind\n");
+        fprintf(stderr, "       flint-hid-gadget --unbind\n");
         return 2;
     }
     const char *manuf = argv[1];

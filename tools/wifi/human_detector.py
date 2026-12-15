@@ -232,40 +232,27 @@ Radar view:
         self._calibrating = False
         self._error = None
         self._sniff_dead = False
+        self._iface = None
         with self._blips_lock:
             self._blips = {}
             self._ripples = []
             self._last_blip_bearing = None
 
-        iface: str | None = None
-        try:
-            ifaces = ctx.hal.sys_net_interfaces() or []
-            default_iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "")
-            iface = enter_monitor_mode(ctx, default_iface)
-            if not iface:
-                raise RuntimeError("monitor_mode returned empty interface name")
-            self._iface = iface
-        except Exception as exc:
-            self._error = f"Monitor mode unavailable: {exc}"
-            self._iface = None
-
-        # Only start workers when monitor mode succeeded.
-        if self._iface:
-            self._worker = threading.Thread(target=self._sniff_loop, daemon=True)
-            self._worker.start()
-            self._tick_worker = threading.Thread(target=self._tick_loop, daemon=True)
-            self._tick_worker.start()
-        else:
-            self._worker = None
-            self._tick_worker = None
+        # enter_monitor_mode() blocks on HAL subprocess calls (nmcli, nexutil),
+        # so it runs inside the sniff worker — init() must stay under 16 ms.
+        self._worker = threading.Thread(target=self._sniff_loop, daemon=True)
+        self._worker.start()
+        self._tick_worker = threading.Thread(target=self._tick_loop, daemon=True)
+        self._tick_worker.start()
 
     def deinit(self, ctx: Any) -> None:
         self._stop.set()
-        if self._iface:
-            try:
-                exit_monitor_mode(ctx, self._iface)
-            except Exception:
-                pass
+        if self._worker is not None:
+            self._worker.join(timeout=3.0)
+        if self._tick_worker is not None:
+            self._tick_worker.join(timeout=2.0)
+        self._worker = None
+        self._tick_worker = None
         self._iface = None
         self._ctx = None
 
@@ -293,17 +280,32 @@ Radar view:
         return None
 
     def _sniff_loop(self) -> None:
-        if self._ctx is None or self._iface is None:
+        ctx = self._ctx
+        if ctx is None:
+            return
+        iface: str | None = None
+        try:
+            ifaces = ctx.hal.sys_net_interfaces() or []
+            default_iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "")
+            iface = enter_monitor_mode(ctx, default_iface)
+            if not iface:
+                raise RuntimeError("monitor_mode returned empty interface name")
+            self._iface = iface
+        except Exception as exc:
+            self._error = f"Monitor mode unavailable: {exc}"
+            self._sniff_dead = True
             return
         try:
-            self._ctx.hal.wifi_sniff_beacons(
-                self._iface,
-                self._on_beacon,
-                self._stop.is_set,
-            )
+            ctx.hal.wifi_sniff_beacons(iface, self._on_beacon, self._stop.is_set)
         except Exception as exc:
             self._error = f"Sniff error: {exc}"
             self._sniff_dead = True
+        finally:
+            try:
+                exit_monitor_mode(ctx, iface)
+            except Exception:
+                pass
+            self._iface = None
 
     def _on_beacon(self, beacon: dict) -> None:
         rssi = float(beacon.get("rssi", -80))

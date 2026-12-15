@@ -23,6 +23,19 @@ remove | purge)
     find /etc/systemd/system/flint-console.service -delete 2>/dev/null || true
     systemctl disable --now flint-caps.service 2>/dev/null || true
     find /etc/systemd/system/flint-caps.service -delete 2>/dev/null || true
+
+    # Tear down the BadKB USB HID gadget and restore stock USB (ADB) behavior.
+    # Same postinst-created-dynamically situation as the two services above —
+    # dpkg never owns flint-hid-gadget.service, so removal/purge must also
+    # unbind the live gadget from the UDC (root-write, same effect as the
+    # helper's --unbind) instead of leaving it bound until the next reboot.
+    # Missed in the original packaging — see flintdevices/flint#342.
+    echo "" > /sys/kernel/config/usb_gadget/flint-hid/UDC 2>/dev/null || true
+    systemctl disable --now flint-hid-gadget.service 2>/dev/null || true
+    find /etc/systemd/system/flint-hid-gadget.service -delete 2>/dev/null || true
+    find /lib/udev/rules.d/99-flint-hid.rules -delete 2>/dev/null || true
+    udevadm control --reload-rules 2>/dev/null || true
+
     systemctl daemon-reload || true
   fi
   ;;
@@ -32,4 +45,6 @@ if [ "${1:-}" = "purge" ]; then
   # Runtime state (captured handshakes, scan logs, storage.db) that dpkg never
   # tracked since flint writes it at runtime, not at install time.
   find /var/lib/flint -delete 2>/dev/null || true
+  find /etc/flint -type f -delete 2>/dev/null || true
+  rmdir /etc/flint 2>/dev/null || true
 fi

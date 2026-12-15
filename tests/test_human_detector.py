@@ -306,13 +306,42 @@ def test_deinit_clears_ctx(tool, ctx):
 
 
 def test_init_with_empty_iface_falls_back_gracefully(tool, ctx):
-    """When wifi_monitor_mode raises, the error is surfaced via _error, not silently ignored."""
+    """When wifi_monitor_mode raises, the error is surfaced via _error, not silently ignored.
+
+    Monitor-mode entry now runs in the sniff worker (init() must stay < 16 ms),
+    so the error arrives asynchronously — poll briefly for it.
+    """
     def bad_monitor_mode(iface):
         raise RuntimeError("no wifi interface")
     ctx.hal.wifi_monitor_mode = bad_monitor_mode
     tool.init(ctx)
+    deadline = time.monotonic() + 2.0
+    while tool._error is None and time.monotonic() < deadline:
+        time.sleep(0.02)
     assert tool._error is not None, (
         "init must store an error message when monitor mode fails, not silently fall back"
+    )
+    tool.deinit(ctx)
+
+
+def test_init_runs_monitor_mode_in_worker_thread(tool, ctx, monkeypatch):
+    """enter_monitor_mode blocks on HAL subprocess calls — it must run off the
+    main thread, not inside init() (which would freeze the UI on open)."""
+    import threading
+    calls: dict = {}
+
+    def spy_enter(ctx, fallback):
+        calls["thread"] = threading.current_thread().name
+        return "wlan0"
+
+    monkeypatch.setattr("tools.wifi.human_detector.enter_monitor_mode", spy_enter)
+    main_thread = threading.current_thread().name
+    tool.init(ctx)
+    deadline = time.monotonic() + 2.0
+    while "thread" not in calls and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert calls.get("thread") != main_thread, (
+        "enter_monitor_mode must run in the sniff worker, not on the main thread"
     )
     tool.deinit(ctx)
 
@@ -323,7 +352,9 @@ def test_render_shows_error_when_sniff_failed(tool, ctx):
         raise RuntimeError("no wifi")
     ctx.hal.wifi_monitor_mode = bad_monitor_mode
     tool.init(ctx)
-    time.sleep(0.05)
+    deadline = time.monotonic() + 2.0
+    while tool._error is None and time.monotonic() < deadline:
+        time.sleep(0.02)
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
