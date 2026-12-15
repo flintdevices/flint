@@ -11,9 +11,11 @@ translated languages degrade gracefully.
 from __future__ import annotations
 
 import gettext
+import os
 from pathlib import Path
 
 import pixie.i18n as _pixie_i18n
+from flint.core.pseudo_locale import PSEUDO_LANGUAGE, PseudoTranslations
 
 DOMAIN = "flint"
 DEFAULT_LANGUAGE = "en"
@@ -27,9 +29,14 @@ def set_language(code: str, locale_dir: Path | None = None) -> None:
     """Activate language *code* (e.g. ``"pt_BR"``) and point pixie at it."""
     global _catalog, _language
     base = locale_dir if locale_dir is not None else LOCALE_DIR
-    _catalog = gettext.translation(
-        DOMAIN, localedir=str(base), languages=[code], fallback=True
-    )
+    if os.environ.get("FLINT_PSEUDO_LOCALE") == "1":
+        code = PSEUDO_LANGUAGE
+    if code == PSEUDO_LANGUAGE:
+        _catalog = PseudoTranslations()
+    else:
+        _catalog = gettext.translation(
+            DOMAIN, localedir=str(base), languages=[code], fallback=True
+        )
     _language = code
     _pixie_i18n.set_translator(tr)
 
