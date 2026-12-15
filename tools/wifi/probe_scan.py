@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import json
 import threading
 import time
@@ -34,19 +35,10 @@ _ROWS_VISIBLE = 8
 @flint_tool
 class ProbeScan(NavigationMixin):
     id = "probe_scan"
-    name = "PROBE SCAN"
-    category = "WiFi"
+    name = N_('PROBE SCAN')
+    category = N_('WiFi')
     icon = chr(0xF1EB)  # fa-wifi
-    help_text = """\
-Captures Wi-Fi probe requests to reveal device histories.
-
-# Controls
-OK / 4  Start / stop
-5       Export to CSV
-▲▼      Scroll list
-▶ ◀     Device detail / back
-ESC     Exit
-"""
+    help_text = N_('Captures Wi-Fi probe requests to reveal device histories.\n\n# Controls\nOK / 4  Start / stop\n5       Export to CSV\n▲▼      Scroll list\n▶ ◀     Device detail / back\nESC     Exit\n')
 
     cli_params: list[ParamDef] = []
 
@@ -66,7 +58,7 @@ ESC     Exit
         # 88px and bled into the SSIDs column.
         mac_w = int(_default_font(Theme().font_size_xs).getlength("00:11:22:33:44:55")) + 8
         self._table = ScrollableTable(
-            columns=["MAC", "SSIDs"],
+            columns=[tr('MAC'), tr('SSIDs')],
             col_widths=[mac_w, 320 - mac_w - 8],
         )
         self._selected_idx = 0
@@ -272,19 +264,19 @@ ESC     Exit
     def _do_export(self) -> None:
         try:
             fname = self._export_loot()
-            self._export_msg = f"Saved: {fname[:30]}"
+            self._export_msg = tr("Saved: {filename}").format(filename=fname[:30])
         except Exception as e:
-            self._export_msg = f"ERR: {str(e)[:36]}"
+            self._export_msg = tr("ERR: {error}").format(error=str(e)[:36])
 
     # ------------------------------------------------------------------
     # Rendering helpers
     # ------------------------------------------------------------------
 
     def _render_header(self, c: ScaledDraw, img, w: int, _t: Theme) -> None:
-        draw_tool_header(c, img, "PROBE SCAN", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr('PROBE SCAN'), title_color=_t.accent, bg_color=_t.status_bg)
         font = _default_font(_t.font_size_sm)
         status_color = INFO if self._running else _t.muted
-        status = "RUN" if self._running else "IDLE"
+        status = tr('RUN') if self._running else tr('IDLE')
         with self._lock:
             count = len(self._probes)
         summary = f"{count} dev  {status}"
@@ -298,15 +290,15 @@ ESC     Exit
         content_bottom = img.height - ACTION_BAR_H - 1
 
         if self._error:
-            c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, content_top + 4), tr('ERR: {value_0}').format(value_0=self._error), fill=ERROR, font=font)
+            render_key_hints(c, img, [("OK", tr('Retry')), ("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         if not self._table.rows:
-            msg = "OK: start capture" if not self._running else "Scanning..."
+            msg = tr('OK: start capture') if not self._running else tr('Scanning...')
             color = _t.muted if not self._running else WARNING
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
-            render_action_bar(c, img, ["Start", "Export"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
+            render_action_bar(c, img, [tr('Start'), tr('Export')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
             return
 
         # 4th element is a height, not content_bottom's absolute y — the
@@ -316,7 +308,7 @@ ESC     Exit
         rect = (0, content_top, img.width, content_bottom - content_top)
         self._table.render(c, img, rect)
 
-        render_action_bar(c, img, ["Stop" if self._running else "Start", "Export"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
+        render_action_bar(c, img, [tr('Stop') if self._running else tr('Start'), tr('Export')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _render_detail(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_sm)
@@ -327,8 +319,8 @@ ESC     Exit
             rows = sorted(self._probes.items(), key=lambda kv: len(kv[1]), reverse=True)
 
         if not rows or self._selected_idx >= len(rows):
-            c.text((_PAD_X, content_top + 8), "No device selected", fill=_t.muted, font=font_xs)
-            render_key_hints(c, img, [("◀", "Back")], text_color=_t.muted)
+            c.text((_PAD_X, content_top + 8), tr('No device selected'), fill=_t.muted, font=font_xs)
+            render_key_hints(c, img, [("◀", tr('Back'))], text_color=_t.muted)
             return
 
         mac, ssids = rows[self._selected_idx]
@@ -339,7 +331,7 @@ ESC     Exit
         y = content_top + 2
         c.text((_PAD_X, y), mac, fill=_t.accent, font=font_sm)
         y += _ROW_H
-        c.text((_PAD_X, y), f"RSSI: {rssi_str}", fill=_t.muted, font=font_xs)
+        c.text((_PAD_X, y), tr('RSSI: {rssi_str}').format(rssi_str=rssi_str), fill=_t.muted, font=font_xs)
         y += _ROW_H
         c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=_t.muted)
         y += 4
@@ -347,8 +339,8 @@ ESC     Exit
         detail_rows = (img.height - _FOOTER_H - y) // _ROW_H
         visible = ssid_list[self._detail_scroll:self._detail_scroll + detail_rows]
         for ssid in visible:
-            label = ssid if ssid else "<hidden>"
+            label = ssid if ssid else tr('<hidden>')
             c.text((_PAD_X + 4, y), label[:36], fill=_t.fg, font=font_xs)
             y += _ROW_H
 
-        render_key_hints(c, img, [("◀", "Back"), ("▲▼", "Scroll")], text_color=_t.muted)
+        render_key_hints(c, img, [("◀", tr('Back')), ("▲▼", tr('Scroll'))], text_color=_t.muted)

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import re
 import threading
 import time
@@ -34,29 +35,21 @@ _PSK_RE = re.compile(r"WPA PSK[:\s]+['\"]?(.+?)['\"]?\s*$", re.I)
 @flint_tool
 class WpsAttackTool(NavigationMixin):
     id = "wps_attack"
-    name = "WPS Attack"
-    category = "WiFi"
+    name = N_('WPS Attack')
+    category = N_('WiFi')
     icon = chr(0xF1EB)  # fa-wifi
-    help_text = """\
-Brute-forces WPS PINs to recover WPA passphrases.
-
-# Controls
-▲▼      Select target AP
-OK      Start attack / stop
-4       Retry after it finishes
-ESC     Exit
-"""
+    help_text = N_('Brute-forces WPS PINs to recover WPA passphrases.\n\n# Controls\n▲▼      Select target AP\nOK      Start attack / stop\n4       Retry after it finishes\nESC     Exit\n')
     dependencies = [Dependency(name="reaver", required=True)]
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="iface", label="Interface", type="string", default="wlan0mon",
-                 description="Monitor-mode interface"),
-        ParamDef(key="bssid", label="Target BSSID", type="string", default="", required=True,
-                 description="Target AP BSSID"),
-        ParamDef(key="channel", label="Channel", type="int", default=1, min=1, max=165,
-                 description="AP channel"),
-        ParamDef(key="mode", label="Mode", type="enum", default="pixie", choices=["pixie", "brute"],
-                 description="pixie=Pixie Dust, brute=online brute-force"),
+        ParamDef(key="iface", label=tr('Interface'), type="string", default="wlan0mon",
+                 description=tr('Monitor-mode interface')),
+        ParamDef(key="bssid", label=tr('Target BSSID'), type="string", default="", required=True,
+                 description=tr('Target AP BSSID')),
+        ParamDef(key="channel", label=tr('Channel'), type="int", default=1, min=1, max=165,
+                 description=tr('AP channel')),
+        ParamDef(key="mode", label=tr('Mode'), type="enum", default="pixie", choices=["pixie", "brute"],
+                 description=tr('pixie=Pixie Dust, brute=online brute-force')),
     ]
 
     def __init__(self) -> None:
@@ -143,27 +136,27 @@ ESC     Exit
         ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
         default_iface = ifaces[0] if ifaces else "wlan0mon"
         self._param_screen = ParamScreen(
-            title="WPS Attack",
+            title=tr('WPS Attack'),
             params=[
                 ParamDef(
-                    key="iface", label="Interface", type="iface",
+                    key="iface", label=tr('Interface'), type="iface",
                     default=default_iface, choices=ifaces,
-                    description="Monitor-mode interface",
+                    description=tr('Monitor-mode interface'),
                 ),
                 ParamDef(
-                    key="bssid", label="Target BSSID", type="string",
+                    key="bssid", label=tr('Target BSSID'), type="string",
                     default="",
-                    description="Target AP BSSID (required)",
+                    description=tr('Target AP BSSID (required)'),
                 ),
                 ParamDef(
-                    key="channel", label="Channel", type="int",
+                    key="channel", label=tr('Channel'), type="int",
                     default=1, min=1, max=165,
-                    description="AP channel",
+                    description=tr('AP channel'),
                 ),
                 ParamDef(
-                    key="mode", label="Mode", type="enum",
+                    key="mode", label=tr('Mode'), type="enum",
                     default="pixie", choices=["pixie", "brute"],
-                    description="pixie=Pixie Dust, brute=online brute-force",
+                    description=tr('pixie=Pixie Dust, brute=online brute-force'),
                 ),
             ],
         )
@@ -297,13 +290,13 @@ ESC     Exit
         c.text((_PAD_X, 3), title, fill=_t.accent, font=font)
 
     def _render_config(self, c: ScaledDraw, img, _t) -> None:
-        self._render_header(c, img, "WPS ATTACK", _t)
+        self._render_header(c, img, tr('WPS ATTACK'), _t)
         if self._param_screen is not None:
             self._param_screen.render(c, img, _t)
 
     def _render_status(self, c: ScaledDraw, img, _t) -> None:
         font = _default_font(_t.font_size_sm)
-        self._render_header(c, img, "WPS ATTACK", _t)
+        self._render_header(c, img, tr('WPS ATTACK'), _t)
 
         y = _HEADER_H + _PAD_Y + 4
         # ADR-0023: matches the footer branch below (action bar only when stopped).
@@ -319,19 +312,19 @@ ESC     Exit
         else:
             status_text, status_color = "STOPPED", _t.muted
 
-        c.text((_PAD_X, y), f"Status: {status_text}", fill=status_color, font=font)
+        c.text((_PAD_X, y), tr('Status: {status_text}').format(status_text=status_text), fill=status_color, font=font)
         y += _ROW_H + 2
 
         # Credentials
         if self._found_pin:
-            c.text((_PAD_X, y), f"PIN: {self._found_pin}", fill=SUCCESS, font=font)
+            c.text((_PAD_X, y), tr('PIN: {value_0}').format(value_0=self._found_pin), fill=SUCCESS, font=font)
             y += _ROW_H
         if self._found_psk:
-            c.text((_PAD_X, y), f"PSK: {self._found_psk[:30]}", fill=SUCCESS, font=font)
+            c.text((_PAD_X, y), tr('PSK: {value_0}').format(value_0=self._found_psk[:30]), fill=SUCCESS, font=font)
             y += _ROW_H
 
         if self._error:
-            c.text((_PAD_X, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font)
+            c.text((_PAD_X, y), tr('ERR: {value_0}').format(value_0=self._error[:44]), fill=ERROR, font=font)
             y += _ROW_H
 
         # Live log — fill remaining space
@@ -348,6 +341,6 @@ ESC     Exit
 
         # Footer hints
         if self._running:
-            render_key_hints(c, img, [("OK", "Stop")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", tr('Stop'))], text_color=_t.muted)
         else:
-            render_action_bar(c, img, ["Retry"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # key 4
+            render_action_bar(c, img, [tr('Retry')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # key 4

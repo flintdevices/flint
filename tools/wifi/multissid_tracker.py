@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import json
 import threading
 import time
@@ -37,18 +38,10 @@ _ROW_H = ROW_H  # tracks pixie.widgets.scrollable_table's row height
 @flint_tool
 class MultiSSIDTracker(NavigationMixin):
     id = "multissid_tracker"
-    name = "MULTI-SSID"
-    category = "WiFi"
+    name = N_('MULTI-SSID')
+    category = N_('WiFi')
     icon = chr(0xF1EB)  # fa-wifi
-    help_text = """\
-Tracks clients across multiple SSIDs simultaneously.
-
-# Controls
-OK / 4  Start / stop
-5       Export to CSV
-▲▼      Scroll
-ESC     Exit
-"""
+    help_text = N_('Tracks clients across multiple SSIDs simultaneously.\n\n# Controls\nOK / 4  Start / stop\n5       Export to CSV\n▲▼      Scroll\nESC     Exit\n')
 
     cli_params: list[ParamDef] = []
 
@@ -251,7 +244,7 @@ ESC     Exit
             items=[
                 ListItem(
                     label=mac[-11:],
-                    sublabel=(", ".join(sorted(ssids))[:32] or "<hidden>"),
+                    sublabel=(", ".join(sorted(ssids))[:32] or tr('<hidden>')),
                     badge="!" if mac in confirmed else None,
                 )
                 for mac, ssids in rows
@@ -295,22 +288,22 @@ ESC     Exit
     def _do_export(self) -> None:
         try:
             fname = self._export_loot()
-            self._export_msg = f"Saved: {fname[:30]}"
+            self._export_msg = tr("Saved: {filename}").format(filename=fname[:30])
         except Exception as e:
-            self._export_msg = f"ERR: {str(e)[:36]}"
+            self._export_msg = tr("ERR: {error}").format(error=str(e)[:36])
 
     # ------------------------------------------------------------------
     # Rendering
     # ------------------------------------------------------------------
 
     def _render_header(self, c: ScaledDraw, img, w: int, _t: Theme) -> None:
-        draw_tool_header(c, img, "MULTI-SSID", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr('MULTI-SSID'), title_color=_t.accent, bg_color=_t.status_bg)
         font = _default_font(_t.font_size_sm)
         with self._lock:
             total = len(self._probes)
             confirmed = len(self._confirmed)
         status_color = INFO if self._running else _t.muted
-        status = "RUN" if self._running else "IDLE"
+        status = tr('RUN') if self._running else tr('IDLE')
         summary = f"{total} dev  {confirmed}!  {status}"
         c.text((w - 100, 4), summary, fill=status_color, font=font)
 
@@ -319,17 +312,17 @@ ESC     Exit
         content_top = _HEADER_H + _PAD_Y
 
         if self._error:
-            c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, content_top + 4), tr('ERR: {value_0}').format(value_0=self._error), fill=ERROR, font=font)
+            render_key_hints(c, img, [("OK", tr('Retry')), ("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         if not self._list_screen._items:
-            msg = "OK: start capture" if not self._running else "Scanning probes..."
+            msg = tr('OK: start capture') if not self._running else tr('Scanning probes...')
             color = _t.muted if not self._running else WARNING
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font)
             c.text((_PAD_X, content_top + 36),
-                      f"Alert at {_MULTISSID_THRESHOLD}+ SSIDs", fill=_t.muted, font=font)
-            render_action_bar(c, img, ["Start", "Export"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
+                      tr('Alert at {_MULTISSID_THRESHOLD}+ SSIDs').format(_MULTISSID_THRESHOLD=_MULTISSID_THRESHOLD), fill=_t.muted, font=font)
+            render_action_bar(c, img, [tr('Start'), tr('Export')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
             return
 
         # Same slots as the empty state, so Export stays visible (ADR-0022).
@@ -348,9 +341,9 @@ ESC     Exit
             confirmed = self._confirmed
 
         if not rows or self._selected_idx >= len(rows):
-            c.text((_PAD_X, content_top + 8), "No device selected",
+            c.text((_PAD_X, content_top + 8), tr('No device selected'),
                       fill=_t.muted, font=font_xs)
-            render_key_hints(c, img, [("◀", "Back")], text_color=_t.muted)
+            render_key_hints(c, img, [("◀", tr('Back'))], text_color=_t.muted)
             return
 
         mac, ssids = rows[self._selected_idx]
@@ -375,8 +368,8 @@ ESC     Exit
         rows_avail = (img.height - _FOOTER_H - y) // _ROW_H
         visible = ssid_list[self._detail_scroll:self._detail_scroll + rows_avail]
         for ssid in visible:
-            label = ssid if ssid else "<hidden>"
+            label = ssid if ssid else tr('<hidden>')
             c.text((_PAD_X + 4, y), label[:36], fill=_t.fg, font=font_xs)
             y += _ROW_H
 
-        render_key_hints(c, img, [("◀", "Back"), ("▲▼", "Scroll")], text_color=_t.muted)
+        render_key_hints(c, img, [("◀", tr('Back')), ("▲▼", tr('Scroll'))], text_color=_t.muted)

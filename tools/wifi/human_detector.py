@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 
 import math
 import threading
@@ -137,28 +138,10 @@ class HumanDetectorEngine:
 @flint_tool
 class HumanDetector:
     id = "human_detector"
-    name = "HUMAN DETECTOR"
-    category = "WiFi"
+    name = N_('HUMAN DETECTOR')
+    category = N_('WiFi')
     icon = chr(0xF0C8)  # fa-square (radar-ish)
-    help_text = """\
-Human Detector uses Wi-Fi beacon RSSI variance to detect motion.
-
-OK / 4: Calib — calibrate (stand still, room empty)
-5 / 6:  Raise / lower the detection threshold
-TAB / 7: Toggle between simple view and radar view
-ESC:    Exit
-
-Simple view:
-- Bar: current motion level (red = above threshold)
-- PRESENCE/CLEAR: detection state
-- Graph: 60-second motion history
-
-Radar view:
-- Sweep arm: rotates every 6 s, brighter when motion detected
-- Blips: each AP as a contact (strong = close, weak = far)
-- Ripples: ping effect when sweep crosses a contact
-
-"""
+    help_text = N_('Human Detector uses Wi-Fi beacon RSSI variance to detect motion.\n\nOK / 4: Calib — calibrate (stand still, room empty)\n5 / 6:  Raise / lower the detection threshold\nTAB / 7: Toggle between simple view and radar view\nESC:    Exit\n\nSimple view:\n- Bar: current motion level (red = above threshold)\n- PRESENCE/CLEAR: detection state\n- Graph: 60-second motion history\n\nRadar view:\n- Sweep arm: rotates every 6 s, brighter when motion detected\n- Blips: each AP as a contact (strong = close, weak = far)\n- Ripples: ping effect when sweep crosses a contact\n\n')
 
     cli_params: list[ParamDef] = []
 
@@ -359,14 +342,14 @@ Radar view:
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
         snap = self._engine.snapshot()
-        ap_label = f"AP:{snap['ap_count']}"
-        draw_tool_header(c, img, "HUMAN DETECTOR", status_text=ap_label)
+        ap_label = tr("AP: {count}").format(count=snap["ap_count"])
+        draw_tool_header(c, img, tr('HUMAN DETECTOR'), status_text=ap_label)
 
         if self._error:
             font_sm = _default_font(_t.font_size_sm)
             y = _HEADER_H + _PAD_Y
             c.text((_PAD_X, y + 10), self._error, font=font_sm, fill=ERROR)
-            render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         if self._mode == "radar":
@@ -376,8 +359,8 @@ Radar view:
 
     def _slot_labels(self) -> list[str]:
         """Positional footer: keys 4–7 = Calibrate, THR+, THR-, view toggle."""
-        view_label = "Simple" if self._mode == "radar" else "Radar"
-        return ["Calib", "THR+", "THR-", view_label]
+        view_label = tr("Simple") if self._mode == "radar" else tr("Radar")
+        return [tr('Calib'), tr('THR+'), tr('THR-'), view_label]
 
     def _render_simple(self, c: Any, img: Any, snap: dict, _t: Any) -> None:
         w, h = img.width, img.height
@@ -402,9 +385,9 @@ Radar view:
         # ── Presence badge + threshold ─────────────────────────────────────
         badge_variant = "error" if snap["presence"] else "success"
         if self._calibrating:
-            c.text((_PAD_X, y), "CALIBRATING...", font=font_sm, fill=WARNING)
+            c.text((_PAD_X, y), tr('CALIBRATING...'), font=font_sm, fill=WARNING)
         else:
-            badge_label = "PRESENCE" if snap["presence"] else "CLEAR"
+            badge_label = tr('PRESENCE') if snap["presence"] else tr('CLEAR')
             # Box height matches the header badges' convention (HEADER_H - 6,
             # i.e. one text row's worth of room) instead of a flat 12px — at
             # xs=12 (ADR-0020) that flat value left no vertical margin at all
@@ -422,7 +405,7 @@ Radar view:
         chart_h = chart_bottom - y
         history = snap["history"]
         if chart_h > 20:
-            chart = LineChart(samples=history, label="motion")
+            chart = LineChart(samples=history, label=tr('motion'))
             chart.render(c, img, (_PAD_X, y, w - _PAD_X * 2, chart_h))
 
             if len(history) >= 2:

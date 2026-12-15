@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, ntr, tr
 import json
 import threading
 import time
@@ -30,7 +31,7 @@ _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 
-_COL_HEADERS = ["TYPE", "SSID", "BSSID", "CH"]
+_COL_HEADERS = [N_('TYPE'), N_('SSID'), N_('BSSID'), N_('CH')]
 # BSSID column width derived from the live font instead of a flat pixel
 # literal tuned against the old 9px font — at 12px (ADR-0020) a fixed-format
 # BSSID ("AA:BB:CC:DD:EE:FF", 17 chars) no longer fit in 104px and bled into
@@ -58,16 +59,10 @@ def _bssid_oui(bssid: str) -> str:
 @flint_tool
 class EvilTwinDetect:
     id = "evil_twin_detect"
-    name = "EVIL TWIN DETECT"
-    category = "WiFi"
+    name = N_('EVIL TWIN DETECT')
+    category = N_('WiFi')
     icon = chr(0xF071)  # fa-triangle-exclamation
-    help_text = """\
-Detects rogue APs impersonating known networks.
-
-# Controls
-OK      Start / stop scan
-ESC     Exit
-"""
+    help_text = N_('Detects rogue APs impersonating known networks.\n\n# Controls\nOK      Start / stop scan\nESC     Exit\n')
 
     cli_params: list[ParamDef] = []
 
@@ -237,7 +232,7 @@ ESC     Exit
             for t in self._threats
         ]
         return ScrollableTable(
-            columns=_COL_HEADERS,
+            columns=[tr(column) for column in _COL_HEADERS],
             col_widths=_COL_WIDTHS,
             rows=rows,
         )
@@ -278,21 +273,21 @@ ESC     Exit
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(c, img, "EVIL TWIN DETECT", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr('EVIL TWIN DETECT'), title_color=_t.accent, bg_color=_t.status_bg)
 
         # Status indicator
         count = len(self._threats)
         if self._running:
-            status = "SCANNING..."
+            status = tr('SCANNING...')
             status_color = _t.muted
         elif self._error:
-            status = f"ERR: {self._error[:18]}"
+            status = tr('ERR: {value_0}').format(value_0=self._error[:18])
             status_color = ERROR
         elif count:
-            status = f"{count} THREAT{'S' if count != 1 else ''}"
+            status = ntr("1 THREAT", "{n} THREATS", count).format(n=count)
             status_color = WARNING
         else:
-            status = "CLEAN"
+            status = tr('CLEAN')
             status_color = _t.muted
 
         c.text((w - 80, 3), status, font=font_xs, fill=status_color)
@@ -300,7 +295,7 @@ ESC     Exit
         content_top = _HEADER_H + _PAD_Y
 
         if not self._threats:
-            msg = "Scanning for threats..." if self._running else "No threats detected"
+            msg = tr('Scanning for threats...') if self._running else tr('No threats detected')
             c.text((_PAD_X, content_top + 20), msg, font=font_sm, fill=_t.muted)
         else:
             # Build or reuse table; rebuild when threats list changes
@@ -316,7 +311,7 @@ ESC     Exit
             self._table.render(c, img, table_rect)
 
         if self._running:
-            hints = [("OK", "Stop"), ("ESC", "Exit")]
+            hints = [("OK", tr('Stop')), ("ESC", tr('Exit'))]
         else:
-            hints = [("OK", "Rescan"), ("▲▼", "Scroll"), ("ESC", "Exit")]
+            hints = [("OK", tr('Rescan')), ("▲▼", tr('Scroll')), ("ESC", tr('Exit'))]
         render_key_hints(c, img, hints=hints, text_color=_t.muted)

@@ -15,6 +15,8 @@ msgstr ""
 POT = 'msgid "Scan"\nmsgstr ""\n\nmsgid "Stop"\nmsgstr ""\n'
 PO_FULL = 'msgid "Scan"\nmsgstr "Escanear"\n\nmsgid "Stop"\nmsgstr "Parar"\n'
 
+PO_PARTIAL = 'msgid "Scan"\nmsgstr "Escanear"\n\nmsgid "Stop"\nmsgstr ""\n'
+
 
 def _write(path: Path, body: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -128,3 +130,29 @@ def test_status_coverage_includes_source_entries_missing_from_catalog(tmp_path, 
     assert _run(locale, fresh, "--status") == 0
     out = capsys.readouterr().out
     assert "pt_BR" in out and "1/2" in out
+
+
+def _baseline(locale: Path, *ids: str) -> None:
+    import json
+
+    path = locale / "pt_BR" / "LC_MESSAGES" / "untranslated.json"
+    path.write_text(json.dumps([json.dumps([None, i]) for i in ids]), encoding="utf-8")
+
+
+def test_new_untranslated_entry_fails_against_baseline(tmp_path, capsys):
+    locale, fresh = _tree(tmp_path, POT, PO_PARTIAL)
+    _baseline(locale)
+    assert _run(locale, fresh) == 1
+    assert "untranslated" in capsys.readouterr().out
+
+
+def test_baselined_untranslated_entry_passes(tmp_path):
+    locale, fresh = _tree(tmp_path, POT, PO_PARTIAL)
+    _baseline(locale, "Stop")
+    assert _run(locale, fresh) == 0
+
+
+def test_update_baseline_writes_current_gaps(tmp_path):
+    locale, fresh = _tree(tmp_path, POT, PO_PARTIAL)
+    assert _run(locale, fresh, "--update-baseline") == 0
+    assert _run(locale, fresh) == 0

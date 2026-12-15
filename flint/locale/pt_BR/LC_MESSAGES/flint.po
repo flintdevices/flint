@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 15:22-0300\n"
+"POT-Creation-Date: 2026-12-15 15:41-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -15,19 +15,137 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.19.0\n"
+"Generated-By: Babel 2.18.0\n"
 
 msgid "! Tool Error"
 msgstr "! Erro na ferramenta"
 
+msgid "1"
+msgstr "1"
+
+#, python-brace-format
+msgid "1 THREAT"
+msgid_plural "{n} THREATS"
+msgstr[0] "1 AMEAÇA"
+msgstr[1] "{n} AMEAÇAS"
+msgstr[2] "{n} AMEAÇAS"
+
+# | msgid "Client MAC"
+#, python-brace-format
+msgid "1 client"
+msgid_plural "{n} clients"
+msgstr[0] "1 cliente"
+msgstr[1] "{n} clientes"
+msgstr[2] "{n} clientes"
+
+# | msgid "Network"
+#, python-brace-format
+msgid "1 network found"
+msgid_plural "{n} networks found"
+msgstr[0] "1 rede encontrada"
+msgstr[1] "{n} redes encontradas"
+msgstr[2] "{n} redes encontradas"
+
+# | msgid "Target"
+#, python-brace-format
+msgid "1 target found"
+msgid_plural "{n} targets found"
+msgstr[0] "1 alvo encontrado"
+msgstr[1] "{n} alvos encontrados"
+msgstr[2] "{n} alvos encontrados"
+
+msgid "2"
+msgstr "2"
+
 msgid "2 = use filterlist as allowlist; 1 = blocklist"
 msgstr "2 = usar a lista de filtro como lista de permissão; 1 = lista de bloqueio"
+
+msgid "3"
+msgstr "3"
+
+msgid "4"
+msgstr "4"
+
+msgid "802.11 channel (1-13)"
+msgstr "Canal 802.11 (1–13)"
+
+msgid "<hidden>"
+msgstr "<oculta>"
+
+msgid "?"
+msgstr "?"
+
+msgid "ACTIVE"
+msgstr "ATIVO"
+
+msgid ""
+"AI-driven WPA handshake harvester companion integration.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit\n"
+msgstr ""
+"Integração com o companheiro de captura automática de handshakes WPA.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar\n"
+"ESC     Sair\n"
+
+#, python-brace-format
+msgid "AP '{ssid}' live"
+msgstr "AP '{ssid}' ativo"
 
 msgid "AP BSSID"
 msgstr "BSSID do AP"
 
+msgid "AP Iface"
+msgstr "Interface do AP"
+
+# | msgid "Target MAC"
+msgid "AP MAC"
+msgstr "MAC do AP"
+
+# | msgid "Cancel"
+# | msgid "Channel"
+msgid "AP channel"
+msgstr "Canal do AP"
+
+# | msgid "Channel to capture (0=hop all)"
+msgid "AP channel (0 = all)"
+msgstr "Canal do AP (0 = todos)"
+
+# | msgid "AP BSSID"
+msgid "AP/ESSID"
+msgstr "AP/ESSID"
+
+# | msgid "AP BSSID"
+#, python-brace-format
+msgid "AP:     {bssid}"
+msgstr "AP:     {bssid}"
+
+#, python-brace-format
+msgid "AP:    {value_0}"
+msgstr "AP:    {value_0}"
+
+# | msgid "Continue"
+# | msgid "Count"
+#, python-brace-format
+msgid "AP: {count}"
+msgstr "AP: {count}"
+
+#, python-brace-format
+msgid "AP: {value_0}"
+msgstr "AP: {value_0}"
+
 msgid "Accept"
 msgstr "Aceitar"
+
+# | msgid "Navigate"
+msgid "Activate"
+msgstr "Ativar"
+
+msgid "Activating..."
+msgstr "Ativando..."
 
 msgid "Adapter"
 msgstr "Adaptador"
@@ -48,10 +166,14 @@ msgid "Advanced: full payload name, overrides Payload when set"
 msgstr "Avançado: nome completo do payload, substitui Payload quando definido"
 
 msgid "Aireplay-ng"
-msgstr ""
+msgstr "Aireplay-ng"
 
 msgid "Airodump-ng"
-msgstr ""
+msgstr "Airodump-ng"
+
+#, python-brace-format
+msgid "Alert at {_MULTISSID_THRESHOLD}+ SSIDs"
+msgstr "Alerta a partir de {_MULTISSID_THRESHOLD}+ SSIDs"
 
 msgid "Alive Only"
 msgstr "Só ativos"
@@ -65,13 +187,22 @@ msgstr "Analisar"
 msgid "Analyze and print file (use with Read File)"
 msgstr "Analisar e imprimir o arquivo (usar com Ler arquivo)"
 
+# | msgid "Analyze"
+msgid "Analyzing..."
+msgstr "Analisando..."
+
 # | msgid "scan"
 msgid "Arp Scan"
-msgstr ""
+msgstr "Arp Scan"
 
 # | msgid "Back"
 msgid "Attack"
 msgstr "Ataque"
+
+# | msgid "Back"
+# | msgid "Attack"
+msgid "Attack failed"
+msgstr "Falha no ataque"
 
 msgid "Attribute handle (for read/write operations, e.g. 0x0001)"
 msgstr "Handle do atributo (para leitura/escrita, ex.: 0x0001)"
@@ -80,30 +211,47 @@ msgid "Autostart"
 msgstr "Início automático"
 
 msgid "Avahi-browse"
-msgstr ""
+msgstr "Avahi-browse"
 
 msgid "BD_ADDR Filter"
 msgstr "Filtro BD_ADDR"
 
+msgid "BEACON MONITOR"
+msgstr "MONITOR DE BEACONS"
+
+msgid "BEACON SPAM"
+msgstr "SPAM DE BEACONS"
+
 # | msgid "scan"
 msgid "BLE Scan"
-msgstr ""
+msgstr "BLE Scan"
 
 msgid "BLE security level"
 msgstr "Nível de segurança BLE"
 
+# | msgid "AP BSSID"
+msgid "BSSID"
+msgstr "BSSID"
+
+#, python-brace-format
+msgid "BSSID: {value_0}"
+msgstr "BSSID: {value_0}"
+
 msgid "Back"
 msgstr "Voltar"
+
+msgid "Beacon Spam"
+msgstr "Spam de beacons"
 
 msgid "Beep"
 msgstr "Bipe"
 
 # | msgid "Beep"
 msgid "Bettercap"
-msgstr ""
+msgstr "Bettercap"
 
 msgid "Bleah"
-msgstr ""
+msgstr "Bleah"
 
 msgid "Bluetooth"
 msgstr "Bluetooth"
@@ -112,10 +260,73 @@ msgid "Bluetooth adapter index"
 msgstr "Índice do adaptador Bluetooth"
 
 msgid "Bluetoothctl"
+msgstr "Bluetoothctl"
+
+msgid ""
+"Broadcasts hundreds of fake Wi-Fi network names.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"TAB     Change mode\n"
+"ESC     Exit\n"
 msgstr ""
+"Transmite centenas de nomes falsos de redes Wi-Fi.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar\n"
+"TAB     Trocar modo\n"
+"ESC     Sair\n"
+
+msgid ""
+"Brute-forces WPS PINs to recover WPA passphrases.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target AP\n"
+"OK      Start attack / stop\n"
+"4       Retry after it finishes\n"
+"ESC     Exit\n"
+msgstr ""
+"Testa combinações de PIN WPS para recuperar senhas WPA.\n"
+"\n"
+"# Controles\n"
+"▲▼      Selecionar AP alvo\n"
+"OK      Iniciar / parar ataque\n"
+"4       Tentar novamente ao terminar\n"
+"ESC     Sair\n"
 
 msgid "Btmon"
-msgstr ""
+msgstr "Btmon"
+
+msgid "Busy"
+msgstr "Ocupado"
+
+msgid "CALIBRATING..."
+msgstr "CALIBRANDO..."
+
+msgid "CH"
+msgstr "CH"
+
+# | msgid "scan"
+msgid "CLEAN"
+msgstr "LIMPO"
+
+# | msgid "Cycle"
+msgid "CLEAR"
+msgstr "LIVRE"
+
+# | msgid "Client MAC"
+msgid "CLIENTS"
+msgstr "CLIENTES"
+
+msgid "COLLECTING DATA..."
+msgstr "COLETANDO DADOS..."
+
+msgid "CONNECTING..."
+msgstr "CONECTANDO..."
+
+# | msgid "Nmcli"
+msgid "Calib"
+msgstr "Calib"
 
 msgid "Callback address for reverse payloads (empty = omit)"
 msgstr "Endereço de callback para payloads reversos (vazio = omitir)"
@@ -135,6 +346,50 @@ msgstr "Capturar pacotes de anúncio estendido"
 msgid "Capture source (e.g. wlan0 or wlan0:name=mysource)"
 msgstr "Fonte de captura (ex.: wlan0 ou wlan0:name=minhafonte)"
 
+msgid ""
+"Captures WPA/WPA2 4-way handshakes via deauth + sniff.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target AP\n"
+"OK      Start / stop capture\n"
+"ESC     Exit\n"
+msgstr ""
+"Captura handshakes WPA/WPA2 de 4 vias usando deauth e sniffing.\n"
+"\n"
+"# Controles\n"
+"▲▼      Selecionar AP alvo\n"
+"OK      Iniciar / parar captura\n"
+"ESC     Sair\n"
+
+msgid ""
+"Captures Wi-Fi probe requests to reveal device histories.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop\n"
+"5       Export to CSV\n"
+"▲▼      Scroll list\n"
+"▶ ◀     Device detail / back\n"
+"ESC     Exit\n"
+msgstr ""
+"Captura solicitações probe de Wi-Fi para revelar o histórico dos "
+"dispositivos.\n"
+"\n"
+"# Controles\n"
+"OK / 4  Iniciar / parar\n"
+"5       Exportar CSV\n"
+"▲▼      Rolar lista\n"
+"▶ ◀     Detalhes / voltar\n"
+"ESC     Sair\n"
+
+msgid "Capturing..."
+msgstr "Capturando..."
+
+# | msgid "Cancel"
+# | msgid "Channel"
+#, python-brace-format
+msgid "Chan:  {channel}"
+msgstr "Canal:  {channel}"
+
 # | msgid "Cancel"
 msgid "Channel"
 msgstr "Canal"
@@ -142,14 +397,50 @@ msgstr "Canal"
 msgid "Channel to capture (0=hop all)"
 msgstr "Canal a capturar (0 = alternar entre todos)"
 
+#, python-brace-format
+msgid "Channel: {channel}"
+msgstr "Canal: {channel}"
+
 msgid "Char UUID"
 msgstr "UUID da característica"
+
+# | msgid "scan"
+# | msgid "Socat"
+msgid "Chart"
+msgstr "Gráf."
 
 msgid "Check again"
 msgstr "Verificar"
 
+msgid "Checking USB adapters..."
+msgstr "Verificando adaptadores USB..."
+
+msgid "Checking monitor status..."
+msgstr "Verificando estado do monitor..."
+
+msgid "Checking nexmon state..."
+msgstr "Verificando estado do nexmon..."
+
+msgid "Checking radio..."
+msgstr "Verificando rádio..."
+
+# | msgid "Client MAC"
+msgid "Client"
+msgstr "Cliente"
+
 msgid "Client MAC"
 msgstr "MAC do cliente"
+
+msgid "Client MAC for targeted deauth (empty = all)"
+msgstr "MAC do cliente para deauth direcionado (vazio = todos)"
+
+msgid "Client list needs a USB monitor dongle"
+msgstr "A lista de clientes exige um adaptador USB em modo monitor"
+
+# | msgid "Client MAC"
+#, python-brace-format
+msgid "Client: {client}"
+msgstr "Cliente: {client}"
 
 msgid "Command"
 msgstr "Comando"
@@ -177,8 +468,76 @@ msgstr ""
 "OK      Salvar\n"
 "ESC     Sair\n"
 
+msgid "Configuring rogue AP..."
+msgstr "Configurando AP falso..."
+
 msgid "Connect Timeout"
 msgstr "Tempo limite de conexão"
+
+msgid ""
+"Connect to, disconnect from, and manage Wi-Fi networks.\n"
+"\n"
+"# Controls — Status\n"
+"OK      Toggle radio on/off\n"
+"4       Radio on/off (same as OK)\n"
+"5       Networks: join and scan\n"
+"6       Monitor: source and adapters\n"
+"7       Firmware: activate/restore nexmon\n"
+"ESC     Exit\n"
+"\n"
+"# Controls — Networks\n"
+"▲▼      Navigate APs\n"
+"OK      Connect / Disconnect\n"
+"4       Join the selected network\n"
+"5       Rescan\n"
+"ESC     Back to Status\n"
+"\n"
+"# Controls — Monitor\n"
+"4       Toggle source: USB Dongle / Onboard (nexmon)\n"
+"▲▼      Select an adapter\n"
+"OK      Toggle monitor / managed\n"
+"5       Detect adapters again\n"
+"6       Firmware\n"
+"ESC     Back to Status\n"
+"\n"
+"# Controls — Firmware\n"
+"OK      Activate nexmon firmware\n"
+"4       Restore stock firmware (when active)\n"
+"ESC     Back to Status\n"
+"\n"
+"Turning the radio off also turns off onboard monitor mode.\n"
+msgstr ""
+"Conecte-se, desconecte-se e gerencie redes Wi-Fi.\n"
+"\n"
+"# Controles — Status\n"
+"OK      Ligar/desligar o rádio\n"
+"4       Ligar/desligar rádio (igual a OK)\n"
+"5       Redes: conectar e buscar\n"
+"6       Monitor: origem e adaptadores\n"
+"7       Firmware: ativar/restaurar nexmon\n"
+"ESC     Sair\n"
+"\n"
+"# Controles — Redes\n"
+"▲▼      Navegar pelos APs\n"
+"OK      Conectar / desconectar\n"
+"4       Conectar à rede selecionada\n"
+"5       Buscar novamente\n"
+"ESC     Voltar ao status\n"
+"\n"
+"# Controles — Monitor\n"
+"4       Trocar origem: adaptador USB / integrado (nexmon)\n"
+"▲▼      Selecionar adaptador\n"
+"OK      Alternar monitor / gerenciado\n"
+"5       Detectar adaptadores novamente\n"
+"6       Firmware\n"
+"ESC     Voltar ao status\n"
+"\n"
+"# Controles — Firmware\n"
+"OK      Ativar firmware nexmon\n"
+"4       Restaurar firmware original (quando ativo)\n"
+"ESC     Voltar ao status\n"
+"\n"
+"Desligar o rádio também desativa o modo monitor integrado.\n"
 
 msgid "Continue"
 msgstr "Continuar"
@@ -187,9 +546,45 @@ msgstr "Continuar"
 msgid "Count"
 msgstr "Quantidade"
 
+msgid "Cracking..."
+msgstr "Testando senhas..."
+
+msgid ""
+"Creates a rogue AP with the same SSID as a target network.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target AP\n"
+"OK / 4  Select / start / stop\n"
+"5       Scan again (4 = Retry after an error)\n"
+"ESC     Exit\n"
+msgstr ""
+"Cria um AP falso com o mesmo SSID da rede alvo.\n"
+"\n"
+"# Controles\n"
+"▲▼      Selecionar AP alvo\n"
+"OK / 4  Selecionar / iniciar / parar\n"
+"5       Buscar novamente (4 = tentar após erro)\n"
+"ESC     Sair\n"
+
+# | msgid "Screens"
+msgid "Creds"
+msgstr "Cred."
+
+#, python-brace-format
+msgid "Creds captured: {cred_count}"
+msgstr "Credenciais capturadas: {cred_count}"
+
+#, python-brace-format
+msgid "Creds:  {cred_count}"
+msgstr "Cred.:  {cred_count}"
+
+#, python-brace-format
+msgid "Creds: {cred_count}"
+msgstr "Cred.: {cred_count}"
+
 # | msgid "Scroll"
 msgid "Curl"
-msgstr ""
+msgstr "Curl"
 
 # | msgid "Stop"
 msgid "Custom"
@@ -202,14 +597,50 @@ msgstr "Ciclar"
 msgid "Cycles"
 msgstr "Ciclos"
 
+# | msgid "Data"
+msgid "DEAUTH"
+msgstr "DEAUTH"
+
 msgid "DNS Server"
 msgstr "Servidor DNS"
 
 msgid "Data"
 msgstr "Dados"
 
+# | msgid "Data"
+msgid "Deauth"
+msgstr "Deauth"
+
+msgid "Deauth Iface"
+msgstr "Interface de deauth"
+
+# | msgid "Eval"
+msgid "Detail"
+msgstr "Info"
+
+# | msgid "Select"
+msgid "Detect"
+msgstr "Det."
+
+msgid ""
+"Detects rogue APs impersonating known networks.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop scan\n"
+"ESC     Exit\n"
+msgstr ""
+"Detecta APs falsos que imitam redes conhecidas.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar busca\n"
+"ESC     Sair\n"
+
 msgid "Device"
 msgstr "Dispositivo"
+
+# | msgid "Device"
+msgid "Device Finder"
+msgstr "Localizador de dispositivo"
 
 msgid "Device MAC"
 msgstr "MAC do dispositivo"
@@ -218,7 +649,7 @@ msgid "Device MAC address (for pair/connect/disconnect/info)"
 msgstr "Endereço MAC do dispositivo (para parear/conectar/desconectar/info)"
 
 msgid "Dig"
-msgstr ""
+msgstr "Dig"
 
 msgid "Directory/prefix for log files"
 msgstr "Diretório/prefixo dos arquivos de log"
@@ -226,11 +657,35 @@ msgstr "Diretório/prefixo dos arquivos de log"
 msgid "Disable Client Attacks"
 msgstr "Desativar ataques a clientes"
 
+msgid "Disconnect?"
+msgstr "Desconectar?"
+
+msgid ""
+"Discovers associated Wi-Fi client stations.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Open the selected client\n"
+"5       Change sort order\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+"Descobre dispositivos clientes conectados ao Wi-Fi.\n"
+"\n"
+"# Controles\n"
+"OK / 4  Abrir cliente selecionado\n"
+"5       Alterar ordenação\n"
+"▲▼      Rolar\n"
+"ESC     Sair\n"
+
 msgid "Domain"
 msgstr "Domínio"
 
 msgid "Domain/IP"
 msgstr "Domínio/IP"
+
+# | msgid "Domain"
+msgid "Done"
+msgstr "Concluído"
 
 msgid "Dump Mode"
 msgstr "Modo dump"
@@ -238,11 +693,75 @@ msgstr "Modo dump"
 msgid "Dump interface parameters to stdout (non-interactive)"
 msgstr "Imprimir parâmetros da interface na saída padrão (não interativo)"
 
+msgid "EAPOL INJECT"
+msgstr "INJEÇÃO EAPOL"
+
+msgid "EAPOL Inject"
+msgstr "Injeção EAPOL"
+
+#, python-brace-format
+msgid "EAPOL: {value_0}"
+msgstr "EAPOL: {value_0}"
+
+# | msgid "Encoder"
+msgid "ENC"
+msgstr "ENC"
+
+#, python-brace-format
+msgid "ERR: {error}"
+msgstr "ERRO: {error}"
+
+#, python-brace-format
+msgid "ERR: {err}"
+msgstr "ERRO: {err}"
+
+# | msgid "Hex Value"
+#, python-brace-format
+msgid "ERR: {value_0}"
+msgstr "ERRO: {value_0}"
+
+msgid "ERROR"
+msgstr "ERRO"
+
+#, python-brace-format
+msgid "ERROR: {value_0}"
+msgstr "ERRO: {value_0}"
+
+# | msgid "AP BSSID"
+msgid "ESSID"
+msgstr "ESSID"
+
+# | msgid "LPORT"
+msgid "EVIL PORTAL"
+msgstr "PORTAL FALSO"
+
+msgid "EVIL PORTAL ○●"
+msgstr "PORTAL FALSO ○●"
+
+msgid "EVIL PORTAL ●○"
+msgstr "PORTAL FALSO ●○"
+
+msgid "EVIL TWIN DETECT"
+msgstr "DETECTOR DE EVIL TWIN"
+
+# | msgid "Disable Client Attacks"
+msgid "EVIL TWIN — ATTACK"
+msgstr "EVIL TWIN — ATAQUE"
+
+msgid "EVIL TWIN — CREDS"
+msgstr "EVIL TWIN — CREDENCIAIS"
+
+msgid "EVIL TWIN — SCAN"
+msgstr "EVIL TWIN — BUSCA"
+
 msgid "Edit"
 msgstr "Editar"
 
 msgid "Empty directory"
 msgstr "Diretório vazio"
+
+msgid "Enabling monitor mode..."
+msgstr "Ativando modo monitor..."
 
 msgid "Encoder"
 msgstr "Codificador"
@@ -256,6 +775,13 @@ msgstr "Eval"
 msgid "Event Count"
 msgstr "Quantidade de eventos"
 
+# | msgid "LPORT"
+msgid "Evil Portal"
+msgstr "Portal falso"
+
+msgid "Evil Twin"
+msgstr "Evil Twin"
+
 msgid "Exit"
 msgstr "Sair"
 
@@ -265,11 +791,43 @@ msgstr "Sair após listar (não interativo)"
 msgid "Exit app"
 msgstr "Sair do app"
 
+# | msgid "Port"
+msgid "Export"
+msgstr "Exp."
+
 msgid "Extended Adv"
 msgstr "Anúncio estendido"
 
 msgid "Extra Args"
 msgstr "Args extras"
+
+msgid "FIELD"
+msgstr "CAMPO"
+
+msgid "FIRMWARE"
+msgstr "FIRMWARE"
+
+#, python-brace-format
+msgid "FOUND {n} NETWORK:"
+msgid_plural "FOUND {n} NETWORKS:"
+msgstr[0] "1 REDE ENCONTRADA:"
+msgstr[1] "{n} REDES ENCONTRADAS:"
+msgstr[2] "{n} REDES ENCONTRADAS:"
+
+msgid "FOUND!"
+msgstr "ENCONTRADO!"
+
+# | msgid "Interface"
+msgid "Face"
+msgstr "Rosto"
+
+# | msgid "Read File"
+msgid "File"
+msgstr "Arquivo"
+
+#, python-brace-format
+msgid "File: {value_0}"
+msgstr "Arquivo: {value_0}"
 
 msgid "Filter BSSID"
 msgstr "Filtrar BSSID"
@@ -288,6 +846,39 @@ msgstr "Filtrar por BSSID do AP"
 
 msgid "Filter by encryption type"
 msgstr "Filtrar por tipo de criptografia"
+
+msgid ""
+"Find a Wi-Fi device by walking toward it — pick a network (hidden ones\n"
+"show up too) or one of its connected clients, then listen: the beep\n"
+"speeds up and rises in pitch as you get closer.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Open the selected network's clients\n"
+"5       Hunt the selected network directly (it may be the device itself)\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+"Encontre um dispositivo Wi-Fi aproximando-se dele — escolha uma rede (as "
+"ocultas também aparecem) ou um cliente conectado. O bipe fica mais rápido"
+" e agudo conforme você se aproxima.\n"
+"\n"
+"# Controles\n"
+"OK / 4  Abrir clientes da rede selecionada\n"
+"5       Localizar a rede diretamente (ela pode ser o próprio dispositivo)"
+"\n"
+"▲▼      Rolar\n"
+"ESC     Sair\n"
+
+# | msgid "Format"
+msgid "Firm"
+msgstr "FW"
+
+msgid ""
+"Firmware copied, but the device has not rebooted yet. Reboot now to load "
+"it."
+msgstr ""
+"Firmware copiado, mas o dispositivo ainda não reiniciou. Reinicie para "
+"carregá-lo."
 
 msgid "First TTL"
 msgstr "Primeiro TTL"
@@ -316,14 +907,24 @@ msgstr "Forçar descoberta"
 msgid "Format"
 msgstr "Formato"
 
+#, python-brace-format
+msgid "Found 1 AP"
+msgid_plural "Found {n} APs"
+msgstr[0] "1 AP encontrado"
+msgstr[1] "{n} APs encontrados"
+msgstr[2] "{n} APs encontrados"
+
 msgid "Fping"
-msgstr ""
+msgstr "Fping"
+
+msgid "Frames"
+msgstr "Quadros"
 
 msgid "GATT operation to perform"
 msgstr "Operação GATT a executar"
 
 msgid "Gatttool"
-msgstr ""
+msgstr "Gatttool"
 
 msgid "Generate targets from local network interface"
 msgstr "Gerar alvos a partir da interface de rede local"
@@ -331,8 +932,36 @@ msgstr "Gerar alvos a partir da interface de rede local"
 msgid "Grab Banners"
 msgstr "Capturar banners"
 
+# | msgid "PMKID Capture"
+msgid "HANDSHAKE CAPTURE"
+msgstr "CAPTURA DE HANDSHAKE"
+
+# | msgid "Host"
+msgid "HS"
+msgstr "HS"
+
+msgid "HUMAN DETECTOR"
+msgstr "DETECTOR DE MOVIMENTO"
+
+# | msgid "Continue"
+# | msgid "Count"
+msgid "HUNT"
+msgstr "BUSCA"
+
 msgid "Handle"
 msgstr "Handle"
+
+# | msgid "Handle"
+msgid "Handshake"
+msgstr "Handshake"
+
+# | msgid "PMKID Capture"
+msgid "Handshake Capture"
+msgstr "Captura de handshake"
+
+#, python-brace-format
+msgid "Handshake! ({count})"
+msgstr "Handshake! ({count})"
 
 msgid "Header"
 msgstr "Cabeçalho"
@@ -364,8 +993,58 @@ msgstr "Hosts, CIDR ou IPs separados por espaço"
 msgid "Hosts/CIDR"
 msgstr "Hosts/CIDR"
 
+msgid ""
+"Human Detector uses Wi-Fi beacon RSSI variance to detect motion.\n"
+"\n"
+"OK / 4: Calib — calibrate (stand still, room empty)\n"
+"5 / 6:  Raise / lower the detection threshold\n"
+"TAB / 7: Toggle between simple view and radar view\n"
+"ESC:    Exit\n"
+"\n"
+"Simple view:\n"
+"- Bar: current motion level (red = above threshold)\n"
+"- PRESENCE/CLEAR: detection state\n"
+"- Graph: 60-second motion history\n"
+"\n"
+"Radar view:\n"
+"- Sweep arm: rotates every 6 s, brighter when motion detected\n"
+"- Blips: each AP as a contact (strong = close, weak = far)\n"
+"- Ripples: ping effect when sweep crosses a contact\n"
+"\n"
+msgstr ""
+"O Detector de Movimento usa a variação do RSSI dos beacons Wi-Fi para "
+"detectar movimento.\n"
+"\n"
+"OK / 4: Calib — calibrar (fique parado, sala vazia)\n"
+"5 / 6:  Aumentar / diminuir o limite de detecção\n"
+"TAB / 7: Alternar entre visual simples e radar\n"
+"ESC:    Sair\n"
+"\n"
+"Visual simples:\n"
+"- Barra: nível de movimento atual (vermelho = acima do limite)\n"
+"- PRESENÇA/LIVRE: estado da detecção\n"
+"- Gráfico: histórico de movimento de 60 segundos\n"
+"\n"
+"Visual radar:\n"
+"- Varredura: gira a cada 6 s, mais brilhante ao detectar movimento\n"
+"- Pontos: cada AP como contato (forte = perto, fraco = longe)\n"
+"- Ondas: efeito de ping quando a varredura cruza um contato\n"
+
+# | msgid "Continue"
+# | msgid "Count"
+msgid "Hunt"
+msgstr "Caçar"
+
 msgid "ICMP Mode"
 msgstr "Modo ICMP"
+
+# | msgid "Select"
+# | msgid "Silent"
+msgid "IDLE"
+msgstr "INATIVO"
+
+msgid "IP"
+msgstr "IP"
 
 msgid "IP, CIDR, or range"
 msgstr "IP, CIDR ou faixa"
@@ -373,17 +1052,67 @@ msgstr "IP, CIDR ou faixa"
 msgid "IP, CIDR, or range to scan"
 msgstr "IP, CIDR ou faixa a varrer"
 
+#, python-brace-format
+msgid "IP: {value_0}"
+msgstr "IP: {value_0}"
+
+# | msgid "Select"
+# | msgid "Silent"
+msgid "Idle"
+msgstr "Inativo"
+
+# | msgid "Interface"
+msgid "Iface"
+msgstr "Iface"
+
+#, python-brace-format
+msgid "Iface:   {iface}"
+msgstr "Iface:   {iface}"
+
+#, python-brace-format
+msgid "Iface:  {iface}"
+msgstr "Iface:  {iface}"
+
+#, python-brace-format
+msgid "Iface: {iface}"
+msgstr "Iface: {iface}"
+
 msgid "Ignore Local"
 msgstr "Ignorar local"
 
 msgid "Inactivity timeout in seconds (0=disabled)"
 msgstr "Tempo limite de inatividade em segundos (0 = desativado)"
 
+msgid ""
+"Injects EAPOL deauthentication frames to force handshakes.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop\n"
+"5       Switch mode\n"
+"ESC     Exit\n"
+msgstr ""
+"Injeta quadros de deauth EAPOL para provocar handshakes.\n"
+"\n"
+"# Controles\n"
+"OK / 4  Iniciar / parar\n"
+"5       Trocar modo\n"
+"ESC     Sair\n"
+
 msgid "Insecure"
 msgstr "Inseguro"
 
 msgid "Interface"
 msgstr "Interface"
+
+msgid "Interface for monitor mode + deauth frames"
+msgstr "Interface para modo monitor e quadros de deauth"
+
+msgid "Interface for rogue AP (hostapd)"
+msgstr "Interface do AP falso (hostapd)"
+
+# | msgid "Interface"
+msgid "Internet"
+msgstr "Internet"
 
 msgid "Interval (ms)"
 msgstr "Intervalo (ms)"
@@ -392,19 +1121,116 @@ msgid "Interval (s)"
 msgstr "Intervalo (s)"
 
 msgid "Iw"
-msgstr ""
+msgstr "Iw"
+
+# | msgid "Domain"
+msgid "Join"
+msgstr "Entrar"
+
+# | msgid "Back"
+# | msgid "Attack"
+msgid "KARMA ATTACK"
+msgstr "ATAQUE KARMA"
+
+#, python-brace-format
+msgid "KARMA — AP {tab_indicator}"
+msgstr "KARMA — AP {tab_indicator}"
+
+#, python-brace-format
+msgid "KARMA — CREDS {tab_indicator}"
+msgstr "KARMA — CREDENCIAIS {tab_indicator}"
+
+msgid "KARMA — PROBES"
+msgstr "KARMA — PROBES"
+
+msgid "KB"
+msgstr "KB"
+
+msgid "KEY FOUND!"
+msgstr "CHAVE ENCONTRADA!"
+
+# | msgid "Back"
+# | msgid "Attack"
+msgid "Karma Attack"
+msgstr "Ataque Karma"
+
+#, python-brace-format
+msgid "Keys:  {value_0}"
+msgstr "Chaves: {value_0}"
+
+#, python-brace-format
+msgid "Keys: {value_0}  Time: {value_1}"
+msgstr "Chaves: {value_0}  Tempo: {value_1}"
 
 msgid "Kismet"
-msgstr ""
+msgstr "Kismet"
 
 msgid "LHOST"
-msgstr ""
+msgstr "LHOST"
+
+msgid "LIVE"
+msgstr "AO VIVO"
 
 msgid "LPORT"
-msgstr ""
+msgstr "LPORT"
 
 msgid "Language"
 msgstr "Idioma"
+
+msgid "Last Seen"
+msgstr "Visto por último"
+
+#, python-brace-format
+msgid "Last: {value_0}"
+msgstr "Último: {value_0}"
+
+msgid "Launch"
+msgstr "Ativar"
+
+msgid "Launch the AP directly for this SSID; leave empty to only monitor probes"
+msgstr ""
+"Ativa o AP diretamente para este SSID; deixe vazio para monitorar apenas "
+"probes"
+
+msgid "Listening..."
+msgstr "Escutando..."
+
+msgid ""
+"Live capture and display of 802.11 packets in monitor mode.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+"Captura e exibe pacotes 802.11 ao vivo no modo monitor.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar\n"
+"▲▼      Rolar\n"
+"ESC     Sair\n"
+
+msgid ""
+"Live frame-rate counter over nexmon monitor mode on the onboard\n"
+"WiFi chip (CardputerZero only). No radiotap, no injection — this\n"
+"counts frames, it does not decode them.\n"
+"\n"
+"Requires nexmon firmware active first (Wi-Fi > Settings > Firmware).\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit (stops monitor mode)\n"
+msgstr ""
+"Contador ao vivo de quadros por segundo no modo monitor nexmon do chip "
+"Wi-Fi integrado (somente CardputerZero). Sem radiotap ou injeção — apenas"
+" conta quadros, não os decodifica.\n"
+"\n"
+"É necessário ativar o firmware nexmon primeiro (Wi-Fi > Configurações > "
+"Firmware).\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar\n"
+"ESC     Sair (desativa o modo monitor)\n"
 
 msgid "Local Net"
 msgstr "Rede local"
@@ -416,8 +1242,37 @@ msgid "Log Prefix"
 msgstr "Prefixo do log"
 
 # | msgid "scan"
+# | msgid "Masscan"
+msgid "MAC"
+msgstr "MAC"
+
+msgid "MAC TRACKER"
+msgstr "RASTREADOR DE MAC"
+
+#, python-brace-format
+msgid "MAC: {value_0}"
+msgstr "MAC: {value_0}"
+
+# | msgid "Language"
+msgid "MANAGED"
+msgstr "GERENCIADO"
+
+# | msgid "Mtr"
+msgid "MONITOR"
+msgstr "MONITOR"
+
+msgid "MONITOR ON · wlan0"
+msgstr "MONITOR ATIVO · wlan0"
+
+msgid "MONITORING"
+msgstr "MONITORANDO"
+
+msgid "MULTI-SSID"
+msgstr "MÚLTIPLOS SSIDs"
+
+# | msgid "scan"
 msgid "Masscan"
-msgstr ""
+msgstr "Masscan"
 
 msgid "Max Hops"
 msgstr "Máx. de saltos"
@@ -431,6 +1286,17 @@ msgstr "Menu"
 msgid "Method"
 msgstr "Método"
 
+msgid "Missing target or wordlist"
+msgstr "Alvo ou lista de senhas ausente"
+
+# | msgid "Move"
+msgid "Mode"
+msgstr "Modo"
+
+#, python-brace-format
+msgid "Mode:    {mode}"
+msgstr "Modo:    {mode}"
+
 msgid "Modules to auto-start (comma-separated)"
 msgstr "Módulos a iniciar automaticamente (separados por vírgula)"
 
@@ -440,17 +1306,52 @@ msgstr "Interface WiFi em modo monitor (deve suportar modo monitor)"
 msgid "Monitor mode interface"
 msgstr "Interface em modo monitor"
 
+# | msgid "Monitor mode interface"
+msgid "Monitor mode is per capture tool"
+msgstr "O modo monitor é controlado por cada ferramenta de captura"
+
+# | msgid "Monitor mode interface"
+msgid "Monitor mode stops working."
+msgstr "O modo monitor deixará de funcionar."
+
+msgid "Monitor mode works after the reboot."
+msgstr "O modo monitor funcionará após reiniciar."
+
+msgid "Monitor on/off is per-tool — see"
+msgstr "O modo monitor é ligado/desligado por ferramenta — veja"
+
+# | msgid "Monitor mode interface"
+msgid "Monitor-mode interface"
+msgstr "Interface em modo monitor"
+
 msgid "Move"
 msgstr "Mover"
 
 msgid "Msfvenom"
-msgstr ""
+msgstr "Msfvenom"
 
 msgid "Mtr"
-msgstr ""
+msgstr "Mtr"
+
+# | msgid "Network"
+msgid "NETWORKS"
+msgstr "REDES"
+
+msgid "NEXMON SNIFFER"
+msgstr "SNIFFER NEXMON"
 
 msgid "NO"
 msgstr "NÃO"
+
+msgid "NO NETWORKS FOUND."
+msgstr "NENHUMA REDE ENCONTRADA."
+
+msgid "NOT CONNECTED"
+msgstr "DESCONECTADO"
+
+# | msgid "Name + IP"
+msgid "Name"
+msgstr "Nome"
 
 msgid "Name + IP"
 msgstr "Nome + IP"
@@ -460,10 +1361,18 @@ msgstr "Navegar"
 
 # | msgid "scan"
 msgid "Nbtscan"
-msgstr ""
+msgstr "Nbtscan"
+
+# | msgid "Netcat"
+msgid "Net"
+msgstr "Rede"
 
 msgid "Netcat"
-msgstr ""
+msgstr "Netcat"
+
+# | msgid "Netcat"
+msgid "Nets"
+msgstr "Redes"
 
 msgid "Network"
 msgstr "Rede"
@@ -472,10 +1381,16 @@ msgid "Network interface to bind to"
 msgstr "Interface de rede a usar"
 
 msgid "Nmap"
-msgstr ""
+msgstr "Nmap"
 
 msgid "Nmcli"
-msgstr ""
+msgstr "Nmcli"
+
+msgid "No .cap files found"
+msgstr "Nenhum arquivo .cap encontrado"
+
+msgid "No APs. Press TAB to scan."
+msgstr "Nenhum AP. Pressione TAB para buscar."
 
 msgid "No Colors"
 msgstr "Sem cores"
@@ -498,14 +1413,94 @@ msgstr "Sem log"
 msgid "No Recursive"
 msgstr "Sem recursão"
 
+# | msgid "No Colors"
+msgid "No beacons"
+msgstr "Nenhum beacon"
+
+msgid "No client selected"
+msgstr "Nenhum cliente selecionado"
+
+msgid "No clients found"
+msgstr "Nenhum cliente encontrado"
+
+msgid "No credentials captured yet."
+msgstr "Nenhuma credencial capturada ainda."
+
+msgid "No credentials yet."
+msgstr "Ainda não há credenciais."
+
+# | msgid "Data"
+msgid "No data"
+msgstr "Sem dados"
+
+msgid "No device selected"
+msgstr "Nenhum dispositivo selecionado"
+
+msgid "No devices connected to this network yet"
+msgstr "Ainda não há dispositivos conectados a esta rede"
+
+msgid "No frames captured"
+msgstr "Nenhum quadro capturado"
+
+msgid "No networks found"
+msgstr "Nenhuma rede encontrada"
+
+msgid "No peers found"
+msgstr "Nenhum par encontrado"
+
+msgid "No threats detected"
+msgstr "Nenhuma ameaça detectada"
+
+msgid "No valid handshake in file"
+msgstr "Nenhum handshake válido no arquivo"
+
+msgid "No wordlists found"
+msgstr "Nenhuma lista de senhas encontrada"
+
+# | msgid "Event Count"
+msgid "Not found"
+msgstr "Não encontrado"
+
 msgid "Nslookup"
-msgstr ""
+msgstr "Nslookup"
 
 msgid "Number of HCI events to capture (0=unlimited)"
 msgstr "Quantidade de eventos HCI a capturar (0 = ilimitado)"
 
 msgid "Number of packets (0=unlimited for deauth)"
 msgstr "Quantidade de pacotes (0 = ilimitado para deauth)"
+
+msgid "OFF"
+msgstr "DESLIGADO"
+
+# | msgid "PMKID Capture"
+msgid "OK: start capture"
+msgstr "OK: iniciar captura"
+
+# | msgid "Open"
+msgid "ON"
+msgstr "LIGADO"
+
+msgid "ONBOARD (NEXMON)"
+msgstr "INTEGRADO (NEXMON)"
+
+msgid ""
+"Offline WPA/WPA2 dictionary attack against a captured handshake.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select handshake / wordlist\n"
+"OK      Start crack\n"
+"ESC     Exit\n"
+msgstr ""
+"Ataque de dicionário offline WPA/WPA2 contra um handshake capturado.\n"
+"\n"
+"# Controles\n"
+"▲▼      Selecionar handshake / lista\n"
+"OK      Iniciar tentativa\n"
+"ESC     Sair\n"
+
+msgid "Onboard (nexmon)"
+msgstr "Integrado (nexmon)"
 
 msgid "Open"
 msgstr "Abrir"
@@ -527,6 +1522,10 @@ msgstr "Codificador opcional (vazio = nenhum)"
 msgid "Output"
 msgstr "Saída"
 
+# | msgid "Output File"
+msgid "Output .cap file prefix"
+msgstr "Prefixo do arquivo .cap"
+
 msgid "Output File"
 msgstr "Arquivo de saída"
 
@@ -536,17 +1535,81 @@ msgstr "Formato de saída"
 msgid "Output filename prefix (leave empty for no file output)"
 msgstr "Prefixo do nome do arquivo de saída (vazio = sem arquivo)"
 
+msgid "PACKET MONITOR"
+msgstr "MONITOR DE PACOTES"
+
+#, python-brace-format
+msgid "PACKET MONITOR · {mode_label}"
+msgstr "MONITOR DE PACOTES · {mode_label}"
+
+msgid "PASSIVE"
+msgstr "PASSIVO"
+
+msgid "PASSWORD"
+msgstr "SENHA"
+
 msgid "PCAP Output"
 msgstr "Saída PCAP"
 
+#, python-brace-format
+msgid "PIN: {value_0}"
+msgstr "PIN: {value_0}"
+
+# | msgid "Ports"
+msgid "PKTS"
+msgstr "PACOTES"
+
 msgid "PMKID Capture"
-msgstr ""
+msgstr "PMKID Capture"
 
 msgid "POST body data"
 msgstr "Dados do corpo POST"
 
+msgid "PRESENCE"
+msgstr "PRESENÇA"
+
+# | msgid "scan"
+# | msgid "BLE Scan"
+msgid "PROBE SCAN"
+msgstr "BUSCA DE PROBES"
+
+#, python-brace-format
+msgid "PSK: {value_0}"
+msgstr "PSK: {value_0}"
+
+msgid "PWNAGOTCHI"
+msgstr "PWNAGOTCHI"
+
+msgid "PWR"
+msgstr "POT."
+
+msgid "Packets to send (0 = continuous)"
+msgstr "Pacotes a enviar (0 = contínuo)"
+
+#, python-brace-format
+msgid "Packets: {value_0}"
+msgstr "Pacotes: {value_0}"
+
 msgid "Parsable"
 msgstr "Parseável"
+
+msgid ""
+"Passively monitors 802.11 beacon frames and lists nearby APs.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+"Monitora passivamente quadros beacon 802.11 e lista APs próximos.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar\n"
+"▲▼      Rolar\n"
+"ESC     Sair\n"
+
+msgid "Password"
+msgstr "Senha"
 
 msgid "Path for .pcapng output file (convert with hcxpcapngtool)"
 msgstr "Caminho do arquivo .pcapng de saída (converta com hcxpcapngtool)"
@@ -563,7 +1626,11 @@ msgid "Payload"
 msgstr "Payload"
 
 msgid "Ping"
-msgstr ""
+msgstr "Ping"
+
+# | msgid "Ports"
+msgid "Pkts"
+msgstr "Pacotes"
 
 msgid "Plain"
 msgstr "Simples"
@@ -574,6 +1641,14 @@ msgstr "Porta"
 msgid "Port scan mode (no data send)"
 msgstr "Modo varredura de portas (sem enviar dados)"
 
+# | msgid "Port"
+msgid "Portal"
+msgstr "Portal"
+
+#, python-brace-format
+msgid "Portal: {value_0}"
+msgstr "Portal: {value_0}"
+
 msgid "Ports"
 msgstr "Portas"
 
@@ -583,8 +1658,28 @@ msgstr "Portas a varrer (ex.: 80,443 ou 1-1024)"
 msgid "Ports to scan, e.g. 22,80,443 or 1-1024 (empty = default)"
 msgstr "Portas a varrer, ex.: 22,80,443 ou 1-1024 (vazio = padrão)"
 
+msgid "Press OK to start sniffing"
+msgstr "Pressione OK para iniciar o sniffing"
+
+msgid "Press TAB to scan"
+msgstr "Pressione TAB para buscar"
+
+msgid "Probes"
+msgstr "Probes"
+
+#, python-brace-format
+msgid "Probes ({value_0}):"
+msgstr "Probes ({value_0}):"
+
 msgid "Promiscuous"
 msgstr "Promíscuo"
+
+msgid "Pwnd"
+msgstr "Pwnd"
+
+#, python-brace-format
+msgid "Pwr: {value_0} dBm   Pkts: {value_1}"
+msgstr "Pot.: {value_0} dBm   Pacotes: {value_1}"
 
 msgid "Queries/Hop"
 msgstr "Consultas/salto"
@@ -594,6 +1689,47 @@ msgstr "Tipo de consulta"
 
 msgid "Quiet"
 msgstr "Silencioso"
+
+msgid "RADIO"
+msgstr "RÁDIO"
+
+msgid "RADIO IS OFF"
+msgstr "RÁDIO DESLIGADO"
+
+msgid "RADIO OFF"
+msgstr "RÁDIO DESLIGADO"
+
+msgid "RADIO UPDATING..."
+msgstr "ATUALIZANDO RÁDIO..."
+
+# | msgid "Terminate"
+msgid "RATE"
+msgstr "TAXA"
+
+msgid "RSSI"
+msgstr "RSSI"
+
+#, python-brace-format
+msgid "RSSI: {rssi_str}"
+msgstr "RSSI: {rssi_str}"
+
+# | msgid "Run"
+msgid "RUN"
+msgstr "EXECUTAR"
+
+# | msgid "Run"
+msgid "RUNNING"
+msgstr "EM EXECUÇÃO"
+
+# | msgid "Adapter"
+msgid "Radar"
+msgstr "Radar"
+
+msgid "Radio"
+msgstr "Rádio"
+
+msgid "Radio updating..."
+msgstr "Atualizando rádio..."
 
 msgid "Rate (pps)"
 msgstr "Taxa (pps)"
@@ -610,14 +1746,54 @@ msgstr "Ler todas as características legíveis"
 msgid "Read and replay HCI events from file"
 msgstr "Ler e reproduzir eventos HCI de um arquivo"
 
+msgid "Reboot"
+msgstr "Rein."
+
+msgid "Rebooting automatically..."
+msgstr "Reiniciando automaticamente..."
+
+msgid "Recommended: keep eth0 connected."
+msgstr "Recomendado: mantenha eth0 conectado."
+
 msgid "Remote Bluetooth address (e.g. AA:BB:CC:DD:EE:FF)"
 msgstr "Endereço Bluetooth remoto (ex.: AA:BB:CC:DD:EE:FF)"
+
+# | msgid "scan"
+msgid "Rescan"
+msgstr "Buscar"
 
 msgid "Resolve"
 msgstr "Resolver"
 
+msgid ""
+"Responds to probe requests with a matching AP to lure clients.\n"
+"\n"
+"# Controls\n"
+"OK / 5  Launch the AP for the selected probe\n"
+"4       Watch: start / stop probe monitoring\n"
+"ESC     Exit\n"
+msgstr ""
+"Responde a solicitações probe com um AP correspondente para atrair "
+"clientes.\n"
+"\n"
+"# Controles\n"
+"OK / 5  Ativar AP para o probe selecionado\n"
+"4       Vigiar: iniciar / parar monitoramento\n"
+"ESC     Sair\n"
+
+# | msgid "Retry"
+msgid "Restart"
+msgstr "Rein."
+
+# | msgid "Retries"
+msgid "Restore"
+msgstr "Rest."
+
+msgid "Restoring..."
+msgstr "Restaurando..."
+
 msgid "Resume"
-msgstr "Retomar"
+msgstr "Seguir"
 
 msgid "Retransmits"
 msgstr "Retransmissões"
@@ -626,10 +1802,70 @@ msgid "Retries"
 msgstr "Tentativas"
 
 msgid "Retry"
-msgstr "Tentar novamente"
+msgstr "Tentar"
+
+# | msgid "Resolve"
+msgid "Revert"
+msgstr "Padrão"
+
+#, python-brace-format
+msgid "Rounds:  {value_0}"
+msgstr "Rodadas: {value_0}"
 
 msgid "Run"
 msgstr "Rodar"
+
+# | msgid "scan"
+msgid "SCANNING"
+msgstr "BUSCANDO"
+
+msgid "SCANNING NETWORKS..."
+msgstr "BUSCANDO REDES..."
+
+msgid "SCANNING..."
+msgstr "BUSCANDO..."
+
+# | msgid "Select"
+msgid "SEC"
+msgstr "SEG."
+
+# | msgid "Network"
+msgid "SELECT NETWORK"
+msgstr "SELECIONAR REDE"
+
+# | msgid "AP BSSID"
+msgid "SSID"
+msgstr "SSID"
+
+msgid "SSID preset to broadcast"
+msgstr "SSID predefinido para transmitir"
+
+#, python-brace-format
+msgid "SSID:     {ssid}"
+msgstr "SSID:     {ssid}"
+
+#, python-brace-format
+msgid "SSID:   {ssid_label}"
+msgstr "SSID:   {ssid_label}"
+
+# | msgid "AP BSSID"
+msgid "SSIDs"
+msgstr "SSIDs"
+
+# | msgid "Settings"
+msgid "STATION SCAN"
+msgstr "BUSCA DE ESTAÇÕES"
+
+# | msgid "Stop"
+msgid "STOPPED"
+msgstr "PARADO"
+
+# | msgid "Beep"
+msgid "SWEEP"
+msgstr "VARREDURA"
+
+msgid "Save As"
+msgstr "Salvar como"
 
 msgid "Save To File"
 msgstr "Salvar em arquivo"
@@ -640,12 +1876,48 @@ msgstr "Salvar eventos HCI capturados em arquivo"
 msgid "Save to file (- for stdout)"
 msgstr "Salvar em arquivo (- para stdout)"
 
+# | msgid "Save To File"
+#, python-brace-format
+msgid "Saved: {filename}"
+msgstr "Salvo: {filename}"
+
 msgid "Scan"
 msgstr "Buscar"
 
 # | msgid "scan"
 msgid "Scan Only"
 msgstr "Só varredura"
+
+# | msgid "No Fail"
+msgid "Scan failed"
+msgstr "Falha na busca"
+
+msgid "Scanning for networks..."
+msgstr "Buscando redes..."
+
+msgid "Scanning for threats..."
+msgstr "Buscando ameaças..."
+
+msgid "Scanning probes..."
+msgstr "Buscando probes..."
+
+msgid "Scanning..."
+msgstr "Buscando..."
+
+msgid ""
+"Scans for nearby Wi-Fi access points and displays their details.\n"
+"\n"
+"# Controls\n"
+"OK      Scan\n"
+"▲▼      Scroll results\n"
+"ESC     Exit\n"
+msgstr ""
+"Busca pontos de acesso Wi-Fi próximos e exibe seus detalhes.\n"
+"\n"
+"# Controles\n"
+"OK      Buscar\n"
+"▲▼      Rolar resultados\n"
+"ESC     Sair\n"
 
 msgid "Screens"
 msgstr "Telas"
@@ -662,8 +1934,43 @@ msgstr "Segundo endereço socat (ex.: STDOUT ou TCP:host:porta)"
 msgid "Select"
 msgstr "Sel."
 
+msgid "Send deauth to force re-association"
+msgstr "Enviar deauth para forçar reassociação"
+
+msgid ""
+"Sends 802.11 deauthentication frames to disconnect clients.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target\n"
+"OK      Start / stop attack\n"
+"ESC     Exit\n"
+msgstr ""
+"Envia quadros de deauth 802.11 para desconectar clientes.\n"
+"\n"
+"# Controles\n"
+"▲▼      Selecionar alvo\n"
+"OK      Iniciar / parar ataque\n"
+"ESC     Sair\n"
+
+msgid ""
+"Serves a captive portal page to capture credentials.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit\n"
+msgstr ""
+"Exibe uma página de portal cativo para capturar credenciais.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar\n"
+"ESC     Sair\n"
+
 msgid "Settings"
 msgstr "Ajustes"
+
+# | msgid "Stop"
+msgid "Setup"
+msgstr "Config"
 
 msgid "Shell Tools"
 msgstr "Ferramentas Shell"
@@ -697,6 +2004,11 @@ msgstr "Mostrar só hosts que respondem"
 msgid "Silent"
 msgstr "Silencioso"
 
+# | msgid "Select"
+# | msgid "Silent"
+msgid "Simple"
+msgstr "Sim."
+
 msgid "Skip TLS Check"
 msgstr "Ignorar checagem TLS"
 
@@ -709,12 +2021,48 @@ msgstr "Pular ping"
 msgid "Sniff duration in seconds (0=forever)"
 msgstr "Duração da captura em segundos (0 = sem fim)"
 
+msgid "Sniffing..."
+msgstr "Capturando..."
+
 # | msgid "scan"
 msgid "Socat"
-msgstr ""
+msgstr "Socat"
+
+# | msgid "Port"
+msgid "Sort"
+msgstr "Ordem"
 
 msgid "Source"
 msgstr "Origem"
+
+#, python-brace-format
+msgid "Speed: {value_0}"
+msgstr "Velocidade: {value_0}"
+
+# | msgid "Target"
+msgid "Start"
+msgstr "Inic."
+
+msgid "Starting aircrack-ng..."
+msgstr "Iniciando aircrack-ng..."
+
+# | msgid "Airodump-ng"
+msgid "Starting airodump-ng..."
+msgstr "Iniciando airodump-ng..."
+
+msgid "Starting hostapd..."
+msgstr "Iniciando hostapd..."
+
+msgid "Starting monitor..."
+msgstr "Iniciando monitor..."
+
+# | msgid "Settings"
+msgid "Station Scan"
+msgstr "Busca de estações"
+
+# | msgid "Status Output"
+msgid "Status"
+msgstr "Estado"
 
 msgid "Status Output"
 msgstr "Saída de status"
@@ -722,8 +2070,37 @@ msgstr "Saída de status"
 msgid "Status output verbosity (3 = PMKID + EAPOL events)"
 msgstr "Verbosidade da saída de status (3 = eventos PMKID + EAPOL)"
 
+#, python-brace-format
+msgid "Status:  {status_text}"
+msgstr "Estado: {status_text}"
+
+# | msgid "Status Output"
+#, python-brace-format
+msgid "Status: {ap_text}"
+msgstr "Estado: {ap_text}"
+
+#, python-brace-format
+msgid "Status: {status_text}"
+msgstr "Estado: {status_text}"
+
+# | msgid "Status Output"
+#, python-brace-format
+msgid "Status: {status_txt}"
+msgstr "Estado: {status_txt}"
+
 msgid "Stop"
 msgstr "Parar"
+
+# | msgid "Stop"
+msgid "Stop AP"
+msgstr "Parar AP"
+
+# | msgid "Stop"
+msgid "Stopped"
+msgstr "Parado"
+
+msgid "Sweeping..."
+msgstr "Varrendo..."
 
 msgid "Sync"
 msgstr "Sincronizar"
@@ -731,14 +2108,45 @@ msgstr "Sincronizar"
 msgid "System"
 msgstr "Sistema"
 
+msgid "TAB: start monitor"
+msgstr "TAB: iniciar monitoramento"
+
+msgid "THR+"
+msgstr "LIM+"
+
+msgid "THR-"
+msgstr "LIM-"
+
+# | msgid "Type"
+msgid "TYPE"
+msgstr "TIPO"
+
 msgid "Target"
 msgstr "Alvo"
+
+# | msgid "AP BSSID"
+msgid "Target AP BSSID"
+msgstr "BSSID do AP alvo"
+
+msgid "Target AP BSSID (empty = broadcast)"
+msgstr "BSSID do AP alvo (vazio = transmissão geral)"
+
+msgid "Target AP BSSID (required)"
+msgstr "BSSID do AP alvo (obrigatório)"
 
 msgid "Target BLE device MAC address (empty=scan all)"
 msgstr "MAC do dispositivo BLE alvo (vazio = varrer todos)"
 
+# | msgid "AP BSSID"
+msgid "Target BSSID"
+msgstr "BSSID do AP alvo"
+
 msgid "Target MAC"
 msgstr "MAC alvo"
+
+# | msgid "Target"
+msgid "Target SSID"
+msgstr "SSID alvo"
 
 msgid "Target access point MAC address"
 msgstr "MAC do ponto de acesso alvo"
@@ -752,11 +2160,36 @@ msgstr "MAC do cliente alvo (para deauth)"
 msgid "Target hosts, CIDR, or range (leave empty with --localnet)"
 msgstr "Hosts, CIDR ou faixa alvo (vazio com --localnet)"
 
+#, python-brace-format
+msgid "Target: {value_0}"
+msgstr "Alvo: {value_0}"
+
+# | msgid "Terminate"
+msgid "Template"
+msgstr "Modelo"
+
+#, python-brace-format
+msgid "Template: {template}"
+msgstr "Modelo: {template}"
+
 msgid "Terminate"
 msgstr "Encerrar"
 
+msgid "The device restarts to load the firmware."
+msgstr "O dispositivo reinicia para carregar o firmware."
+
 msgid "Theme"
 msgstr "Tema"
+
+msgid "This reverts the onboard WiFi chip"
+msgstr "Isso restaura o firmware original do chip Wi-Fi integrado"
+
+msgid "This swaps the onboard WiFi chip's"
+msgstr "Isso troca o firmware do chip Wi-Fi integrado"
+
+#, python-brace-format
+msgid "Time:  {value_0}"
+msgstr "Tempo: {value_0}"
 
 msgid "Timeout"
 msgstr "Tempo limite"
@@ -775,10 +2208,42 @@ msgstr "Temporização"
 
 # | msgid "Accept"
 msgid "Tracepath"
-msgstr ""
+msgstr "Tracepath"
 
 msgid "Traceroute"
+msgstr "Traceroute"
+
+msgid ""
+"Tracks clients across multiple SSIDs simultaneously.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop\n"
+"5       Export to CSV\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
 msgstr ""
+"Rastreia clientes em vários SSIDs ao mesmo tempo.\n"
+"\n"
+"# Controles\n"
+"OK / 4  Iniciar / parar\n"
+"5       Exportar CSV\n"
+"▲▼      Rolar\n"
+"ESC     Sair\n"
+
+msgid ""
+"Tracks device presence by monitoring 802.11 probe frames.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"▲▼      Scroll list\n"
+"ESC     Exit\n"
+msgstr ""
+"Rastreia a presença de dispositivos monitorando quadros probe 802.11.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar\n"
+"▲▼      Rolar lista\n"
+"ESC     Sair\n"
 
 msgid "Treat all hosts as online (-Pn)"
 msgstr "Tratar todos os hosts como ativos (-Pn)"
@@ -787,10 +2252,20 @@ msgid "Type"
 msgstr "Digitar"
 
 msgid "UDP"
-msgstr ""
+msgstr "UDP"
+
+# | msgid "Navigate"
+msgid "UNAVAILABLE"
+msgstr "INDISPONÍVEL"
 
 msgid "URL"
 msgstr "URL"
+
+msgid "USB DONGLE"
+msgstr "ADAPTADOR USB"
+
+msgid "USB Dongle"
+msgstr "Adaptador USB"
 
 msgid "UUID"
 msgstr "UUID"
@@ -799,13 +2274,34 @@ msgid "UUID filter for discovery"
 msgstr "Filtro de UUID para descoberta"
 
 msgid "Ubertooth"
-msgstr ""
+msgstr "Ubertooth"
 
 msgid "Ubertooth device index"
 msgstr "Índice do dispositivo Ubertooth"
 
+# | msgid "Navigate"
+msgid "Unavailable"
+msgstr "Indisponível"
+
+msgid "Unknown"
+msgstr "Desconhecido"
+
+msgid "Unknown error"
+msgstr "Erro desconhecido"
+
+msgid "Updating radio..."
+msgstr "Atualizando rádio..."
+
 msgid "Use Port 137"
 msgstr "Usar porta 137"
+
+# | msgid "Value"
+msgid "VALUE"
+msgstr "VALOR"
+
+# | msgid "Encoder"
+msgid "VENDOR"
+msgstr "FABRICANTE"
 
 msgid "Value"
 msgstr "Valor"
@@ -813,29 +2309,64 @@ msgstr "Valor"
 msgid "Value to write (hex, e.g. 0100)"
 msgstr "Valor a escrever (hex, ex.: 0100)"
 
+#, python-brace-format
+msgid "Vendor: {vendor}"
+msgstr "Fabricante: {vendor}"
+
 msgid "Verbose"
 msgstr "Detalhado"
+
+# | msgid "Whois"
+msgid "WORDLIST"
+msgstr "LISTA DE SENHAS"
+
+msgid "WPA CRACK"
+msgstr "QUEBRA WPA"
+
+msgid "WPA Crack"
+msgstr "Quebra WPA"
+
+# | msgid "Back"
+# | msgid "Attack"
+msgid "WPS ATTACK"
+msgstr "ATAQUE WPS"
+
+# | msgid "Back"
+# | msgid "Attack"
+msgid "WPS Attack"
+msgstr "Ataque WPS"
+
+# | msgid "Wait (s)"
+msgid "Wait"
+msgstr "Espere"
 
 msgid "Wait (s)"
 msgstr "Espera (s)"
 
+msgid "Watch"
+msgstr "Vigiar"
+
 msgid "Wavemon"
-msgstr ""
+msgstr "Wavemon"
 
 msgid "Wget"
-msgstr ""
+msgstr "Wget"
 
 msgid "Whois"
-msgstr ""
+msgstr "Whois"
 
 msgid "WiFi"
-msgstr ""
+msgstr "WiFi"
 
 msgid "Wireless interface name"
 msgstr "Nome da interface sem fio"
 
 msgid "Wireless interface to monitor"
 msgstr "Interface sem fio a monitorar"
+
+# | msgid "Whois"
+msgid "Wordlist"
+msgstr "Lista de senhas"
 
 msgid "Write Handle"
 msgstr "Handle de escrita"
@@ -849,11 +2380,50 @@ msgstr "Gravar pacotes capturados em arquivo PCAP"
 msgid "YES"
 msgstr "SIM"
 
+#, python-brace-format
+msgid "[ {badge} ]"
+msgstr "[ {badge} ]"
+
+#, python-brace-format
+msgid "[{sort_label}]"
+msgstr "[{sort_label}]"
+
+msgid "activate in Firm, then reboot"
+msgstr "ative em Firmware e reinicie"
+
+msgid "active"
+msgstr "ativo"
+
+msgid "back to its stock firmware, then"
+msgstr "volta ao firmware original e"
+
 msgid "bluetoothctl command to run"
 msgstr "Comando do bluetoothctl a executar"
 
+msgid "build, then reboots automatically."
+msgstr "e reinicia automaticamente."
+
+# | msgid "Check again"
+msgid "checking"
+msgstr "verificando"
+
+msgid "dBm"
+msgstr "dBm"
+
 msgid "deauth=-0, fake_auth=-1, arp_replay=-3, injection_test=-9"
 msgstr "deauth=-0, fake_auth=-1, arp_replay=-3, injection_test=-9"
+
+msgid "detected"
+msgstr "detectado"
+
+msgid "firmware copied — reboot to activate"
+msgstr "firmware copiado — reinicie para ativar"
+
+msgid "firmware for the nexmon-patched"
+msgstr "para o firmware nexmon modificado"
+
+msgid "fps"
+msgstr "fps"
 
 msgid "h:help"
 msgstr "h:ajuda"
@@ -861,15 +2431,108 @@ msgstr "h:ajuda"
 msgid "iw dev <iface> <command>"
 msgstr "iw dev <iface> <comando>"
 
+# | msgid "Open"
+# | msgid "Operation"
+msgid "motion"
+msgstr "movimento"
+
+msgid "nexmon active"
+msgstr "nexmon ativo"
+
 msgid "nmap -T1 (slow) to -T5 (insane)"
 msgstr "nmap -T1 (lento) a -T5 (insano)"
 
 msgid "nmcli subcommand to run"
 msgstr "Subcomando do nmcli a executar"
 
+# | msgid "Adapter"
+msgid "no adapter"
+msgstr "sem adaptador"
+
+msgid "off"
+msgstr "desligado"
+
+# | msgid "Open"
+msgid "on"
+msgstr "ligado"
+
 msgid "ping=-sn, quick=-F, service=-sV"
 msgstr "ping=-sn, quick=-F, service=-sV"
 
+msgid "pixie=Pixie Dust, brute=online brute-force"
+msgstr "pixie=Pixie Dust, brute=força bruta online"
+
+# | msgid "Ports"
+msgid "pkt/s"
+msgstr "pkt/s"
+
+msgid "plug in a dongle — detected automatically"
+msgstr "conecte um adaptador — detecção automática"
+
+msgid "reboot"
+msgstr "reinicialização"
+
+msgid "reboots automatically."
+msgstr "reinicia automaticamente."
+
 msgid "scan"
 msgstr "buscar"
+
+msgid "sniffing tools under WiFi."
+msgstr "ferramentas de sniffing em Wi-Fi."
+
+msgid "until the reboot completes."
+msgstr "até a reinicialização terminar."
+
+msgid "wlan0 keeps using stock firmware"
+msgstr "wlan0 continua usando o firmware original"
+
+msgid "wlan0 · monitor off"
+msgstr "wlan0 · monitor off"
+
+msgid "wlan0 · monitor on"
+msgstr "wlan0 · monitor on"
+
+msgid "wlan0 · monitor status unavailable"
+msgstr "wlan0 · monitor status unavailable"
+
+msgid "wlan0 · no radiotap · no injection"
+msgstr "wlan0 · no radiotap · no injection"
+
+#, python-brace-format
+msgid "{indicator}Frames: {total}  Complete: {complete}"
+msgstr "{indicator}Quadros: {total}  Completos: {complete}"
+
+#, python-brace-format
+msgid "{indicator}{value_1}"
+msgstr "{indicator}{value_1}"
+
+#, python-brace-format
+msgid "{source_label} selected"
+msgstr "{source_label} selecionado"
+
+#, python-brace-format
+msgid "{ssid:<16} {rssi:>4}dBm {sec}"
+msgstr "{ssid:<16} {rssi:>4}dBm {sec}"
+
+#, python-brace-format
+msgid "{ssid_txt:<18} {rssi:>4} ch{ch}"
+msgstr "{ssid_txt:<18} {rssi:>4} ch{ch}"
+
+#, python-brace-format
+msgid "{status_text} ({count})"
+msgstr "{status_text} ({count})"
+
+#, python-brace-format
+msgid "{value_0}: {truncated}"
+msgstr "{value_0}: {truncated}"
+
+#, python-brace-format
+msgid "{value_0}: {val_str}"
+msgstr "{value_0}: {val_str}"
+
+# | msgid "Show Stats"
+#, python-brace-format
+msgid "● {status}"
+msgstr "● {status}"
 

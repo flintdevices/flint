@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import random
 import string
 import tempfile
@@ -30,24 +31,17 @@ _HEADER_H = 3 + text_row_height(Theme().font_size_xs)
 @flint_tool
 class BeaconSpam(NavigationMixin):
     id = "beacon_spam"
-    name = "BEACON SPAM"
-    category = "WiFi"
+    name = N_('BEACON SPAM')
+    category = N_('WiFi')
     icon = chr(0xF519)  # fa-broadcast-tower
-    help_text = """\
-Broadcasts hundreds of fake Wi-Fi network names.
-
-# Controls
-OK      Start / stop
-TAB     Change mode
-ESC     Exit
-"""
+    help_text = N_('Broadcasts hundreds of fake Wi-Fi network names.\n\n# Controls\nOK      Start / stop\nTAB     Change mode\nESC     Exit\n')
     dependencies = [Dependency(name="mdk4", required=True)]
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="mode", label="Mode", type="enum", default="funny",
+        ParamDef(key="mode", label=tr('Mode'), type="enum", default="funny",
                  choices=["funny", "rickroll", "random"]),
-        ParamDef(key="channel", label="Channel", type="int", default=6, min=1, max=13),
-        ParamDef(key="iface", label="Iface", type="string", default="wlan0mon"),
+        ParamDef(key="channel", label=tr('Channel'), type="int", default=6, min=1, max=13),
+        ParamDef(key="iface", label=tr('Iface'), type="string", default="wlan0mon"),
     ]
 
     def __init__(self) -> None:
@@ -72,7 +66,7 @@ ESC     Exit
             return
 
         self._ctx = ctx
-        self._param_screen = ParamScreen(title="Beacon Spam", params=self.cli_params)
+        self._param_screen = ParamScreen(title=tr('Beacon Spam'), params=self.cli_params)
         for p in self.cli_params:
             self._param_screen.values[p.key] = args.get(p.key, p.default)
         v = self._param_screen.values
@@ -149,23 +143,23 @@ ESC     Exit
         default_iface = ifaces[0] if ifaces else "wlan0mon"
 
         self._param_screen = ParamScreen(
-            title="Beacon Spam",
+            title=tr('Beacon Spam'),
             params=[
                 ParamDef(
-                    key="mode", label="Mode", type="enum",
+                    key="mode", label=tr('Mode'), type="enum",
                     default="funny",
                     choices=["funny", "rickroll", "random"],
-                    description="SSID preset to broadcast",
+                    description=tr('SSID preset to broadcast'),
                 ),
                 ParamDef(
-                    key="channel", label="Channel", type="int",
+                    key="channel", label=tr('Channel'), type="int",
                     default=6, min=1, max=13,
-                    description="802.11 channel (1-13)",
+                    description=tr('802.11 channel (1-13)'),
                 ),
                 ParamDef(
-                    key="iface", label="Iface", type="iface",
+                    key="iface", label=tr('Iface'), type="iface",
                     default=default_iface, choices=ifaces,
-                    description="Monitor-mode interface",
+                    description=tr('Monitor-mode interface'),
                 ),
             ],
         )
@@ -282,18 +276,18 @@ ESC     Exit
         c.text((4, 3), title, fill=_t.accent, font=font)
 
     def _render_config(self, c: ScaledDraw, img, _t: Theme) -> None:
-        self._render_header(c, img, "BEACON SPAM", _t)
+        self._render_header(c, img, tr('BEACON SPAM'), _t)
         if self._param_screen is not None:
             self._param_screen.render(c, img, _t)
 
     def _render_status(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_xs)
-        self._render_header(c, img, "BEACON SPAM", _t)
+        self._render_header(c, img, tr('BEACON SPAM'), _t)
 
         y = _HEADER_H + 6
         status_color = _t.accent if self._running else _t.muted
-        status_text = "RUNNING" if self._running else "STOPPED"
-        c.text((4, y), f"Status:  {status_text}", fill=status_color, font=font_sm)
+        status_text = tr('RUNNING') if self._running else tr('STOPPED')
+        c.text((4, y), tr('Status:  {status_text}').format(status_text=status_text), fill=status_color, font=font_sm)
         y += 14
 
         if self._param_screen:
@@ -301,18 +295,18 @@ ESC     Exit
             mode = str(v.get("mode", "funny"))
             channel = str(v.get("channel", 6))
             iface = str(v.get("iface", ""))
-            c.text((4, y), f"Mode:    {mode}", fill=_t.fg, font=font_sm)
+            c.text((4, y), tr('Mode:    {mode}').format(mode=mode), fill=_t.fg, font=font_sm)
             y += 13
-            c.text((4, y), f"Channel: {channel}", fill=_t.fg, font=font_sm)
+            c.text((4, y), tr('Channel: {channel}').format(channel=channel), fill=_t.fg, font=font_sm)
             y += 13
-            c.text((4, y), f"Iface:   {iface}", fill=_t.muted, font=font_sm)
+            c.text((4, y), tr('Iface:   {iface}').format(iface=iface), fill=_t.muted, font=font_sm)
             y += 13
 
-        c.text((4, y), f"Rounds:  {self._beacons}", fill=SUCCESS, font=font_sm)
+        c.text((4, y), tr('Rounds:  {value_0}').format(value_0=self._beacons), fill=SUCCESS, font=font_sm)
         y += 13
 
         if self._error:
-            c.text((4, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font_sm)
+            c.text((4, y), tr('ERR: {value_0}').format(value_0=self._error[:44]), fill=ERROR, font=font_sm)
 
-        hint = [("OK", "Stop")] if self._running else [("OK", "Back")]
+        hint = [("OK", tr('Stop'))] if self._running else [("OK", tr('Back'))]
         render_key_hints(c, img, hint, text_color=_t.muted)

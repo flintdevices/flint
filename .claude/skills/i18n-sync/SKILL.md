@@ -12,7 +12,9 @@ flint translates with gettext and **English text as the key** (ADR-0042,
 ways: a new string nobody wrapped, a changed English string whose translation
 no longer matches, a deleted string left in the `.po` files, or a stale
 `flint/locale/flint.pot`. `make i18n-check` (part of `make lint`) detects all
-of them; this skill is how to fix them properly.
+of them, and also rejects any *new* untranslated entry in a language that has an
+`untranslated.json` baseline (a ratchet: coverage may not regress). This skill
+is how to fix them properly.
 
 ## Workflow
 
@@ -33,13 +35,14 @@ of them; this skill is how to fix them properly.
    - action-bar labels and key-hint labels: wrap the label, never the key name
    - format strings keep placeholders in the msgid: `tr("Found {n} networks").format(n=n)`;
      never concatenate translated pieces; plurals use `ntr`, context uses `ptr`
-   - do not translate ids, raw command output, or domain terms (deauth, PMKID, handshake)
+   - do not translate ids, raw command output, or domain terms (deauth, PMKID, handshake):
+     wrap them anyway when they are shown to the user, and keep them as-is in step 4
    Add each fully migrated file to `flint/lint/i18n_migrated.txt`. Remove a
    file from it when the file is deleted.
 
 3. **Update the catalogs.**
    ```bash
-   make i18n-update
+   make i18n-sync    # = i18n-update, then lists what still needs translating
    ```
    This refreshes `flint.pot` and merges into every `flint/locale/<lang>/LC_MESSAGES/flint.po`:
    new messages arrive empty. Babel may mark a sufficiently similar changed
@@ -48,6 +51,9 @@ of them; this skill is how to fix them properly.
 
 4. **Translate, for each language directory present.**
    - Fill every new empty `msgstr` (and every `msgstr[n]` of a plural).
+   - Tool names (Nmap, Ping), protocols (UDP) and CLI terms stay in English on
+     purpose: set `msgstr` equal to `msgid`. That counts as translated; an empty
+     `msgstr` does not, and the gate fails on it.
    - For each fuzzy entry compare the `#|` previous text with the new
       `msgid`, fix the translation if the meaning changed, then delete the
       `#, fuzzy` line (and the `#|` lines).
@@ -57,10 +63,12 @@ of them; this skill is how to fix them properly.
    - Keep placeholders exactly (`{n}`); you may drop one, never invent one.
    - Action-bar labels must fit 48 px (about 6 characters); prefer a short
      word over truncation. `tests/test_action_bar_labels.py` measures them.
-   - Only translate languages you can write confidently (pt_BR). For any
-      other language leave new entries empty (English fallback) and say so in
-      the PR; if the user asked for a machine translation, say that it needs
-      native-speaker review.
+   - Only translate languages you can write confidently (pt_BR). A language
+      with an `untranslated.json` baseline (pt_BR) must be fully translated:
+      the gate fails on new empty entries. A language without a baseline file
+      may keep new entries empty (English fallback); say so in the PR. If the
+      user asked for a machine translation, say that it needs native-speaker
+      review.
    - Inspect active `.po` entries for remaining empty `msgstr` values,
      including plural forms, so you can identify untranslated messages.
 
@@ -71,19 +79,22 @@ of them; this skill is how to fix them properly.
    make i18n-status
    FLINT_MOCK_HAL=1 PYTHONPATH=$PWD .venv/bin/pytest tests/test_i18n.py tests/test_action_bar_labels.py -v
    ```
-   `i18n-check` must exit 0. No fuzzy entries may remain: the gate fails on
+   `i18n-check` must exit 0. If you translated old gaps, shrink the baseline
+   with `make i18n-baseline` and check that its diff only removes lines; never
+   use it to absorb new untranslated entries. No fuzzy entries may remain: the gate fails on
    fuzzy translations. `i18n-status` reports coverage counts per language;
    inspect the `.po` files to identify any remaining untranslated messages,
    then report them rather than hiding them.
 
-6. **Commit the catalogs separately** from the code change:
-   `chore(i18n): sync catalogs`.
+6. **Ship the catalogs in the same PR** as the code change (the gate runs on
+   every PR), as a separate commit: `chore(i18n): sync catalogs`.
 
 ## Rules
 
 - Never edit `flint.pot` by hand; always `make i18n-extract` / `i18n-update`.
 - Never leave `#, fuzzy` entries: the gate fails and a fuzzy entry is not used at runtime.
-- Never "fix" `i18n-check` by deleting catalog entries or by editing the check.
+- Never "fix" `i18n-check` by deleting catalog entries, editing the check, or
+  regenerating `untranslated.json` to hide new gaps.
 - `.mo` files are build artifacts (gitignored). Do not commit them.
 - A changed English string invalidates its translation by design. If the
   change is only a typo fix that keeps the meaning, keep the old translation

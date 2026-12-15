@@ -9,6 +9,7 @@ The hub owns the probe and hands this view a snapshot; the view never calls
 wifi_nexmon_active() itself. See ADR-0033 and ADR-0035.
 """
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 
 import threading
 import time
@@ -26,8 +27,8 @@ from pixie.widgets import StepTracker
 _PAD_X = 4
 _PAD_Y = 2
 
-_ACTIVATE_STEPS = ["Activate", "Reboot"]
-_RESTORE_STEPS = ["Restore", "Reboot"]
+_ACTIVATE_STEPS = [N_("Activate"), N_("Reboot")]
+_RESTORE_STEPS = [N_("Restore"), N_("Reboot")]
 
 # brcmfmac only reads firmware at probe time, so the swap is followed by an
 # automatic reboot. Keep the "rebooting" frame on screen briefly before the
@@ -35,24 +36,24 @@ _RESTORE_STEPS = ["Restore", "Reboot"]
 _REBOOT_VISIBLE_S = 1.5
 
 _ACTIVATE_LINES = [
-    "This swaps the onboard WiFi chip's",
-    "firmware for the nexmon-patched",
-    "build, then reboots automatically.",
-    "Monitor mode works after the reboot.",
+    N_("This swaps the onboard WiFi chip's"),
+    N_("firmware for the nexmon-patched"),
+    N_("build, then reboots automatically."),
+    N_("Monitor mode works after the reboot."),
     "",
-    "wlan0 keeps using stock firmware",
-    "until the reboot completes.",
+    N_("wlan0 keeps using stock firmware"),
+    N_("until the reboot completes."),
     "",
-    "Recommended: keep eth0 connected.",
+    N_("Recommended: keep eth0 connected."),
 ]
 
 _RESTORE_LINES = [
-    "This reverts the onboard WiFi chip",
-    "back to its stock firmware, then",
-    "reboots automatically.",
-    "Monitor mode stops working.",
+    N_("This reverts the onboard WiFi chip"),
+    N_("back to its stock firmware, then"),
+    N_("reboots automatically."),
+    N_("Monitor mode stops working."),
     "",
-    "Recommended: keep eth0 connected.",
+    N_("Recommended: keep eth0 connected."),
 ]
 
 
@@ -199,7 +200,7 @@ class FirmwareView:
         font_xs = _default_font(_t.font_size_xs)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "FIRMWARE", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr('FIRMWARE'), title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top = HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
@@ -219,94 +220,93 @@ class FirmwareView:
         renderer(c, img, _t, font_sm, font_xs, content_top, content_bottom, w, h, state)
 
     def _render_gate(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
-        c.text((_PAD_X, top + 4), "Checking nexmon state...", fill=_t.muted, font=font_xs)
-        render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
+        c.text((_PAD_X, top + 4), tr('Checking nexmon state...'), fill=_t.muted, font=font_xs)
+        render_key_hints(c, img, [("ESC", tr('Exit'))], text_color=_t.muted)
 
     def _render_warn_body(self, c, img, _t, font_xs, top, bottom, w, lines, steps, current) -> None:
-        self._step_tracker.steps = steps
+        self._step_tracker.steps = [tr(step) for step in steps]
         self._step_tracker.current = current
         self._step_tracker.render(c, img, (_PAD_X, top, w - _PAD_X * 2, 16))
         y = top + 20
         for line in lines:
             color = WARNING if line.startswith("Recommended") else _t.muted
-            c.text((_PAD_X, y), line, fill=color, font=font_xs)
+            c.text((_PAD_X, y), tr(line), fill=color, font=font_xs)
             y += 10
             if y > bottom - 10:
                 break
 
     def _render_activate_warn(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
         self._render_warn_body(c, img, _t, font_xs, top, bottom, w, _ACTIVATE_LINES, _ACTIVATE_STEPS, 0)
-        render_key_hints(c, img, [("OK", "Activate"), ("ESC", "Cancel")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Activate')), ("ESC", tr('Cancel'))], text_color=_t.muted)
 
     def _render_activating(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
-        self._step_tracker.steps = _ACTIVATE_STEPS
+        self._step_tracker.steps = [tr(step) for step in _ACTIVATE_STEPS]
         self._step_tracker.current = 1
         self._step_tracker.render(c, img, (_PAD_X, top, w - _PAD_X * 2, 16))
-        c.text((_PAD_X, top + 24), "Activating...", fill=_t.muted, font=font_xs)
-        render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
+        c.text((_PAD_X, top + 24), tr('Activating...'), fill=_t.muted, font=font_xs)
+        render_key_hints(c, img, [("ESC", tr('Exit'))], text_color=_t.muted)
 
     def _render_rebooting(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
-        self._step_tracker.steps = self._action_steps
+        self._step_tracker.steps = [tr(step) for step in self._action_steps]
         self._step_tracker.current = 2
         self._step_tracker.render(c, img, (_PAD_X, top, w - _PAD_X * 2, 16))
-        c.text((_PAD_X, top + 24), "Rebooting automatically...", fill=_t.muted, font=font_xs)
+        c.text((_PAD_X, top + 24), tr('Rebooting automatically...'), fill=_t.muted, font=font_xs)
         c.text(
             (_PAD_X, top + 38),
-            "The device restarts to load the firmware.",
+            tr('The device restarts to load the firmware.'),
             fill=_t.muted, font=font_xs,
         )
 
     def _render_pending_reboot(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
-        self._step_tracker.steps = _ACTIVATE_STEPS
+        self._step_tracker.steps = [tr(step) for step in _ACTIVATE_STEPS]
         self._step_tracker.current = 1
         self._step_tracker.render(c, img, (_PAD_X, top, w - _PAD_X * 2, 16))
         draw_alert(
             img, (_PAD_X, top + 22, w - _PAD_X, bottom),
-            "Firmware copied, but the device has not rebooted yet. "
-            "Reboot now to load it.",
+            tr('Firmware copied, but the device has not rebooted yet. Reboot now to load it.'),
             draw=c, variant="warning", font=font_xs,
         )
-        render_key_hints(c, img, [("OK", "Reboot"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Reboot')), ("ESC", tr('Exit'))], text_color=_t.muted)
 
     def _render_ready(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
         monitor_on = bool(state.get("monitor_on"))
-        c.text((_PAD_X, top + 2), "FIRMWARE", fill=_t.accent, font=font_xs)
-        c.text((_PAD_X + 60, top + 2), "nexmon active", fill=SUCCESS, font=font_xs)
-        c.text((_PAD_X, top + 14), "MONITOR", fill=_t.accent, font=font_xs)
+        c.text((_PAD_X, top + 2), tr('FIRMWARE'), fill=_t.accent, font=font_xs)
+        c.text((_PAD_X + 60, top + 2), tr('nexmon active'), fill=SUCCESS, font=font_xs)
+        c.text((_PAD_X, top + 14), tr('MONITOR'), fill=_t.accent, font=font_xs)
         c.text(
             (_PAD_X + 60, top + 14),
-            "on" if monitor_on else "off",
+            tr('on') if monitor_on else tr('off'),
             fill=SUCCESS if monitor_on else _t.muted,
             font=font_xs,
         )
-        c.text((_PAD_X, top + 30), "wlan0 · no radiotap · no injection", fill=_t.muted, font=font_xs)
+        c.text((_PAD_X, top + 30), tr('wlan0 · no radiotap · no injection'), fill=_t.muted, font=font_xs)
         c.text(
             (_PAD_X, top + 44),
-            "Monitor on/off is per-tool — see",
+            tr('Monitor on/off is per-tool — see'),
             fill=_t.muted, font=font_xs,
         )
-        c.text((_PAD_X, top + 54), "sniffing tools under WiFi.", fill=_t.muted, font=font_xs)
+        c.text((_PAD_X, top + 54), tr('sniffing tools under WiFi.'), fill=_t.muted, font=font_xs)
         render_action_bar(
-            c, img, ["Revert"],
+            c, img, [tr('Revert')],
             base_centers=state.get("slot_centers"),
             key_labels=state.get("slot_key_labels"),
         )
 
     def _render_restore_warn(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
         self._render_warn_body(c, img, _t, font_xs, top, bottom, w, _RESTORE_LINES, _RESTORE_STEPS, 0)
-        render_key_hints(c, img, [("OK", "Restore"), ("ESC", "Cancel")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Restore')), ("ESC", tr('Cancel'))], text_color=_t.muted)
 
     def _render_restoring(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
-        self._step_tracker.steps = _RESTORE_STEPS
+        self._step_tracker.steps = [tr(step) for step in _RESTORE_STEPS]
         self._step_tracker.current = 1
         self._step_tracker.render(c, img, (_PAD_X, top, w - _PAD_X * 2, 16))
-        c.text((_PAD_X, top + 24), "Restoring...", fill=_t.muted, font=font_xs)
-        render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
+        c.text((_PAD_X, top + 24), tr('Restoring...'), fill=_t.muted, font=font_xs)
+        render_key_hints(c, img, [("ESC", tr('Exit'))], text_color=_t.muted)
 
     def _render_error(self, c, img, _t, font_sm, font_xs, top, bottom, w, h, state) -> None:
         draw_alert(
             img, (_PAD_X, top, w - _PAD_X, bottom),
-            (self._error or "Unknown error")[:120],
+            (self._error or tr("Unknown error"))[:120],
             draw=c, variant="error", font=font_xs,
         )
-        render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Retry')), ("ESC", tr('Exit'))], text_color=_t.muted)

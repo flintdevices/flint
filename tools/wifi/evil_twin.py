@@ -12,6 +12,7 @@ All subprocess calls via ctx.hal.sys_exec(argv[]) — no shell=True.
 Config files written from templates in assets/, never as inline strings.
 """
 from __future__ import annotations
+from flint.core.i18n import N_, ntr, tr
 
 import http.server
 import json
@@ -99,18 +100,10 @@ class _PortalHandler(http.server.BaseHTTPRequestHandler):
 @flint_tool
 class EvilTwinTool(NavigationMixin):
     id = "evil_twin"
-    name = "Evil Twin"
-    category = "WiFi"
+    name = N_('Evil Twin')
+    category = N_('WiFi')
     icon = chr(0xF24D)  # fa-clone
-    help_text = """\
-Creates a rogue AP with the same SSID as a target network.
-
-# Controls
-▲▼      Select target AP
-OK / 4  Select / start / stop
-5       Scan again (4 = Retry after an error)
-ESC     Exit
-"""
+    help_text = N_('Creates a rogue AP with the same SSID as a target network.\n\n# Controls\n▲▼      Select target AP\nOK / 4  Select / start / stop\n5       Scan again (4 = Retry after an error)\nESC     Exit\n')
     dependencies = [
         Dependency(name="hostapd", required=True),
         Dependency(name="dnsmasq", required=True),
@@ -118,11 +111,11 @@ ESC     Exit
     ]
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="ssid", label="SSID", type="string", default=""),
-        ParamDef(key="bssid", label="BSSID", type="string", default=""),
-        ParamDef(key="channel", label="Channel", type="int", default=6),
-        ParamDef(key="deauth_iface", label="Deauth Iface", type="string", default="wlan0"),
-        ParamDef(key="ap_iface", label="AP Iface", type="string", default="wlan1"),
+        ParamDef(key="ssid", label=tr('SSID'), type="string", default=""),
+        ParamDef(key="bssid", label=tr('BSSID'), type="string", default=""),
+        ParamDef(key="channel", label=tr('Channel'), type="int", default=6),
+        ParamDef(key="deauth_iface", label=tr('Deauth Iface'), type="string", default="wlan0"),
+        ParamDef(key="ap_iface", label=tr('AP Iface'), type="string", default="wlan1"),
     ]
 
     def __init__(self) -> None:
@@ -132,7 +125,7 @@ ESC     Exit
         self._scroll = 0
         self._running = False
         self._error: str | None = None
-        self._status_msg = "Press TAB to scan"
+        self._status_msg = tr("Press TAB to scan")
         self._credentials: list[dict] = []
         self._creds_scroll = 0
         self._target: dict | None = None
@@ -206,7 +199,7 @@ ESC     Exit
         self._scroll = 0
         self._running = False
         self._error = None
-        self._status_msg = "Press TAB to scan"
+        self._status_msg = tr("Press TAB to scan")
         self._credentials = []
         self._creds_scroll = 0
         self._target = None
@@ -216,17 +209,17 @@ ESC     Exit
         default_deauth = wlan_ifaces[0] if wlan_ifaces else "wlan0"
         default_ap = wlan_ifaces[1] if len(wlan_ifaces) > 1 else default_deauth
         self._param_screen = ParamScreen(
-            title="Evil Twin",
+            title=tr('Evil Twin'),
             params=[
                 ParamDef(
-                    key="deauth_iface", label="Deauth Iface", type="iface",
+                    key="deauth_iface", label=tr('Deauth Iface'), type="iface",
                     default=default_deauth, choices=wlan_ifaces,
-                    description="Interface for monitor mode + deauth frames",
+                    description=tr('Interface for monitor mode + deauth frames'),
                 ),
                 ParamDef(
-                    key="ap_iface", label="AP Iface", type="iface",
+                    key="ap_iface", label=tr('AP Iface'), type="iface",
                     default=default_ap, choices=wlan_ifaces,
-                    description="Interface for rogue AP (hostapd)",
+                    description=tr('Interface for rogue AP (hostapd)'),
                 ),
             ],
         )
@@ -347,16 +340,16 @@ ESC     Exit
 
     def _render_scan(self, c: ScaledDraw, img, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
-        self._render_header(c, img, "EVIL TWIN — SCAN", _t)
+        self._render_header(c, img, tr('EVIL TWIN — SCAN'), _t)
 
         y = _HEADER_H + _PAD_Y + 2
-        msg_color = WARNING if "Scanning" in self._status_msg else _t.muted
+        msg_color = WARNING if self._status_msg == tr("Scanning...") else _t.muted
         c.text((_PAD_X, y), self._status_msg[:44], fill=msg_color, font=font)
         y += _ROW_H
 
         if self._error:
-            c.text((_PAD_X, y), f"ERR: {self._error[:40]}", fill=ERROR, font=font)
-            render_action_bar(c, img, ["Retry"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # key 4
+            c.text((_PAD_X, y), tr('ERR: {value_0}').format(value_0=self._error[:40]), fill=ERROR, font=font)
+            render_action_bar(c, img, [tr('Retry')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # key 4
             return
 
         content_bottom = img.height - ACTION_BAR_H - 1  # ADR-0023: this view always draws the action bar
@@ -370,18 +363,18 @@ ESC     Exit
             ssid_txt = ap["ssid"][:18] if ap.get("ssid") else "<hidden>"
             rssi = ap.get("rssi", ap.get("signal", "?"))
             ch = ap.get("channel", "?")
-            label = f"{ssid_txt:<18} {rssi:>4} ch{ch}"
+            label = tr('{ssid_txt:<18} {rssi:>4} ch{ch}').format(ssid_txt=ssid_txt, rssi=rssi, ch=ch)
             fg = _t.accent if i == 0 else _t.fg
             c.text((_PAD_X, ry + 2), label, fill=fg, font=font)
 
         if not self._ap_list:
-            c.text((_PAD_X, y + 8), "No APs. Press TAB to scan.", fill=_t.muted, font=font)
+            c.text((_PAD_X, y + 8), tr('No APs. Press TAB to scan.'), fill=_t.muted, font=font)
 
-        render_action_bar(c, img, ["Select", "Scan"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+        render_action_bar(c, img, [tr('Select'), tr('Scan')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def _render_attack(self, c: ScaledDraw, img, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
-        self._render_header(c, img, "EVIL TWIN — ATTACK", _t)
+        self._render_header(c, img, tr('EVIL TWIN — ATTACK'), _t)
 
         y = _HEADER_H + _PAD_Y + 4
 
@@ -392,11 +385,11 @@ ESC     Exit
 
         target_ssid = self._target["ssid"] if self._target else "—"
         status_color = SUCCESS if running else ERROR
-        status_txt = "RUNNING" if running else "STOPPED"
+        status_txt = tr("RUNNING") if running else tr("STOPPED")
 
-        c.text((_PAD_X, y), f"Status: {status_txt}", fill=status_color, font=font)
+        c.text((_PAD_X, y), tr('Status: {status_txt}').format(status_txt=status_txt), fill=status_color, font=font)
         y += _ROW_H
-        c.text((_PAD_X, y), f"Target: {target_ssid[:28]}", fill=_t.fg, font=font)
+        c.text((_PAD_X, y), tr('Target: {value_0}').format(value_0=target_ssid[:28]), fill=_t.fg, font=font)
         y += _ROW_H
         c.text((_PAD_X, y), msg[:44], fill=_t.muted, font=font)
         y += _ROW_H + 4
@@ -405,7 +398,7 @@ ESC     Exit
         y += 4
 
         cred_color = WARNING if cred_count else _t.muted
-        c.text((_PAD_X, y), f"Creds captured: {cred_count}", fill=cred_color, font=font)
+        c.text((_PAD_X, y), tr('Creds captured: {cred_count}').format(cred_count=cred_count), fill=cred_color, font=font)
         y += _ROW_H
 
         with self._lock:
@@ -413,27 +406,27 @@ ESC     Exit
 
         if last:
             first_field = next(iter(last["fields"].items()), ("?", "?"))
-            c.text((_PAD_X, y), f"Last: {str(first_field[1])[:28]}", fill=INFO, font=font)
+            c.text((_PAD_X, y), tr('Last: {value_0}').format(value_0=str(first_field[1])[:28]), fill=INFO, font=font)
 
         if self._error:
             c.text((_PAD_X, img.height - HINT_H - _ROW_H - 2),
-                      f"ERR: {self._error[:40]}", fill=ERROR, font=font)
+                      tr('ERR: {value_0}').format(value_0=self._error[:40]), fill=ERROR, font=font)
 
-        action = "Stop" if running else "Back"
-        render_key_hints(c, img, [("OK", action), ("►", "Creds"), ("ESC", "Stop")], text_color=_t.muted)
+        action = tr('Stop') if running else tr('Back')
+        render_key_hints(c, img, [("OK", action), ("►", tr('Creds')), ("ESC", tr('Stop'))], text_color=_t.muted)
 
     def _render_creds(self, c: ScaledDraw, img, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
-        self._render_header(c, img, "EVIL TWIN — CREDS", _t)
+        self._render_header(c, img, tr('EVIL TWIN — CREDS'), _t)
 
         content_top = _HEADER_H
         content_bottom = img.height - HINT_H
 
         # Table header row
         c.rectangle([(0, content_top), (img.width, content_top + _ROW_H)], fill=_t.status_bg)
-        c.text((_PAD_X, content_top + 2), "IP", fill=_t.muted, font=font)
-        c.text((80, content_top + 2), "FIELD", fill=_t.muted, font=font)
-        c.text((160, content_top + 2), "VALUE", fill=_t.muted, font=font)
+        c.text((_PAD_X, content_top + 2), tr('IP'), fill=_t.muted, font=font)
+        c.text((80, content_top + 2), tr('FIELD'), fill=_t.muted, font=font)
+        c.text((160, content_top + 2), tr('VALUE'), fill=_t.muted, font=font)
         content_top += _ROW_H
 
         with self._lock:
@@ -457,9 +450,9 @@ ESC     Exit
             c.text((160, ry + 2), val, fill=WARNING, font=font)
 
         if not rows:
-            c.text((_PAD_X, content_top + 8), "No credentials yet.", fill=_t.muted, font=font)
+            c.text((_PAD_X, content_top + 8), tr('No credentials yet.'), fill=_t.muted, font=font)
 
-        render_key_hints(c, img, [("◄", "Back"), ("▲▼", "Scroll")], text_color=_t.muted)
+        render_key_hints(c, img, [("◄", tr('Back')), ("▲▼", tr('Scroll'))], text_color=_t.muted)
 
     # ------------------------------------------------------------------
     # Scan worker
@@ -467,18 +460,21 @@ ESC     Exit
 
     def _do_scan(self) -> None:
         with self._lock:
-            self._status_msg = "Scanning..."
+            self._status_msg = tr("Scanning...")
             self._error = None
         try:
             aps = self._ctx.hal.wifi_scan()
             with self._lock:
                 self._ap_list = aps
                 self._scroll = 0
-                self._status_msg = f"Found {len(aps)} APs"
+                count = len(aps)
+                self._status_msg = ntr("Found 1 AP", "Found {n} APs", count).format(
+                    n=count
+                )
         except Exception as exc:
             with self._lock:
                 self._error = str(exc)
-                self._status_msg = "Scan failed"
+                self._status_msg = tr("Scan failed")
 
     # ------------------------------------------------------------------
     # Attack worker
@@ -492,7 +488,7 @@ ESC     Exit
             with self._lock:
                 self._error = str(exc)
                 self._running = False
-                self._status_msg = "Attack failed"
+                self._status_msg = tr("Attack failed")
         finally:
             self._running = False
 
@@ -512,7 +508,7 @@ ESC     Exit
         hostapd_tpl, dnsmasq_tpl = self._load_templates()
 
         with self._lock:
-            self._status_msg = "Enabling monitor mode..."
+            self._status_msg = tr("Enabling monitor mode...")
 
         self._deauth_iface = hal.wifi_monitor_mode(self._deauth_iface)
 
@@ -524,7 +520,7 @@ ESC     Exit
         ).start()
 
         with self._lock:
-            self._status_msg = "Configuring rogue AP..."
+            self._status_msg = tr("Configuring rogue AP...")
 
         # Write hostapd config
         hostapd_conf = hostapd_tpl.format(iface=self._ap_iface, ssid=ssid, channel=channel)
@@ -543,7 +539,7 @@ ESC     Exit
         hal.sys_exec(["pkill", "-f", "dnsmasq"])
 
         with self._lock:
-            self._status_msg = "Starting hostapd..."
+            self._status_msg = tr("Starting hostapd...")
 
         code, out = hal.sys_exec(["hostapd", "-B", _HOSTAPD_CONF])
         if code != 0:
@@ -560,7 +556,7 @@ ESC     Exit
         hal.wifi_nat_up(self._ap_iface)
 
         with self._lock:
-            self._status_msg = f"AP '{ssid}' live"
+            self._status_msg = tr("AP '{ssid}' live").format(ssid=ssid)
 
     def _deauth_loop(self, iface: str, bssid: str, channel: str) -> None:
         hal = self._ctx.hal
@@ -636,4 +632,4 @@ ESC     Exit
                 pass
 
         with self._lock:
-            self._status_msg = "Stopped"
+            self._status_msg = tr("Stopped")

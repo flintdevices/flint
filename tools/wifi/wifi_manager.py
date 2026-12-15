@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 
 import threading
 from typing import Any
@@ -19,49 +20,17 @@ from tools.wifi._firmware_view import FirmwareView
 from tools.wifi._monitor_view import MonitorView
 
 # AP table columns and widths (px) for _render_networks
-_AP_COLUMNS  = ["SSID", "dBm", "SEC"]
+_AP_COLUMNS  = [N_('SSID'), N_('dBm'), N_('SEC')]
 _AP_COL_WIDTHS = [132, 50, 44]
 
 
 @flint_tool
 class WifiManagerTool(NavigationMixin):
     id = "wifi_manager"
-    name = "Settings"
-    category = "WiFi"
+    name = N_('Settings')
+    category = N_('WiFi')
     icon = chr(0xF1EB)  # fa-wifi
-    help_text = """\
-Connect to, disconnect from, and manage Wi-Fi networks.
-
-# Controls — Status
-OK      Toggle radio on/off
-4       Radio on/off (same as OK)
-5       Networks: join and scan
-6       Monitor: source and adapters
-7       Firmware: activate/restore nexmon
-ESC     Exit
-
-# Controls — Networks
-▲▼      Navigate APs
-OK      Connect / Disconnect
-4       Join the selected network
-5       Rescan
-ESC     Back to Status
-
-# Controls — Monitor
-4       Toggle source: USB Dongle / Onboard (nexmon)
-▲▼      Select an adapter
-OK      Toggle monitor / managed
-5       Detect adapters again
-6       Firmware
-ESC     Back to Status
-
-# Controls — Firmware
-OK      Activate nexmon firmware
-4       Restore stock firmware (when active)
-ESC     Back to Status
-
-Turning the radio off also turns off onboard monitor mode.
-"""
+    help_text = N_('Connect to, disconnect from, and manage Wi-Fi networks.\n\n# Controls — Status\nOK      Toggle radio on/off\n4       Radio on/off (same as OK)\n5       Networks: join and scan\n6       Monitor: source and adapters\n7       Firmware: activate/restore nexmon\nESC     Exit\n\n# Controls — Networks\n▲▼      Navigate APs\nOK      Connect / Disconnect\n4       Join the selected network\n5       Rescan\nESC     Back to Status\n\n# Controls — Monitor\n4       Toggle source: USB Dongle / Onboard (nexmon)\n▲▼      Select an adapter\nOK      Toggle monitor / managed\n5       Detect adapters again\n6       Firmware\nESC     Back to Status\n\n# Controls — Firmware\nOK      Activate nexmon firmware\n4       Restore stock firmware (when active)\nESC     Back to Status\n\nTurning the radio off also turns off onboard monitor mode.\n')
 
     _STATUS_ICON = chr(0xF1EB)  # fa-wifi
 
@@ -451,16 +420,16 @@ Turning the radio off also turns off onboard monitor mode.
         state = self._snapshot()
 
         # ── MANAGED ──────────────────────────────────────────────────────────
-        c.text((x, y), "MANAGED", fill=t.accent, font=font_xs)
+        c.text((x, y), tr('MANAGED'), fill=t.accent, font=font_xs)
         y += 12
         if not state["radio_probed"]:
-            c.text((x + 4, y), "Checking radio...", fill=t.muted, font=font_xs)
+            c.text((x + 4, y), tr('Checking radio...'), fill=t.muted, font=font_xs)
         elif state["radio_error"]:
             c.text((x + 4, y), str(state["radio_error"])[:32], fill=ERROR, font=font_xs)
         elif self._radio_busy:
-            c.text((x + 4, y), "Updating radio...", fill=WARNING, font=font_xs)
+            c.text((x + 4, y), tr('Updating radio...'), fill=WARNING, font=font_xs)
         elif not self._status.get("enabled"):
-            c.text((x + 4, y), "RADIO OFF", fill=ERROR, font=font_xs)
+            c.text((x + 4, y), tr('RADIO OFF'), fill=ERROR, font=font_xs)
         elif self._status.get("connected_ssid"):
             ssid = self._status["connected_ssid"]
             ip = self._status.get("ip") or ""
@@ -472,21 +441,21 @@ Turning the radio off also turns off onboard monitor mode.
                 ssid_w = len(ssid_label) * 6
             c.text((x + 4 + ssid_w + 6, y), ip, fill=t.muted, font=font_xs)
         else:
-            c.text((x + 4, y), "NOT CONNECTED", fill=t.muted, font=font_xs)
+            c.text((x + 4, y), tr('NOT CONNECTED'), fill=t.muted, font=font_xs)
         y += 12
 
         c.line([(x, y), (img.width - x, y)], fill=t.muted, width=1)
         y += 4
 
         # ── MONITOR ──────────────────────────────────────────────────────────
-        c.text((x, y), "MONITOR", fill=t.accent, font=font_xs)
+        c.text((x, y), tr('MONITOR'), fill=t.accent, font=font_xs)
         y += 12
         monitor_source = state["monitor_source"]
         monitor_iface = state["monitor_iface"]
 
         if not state["monitor_probed"]:
-            source_label = "Onboard (nexmon)" if state["source_pref"] == "onboard" else "USB Dongle"
-            c.text((x + 4, y), f"{source_label} selected", fill=t.muted, font=font_xs)
+            source_label = tr('Onboard (nexmon)') if state["source_pref"] == "onboard" else tr('USB Dongle')
+            c.text((x + 4, y), tr('{source_label} selected').format(source_label=source_label), fill=t.muted, font=font_xs)
         elif state["monitor_error"]:
             c.text((x + 4, y), str(state["monitor_error"])[:32], fill=ERROR, font=font_xs)
         elif monitor_iface:
@@ -497,24 +466,24 @@ Turning the radio off also turns off onboard monitor mode.
                 iface_w = len(monitor_iface) * 6
             c.text((x + 4 + iface_w + 6, y), monitor_source, fill=t.muted, font=font_xs)
         else:
-            c.text((x + 4, y), "UNAVAILABLE", fill=ERROR, font=font_xs)
+            c.text((x + 4, y), tr('UNAVAILABLE'), fill=ERROR, font=font_xs)
         y += 12
 
         c.line([(x, y), (img.width - x, y)], fill=t.muted, width=1)
         y += 4
 
         # ── RADIO ─────────────────────────────────────────────────────────────
-        c.text((x, y), "RADIO", fill=t.accent, font=font_xs)
+        c.text((x, y), tr('RADIO'), fill=t.accent, font=font_xs)
         y += 12
         if not state["radio_probed"]:
-            c.text((x + 4, y), "Checking radio...", fill=t.muted, font=font_xs)
+            c.text((x + 4, y), tr('Checking radio...'), fill=t.muted, font=font_xs)
         elif state["radio_error"]:
-            c.text((x + 4, y), "Unavailable", fill=ERROR, font=font_xs)
+            c.text((x + 4, y), tr('Unavailable'), fill=ERROR, font=font_xs)
         elif self._status.get("enabled"):
             ch = self._status.get("channel")
             rssi = self._status.get("rssi")
             band = self._channel_band(ch)
-            parts = ["ON"]
+            parts = [tr('ON')]
             if ch is not None:
                 parts.append(f"ch{ch}")
             if band:
@@ -523,54 +492,54 @@ Turning the radio off also turns off onboard monitor mode.
                 parts.append(f"{rssi}dBm")
             c.text((x + 4, y), " · ".join(parts), fill=SUCCESS, font=font_xs)
         else:
-            c.text((x + 4, y), "OFF", fill=ERROR, font=font_xs)
+            c.text((x + 4, y), tr('OFF'), fill=ERROR, font=font_xs)
 
         radio_action = (
-            "Busy"
+            tr('Busy')
             if self._radio_busy
-            else "Wait"
+            else tr('Wait')
             if not state["radio_probed"]
-            else "Retry"
+            else tr('Retry')
             if state["radio_error"]
-            else "Radio"
+            else tr('Radio')
         )
-        render_action_bar(c, img, [radio_action, "Nets", "Setup", "Firm"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5, 6, 7
+        render_action_bar(c, img, [radio_action, tr('Nets'), tr('Setup'), tr('Firm')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5, 6, 7
 
     def _render_networks(self, c, img, t, y, font_sm, font_xs) -> None:
         x = t.padding_x
 
         if self._radio_busy:
-            c.text((x, y), "RADIO UPDATING...", fill=WARNING, font=font_sm)
-            render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
+            c.text((x, y), tr('RADIO UPDATING...'), fill=WARNING, font=font_sm)
+            render_key_hints(c, img, [("◀", tr('Status'))], text_color=t.muted)
             return
 
         if not self._radio_probed:
-            c.text((x, y), "Checking radio...", fill=t.muted, font=font_sm)
-            render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
+            c.text((x, y), tr('Checking radio...'), fill=t.muted, font=font_sm)
+            render_key_hints(c, img, [("◀", tr('Status'))], text_color=t.muted)
             return
 
         if self._radio_error:
             c.text((x, y), str(self._radio_error)[:48], fill=ERROR, font=font_xs)
-            render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
+            render_key_hints(c, img, [("◀", tr('Status'))], text_color=t.muted)
             return
 
         if not self._status.get("enabled"):
-            c.text((x, y), "RADIO IS OFF", fill=WARNING, font=font_sm)
-            render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
+            c.text((x, y), tr('RADIO IS OFF'), fill=WARNING, font=font_sm)
+            render_key_hints(c, img, [("◀", tr('Status'))], text_color=t.muted)
             return
 
         if self._connecting:
-            c.text((x, y), "CONNECTING...", fill=WARNING, font=font_sm)
-            render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
+            c.text((x, y), tr('CONNECTING...'), fill=WARNING, font=font_sm)
+            render_key_hints(c, img, [("◀", tr('Status'))], text_color=t.muted)
             return
 
         if self._scanning:
-            c.text((x, y), "SCANNING...", fill=WARNING, font=font_sm)
-            render_key_hints(c, img, [("◀", "Status")], text_color=t.muted)
+            c.text((x, y), tr('SCANNING...'), fill=WARNING, font=font_sm)
+            render_key_hints(c, img, [("◀", tr('Status'))], text_color=t.muted)
             return
 
         if self._editor:
-            c.text((x, y), "PASSWORD", fill=t.muted, font=font_xs)
+            c.text((x, y), tr('PASSWORD'), fill=t.muted, font=font_xs)
             y += 14
             ap = self._pending_ap
             ssid = ap["ssid"] if ap else ""
@@ -583,7 +552,7 @@ Turning the radio off also turns off onboard monitor mode.
             rect = (x, y, img.width - x * 2, img.height - y - ACTION_BAR_H - 1)  # ADR-0023: always draws the action bar below
             self._ap_table.render(c, img, rect)
 
-        render_action_bar(c, img, ["Join", "Scan"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+        render_action_bar(c, img, [tr('Join'), tr('Scan')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     # ------------------------------------------------------------------
     # Input
@@ -748,7 +717,7 @@ Turning the radio off also turns off onboard monitor mode.
         connected_ssid = self._status.get("connected_ssid")
         if ap.get("ssid") == connected_ssid:
             self._modal = Modal(
-                "Disconnect?",
+                tr('Disconnect?'),
                 ap["ssid"],
                 on_result=lambda yes: self._on_disconnect_modal(ctx, yes),
             )
@@ -764,7 +733,7 @@ Turning the radio off also turns off onboard monitor mode.
                 self._start_connect(ctx, _ap_copy, pw)
 
             push = open_text_entry(
-                "Password", "", _on_pw, ctx.capabilities.has_keyboard, context="WiFi Manager",
+                tr('Password'), "", _on_pw, ctx.capabilities.has_keyboard, context="WiFi Manager",
             )
             if push is None:
                 self._editor = StringEditor(initial="")
@@ -829,7 +798,7 @@ Turning the radio off also turns off onboard monitor mode.
                 ssid = f"*{ssid}"
             rows.append([ssid, rssi, sec])
         table = ScrollableTable(
-            columns=_AP_COLUMNS,
+            columns=[tr(column) for column in _AP_COLUMNS],
             col_widths=_AP_COL_WIDTHS,
             rows=rows,
             selected_index=self._cursor,

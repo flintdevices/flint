@@ -15,7 +15,7 @@ _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
-.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy deploy-fast deploy-require-host run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship i18n-extract i18n-update i18n-check i18n-status i18n-compile i18n-init
+.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy deploy-fast deploy-require-host run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship i18n-extract i18n-update i18n-check i18n-status i18n-baseline i18n-sync i18n-compile i18n-init
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airodump-ng aplay arp-scan avahi-browse \
@@ -56,8 +56,17 @@ i18n-update: i18n-extract
 	  echo "[i18n] no catalogs to update"; \
 	fi
 
+# One command after touching user-visible text: merge new strings into every
+# catalog, then list what still needs a translation or a fuzzy review.
+i18n-sync: i18n-update
+	-$(VENV)/bin/i18n-check
+
 i18n-check:
 	$(VENV)/bin/i18n-check
+
+# Rewrite the untranslated baselines (must only shrink; review the diff).
+i18n-baseline:
+	$(VENV)/bin/i18n-check --update-baseline
 
 i18n-status:
 	$(VENV)/bin/i18n-check --status

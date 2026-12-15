@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import threading
 import time
 from datetime import datetime
@@ -44,28 +45,21 @@ def _writable_loot_dir() -> Path:
 @flint_tool
 class HandshakeCapture(NavigationMixin):
     id = "handshake_capture"
-    name = "Handshake Capture"
-    category = "WiFi"
+    name = N_('Handshake Capture')
+    category = N_('WiFi')
     icon = chr(0xF1EB)  # fa-wifi
-    help_text = """\
-Captures WPA/WPA2 4-way handshakes via deauth + sniff.
-
-# Controls
-▲▼      Select target AP
-OK      Start / stop capture
-ESC     Exit
-"""
+    help_text = N_('Captures WPA/WPA2 4-way handshakes via deauth + sniff.\n\n# Controls\n▲▼      Select target AP\nOK      Start / stop capture\nESC     Exit\n')
     dependencies = [
         Dependency(name="airodump-ng", required=True),
         Dependency(name="aireplay-ng", required=False),
     ]
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="bssid", label="AP BSSID", type="string", default=""),
-        ParamDef(key="channel", label="Channel", type="int", default=0, min=0, max=14),
-        ParamDef(key="deauth", label="Deauth", type="bool", default=True),
-        ParamDef(key="iface", label="Iface", type="string", default="wlan0mon"),
-        ParamDef(key="write_prefix", label="Save As", type="string", default=""),
+        ParamDef(key="bssid", label=tr('AP BSSID'), type="string", default=""),
+        ParamDef(key="channel", label=tr('Channel'), type="int", default=0, min=0, max=14),
+        ParamDef(key="deauth", label=tr('Deauth'), type="bool", default=True),
+        ParamDef(key="iface", label=tr('Iface'), type="string", default="wlan0mon"),
+        ParamDef(key="write_prefix", label=tr('Save As'), type="string", default=""),
     ]
 
     def __init__(self) -> None:
@@ -103,17 +97,17 @@ ESC     Exit
 
         self._ctx = ctx
         self._param_screen = ParamScreen(
-            title="Handshake",
+            title=tr('Handshake'),
             params=[
-                ParamDef(key="bssid", label="AP BSSID", type="string",
+                ParamDef(key="bssid", label=tr('AP BSSID'), type="string",
                          default=str(args.get("bssid", ""))),
-                ParamDef(key="channel", label="Channel", type="int",
+                ParamDef(key="channel", label=tr('Channel'), type="int",
                          default=int(args.get("channel", 0) or 0)),
-                ParamDef(key="deauth", label="Deauth", type="bool",
+                ParamDef(key="deauth", label=tr('Deauth'), type="bool",
                          default=bool(args.get("deauth", True))),
-                ParamDef(key="iface", label="Iface", type="string",
+                ParamDef(key="iface", label=tr('Iface'), type="string",
                          default=str(args.get("iface", monitor_iface))),
-                ParamDef(key="write_prefix", label="Save As", type="string",
+                ParamDef(key="write_prefix", label=tr('Save As'), type="string",
                          default=write_prefix),
             ],
         )
@@ -229,30 +223,30 @@ ESC     Exit
         default_prefix = str(_writable_loot_dir() / f"hs_{ts}")
 
         self._param_screen = ParamScreen(
-            title="Handshake",
+            title=tr('Handshake'),
             params=[
                 ParamDef(
-                    key="bssid", label="AP BSSID", type="string", default="",
-                    description="Target AP BSSID (required)",
+                    key="bssid", label=tr('AP BSSID'), type="string", default="",
+                    description=tr('Target AP BSSID (required)'),
                 ),
                 ParamDef(
-                    key="channel", label="Channel", type="int", default=0,
+                    key="channel", label=tr('Channel'), type="int", default=0,
                     min=0, max=14,
-                    description="AP channel (0 = all)",
+                    description=tr('AP channel (0 = all)'),
                 ),
                 ParamDef(
-                    key="deauth", label="Deauth", type="bool", default=True,
-                    description="Send deauth to force re-association",
+                    key="deauth", label=tr('Deauth'), type="bool", default=True,
+                    description=tr('Send deauth to force re-association'),
                 ),
                 ParamDef(
-                    key="iface", label="Iface", type="iface",
+                    key="iface", label=tr('Iface'), type="iface",
                     default=default_iface, choices=ifaces,
-                    description="Monitor-mode interface",
+                    description=tr('Monitor-mode interface'),
                 ),
                 ParamDef(
-                    key="write_prefix", label="Save As", type="string",
+                    key="write_prefix", label=tr('Save As'), type="string",
                     default=default_prefix,
-                    description="Output .cap file prefix",
+                    description=tr('Output .cap file prefix'),
                 ),
             ],
         )
@@ -282,7 +276,7 @@ ESC     Exit
         self._nav_push("CAPTURE")
         self._running = True
         self._error = None
-        self._status = "Starting airodump-ng..."
+        self._status = tr("Starting airodump-ng...")
         self._eapol_count = 0
         self._stop_event.clear()
         threading.Thread(target=self._capture_worker, daemon=True).start()
@@ -299,7 +293,7 @@ ESC     Exit
             send_deauth = bool(v.get("deauth", False))
             bssid = str(v.get("bssid", "")).strip()
 
-            self._status = "Capturing..."
+            self._status = tr("Capturing...")
 
             # Optional deauth burst
             if send_deauth and bssid:
@@ -310,16 +304,20 @@ ESC     Exit
             def _on_capture_line(line: str) -> None:
                 if "EAPOL" in line or "WPA handshake" in line:
                     self._eapol_count += 1
-                    self._status = f"Handshake! ({self._eapol_count})"
+                    self._status = tr("Handshake! ({count})").format(
+                        count=self._eapol_count
+                    )
 
             self._ctx.hal.sys_spawn(argv, _on_capture_line, self._stop_event.is_set)
 
             prefix = str(v.get("write_prefix", "")).strip()
             if prefix:
                 self._cap_file = f"{prefix}-01.cap"
-                self._status = f"Saved: {Path(self._cap_file).name}"
+                self._status = tr("Saved: {filename}").format(
+                    filename=Path(self._cap_file).name
+                )
             else:
-                self._status = "Done"
+                self._status = tr("Done")
 
         except Exception as e:
             self._error = str(e)
@@ -347,19 +345,19 @@ ESC     Exit
         c.text((_PAD_X, 3), title, fill=_t.accent, font=font)
 
     def _render_config(self, c: ScaledDraw, img, _t: Theme) -> None:
-        self._render_header(c, img, "HANDSHAKE CAPTURE", _t)
+        self._render_header(c, img, tr('HANDSHAKE CAPTURE'), _t)
         if self._param_screen is not None:
             self._param_screen.render(c, img, _t)
 
     def _render_capture(self, c: ScaledDraw, img, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
-        self._render_header(c, img, "HANDSHAKE CAPTURE", _t)
+        self._render_header(c, img, tr('HANDSHAKE CAPTURE'), _t)
 
         y = _HEADER_H + _PAD_Y + 4
 
         status_color = INFO if self._running else _t.muted
         indicator = "● " if self._running else "■ "
-        c.text((_PAD_X, y), f"{indicator}{self._status[:38]}", fill=status_color, font=font)
+        c.text((_PAD_X, y), tr('{indicator}{value_1}').format(indicator=indicator, value_1=self._status[:38]), fill=status_color, font=font)
         y += 14
 
         c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=_t.muted)
@@ -370,28 +368,28 @@ ESC     Exit
             bssid = str(v.get("bssid", "")).strip()
             iface = str(v.get("iface", ""))
             channel = v.get("channel", 0)
-            c.text((_PAD_X, y), f"AP:    {bssid or '(any)'}", fill=_t.fg, font=font)
+            c.text((_PAD_X, y), tr('AP:    {value_0}').format(value_0=bssid or '(any)'), fill=_t.fg, font=font)
             y += 12
-            c.text((_PAD_X, y), f"Iface: {iface}", fill=_t.muted, font=font)
+            c.text((_PAD_X, y), tr('Iface: {iface}').format(iface=iface), fill=_t.muted, font=font)
             y += 12
             if channel and int(channel) > 0:
-                c.text((_PAD_X, y), f"Chan:  {channel}", fill=_t.muted, font=font)
+                c.text((_PAD_X, y), tr('Chan:  {channel}').format(channel=channel), fill=_t.muted, font=font)
                 y += 12
 
         c.text(
             (_PAD_X, y),
-            f"EAPOL: {self._eapol_count}",
+            tr('EAPOL: {value_0}').format(value_0=self._eapol_count),
             fill=SUCCESS if self._eapol_count > 0 else _t.muted,
             font=font,
         )
         y += 12
 
         if self._cap_file:
-            c.text((_PAD_X, y), f"File: {Path(self._cap_file).name[:32]}", fill=SUCCESS, font=font)
+            c.text((_PAD_X, y), tr('File: {value_0}').format(value_0=Path(self._cap_file).name[:32]), fill=SUCCESS, font=font)
             y += 12
 
         if self._error:
-            c.text((_PAD_X, y), f"ERR: {self._error[:40]}", fill=ERROR, font=font)
+            c.text((_PAD_X, y), tr('ERR: {value_0}').format(value_0=self._error[:40]), fill=ERROR, font=font)
 
-        hint_label = "Stop" if self._running else "Back"
+        hint_label = tr('Stop') if self._running else tr('Back')
         render_key_hints(c, img, [("OK", hint_label)], text_color=_t.muted)

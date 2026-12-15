@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import threading
 import time
 from typing import Any, Callable
@@ -21,7 +22,7 @@ _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = ROW_H  # tracks pixie.widgets.scrollable_table's row height
 
-_COL_HEADERS = ["SSID", "BSSID", "CH", "RSSI"]
+_COL_HEADERS = [N_('SSID'), N_('BSSID'), N_('CH'), N_('RSSI')]
 # BSSID column width derived from the live font instead of a flat pixel
 # literal tuned against the old 9px font — at 12px (ADR-0020) a fixed-format
 # BSSID ("AA:BB:CC:DD:EE:FF", 17 chars) no longer fit in 110px and bled into
@@ -33,17 +34,10 @@ _COL_WIDTHS  = [110,    _BSSID_W, 24,   40]
 @flint_tool
 class BeaconMonitor:
     id = "beacon_monitor"
-    name = "BEACON MONITOR"
-    category = "WiFi"
+    name = N_('BEACON MONITOR')
+    category = N_('WiFi')
     icon = chr(0xF1EB)  # fa-wifi
-    help_text = """\
-Passively monitors 802.11 beacon frames and lists nearby APs.
-
-# Controls
-OK      Start / stop
-▲▼      Scroll
-ESC     Exit
-"""
+    help_text = N_('Passively monitors 802.11 beacon frames and lists nearby APs.\n\n# Controls\nOK      Start / stop\n▲▼      Scroll\nESC     Exit\n')
 
     cli_params: list[ParamDef] = []
 
@@ -152,15 +146,15 @@ ESC     Exit
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(c, img, "BEACON MONITOR", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr('BEACON MONITOR'), title_color=_t.accent, bg_color=_t.status_bg)
 
         status_color = INFO if self._running else _t.muted
-        status_text = "LIVE" if self._running else "IDLE"
+        status_text = tr('LIVE') if self._running else tr('IDLE')
         c.text((w - 30, 3), status_text, font=font_sm, fill=status_color)
 
         if self._error:
-            c.text((_PAD_X, _HEADER_H + 8), f"ERR: {self._error[:44]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, _HEADER_H + 8), tr('ERR: {value_0}').format(value_0=self._error[:44]), font=font_xs, fill=ERROR)
+            render_key_hints(c, img, [("OK", tr('Retry')), ("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         content_top = _HEADER_H + _PAD_Y
@@ -168,7 +162,7 @@ ESC     Exit
         content_h = content_bottom - content_top
 
         if not self._beacons:
-            msg = "Scanning..." if self._running else "No beacons"
+            msg = tr('Scanning...') if self._running else tr('No beacons')
             c.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=_t.muted)
         else:
             rows = [
@@ -182,7 +176,7 @@ ESC     Exit
             ]
             if self._table is None:
                 self._table = ScrollableTable(
-                    columns=_COL_HEADERS,
+                    columns=[tr(column) for column in _COL_HEADERS],
                     col_widths=_COL_WIDTHS,
                     rows=rows,
                 )
@@ -192,7 +186,7 @@ ESC     Exit
             table_rect = (_PAD_X, content_top, w - _PAD_X, content_h)
             self._table.render(c, img, table_rect)
 
-        hint = [("OK", "Stop"), ("ESC", "Exit")] if self._running else [("OK", "Scan"), ("ESC", "Exit")]
+        hint = [("OK", tr('Stop')), ("ESC", tr('Exit'))] if self._running else [("OK", tr('Scan')), ("ESC", tr('Exit'))]
         render_key_hints(c, img, hint, text_color=_t.muted)
 
     # ------------------------------------------------------------------

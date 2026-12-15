@@ -13,6 +13,7 @@ Porting the existing 14 dongle-based monitor tools to optionally use the
 onboard chip instead is tracked as backlog (see ADR-0033).
 """
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 
 import threading
 from collections import deque
@@ -35,20 +36,10 @@ _MAX_SAMPLES = 60
 @flint_tool
 class NexmonMonitorTool:
     id = "nexmon_monitor"
-    name = "NEXMON SNIFFER"
-    category = "WiFi"
+    name = N_('NEXMON SNIFFER')
+    category = N_('WiFi')
     icon = chr(0xF201)  # fa-chart-line
-    help_text = """\
-Live frame-rate counter over nexmon monitor mode on the onboard
-WiFi chip (CardputerZero only). No radiotap, no injection — this
-counts frames, it does not decode them.
-
-Requires nexmon firmware active first (Wi-Fi > Settings > Firmware).
-
-# Controls
-OK      Start / stop
-ESC     Exit (stops monitor mode)
-"""
+    help_text = N_('Live frame-rate counter over nexmon monitor mode on the onboard\nWiFi chip (CardputerZero only). No radiotap, no injection — this\ncounts frames, it does not decode them.\n\nRequires nexmon firmware active first (Wi-Fi > Settings > Firmware).\n\n# Controls\nOK      Start / stop\nESC     Exit (stops monitor mode)\n')
 
     def __init__(self) -> None:
         self._ctx: Any = None
@@ -57,7 +48,7 @@ ESC     Exit (stops monitor mode)
         self._error: str | None = None
         self._rate_samples: deque[float] = deque(maxlen=_MAX_SAMPLES)
         self._stop_event = threading.Event()
-        self._chart = LineChart(samples=[], label="fps")
+        self._chart = LineChart(samples=[], label=tr('fps'))
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -139,28 +130,28 @@ ESC     Exit (stops monitor mode)
         font_xs = _default_font(_t.font_size_xs)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "NEXMON SNIFFER", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr('NEXMON SNIFFER'), title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top = HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
 
         if self._error:
-            c.text((_PAD_X, content_top + 6), f"ERR: {self._error[:44]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, content_top + 6), tr('ERR: {value_0}').format(value_0=self._error[:44]), font=font_xs, fill=ERROR)
+            render_key_hints(c, img, hints=[("OK", tr('Retry')), ("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         samples = list(self._rate_samples)
         if self._running:
-            c.text((_PAD_X, content_top), "MONITOR ON · wlan0", fill=SUCCESS, font=font_xs)
+            c.text((_PAD_X, content_top), tr('MONITOR ON · wlan0'), fill=SUCCESS, font=font_xs)
             if not samples:
-                c.text((_PAD_X, content_top + 14), "Listening...", fill=_t.muted, font=font_xs)
+                c.text((_PAD_X, content_top + 14), tr('Listening...'), fill=_t.muted, font=font_xs)
             else:
                 self._chart.samples = [float(s) for s in samples]
                 self._chart.color = _t.accent
                 chart_rect = (_PAD_X, content_top + 12, w - _PAD_X * 2, content_bottom - content_top - 14)
                 self._chart.render(c, img, chart_rect)
         else:
-            c.text((_PAD_X, content_top + 6), "Press OK to start sniffing", fill=_t.muted, font=font_xs)
+            c.text((_PAD_X, content_top + 6), tr('Press OK to start sniffing'), fill=_t.muted, font=font_xs)
 
-        ok_label = "Stop" if self._running else "Start"
-        render_key_hints(c, img, hints=[("OK", ok_label), ("ESC", "Exit")], text_color=_t.muted)
+        ok_label = tr('Stop') if self._running else tr('Start')
+        render_key_hints(c, img, hints=[("OK", ok_label), ("ESC", tr('Exit'))], text_color=_t.muted)
