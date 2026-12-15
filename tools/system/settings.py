@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import dataclasses
+
 from flint.core.prefs import Prefs, PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
@@ -33,6 +35,7 @@ ESC     Exit
 """
 
     def __init__(self) -> None:
+        self._prefs: Prefs = Prefs()
         self._theme = _THEME_CHOICES[0]
         self._menu_mode = _MENU_CHOICES[0]
         self._beep_enabled: bool = True
@@ -84,6 +87,7 @@ ESC     Exit
 
     def init(self, ctx) -> None:
         prefs = PrefsStore.load()
+        self._prefs = prefs
         self._theme = prefs.theme
         self._menu_mode = prefs.menu_mode
         self._shortcut_up = prefs.shortcut_up
@@ -105,7 +109,8 @@ ESC     Exit
         if self._screen is None:
             return None
         if key == "BACK":
-            PrefsStore.save(Prefs(
+            PrefsStore.save(dataclasses.replace(
+                self._prefs,
                 theme=self._theme,
                 menu_mode=self._menu_mode,
                 shortcut_up=self._shortcut_up,
