@@ -12,6 +12,7 @@ import threading
 import time
 from typing import Any, Callable
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import ERROR, SUCCESS, WARNING
@@ -33,7 +34,7 @@ _PAD_Y    = 4
 _SELECT_TIMEOUT_S = 8.0     # generous: the user places the tag after triggering select
 _APDU_TIMEOUT_S   = 3.0
 _MAX_LINES        = 500     # transcript is trimmed, not unbounded
-_STEPS            = ["Select", "Send", "Reply"]
+_STEPS            = (N_("Select"), N_("Send"), N_("Reply"))
 
 
 def _is_hex_apdu(text: str) -> "bytes | None":
@@ -51,10 +52,10 @@ def _is_hex_apdu(text: str) -> "bytes | None":
 @flint_tool
 class NfcApduTool:
     id       = "nfc_apdu"
-    name     = "APDU Shell"
-    category = "NFC"
+    name     = N_("APDU Shell")
+    category = N_("NFC")
     icon     = None
-    help_text = """\
+    help_text = N_("""\
 Sends raw ISO 7816 APDU commands to a selected ISO-DEP (14443-4A) tag --
 DESFire, EMV, MIFARE Plus SL3, NTAG 4xx, and other ISO-DEP-compatible cards.
 Manual exploration: no protocol above ISO-DEP is assumed.
@@ -67,10 +68,10 @@ OK      Select a tag; once selected, enter and send an APDU (hex)
 ESC     Cancel text entry, else close the session and exit
 
 APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
-"""
+""")
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="apdu", label="APDU (hex)", type="string", default="00A4040000"),
+        ParamDef(key="apdu", label=N_("APDU (hex)"), type="string", default="00A4040000"),
     ]
 
     def __init__(self) -> None:
@@ -115,7 +116,7 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
             self._busy = True
         self._error = None
         self._started = time.monotonic()
-        self._log("selecting an ISO-DEP tag...", None)
+        self._log(tr("selecting an ISO-DEP tag..."), None)
         try:
             found = self._ctx.hal.nfc_apdu_select(timeout_s=_SELECT_TIMEOUT_S)
         except Exception as exc:
@@ -135,7 +136,7 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
     def _send_apdu(self, text: str) -> None:
         apdu = _is_hex_apdu(text)
         if apdu is None:
-            self._log(f"invalid hex: {text}"[:64], ERROR)
+            self._log(tr("invalid hex: {value}").format(value=text)[:64], ERROR)
             return
         with self._lock:
             if self._busy:
@@ -149,13 +150,13 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         try:
             response = self._ctx.hal.nfc_apdu_transceive(apdu, timeout_s=_APDU_TIMEOUT_S)
         except Exception as exc:
-            self._log(f"error: {exc}"[:64], ERROR)
+            self._log(tr("error: {value}").format(value=exc)[:64], ERROR)
             self._error = str(exc) or type(exc).__name__
             self._selected = None  # the session broke; the tag must be re-selected
             self._busy = False
             return
         if response is None:
-            self._log("no response (tag lost?)", ERROR)
+            self._log(tr("no response (tag lost?)"), ERROR)
             self._error = "no tag found (tag lost?)"
             self._selected = None
             self._busy = False
@@ -177,7 +178,10 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         def _on_submit(value: str) -> None:
             self._send_apdu(value)
 
-        push = open_text_entry("APDU (hex)", "", _on_submit, self._ctx.capabilities.has_keyboard, context="NFC APDU")
+        push = open_text_entry(
+            tr("APDU (hex)"), "", _on_submit, self._ctx.capabilities.has_keyboard,
+            context=tr("NFC APDU"),
+        )
         if push is not None:
             return push
         self._editor = StringEditor("")
@@ -225,7 +229,7 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         _t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "NFC APDU", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("NFC APDU"), title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top = _HEADER_H + _PAD_Y
         # ADR-0023: matches _render_footer's own condition for drawing the
@@ -238,14 +242,16 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
             if self._error:
                 draw_error(c, img, _t, body, self._error)
             else:
-                draw_waiting(c, img, _t, body, "Tap a tag",
-                             ["Place an ISO-DEP card", "(bank card, DESFire...)", "flat on the reader."],
+                draw_waiting(c, img, _t, body, tr("Tap a tag"),
+                             [tr("Place an ISO-DEP card"), tr("(bank card, DESFire...)"),
+                              tr("flat on the reader.")],
                              elapsed=time.monotonic() - self._started, timeout=_SELECT_TIMEOUT_S)
             self._render_footer(c, img, _t)
             return
 
         step = 2 if self._replied else 1
-        StepTracker(_STEPS, step).render(c, img, (_PAD_X, content_top, w - 2 * _PAD_X, STEPS_H))
+        StepTracker([tr(label) for label in _STEPS], step).render(
+            c, img, (_PAD_X, content_top, w - 2 * _PAD_X, STEPS_H))
         if self._busy:   # a command is in flight: moving bar, never a frozen screen
             ProgressBar(anim_phase(), color=_t.accent).render(
                 c, img, (_PAD_X, content_top + STEPS_H, w - 2 * _PAD_X, 4))
@@ -268,7 +274,7 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
 
     def _paint_entry(self, cc, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_sm)
-        cc.text((_PAD_X, 0), "APDU (hex):", font=font_sm, fill=_t.muted)
+        cc.text((_PAD_X, 0), tr("APDU (hex):"), font=font_sm, fill=_t.muted)
         assert self._editor is not None
         cc.text((_PAD_X, _t.font_size_sm + 4), self._editor.display, font=font_sm, fill=_t.fg)
 
@@ -285,11 +291,15 @@ APDU input accepts spaces ("00 A4 04 00 ...") or a bare hex string.
         # ADR-0022: the action bar (Send/Clear on keys 4/5) only once a tag is
         # selected and no APDU is being typed; text hints otherwise.
         if self._editor is not None:
-            render_key_hints(c, img, [("OK", "Send"), ("ESC", "Cancel")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", tr("Send")), ("ESC", tr("Cancel"))], text_color=_t.muted)
         elif self._selected is None:
-            render_key_hints(c, img, [("OK", "Select"), ("ESC", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", tr("Select")), ("ESC", tr("Exit"))], text_color=_t.muted)
         else:
-            render_action_bar(c, img, ["Send", "Clear"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
+            render_action_bar(
+                c, img, [tr("Send"), tr("Clear")],
+                base_centers=self._ctx.capabilities.action_slot_centers,
+                key_labels=self._ctx.capabilities.action_slot_key_labels,
+            )
 
     # -- CLI support (Track 2) ------------------------------------------------ #
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 
+from flint.core.i18n import tr
 from flint.display.config import _default_font
 from flint.display.theme import WARNING
 from flint.ui.primitives import draw_alert
@@ -24,12 +25,30 @@ def error_tips(error: "str | None") -> tuple[str, list[str]]:
     """(headline, tips) for an error string: what was tried, what to do next."""
     text = (error or "").lower()
     if "no iso-dep" in text or "no tag" in text:
-        return "No tag found", ["Place the tag flat on the reader,", "centered, and hold it still.", "Then press OK to retry."]
+        return tr("No tag found"), [
+            tr("Place the tag flat on the reader,"),
+            tr("centered, and hold it still."),
+            tr("Then press OK to retry."),
+        ]
     if "not an emv" in text:
-        return "Not a bank card", ["This tag does not speak EMV.", "Try a contactless bank card,", "then press OK."]
+        return tr("Not a bank card"), [
+            tr("This tag does not speak EMV."),
+            tr("Try a contactless bank card,"),
+            tr("then press OK."),
+        ]
     if "read-only" in text or "locked" in text:
-        return "Tag is locked", ["This tag cannot be written.", "Use a blank NTAG/Ultralight tag."]
-    return "Something went wrong", [(error or "Unknown error")[:36], "Check the module and press OK."]
+        return tr("Tag is locked"), [
+            tr("This tag cannot be written."),
+            tr("Use a blank NTAG/Ultralight tag."),
+        ]
+    if "no nfc hardware" in text:
+        return tr("No NFC hardware detected"), [
+            tr("Check the NFC module and press OK."),
+        ]
+    return tr("Something went wrong"), [
+        (error or tr("Unknown error"))[:36],
+        tr("Check the module and press OK."),
+    ]
 
 
 def draw_waiting(c, img, t, rect, title: str, lines: list[str], *,
@@ -47,7 +66,7 @@ def draw_waiting(c, img, t, rect, title: str, lines: list[str], *,
         by = y + 20 + len(lines) * 12 + 6
         ProgressBar(elapsed / timeout, color=WARNING).render(c, img, (tx, by, w - 68, 8))
         left = max(0, int(timeout - elapsed + 0.999))
-        c.text((tx, by + 10), f"{left}s left", font=small, fill=t.muted)
+        c.text((tx, by + 10), tr("{n}s left").format(n=left), font=small, fill=t.muted)
 
 
 def draw_card_status(c, img, t, rect, title: str, lines: list[str], *,

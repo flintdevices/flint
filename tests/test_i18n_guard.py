@@ -44,3 +44,22 @@ def test_listed_but_missing_file_fails(tmp_path, capsys):
 
 def test_the_shipped_migrated_list_is_clean():
     assert i18n_guard.main() == 0
+
+
+def test_nfc_modules_are_all_listed_as_migrated():
+    migrated = set(i18n_guard._load_migrated(i18n_guard._MIGRATED_FILE))
+    expected = {
+        "tools/nfc/_classic.py",
+        "tools/nfc/_emv.py",
+        "tools/nfc/_keys.py",
+        "tools/nfc/_library.py",
+        "tools/nfc/_ndef.py",
+        "tools/nfc/_nfcfile.py",
+        "tools/nfc/_visuals.py",
+        "tools/nfc/emv_read.py",
+        "tools/nfc/nfc.py",
+        "tools/nfc/nfc_apdu.py",
+        "tools/nfc/nfc_settings.py",
+    }
+
+    assert expected <= migrated

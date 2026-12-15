@@ -53,6 +53,90 @@ def test_nfc_tool_renders_home(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_classic_sector_header_keeps_zero_padding(tool, monkeypatch, use_language):
+    from types import SimpleNamespace
+
+    import tools.nfc.nfc as nfc
+
+    use_language("en", {})
+    titles = []
+    monkeypatch.setattr(
+        nfc, "draw_tool_header",
+        lambda _draw, _img, title, **_kwargs: titles.append(title),
+    )
+    monkeypatch.setattr(nfc, "render_key_hints", lambda *_args, **_kwargs: None)
+
+    class _Table:
+        def render(self, *_args, **_kwargs):
+            pass
+
+    class _Draw:
+        def rectangle(self, *_args, **_kwargs):
+            pass
+
+        def text(self, *_args, **_kwargs):
+            pass
+
+    tool._classic_attack_result = SimpleNamespace(
+        block_count=64,
+        sectors={1: SimpleNamespace(sector=1, key=None, key_type=None, blocks={})},
+    )
+    tool._classic_sector_detail = 1
+    tool._classic_block_table = _Table()
+    tool._render_read_classic_sector(
+        _Draw(), SimpleNamespace(width=320, height=170), None,
+    )
+
+    assert titles == ["SECTOR 01"]
+
+
+def test_saved_classic_blocked_reasons_use_translatable_composition(
+    tool, monkeypatch, use_language, tmp_path,
+):
+    from types import SimpleNamespace
+
+    import tools.nfc.nfc as nfc
+
+    use_language("pt_BR", {
+        "Can't write Classic cards yet (no keys)": "Não pode gravar",
+        "Mimic: not supported on this hardware": "Mimic indisponível",
+        "{write_reason} / {emulate_reason}": "{emulate_reason} -- {write_reason}",
+    })
+    from tools.nfc._nfcfile import build_mifare_classic
+
+    tool._lib.user_root = tmp_path / "nfc"
+    tool._lib.save(
+        "Classic",
+        build_mifare_classic(bytes.fromhex("04ABCDEF"), bytes.fromhex("0004"), 0x08, "1K", 64),
+    )
+    tool._saved_open = "Classic.nfc"
+    tool._enter_saved_file(tool._saved_open)
+    tool._saved_file_table = SimpleNamespace(
+        rows=None,
+        render=lambda *_args, **_kwargs: None,
+    )
+    tool._ctx = SimpleNamespace(capabilities=SimpleNamespace(
+        action_slot_centers=None, action_slot_key_labels=None,
+    ))
+    alerts = []
+    monkeypatch.setattr(nfc, "draw_tool_header", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(nfc, "render_action_bar", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        "flint.ui.primitives.draw_alert",
+        lambda _img, _rect, text, **_kwargs: alerts.append(text),
+    )
+
+    class _Draw:
+        def rectangle(self, *_args, **_kwargs):
+            pass
+
+    tool._render_saved_file(
+        _Draw(), SimpleNamespace(width=320, height=170), None,
+    )
+
+    assert alerts == ["Mimic indisponível -- Não pode gravar"]
+
+
 def test_nfc_tool_home_navigation_enters_read(tool, ctx, monkeypatch):
     # The mock HAL always has a tag ready, so _read_worker's background
     # thread can find one and leave "read" before this test's own next

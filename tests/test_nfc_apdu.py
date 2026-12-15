@@ -80,6 +80,29 @@ def test_render_with_theme_does_not_raise(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_invalid_apdu_transcript_status_is_translated(tool, use_language):
+    use_language("pt_BR", {"invalid hex: {value}": "hexadecimal inválido: {value}"})
+
+    tool._send_apdu("not hex")
+
+    assert tool._lines[-1][0] == "hexadecimal inválido: not hex"
+
+
+def test_selecting_apdu_status_is_translated(tool, use_language):
+    from types import SimpleNamespace
+
+    use_language("pt_BR", {
+        "selecting an ISO-DEP tag...": "Aguardando uma tag ISO-DEP...",
+    })
+    tool._ctx = SimpleNamespace(
+        hal=SimpleNamespace(nfc_apdu_select=lambda **_kwargs: None),
+    )
+
+    tool._select_worker()
+
+    assert tool._lines[0][0] == "Aguardando uma tag ISO-DEP..."
+
+
 def test_on_key_ok_does_not_raise(tool, ctx):
     tool.init(ctx)
     tool.on_key(ctx, "OK")

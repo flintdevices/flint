@@ -17,6 +17,17 @@ pixie/screens/rich_output_screen.py
 pixie/screens/virtual_keyboard_screen.py
 pixie/screens/warning_screen.py
 pixie/widgets/modal.py
+tools/nfc/_classic.py
+tools/nfc/_emv.py
+tools/nfc/_keys.py
+tools/nfc/_library.py
+tools/nfc/_ndef.py
+tools/nfc/_nfcfile.py
+tools/nfc/_visuals.py
+tools/nfc/emv_read.py
+tools/nfc/nfc.py
+tools/nfc/nfc_apdu.py
+tools/nfc/nfc_settings.py
 tools/wifi/_airodump.py
 tools/wifi/_chanhop.py
 tools/wifi/_firmware_view.py
