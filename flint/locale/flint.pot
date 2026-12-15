@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flint VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 14:49-0300\n"
+"POT-Creation-Date: 2026-12-15 15:03-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -20,10 +20,19 @@ msgstr ""
 msgid "! Tool Error"
 msgstr ""
 
+msgid "Accept"
+msgstr ""
+
 msgid "Back"
 msgstr ""
 
 msgid "Beep"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Check again"
 msgstr ""
 
 msgid ""
@@ -36,7 +45,16 @@ msgid ""
 "ESC     Exit\n"
 msgstr ""
 
+msgid "Continue"
+msgstr ""
+
 msgid "Cycle"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Empty directory"
 msgstr ""
 
 msgid "Exit"
@@ -54,13 +72,25 @@ msgstr ""
 msgid "Menu"
 msgstr ""
 
+msgid "Move"
+msgstr ""
+
+msgid "NO"
+msgstr ""
+
 msgid "Navigate"
 msgstr ""
 
 msgid "Open"
 msgstr ""
 
+msgid "Run"
+msgstr ""
+
 msgid "Scan"
+msgstr ""
+
+msgid "Screens"
 msgstr ""
 
 msgid "Scroll"
@@ -75,6 +105,9 @@ msgstr ""
 msgid "Shell Tools"
 msgstr ""
 
+msgid "Shift"
+msgstr ""
+
 msgid "Shortcut ▲"
 msgstr ""
 
@@ -87,10 +120,19 @@ msgstr ""
 msgid "Shortcut ◄"
 msgstr ""
 
+msgid "Stop"
+msgstr ""
+
 msgid "System"
 msgstr ""
 
 msgid "Theme"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "YES"
 msgstr ""
 
 msgid "h:help"

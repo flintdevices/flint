@@ -3,10 +3,13 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: flint\n"
-"POT-Creation-Date: 2026-12-15 14:49-0300\n"
+"Project-Id-Version:  flint\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-15 15:03-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
+"Language-Team: pt_BR <LL@li.org>\n"
 "Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % "
 "1000000 == 0 ? 1 : 2;\n"
 "MIME-Version: 1.0\n"
@@ -17,11 +20,20 @@ msgstr ""
 msgid "! Tool Error"
 msgstr "! Erro na ferramenta"
 
+msgid "Accept"
+msgstr "Aceitar"
+
 msgid "Back"
 msgstr "Voltar"
 
 msgid "Beep"
 msgstr "Bipe"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Check again"
+msgstr "Verificar"
 
 msgid ""
 "Configure theme, display, and device preferences.\n"
@@ -40,8 +52,17 @@ msgstr ""
 "OK      Salvar\n"
 "ESC     Sair\n"
 
+msgid "Continue"
+msgstr "Continuar"
+
 msgid "Cycle"
 msgstr "Ciclar"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Empty directory"
+msgstr "Diretório vazio"
 
 msgid "Exit"
 msgstr "Sair"
@@ -58,14 +79,26 @@ msgstr "Idioma"
 msgid "Menu"
 msgstr "Menu"
 
+msgid "Move"
+msgstr "Mover"
+
+msgid "NO"
+msgstr "NÃO"
+
 msgid "Navigate"
 msgstr "Navegar"
 
 msgid "Open"
 msgstr "Abrir"
 
+msgid "Run"
+msgstr "Rodar"
+
 msgid "Scan"
 msgstr "Buscar"
+
+msgid "Screens"
+msgstr "Telas"
 
 msgid "Scroll"
 msgstr "Rolar"
@@ -79,6 +112,9 @@ msgstr "Ajustes"
 msgid "Shell Tools"
 msgstr "Ferramentas Shell"
 
+msgid "Shift"
+msgstr "Shift"
+
 msgid "Shortcut ▲"
 msgstr "Atalho ▲"
 
@@ -91,11 +127,20 @@ msgstr "Atalho ▼"
 msgid "Shortcut ◄"
 msgstr "Atalho ◄"
 
+msgid "Stop"
+msgstr "Parar"
+
 msgid "System"
 msgstr "Sistema"
 
 msgid "Theme"
 msgstr "Tema"
+
+msgid "Type"
+msgstr "Digitar"
+
+msgid "YES"
+msgstr "SIM"
 
 msgid "h:help"
 msgstr "h:ajuda"
