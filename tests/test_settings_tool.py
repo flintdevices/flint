@@ -159,3 +159,18 @@ def test_back_preserves_prefs_that_settings_does_not_edit():
     assert saved.show_home is False
     assert saved.monitor_source == "onboard"
     assert saved.language == "pt_BR"
+
+
+def test_class_attributes_stay_plain_english():
+    assert SettingsTool.name == "Settings"
+    assert SettingsTool.category == "System"
+
+
+def test_settings_rows_are_translated(use_language):
+    use_language(
+        "pt_BR",
+        {"Theme": "Tema", "Menu": "Menu", "Beep": "Bipe", "Shortcut ▲": "Atalho ▲"},
+    )
+    tool = _tool()
+    labels = [item.label for item in tool._screen._items]
+    assert labels[:4] == ["Tema", "Menu", "Bipe", "Atalho ▲"]
