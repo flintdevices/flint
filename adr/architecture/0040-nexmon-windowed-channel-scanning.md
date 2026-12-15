@@ -93,6 +93,40 @@ time out afterward, which the caller already tolerates (`DeviceFinder.deinit`
 swallows that exception). Recovery from an actual wedge still requires a
 device reboot.
 
+### Amendment — 2026-12-15: root cause found and fixed upstream; mitigations reverted
+
+The 5-second settle, the 60-change hop cap, and the `ctx.ui_fps_cap` render-loop
+throttle (added across the two amendments above) were all timing mitigations
+for a wedge that turned out to have nothing to do with timing. Root-caused on
+real hardware: `wl_monitor_hook()` in the nexmon firmware patch
+(`flintdevices/nexmon`, `patches/bcm43439a0/7_95_49_2271bb6/nexmon/src/monitormode.c`)
+ran the issue #180/#181 diagnostic chain-walk unconditionally on every
+received frame, in every monitor submode — including `MONITOR_IEEE80211`
+(`-m1`), the only mode flint ever uses. That walk dereferences ROM-adjacent
+structures the file's own #180 comment already documented as capable of
+hanging the firmware on a bad read; running it on every passively-received
+frame turned a rare diagnostic risk into a traffic-dependent hang. Fixed
+upstream by gating the block to `MONITOR_RADIOTAP` (`flintdevices/nexmon@0cc66be0`,
+never used by flint) — see `flintdevices/issues-internal#184` for the full
+investigation.
+
+Validated on `cpz`: a 7.5-minute headless `flint-cli` run and an ~8-minute
+real on-device-UI run (actual navigation to Device Finder, not the CLI path),
+both clean, the second finding 5 real networks with normal channel hopping.
+One post-fix real-UI attempt did still wedge with a real kernel `-110`, but
+that run's test methodology was flawed (see the issue); a corrected repeat of
+the same real-UI path was clean for the full ~8 minutes.
+
+With the actual cause fixed, the three timing mitigations are no longer
+needed and have been reverted in `tools/wifi/_iface.py`:
+
+- `_POST_CAPTURE_SETTLE_S` back to its original `3.0` (from `5.0`).
+- `_MAX_CHANNEL_CHANGES_PER_SWEEP` removed — sweeps hop indefinitely again.
+- The `ctx.ui_fps_cap` throttle during the sweep removed.
+
+The design is otherwise unchanged: one shared channel at a time, a bounded
+2-second capture window, the 3-second settle before the next channel change.
+
 ## Consequences
 
 - No onboard channel change is issued while a beacon capture window is open.

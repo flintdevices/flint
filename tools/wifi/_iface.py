@@ -19,34 +19,26 @@ _ONBOARD_SNIFF_WINDOW_S = 2.0
 # applied before the final nexutil -m0.
 # A 2026-12-13 hardware reproduction also wedged during continuous hopping
 # while a beacon capture was open, so every channel change now happens between
-# bounded capture windows and after this full settle interval.
-# A 2026-12-14 hardware run on the same per-window design still wedged
-# (nexutil channel 1 timed out with no kernel -110/SDIO log, and a follow-up
-# status query timed out too — the firmware's command path was fully dead,
-# not just slow). The wedge is intermittent and not reliably tied to a fixed
-# hop count or settle time, so neither change below can prevent it; they only
-# reduce how often a session issues the chanspec IOCTL that can trigger it
-# (see ADR-0040 amendment).
-_POST_CAPTURE_SETTLE_S = 5.0
-# After this many chanspec changes in one sweep, stop hopping and keep
-# listening on the last channel set instead of issuing more nexutil channel
-# calls. Trades channel coverage for a bounded number of chanspec IOCTLs per
-# session once a hunt runs long.
-_MAX_CHANNEL_CHANGES_PER_SWEEP = 60
-# A 2026-12-15 hardware run wedged on the *second* channel change (well under
-# the cap above) when driven through the normal on-device UI, after finding
-# zero networks — worse than repeated flint-cli runs over SSH, which found
-# networks for minutes before failing. The difference: flint-cli runs headless
-# (NullDisplay, no render loop); the on-device UI renders up to 30 FPS, and
-# FramePacer's own docstring already documents each frame costing ~40 ms of
-# GIL-holding CPU on this hardware (see tools/nfc/nfc.py's identical
-# ctx.ui_fps_cap use for NFC emulation, issue #225) — enough GIL contention to
-# perturb this sweep's own sleep/subprocess timing right when issue #176's
-# post-capture window is tightest. Capping the UI rate while this sweep runs,
-# the same way NFC emulation does, frees that GIL time back to the worker
-# thread; it is still only a mitigation, not a fix for the firmware wedge
-# itself.
-_ONBOARD_SWEEP_UI_FPS = 2.0
+# bounded capture windows and after this full settle interval (ADR-0040).
+#
+# Between 2026-12-14 and 2026-12-15, repeated hardware wedges on this exact
+# per-window design were blamed on timing (a longer settle, a hard cap on
+# chanspec changes per sweep, throttling the UI's own render loop) and none
+# of those mitigations reliably prevented the wedge. The actual root cause
+# was a nexmon firmware bug: wl_monitor_hook() ran the #180/#181 diagnostic
+# chain-walk unconditionally on every received frame, in every monitor
+# submode, including the -m1 passive mode flint always uses — a ROM-adjacent
+# pointer walk the firmware's own #180 comment already documented as capable
+# of hanging the chip on a bad read. Fixed upstream in
+# flintdevices/nexmon@0cc66be0 (gated to MONITOR_RADIOTAP, which flint never
+# uses) and validated on real hardware: a 7.5-minute headless CLI soak and an
+# ~8-minute real on-device-UI run, both clean. See
+# flintdevices/issues-internal#184.
+#
+# With the real cause fixed, the settle reverts to ADR-0040's original
+# validated value and the hop-cap/UI-FPS-throttle mitigations are removed —
+# they existed only to reduce exposure to a bug that no longer exists.
+_POST_CAPTURE_SETTLE_S = 3.0
 
 
 def enter_monitor_mode(ctx: Any, fallback: str) -> str:
@@ -102,48 +94,24 @@ def run_onboard_channel_sweep(
     before the full issue #176 settle interval and next channel change. The
     final settle also completes after stop is requested, so callers may safely
     disable monitor mode immediately after this function returns.
-
-    After _MAX_CHANNEL_CHANGES_PER_SWEEP chanspec changes, hopping stops and
-    every later window just keeps listening on the last channel set — no more
-    nexutil channel calls, and no more settle waits. This bounds how many
-    chanspec IOCTLs one sweep can issue; it does not fix the underlying
-    intermittent firmware wedge (see the constant's docstring above).
-
-    Caps ctx.ui_fps_cap to _ONBOARD_SWEEP_UI_FPS for as long as this function
-    runs (restored to None in all cases, mirroring tools/nfc/nfc.py's
-    emulation throttle) so the main render loop's GIL-holding frames contend
-    less with this sweep's own timing-sensitive sleeps and subprocess calls.
     """
     channel_index = 0
-    channel_changes = 0
-    hopping = True
-    ctx.ui_fps_cap = _ONBOARD_SWEEP_UI_FPS
-    try:
-        while not stop_flag():
-            if hopping:
-                try:
-                    ctx.hal.wifi_nexmon_set_channel(_ONBOARD_CHANNELS[channel_index])
-                except Exception as exc:
-                    on_error(exc)
-                    return
-                channel_changes += 1
-                if channel_changes >= _MAX_CHANNEL_CHANGES_PER_SWEEP:
-                    hopping = False
-                if stop_flag():
-                    return
+    while not stop_flag():
+        try:
+            ctx.hal.wifi_nexmon_set_channel(_ONBOARD_CHANNELS[channel_index])
+        except Exception as exc:
+            on_error(exc)
+            return
+        if stop_flag():
+            return
 
-            with ctx.hal.wifi_beacon_capture_session(interface, on_beacon, stop_flag) as capture_window:
-                capture_window(_ONBOARD_SNIFF_WINDOW_S)
+        with ctx.hal.wifi_beacon_capture_session(interface, on_beacon, stop_flag) as capture_window:
+            capture_window(_ONBOARD_SNIFF_WINDOW_S)
 
-            if not hopping:
-                continue
-
-            time.sleep(_POST_CAPTURE_SETTLE_S)
-            if stop_flag():
-                return
-            channel_index = (channel_index + 1) % len(_ONBOARD_CHANNELS)
-    finally:
-        ctx.ui_fps_cap = None
+        time.sleep(_POST_CAPTURE_SETTLE_S)
+        if stop_flag():
+            return
+        channel_index = (channel_index + 1) % len(_ONBOARD_CHANNELS)
 
 
 def resolve_monitor_iface(ctx: Any, fallback: str) -> str:
