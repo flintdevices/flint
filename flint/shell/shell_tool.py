@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Callable
 import yaml
 
 from flint.core.dependency import Dependency
+from flint.core.i18n import N_, tr
 from pixie.screens.param_screen import ParamScreen, ParamDef  # noqa: F401 (re-export)
 from pixie.screens.output_screen import OutputScreen
 
@@ -70,12 +71,17 @@ class ShellTool:
     def init(self, ctx: "FlintContext") -> None:
         self._ctx = ctx
         data = self._load_yaml()
-        self.name = data["name"]
-        self.category = data["category"]
+        self.name = N_(data["name"])
+        self.category = N_(data["category"])
         binary = data["binary"]
         args_order = data.get("args_order", [])
 
         params = self.cli_param_defs(ctx)
+        # Translate at the point of use (not in the YAML cache, not in the CLI
+        # schema) so a language switch applies on the next init().
+        for p in params:
+            p.label = tr(p.label)
+            p.description = tr(p.description) if p.description else p.description
 
         has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
         self._param_screen = ParamScreen(self.name, params, args_order=args_order, binary=binary, has_keyboard=has_keyboard)

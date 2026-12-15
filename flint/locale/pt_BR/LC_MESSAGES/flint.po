@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 15:03-0300\n"
+"POT-Creation-Date: 2026-12-15 15:22-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -20,8 +20,77 @@ msgstr ""
 msgid "! Tool Error"
 msgstr "! Erro na ferramenta"
 
+msgid "2 = use filterlist as allowlist; 1 = blocklist"
+msgstr ""
+
+msgid "AP BSSID"
+msgstr ""
+
 msgid "Accept"
 msgstr "Aceitar"
+
+msgid "Adapter"
+msgstr ""
+
+msgid "Adapter Index"
+msgstr ""
+
+msgid "Additional args (e.g. SSID for 'dev wifi connect')"
+msgstr ""
+
+msgid "Address 1"
+msgstr ""
+
+msgid "Address 2"
+msgstr ""
+
+msgid "Advanced: full payload name, overrides Payload when set"
+msgstr ""
+
+msgid "Aireplay-ng"
+msgstr ""
+
+msgid "Airodump-ng"
+msgstr ""
+
+msgid "Alive Only"
+msgstr ""
+
+msgid "All Services"
+msgstr ""
+
+msgid "Analyze"
+msgstr ""
+
+msgid "Analyze and print file (use with Read File)"
+msgstr ""
+
+# | msgid "scan"
+msgid "Arp Scan"
+msgstr ""
+
+# | msgid "Back"
+msgid "Attack"
+msgstr ""
+
+msgid "Attribute handle (for read/write operations, e.g. 0x0001)"
+msgstr ""
+
+msgid "Autostart"
+msgstr ""
+
+msgid "Avahi-browse"
+msgstr ""
+
+msgid "BD_ADDR Filter"
+msgstr ""
+
+# | msgid "scan"
+msgid "BLE Scan"
+msgstr ""
+
+msgid "BLE security level"
+msgstr ""
 
 msgid "Back"
 msgstr "Voltar"
@@ -29,11 +98,67 @@ msgstr "Voltar"
 msgid "Beep"
 msgstr "Bipe"
 
+# | msgid "Beep"
+msgid "Bettercap"
+msgstr ""
+
+msgid "Bleah"
+msgstr ""
+
+msgid "Bluetooth"
+msgstr ""
+
+msgid "Bluetooth adapter index"
+msgstr ""
+
+msgid "Bluetoothctl"
+msgstr ""
+
+msgid "Btmon"
+msgstr ""
+
+msgid "Callback address for reverse payloads (empty = omit)"
+msgstr ""
+
 msgid "Cancel"
 msgstr "Cancelar"
 
+msgid "Caplet"
+msgstr ""
+
+msgid "Caplet file to execute on start"
+msgstr ""
+
+msgid "Capture extended advertising packets"
+msgstr ""
+
+msgid "Capture source (e.g. wlan0 or wlan0:name=mysource)"
+msgstr ""
+
+# | msgid "Cancel"
+msgid "Channel"
+msgstr ""
+
+msgid "Channel to capture (0=hop all)"
+msgstr ""
+
+msgid "Char UUID"
+msgstr ""
+
 msgid "Check again"
 msgstr "Verificar"
+
+msgid "Client MAC"
+msgstr ""
+
+msgid "Command"
+msgstr ""
+
+msgid "Commands to run on start (semicolon-separated)"
+msgstr ""
+
+msgid "Common payload. Use Custom below for anything else."
+msgstr ""
 
 msgid ""
 "Configure theme, display, and device preferences.\n"
@@ -52,11 +177,66 @@ msgstr ""
 "OK      Salvar\n"
 "ESC     Sair\n"
 
+msgid "Connect Timeout"
+msgstr ""
+
 msgid "Continue"
 msgstr "Continuar"
 
+# | msgid "Continue"
+msgid "Count"
+msgstr ""
+
+# | msgid "Scroll"
+msgid "Curl"
+msgstr ""
+
+# | msgid "Stop"
+msgid "Custom"
+msgstr ""
+
 msgid "Cycle"
 msgstr "Ciclar"
+
+# | msgid "Cycle"
+msgid "Cycles"
+msgstr ""
+
+msgid "DNS Server"
+msgstr ""
+
+msgid "Data"
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "Device MAC"
+msgstr ""
+
+msgid "Device MAC address (for pair/connect/disconnect/info)"
+msgstr ""
+
+msgid "Dig"
+msgstr ""
+
+msgid "Directory/prefix for log files"
+msgstr ""
+
+msgid "Disable Client Attacks"
+msgstr ""
+
+msgid "Domain"
+msgstr ""
+
+msgid "Domain/IP"
+msgstr ""
+
+msgid "Dump Mode"
+msgstr ""
+
+msgid "Dump interface parameters to stdout (non-interactive)"
+msgstr ""
 
 msgid "Edit"
 msgstr "Editar"
@@ -64,44 +244,420 @@ msgstr "Editar"
 msgid "Empty directory"
 msgstr "Diretório vazio"
 
+msgid "Encoder"
+msgstr ""
+
+msgid "Encryption"
+msgstr ""
+
+msgid "Eval"
+msgstr ""
+
+msgid "Event Count"
+msgstr ""
+
 msgid "Exit"
 msgstr "Sair"
+
+msgid "Exit after listing (non-interactive)"
+msgstr ""
 
 msgid "Exit app"
 msgstr "Sair do app"
 
+msgid "Extended Adv"
+msgstr ""
+
+msgid "Extra Args"
+msgstr ""
+
+msgid "Filter BSSID"
+msgstr ""
+
+msgid "Filter BSSID File"
+msgstr ""
+
+msgid "Filter ESSID"
+msgstr ""
+
+msgid "Filter Mode"
+msgstr ""
+
+msgid "Filter by AP BSSID"
+msgstr ""
+
+msgid "Filter by encryption type"
+msgstr ""
+
+msgid "First TTL"
+msgstr ""
+
+msgid "First socat address (e.g. TCP-LISTEN:4444,reuseaddr)"
+msgstr ""
+
+msgid "Focus only on AP-side PMKID (no deauth/client attacks)"
+msgstr ""
+
+msgid "Follow"
+msgstr ""
+
+msgid "Follow Redirects"
+msgstr ""
+
+msgid "Follow mode (hop with connection)"
+msgstr ""
+
+msgid "Follow specific BD_ADDR (leave empty for all)"
+msgstr ""
+
+msgid "Force Discover"
+msgstr ""
+
+msgid "Format"
+msgstr ""
+
+msgid "Fping"
+msgstr ""
+
+msgid "GATT operation to perform"
+msgstr ""
+
+msgid "Gatttool"
+msgstr ""
+
+msgid "Generate targets from local network interface"
+msgstr ""
+
+msgid "Grab Banners"
+msgstr ""
+
+msgid "Handle"
+msgstr ""
+
+msgid "Header"
+msgstr ""
+
+msgid "Header to send (e.g. Content-Type: application/json)"
+msgstr ""
+
+msgid "Hex Value"
+msgstr ""
+
+msgid "Hex value to write to handle"
+msgstr ""
+
+msgid "Hide Disclaimers"
+msgstr ""
+
 msgid "Home"
 msgstr "Início"
+
+msgid "Host"
+msgstr ""
+
+msgid "Host or CIDR range to scan (e.g. 192.168.1.0/24)"
+msgstr ""
+
+msgid "Hosts, CIDR, or space-separated IPs"
+msgstr ""
+
+msgid "Hosts/CIDR"
+msgstr ""
+
+msgid "ICMP Mode"
+msgstr ""
+
+msgid "IP, CIDR, or range"
+msgstr ""
+
+msgid "IP, CIDR, or range to scan"
+msgstr ""
+
+msgid "Ignore Local"
+msgstr ""
+
+msgid "Inactivity timeout in seconds (0=disabled)"
+msgstr ""
+
+msgid "Insecure"
+msgstr ""
+
+msgid "Interface"
+msgstr ""
+
+msgid "Interval (ms)"
+msgstr ""
+
+msgid "Interval (s)"
+msgstr ""
+
+msgid "Iw"
+msgstr ""
+
+msgid "Kismet"
+msgstr ""
+
+msgid "LHOST"
+msgstr ""
+
+msgid "LPORT"
+msgstr ""
 
 msgid "Language"
 msgstr "Idioma"
 
+msgid "Local Net"
+msgstr ""
+
+msgid "Local adapter interface"
+msgstr ""
+
+msgid "Log Prefix"
+msgstr ""
+
+# | msgid "scan"
+msgid "Masscan"
+msgstr ""
+
+msgid "Max Hops"
+msgstr ""
+
+msgid "Max Time"
+msgstr ""
+
 msgid "Menu"
 msgstr "Menu"
+
+msgid "Method"
+msgstr ""
+
+msgid "Modules to auto-start (comma-separated)"
+msgstr ""
+
+msgid "Monitor mode WiFi interface (must support monitor mode)"
+msgstr ""
+
+msgid "Monitor mode interface"
+msgstr ""
 
 msgid "Move"
 msgstr "Mover"
 
+msgid "Msfvenom"
+msgstr ""
+
+msgid "Mtr"
+msgstr ""
+
 msgid "NO"
 msgstr "NÃO"
+
+msgid "Name + IP"
+msgstr ""
 
 msgid "Navigate"
 msgstr "Navegar"
 
+# | msgid "scan"
+msgid "Nbtscan"
+msgstr ""
+
+msgid "Netcat"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Network interface to bind to"
+msgstr ""
+
+msgid "Nmap"
+msgstr ""
+
+msgid "Nmcli"
+msgstr ""
+
+msgid "No Colors"
+msgstr ""
+
+msgid "No DB Lookup"
+msgstr ""
+
+msgid "No DNS"
+msgstr ""
+
+msgid "No Dups"
+msgstr ""
+
+msgid "No Fail"
+msgstr ""
+
+msgid "No Logging"
+msgstr ""
+
+msgid "No Recursive"
+msgstr ""
+
+msgid "Nslookup"
+msgstr ""
+
+msgid "Number of HCI events to capture (0=unlimited)"
+msgstr ""
+
+msgid "Number of packets (0=unlimited for deauth)"
+msgstr ""
+
 msgid "Open"
 msgstr "Abrir"
+
+# | msgid "Open"
+msgid "Open Only"
+msgstr ""
+
+# | msgid "Open"
+msgid "Operation"
+msgstr ""
+
+msgid "Optional DNS server to query (e.g. 8.8.8.8)"
+msgstr ""
+
+msgid "Optional encoder (empty = none)"
+msgstr ""
+
+msgid "Output"
+msgstr ""
+
+msgid "Output File"
+msgstr ""
+
+msgid "Output Format"
+msgstr ""
+
+msgid "Output filename prefix (leave empty for no file output)"
+msgstr ""
+
+msgid "PCAP Output"
+msgstr ""
+
+msgid "PMKID Capture"
+msgstr ""
+
+msgid "POST body data"
+msgstr ""
+
+msgid "Parsable"
+msgstr ""
+
+msgid "Path for .pcapng output file (convert with hcxpcapngtool)"
+msgstr ""
+
+msgid ""
+"Path to file with target BSSIDs (one per line); leave empty to target all"
+" APs"
+msgstr ""
+
+msgid "Path to write the generated payload"
+msgstr ""
+
+msgid "Payload"
+msgstr ""
+
+msgid "Ping"
+msgstr ""
+
+msgid "Plain"
+msgstr ""
+
+msgid "Port"
+msgstr ""
+
+msgid "Port scan mode (no data send)"
+msgstr ""
+
+msgid "Ports"
+msgstr ""
+
+msgid "Ports to scan (e.g. 80,443 or 1-1024)"
+msgstr ""
+
+msgid "Ports to scan, e.g. 22,80,443 or 1-1024 (empty = default)"
+msgstr ""
+
+msgid "Promiscuous"
+msgstr ""
+
+msgid "Queries/Hop"
+msgstr ""
+
+msgid "Query Type"
+msgstr ""
+
+msgid "Quiet"
+msgstr ""
+
+msgid "Rate (pps)"
+msgstr ""
+
+msgid "Read All"
+msgstr ""
+
+msgid "Read File"
+msgstr ""
+
+msgid "Read all readable characteristics"
+msgstr ""
+
+msgid "Read and replay HCI events from file"
+msgstr ""
+
+msgid "Remote Bluetooth address (e.g. AA:BB:CC:DD:EE:FF)"
+msgstr ""
+
+msgid "Resolve"
+msgstr ""
+
+msgid "Resume"
+msgstr ""
+
+msgid "Retransmits"
+msgstr ""
+
+msgid "Retries"
+msgstr ""
+
+msgid "Retry"
+msgstr ""
 
 msgid "Run"
 msgstr "Rodar"
 
+msgid "Save To File"
+msgstr ""
+
+msgid "Save captured HCI events to file"
+msgstr ""
+
+msgid "Save to file (- for stdout)"
+msgstr ""
+
 msgid "Scan"
 msgstr "Buscar"
+
+# | msgid "scan"
+msgid "Scan Only"
+msgstr ""
 
 msgid "Screens"
 msgstr "Telas"
 
 msgid "Scroll"
 msgstr "Rolar"
+
+msgid "Sec Level"
+msgstr ""
+
+msgid "Second socat address (e.g. STDOUT or TCP:host:port)"
+msgstr ""
 
 msgid "Select"
 msgstr "Sel."
@@ -127,23 +683,192 @@ msgstr "Atalho ▼"
 msgid "Shortcut ◄"
 msgstr "Atalho ◄"
 
+# | msgid "Shortcut ◄"
+msgid "Show RTT"
+msgstr ""
+
+msgid "Show Stats"
+msgstr ""
+
+msgid "Show only responding hosts"
+msgstr ""
+
+# | msgid "Select"
+msgid "Silent"
+msgstr ""
+
+msgid "Skip TLS Check"
+msgstr ""
+
+msgid "Skip TLS certificate verification"
+msgstr ""
+
+msgid "Skip ping"
+msgstr ""
+
+msgid "Sniff duration in seconds (0=forever)"
+msgstr ""
+
+# | msgid "scan"
+msgid "Socat"
+msgstr ""
+
+msgid "Source"
+msgstr ""
+
+msgid "Status Output"
+msgstr ""
+
+msgid "Status output verbosity (3 = PMKID + EAPOL events)"
+msgstr ""
+
 msgid "Stop"
 msgstr "Parar"
+
+msgid "Sync"
+msgstr ""
 
 msgid "System"
 msgstr "Sistema"
 
+msgid "Target"
+msgstr ""
+
+msgid "Target BLE device MAC address (empty=scan all)"
+msgstr ""
+
+msgid "Target MAC"
+msgstr ""
+
+msgid "Target access point MAC address"
+msgstr ""
+
+msgid "Target characteristic UUID"
+msgstr ""
+
+msgid "Target client MAC (for deauth)"
+msgstr ""
+
+msgid "Target hosts, CIDR, or range (leave empty with --localnet)"
+msgstr ""
+
+msgid "Terminate"
+msgstr ""
+
 msgid "Theme"
 msgstr "Tema"
+
+msgid "Timeout"
+msgstr ""
+
+msgid "Timeout (ms)"
+msgstr ""
+
+msgid "Timeout (s)"
+msgstr ""
+
+msgid "Timeout for non-interactive mode"
+msgstr ""
+
+msgid "Timing"
+msgstr ""
+
+# | msgid "Accept"
+msgid "Tracepath"
+msgstr ""
+
+msgid "Traceroute"
+msgstr ""
+
+msgid "Treat all hosts as online (-Pn)"
+msgstr ""
 
 msgid "Type"
 msgstr "Digitar"
 
+msgid "UDP"
+msgstr ""
+
+msgid "URL"
+msgstr ""
+
+msgid "UUID"
+msgstr ""
+
+msgid "UUID filter for discovery"
+msgstr ""
+
+msgid "Ubertooth"
+msgstr ""
+
+msgid "Ubertooth device index"
+msgstr ""
+
+msgid "Use Port 137"
+msgstr ""
+
+msgid "Value"
+msgstr ""
+
+msgid "Value to write (hex, e.g. 0100)"
+msgstr ""
+
+msgid "Verbose"
+msgstr ""
+
+msgid "Wait (s)"
+msgstr ""
+
+msgid "Wavemon"
+msgstr ""
+
+msgid "Wget"
+msgstr ""
+
+msgid "Whois"
+msgstr ""
+
+msgid "WiFi"
+msgstr ""
+
+msgid "Wireless interface name"
+msgstr ""
+
+msgid "Wireless interface to monitor"
+msgstr ""
+
+msgid "Write Handle"
+msgstr ""
+
+msgid "Write Prefix"
+msgstr ""
+
+msgid "Write captured packets to PCAP file"
+msgstr ""
+
 msgid "YES"
 msgstr "SIM"
 
+msgid "bluetoothctl command to run"
+msgstr ""
+
+msgid "deauth=-0, fake_auth=-1, arp_replay=-3, injection_test=-9"
+msgstr ""
+
 msgid "h:help"
 msgstr "h:ajuda"
+
+msgid "iw dev <iface> <command>"
+msgstr ""
+
+msgid "nmap -T1 (slow) to -T5 (insane)"
+msgstr ""
+
+msgid "nmcli subcommand to run"
+msgstr ""
+
+msgid "ping=-sn, quick=-F, service=-sV"
+msgstr ""
 
 msgid "scan"
 msgstr "buscar"

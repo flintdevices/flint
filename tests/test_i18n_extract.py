@@ -36,3 +36,23 @@ def test_the_repo_extraction_finds_the_settings_tool(tmp_path: Path):
     with open(out, "rb") as fh:
         ids = {m.id for m in read_po(fh) if m.id}
     assert "Settings" in ids
+
+
+def test_yaml_messages_extract_screen_text_but_not_argv(tmp_path: Path):
+    d = tmp_path / "tools" / "x" / "shell_tools"
+    d.mkdir(parents=True)
+    (d / "t.yaml").write_text(
+        "name: Tool X\ncategory: Wi-Fi\nbinary: xbin\nargs_order: [mode]\n"
+        "params:\n  mode:\n    label: Mode\n    type: choice\n    default: fast\n"
+        "    description: Pick a mode\n    choices: [fast, slow]\n    flags: [--mode]\n"
+    )
+    (d / "notatool.yaml").write_text("foo: bar\n")
+    assert i18n_extract.yaml_messages(tmp_path) == ["Tool X", "Wi-Fi", "Mode", "Pick a mode"]
+
+
+def test_repo_pot_contains_yaml_labels(tmp_path: Path):
+    out = tmp_path / "repo.pot"
+    i18n_extract.extract(out)
+    with open(out, "rb") as fh:
+        ids = {m.id for m in read_po(fh) if m.id}
+    assert "BLE Scan" in ids

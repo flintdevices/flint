@@ -308,3 +308,27 @@ def test_cli_param_defs_does_not_require_init(ctx):
     fresh = EchoTool()
     defs = fresh.cli_param_defs(ctx)
     assert any(p.key == "message" for p in defs)
+
+
+def test_param_label_is_translated_from_catalog(ctx, tmp_path):
+    from babel.messages.catalog import Catalog
+    from babel.messages.mofile import write_mo
+    from flint.core import i18n
+
+    cat = Catalog(locale="xx")
+    cat.add("Message", "Mensagem")
+    mo = tmp_path / "xx" / "LC_MESSAGES"
+    mo.mkdir(parents=True)
+    with open(mo / "flint.mo", "wb") as fh:
+        write_mo(fh, cat)
+    i18n.set_language("xx", locale_dir=tmp_path)
+    try:
+        t = EchoTool()
+        t.init(ctx)
+        assert t._param_screen is not None
+        assert t._param_screen._params[0].label == "Mensagem"
+        assert t._load_yaml()["params"]["message"]["label"] == "Message"
+        assert t.cli_param_defs(ctx)[0].label == "Message"
+        t.deinit(ctx)
+    finally:
+        i18n.set_language("en")
