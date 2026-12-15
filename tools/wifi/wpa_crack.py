@@ -379,7 +379,7 @@ class WpaCrack:
         try:
             networks = self._list_networks(self._target_path)
         except Exception as e:
-            self._status = f"Error: {e}"
+            self._status = tr("Error: {error}").format(error=e)
             self._phase = "files"
             return
         if self._phase != "analyzing":
@@ -449,7 +449,7 @@ class WpaCrack:
             self._loot_saved = False
             self._targets = self._scan_targets()
             self._file_table = self._build_file_table()
-        self._status = f"{len(self._targets)} target(s) found"
+            self._status = f"{len(self._targets)} target(s) found"
 
     # ------------------------------------------------------------------
     # Cracking

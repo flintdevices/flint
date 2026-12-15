@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 15:53-0300\n"
+"POT-Creation-Date: 2026-12-15 15:58-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -768,6 +768,10 @@ msgstr "Codificador"
 
 msgid "Encryption"
 msgstr "Criptografia"
+
+#, python-brace-format
+msgid "Error: {error}"
+msgstr "ERRO: {error}"
 
 msgid "Eval"
 msgstr "Eval"

@@ -81,6 +81,31 @@ def test_on_key_up_down_do_not_raise(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_results_ignores_unbound_keys_without_replacing_status(tool):
+    tool._phase = "results"
+    tool._status = "Not found"
+
+    tool._on_key_results(None, "UP")
+
+    assert tool._status == "Not found"
+
+
+def test_analysis_error_status_translates_prefix_and_preserves_detail(
+    tool, use_language, monkeypatch
+):
+    use_language("pt_BR", {"Error: {error}": "Erro: {error}"})
+    tool._phase = "analyzing"
+    tool._target_path = "capture.cap"
+
+    def fail_list_networks(_path):
+        raise RuntimeError("arquivo ilegível")
+
+    monkeypatch.setattr(tool, "_list_networks", fail_list_networks)
+    tool._analyze_worker()
+
+    assert tool._display_status(tool._status) == "Erro: arquivo ilegível"
+
+
 # ---------------------------------------------------------------------------
 # Initial state
 # ---------------------------------------------------------------------------
