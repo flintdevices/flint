@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 19:23-0300\n"
+"POT-Creation-Date: 2026-12-15 19:54-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -113,6 +113,70 @@ msgstr "  ouvido x{n}"
 
 msgid "! Tool Error"
 msgstr "! Erro na ferramenta"
+
+msgid ""
+"# IR Remote\n"
+"A remote control for TVs, projectors, ACs, fans, lights and more.\n"
+"\n"
+"# Universal remotes\n"
+"Pick a device type, then press a button (OK or 4). The device tries\n"
+"every known code for it, one after another, until something in the\n"
+"room reacts. OK or 4 pauses a running blast; while paused, ◄/► steps\n"
+"through the codes one at a time, OK or 5 sends just the focused one,\n"
+"and 4 resumes the blast from there — useful for zeroing in on the\n"
+"exact code once you've seen the device react.\n"
+"\n"
+"# Saved remotes\n"
+"Browse .ir files (Flipper format). Press 4 (Get DB) at the top (needs\n"
+"Wi-Fi) to get thousands of ready-made remotes, or copy files to "
+"~/.flint/ir. Open a\n"
+"remote and press a button to send it.\n"
+"\n"
+"# Learn new remote\n"
+"Point a real remote at the device, press ONE button, name it, save it.\n"
+"Repeat for the other buttons.\n"
+"\n"
+"# Controls\n"
+"Arrows   Move\n"
+"OK       Open / send / confirm\n"
+"4…8      The actions shown in the footer:\n"
+"         Download/Update the database, Delete a remote (list)\n"
+"         Learn another button, Delete a button (your remotes)\n"
+"         Retry listening (after a capture)\n"
+"ESC      Back / cancel\n"
+"h        This help\n"
+"A-Z      Jump to the next entry with that letter\n"
+"ESC      Back / stop / exit\n"
+msgstr ""
+"# Controle IR\n"
+"Um controle para TVs, projetores, ar-condicionado, ventiladores, luzes e outros.\n"
+"\n"
+"# Controles universais\n"
+"Escolha um tipo de aparelho e pressione um botão (OK ou 4). O aparelho\n"
+"envia cada código conhecido, um por vez, até algum equipamento reagir.\n"
+"OK ou 4 pausa o envio; pausado, ◄/► percorre os códigos e OK ou 5\n"
+"envia somente o selecionado. Pressione 4 para continuar a partir dali.\n"
+"\n"
+"# Controles salvos\n"
+"Navegue por arquivos .ir (formato Flipper). Pressione 4 (Baixar) no topo\n"
+"(requer Wi-Fi) para obter milhares de controles prontos, ou copie arquivos\n"
+"para ~/.flint/ir. Abra um controle e pressione um botão para enviá-lo.\n"
+"\n"
+"# Aprender controle\n"
+"Aponte um controle real para o aparelho, pressione UM botão, dê um nome\n"
+"e salve. Repita para os outros botões.\n"
+"\n"
+"# Controles\n"
+"Setas    Mover\n"
+"OK       Abrir / enviar / confirmar\n"
+"4…8      Ações mostradas no rodapé:\n"
+"         Baixar/atualizar banco de dados, apagar controle (lista)\n"
+"         Aprender outro botão, apagar botão (seus controles)\n"
+"         Tentar ouvir novamente (após uma captura)\n"
+"ESC      Voltar / cancelar\n"
+"h        Esta ajuda\n"
+"A-Z      Ir à próxima entrada com essa letra\n"
+"ESC      Voltar / parar / sair\n"
 
 msgid ""
 "# PSA Bruteforce\n"
@@ -401,6 +465,12 @@ msgstr ""
 "UP DOWN   Rolar resultados\n"
 "ESC       Sair\n"
 
+msgid "(Flipper-IRDB, CC0) from GitHub and"
+msgstr "(Flipper-IRDB, CC0) do GitHub e"
+
+msgid "(about 100 MB of storage)."
+msgstr "(cerca de 100 MB de espaço)."
+
 msgid "(bank card, DESFire...)"
 msgstr "(cartão bancário, DESFire...)"
 
@@ -426,6 +496,41 @@ msgstr[0] "1 cliente"
 msgstr[1] "{n} clientes"
 msgstr[2] "{n} clientes"
 
+#, python-brace-format
+msgid "1 code"
+msgid_plural "{n} codes"
+msgstr[0] "{n} código"
+msgstr[1] "{n} códigos"
+msgstr[2] "{n} códigos"
+
+#, python-brace-format
+msgid "1 code  ({where})"
+msgid_plural "{n} codes  ({where})"
+msgstr[0] "{n} código  ({where})"
+msgstr[1] "{n} códigos  ({where})"
+msgstr[2] "{n} códigos  ({where})"
+
+#, python-brace-format
+msgid "1 code failed: {error}"
+msgid_plural "{n} codes failed: {error}"
+msgstr[0] "{n} código falhou: {error}"
+msgstr[1] "{n} códigos falharam: {error}"
+msgstr[2] "{n} códigos falharam: {error}"
+
+#, python-brace-format
+msgid "1 code for this brand only"
+msgid_plural "{n} codes for this brand only"
+msgstr[0] "{n} código só desta marca"
+msgstr[1] "{n} códigos só desta marca"
+msgstr[2] "{n} códigos só desta marca"
+
+#, python-brace-format
+msgid "1 code sent"
+msgid_plural "{n} codes sent"
+msgstr[0] "{n} código enviado"
+msgstr[1] "{n} códigos enviados"
+msgstr[2] "{n} códigos enviados"
+
 # | msgid "Network"
 #, python-brace-format
 msgid "1 network found"
@@ -434,6 +539,13 @@ msgstr[0] "1 rede encontrada"
 msgstr[1] "{n} redes encontradas"
 msgstr[2] "{n} redes encontradas"
 
+#, python-brace-format
+msgid "1 remote"
+msgid_plural "{n} remotes"
+msgstr[0] "{n} controle"
+msgstr[1] "{n} controles"
+msgstr[2] "{n} controles"
+
 # | msgid "Target"
 #, python-brace-format
 msgid "1 target found"
@@ -441,6 +553,13 @@ msgid_plural "{n} targets found"
 msgstr[0] "1 alvo encontrado"
 msgstr[1] "{n} alvos encontrados"
 msgstr[2] "{n} alvos encontrados"
+
+#, python-brace-format
+msgid "1 type"
+msgid_plural "{n} types"
+msgstr[0] "{n} tipo"
+msgstr[1] "{n} tipos"
+msgstr[2] "{n} tipos"
 
 msgid "2"
 msgstr "2"
@@ -591,6 +710,15 @@ msgstr "Endereço 2"
 msgid "Advanced: full payload name, overrides Payload when set"
 msgstr "Avançado: nome completo do payload, substitui Payload quando definido"
 
+msgid "Again"
+msgstr "Repetir"
+
+msgid "Aim at the TV, then press OK."
+msgstr "Aponte para a TV e pressione OK."
+
+msgid "Air conditioners"
+msgstr "Ar-condicionado"
+
 msgid "Aireplay-ng"
 msgstr "Aireplay-ng"
 
@@ -606,6 +734,9 @@ msgstr "Só ativos"
 
 msgid "All Services"
 msgstr "Todos os serviços"
+
+msgid "All sent. Did the TV turn off? OK = again."
+msgstr "Tudo enviado. A TV desligou? OK tenta de novo."
 
 msgid "Analyze"
 msgstr "Analisar"
@@ -636,6 +767,9 @@ msgstr "Falha no ataque"
 msgid "Attribute handle (for read/write operations, e.g. 0x0001)"
 msgstr "Handle do atributo (para leitura/escrita, ex.: 0x0001)"
 
+msgid "Audio players"
+msgstr "Reprodutores de áudio"
+
 # | msgid "Data"
 msgid "Auth"
 msgstr "Auth"
@@ -661,6 +795,15 @@ msgstr "BLE Scan"
 
 msgid "BLE security level"
 msgstr "Nível de segurança BLE"
+
+msgid "BLUE"
+msgstr "AZUL"
+
+msgid "BRIGHT+"
+msgstr "BRI+"
+
+msgid "BRIGHT-"
+msgstr "BRI-"
 
 # | msgid "AP BSSID"
 msgid "BSSID"
@@ -697,11 +840,17 @@ msgstr "Bettercap"
 msgid "Bits"
 msgstr "Bits"
 
+msgid "Blast"
+msgstr "Envio"
+
 msgid "Bleah"
 msgstr "Bleah"
 
 msgid "Blk"
 msgstr "Blk"
+
+msgid "Blu-ray / DVD"
+msgstr "Blu-ray / DVD"
 
 msgid "Bluetooth"
 msgstr "Bluetooth"
@@ -711,6 +860,9 @@ msgstr "Índice do adaptador Bluetooth"
 
 msgid "Bluetoothctl"
 msgstr "Bluetoothctl"
+
+msgid "Brand"
+msgstr "Marca"
 
 msgid ""
 "Broadcasts hundreds of fake Wi-Fi network names.\n"
@@ -754,6 +906,10 @@ msgstr "Btmon"
 msgid "Busy"
 msgstr "Ocupado"
 
+#, python-brace-format
+msgid "Button {count}"
+msgstr "Botão {count}"
+
 msgid "CALIBRATING..."
 msgstr "CALIBRANDO..."
 
@@ -763,6 +919,12 @@ msgstr "CANCELADO"
 
 msgid "CH"
 msgstr "CH"
+
+msgid "CH+"
+msgstr "CAN+"
+
+msgid "CH-"
+msgstr "CAN-"
 
 msgid "CHIP"
 msgstr "CHIP"
@@ -787,6 +949,12 @@ msgstr "CONCLUSÃO:"
 
 msgid "CONNECTING..."
 msgstr "CONECTANDO..."
+
+msgid "COOL+"
+msgstr "FRIO+"
+
+msgid "COOL-"
+msgstr "FRIO-"
 
 # | msgid "Continue"
 # | msgid "COUNTRY"
@@ -939,8 +1107,17 @@ msgstr "UUID da característica"
 msgid "Chart"
 msgstr "Gráf."
 
+msgid "Check IR > Settings"
+msgstr "Verifique IR > Configurações"
+
+msgid "Check IR > Settings (receiver pin),"
+msgstr "Verifique IR > Configurações (pino do receptor),"
+
 msgid "Check again"
 msgstr "Verificar"
+
+msgid "Check the IR transmitter pin in"
+msgstr "Verifique o pino do transmissor IR em"
 
 msgid "Check the NFC module and press OK."
 msgstr "Verifique o módulo NFC e pressione OK."
@@ -965,6 +1142,35 @@ msgstr "Verificando rádio..."
 
 msgid "Checks 315 / 433 MHz and records"
 msgstr "Testa 315 / 433 MHz e grava"
+
+msgid ""
+"Choose Onboard, Custom or None for the IR transceiver.\n"
+"\n"
+"# Note\n"
+"The actual TX/RX GPIO is set by a device-tree\n"
+"overlay at boot, not read from this form. Custom's\n"
+"GPIO fields are a record of your overlay config,\n"
+"not something flint applies at runtime.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate rows\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"Escolha Onboard, Custom ou None para o transceptor IR.\n"
+"\n"
+"# Nota\n"
+"Os GPIOs TX/RX são definidos por um overlay de device-tree\n"
+"na inicialização; este formulário não os lê. Os campos GPIO de\n"
+"Custom registram sua configuração do overlay; o Flint não os\n"
+"aplica durante a execução.\n"
+"\n"
+"# Controles\n"
+"▲▼      Navegar pelas linhas\n"
+"◄ ►     Alterar valor\n"
+"OK      Salvar\n"
+"ESC     Sair\n"
 
 msgid "Classic"
 msgstr "Classic"
@@ -993,6 +1199,14 @@ msgstr "Cliente: {client}"
 
 msgid "Code length"
 msgstr "Tamanho do código"
+
+#, python-brace-format
+msgid "Code {current} of {total}"
+msgstr "Código {current} de {total}"
+
+#, python-brace-format
+msgid "Code {current}/{total}"
+msgstr "Código {current}/{total}"
 
 msgid "Command"
 msgstr "Comando"
@@ -1207,6 +1421,12 @@ msgstr "DEAUTH"
 msgid "DNS Server"
 msgstr "Servidor DNS"
 
+msgid "DONE"
+msgstr "CONCLUÍDO"
+
+msgid "DRY"
+msgstr "SECO"
+
 msgid "Data"
 msgstr "Dados"
 
@@ -1224,9 +1444,15 @@ msgstr "Decod."
 msgid "Delete"
 msgstr "Apagar"
 
+msgid "Delete button?"
+msgstr "Apagar botão?"
+
 # | msgid "Delete tag?"
 msgid "Delete file?"
 msgstr "Apagar arquivo?"
+
+msgid "Delete remote?"
+msgstr "Apagar controle?"
 
 msgid "Delete tag?"
 msgstr "Apagar esta tag?"
@@ -1269,14 +1495,23 @@ msgstr "MAC do dispositivo"
 msgid "Device MAC address (for pair/connect/disconnect/info)"
 msgstr "Endereço MAC do dispositivo (para parear/conectar/desconectar/info)"
 
+msgid "Did it react?"
+msgstr "O aparelho reagiu?"
+
 msgid "Dig"
 msgstr "Dig"
+
+msgid "Digital signs"
+msgstr "Painéis digitais"
 
 msgid "Directory/prefix for log files"
 msgstr "Diretório/prefixo dos arquivos de log"
 
 msgid "Disable Client Attacks"
 msgstr "Desativar ataques a clientes"
+
+msgid "Disc players"
+msgstr "Reprodutores de disco"
 
 msgid "Discard"
 msgstr "Descartar"
@@ -1321,11 +1556,21 @@ msgstr "Concluído"
 msgid "Done! {n} files saved."
 msgstr "Pronto! {n} arquivos salvos."
 
+#, python-brace-format
+msgid "Done! {n} remote saved."
+msgid_plural "Done! {n} remotes saved."
+msgstr[0] "Pronto! {n} controle salvo."
+msgstr[1] "Pronto! {n} controles salvos."
+msgstr[2] "Pronto! {n} controles salvos."
+
 msgid "Download"
 msgstr "Baixar"
 
 msgid "Downloaded files can't be deleted."
 msgstr "Arquivos baixados não podem ser apagados."
+
+msgid "Downloaded remotes can't be deleted."
+msgstr "Controles baixados não podem ser apagados."
 
 # | msgid "Reading..."
 msgid "Downloading..."
@@ -1349,6 +1594,9 @@ msgstr "EAPOL: {value_0}"
 
 msgid "EFFECTIVE"
 msgstr "VIGÊNCIA"
+
+msgid "EJECT"
+msgstr "EJETAR"
 
 # | msgid "Terminate"
 msgid "EMULATE"
@@ -1417,6 +1665,9 @@ msgstr "EVIL TWIN — CREDENCIAIS"
 msgid "EVIL TWIN — SCAN"
 msgstr "EVIL TWIN — BUSCA"
 
+msgid "EXIT"
+msgstr "SAIR"
+
 # | msgid "Port"
 msgid "EXPIRY"
 msgstr "VALIDADE"
@@ -1429,6 +1680,9 @@ msgstr "Editar"
 
 msgid "Empty directory"
 msgstr "Diretório vazio"
+
+msgid "Empty remote. 4 to learn."
+msgstr "Controle vazio. 4 para aprender."
 
 msgid "Emulating"
 msgstr "Emulando"
@@ -1453,6 +1707,9 @@ msgstr "Criptografia"
 #, python-brace-format
 msgid "Error: {error}"
 msgstr "ERRO: {error}"
+
+msgid "Europe / Middle East"
+msgstr "Europa / Oriente Médio"
 
 msgid "Eval"
 msgstr "Eval"
@@ -1519,6 +1776,9 @@ msgstr "Anúncio estendido"
 msgid "Extra Args"
 msgstr "Args extras"
 
+msgid "FF"
+msgstr "AVAN."
+
 msgid "FIELD"
 msgstr "CAMPO"
 
@@ -1549,6 +1809,12 @@ msgstr "Controle FSK: o flint ainda não consegue enviar."
 # | msgid "Interface"
 msgid "Face"
 msgstr "Rosto"
+
+msgid "Failed"
+msgstr "Falhas"
+
+msgid "Fans"
+msgstr "Ventiladores"
 
 msgid "Fewer bits = faster. 12 is a good start."
 msgstr "Menos bits = mais rápido. 12 é um bom começo."
@@ -1604,6 +1870,9 @@ msgstr ""
 "▲▼      Rolar\n"
 "ESC     Sair\n"
 
+msgid "Finished"
+msgstr "Concluído"
+
 # | msgid "Format"
 msgid "Firm"
 msgstr "FW"
@@ -1621,8 +1890,15 @@ msgstr "Primeiro TTL"
 msgid "First socat address (e.g. TCP-LISTEN:4444,reuseaddr)"
 msgstr "Primeiro endereço socat (ex.: TCP-LISTEN:4444,reuseaddr)"
 
+msgid "Focus"
+msgstr "Foco"
+
 msgid "Focus only on AP-side PMKID (no deauth/client attacks)"
 msgstr "Focar só no PMKID do lado do AP (sem deauth/ataques a clientes)"
+
+#, python-brace-format
+msgid "Focused on {name}"
+msgstr "Em foco: {name}"
 
 msgid "Follow"
 msgstr "Seguir"
@@ -1670,6 +1946,9 @@ msgstr "Operação GATT a executar"
 msgid "GPS"
 msgstr "GPS"
 
+msgid "GREEN"
+msgstr "VERDE"
+
 msgid "Gatttool"
 msgstr "Gatttool"
 
@@ -1683,12 +1962,26 @@ msgstr "Baixar"
 msgid "Gets thousands of community Sub-GHz"
 msgstr "Baixa milhares de sinais Sub-GHz"
 
+msgid "Gets thousands of ready-made remotes"
+msgstr "Baixa milhares de controles prontos"
+
+msgid "Got it! OK names it, 4 retries."
+msgstr "Capturado! OK dá um nome; 4 tenta de novo."
+
 msgid "Grab Banners"
 msgstr "Capturar banners"
 
 # | msgid "PMKID Capture"
 msgid "HANDSHAKE CAPTURE"
 msgstr "CAPTURA DE HANDSHAKE"
+
+#, python-brace-format
+msgid "HEAT+"
+msgstr "CALOR+"
+
+#, python-brace-format
+msgid "HEAT-"
+msgstr "CALOR-"
 
 # | msgid "Host"
 msgid "HS"
@@ -1734,6 +2027,9 @@ msgstr "Valor hex a escrever no handle"
 
 msgid "Hide Disclaimers"
 msgstr "Ocultar avisos"
+
+msgid "Hold the real remote 5-10 cm from the"
+msgstr "Mantenha o controle real a 5–10 cm da"
 
 msgid "Home"
 msgstr "Início"
@@ -1807,6 +2103,9 @@ msgstr "Modo ICMP"
 msgid "IDLE"
 msgstr "INATIVO"
 
+msgid "INPUT"
+msgstr "ENTR."
+
 msgid "IP"
 msgstr "IP"
 
@@ -1819,6 +2118,18 @@ msgstr "IP, CIDR ou faixa a varrer"
 #, python-brace-format
 msgid "IP: {value_0}"
 msgstr "IP: {value_0}"
+
+msgid "IR"
+msgstr "IR"
+
+msgid "IR > Settings, then press OK to retry."
+msgstr "IR > Configurações; pressione OK para tentar novamente."
+
+msgid "IR REMOTE"
+msgstr "CONTROLE IR"
+
+msgid "IR Remote"
+msgstr "IR Remote"
 
 # | msgid "Select"
 # | msgid "Silent"
@@ -1941,6 +2252,9 @@ msgstr "TIPO"
 msgid "Karma Attack"
 msgstr "Ataque Karma"
 
+msgid "Keep it aimed at the TV until it finishes."
+msgstr "Mantenha apontado para a TV até terminar."
+
 msgid "Keep pressing your remote."
 msgstr "Continue apertando o controle."
 
@@ -1988,6 +2302,9 @@ msgstr "Chaves: {value_0}  Tempo: {value_1}"
 msgid "Kismet"
 msgstr "Kismet"
 
+msgid "LED lights"
+msgstr "Luzes LED"
+
 msgid "LHOST"
 msgstr "LHOST"
 
@@ -2014,6 +2331,12 @@ msgid "Launch the AP directly for this SSID; leave empty to only monitor probes"
 msgstr ""
 "Ativa o AP diretamente para este SSID; deixe vazio para monitorar apenas "
 "probes"
+
+msgid "Learn"
+msgstr "Captar"
+
+msgid "Learn new remote"
+msgstr "Aprender controle"
 
 msgid "Limit reached. Send it, or save it."
 msgstr "Limite atingido. Envie ou salve."
@@ -2110,6 +2433,12 @@ msgstr "MAC: {value_0}"
 msgid "MANAGED"
 msgstr "GERENCIADO"
 
+msgid "MENU"
+msgstr "MENU"
+
+msgid "MODE"
+msgstr "MODO"
+
 # | msgid "Mtr"
 msgid "MONITOR"
 msgstr "MONITOR"
@@ -2123,6 +2452,9 @@ msgstr "MONITORANDO"
 msgid "MULTI-SSID"
 msgstr "MÚLTIPLOS SSIDs"
 
+msgid "MUTE"
+msgstr "MUDO"
+
 # | msgid "scan"
 msgid "Masscan"
 msgstr "Masscan"
@@ -2132,6 +2464,9 @@ msgstr "Máx. de saltos"
 
 msgid "Max Time"
 msgstr "Tempo máximo"
+
+msgid "Maybe that one!"
+msgstr "Talvez seja esse!"
 
 msgid "Menu"
 msgstr "Menu"
@@ -2189,6 +2524,9 @@ msgstr "O modo monitor é ligado/desligado por ferramenta — veja"
 msgid "Monitor-mode interface"
 msgstr "Interface em modo monitor"
 
+msgid "Monitors"
+msgstr "Monitores"
+
 msgid "MouseJack"
 msgstr "MouseJack"
 
@@ -2200,6 +2538,9 @@ msgstr "Msfvenom"
 
 msgid "Mtr"
 msgstr "Mtr"
+
+msgid "NA + EU"
+msgstr "Am. N. + EU"
 
 # | msgid "Name + IP"
 msgid "NAME"
@@ -2217,6 +2558,9 @@ msgstr "REDES"
 
 msgid "NEXMON SNIFFER"
 msgstr "SNIFFER NEXMON"
+
+msgid "NEXT"
+msgstr "PRÓX."
 
 # | msgid "Encoder"
 msgid "NFC"
@@ -2272,6 +2616,9 @@ msgstr "Nome + IP"
 msgid "Name not shared"
 msgstr "Nome não informado"
 
+msgid "Name this remote"
+msgstr "Dê um nome a este controle"
+
 msgid "Navigate"
 msgstr "Navegar"
 
@@ -2281,6 +2628,9 @@ msgstr "Nbtscan"
 
 msgid "Needs Wi-Fi. ~150 MB, many files."
 msgstr "Precisa de Wi-Fi. ~150 MB, muitos arquivos."
+
+msgid "Needs Wi-Fi. ~18 MB download."
+msgstr "Requer Wi-Fi. Download de ~18 MB."
 
 # | msgid "Netcat"
 msgid "Net"
@@ -2305,6 +2655,9 @@ msgstr "Nova"
 
 msgid "New Search"
 msgstr "Nova Busca"
+
+msgid "Next"
+msgstr "Avançar"
 
 msgid "Nmap"
 msgstr "Nmap"
@@ -2358,6 +2711,13 @@ msgstr "Nenhum cliente selecionado"
 
 msgid "No clients found"
 msgstr "Nenhum cliente encontrado"
+
+msgid "No codes for selection"
+msgstr "Nenhum código para esta seleção"
+
+#, python-brace-format
+msgid "No codes here."
+msgstr "Não há códigos."
 
 msgid "No credentials captured yet."
 msgstr "Nenhuma credencial capturada ainda."
@@ -2415,6 +2775,12 @@ msgstr "Ainda sem forma de onda para este protocolo."
 msgid "No wordlists found"
 msgstr "Nenhuma lista de senhas encontrada"
 
+msgid "No? OK tries again."
+msgstr "Não? OK tenta de novo."
+
+msgid "North America / Asia"
+msgstr "América do Norte / Ásia"
+
 #, python-brace-format
 msgid "Not a Sub-GHz file ({filetype})."
 msgstr "Não é um arquivo Sub-GHz ({filetype})."
@@ -2430,8 +2796,14 @@ msgstr "Não encontrado"
 msgid "Not saved yet."
 msgstr "Ainda não salvo."
 
+msgid "Nothing heard."
+msgstr "Nenhum sinal recebido."
+
 msgid "Nothing heard. Hold the remote closer."
 msgstr "Nada ouvido. Aproxime mais o controle."
+
+msgid "Nothing was sent."
+msgstr "Nada foi enviado."
 
 msgid "Nslookup"
 msgstr "Nslookup"
@@ -2445,11 +2817,23 @@ msgstr "Quantidade de pacotes (0 = ilimitado para deauth)"
 msgid "OFF"
 msgstr "DESLIGADO"
 
+msgid "OK"
+msgstr "OK"
+
 msgid "OK records. Press the remote a few times."
 msgstr "OK grava. Aperte o controle algumas vezes."
 
 msgid "OK sends it. Stand near the receiver."
 msgstr "OK envia. Fique perto do receptor."
+
+msgid "OK sends this code."
+msgstr "OK envia este código."
+
+msgid "OK sends this code. ◄► fine-tunes."
+msgstr "OK envia este código. ◄► ajusta a seleção."
+
+msgid "OK tries all again."
+msgstr "OK tenta todos de novo."
 
 # | msgid "PMKID Capture"
 msgid "OK: start capture"
@@ -2461,6 +2845,9 @@ msgstr "LIGADO"
 
 msgid "ONBOARD (NEXMON)"
 msgstr "INTEGRADO (NEXMON)"
+
+msgid "Off, dry, cool, heat"
+msgstr "Desligar, secar, resfriar, aquecer"
 
 msgid ""
 "Offline WPA/WPA2 dictionary attack against a captured handshake.\n"
@@ -2477,11 +2864,17 @@ msgstr ""
 "OK      Iniciar tentativa\n"
 "ESC     Sair\n"
 
+msgid "On/off, brightness, colour"
+msgstr "Ligar/desligar, brilho, cor"
+
 msgid "Onboard (nexmon)"
 msgstr "Integrado (nexmon)"
 
 msgid "Open"
 msgstr "Abrir"
+
+msgid "Open .ir files, learned or from a database"
+msgstr "Abre arquivos .ir aprendidos ou de um banco de dados"
 
 # | msgid "Open"
 msgid "Open Only"
@@ -2489,6 +2882,9 @@ msgstr "Só abertas"
 
 msgid "Open Saved > Community Database and"
 msgstr "Abra Saved > Community Database e"
+
+msgid "Open Saved remotes > Community Database and"
+msgstr "Abra Remotos salvos > Community Database e"
 
 # | msgid "Open"
 msgid "Operation"
@@ -2499,6 +2895,9 @@ msgstr "Servidor DNS opcional a consultar (ex.: 8.8.8.8)"
 
 msgid "Optional encoder (empty = none)"
 msgstr "Codificador opcional (vazio = nenhum)"
+
+msgid "Or copy .ir files to ~/.flint/ir."
+msgstr "Ou copie arquivos .ir para ~/.flint/ir."
 
 msgid "Output"
 msgstr "Saída"
@@ -2535,6 +2934,12 @@ msgstr "PASSIVO"
 msgid "PASSWORD"
 msgstr "SENHA"
 
+msgid "PAUSE"
+msgstr "PAUSA"
+
+msgid "PAUSED"
+msgstr "PAUSADO"
+
 msgid "PCAP Output"
 msgstr "Saída PCAP"
 
@@ -2552,14 +2957,23 @@ msgstr "PIN: {value_0}"
 msgid "PKTS"
 msgstr "PACOTES"
 
+msgid "PLAY"
+msgstr "TOCAR"
+
 msgid "PMKID Capture"
 msgstr "PMKID Capture"
 
 msgid "POST body data"
 msgstr "Dados do corpo POST"
 
+msgid "POWER"
+msgstr "LIGAR"
+
 msgid "PRESENCE"
 msgstr "PRESENÇA"
+
+msgid "PREV"
+msgstr "ANT."
 
 # | msgid "scan"
 # | msgid "BLE Scan"
@@ -2632,6 +3046,9 @@ msgstr "Caminho para gravar o payload gerado"
 msgid "Pause"
 msgstr "Pausar"
 
+msgid "Paused"
+msgstr "Pausado"
+
 #, python-brace-format
 msgid "Paused on {freq:.2f} MHz"
 msgstr "Pausado em {freq:.2f} MHz"
@@ -2652,6 +3069,9 @@ msgstr "Telefone"
 
 msgid "Pick"
 msgstr "Escolher"
+
+msgid "Pick another brand or a region,"
+msgstr "Escolha outra marca ou região,"
 
 msgid "Ping"
 msgstr "Ping"
@@ -2678,6 +3098,12 @@ msgstr "Posicione a tag plana sobre o leitor,"
 msgid "Plain"
 msgstr "Simples"
 
+msgid "Point at the device,"
+msgstr "Aponte para o aparelho,"
+
+msgid "Point your real remote at"
+msgstr "Aponte seu controle real para"
+
 msgid "Port"
 msgstr "Porta"
 
@@ -2700,6 +3126,21 @@ msgstr "Portas a varrer (ex.: 80,443 ou 1-1024)"
 
 msgid "Ports to scan, e.g. 22,80,443 or 1-1024 (empty = default)"
 msgstr "Portas a varrer, ex.: 22,80,443 ou 1-1024 (vazio = padrão)"
+
+msgid "Power, input, menu"
+msgstr "Liga/desliga, entrada, menu"
+
+msgid "Power, source, play"
+msgstr "Liga/desliga, fonte, reproduzir"
+
+msgid "Power, speed, timer"
+msgstr "Liga/desliga, velocidade, timer"
+
+msgid "Power, volume, channel"
+msgstr "Liga/desliga, volume, canal"
+
+msgid "Power, volume, play"
+msgstr "Liga/desliga, volume, reproduzir"
 
 msgid "Present to a reader."
 msgstr "Aproxime de um leitor."
@@ -2742,6 +3183,9 @@ msgstr "Probes ({value_0}):"
 #, python-brace-format
 msgid "Progress: {pct}%"
 msgstr "Progresso: {pct}%"
+
+msgid "Projectors"
+msgstr "Projetores"
 
 msgid "Promiscuous"
 msgstr "Promíscuo"
@@ -2802,9 +3246,15 @@ msgstr "REC {elapsed:4.1f}s"
 msgid "RECEIVED SIGNAL:"
 msgstr "SINAL RECEBIDO:"
 
+msgid "RED"
+msgstr "VERM."
+
 # | msgid "Name + IP"
 msgid "RENAME"
 msgstr "RENOMEAR"
+
+msgid "REW"
+msgstr "REBOB."
 
 msgid "RF"
 msgstr "RF"
@@ -2872,6 +3322,9 @@ msgstr "Atualizando rádio..."
 
 msgid "Rate (pps)"
 msgstr "Taxa (pps)"
+
+msgid "Re-listen"
+msgstr "Ouvir de novo"
 
 msgid "Read"
 msgstr "Ler"
@@ -2944,8 +3397,22 @@ msgstr "Gravar"
 msgid "Record anything, replay it exactly"
 msgstr "Grave qualquer coisa, reproduza-a com exatidão"
 
+msgid "Region"
+msgstr "Região"
+
+#, python-brace-format
+msgid "Region {region}"
+msgstr "Região {region}"
+
+msgid "Remote"
+msgstr "Controle"
+
 msgid "Remote Bluetooth address (e.g. AA:BB:CC:DD:EE:FF)"
 msgstr "Endereço Bluetooth remoto (ex.: AA:BB:CC:DD:EE:FF)"
+
+#, python-brace-format
+msgid "Remote: {name}"
+msgstr "Controle: {name}"
 
 msgid "Remotes & sensors"
 msgstr "Controles e sensores"
@@ -3071,9 +3538,18 @@ msgstr "SETOR {sector:02d}"
 msgid "SELECT NETWORK"
 msgstr "SELECIONAR REDE"
 
+msgid "SENDING"
+msgstr "ENVIANDO"
+
 # | msgid "Eval"
 msgid "SERIAL"
 msgstr "SERIAL"
+
+msgid "SPD+"
+msgstr "VEL+"
+
+msgid "SPD-"
+msgstr "VEL-"
 
 # | msgid "AP BSSID"
 msgid "SSID"
@@ -3102,6 +3578,9 @@ msgstr "BUSCA DE ESTAÇÕES"
 msgid "STATUS"
 msgstr "STATUS"
 
+msgid "STOP"
+msgstr "PARAR"
+
 # | msgid "Stop"
 msgid "STOPPED"
 msgstr "PARADO"
@@ -3112,9 +3591,15 @@ msgstr "SUB-GHZ"
 msgid "SUBGHZ WARDRIVING"
 msgstr "SUBGHZ WARDRIVING"
 
+msgid "SUBS"
+msgstr "LEG."
+
 # | msgid "Beep"
 msgid "SWEEP"
 msgstr "VARREDURA"
+
+msgid "SWING"
+msgstr "OSCIL."
 
 msgid "Save"
 msgstr "Salvar"
@@ -3150,6 +3635,9 @@ msgstr "Salvas"
 msgid "Saved as {name}"
 msgstr "Salvo como {name}"
 
+msgid "Saved remotes"
+msgstr "Remotos salvos"
+
 msgid "Saved tags"
 msgstr "Tags salvas"
 
@@ -3164,6 +3652,10 @@ msgstr "Salvo."
 #, python-brace-format
 msgid "Saved: {filename}"
 msgstr "Salvo: {filename}"
+
+#, python-brace-format
+msgid "Saved: {name}. 4 learns another."
+msgstr "Salvo: {name}. 4 aprende outro."
 
 #, python-brace-format
 msgid "Saved: {value}"
@@ -3261,6 +3753,13 @@ msgstr "Enviar deauth para forçar reassociação"
 msgid "Send failed, try again: {error}"
 msgstr "Falha ao enviar, tente de novo: {error}"
 
+msgid "Send failed."
+msgstr "Falha ao enviar."
+
+#, python-brace-format
+msgid "Send failed: {error}"
+msgstr "Falha ao enviar: {error}"
+
 msgid "Send it now, or save it for later."
 msgstr "Envie agora ou salve para depois."
 
@@ -3285,6 +3784,56 @@ msgstr ""
 "▲▼      Selecionar alvo\n"
 "OK      Iniciar / parar ataque\n"
 "ESC     Sair\n"
+
+msgid ""
+"Sends IR power-off codes for hundreds of TV models.\n"
+"Aim the device's IR window at the TV (within a few\n"
+"metres) and press OK. The TV switches off when it\n"
+"hears the code made for its brand.\n"
+"\n"
+"# Controls\n"
+"OK         Start; pause while sending; send the\n"
+"           focused code while paused\n"
+"4          Resume the automatic blast (while paused)\n"
+"◄ ►        Change selection; fine-tune the focused\n"
+"           code one at a time while paused\n"
+"ESC        Cancel a running blast / leave the result screen; exit when "
+"idle\n"
+"▲▼         Switch focus (Region / Brand), when idle\n"
+"\n"
+"# Notes\n"
+"The focused row decides what is sent:\n"
+"Region = every code of the region,\n"
+"Brand = only that brand's codes.\n"
+"A code that fails to send is skipped and\n"
+"counted; the run stops only if the device\n"
+"keeps failing.\n"
+"Pausing lets you step through the list with\n"
+"◄ ► and fire OK on just one code at a time —\n"
+"useful for zeroing in on the right one once\n"
+"you've seen the TV react.\n"
+msgstr ""
+"Envia códigos IR de desligamento para centenas de modelos de TV.\n"
+"Aponte a janela IR do dispositivo para a TV (a poucos metros) e\n"
+"pressione OK. A TV desliga ao receber o código da marca dela.\n"
+"\n"
+"# Controles\n"
+"OK         Iniciar, pausar o envio ou enviar o código em foco\n"
+"           enquanto estiver pausado\n"
+"4          Retomar o envio automático (quando pausado)\n"
+"◄ ►        Alterar seleção; ajustar o código em foco, um por vez\n"
+"           enquanto estiver pausado\n"
+"ESC        Cancelar envio / sair do resultado; sair quando ocioso\n"
+"▲▼         Alternar foco (Região / Marca), quando ocioso\n"
+"\n"
+"# Observações\n"
+"A linha em foco define o que será enviado:\n"
+"Região = todos os códigos da região;\n"
+"Marca = somente os códigos da marca.\n"
+"Códigos que falham são ignorados e contabilizados; o envio só para\n"
+"se o aparelho continuar falhando.\n"
+"Pause para percorrer a lista com ◄ ► e enviar apenas um código\n"
+"com OK — útil para encontrar o correto quando a TV reagir.\n"
 
 msgid ""
 "Sends raw ISO 7816 APDU commands to a selected ISO-DEP (14443-4A) tag --\n"
@@ -3316,9 +3865,15 @@ msgstr ""
 "A entrada APDU aceita espaços (\"00 A4 04 00 ...\") ou uma sequência "
 "hexadecimal sem espaços.\n"
 
+msgid "Sent"
+msgstr "Enviado"
+
 #, python-brace-format
 msgid "Sent 0x{key:06X}"
 msgstr "Enviado 0x{key:06X}"
+
+msgid "Sent!"
+msgstr "Enviado!"
 
 msgid "Sent! Check your receiver."
 msgstr "Enviado! Verifique seu receptor."
@@ -3427,6 +3982,9 @@ msgstr "Ordem"
 
 msgid "Source"
 msgstr "Origem"
+
+msgid "Speakers, receivers"
+msgstr "Caixas de som, receivers"
 
 #, python-brace-format
 msgid "Speed: {value_0}"
@@ -3544,9 +4102,21 @@ msgstr "LIM+"
 msgid "THR-"
 msgstr "LIM-"
 
+msgid "TIMER"
+msgstr "TEMP."
+
 # | msgid "Timing"
 msgid "TIMING TUNER"
 msgstr "TIMING TUNER"
+
+msgid "TV-B-GONE"
+msgstr "TV-B-GONE"
+
+msgid "TV-B-Gone"
+msgstr "TV-B-Gone"
+
+msgid "TVs"
+msgstr "TVs"
 
 msgid "TX LOG"
 msgstr "TX LOG"
@@ -3628,6 +4198,9 @@ msgstr "Alvo: {value_0}"
 msgid "Targets: {n}"
 msgstr "Alvos: {n}"
 
+msgid "Teach a button from your real remote"
+msgstr "Aprenda um botão do seu controle real"
+
 # | msgid "Terminate"
 msgid "Template"
 msgstr "Modelo"
@@ -3645,6 +4218,15 @@ msgstr "Texto"
 # | msgid "Text"
 msgid "Text:"
 msgstr "Texto:"
+
+msgid "That brand has no codes."
+msgstr "Essa marca não tem códigos."
+
+msgid "The IR receiver may be off or not wired."
+msgstr "O receptor IR pode estar desligado ou desconectado."
+
+msgid "The archive contained no .ir files."
+msgstr "O arquivo compactado não continha arquivos .ir."
 
 msgid "The device restarts to load the firmware."
 msgstr "O dispositivo reinicia para carregar o firmware."
@@ -3702,6 +4284,12 @@ msgstr "O timing bate com o controle! Nenhuma mudança necessária."
 msgid "Tips: press the remote right next to"
 msgstr "Dicas: aperte o controle bem perto"
 
+msgid "Tool not initialised"
+msgstr "Ferramenta não inicializada"
+
+msgid "Total"
+msgstr "Total"
+
 # | msgid "Accept"
 msgid "Tracepath"
 msgstr "Tracepath"
@@ -3752,8 +4340,22 @@ msgstr "Transmitindo códigos..."
 msgid "Treat all hosts as online (-Pn)"
 msgstr "Tratar todos os hosts como ativos (-Pn)"
 
+#, python-brace-format
+msgid "Tried {sent} of {total} codes."
+msgstr "Tentados {sent} de {total} códigos."
+
 msgid "Try a contactless bank card,"
 msgstr "Tente um cartão bancário por aproximação,"
+
+msgid "Try another button."
+msgstr "Tente outro botão."
+
+msgid "Try every known code for a device type"
+msgstr "Tente todos os códigos conhecidos para um tipo de aparelho"
+
+#, python-brace-format
+msgid "Trying codes"
+msgstr "Enviando códigos"
 
 msgid "Trying keys against"
 msgstr "Testando chaves em"
@@ -3761,6 +4363,10 @@ msgstr "Testando chaves em"
 #, python-brace-format
 msgid "Trying {freq:.3f} MHz"
 msgstr "Tentando {freq:.3f} MHz"
+
+#, python-brace-format
+msgid "Trying {target}"
+msgstr "Tentando {target}"
 
 msgid "Tune"
 msgstr "Sintonizar"
@@ -3770,6 +4376,9 @@ msgstr "Digitar"
 
 msgid "Type a name, or UP/DOWN to pick letters."
 msgstr "Digite um nome, ou UP/DOWN para escolher letras."
+
+msgid "Type, or UP/DOWN to pick letters."
+msgstr "Digite ou use UP/DOWN para escolher letras."
 
 msgid "UDP"
 msgstr "UDP"
@@ -3806,6 +4415,9 @@ msgstr "Índice do dispositivo Ubertooth"
 msgid "Unavailable"
 msgstr "Indisponível"
 
+msgid "Universal remotes"
+msgstr "Controles universais"
+
 msgid "Unknown"
 msgstr "Desconhecido"
 
@@ -3820,12 +4432,21 @@ msgstr "Erro desconhecido"
 msgid "Unlock"
 msgstr "Soltar"
 
+msgid "Unpack"
+msgstr "Extrair"
+
+msgid "Unpacking..."
+msgstr "Extraindo..."
+
 # | msgid "Navigate"
 msgid "Unreadable"
 msgstr "Ilegível"
 
 msgid "Unsendable files are marked later."
 msgstr "Arquivos que não podem ser enviados são marcados depois."
+
+msgid "Unsupported signal type in this file."
+msgstr "Tipo de sinal incompatível neste arquivo."
 
 # | msgid "Terminate"
 # | msgid "EMULATE"
@@ -3849,6 +4470,12 @@ msgstr "VALOR"
 msgid "VENDOR"
 msgstr "FABRICANTE"
 
+msgid "VOL+"
+msgstr "VOL+"
+
+msgid "VOL-"
+msgstr "VOL-"
+
 msgid "Value"
 msgstr "Valor"
 
@@ -3861,6 +4488,9 @@ msgstr "Fabricante: {vendor}"
 
 msgid "Verbose"
 msgstr "Detalhado"
+
+msgid "WHITE"
+msgstr "BRANCO"
 
 msgid "WHY"
 msgstr "POR QUÊ"
@@ -3899,11 +4529,17 @@ msgstr "Aguardando"
 msgid "Watch"
 msgstr "Vigiar"
 
+msgid "Watch the device."
+msgstr "Observe o aparelho."
+
 msgid "Wavemon"
 msgstr "Wavemon"
 
 msgid "Wget"
 msgstr "Wget"
+
+msgid "What does this button do?"
+msgstr "O que este botão faz?"
 
 msgid "Whois"
 msgstr "Whois"
@@ -3987,8 +4623,14 @@ msgstr "volta ao firmware original e"
 msgid "bluetoothctl command to run"
 msgstr "Comando do bluetoothctl a executar"
 
+msgid "browse"
+msgstr "Navegar"
+
 msgid "build, then reboots automatically."
 msgstr "e reinicia automaticamente."
+
+msgid "button name must not be empty"
+msgstr "O nome do botão não pode ficar vazio"
 
 msgid "card flat on the reader."
 msgstr "plano sobre o leitor."
@@ -4009,8 +4651,20 @@ msgstr "deauth=-0, fake_auth=-1, arp_replay=-3, injection_test=-9"
 msgid "detected"
 msgstr "detectado"
 
+msgid "device error"
+msgstr "erro do dispositivo"
+
+msgid "device's IR window, press a button once,"
+msgstr "janela IR do aparelho e pressione um botão uma vez,"
+
 msgid "downloaded files can't be renamed"
 msgstr "arquivos baixados não podem ser renomeados"
+
+msgid "e.g. Living room TV."
+msgstr "ex.: TV da sala."
+
+msgid "e.g. Power, Vol +, Mute"
+msgstr "ex.: Ligar, Vol +, Mudo"
 
 msgid "each sector..."
 msgstr "cada setor..."
@@ -4035,6 +4689,9 @@ msgstr "plana sobre o leitor."
 msgid "fps"
 msgstr "fps"
 
+msgid "get DB"
+msgstr "Baixar"
+
 msgid "h:help"
 msgstr "h:ajuda"
 
@@ -4047,6 +4704,9 @@ msgstr "hexadecimal inválido: {value}"
 
 msgid "iw dev <iface> <command>"
 msgstr "iw dev <iface> <comando>"
+
+msgid "known code is tried."
+msgstr "código conhecido será testado."
 
 msgid "locked"
 msgstr "bloqueada"
@@ -4109,6 +4769,9 @@ msgstr "no leitor."
 msgid "pick a category. Unsupported files are marked."
 msgstr "escolha uma categoria. Arquivos não suportados são marcados."
 
+msgid "pick your device's brand, then the model."
+msgstr "escolha a marca do aparelho e depois o modelo."
+
 msgid "ping=-sn, quick=-F, service=-sV"
 msgstr "ping=-sn, quick=-F, service=-sV"
 
@@ -4122,6 +4785,9 @@ msgstr "pkt/s"
 msgid "plug in a dongle — detected automatically"
 msgstr "conecte um adaptador — detecção automática"
 
+msgid "raw capture"
+msgstr "captura bruta"
+
 msgid "reader, flat and centered."
 msgstr "leitor, plana e centralizada."
 
@@ -4130,6 +4796,12 @@ msgstr "reinicialização"
 
 msgid "reboots automatically."
 msgstr "reinicia automaticamente."
+
+msgid "remote name must not be empty"
+msgstr "O nome do controle não pode ficar vazio"
+
+msgid "saves them in ~/.flint/ir/Community Database"
+msgstr "salva em ~/.flint/ir/Community Database"
 
 msgid "scan"
 msgstr "buscar"
@@ -4154,6 +4826,9 @@ msgstr "te_short={n}"
 msgid "the device and keep it pressed, or"
 msgstr "no dispositivo e segure pressionado, ou"
 
+msgid "the device; press ONE button."
+msgstr "aparelho; pressione UM botão."
+
 msgid "the first signal it hears."
 msgstr "o primeiro sinal que ouvir."
 
@@ -4161,8 +4836,14 @@ msgstr "o primeiro sinal que ouvir."
 msgid "then OK to stop."
 msgstr "depois OK para parar."
 
+msgid "then press OK to try again."
+msgstr "e pressione OK para tentar novamente."
+
 msgid "then press OK."
 msgstr "e pressione OK."
+
+msgid "then press OK. Every"
+msgstr "e pressione OK. Todos os"
 
 msgid "until the read finishes."
 msgstr "até a leitura terminar."
@@ -4208,6 +4889,10 @@ msgstr "{age}s"
 msgid "{current:,} / {total:,} candidates"
 msgstr "{current:,} / {total:,} candidatas"
 
+#, python-brace-format
+msgid "{current} of {total}"
+msgstr "{current} de {total}"
+
 # | msgid "{n} entries"
 #, python-brace-format
 msgid "{done} files"
@@ -4223,12 +4908,27 @@ msgid "{done}/{total} pages"
 msgstr "{done}/{total} páginas"
 
 #, python-brace-format
+msgid "{downloaded:.1f} MB"
+msgstr "{downloaded:.1f} MB"
+
+#, python-brace-format
+msgid "{downloaded:.1f} MB of {total:.1f} MB"
+msgstr "{downloaded:.1f} MB de {total:.1f} MB"
+
+#, python-brace-format
 msgid "{found}/{total} sectors cracked"
 msgstr "{found}/{total} setores encontrados"
 
 #, python-brace-format
 msgid "{found}/{total} sectors cracked — stopped early"
 msgstr "{found}/{total} setores encontrados — interrompido antes do fim"
+
+#, python-brace-format
+msgid "{freq} kHz  {count} pulse  {time} ms"
+msgid_plural "{freq} kHz  {count} pulses  {time} ms"
+msgstr[0] "{freq} kHz  {count} pulso  {time} ms"
+msgstr[1] "{freq} kHz  {count} pulsos  {time} ms"
+msgstr[2] "{freq} kHz  {count} pulsos  {time} ms"
 
 #, python-brace-format
 msgid "{indicator}Frames: {total}  Complete: {complete}"
@@ -4271,6 +4971,10 @@ msgstr "restam {n}s"
 #, python-brace-format
 msgid "{reads} reads · {writes} writes"
 msgstr "{reads} leituras · {writes} gravações"
+
+#, python-brace-format
+msgid "{seconds}s left"
+msgstr "Restam {seconds}s"
 
 #, python-brace-format
 msgid "{secs:.1f} s · {n:,} pulses"
@@ -4328,8 +5032,10 @@ msgstr "~{n} seg"
 msgid "◄ ► to change"
 msgstr "◄ ► para mudar"
 
+msgid "◄► fine-tunes"
+msgstr "◄► ajusta a seleção"
+
 # | msgid "Show Stats"
 #, python-brace-format
 msgid "● {status}"
 msgstr "● {status}"
-
