@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import time
 
+from flint.core.i18n import tr
+
 
 def anim_phase(period_s: float = 1.4) -> float:
     """0..1 animation phase from the wall clock — never from sleep() in render()."""
@@ -19,18 +21,18 @@ def durations_of(signal: dict) -> list[int]:
 
 def protocol_label(signal: dict) -> str:
     proto = str(signal.get("protocol", "RAW"))
-    return "Unknown (raw)" if proto == "RAW" else proto
+    return tr("Unknown (raw)") if proto == "RAW" else proto
 
 
 def signal_detail(signal: dict) -> str:
     """One compact line: key · pulses · base pulse width."""
     parts = []
     if signal.get("key"):
-        parts.append(f"Key 0x{signal['key']:X}")
+        parts.append(tr("Key 0x{key:X}").format(key=signal["key"]))
     n = len(durations_of(signal))
-    parts.append(f"{n} pulses")
+    parts.append(tr("{n} pulses").format(n=n))
     if signal.get("te"):
-        parts.append(f"{signal['te']}us")
+        parts.append(tr("{te}us").format(te=signal["te"]))
     return "  ".join(parts)
 
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flint VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 16:35-0300\n"
+"POT-Creation-Date: 2026-12-15 19:23-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,7 +17,230 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#, python-brace-format
+msgid "  Long Avg: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long Diff: {n:+d} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long Jitter: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long Max: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long Min: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long Samples: {n}"
+msgstr ""
+
+msgid "  Long: EXCELLENT"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long: HIGH by {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long: LOW by {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long: OK ({n:+d})"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Avg: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Diff: {n:+d} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Jitter: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Max: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Min: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Samples: {n}"
+msgstr ""
+
+msgid "  Short: EXCELLENT"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short: HIGH by {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short: LOW by {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short: OK ({n:+d})"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Tolerance: +/-{n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  heard x{n}"
+msgstr ""
+
 msgid "! Tool Error"
+msgstr ""
+
+msgid ""
+"# PSA Bruteforce\n"
+"Searches two fixed 16.7M-candidate key spaces to recover the serial,\n"
+"counter and button from a captured PSA (Peugeot/Citroen) Mode 0x36\n"
+"frame -- for vehicles you are authorized to test. This is CPU-bound and\n"
+"can take a long time; the bar shows how far along it is.\n"
+"\n"
+"# Controls\n"
+"OK      Start search / new search\n"
+"ESC     Cancel / Exit\n"
+msgstr ""
+
+msgid ""
+"# RF Bruteforce\n"
+"Tries every possible fixed code one after another, like pressing every\n"
+"combination on a remote — for garage/gate systems you're authorized to "
+"test.\n"
+"Each extra bit doubles the time: 12 bits takes minutes, 24 bits takes "
+"hours.\n"
+"The bar shows how far along it is.\n"
+"\n"
+"# Controls\n"
+"LEFT/RIGHT  Adjust bit count\n"
+"OK          Start\n"
+"ESC         Stop / Exit\n"
+msgstr ""
+
+msgid ""
+"# RF Scan\n"
+"Finds a wireless remote for you. The device checks the common 315 / 433 "
+"MHz\n"
+"frequencies one by one, then records the first signal it hears.\n"
+"\n"
+"# How to use\n"
+"1. Sweep: press OK, then press your remote's button repeatedly.\n"
+"2. Capture: when a frequency lights up, keep pressing until it is "
+"recorded.\n"
+"3. Replay: press OK to send the captured signal again.\n"
+"\n"
+"# Controls\n"
+"OK      Scan / Replay captured signal\n"
+"5       Re-scan (4 = Replay)\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"# RF Signal Gen\n"
+"Build a remote-control code by hand and transmit it. The waveform on top "
+"is\n"
+"exactly what will be sent. For testing decoders and access-control "
+"systems\n"
+"you're authorized to test.\n"
+"\n"
+"# Controls\n"
+"TAB          Switch between KEY and FREQ\n"
+"LEFT/RIGHT   Adjust the focused field\n"
+"UP/DOWN      Adjust the focused field\n"
+"OK           Send\n"
+"ESC          Exit\n"
+msgstr ""
+
+msgid ""
+"# RF Spectrum\n"
+"A live picture of the radio bands using the CC1101 module.\n"
+"Each bar is one frequency; the taller the bar, the stronger the signal "
+"there.\n"
+"The orange bar is the strongest. Press your remote and watch it jump.\n"
+"Use it to find an active channel before recording with RF Scan.\n"
+"Switch between the 300-440 MHz band and the 779-928 MHz band with 6.\n"
+"\n"
+"# Controls\n"
+"OK      Lock onto the strongest frequency / unlock\n"
+"5       Reset: restart the live sweep (4 = Lock/Unlock)\n"
+"6       Switch band (only while sweeping)\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"# Sub-GHz\n"
+"Record remotes for gates, garages, sockets and sensors, keep them as\n"
+"Flipper .sub files, and send them again.\n"
+"\n"
+"# Read\n"
+"Listens on one frequency and lists every signal it hears. Open one\n"
+"to send it or save it.\n"
+"\n"
+"# Read RAW\n"
+"Records everything on the frequency until you stop. Press the remote\n"
+"a few times while recording, then save or send the recording.\n"
+"\n"
+"# Saved\n"
+"Your .sub files in ~/.flint/subghz. Copy files from a Flipper there.\n"
+"A RAW recording flint recognizes offers Decode: save its protocol and\n"
+"key as a separate file instead of just the raw timing.\n"
+"\"Download database\" fetches the UberGuidoZ/Flipper community collection"
+"\n"
+"(GPL-3.0) into Community Database/, read-only. Files flint can't send yet"
+"\n"
+"are marked when you browse them.\n"
+"\n"
+"# Freq Analyzer\n"
+"A live picture of signal strength around the tuned frequency. OK starts\n"
+"or stops the sweep; zoom in for a close look, zoom out to see more band\n"
+"at once.\n"
+"\n"
+"# Controls\n"
+"Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)\n"
+"OK       Open / start / stop / run the selected action\n"
+"4        Read: Pause / Resume listening without losing what you caught\n"
+"         Freq Analyzer: Zoom in\n"
+"5        Read: Toggle frequency hopping (cycles ISM frequencies while "
+"listening)\n"
+"         Freq Analyzer: Zoom out\n"
+"4…8      Saved: the actions shown in the footer\n"
+"         (Download/Update the database, Delete a file)\n"
+"ESC      Back / stop / exit\n"
+"h        This help\n"
+msgstr ""
+
+msgid ""
+"# Sub-GHz Wardriving\n"
+"Logs Sub-GHz transmitters (garage remotes, car keys, sensors) seen while\n"
+"moving, tagged with GPS coordinates when a fix is available.\n"
+"\n"
+"# Controls\n"
+"UP/DOWN  Scroll log\n"
+"ESC      Exit\n"
 msgstr ""
 
 msgid ""
@@ -34,6 +257,19 @@ msgid ""
 "LEFT RIGHT  Write form: change the KIND\n"
 "ESC     Exit\n"
 "h       This help\n"
+msgstr ""
+
+msgid ""
+"# Timing Tuner\n"
+"A debugging aid for porting sub-GHz protocols: captures one signal and\n"
+"compares its measured short/long pulse widths against the matched\n"
+"protocol's nominal timing definition.\n"
+"\n"
+"# Controls\n"
+"OK        Listen / retry\n"
+"LEFT RIGHT Tune frequency\n"
+"UP DOWN   Scroll results\n"
+"ESC       Exit\n"
 msgstr ""
 
 msgid "(bank card, DESFire...)"
@@ -91,7 +327,13 @@ msgstr ""
 msgid "?"
 msgstr ""
 
+msgid "A file with that name exists."
+msgstr ""
+
 msgid "ACTIVE"
+msgstr ""
+
+msgid "ADDRESS"
 msgstr ""
 
 msgid ""
@@ -100,6 +342,9 @@ msgid ""
 "# Controls\n"
 "OK      Start / stop\n"
 "ESC     Exit\n"
+msgstr ""
+
+msgid "ANALYSIS:"
 msgstr ""
 
 #, python-brace-format
@@ -176,6 +421,9 @@ msgstr ""
 msgid "Adapter Index"
 msgstr ""
 
+msgid "Add to protocol_timings table."
+msgstr ""
+
 msgid "Additional args (e.g. SSID for 'dev wifi connect')"
 msgstr ""
 
@@ -214,6 +462,9 @@ msgid "Analyzing..."
 msgstr ""
 
 msgid "Arp Scan"
+msgstr ""
+
+msgid "Attach the CC1101 Cap; see RF Settings."
 msgstr ""
 
 msgid "Attack"
@@ -256,7 +507,17 @@ msgstr ""
 msgid "BSSID: {value_0}"
 msgstr ""
 
+msgid "BUTTON"
+msgstr ""
+
 msgid "Back"
+msgstr ""
+
+msgid "Bad RAW_Data values."
+msgstr ""
+
+#, python-brace-format
+msgid "Bad {protocol} key data."
 msgstr ""
 
 msgid "Beacon Spam"
@@ -266,6 +527,9 @@ msgid "Beep"
 msgstr ""
 
 msgid "Bettercap"
+msgstr ""
+
+msgid "Bits"
 msgstr ""
 
 msgid "Bleah"
@@ -292,6 +556,9 @@ msgid ""
 "ESC     Exit\n"
 msgstr ""
 
+msgid "Browse"
+msgstr ""
+
 msgid ""
 "Brute-forces WPS PINs to recover WPA passphrases.\n"
 "\n"
@@ -309,6 +576,9 @@ msgid "Busy"
 msgstr ""
 
 msgid "CALIBRATING..."
+msgstr ""
+
+msgid "CANCELLED"
 msgstr ""
 
 msgid "CH"
@@ -329,10 +599,19 @@ msgstr ""
 msgid "COLLECTING DATA..."
 msgstr ""
 
+msgid "CONCLUSION:"
+msgstr ""
+
 msgid "CONNECTING..."
 msgstr ""
 
+msgid "COUNTER"
+msgstr ""
+
 msgid "COUNTRY"
+msgstr ""
+
+msgid "CRC"
 msgstr ""
 
 msgid "CURRENCY"
@@ -345,6 +624,13 @@ msgid "Calib"
 msgstr ""
 
 msgid "Callback address for reverse payloads (empty = omit)"
+msgstr ""
+
+#, python-brace-format
+msgid "Can't read file: {error}"
+msgstr ""
+
+msgid "Can't read this file."
 msgstr ""
 
 msgid "Can't write Classic cards yet (no keys)"
@@ -365,10 +651,22 @@ msgstr ""
 msgid "Caplet file to execute on start"
 msgstr ""
 
+msgid "Capture"
+msgstr ""
+
 msgid "Capture extended advertising packets"
 msgstr ""
 
 msgid "Capture source (e.g. wlan0 or wlan0:name=mysource)"
+msgstr ""
+
+msgid "Captured frame's 16-bit Key2 (hex)"
+msgstr ""
+
+msgid "Captured frame's 64-bit Key1 (hex) -- from a PSA Mode 0x36 decode"
+msgstr ""
+
+msgid "Captured. OK sends it again."
 msgstr ""
 
 msgid ""
@@ -394,6 +692,9 @@ msgstr ""
 msgid "Capturing..."
 msgstr ""
 
+msgid "Car keys & garage"
+msgstr ""
+
 msgid "Card answered, no number read."
 msgstr ""
 
@@ -401,6 +702,9 @@ msgid "Card found. Keep it still"
 msgstr ""
 
 msgid "Card read. OK saves it."
+msgstr ""
+
+msgid "Catch a remote and see its code"
 msgstr ""
 
 #, python-brace-format
@@ -429,6 +733,9 @@ msgstr ""
 msgid "Check the NFC module and press OK."
 msgstr ""
 
+msgid "Check the Wi-Fi connection (the device"
+msgstr ""
+
 msgid "Check the module and press OK."
 msgstr ""
 
@@ -442,6 +749,9 @@ msgid "Checking nexmon state..."
 msgstr ""
 
 msgid "Checking radio..."
+msgstr ""
+
+msgid "Checks 315 / 433 MHz and records"
 msgstr ""
 
 msgid "Classic"
@@ -466,6 +776,9 @@ msgstr ""
 msgid "Client: {client}"
 msgstr ""
 
+msgid "Code length"
+msgstr ""
+
 msgid "Command"
 msgstr ""
 
@@ -473,6 +786,16 @@ msgid "Commands to run on start (semicolon-separated)"
 msgstr ""
 
 msgid "Common payload. Use Custom below for anything else."
+msgstr ""
+
+msgid ""
+"Configure CC1101 RF module pins and frequency.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
 msgstr ""
 
 msgid ""
@@ -541,6 +864,10 @@ msgstr ""
 msgid "Continue"
 msgstr ""
 
+#, python-brace-format
+msgid "Could not save: {error}"
+msgstr ""
+
 msgid "Count"
 msgstr ""
 
@@ -578,6 +905,12 @@ msgstr ""
 msgid "Custom"
 msgstr ""
 
+msgid "Custom frequency"
+msgstr ""
+
+msgid "Custom radio preset: can't send it yet."
+msgstr ""
+
 msgid "Cycle"
 msgstr ""
 
@@ -599,7 +932,13 @@ msgstr ""
 msgid "Deauth Iface"
 msgstr ""
 
+msgid "Decode"
+msgstr ""
+
 msgid "Delete"
+msgstr ""
+
+msgid "Delete file?"
 msgstr ""
 
 msgid "Delete tag?"
@@ -643,6 +982,12 @@ msgstr ""
 msgid "Disable Client Attacks"
 msgstr ""
 
+msgid "Discard"
+msgstr ""
+
+msgid "Discard?"
+msgstr ""
+
 msgid "Disconnect?"
 msgstr ""
 
@@ -666,6 +1011,19 @@ msgid "Don't move"
 msgstr ""
 
 msgid "Done"
+msgstr ""
+
+#, python-brace-format
+msgid "Done! {n} files saved."
+msgstr ""
+
+msgid "Download"
+msgstr ""
+
+msgid "Downloaded files can't be deleted."
+msgstr ""
+
+msgid "Downloading..."
 msgstr ""
 
 msgid "Dump Mode"
@@ -751,6 +1109,9 @@ msgstr ""
 msgid "EXPIRY"
 msgstr ""
 
+msgid "Each signal it hears shows up here."
+msgstr ""
+
 msgid "Edit"
 msgstr ""
 
@@ -786,6 +1147,9 @@ msgstr ""
 msgid "Event Count"
 msgstr ""
 
+msgid "Every signal heard is logged"
+msgstr ""
+
 msgid "Evil Portal"
 msgstr ""
 
@@ -806,6 +1170,19 @@ msgid "Expires {expiry}"
 msgstr ""
 
 msgid "Expiry not shared"
+msgstr ""
+
+msgid ""
+"Exploits the MouseJack vulnerability in wireless mice (nRF24L01+).\n"
+"\n"
+"The target you will inject into is always highlighted in cyan in the\n"
+"list, and shown in the badge above it.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target device\n"
+"OK      Inject keystrokes\n"
+"5       Re-scan for devices (4 = Inject)\n"
+"ESC     Exit\n"
 msgstr ""
 
 msgid "Export"
@@ -835,7 +1212,16 @@ msgstr[1] ""
 msgid "FOUND!"
 msgstr ""
 
+msgid "FREQ"
+msgstr ""
+
+msgid "FSK remote: flint can't send it yet."
+msgstr ""
+
 msgid "Face"
+msgstr ""
+
+msgid "Fewer bits = faster. 12 is a good start."
 msgstr ""
 
 msgid "Field"
@@ -925,13 +1311,29 @@ msgstr ""
 msgid "Frames"
 msgstr ""
 
+msgid "Freq Analyzer"
+msgstr ""
+
+#, python-brace-format
+msgid "Frequency: {freq:.2f} MHz"
+msgstr ""
+
 msgid "GATT operation to perform"
+msgstr ""
+
+msgid "GPS"
 msgstr ""
 
 msgid "Gatttool"
 msgstr ""
 
 msgid "Generate targets from local network interface"
+msgstr ""
+
+msgid "Get DB"
+msgstr ""
+
+msgid "Gets thousands of community Sub-GHz"
 msgstr ""
 
 msgid "Grab Banners"
@@ -968,6 +1370,9 @@ msgstr ""
 msgid "Header to send (e.g. Content-Type: application/json)"
 msgstr ""
 
+msgid "Heard it, but could not record."
+msgstr ""
+
 msgid "Hex Value"
 msgstr ""
 
@@ -978,6 +1383,13 @@ msgid "Hide Disclaimers"
 msgstr ""
 
 msgid "Home"
+msgstr ""
+
+msgid "Hop"
+msgstr ""
+
+#, python-brace-format
+msgid "Hopping · {freq:.2f} MHz"
 msgstr ""
 
 msgid "Host"
@@ -1058,6 +1470,9 @@ msgstr ""
 msgid "Inactivity timeout in seconds (0=disabled)"
 msgstr ""
 
+msgid "Inject"
+msgstr ""
+
 msgid ""
 "Injects EAPOL deauthentication frames to force handshakes.\n"
 "\n"
@@ -1088,6 +1503,9 @@ msgstr ""
 msgid "Interval (s)"
 msgstr ""
 
+msgid "Is it a Flipper Sub-GHz .sub file?"
+msgstr ""
+
 msgid "Iw"
 msgstr ""
 
@@ -1111,7 +1529,13 @@ msgstr ""
 msgid "KB"
 msgstr ""
 
+msgid "KEY"
+msgstr ""
+
 msgid "KEY ATTACK"
+msgstr ""
+
+msgid "KEY FOUND"
 msgstr ""
 
 msgid "KEY FOUND!"
@@ -1123,6 +1547,16 @@ msgstr ""
 msgid "Karma Attack"
 msgstr ""
 
+msgid "Keep pressing your remote."
+msgstr ""
+
+msgid "Kept in ~/.flint/subghz as a Flipper .sub."
+msgstr ""
+
+#, python-brace-format
+msgid "Key 0x{key:X}"
+msgstr ""
+
 msgid "Key A"
 msgstr ""
 
@@ -1132,8 +1566,17 @@ msgstr ""
 msgid "Key not found"
 msgstr ""
 
+msgid "Key not found in either search space."
+msgstr ""
+
 #, python-brace-format
 msgid "Key {type}  {key}"
+msgstr ""
+
+msgid "Key1"
+msgstr ""
+
+msgid "Key2"
 msgstr ""
 
 #, python-brace-format
@@ -1172,7 +1615,23 @@ msgstr ""
 msgid "Launch the AP directly for this SSID; leave empty to only monitor probes"
 msgstr ""
 
+msgid "Limit reached. Send it, or save it."
+msgstr ""
+
+msgid "List"
+msgstr ""
+
+msgid "Listen"
+msgstr ""
+
+#, python-brace-format
+msgid "Listening on {freq:.2f} MHz"
+msgstr ""
+
 msgid "Listening..."
+msgstr ""
+
+msgid "Listing files..."
 msgstr ""
 
 msgid ""
@@ -1196,10 +1655,19 @@ msgid ""
 "ESC     Exit (stops monitor mode)\n"
 msgstr ""
 
+msgid "Live signal strength across the band"
+msgstr ""
+
 msgid "Local Net"
 msgstr ""
 
 msgid "Local adapter interface"
+msgstr ""
+
+msgid "Lock"
+msgstr ""
+
+msgid "Locked on the strongest signal."
 msgstr ""
 
 msgid "Log Prefix"
@@ -1242,6 +1710,9 @@ msgstr ""
 msgid "Menu"
 msgstr ""
 
+msgid "Meters & sensors"
+msgstr ""
+
 msgid "Method"
 msgstr ""
 
@@ -1249,6 +1720,9 @@ msgid "Mfg"
 msgstr ""
 
 msgid "Mimic: not supported on this hardware"
+msgstr ""
+
+msgid "Missing or bad Frequency."
 msgstr ""
 
 msgid "Missing target or wordlist"
@@ -1285,6 +1759,9 @@ msgstr ""
 msgid "Monitor-mode interface"
 msgstr ""
 
+msgid "MouseJack"
+msgstr ""
+
 msgid "Move"
 msgstr ""
 
@@ -1298,6 +1775,9 @@ msgid "NAME"
 msgstr ""
 
 msgid "NDEF"
+msgstr ""
+
+msgid "NEEDS ADJUSTMENT:"
 msgstr ""
 
 msgid "NETWORKS"
@@ -1321,10 +1801,29 @@ msgstr ""
 msgid "NO"
 msgstr ""
 
+msgid "NO FIX"
+msgstr ""
+
 msgid "NO NETWORKS FOUND."
 msgstr ""
 
+msgid "NO PROTOCOL MATCHED"
+msgstr ""
+
+msgid "NO RESULT"
+msgstr ""
+
+#, python-brace-format
+msgid "NO TIMING DATA FOR: {protocol}"
+msgstr ""
+
 msgid "NOT CONNECTED"
+msgstr ""
+
+msgid "NOT FOUND"
+msgstr ""
+
+msgid "NRF24 MOUSEJACK"
 msgstr ""
 
 msgid "Name"
@@ -1340,6 +1839,9 @@ msgid "Navigate"
 msgstr ""
 
 msgid "Nbtscan"
+msgstr ""
+
+msgid "Needs Wi-Fi. ~150 MB, many files."
 msgstr ""
 
 msgid "Net"
@@ -1358,6 +1860,9 @@ msgid "Network interface to bind to"
 msgstr ""
 
 msgid "New"
+msgstr ""
+
+msgid "New Search"
 msgstr ""
 
 msgid "Nmap"
@@ -1385,6 +1890,9 @@ msgid "No Dups"
 msgstr ""
 
 msgid "No Fail"
+msgstr ""
+
+msgid "No Hop"
 msgstr ""
 
 msgid "No Logging"
@@ -1426,13 +1934,25 @@ msgstr ""
 msgid "No frames captured"
 msgstr ""
 
+msgid "No known protocol matched this recording."
+msgstr ""
+
 msgid "No networks found"
 msgstr ""
 
 msgid "No peers found"
 msgstr ""
 
+msgid "No protocol matched"
+msgstr ""
+
+msgid "No remote heard on any frequency."
+msgstr ""
+
 msgid "No tag found"
+msgstr ""
+
+msgid "No targets found."
 msgstr ""
 
 msgid "No threats detected"
@@ -1441,13 +1961,26 @@ msgstr ""
 msgid "No valid handshake in file"
 msgstr ""
 
+msgid "No waveform for this protocol yet."
+msgstr ""
+
 msgid "No wordlists found"
+msgstr ""
+
+#, python-brace-format
+msgid "Not a Sub-GHz file ({filetype})."
 msgstr ""
 
 msgid "Not a bank card"
 msgstr ""
 
 msgid "Not found"
+msgstr ""
+
+msgid "Not saved yet."
+msgstr ""
+
+msgid "Nothing heard. Hold the remote closer."
 msgstr ""
 
 msgid "Nslookup"
@@ -1460,6 +1993,12 @@ msgid "Number of packets (0=unlimited for deauth)"
 msgstr ""
 
 msgid "OFF"
+msgstr ""
+
+msgid "OK records. Press the remote a few times."
+msgstr ""
+
+msgid "OK sends it. Stand near the receiver."
 msgstr ""
 
 msgid "OK: start capture"
@@ -1487,6 +2026,9 @@ msgid "Open"
 msgstr ""
 
 msgid "Open Only"
+msgstr ""
+
+msgid "Open Saved > Community Database and"
 msgstr ""
 
 msgid "Operation"
@@ -1560,6 +2102,18 @@ msgstr ""
 msgid "PROBE SCAN"
 msgstr ""
 
+msgid "PROTO"
+msgstr ""
+
+msgid "PROTOCOL DEFINITION:"
+msgstr ""
+
+msgid "PSA BRUTEFORCE"
+msgstr ""
+
+msgid "PSA Bruteforce"
+msgstr ""
+
 #, python-brace-format
 msgid "PSK: {value_0}"
 msgstr ""
@@ -1603,10 +2157,28 @@ msgstr ""
 msgid "Path to write the generated payload"
 msgstr ""
 
+msgid "Pause"
+msgstr ""
+
+#, python-brace-format
+msgid "Paused on {freq:.2f} MHz"
+msgstr ""
+
 msgid "Payload"
 msgstr ""
 
+#, python-brace-format
+msgid "Peak {freq:.3f} MHz"
+msgstr ""
+
+#, python-brace-format
+msgid "Peak {freq:.3f} MHz  {rssi:.0f} dBm"
+msgstr ""
+
 msgid "Phone"
+msgstr ""
+
+msgid "Pick"
 msgstr ""
 
 msgid "Ping"
@@ -1661,7 +2233,28 @@ msgstr ""
 msgid "Press OK to start sniffing"
 msgstr ""
 
+msgid "Press OK, then key your remote."
+msgstr ""
+
+msgid "Press OK, then press your remote."
+msgstr ""
+
+msgid "Press OK, then use your remote"
+msgstr ""
+
 msgid "Press TAB to scan"
+msgstr ""
+
+msgid "Press buttons on your remote."
+msgstr ""
+
+msgid "Press the remote again."
+msgstr ""
+
+msgid "Press your remote a few times,"
+msgstr ""
+
+msgid "Press your remote: the bar should jump."
 msgstr ""
 
 msgid "Probes"
@@ -1671,7 +2264,15 @@ msgstr ""
 msgid "Probes ({value_0}):"
 msgstr ""
 
+#, python-brace-format
+msgid "Progress: {pct}%"
+msgstr ""
+
 msgid "Promiscuous"
+msgstr ""
+
+#, python-brace-format
+msgid "Protocol not supported yet: {protocol}"
 msgstr ""
 
 msgid "Pwnd"
@@ -1705,7 +2306,57 @@ msgstr ""
 msgid "RATE"
 msgstr ""
 
+msgid "RAW"
+msgstr ""
+
+msgid "RAW file has no RAW_Data."
+msgstr ""
+
+msgid "RAW recording"
+msgstr ""
+
+#, python-brace-format
+msgid "RAW {n} pulses"
+msgstr ""
+
+#, python-brace-format
+msgid "REC {elapsed:4.1f}s"
+msgstr ""
+
+msgid "RECEIVED SIGNAL:"
+msgstr ""
+
 msgid "RENAME"
+msgstr ""
+
+msgid "RF"
+msgstr ""
+
+msgid "RF BRUTEFORCE"
+msgstr ""
+
+msgid "RF Bruteforce"
+msgstr ""
+
+msgid "RF SCAN & COPY"
+msgstr ""
+
+msgid "RF SIGNAL GEN"
+msgstr ""
+
+msgid "RF SPECTRUM"
+msgstr ""
+
+msgid "RF Scan"
+msgstr ""
+
+msgid "RF Signal Gen"
+msgstr ""
+
+msgid "RF Spectrum"
+msgstr ""
+
+msgid "RF module not found (CC1101)."
 msgstr ""
 
 msgid "RSSI"
@@ -1727,6 +2378,10 @@ msgstr ""
 msgid "Radio"
 msgstr ""
 
+#, python-brace-format
+msgid "Radio error, OK retries: {error}"
+msgstr ""
+
 msgid "Radio updating..."
 msgstr ""
 
@@ -1740,6 +2395,9 @@ msgid "Read All"
 msgstr ""
 
 msgid "Read File"
+msgstr ""
+
+msgid "Read RAW"
 msgstr ""
 
 msgid "Read all readable characteristics"
@@ -1774,19 +2432,48 @@ msgstr ""
 msgid "Rebooting automatically..."
 msgstr ""
 
+#, python-brace-format
+msgid "Recognized: {protocol} (serial={serial:X} counter={counter})"
+msgstr ""
+
 msgid "Recommended: keep eth0 connected."
+msgstr ""
+
+msgid "Record"
+msgstr ""
+
+msgid "Record anything, replay it exactly"
 msgstr ""
 
 msgid "Remote Bluetooth address (e.g. AA:BB:CC:DD:EE:FF)"
 msgstr ""
 
+msgid "Remotes & sensors"
+msgstr ""
+
 msgid "Rename"
+msgstr ""
+
+msgid "Rename file"
+msgstr ""
+
+#, python-brace-format
+msgid "Renamed to {name}"
+msgstr ""
+
+msgid "Replace file?"
+msgstr ""
+
+msgid "Replay"
 msgstr ""
 
 msgid "Reply"
 msgstr ""
 
 msgid "Rescan"
+msgstr ""
+
+msgid "Reset"
 msgstr ""
 
 msgid "Resolve"
@@ -1808,6 +2495,9 @@ msgid "Restore"
 msgstr ""
 
 msgid "Restoring..."
+msgstr ""
+
+msgid "Result"
 msgstr ""
 
 msgid "Resume"
@@ -1841,6 +2531,9 @@ msgstr ""
 msgid "SCANNING"
 msgstr ""
 
+msgid "SCANNING 2.4GHz..."
+msgstr ""
+
 msgid "SCANNING NETWORKS..."
 msgstr ""
 
@@ -1855,6 +2548,9 @@ msgid "SECTOR {sector:02d}"
 msgstr ""
 
 msgid "SELECT NETWORK"
+msgstr ""
+
+msgid "SERIAL"
 msgstr ""
 
 msgid "SSID"
@@ -1883,6 +2579,12 @@ msgstr ""
 msgid "STOPPED"
 msgstr ""
 
+msgid "SUB-GHZ"
+msgstr ""
+
+msgid "SUBGHZ WARDRIVING"
+msgstr ""
+
 msgid "SWEEP"
 msgstr ""
 
@@ -1904,16 +2606,26 @@ msgstr ""
 msgid "Save read result"
 msgstr ""
 
+msgid "Save signal"
+msgstr ""
+
 msgid "Save to file (- for stdout)"
 msgstr ""
 
 msgid "Saved"
 msgstr ""
 
+#, python-brace-format
+msgid "Saved as {name}"
+msgstr ""
+
 msgid "Saved tags"
 msgstr ""
 
 msgid "Saved to your loot folder."
+msgstr ""
+
+msgid "Saved."
 msgstr ""
 
 #, python-brace-format
@@ -1963,6 +2675,12 @@ msgstr ""
 msgid "Scroll"
 msgstr ""
 
+msgid "Search was cancelled."
+msgstr ""
+
+msgid "Searching key space..."
+msgstr ""
+
 msgid "Sec"
 msgstr ""
 
@@ -1993,6 +2711,19 @@ msgstr ""
 msgid "Send deauth to force re-association"
 msgstr ""
 
+#, python-brace-format
+msgid "Send failed, try again: {error}"
+msgstr ""
+
+msgid "Send it now, or save it for later."
+msgstr ""
+
+msgid "Send it, or save it for later."
+msgstr ""
+
+msgid "Sending..."
+msgstr ""
+
 msgid ""
 "Sends 802.11 deauthentication frames to disconnect clients.\n"
 "\n"
@@ -2018,12 +2749,27 @@ msgid ""
 "APDU input accepts spaces (\"00 A4 04 00 ...\") or a bare hex string.\n"
 msgstr ""
 
+#, python-brace-format
+msgid "Sent 0x{key:06X}"
+msgstr ""
+
+msgid "Sent! Check your receiver."
+msgstr ""
+
 msgid ""
 "Serves a captive portal page to capture credentials.\n"
 "\n"
 "# Controls\n"
 "OK      Start / stop\n"
 "ESC     Exit\n"
+msgstr ""
+
+#, python-brace-format
+msgid "Set te_long={n}"
+msgstr ""
+
+#, python-brace-format
+msgid "Set te_short={n}"
 msgstr ""
 
 msgid "Settings"
@@ -2059,6 +2805,12 @@ msgstr ""
 msgid "Show only responding hosts"
 msgstr ""
 
+msgid "Signal found!"
+msgstr ""
+
+msgid "Signal preview (Princeton 24-bit)"
+msgstr ""
+
 msgid "Silent"
 msgstr ""
 
@@ -2072,6 +2824,9 @@ msgid "Skip TLS certificate verification"
 msgstr ""
 
 msgid "Skip ping"
+msgstr ""
+
+msgid "Smart home, alarms"
 msgstr ""
 
 msgid "Sniff duration in seconds (0=forever)"
@@ -2148,7 +2903,29 @@ msgstr ""
 msgid "Stopped"
 msgstr ""
 
+msgid "Stopped. Press OK to sweep."
+msgstr ""
+
+msgid "Sub-GHz"
+msgstr ""
+
+msgid "Sub-GHz Wardriving"
+msgstr ""
+
+msgid "Sub-GHz radio not found."
+msgstr ""
+
+msgid "Sweep"
+msgstr ""
+
+#, python-brace-format
+msgid "Sweeping {band}..."
+msgstr ""
+
 msgid "Sweeping..."
+msgstr ""
+
+msgid "Switch"
 msgstr ""
 
 msgid "Sync"
@@ -2172,6 +2949,9 @@ msgstr ""
 msgid "THR-"
 msgstr ""
 
+msgid "TIMING TUNER"
+msgstr ""
+
 msgid "TX LOG"
 msgstr ""
 
@@ -2182,6 +2962,10 @@ msgid "Tag is locked"
 msgstr ""
 
 msgid "Tags"
+msgstr ""
+
+#, python-brace-format
+msgid "Takes {eta} on air"
 msgstr ""
 
 msgid "Tap"
@@ -2211,6 +2995,9 @@ msgstr ""
 msgid "Target BSSID"
 msgstr ""
 
+msgid "Target Index"
+msgstr ""
+
 msgid "Target MAC"
 msgstr ""
 
@@ -2233,6 +3020,10 @@ msgstr ""
 msgid "Target: {value_0}"
 msgstr ""
 
+#, python-brace-format
+msgid "Targets: {n}"
+msgstr ""
+
 msgid "Template"
 msgstr ""
 
@@ -2246,13 +3037,22 @@ msgstr ""
 msgid "Text"
 msgstr ""
 
+msgid "Text:"
+msgstr ""
+
 msgid "The device restarts to load the firmware."
+msgstr ""
+
+msgid "The file listing contained no .sub files."
 msgstr ""
 
 msgid "Theme"
 msgstr ""
 
 msgid "Then press OK to retry."
+msgstr ""
+
+msgid "This recording is empty."
 msgstr ""
 
 msgid "This reverts the onboard WiFi chip"
@@ -2286,6 +3086,15 @@ msgstr ""
 msgid "Timing"
 msgstr ""
 
+msgid "Timing Tuner"
+msgstr ""
+
+msgid "Timing matches fob! No changes needed."
+msgstr ""
+
+msgid "Tips: press the remote right next to"
+msgstr ""
+
 msgid "Tracepath"
 msgstr ""
 
@@ -2314,6 +3123,9 @@ msgstr ""
 msgid "Trail"
 msgstr ""
 
+msgid "Transmitting codes..."
+msgstr ""
+
 msgid "Treat all hosts as online (-Pn)"
 msgstr ""
 
@@ -2323,7 +3135,17 @@ msgstr ""
 msgid "Trying keys against"
 msgstr ""
 
+#, python-brace-format
+msgid "Trying {freq:.3f} MHz"
+msgstr ""
+
+msgid "Tune"
+msgstr ""
+
 msgid "Type"
+msgstr ""
+
+msgid "Type a name, or UP/DOWN to pick letters."
 msgstr ""
 
 msgid "UDP"
@@ -2362,10 +3184,22 @@ msgstr ""
 msgid "Unknown"
 msgstr ""
 
+msgid "Unknown (raw)"
+msgstr ""
+
 msgid "Unknown error"
 msgstr ""
 
+msgid "Unlock"
+msgstr ""
+
 msgid "Unreadable"
+msgstr ""
+
+msgid "Unsendable files are marked later."
+msgstr ""
+
+msgid "Update"
 msgstr ""
 
 msgid "Updating radio..."
@@ -2444,6 +3278,9 @@ msgstr ""
 msgid "Wireless interface to monitor"
 msgstr ""
 
+msgid "Within tolerance. Consider fine-tuning."
+msgstr ""
+
 msgid "Wordlist"
 msgstr ""
 
@@ -2474,7 +3311,16 @@ msgstr ""
 msgid "YES"
 msgstr ""
 
+msgid "Your recordings and keys"
+msgstr ""
+
 msgid "Your saved tags"
+msgstr ""
+
+msgid "Zoom+"
+msgstr ""
+
+msgid "Zoom-"
 msgstr ""
 
 #, python-brace-format
@@ -2521,6 +3367,9 @@ msgstr ""
 msgid "detected"
 msgstr ""
 
+msgid "downloaded files can't be renamed"
+msgstr ""
+
 msgid "each sector..."
 msgstr ""
 
@@ -2546,6 +3395,9 @@ msgstr ""
 msgid "h:help"
 msgstr ""
 
+msgid "into ~/.flint/subghz/Community Database."
+msgstr ""
+
 #, python-brace-format
 msgid "invalid hex: {value}"
 msgstr ""
@@ -2557,6 +3409,15 @@ msgid "locked"
 msgstr ""
 
 msgid "motion"
+msgstr ""
+
+msgid "must reach github.com), then press OK."
+msgstr ""
+
+msgid "nRF24 hardware not available on this device."
+msgstr ""
+
+msgid "name must not be empty"
 msgstr ""
 
 msgid "nexmon active"
@@ -2571,10 +3432,20 @@ msgstr ""
 msgid "no EMV application found"
 msgstr ""
 
+msgid "no Filetype"
+msgstr ""
+
 msgid "no adapter"
 msgstr ""
 
+msgid "no radio"
+msgstr ""
+
 msgid "no response (tag lost?)"
+msgstr ""
+
+#, python-brace-format
+msgid "of 0x{code:06X}"
 msgstr ""
 
 msgid "off"
@@ -2584,6 +3455,9 @@ msgid "on"
 msgstr ""
 
 msgid "on the reader."
+msgstr ""
+
+msgid "pick a category. Unsupported files are marked."
 msgstr ""
 
 msgid "ping=-sn, quick=-F, service=-sV"
@@ -2613,7 +3487,27 @@ msgstr ""
 msgid "selecting an ISO-DEP tag..."
 msgstr ""
 
+msgid "signals (UberGuidoZ/Flipper, GPL-3.0)"
+msgstr ""
+
 msgid "sniffing tools under WiFi."
+msgstr ""
+
+#, python-brace-format
+msgid "te_long={n}"
+msgstr ""
+
+#, python-brace-format
+msgid "te_short={n}"
+msgstr ""
+
+msgid "the device and keep it pressed, or"
+msgstr ""
+
+msgid "the first signal it hears."
+msgstr ""
+
+msgid "then OK to stop."
 msgstr ""
 
 msgid "then press OK."
@@ -2623,6 +3517,12 @@ msgid "until the read finishes."
 msgstr ""
 
 msgid "until the reboot completes."
+msgstr ""
+
+msgid "use RF Listen to pick a frequency."
+msgstr ""
+
+msgid "with GPS. Keep moving."
 msgstr ""
 
 msgid "wlan0 keeps using stock firmware"
@@ -2638,6 +3538,30 @@ msgid "wlan0 · monitor status unavailable"
 msgstr ""
 
 msgid "wlan0 · no radiotap · no injection"
+msgstr ""
+
+#, python-brace-format
+msgid "x{count} {when}"
+msgstr ""
+
+#, python-brace-format
+msgid "{age}m"
+msgstr ""
+
+#, python-brace-format
+msgid "{age}s"
+msgstr ""
+
+#, python-brace-format
+msgid "{current:,} / {total:,} candidates"
+msgstr ""
+
+#, python-brace-format
+msgid "{done} files"
+msgstr ""
+
+#, python-brace-format
+msgid "{done} of {total} files"
 msgstr ""
 
 #, python-brace-format
@@ -2661,7 +3585,27 @@ msgid "{indicator}{value_1}"
 msgstr ""
 
 #, python-brace-format
+msgid "{i} of {n} frequencies"
+msgstr ""
+
+#, python-brace-format
+msgid "{n:,} pulses"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} bits"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} codes"
+msgstr ""
+
+#, python-brace-format
 msgid "{n} entries"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} pulses"
 msgstr ""
 
 #, python-brace-format
@@ -2670,6 +3614,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{reads} reads · {writes} writes"
+msgstr ""
+
+#, python-brace-format
+msgid "{secs:.1f} s · {n:,} pulses"
 msgstr ""
 
 #, python-brace-format
@@ -2689,6 +3637,10 @@ msgid "{status_text} ({count})"
 msgstr ""
 
 #, python-brace-format
+msgid "{te}us"
+msgstr ""
+
+#, python-brace-format
 msgid "{value_0}: {truncated}"
 msgstr ""
 
@@ -2698,6 +3650,25 @@ msgstr ""
 
 #, python-brace-format
 msgid "{write_reason} / {emulate_reason}"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n} days"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n} hours"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n} min"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n} sec"
+msgstr ""
+
+msgid "◄ ► to change"
 msgstr ""
 
 #, python-brace-format

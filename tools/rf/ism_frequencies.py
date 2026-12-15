@@ -13,6 +13,8 @@ from __future__ import annotations
 import threading
 from typing import Any, Callable
 
+from flint.core.i18n import N_, tr
+
 ISM_FREQUENCIES_MHZ: tuple[float, ...] = (
     300.000, 302.757, 303.875, 303.900, 304.250, 307.000, 307.500, 307.800,
     309.000, 310.000, 312.000, 312.100, 312.200, 313.000, 313.850, 314.000,
@@ -45,10 +47,10 @@ BAND_PRESETS_MHZ: tuple[float, ...] = (315.0, 433.92, 868.35, 915.0)
 
 # (low, high, plain-language description) — what a beginner would recognise.
 _BAND_NOTES: tuple[tuple[float, float, str], ...] = (
-    (300.0, 348.0, "Car keys & garage"),
-    (387.0, 464.0, "Remotes & sensors"),
-    (779.0, 899.0, "Smart home, alarms"),
-    (900.0, 928.0, "Meters & sensors"),
+    (300.0, 348.0, N_("Car keys & garage")),
+    (387.0, 464.0, N_("Remotes & sensors")),
+    (779.0, 899.0, N_("Smart home, alarms")),
+    (900.0, 928.0, N_("Meters & sensors")),
 )
 
 
@@ -57,8 +59,8 @@ def describe_frequency(mhz: float) -> str:
     the number so a first-time user knows why 433.92 is the one to try."""
     for lo, hi, note in _BAND_NOTES:
         if lo <= mhz <= hi:
-            return note
-    return "Custom frequency"
+            return tr(note)
+    return tr("Custom frequency")
 
 
 def next_preset(current_mhz: float, direction: int) -> float:

@@ -12,6 +12,7 @@ import re
 import time
 from pathlib import Path
 
+from flint.core.i18n import tr
 from tools.rf._subfile import SubFile, save
 
 USER_ROOT = Path.home() / ".flint" / "subghz"
@@ -77,7 +78,7 @@ class SubLibrary:
     def path_for(self, name: str) -> Path:
         clean = clean_name(name)
         if not clean:
-            raise ValueError("name must not be empty")
+            raise ValueError(tr("name must not be empty"))
         return self.user_root / f"{clean}.sub"
 
     def save(self, sub: SubFile, name: str, *, overwrite: bool = False) -> Path:
@@ -89,10 +90,10 @@ class SubLibrary:
 
     def rename(self, path: Path, name: str) -> Path:
         if not self.is_user_file(path):
-            raise PermissionError("downloaded files can't be renamed")
+            raise PermissionError(tr("downloaded files can't be renamed"))
         clean = clean_name(name)
         if not clean:
-            raise ValueError("name must not be empty")
+            raise ValueError(tr("name must not be empty"))
         new = path.with_name(f"{clean}.sub")
         if new == path:
             return path

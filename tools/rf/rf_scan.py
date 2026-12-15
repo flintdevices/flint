@@ -3,6 +3,7 @@ import threading
 import time
 from typing import Any, Callable
 
+from flint.core.i18n import N_, tr
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
@@ -22,7 +23,7 @@ _HEADER_H = HEADER_H
 _PAD_X    = 4
 _PAD_Y    = 4
 _STEPS_H  = 30
-_STEPS    = ["Sweep", "Capture", "Replay"]
+_STEPS    = (N_("Sweep"), N_("Capture"), N_("Replay"))
 _CAPTURE_TIMEOUT_S = 10.0
 _SENT_FLASH_S = 2.0
 
@@ -30,10 +31,10 @@ _SENT_FLASH_S = 2.0
 @flint_tool
 class RfScanTool:
     id       = "rf_scan"
-    name     = "RF Scan"
-    category = "RF"
+    name     = N_("RF Scan")
+    category = N_("RF")
     icon     = ""  # fa-broadcast-tower
-    help_text = """# RF Scan
+    help_text = N_("""# RF Scan
 Finds a wireless remote for you. The device checks the common 315 / 433 MHz
 frequencies one by one, then records the first signal it hears.
 
@@ -46,7 +47,7 @@ frequencies one by one, then records the first signal it hears.
 OK      Scan / Replay captured signal
 5       Re-scan (4 = Replay)
 ESC     Exit
-"""
+""")
 
     cli_params: list[ParamDef] = []
 
@@ -85,7 +86,7 @@ ESC     Exit
         w, h = img.width, img.height
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "RF SCAN & COPY", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("RF SCAN & COPY"), title_color=_t.accent, bg_color=_t.status_bg)
 
         top = _HEADER_H + _PAD_Y
         # ADR-0023: only the final (action-bar) branch below reaches `body`'s
@@ -113,33 +114,33 @@ ESC     Exit
         body = (_PAD_X, top + _STEPS_H, w - 2 * _PAD_X, bottom - top - _STEPS_H)
 
         if self._error:
-            StepTracker(_STEPS, 0 if self._stage == "sweep" else 1).render(c, img, steps_rect)
+            StepTracker([tr(s) for s in _STEPS], 0 if self._stage == "sweep" else 1).render(c, img, steps_rect)
             self._render_error(c, img, _t, body)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("ESC", "Back")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", tr("Retry")), ("ESC", tr("Back"))], text_color=_t.muted)
             return
 
         if self._scanning:
-            StepTracker(_STEPS, 0 if self._stage == "sweep" else 1).render(c, img, steps_rect)
+            StepTracker([tr(s) for s in _STEPS], 0 if self._stage == "sweep" else 1).render(c, img, steps_rect)
             if self._stage == "sweep":
                 self._render_sweep(c, img, _t, body)
             else:
                 self._render_capture(c, img, _t, body)
-            render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Stop"))], text_color=_t.muted)
             return
 
         if self._signal is None:
-            StepTracker(_STEPS, 0).render(c, img, steps_rect)
+            StepTracker([tr(s) for s in _STEPS], 0).render(c, img, steps_rect)
             draw_alert(img, (body[0], body[1] + 4, body[0] + body[2], body[1] + 22),
-                       "Press OK, then use your remote", draw=c, variant="info")
+                       tr("Press OK, then use your remote"), draw=c, variant="info")
             small = _default_font(_t.font_size_xs)
-            c.text((body[0], body[1] + 32), "Checks 315 / 433 MHz and records", font=small, fill=_t.muted)
-            c.text((body[0], body[1] + 46), "the first signal it hears.", font=small, fill=_t.muted)
-            render_key_hints(c, img, hints=[("OK", "Scan"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((body[0], body[1] + 32), tr("Checks 315 / 433 MHz and records"), font=small, fill=_t.muted)
+            c.text((body[0], body[1] + 46), tr("the first signal it hears."), font=small, fill=_t.muted)
+            render_key_hints(c, img, hints=[("OK", tr("Scan")), ("ESC", tr("Exit"))], text_color=_t.muted)
             return
 
-        StepTracker(_STEPS, 3 if self._sent_recently() else 2).render(c, img, steps_rect)
+        StepTracker([tr(s) for s in _STEPS], 3 if self._sent_recently() else 2).render(c, img, steps_rect)
         self._render_captured(c, img, _t, body)
-        render_action_bar(c, img, ["Replay", "Rescan"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+        render_action_bar(c, img, [tr("Replay"), tr("Rescan")], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def _render_sweep(self, c, img, _t, body) -> None:
         x, y, w, h = body
@@ -148,11 +149,11 @@ ESC     Exit
         font = _default_font(_t.font_size_md)
         small = _default_font(_t.font_size_xs)
         tx = x + 76
-        c.text((tx, y + 2), "Sweeping...", font=font, fill=WARNING)
-        c.text((tx, y + 20), f"Trying {freq:.3f} MHz", font=small, fill=_t.fg)
-        c.text((tx, y + 32), "Keep pressing your remote.", font=small, fill=_t.fg)
+        c.text((tx, y + 2), tr("Sweeping..."), font=font, fill=WARNING)
+        c.text((tx, y + 20), tr("Trying {freq:.3f} MHz").format(freq=freq), font=small, fill=_t.fg)
+        c.text((tx, y + 32), tr("Keep pressing your remote."), font=small, fill=_t.fg)
         ProgressBar((idx + 1) / max(1, total), color=WARNING).render(c, img, (tx, y + 50, w - 76, 8))
-        c.text((tx, y + 60), f"{idx + 1} of {total} frequencies", font=small, fill=_t.muted)
+        c.text((tx, y + 60), tr("{i} of {n} frequencies").format(i=idx + 1, n=total), font=small, fill=_t.muted)
 
     def _render_capture(self, c, img, _t, body) -> None:
         x, y, w, h = body
@@ -160,13 +161,13 @@ ESC     Exit
         font = _default_font(_t.font_size_md)
         small = _default_font(_t.font_size_xs)
         tx = x + 76
-        c.text((tx, y + 2), "Signal found!", font=font, fill=SUCCESS)
+        c.text((tx, y + 2), tr("Signal found!"), font=font, fill=SUCCESS)
         c.text((tx, y + 20), f"{self._freq_mhz:.3f} MHz", font=small, fill=_t.fg)
-        c.text((tx, y + 32), "Press the remote again.", font=small, fill=_t.fg)
+        c.text((tx, y + 32), tr("Press the remote again."), font=small, fill=_t.fg)
         elapsed = time.monotonic() - self._capture_started
         ProgressBar(elapsed / _CAPTURE_TIMEOUT_S, color=SUCCESS).render(c, img, (tx, y + 50, w - 76, 8))
         left = max(0, int(_CAPTURE_TIMEOUT_S - elapsed + 0.999))
-        c.text((tx, y + 60), f"{left}s left", font=small, fill=_t.muted)
+        c.text((tx, y + 60), tr("{n}s left").format(n=left), font=small, fill=_t.muted)
 
     def _render_captured(self, c, img, _t, body) -> None:
         x, y, w, h = body
@@ -181,25 +182,25 @@ ESC     Exit
         # top, so the box never overlaps the action bar below it.
         box = (x, y + h - 18, x + w, y + h)
         if self._sending:
-            draw_alert(img, box, "Sending...", draw=c, variant="warning")
+            draw_alert(img, box, tr("Sending..."), draw=c, variant="warning")
         elif self._sent_recently():
-            draw_alert(img, box, "Sent! Check your receiver.", draw=c, variant="success")
+            draw_alert(img, box, tr("Sent! Check your receiver."), draw=c, variant="success")
         else:
-            draw_alert(img, box, "Captured. OK sends it again.", draw=c, variant="success")
+            draw_alert(img, box, tr("Captured. OK sends it again."), draw=c, variant="success")
 
     def _render_error(self, c, img, _t, body) -> None:
         x, y, w, h = body
         tips = {
-            "No signal found": "No remote heard on any frequency.",
-            "Receive timeout": "Heard it, but could not record.",
-            "No RF hardware detected": "RF module not found (CC1101).",
+            "No signal found": tr("No remote heard on any frequency."),
+            "Receive timeout": tr("Heard it, but could not record."),
+            "No RF hardware detected": tr("RF module not found (CC1101)."),
         }
-        msg = tips.get(self._error or "", f"Error: {(self._error or '')[:28]}")
+        msg = tips.get(self._error or "", tr("Error: {error}").format(error=(self._error or "")[:28]))
         draw_alert(img, (x, y, x + w, y + 18), msg[:36], draw=c, variant="error")
         small = _default_font(_t.font_size_xs)
-        c.text((x, y + 26), "Tips: press the remote right next to", font=small, fill=_t.muted)
-        c.text((x, y + 40), "the device and keep it pressed, or", font=small, fill=_t.muted)
-        c.text((x, y + 54), "use RF Listen to pick a frequency.", font=small, fill=_t.muted)
+        c.text((x, y + 26), tr("Tips: press the remote right next to"), font=small, fill=_t.muted)
+        c.text((x, y + 40), tr("the device and keep it pressed, or"), font=small, fill=_t.muted)
+        c.text((x, y + 54), tr("use RF Listen to pick a frequency."), font=small, fill=_t.muted)
 
     def _sent_recently(self) -> bool:
         return self._sent_at is not None and time.monotonic() - self._sent_at < _SENT_FLASH_S

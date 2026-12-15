@@ -23,6 +23,7 @@ import threading
 import time
 from typing import Any
 
+from flint.core.i18n import N_, tr
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
@@ -40,7 +41,7 @@ _HEADER_H = HEADER_H
 _PAD_X = 4
 _PAD_Y = 4
 _STEPS_H = 22
-_STEPS = ["Tune", "Listen", "Analyze"]
+_STEPS = (N_("Tune"), N_("Listen"), N_("Analyze"))
 _CAPTURE_TIMEOUT_S = 10.0
 _TUNE_STEP_MHZ = 0.05
 _FREQ_MIN_MHZ = 300.0
@@ -55,84 +56,86 @@ def result_lines(matched_protocol: str | None, timing: ProtocolTiming | None, st
     lines: list[str] = []
     if timing is not None:
         lines += [
-            "PROTOCOL DEFINITION:",
-            f"  Short: {timing.te_short} us",
-            f"  Long: {timing.te_long} us",
-            f"  Tolerance: +/-{timing.te_delta} us",
+            tr("PROTOCOL DEFINITION:"),
+            tr("  Short: {n} us").format(n=timing.te_short),
+            tr("  Long: {n} us").format(n=timing.te_long),
+            tr("  Tolerance: +/-{n} us").format(n=timing.te_delta),
             "",
         ]
     elif matched_protocol is not None:
-        lines += [f"NO TIMING DATA FOR: {matched_protocol}", ""]
+        lines += [tr("NO TIMING DATA FOR: {protocol}").format(protocol=matched_protocol), ""]
     else:
-        lines += ["NO PROTOCOL MATCHED", ""]
+        lines += [tr("NO PROTOCOL MATCHED"), ""]
 
     lines += [
-        "RECEIVED SIGNAL:",
-        f"  Short Avg: {stats['avg_short']} us",
-        f"  Short Min: {stats['min_short']} us",
-        f"  Short Max: {stats['max_short']} us",
-        f"  Short Samples: {stats['short_count']}",
-        f"  Long Avg: {stats['avg_long']} us",
-        f"  Long Min: {stats['min_long']} us",
-        f"  Long Max: {stats['max_long']} us",
-        f"  Long Samples: {stats['long_count']}",
+        tr("RECEIVED SIGNAL:"),
+        tr("  Short Avg: {n} us").format(n=stats['avg_short']),
+        tr("  Short Min: {n} us").format(n=stats['min_short']),
+        tr("  Short Max: {n} us").format(n=stats['max_short']),
+        tr("  Short Samples: {n}").format(n=stats['short_count']),
+        tr("  Long Avg: {n} us").format(n=stats['avg_long']),
+        tr("  Long Min: {n} us").format(n=stats['min_long']),
+        tr("  Long Max: {n} us").format(n=stats['max_long']),
+        tr("  Long Samples: {n}").format(n=stats['long_count']),
         "",
-        f"  Short Jitter: {stats['short_jitter']} us",
-        f"  Long Jitter: {stats['long_jitter']} us",
+        tr("  Short Jitter: {n} us").format(n=stats['short_jitter']),
+        tr("  Long Jitter: {n} us").format(n=stats['long_jitter']),
         "",
     ]
 
     if timing is None:
-        lines.append("Add to protocol_timings table.")
+        lines.append(tr("Add to protocol_timings table."))
         return lines
 
     short_diff, long_diff = stats["short_diff"], stats["long_diff"]
     short_ok, long_ok = stats["short_ok"], stats["long_ok"]
     short_exact, long_exact = stats["short_exact"], stats["long_exact"]
 
-    lines.append("ANALYSIS:")
-    lines.append(f"  Short Diff: {short_diff:+d} us")
-    lines.append(f"  Long Diff: {long_diff:+d} us")
+    lines.append(tr("ANALYSIS:"))
+    lines.append(tr("  Short Diff: {n:+d} us").format(n=short_diff))
+    lines.append(tr("  Long Diff: {n:+d} us").format(n=long_diff))
     lines.append("")
-    lines.append("CONCLUSION:")
+    lines.append(tr("CONCLUSION:"))
     if short_exact:
-        lines.append("  Short: EXCELLENT")
+        lines.append(tr("  Short: EXCELLENT"))
     elif short_ok:
-        lines.append(f"  Short: OK ({short_diff:+d})")
+        lines.append(tr("  Short: OK ({n:+d})").format(n=short_diff))
     elif short_diff > 0:
-        lines.append(f"  Short: HIGH by {short_diff}")
+        lines.append(tr("  Short: HIGH by {n}").format(n=short_diff))
     else:
-        lines.append(f"  Short: LOW by {-short_diff}")
+        lines.append(tr("  Short: LOW by {n}").format(n=-short_diff))
     if long_exact:
-        lines.append("  Long: EXCELLENT")
+        lines.append(tr("  Long: EXCELLENT"))
     elif long_ok:
-        lines.append(f"  Long: OK ({long_diff:+d})")
+        lines.append(tr("  Long: OK ({n:+d})").format(n=long_diff))
     elif long_diff > 0:
-        lines.append(f"  Long: HIGH by {long_diff}")
+        lines.append(tr("  Long: HIGH by {n}").format(n=long_diff))
     else:
-        lines.append(f"  Long: LOW by {-long_diff}")
+        lines.append(tr("  Long: LOW by {n}").format(n=-long_diff))
     lines.append("")
 
     if short_exact and long_exact:
-        lines.append("Timing matches fob! No changes needed.")
+        lines.append(tr("Timing matches fob! No changes needed."))
     elif short_ok and long_ok:
-        lines.append("Within tolerance. Consider fine-tuning.")
+        lines.append(tr("Within tolerance. Consider fine-tuning."))
     elif not short_ok and not long_ok:
-        lines += ["NEEDS ADJUSTMENT:", f"te_short={stats['avg_short']}", f"te_long={stats['avg_long']}"]
+        lines += [tr("NEEDS ADJUSTMENT:"),
+                   tr("te_short={n}").format(n=stats['avg_short']),
+                   tr("te_long={n}").format(n=stats['avg_long'])]
     elif not short_ok:
-        lines += ["NEEDS ADJUSTMENT:", f"Set te_short={stats['avg_short']}"]
+        lines += [tr("NEEDS ADJUSTMENT:"), tr("Set te_short={n}").format(n=stats['avg_short'])]
     else:
-        lines += ["NEEDS ADJUSTMENT:", f"Set te_long={stats['avg_long']}"]
+        lines += [tr("NEEDS ADJUSTMENT:"), tr("Set te_long={n}").format(n=stats['avg_long'])]
     return lines
 
 
 @flint_tool
 class TimingTunerTool:
     id = "timing_tuner"
-    name = "Timing Tuner"
-    category = "RF"
+    name = N_("Timing Tuner")
+    category = N_("RF")
     icon = ""  # fa-ruler
-    help_text = """# Timing Tuner
+    help_text = N_("""# Timing Tuner
 A debugging aid for porting sub-GHz protocols: captures one signal and
 compares its measured short/long pulse widths against the matched
 protocol's nominal timing definition.
@@ -142,7 +145,7 @@ OK        Listen / retry
 LEFT RIGHT Tune frequency
 UP DOWN   Scroll results
 ESC       Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._freq_mhz: float = DEFAULT_FREQ_MHZ
@@ -171,7 +174,7 @@ ESC       Exit
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "TIMING TUNER", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("TIMING TUNER"), title_color=t.accent, bg_color=t.status_bg)
 
         top = _HEADER_H + _PAD_Y
         bottom = h - ACTION_BAR_H - 1
@@ -179,30 +182,30 @@ ESC       Exit
         body = (_PAD_X, top + _STEPS_H, w - 2 * _PAD_X, bottom - top - _STEPS_H)
 
         if self._error:
-            StepTracker(_STEPS, 1).render(c, img, steps_rect)
+            StepTracker([tr(s) for s in _STEPS], 1).render(c, img, steps_rect)
             draw_alert(img, (body[0], body[1], body[0] + body[2], body[1] + 18),
-                       f"Error: {self._error[:32]}", draw=c, variant="error")
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("ESC", "Back")], text_color=t.muted)
+                       tr("Error: {error}").format(error=self._error[:32]), draw=c, variant="error")
+            render_key_hints(c, img, hints=[("OK", tr("Retry")), ("ESC", tr("Back"))], text_color=t.muted)
             return
 
         if self._listening:
-            StepTracker(_STEPS, 1).render(c, img, steps_rect)
+            StepTracker([tr(s) for s in _STEPS], 1).render(c, img, steps_rect)
             self._render_listening(c, img, t, body)
-            render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Stop"))], text_color=t.muted)
             return
 
         if self._result is None:
-            StepTracker(_STEPS, 0).render(c, img, steps_rect)
+            StepTracker([tr(s) for s in _STEPS], 0).render(c, img, steps_rect)
             small = _default_font(t.font_size_xs)
-            c.text((body[0], body[1] + 4), f"Frequency: {self._freq_mhz:.2f} MHz", font=small, fill=t.fg)
-            c.text((body[0], body[1] + 20), "Press OK, then key your remote.", font=small, fill=t.muted)
-            render_key_hints(c, img, hints=[("OK", "Listen"), ("◀▶", "Tune"), ("ESC", "Back")],
+            c.text((body[0], body[1] + 4), tr("Frequency: {freq:.2f} MHz").format(freq=self._freq_mhz), font=small, fill=t.fg)
+            c.text((body[0], body[1] + 20), tr("Press OK, then key your remote."), font=small, fill=t.muted)
+            render_key_hints(c, img, hints=[("OK", tr("Listen")), ("◀▶", tr("Tune")), ("ESC", tr("Back"))],
                               text_color=t.muted)
             return
 
-        StepTracker(_STEPS, 2).render(c, img, steps_rect)
+        StepTracker([tr(s) for s in _STEPS], 2).render(c, img, steps_rect)
         self._render_results(c, img, t, body)
-        render_key_hints(c, img, hints=[("OK", "Retry"), ("▲▼", "Scroll"), ("ESC", "Back")],
+        render_key_hints(c, img, hints=[("OK", tr("Retry")), ("▲▼", tr("Scroll")), ("ESC", tr("Back"))],
                           text_color=t.muted)
 
     def _render_listening(self, c, img, t, body) -> None:
@@ -211,17 +214,17 @@ ESC       Exit
         font = _default_font(t.font_size_md)
         small = _default_font(t.font_size_xs)
         tx = x + 64
-        c.text((tx, y + 2), "Listening...", font=font, fill=WARNING)
+        c.text((tx, y + 2), tr("Listening..."), font=font, fill=WARNING)
         c.text((tx, y + 20), f"{self._freq_mhz:.3f} MHz", font=small, fill=t.fg)
         elapsed = time.monotonic() - self._listen_started
         left = max(0, int(_CAPTURE_TIMEOUT_S - elapsed + 0.999))
-        c.text((tx, y + 34), f"{left}s left", font=small, fill=t.muted)
+        c.text((tx, y + 34), tr("{n}s left").format(n=left), font=small, fill=t.muted)
 
     def _render_results(self, c, img, t, body) -> None:
         x, y, w, h = body
         result = self._result or {}
         lines: list[str] = result.get("lines", [])
-        header = result.get("matched_protocol") or "No protocol matched"
+        header = result.get("matched_protocol") or tr("No protocol matched")
         small = _default_font(t.font_size_xs)
         c.text((x, y), header[:40], font=small, fill=SUCCESS if result.get("matched_protocol") else t.muted)
 

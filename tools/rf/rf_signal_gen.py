@@ -2,6 +2,7 @@ from __future__ import annotations
 import threading
 
 from flint.core.context import FlintContext
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.ui.key_hints import render_key_hints
@@ -25,10 +26,10 @@ _DEFAULT_TE    = 350
 @flint_tool
 class RfSignalGenTool:
     id       = "rf_signal_gen"
-    name     = "RF Signal Gen"
-    category = "RF"
+    name     = N_("RF Signal Gen")
+    category = N_("RF")
     icon     = ""  # fa-key
-    help_text = """# RF Signal Gen
+    help_text = N_("""# RF Signal Gen
 Build a remote-control code by hand and transmit it. The waveform on top is
 exactly what will be sent. For testing decoders and access-control systems
 you're authorized to test.
@@ -39,7 +40,7 @@ LEFT/RIGHT   Adjust the focused field
 UP/DOWN      Adjust the focused field
 OK           Send
 ESC          Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._ctx: FlintContext | None = None
@@ -69,20 +70,20 @@ ESC          Exit
         font_xs = _default_font(_t.font_size_xs)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "RF SIGNAL GEN", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("RF SIGNAL GEN"), title_color=_t.accent, bg_color=_t.status_bg)
 
         top = _HEADER_H + _PAD_Y
         body_w = w - _PAD_X * 2
 
         # What will go on the air: Princeton frame for the current key.
         durations = [int(p) for p in encode_princeton(self._key, te=_DEFAULT_TE).split()]
-        c.text((_PAD_X, top - 2), "Signal preview (Princeton 24-bit)", font=font_xs, fill=_t.muted)
+        c.text((_PAD_X, top - 2), tr("Signal preview (Princeton 24-bit)"), font=font_xs, fill=_t.muted)
         PulseTrain(durations[:50], color=_t.accent).render(c, img, (_PAD_X, top + 14, body_w, 28))
 
         row_y = top + 50
         for field, label, value in (
-            ("key", "KEY", f"0x{self._key:06X}"),
-            ("freq", "FREQ", f"{self._freq_mhz:.2f} MHz"),
+            ("key", tr("KEY"), f"0x{self._key:06X}"),
+            ("freq", tr("FREQ"), f"{self._freq_mhz:.2f} MHz"),
         ):
             focused = self._focus == field
             if focused:
@@ -90,7 +91,7 @@ ESC          Exit
             c.text((_PAD_X + 8, row_y), f"{label}:", font=font_md, fill=_t.muted)
             c.text((_PAD_X + 56, row_y), value, font=font_md, fill=_t.accent if focused else _t.fg)
             if focused:
-                hint = "◄ ► to change"
+                hint = tr("◄ ► to change")
                 c.text((w - _PAD_X - int(font_xs.getlength(hint)), row_y + 2), hint,
                        font=font_xs, fill=_t.muted)
             row_y += 18
@@ -99,14 +100,14 @@ ESC          Exit
 
         box = (_PAD_X, row_y + 14, _PAD_X + body_w, row_y + 32)
         if self._error:
-            draw_alert(img, box, f"Error: {self._error[:28]}", draw=c, variant="error")
+            draw_alert(img, box, tr("Error: {error}").format(error=self._error[:28]), draw=c, variant="error")
         elif self._sending:
-            draw_alert(img, box, "Sending...", draw=c, variant="warning")
+            draw_alert(img, box, tr("Sending..."), draw=c, variant="warning")
         elif self._last_sent is not None:
-            draw_alert(img, box, f"Sent 0x{self._last_sent:06X}", draw=c, variant="success")
+            draw_alert(img, box, tr("Sent 0x{key:06X}").format(key=self._last_sent), draw=c, variant="success")
 
         render_key_hints(c, img, hints=[
-            ("OK", "Send"), ("TAB", "Switch"), ("ESC", "Exit"),
+            ("OK", tr("Send")), ("TAB", tr("Switch")), ("ESC", tr("Exit")),
         ], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:

@@ -4,6 +4,7 @@ import threading
 import time
 
 from flint.core.context import FlintContext
+from flint.core.i18n import N_, tr
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
@@ -34,24 +35,23 @@ _MAX_LOG_ENTRIES = 200  # bounded, matches OutputScreen's own unbounded-growth l
 _DEDUP_COOLDOWN_S = 5.0  # skip re-logging the same (freq, key) seen again this soon
 _LOOP_DELAY_S = 0.05     # pace the continuous sweep so it doesn't busy-spin
 
-_COLUMNS = ["FREQ", "PROTO", "KEY", "GPS"]
 _COL_WIDTHS = [56, 96, 96, 68]
 
 
 @flint_tool
 class SubghzWardrivingTool:
     id       = "subghz_wardriving"
-    name     = "Sub-GHz Wardriving"
-    category = "RF"
+    name     = N_("Sub-GHz Wardriving")
+    category = N_("RF")
     icon     = ""  # fa-map-location-dot
-    help_text = """# Sub-GHz Wardriving
+    help_text = N_("""# Sub-GHz Wardriving
 Logs Sub-GHz transmitters (garage remotes, car keys, sensors) seen while
 moving, tagged with GPS coordinates when a fix is available.
 
 # Controls
 UP/DOWN  Scroll log
 ESC      Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._beep_enabled: bool = True
@@ -61,7 +61,9 @@ ESC      Exit
         self._error: str | None = None
         self._stop = threading.Event()
         self._last_freq_mhz: float = DEFAULT_FREQ_MHZ
-        self._table = ScrollableTable(columns=_COLUMNS, col_widths=_COL_WIDTHS)
+        self._table = ScrollableTable(
+            columns=[tr('FREQ'), tr('PROTO'), tr('KEY'), tr('GPS')], col_widths=_COL_WIDTHS,
+        )
         self._last_seen: dict[tuple[int, int], float] = {}
 
     # ------------------------------------------------------------------ #
@@ -87,7 +89,7 @@ ESC      Exit
         font_sm = _default_font(_t.font_size_sm)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "SUBGHZ WARDRIVING", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("SUBGHZ WARDRIVING"), title_color=_t.accent, bg_color=_t.status_bg)
 
         count_label = str(len(self._log))
         badge_w = int(_default_font(_t.font_size_xs).getlength(count_label)) + 8
@@ -104,25 +106,27 @@ ESC      Exit
         content_bottom = h - HINT_H - _PAD_Y
 
         if self._error:
-            c.text((_PAD_X, content_top + 4), f"ERR: {self._error[:38]}", font=font_sm, fill=ERROR)
-            render_key_hints(c, img, hints=[("ESC", "Exit")], text_color=_t.muted)
+            msg = (tr("RF module not found (CC1101).") if "hardware" in self._error
+                   else tr("ERR: {error}").format(error=self._error[:38]))
+            c.text((_PAD_X, content_top + 4), msg, font=font_sm, fill=ERROR)
+            render_key_hints(c, img, hints=[("ESC", tr("Exit"))], text_color=_t.muted)
             return
 
         if not self._log:
             RadarPulse(anim_phase(), color=_t.accent, bg=_t.bg).render(
                 c, img, (_PAD_X, content_top + 4, 64, 64))
             small = _default_font(_t.font_size_xs)
-            c.text((_PAD_X + 76, content_top + 6), "Listening...", font=font_sm, fill=WARNING)
-            c.text((_PAD_X + 76, content_top + 24), "Every signal heard is logged", font=small, fill=_t.fg)
-            c.text((_PAD_X + 76, content_top + 36), "with GPS. Keep moving.", font=small, fill=_t.fg)
-            render_key_hints(c, img, hints=[("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X + 76, content_top + 6), tr("Listening..."), font=font_sm, fill=WARNING)
+            c.text((_PAD_X + 76, content_top + 24), tr("Every signal heard is logged"), font=small, fill=_t.fg)
+            c.text((_PAD_X + 76, content_top + 36), tr("with GPS. Keep moving."), font=small, fill=_t.fg)
+            render_key_hints(c, img, hints=[("ESC", tr("Exit"))], text_color=_t.muted)
             return
 
         self._table.rows = [self._row_for(entry) for entry in self._log]
         self._table.highlight_last = True
         self._table.render(c, img, (_PAD_X, content_top, w - _PAD_X * 2, content_bottom - content_top))
 
-        render_key_hints(c, img, hints=[("▲▼", "Scroll"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("▲▼", tr("Scroll")), ("ESC", tr("Exit"))], text_color=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key in ("UP", "DOWN"):
@@ -138,11 +142,11 @@ ESC      Exit
     @staticmethod
     def _row_for(entry: dict) -> list[str]:
         freq_mhz = entry["freq_hz"] / 1_000_000
-        key_hex = f"0x{entry['key']:X}" if entry["key"] else "RAW"
+        key_hex = f"0x{entry['key']:X}" if entry["key"] else tr("RAW")
         if entry["lat"] is not None and entry["lon"] is not None:
             gps = f"{entry['lat']:.3f},{entry['lon']:.3f}"
         else:
-            gps = "NO FIX"
+            gps = tr("NO FIX")
         return [f"{freq_mhz:.3f}", entry["protocol"][:12], key_hex, gps]
 
     # ------------------------------------------------------------------ #

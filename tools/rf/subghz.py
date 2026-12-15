@@ -8,6 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+from flint.core.i18n import N_, tr
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
@@ -77,25 +78,25 @@ _SPEC_DEFAULT_ZOOM = 1
 _HOME, _READ, _DETAIL, _RAW, _BROWSE, _FILE, _NAME, _DOWNLOAD, _SPECTRUM = (
     "home", "read", "detail", "raw", "browse", "file", "name", "download", "spectrum",
 )
-_HOME_ROWS = ("Read", "Read RAW", "Saved", "Freq Analyzer")
+_HOME_ROWS = (N_("Read"), N_("Read RAW"), N_("Saved"), N_("Freq Analyzer"))
 _HOME_BLURBS = (
-    "Catch a remote and see its code",
-    "Record anything, replay it exactly",
-    "Your recordings and keys",
-    "Live signal strength across the band",
+    N_("Catch a remote and see its code"),
+    N_("Record anything, replay it exactly"),
+    N_("Your recordings and keys"),
+    N_("Live signal strength across the band"),
 )
-_READ_STEPS = ["Tune", "Listen", "Pick"]
-_RAW_STEPS = ["Tune", "Record", "Result"]
-_DL_STEPS = ["List", "Download", "Done"]
+_READ_STEPS = (N_("Tune"), N_("Listen"), N_("Pick"))
+_RAW_STEPS = (N_("Tune"), N_("Record"), N_("Result"))
+_DL_STEPS = (N_("List"), N_("Download"), N_("Done"))
 
 
 @flint_tool
 class SubGhzTool:
     id = "subghz"
-    name = "Sub-GHz"
-    category = "RF"
+    name = N_("Sub-GHz")
+    category = N_("RF")
     icon = ""  # fa-satellite-dish
-    help_text = """# Sub-GHz
+    help_text = N_("""# Sub-GHz
 Record remotes for gates, garages, sockets and sensors, keep them as
 Flipper .sub files, and send them again.
 
@@ -131,7 +132,7 @@ OK       Open / start / stop / run the selected action
          (Download/Update the database, Delete a file)
 ESC      Back / stop / exit
 h        This help
-"""
+""")
 
     def __init__(self, library: SubLibrary | None = None) -> None:
         self._beep_enabled: bool = True
@@ -142,10 +143,10 @@ h        This help
         self._gen = 0                       # bumped to orphan running workers
         self._screen = _HOME
         self._sel = 0
-        self._home_items = [ListItem(label=label, sublabel=blurb)
+        self._home_items = [ListItem(label=tr(label), sublabel=tr(blurb))
                             for label, blurb in zip(_HOME_ROWS, _HOME_BLURBS)]
         self._home_menu = ListMenuScreen(
-            items=self._home_items, on_select=self._home_select, module_name="Sub-GHz")
+            items=self._home_items, on_select=self._home_select, module_name=tr("Sub-GHz"))
         self._modal: Modal | None = None
         self._notice: str | None = None
         self._notice_variant = "error"
@@ -186,7 +187,7 @@ h        This help
         # saved
         self._browse_screen = FileBrowserScreen(
             root=self._lib.user_root, on_select=self._open_file, mode="file",
-            filter=".sub", title="Saved", bounded=True)
+            filter=".sub", title=tr("Saved"), bounded=True)
         self._path: Path | None = None
         self._file: SubFile | None = None
         self._file_error: str | None = None
@@ -309,7 +310,7 @@ h        This help
         if not unsaved:
             then()
             return
-        self._modal = Modal("Discard?", "Not saved yet.",
+        self._modal = Modal(tr("Discard?"), tr("Not saved yet."),
                             on_result=lambda yes: then() if yes else None)
 
     # --- home --------------------------------------------------------------
@@ -379,7 +380,8 @@ h        This help
         self._set_actions([])
 
     def _read_actions(self) -> list[str]:
-        return [("Resume" if self._paused else "Pause"), ("No Hop" if self._hopping else "Hop")]
+        return [(N_("Resume") if self._paused else N_("Pause")),
+                (N_("No Hop") if self._hopping else N_("Hop"))]
 
     def _start_listen(self) -> None:
         gen = self._orphan()
@@ -427,7 +429,7 @@ h        This help
     def _open_detail(self, i: int) -> None:
         self._read_sel = i
         self._detail = self._history.entries[i]
-        self._set_actions(["Send", "Save"])
+        self._set_actions([N_("Send"), N_("Save")])
         self._sent_at = None
         self._goto(_DETAIL)
 
@@ -530,11 +532,11 @@ h        This help
             if sig:
                 self._recorded = from_signal(sig)
                 self._rec_truncated = bool(sig.get("truncated"))
-                self._set_actions(["Send", "Save", "New"])
+                self._set_actions([N_("Send"), N_("Save"), N_("New")])
             elif error:
-                self._notice, self._notice_variant = f"Radio error, OK retries: {error}", "error"
+                self._notice, self._notice_variant = tr("Radio error, OK retries: {error}").format(error=error), "error"
             else:
-                self._notice = "Nothing heard. Hold the remote closer."
+                self._notice = tr("Nothing heard. Hold the remote closer.")
                 self._notice_variant = "warning"
         if sig and self._beep_enabled:
             self._ctx.hal.sound_notify()
@@ -547,7 +549,7 @@ h        This help
         self._spec_values = [None] * _SPEC_N_POINTS
         self._spec_peak_idx = None
         self._update_spec_range()
-        self._set_actions(["Zoom+", "Zoom-"])
+        self._set_actions([N_("Zoom+"), N_("Zoom-")])
         self._goto(_SPECTRUM)
 
     def _update_spec_range(self) -> None:
@@ -655,11 +657,11 @@ h        This help
         """
         actions: list[tuple[str, Callable[[], None]]] = []
         if self._browse_screen.cwd == self._lib.user_root:
-            label = "Update" if self._lib.has_database() else "Get DB"
+            label = N_("Update") if self._lib.has_database() else N_("Get DB")
             actions.append((label, self._open_download))
         entry = self._browse_screen.focused_entry
         if entry is not None and not entry.is_dir and self._lib.is_user_file(entry.path):
-            actions.append(("Delete", self._browse_delete))
+            actions.append((N_("Delete"), self._browse_delete))
         return actions
 
     def _open_download(self) -> None:
@@ -674,7 +676,7 @@ h        This help
         if self._lib.is_user_file(entry.path):
             self._confirm_delete(entry.path)
         else:
-            self._notice, self._notice_variant = "Downloaded files can't be deleted.", "error"
+            self._notice, self._notice_variant = tr("Downloaded files can't be deleted."), "error"
 
     def _open_file(self, path: Path) -> None:
         self._path = path
@@ -685,11 +687,11 @@ h        This help
         labels: list[str] = []
         if self._file is not None:
             if _subsend.signal_for(self._file)[0] is not None:
-                labels.append("Send")          # first = OK = primary action
+                labels.append(N_("Send"))          # first = OK = primary action
             if self._decode_candidate(self._file) is not None:
-                labels.append("Decode")
+                labels.append(N_("Decode"))
         if self._lib.is_user_file(path):
-            labels += ["Rename", "Delete"]
+            labels += [N_("Rename"), N_("Delete")]
         self._set_actions(labels)
         self._sent_at = None
         self._goto(_FILE)
@@ -729,7 +731,7 @@ h        This help
             return
         decoded = self._decode_candidate(self._file)
         if decoded is None:
-            self._notice = "No known protocol matched this recording."
+            self._notice = tr("No known protocol matched this recording.")
             self._notice_variant = "warning"
             return
         protocol = protocols.canonical_name(str(decoded["protocol"]))
@@ -745,7 +747,7 @@ h        This help
             # untouched, so it's still re-sendable exactly as captured.
             serial = decoded.get("serial", 0)
             counter = decoded.get("counter", 0)
-            self._notice = f"Recognized: {protocol} (serial={serial:X} counter={counter})"
+            self._notice = tr("Recognized: {protocol} (serial={serial:X} counter={counter})").format(protocol=protocol, serial=serial, counter=counter)
             self._notice_variant = "success"
             return
         sub = SubFile(frequency=self._file.frequency, preset=self._file.preset,
@@ -757,7 +759,7 @@ h        This help
         self._path = path
 
     def _confirm_delete(self, path: Path) -> None:
-        self._modal = Modal("Delete file?", clip(path.stem, 24),
+        self._modal = Modal(tr("Delete file?"), clip(path.stem, 24),
                             on_result=partial(self._do_delete, path=path))
 
     def _do_delete(self, yes: bool, *, path: Path) -> None:
@@ -838,19 +840,19 @@ h        This help
                 return
         except FileExistsError:
             if self._rename is not None:
-                self._notice, self._notice_variant = "A file with that name exists.", "warning"
+                self._notice, self._notice_variant = tr("A file with that name exists."), "warning"
             else:
-                self._modal = Modal("Replace file?", clip(name, 24),
+                self._modal = Modal(tr("Replace file?"), clip(name, 24),
                                     on_result=partial(self._replace_answer, name=name))
             return
         except (OSError, ValueError) as exc:
-            self._notice, self._notice_variant = f"Could not save: {exc}", "error"
+            self._notice, self._notice_variant = tr("Could not save: {error}").format(error=exc), "error"
             return
         renamed = self._rename is not None
         self._goto(self._after_name, self._name_prev_sel)
         if self._on_saved is not None:
             self._on_saved(path)
-        self._notice = f"Renamed to {path.stem}" if renamed else f"Saved as {path.stem}"
+        self._notice = (tr("Renamed to {name}") if renamed else tr("Saved as {name}")).format(name=path.stem)
         self._notice_variant = "success"
 
     def _replace_answer(self, yes: bool, *, name: str) -> None:
@@ -884,7 +886,7 @@ h        This help
                 return
             self._sending = False
             if error:
-                self._notice, self._notice_variant = f"Send failed, try again: {error}", "error"
+                self._notice, self._notice_variant = tr("Send failed, try again: {error}").format(error=error), "error"
             else:
                 self._sent_at = time.monotonic()
             if resume_listen:
@@ -907,7 +909,7 @@ h        This help
                 with self._lock:
                     if gen == self._gen:
                         self._listening = False
-                        self._notice = f"Radio error, OK retries: {str(exc) or type(exc).__name__}"
+                        self._notice = tr("Radio error, OK retries: {error}").format(error=str(exc) or type(exc).__name__)
                         self._notice_variant = "error"
                 return
             if sig:
@@ -942,7 +944,7 @@ h        This help
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "SUB-GHZ", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("SUB-GHZ"), title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
         # ADR-0023: self._action_labels is already set for this frame by the
         # time render() dispatches, matching _action_footer's own condition.
@@ -964,9 +966,9 @@ h        This help
     def _action_footer(self, c, img, t) -> None:
         """Positional footer for the current actions (keys 4–8), or ESC alone."""
         if self._action_labels:
-            render_action_bar(c, img, self._action_labels, base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
+            render_action_bar(c, img, [tr(lbl) for lbl in self._action_labels], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
         else:
-            self._hints(c, img, t, [("ESC", "Back")])
+            self._hints(c, img, t, [("ESC", tr("Back"))])
 
     def _badge(self, c, img, t, label: str, *, y: int, height: int = 14) -> int:
         """Draw the right-aligned frequency/filename badge in the content
@@ -1017,11 +1019,11 @@ h        This help
         if self._notice and not self._sending:
             return                       # the notice bar owns this line
         if self._sending:
-            draw_alert(img, (x, y, x + w - 22, y + 18), "Sending...", draw=c, variant="warning")
+            draw_alert(img, (x, y, x + w - 22, y + 18), tr("Sending..."), draw=c, variant="warning")
             RadarPulse(anim_phase(0.9), color=WARNING, bg=t.bg).render(
                 c, img, (x + w - 18, y, 18, 18))
         elif self._sent_recently():
-            draw_alert(img, box, "Sent! Check your receiver.", draw=c, variant="success")
+            draw_alert(img, box, tr("Sent! Check your receiver."), draw=c, variant="success")
         else:
             xs = _default_font(t.font_size_xs)
             c.text((x, y + 3), fit(xs, idle, w), font=xs, fill=t.muted)
@@ -1041,7 +1043,7 @@ h        This help
         x, y, w, h = body
         radio_ok = self._has_radio is not False
         for i, item in enumerate(self._home_items):
-            item.badge = "no radio" if (not radio_ok and i in (0, 1, 3)) else None
+            item.badge = tr("no radio") if (not radio_ok and i in (0, 1, 3)) else None
         self._home_menu.select(self._sel)
         # same vertical rhythm as every other screen in this tool: reserve
         # HEADER_H (not ListMenuScreen's own default status_bar_h) below the
@@ -1049,9 +1051,9 @@ h        This help
         self._home_menu.render(c, img, replace(t, status_bar_h=HEADER_H))
         if not radio_ok:
             xs = _default_font(t.font_size_xs)
-            draw_alert(img, (x, y + h - 32, x + w, y + h - 14), "Sub-GHz radio not found.",
+            draw_alert(img, (x, y + h - 32, x + w, y + h - 14), tr("Sub-GHz radio not found."),
                        draw=c, variant="error")
-            c.text((x, y + h - 11), fit(xs, "Attach the CC1101 Cap; see RF Settings.", w),
+            c.text((x, y + h - 11), fit(xs, tr("Attach the CC1101 Cap; see RF Settings."), w),
                    font=xs, fill=t.muted)
 
     # --- saved -------------------------------------------------------------
@@ -1060,9 +1062,9 @@ h        This help
         # same vertical rhythm as every other screen in this tool: reserve HEADER_H
         # (not FileBrowserScreen's own default status_bar_h) below the (dead,
         # painted-over-by-the-shell) header this tool draws in render().
-        labels = [label for label, _ in self._browse_actions()]
+        labels = [tr(label) for label, _ in self._browse_actions()]
         self._browse_screen.render(c, img, replace(t, status_bar_h=HEADER_H),
-                                   hints=[("OK", "Open"), ("ESC", "Back")],
+                                   hints=[("OK", tr("Open")), ("ESC", tr("Back"))],
                                    actions=labels or None)
         self._notice_bar(c, img, t, body)
 
@@ -1072,45 +1074,45 @@ h        This help
         small = _default_font(t.font_size_xs)
         step = {"confirm": 0, "error": 0, "done": 2}.get(
             d["state"], 1 if d["stage"] == "download" else 0)
-        StepTracker(_DL_STEPS, step).render(c, img, (x, y, w, _STEPS_H))
+        StepTracker([tr(s) for s in _DL_STEPS], step).render(c, img, (x, y, w, _STEPS_H))
         y += _STEPS_H
         if d["state"] == "confirm":
-            draw_alert(img, (x, y, x + w, y + 18), "Needs Wi-Fi. ~150 MB, many files.",
+            draw_alert(img, (x, y, x + w, y + 18), tr("Needs Wi-Fi. ~150 MB, many files."),
                        draw=c, variant="info")
-            c.text((x, y + 26), "Gets thousands of community Sub-GHz", font=small, fill=t.fg)
-            c.text((x, y + 38), "signals (UberGuidoZ/Flipper, GPL-3.0)", font=small, fill=t.muted)
-            c.text((x, y + 50), "into ~/.flint/subghz/Community Database.", font=small, fill=t.muted)
-            c.text((x, y + 62), "Unsendable files are marked later.", font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Download"), ("ESC", "Cancel")])
+            c.text((x, y + 26), tr("Gets thousands of community Sub-GHz"), font=small, fill=t.fg)
+            c.text((x, y + 38), tr("signals (UberGuidoZ/Flipper, GPL-3.0)"), font=small, fill=t.muted)
+            c.text((x, y + 50), tr("into ~/.flint/subghz/Community Database."), font=small, fill=t.muted)
+            c.text((x, y + 62), tr("Unsendable files are marked later."), font=small, fill=t.muted)
+            self._hints(c, img, t, [("OK", tr("Download")), ("ESC", tr("Cancel"))])
         elif d["state"] == "running":
             RadarPulse(anim_phase(), color=t.accent, bg=t.bg, outward=False).render(
                 c, img, (x, y, 56, 56))
             tx = x + 68
             listing = d["stage"] == "list"
-            c.text((tx, y + 2), "Listing files..." if listing else "Downloading...",
+            c.text((tx, y + 2), tr("Listing files...") if listing else tr("Downloading..."),
                    font=_default_font(t.font_size_md), fill=WARNING)
             total = d["total"]
             if not listing:
-                c.text((tx, y + 22), f"{d['done']} of {total} files" if total
-                       else f"{d['done']} files", font=small, fill=t.fg)
+                c.text((tx, y + 22), tr("{done} of {total} files").format(done=d['done'], total=total) if total
+                       else tr("{done} files").format(done=d['done']), font=small, fill=t.fg)
             frac = (d["done"] / total) if (total and not listing) else anim_phase(1.6)
             ProgressBar(frac, color=t.accent).render(c, img, (tx, y + 40, w - 68, 8))
-            self._hints(c, img, t, [("ESC", "Cancel")])
+            self._hints(c, img, t, [("ESC", tr("Cancel"))])
         elif d["state"] == "done":
-            draw_alert(img, (x, y, x + w, y + 18), f"Done! {d['files']} files saved.",
+            draw_alert(img, (x, y, x + w, y + 18), tr("Done! {n} files saved.").format(n=d["files"]),
                        draw=c, variant="success")
-            c.text((x, y + 26), "Open Saved > Community Database and", font=small, fill=t.fg)
-            c.text((x, y + 38), "pick a category. Unsupported files are marked.",
+            c.text((x, y + 26), tr("Open Saved > Community Database and"), font=small, fill=t.fg)
+            c.text((x, y + 38), tr("pick a category. Unsupported files are marked."),
                    font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Browse"), ("ESC", "Back")])
+            self._hints(c, img, t, [("OK", tr("Browse")), ("ESC", tr("Back"))])
         else:
             draw_alert(img, (x, y, x + w, y + 18), clip(str(d["error"]), 40),
                        draw=c, variant="error")
-            tips = ("Check the Wi-Fi connection (the device",
-                    "must reach github.com), then press OK.")
+            tips = (tr("Check the Wi-Fi connection (the device"),
+                    tr("must reach github.com), then press OK."))
             for i, line in enumerate(tips):
                 c.text((x, y + 26 + i * 12), line, font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Retry"), ("ESC", "Back")])
+            self._hints(c, img, t, [("OK", tr("Retry")), ("ESC", tr("Back"))])
 
     def _render_file(self, c, img, t, body) -> None:
         x, y, w, h = body
@@ -1118,14 +1120,14 @@ h        This help
         # Name on its own first row, text rows next, waveform last.
         c.text((x, y + 1), fit(sm, self._path.stem if self._path else "", w), font=sm, fill=t.accent)
         if self._file is None:
-            draw_alert(img, (x, y + 18, x + w, y + 36), "Can't read this file.", draw=c, variant="error")
+            draw_alert(img, (x, y + 18, x + w, y + 36), tr("Can't read this file."), draw=c, variant="error")
             c.text((x, y + 44), fit(xs, self._file_error or "", w), font=xs, fill=t.fg)
-            c.text((x, y + 56), "Is it a Flipper Sub-GHz .sub file?", font=xs, fill=t.muted)
+            c.text((x, y + 56), tr("Is it a Flipper Sub-GHz .sub file?"), font=xs, fill=t.muted)
         else:
             sub = self._file
             signal, reason = _subsend.signal_for(sub)
             preview = durations_of(signal) if signal is not None else sub.raw
-            kind = "RAW recording" if sub.is_raw else f"{sub.protocol} · {sub.bits} bit"
+            kind = tr("RAW recording") if sub.is_raw else f"{sub.protocol} · {sub.bits} bit"
             c.text((x, y + 17), fit(sm, f"{sub.freq_mhz:.2f} MHz · {kind}", w), font=sm, fill=t.fg)
             c.text((x, y + 32), fit(xs, describe_frequency(sub.freq_mhz), w), font=xs, fill=t.muted)
             # Status sits where the on-screen action row used to be: the
@@ -1134,11 +1136,11 @@ h        This help
                 draw_alert(img, (x, y + 44, x + w, y + 62), fit(sm, reason, w - 8),
                            draw=c, variant="warning")
             else:
-                self._send_status(c, img, t, x, y + 44, w, "OK sends it. Stand near the receiver.")
+                self._send_status(c, img, t, x, y + 44, w, tr("OK sends it. Stand near the receiver."))
             if preview:
                 PulseTrain(preview, color=t.accent).render(c, img, (x, y + 66, w, 30))
             else:
-                c.text((x, y + 72), fit(xs, "No waveform for this protocol yet.", w),
+                c.text((x, y + 72), fit(xs, tr("No waveform for this protocol yet."), w),
                        font=xs, fill=t.muted)
         self._notice_bar(c, img, t, body)
         self._action_footer(c, img, t)
@@ -1150,37 +1152,37 @@ h        This help
         sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
         bw = self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz", y=y + (_STEPS_H - 14) // 2)
         step = 1 if self._recording else (2 if self._recorded is not None else 0)
-        StepTracker(_RAW_STEPS, step).render(c, img, (x, y, w - bw - 6, _STEPS_H))
+        StepTracker([tr(s) for s in _RAW_STEPS], step).render(c, img, (x, y, w - bw - 6, _STEPS_H))
         y, h = y + _STEPS_H, h - _STEPS_H
         if self._recording:
             elapsed = time.monotonic() - self._rec_started
             if anim_phase(1.0) < 0.5:                    # blinking REC dot
                 c.ellipse([(x, y + 3), (x + 9, y + 12)], fill=WARNING)
-            c.text((x + 14, y + 1), f"REC {elapsed:4.1f}s", font=sm, fill=WARNING)
-            count = f"{self._live_count:,} pulses"
+            c.text((x + 14, y + 1), tr("REC {elapsed:4.1f}s").format(elapsed=elapsed), font=sm, fill=WARNING)
+            count = tr("{n:,} pulses").format(n=self._live_count)
             c.text((x + w - int(xs.getlength(count)), y + 3), count, font=xs, fill=t.muted)
             PulseTrain(list(self._live), color=t.accent).render(c, img, (x, y + 18, w, 30))
             ProgressBar(min(1.0, elapsed / _REC_MAX_S), color=WARNING).render(
                 c, img, (x, y + 52, w, 6))
-            c.text((x, y + 62), "Press your remote a few times,", font=xs, fill=t.fg)
-            c.text((x, y + 74), "then OK to stop.", font=xs, fill=t.muted)
-            hints = [("OK", "Stop"), ("ESC", "Discard")]
+            c.text((x, y + 62), tr("Press your remote a few times,"), font=xs, fill=t.fg)
+            c.text((x, y + 74), tr("then OK to stop."), font=xs, fill=t.muted)
+            hints = [("OK", tr("Stop")), ("ESC", tr("Discard"))]
         elif self._recorded is not None:
             rec = self._recorded
             PulseTrain(rec.raw, color=t.accent).render(c, img, (x, y, w, 24))
-            c.text((x, y + 27), fit(sm, f"{self._rec_elapsed:.1f} s · {len(rec.raw):,} pulses", w),
+            c.text((x, y + 27), fit(sm, tr("{secs:.1f} s · {n:,} pulses").format(secs=self._rec_elapsed, n=len(rec.raw)), w),
                    font=sm, fill=t.fg)
             if self._rec_saved:
-                idle = "Saved."
+                idle = tr("Saved.")
             elif self._rec_truncated:
-                idle = "Limit reached. Send it, or save it."
+                idle = tr("Limit reached. Send it, or save it.")
             else:
-                idle = "Send it now, or save it for later."
+                idle = tr("Send it now, or save it for later.")
             self._send_status(c, img, t, x, y + 53, w, idle)
             hints = None                  # action bar (Send / Save / New)
         else:
-            self._render_tune(c, img, t, x, y, w, "OK records. Press the remote a few times.")
-            hints = [("OK", "Record"), ("ESC", "Back")]
+            self._render_tune(c, img, t, x, y, w, tr("OK records. Press the remote a few times."))
+            hints = [("OK", tr("Record")), ("ESC", tr("Back"))]
         self._notice_bar(c, img, t, (x, y, w, h))
         if hints is None:
             self._action_footer(c, img, t)
@@ -1193,20 +1195,20 @@ h        This help
         x, y, w, h = body
         sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
         bw = self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz", y=y + (_STEPS_H - 14) // 2)
-        StepTracker(_READ_STEPS, 1 if self._listening else 0).render(c, img, (x, y, w - bw - 6, _STEPS_H))
+        StepTracker([tr(s) for s in _READ_STEPS], 1 if self._listening else 0).render(c, img, (x, y, w - bw - 6, _STEPS_H))
         y, h = y + _STEPS_H, h - _STEPS_H
         if not self._listening:
-            self._render_tune(c, img, t, x, y, w, "Press OK, then press your remote.")
+            self._render_tune(c, img, t, x, y, w, tr("Press OK, then press your remote."))
             self._notice_bar(c, img, t, (x, y, w, h))
-            self._hints(c, img, t, [("OK", "Listen"), ("ESC", "Back")])
+            self._hints(c, img, t, [("OK", tr("Listen")), ("ESC", tr("Back"))])
             return
         if self._paused:
             c.ellipse([(x + 5, y + 5), (x + 15, y + 15)], outline=t.muted)
-            c.text((x + 26, y + 3), f"Paused on {self._freq_mhz:.2f} MHz", font=sm, fill=t.muted)
+            c.text((x + 26, y + 3), tr("Paused on {freq:.2f} MHz").format(freq=self._freq_mhz), font=sm, fill=t.muted)
         else:
             RadarPulse(anim_phase(), color=t.accent, bg=t.bg).render(c, img, (x, y, 20, 20))
-            label = (f"Hopping · {self._freq_mhz:.2f} MHz" if self._hopping
-                      else f"Listening on {self._freq_mhz:.2f} MHz")
+            label = (tr("Hopping · {freq:.2f} MHz") if self._hopping
+                      else tr("Listening on {freq:.2f} MHz")).format(freq=self._freq_mhz)
             c.text((x + 26, y + 3), label, font=sm, fill=WARNING)
         now = time.monotonic()
         rows = [(entry_label(e), entry_tag(e, now)) for e in self._history.entries]
@@ -1214,9 +1216,9 @@ h        This help
         if rows:
             self._render_list(c, t, (x, y + 24, w, list_h), rows, self._sel)
         else:
-            draw_alert(img, (x, y + 26, x + w, y + 44), "Press buttons on your remote.",
+            draw_alert(img, (x, y + 26, x + w, y + 44), tr("Press buttons on your remote."),
                        draw=c, variant="info")
-            c.text((x, y + 50), "Each signal it hears shows up here.", font=xs, fill=t.muted)
+            c.text((x, y + 50), tr("Each signal it hears shows up here."), font=xs, fill=t.muted)
         self._notice_bar(c, img, t, (x, y, w, h))
         self._action_footer(c, img, t)
 
@@ -1224,16 +1226,16 @@ h        This help
         x, y, w, h = body
         sm, xs = _default_font(t.font_size_sm), _default_font(t.font_size_xs)
         bw = self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz", y=y + (_STEPS_H - 14) // 2)
-        StepTracker(_READ_STEPS, 2).render(c, img, (x, y, w - bw - 6, _STEPS_H))
+        StepTracker([tr(s) for s in _READ_STEPS], 2).render(c, img, (x, y, w - bw - 6, _STEPS_H))
         y, h = y + _STEPS_H, h - _STEPS_H
         e = self._detail
         if e is not None:
             sig = e.signal
             PulseTrain(durations_of(sig), color=t.accent).render(c, img, (x, y, w, 18))
             c.text((x, y + 20), fit(sm, protocol_label(sig), w), font=sm, fill=t.fg)
-            more = f"  heard x{e.count}" if e.count > 1 else ""
+            more = tr("  heard x{n}").format(n=e.count) if e.count > 1 else ""
             c.text((x, y + 34), fit(xs, signal_detail(sig) + more, w), font=xs, fill=t.muted)
-            idle = "Saved." if e.saved else "Send it, or save it for later."
+            idle = tr("Saved.") if e.saved else tr("Send it, or save it for later.")
             self._send_status(c, img, t, x, y + 52, w, idle)
         self._notice_bar(c, img, t, (x, y, w, h))
         self._action_footer(c, img, t)
@@ -1246,7 +1248,7 @@ h        This help
         bw = self._badge(c, img, t, f"{self._freq_mhz:.2f} MHz", y=y + 2)
         if self._spec_error:
             draw_alert(img, (x, y + 4, x + w - bw - 6, y + 22),
-                       f"Error: {self._spec_error[:28]}", draw=c, variant="error")
+                       tr("Error: {error}").format(error=self._spec_error[:28]), draw=c, variant="error")
             self._action_footer(c, img, t)
             return
         info_h = 28     # two text rows + a little breathing room
@@ -1261,15 +1263,15 @@ h        This help
         if self._spec_running:
             RadarPulse(anim_phase(0.8), color=t.accent, bg=t.bg, outward=True).render(
                 c, img, (x, info_y - 2, 18, 18))
-            c.text((x + 22, info_y), "Sweeping...", font=xs, fill=t.accent)
+            c.text((x + 22, info_y), tr("Sweeping..."), font=xs, fill=t.accent)
         else:
-            c.text((x, info_y), "Stopped. Press OK to sweep.", font=xs, fill=t.muted)
+            c.text((x, info_y), tr("Stopped. Press OK to sweep."), font=xs, fill=t.muted)
         if self._spec_peak_idx is not None and self._spec_values[self._spec_peak_idx] is not None:
             span = self._spec_hi - self._spec_lo
             step = span / max(1, n - 1)
             peak_freq = self._spec_lo + self._spec_peak_idx * step
             peak_rssi = self._spec_values[self._spec_peak_idx]
-            c.text((x, info_y + 13), f"Peak {peak_freq:.3f} MHz  {peak_rssi:.0f} dBm",
+            c.text((x, info_y + 13), tr("Peak {freq:.3f} MHz  {rssi:.0f} dBm").format(freq=peak_freq, rssi=peak_rssi),
                    font=xs, fill=t.fg)
         self._action_footer(c, img, t)
 
@@ -1278,12 +1280,12 @@ h        This help
     def _render_name(self, c, img, t, body) -> None:
         x, y, w, h = body
         xs = _default_font(t.font_size_xs)
-        title = "Rename file" if self._rename is not None else "Save signal"
+        title = tr("Rename file") if self._rename is not None else tr("Save signal")
         c.text((x, y + 2), title, font=_default_font(t.font_size_sm), fill=t.fg)
         c.rectangle([(x, y + 22), (x + w - 1, y + 44)], outline=t.accent)
         c.text((x + 6, y + 27), fit(_default_font(t.font_size_md), self._editor.display, w - 12),
                font=_default_font(t.font_size_md), fill=t.fg)
-        c.text((x, y + 52), "Type a name, or UP/DOWN to pick letters.", font=xs, fill=t.muted)
-        c.text((x, y + 64), "Kept in ~/.flint/subghz as a Flipper .sub.", font=xs, fill=t.muted)
+        c.text((x, y + 52), tr("Type a name, or UP/DOWN to pick letters."), font=xs, fill=t.muted)
+        c.text((x, y + 64), tr("Kept in ~/.flint/subghz as a Flipper .sub."), font=xs, fill=t.muted)
         self._notice_bar(c, img, t, body)
-        self._hints(c, img, t, [("OK", "Save"), ("ESC", "Cancel")])
+        self._hints(c, img, t, [("OK", tr("Save")), ("ESC", tr("Cancel"))])

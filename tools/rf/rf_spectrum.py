@@ -3,6 +3,7 @@ import threading
 import time
 
 from flint.core.context import FlintContext
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints
@@ -41,10 +42,10 @@ _FINE_HALF_SPAN_MHZ = 0.15
 @flint_tool
 class RfSpectrumTool:
     id       = "rf_spectrum"
-    name     = "RF Spectrum"
-    category = "RF"
+    name     = N_("RF Spectrum")
+    category = N_("RF")
     icon     = ""  # fa-chart-bar
-    help_text = """# RF Spectrum
+    help_text = N_("""# RF Spectrum
 A live picture of the radio bands using the CC1101 module.
 Each bar is one frequency; the taller the bar, the stronger the signal there.
 The orange bar is the strongest. Press your remote and watch it jump.
@@ -56,7 +57,7 @@ OK      Lock onto the strongest frequency / unlock
 5       Reset: restart the live sweep (4 = Lock/Unlock)
 6       Switch band (only while sweeping)
 ESC     Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._ctx: FlintContext | None = None
@@ -93,7 +94,7 @@ ESC     Exit
         small = _default_font(_t.font_size_xs)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "RF SPECTRUM", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("RF SPECTRUM"), title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top    = _HEADER_H + _PAD_Y
         # ADR-0023: both branches below always draw the action bar; their
@@ -103,11 +104,11 @@ ESC     Exit
         body_w = w - _PAD_X * 2
 
         if self._error:
-            tip = ("RF module not found (CC1101)." if "hardware" in self._error
-                   else f"Error: {self._error[:30]}")
+            tip = (tr("RF module not found (CC1101).") if "hardware" in self._error
+                   else tr("Error: {error}").format(error=self._error[:30]))
             draw_alert(img, (_PAD_X, content_top + 4, _PAD_X + body_w, content_top + 22),
                        tip, draw=c, variant="error")
-            render_key_hints(c, img, hints=[("ESC", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Exit"))], text_color=_t.muted)
             return
 
         if self._locked and self._locked_freq is not None:
@@ -119,11 +120,11 @@ ESC     Exit
                 c, img, (_PAD_X, content_top + 2, body_w, 52))
             SignalMeter(self._locked_rssi).render(
                 c, img, (_PAD_X, content_top + 62, body_w, 24))
-            c.text((_PAD_X, content_bottom - 28), "Locked on the strongest signal.", font=small, fill=_t.fg)
-            c.text((_PAD_X, content_bottom - 15), "Press your remote: the bar should jump.",
+            c.text((_PAD_X, content_bottom - 28), tr("Locked on the strongest signal."), font=small, fill=_t.fg)
+            c.text((_PAD_X, content_bottom - 15), tr("Press your remote: the bar should jump."),
                    font=small, fill=_t.muted)
             assert self._ctx is not None
-            render_action_bar(c, img, ["Unlock", "Reset"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+            render_action_bar(c, img, [tr("Unlock"), tr("Reset")], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
             return
 
         # No header badge for the peak frequency (AppShell's status bar
@@ -146,15 +147,15 @@ ESC     Exit
             ProgressBar(self._sweep_progress(n), color=_t.accent).render(
                 c, img, (_PAD_X, info_y + 4, body_w, 8))
             band_range = "779-928 MHz" if self._band else "300-440 MHz"
-            c.text((_PAD_X, info_y + 14), f"Sweeping {band_range}...", font=small, fill=_t.muted)
+            c.text((_PAD_X, info_y + 14), tr("Sweeping {band}...").format(band=band_range), font=small, fill=_t.muted)
         else:
             SignalMeter(self._peak_rssi).render(c, img, (_PAD_X, info_y, 150, 24))
             peak_freq = table[self._peak_idx]
-            c.text((166, info_y), f"Peak {peak_freq:.3f} MHz", font=small, fill=_t.fg)
+            c.text((166, info_y), tr("Peak {freq:.3f} MHz").format(freq=peak_freq), font=small, fill=_t.fg)
             c.text((166, info_y + 12), describe_frequency(peak_freq), font=small, fill=_t.muted)
         assert self._ctx is not None
         band_label = "865-928" if self._band == 0 else "300-440"
-        render_action_bar(c, img, ["Lock", "Reset", band_label], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5, 6
+        render_action_bar(c, img, [tr("Lock"), tr("Reset"), band_label], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5, 6
 
     def _sweep_progress(self, n: int) -> float:
         done = sum(1 for v in self._rssi_by_freq if v is not None)

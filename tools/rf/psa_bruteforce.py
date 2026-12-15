@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import threading
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.theme import ERROR, SUCCESS, WARNING
 from flint.ui.key_hints import HINT_H, render_key_hints
@@ -39,17 +40,17 @@ _MASK64 = (1 << 64) - 1
 _PARAMS = [
     ParamDef(
         key="key1",
-        label="Key1",
+        label=tr("Key1"),
         type="string",
         default="0" * 16,
-        description="Captured frame's 64-bit Key1 (hex) -- from a PSA Mode 0x36 decode",
+        description=tr("Captured frame's 64-bit Key1 (hex) -- from a PSA Mode 0x36 decode"),
     ),
     ParamDef(
         key="key2",
-        label="Key2",
+        label=tr("Key2"),
         type="string",
         default="0" * 4,
-        description="Captured frame's 16-bit Key2 (hex)",
+        description=tr("Captured frame's 16-bit Key2 (hex)"),
     ),
 ]
 
@@ -67,10 +68,10 @@ def _parse_hex(value: object, mask: int) -> int:
 @flint_tool
 class PsaBruteforceTool:
     id = "psa_bruteforce"
-    name = "PSA Bruteforce"
-    category = "RF"
+    name = N_("PSA Bruteforce")
+    category = N_("RF")
     icon = chr(0xF002)  # fa-magnifying-glass
-    help_text = """# PSA Bruteforce
+    help_text = N_("""# PSA Bruteforce
 Searches two fixed 16.7M-candidate key spaces to recover the serial,
 counter and button from a captured PSA (Peugeot/Citroen) Mode 0x36
 frame -- for vehicles you are authorized to test. This is CPU-bound and
@@ -79,7 +80,7 @@ can take a long time; the bar shows how far along it is.
 # Controls
 OK      Start search / new search
 ESC     Cancel / Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._param_screen: ParamScreen | None = None
@@ -96,7 +97,7 @@ ESC     Cancel / Exit
 
     def init(self, ctx) -> None:
         has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
-        self._param_screen = ParamScreen("PSA Bruteforce", list(_PARAMS), has_keyboard=has_keyboard)
+        self._param_screen = ParamScreen(tr("PSA Bruteforce"), list(_PARAMS), has_keyboard=has_keyboard)
         self._state = "PARAMS"
         self._cancel.set()  # release any worker left from a previous visit
         self._cancel = threading.Event()
@@ -152,7 +153,7 @@ ESC     Cancel / Exit
             font_xs = load_font(t.font_size_xs)
 
             c.rectangle([(0, 0), (w, h)], fill=t.bg)
-            draw_tool_header(c, canvas_img, "PSA BRUTEFORCE", title_color=t.accent, bg_color=t.status_bg)
+            draw_tool_header(c, canvas_img, tr("PSA BRUTEFORCE"), title_color=t.accent, bg_color=t.status_bg)
 
             body_top = HEADER_H + 8
 
@@ -160,10 +161,10 @@ ESC     Cancel / Exit
                 total = max(1, self._progress_total)
                 frac = min(1.0, self._progress_current / total)
 
-                c.text((8, body_top), "Searching key space...", fill=WARNING, font=font_sm)
-                c.text((8, body_top + 18), f"{self._progress_current:,} / {total:,} candidates",
-                       fill=t.muted, font=font_xs)
-                c.text((8, body_top + 32), f"{int(frac * 100)}% done", fill=t.muted, font=font_xs)
+                c.text((8, body_top), tr("Searching key space..."), fill=WARNING, font=font_sm)
+                c.text((8, body_top + 18), tr("{current:,} / {total:,} candidates").format(
+                    current=self._progress_current, total=total), fill=t.muted, font=font_xs)
+                c.text((8, body_top + 32), tr("Progress: {pct}%").format(pct=int(frac * 100)), fill=t.muted, font=font_xs)
 
                 RadarPulse(anim_phase(0.8), color=WARNING, bg=t.bg, outward=True).render(
                     c, canvas_img, (w - 48, body_top, 40, 40))
@@ -176,31 +177,31 @@ ESC     Cancel / Exit
             status = result.get("status")
 
             if status == STATUS_FOUND:
-                c.text((8, body_top), "KEY FOUND", fill=SUCCESS, font=font_sm)
+                c.text((8, body_top), tr("KEY FOUND"), fill=SUCCESS, font=font_sm)
                 cards = [
-                    StatCard("SERIAL", f"0x{result.get('decrypted_serial', 0):06X}", SUCCESS),
-                    StatCard("COUNTER", f"0x{result.get('decrypted_counter', 0):07X}", SUCCESS),
-                    StatCard("BUTTON", f"0x{result.get('decrypted_button', 0):X}", SUCCESS),
-                    StatCard("CRC", f"0x{result.get('decrypted_crc', 0):02X}", SUCCESS),
+                    StatCard(tr("SERIAL"), f"0x{result.get('decrypted_serial', 0):06X}", SUCCESS),
+                    StatCard(tr("COUNTER"), f"0x{result.get('decrypted_counter', 0):07X}", SUCCESS),
+                    StatCard(tr("BUTTON"), f"0x{result.get('decrypted_button', 0):X}", SUCCESS),
+                    StatCard(tr("CRC"), f"0x{result.get('decrypted_crc', 0):02X}", SUCCESS),
                 ]
                 StatsGrid(cards).render(c, canvas_img, (8, body_top + 20, w - 16, h - body_top - 20 - HINT_H))
             elif status == STATUS_NOT_FOUND:
-                c.text((8, body_top), "NOT FOUND", fill=WARNING, font=font_sm)
-                c.text((8, body_top + 18), "Key not found in either search space.",
+                c.text((8, body_top), tr("NOT FOUND"), fill=WARNING, font=font_sm)
+                c.text((8, body_top + 18), tr("Key not found in either search space."),
                        fill=t.muted, font=font_xs)
             elif status == STATUS_CANCELLED:
-                c.text((8, body_top), "CANCELLED", fill=t.muted, font=font_sm)
-                c.text((8, body_top + 18), "Search was cancelled.", fill=t.muted, font=font_xs)
+                c.text((8, body_top), tr("CANCELLED"), fill=t.muted, font=font_sm)
+                c.text((8, body_top + 18), tr("Search was cancelled."), fill=t.muted, font=font_xs)
             else:
-                c.text((8, body_top), "NO RESULT", fill=ERROR, font=font_sm)
+                c.text((8, body_top), tr("NO RESULT"), fill=ERROR, font=font_sm)
 
         canvas = Canvas(painter=_paint)
         canvas.render(draw, img, (0, 0, img.width, img.height))
 
         if self._state == "RUNNING":
-            render_key_hints(draw, img, hints=[("ESC", "Cancel")], text_color=t.muted)
+            render_key_hints(draw, img, hints=[("ESC", tr("Cancel"))], text_color=t.muted)
         else:
-            render_key_hints(draw, img, hints=[("OK", "New Search"), ("ESC", "Back")], text_color=t.muted)
+            render_key_hints(draw, img, hints=[("OK", tr("New Search")), ("ESC", tr("Back"))], text_color=t.muted)
 
     # ------------------------------------------------------------------ #
     # Worker thread                                                        #

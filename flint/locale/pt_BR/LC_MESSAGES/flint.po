@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 16:35-0300\n"
+"POT-Creation-Date: 2026-12-15 19:23-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -17,8 +17,336 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#, python-brace-format
+msgid "  Long Avg: {n} us"
+msgstr "  Longo Méd.: {n} us"
+
+#, python-brace-format
+msgid "  Long Diff: {n:+d} us"
+msgstr "  Longo Dif.: {n:+d} us"
+
+#, python-brace-format
+msgid "  Long Jitter: {n} us"
+msgstr "  Longo Jitter: {n} us"
+
+#, python-brace-format
+msgid "  Long Max: {n} us"
+msgstr "  Longo Máx.: {n} us"
+
+#, python-brace-format
+msgid "  Long Min: {n} us"
+msgstr "  Longo Mín.: {n} us"
+
+#, python-brace-format
+msgid "  Long Samples: {n}"
+msgstr "  Longo Amostras: {n}"
+
+msgid "  Long: EXCELLENT"
+msgstr "  Longo: EXCELENTE"
+
+#, python-brace-format
+msgid "  Long: HIGH by {n}"
+msgstr "  Longo: ALTO em {n}"
+
+#, python-brace-format
+msgid "  Long: LOW by {n}"
+msgstr "  Longo: BAIXO em {n}"
+
+#, python-brace-format
+msgid "  Long: OK ({n:+d})"
+msgstr "  Longo: OK ({n:+d})"
+
+#, python-brace-format
+msgid "  Long: {n} us"
+msgstr "  Longo: {n} us"
+
+#, python-brace-format
+msgid "  Short Avg: {n} us"
+msgstr "  Curto Méd.: {n} us"
+
+#, python-brace-format
+msgid "  Short Diff: {n:+d} us"
+msgstr "  Curto Dif.: {n:+d} us"
+
+#, python-brace-format
+msgid "  Short Jitter: {n} us"
+msgstr "  Curto Jitter: {n} us"
+
+#, python-brace-format
+msgid "  Short Max: {n} us"
+msgstr "  Curto Máx.: {n} us"
+
+#, python-brace-format
+msgid "  Short Min: {n} us"
+msgstr "  Curto Mín.: {n} us"
+
+#, python-brace-format
+msgid "  Short Samples: {n}"
+msgstr "  Curto Amostras: {n}"
+
+msgid "  Short: EXCELLENT"
+msgstr "  Curto: EXCELENTE"
+
+#, python-brace-format
+msgid "  Short: HIGH by {n}"
+msgstr "  Curto: ALTO em {n}"
+
+#, python-brace-format
+msgid "  Short: LOW by {n}"
+msgstr "  Curto: BAIXO em {n}"
+
+#, python-brace-format
+msgid "  Short: OK ({n:+d})"
+msgstr "  Curto: OK ({n:+d})"
+
+#, python-brace-format
+msgid "  Short: {n} us"
+msgstr "  Curto: {n} us"
+
+#, python-brace-format
+msgid "  Tolerance: +/-{n} us"
+msgstr "  Tolerância: +/-{n} us"
+
+#, python-brace-format
+msgid "  heard x{n}"
+msgstr "  ouvido x{n}"
+
 msgid "! Tool Error"
 msgstr "! Erro na ferramenta"
+
+msgid ""
+"# PSA Bruteforce\n"
+"Searches two fixed 16.7M-candidate key spaces to recover the serial,\n"
+"counter and button from a captured PSA (Peugeot/Citroen) Mode 0x36\n"
+"frame -- for vehicles you are authorized to test. This is CPU-bound and\n"
+"can take a long time; the bar shows how far along it is.\n"
+"\n"
+"# Controls\n"
+"OK      Start search / new search\n"
+"ESC     Cancel / Exit\n"
+msgstr ""
+"# PSA Bruteforce\n"
+"Pesquisa dois espaços fixos de 16,7 milhões de chaves para recuperar o\n"
+"número de série, o contador e o botão de um quadro PSA (Peugeot/Citroën)\n"
+"Modo 0x36 capturado -- para veículos que você está autorizado a testar.\n"
+"Isso usa muita CPU e pode demorar; a barra mostra o progresso.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar busca / nova busca\n"
+"ESC     Cancelar / Sair\n"
+
+msgid ""
+"# RF Bruteforce\n"
+"Tries every possible fixed code one after another, like pressing every\n"
+"combination on a remote — for garage/gate systems you're authorized to "
+"test.\n"
+"Each extra bit doubles the time: 12 bits takes minutes, 24 bits takes "
+"hours.\n"
+"The bar shows how far along it is.\n"
+"\n"
+"# Controls\n"
+"LEFT/RIGHT  Adjust bit count\n"
+"OK          Start\n"
+"ESC         Stop / Exit\n"
+msgstr ""
+"# RF Bruteforce\n"
+"Tenta todos os códigos fixos possíveis, um após o outro, como se\n"
+"apertasse todas as combinações de um controle — para portões e garagens\n"
+"que você está autorizado a testar. Cada bit a mais dobra o tempo: 12 bits"
+"\n"
+"leva minutos, 24 bits leva horas. A barra mostra o progresso.\n"
+"\n"
+"# Controles\n"
+"LEFT/RIGHT  Ajustar nº de bits\n"
+"OK          Iniciar\n"
+"ESC         Parar / Sair\n"
+
+msgid ""
+"# RF Scan\n"
+"Finds a wireless remote for you. The device checks the common 315 / 433 "
+"MHz\n"
+"frequencies one by one, then records the first signal it hears.\n"
+"\n"
+"# How to use\n"
+"1. Sweep: press OK, then press your remote's button repeatedly.\n"
+"2. Capture: when a frequency lights up, keep pressing until it is "
+"recorded.\n"
+"3. Replay: press OK to send the captured signal again.\n"
+"\n"
+"# Controls\n"
+"OK      Scan / Replay captured signal\n"
+"5       Re-scan (4 = Replay)\n"
+"ESC     Exit\n"
+msgstr ""
+"# RF Scan\n"
+"Encontra um controle sem fio para você. O dispositivo testa as\n"
+"frequências comuns de 315 / 433 MHz uma a uma e grava o primeiro\n"
+"sinal que ouvir.\n"
+"\n"
+"# Como usar\n"
+"1. Varredura: pressione OK e aperte o botão do controle várias vezes.\n"
+"2. Captura: quando uma frequência acender, continue apertando até gravar."
+"\n"
+"3. Repetir: pressione OK para enviar o sinal capturado de novo.\n"
+"\n"
+"# Controles\n"
+"OK      Buscar / Repetir sinal capturado\n"
+"5       Buscar de novo (4 = Repetir)\n"
+"ESC     Sair\n"
+
+msgid ""
+"# RF Signal Gen\n"
+"Build a remote-control code by hand and transmit it. The waveform on top "
+"is\n"
+"exactly what will be sent. For testing decoders and access-control "
+"systems\n"
+"you're authorized to test.\n"
+"\n"
+"# Controls\n"
+"TAB          Switch between KEY and FREQ\n"
+"LEFT/RIGHT   Adjust the focused field\n"
+"UP/DOWN      Adjust the focused field\n"
+"OK           Send\n"
+"ESC          Exit\n"
+msgstr ""
+"# RF Signal Gen\n"
+"Monte manualmente um código de controle remoto e transmita-o. A forma\n"
+"de onda no topo é exatamente o que será enviado. Para testar\n"
+"decodificadores e sistemas de controle de acesso que você está\n"
+"autorizado a testar.\n"
+"\n"
+"# Controles\n"
+"TAB          Alternar entre KEY e FREQ\n"
+"LEFT/RIGHT   Ajustar o campo em foco\n"
+"UP/DOWN      Ajustar o campo em foco\n"
+"OK           Enviar\n"
+"ESC          Sair\n"
+
+msgid ""
+"# RF Spectrum\n"
+"A live picture of the radio bands using the CC1101 module.\n"
+"Each bar is one frequency; the taller the bar, the stronger the signal "
+"there.\n"
+"The orange bar is the strongest. Press your remote and watch it jump.\n"
+"Use it to find an active channel before recording with RF Scan.\n"
+"Switch between the 300-440 MHz band and the 779-928 MHz band with 6.\n"
+"\n"
+"# Controls\n"
+"OK      Lock onto the strongest frequency / unlock\n"
+"5       Reset: restart the live sweep (4 = Lock/Unlock)\n"
+"6       Switch band (only while sweeping)\n"
+"ESC     Exit\n"
+msgstr ""
+"# RF Spectrum\n"
+"Uma imagem ao vivo das faixas de rádio usando o módulo CC1101.\n"
+"Cada barra é uma frequência; quanto mais alta, mais forte o sinal ali.\n"
+"A barra laranja é a mais forte. Aperte seu controle e veja-a saltar.\n"
+"Use para achar um canal ativo antes de gravar com o RF Scan.\n"
+"Alterne entre a faixa de 300-440 MHz e a de 779-928 MHz com 6.\n"
+"\n"
+"# Controles\n"
+"OK      Travar na frequência mais forte / destravar\n"
+"5       Zerar: reiniciar a varredura ao vivo (4 = Travar/Destravar)\n"
+"6       Trocar de faixa (só durante a varredura)\n"
+"ESC     Sair\n"
+
+msgid ""
+"# Sub-GHz\n"
+"Record remotes for gates, garages, sockets and sensors, keep them as\n"
+"Flipper .sub files, and send them again.\n"
+"\n"
+"# Read\n"
+"Listens on one frequency and lists every signal it hears. Open one\n"
+"to send it or save it.\n"
+"\n"
+"# Read RAW\n"
+"Records everything on the frequency until you stop. Press the remote\n"
+"a few times while recording, then save or send the recording.\n"
+"\n"
+"# Saved\n"
+"Your .sub files in ~/.flint/subghz. Copy files from a Flipper there.\n"
+"A RAW recording flint recognizes offers Decode: save its protocol and\n"
+"key as a separate file instead of just the raw timing.\n"
+"\"Download database\" fetches the UberGuidoZ/Flipper community collection"
+"\n"
+"(GPL-3.0) into Community Database/, read-only. Files flint can't send yet"
+"\n"
+"are marked when you browse them.\n"
+"\n"
+"# Freq Analyzer\n"
+"A live picture of signal strength around the tuned frequency. OK starts\n"
+"or stops the sweep; zoom in for a close look, zoom out to see more band\n"
+"at once.\n"
+"\n"
+"# Controls\n"
+"Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)\n"
+"OK       Open / start / stop / run the selected action\n"
+"4        Read: Pause / Resume listening without losing what you caught\n"
+"         Freq Analyzer: Zoom in\n"
+"5        Read: Toggle frequency hopping (cycles ISM frequencies while "
+"listening)\n"
+"         Freq Analyzer: Zoom out\n"
+"4…8      Saved: the actions shown in the footer\n"
+"         (Download/Update the database, Delete a file)\n"
+"ESC      Back / stop / exit\n"
+"h        This help\n"
+msgstr ""
+"# Sub-GHz\n"
+"Grave controles de portões, garagens, tomadas e sensores, guarde-os\n"
+"como arquivos .sub do Flipper e envie-os de novo.\n"
+"\n"
+"# Read\n"
+"Escuta em uma frequência e lista cada sinal ouvido. Abra um sinal\n"
+"para enviá-lo ou salvá-lo.\n"
+"\n"
+"# Read RAW\n"
+"Grava tudo na frequência até você parar. Aperte o controle algumas\n"
+"vezes durante a gravação, depois salve ou envie a gravação.\n"
+"\n"
+"# Saved\n"
+"Seus arquivos .sub ficam em ~/.flint/subghz. Copie arquivos de um\n"
+"Flipper para lá. Uma gravação RAW que o flint reconhece oferece\n"
+"Decodificar: salva o protocolo e a chave em um arquivo separado em\n"
+"vez da gravação bruta.\n"
+"\"Baixar banco de dados\" obtém a coleção da comunidade\n"
+"UberGuidoZ/Flipper (GPL-3.0) em Community Database/, somente leitura.\n"
+"Arquivos que o flint ainda não envia são marcados ao navegar neles.\n"
+"\n"
+"# Freq Analyzer\n"
+"Uma imagem ao vivo da força do sinal ao redor da frequência\n"
+"sintonizada. OK inicia ou para a varredura; aproxime para ver de\n"
+"perto, afaste para ver mais faixa de uma vez.\n"
+"\n"
+"# Controles\n"
+"Setas    Mover / sintonizar (LEFT/RIGHT 50 kHz, UP/DOWN faixa)\n"
+"OK       Abrir / iniciar / parar / executar a ação selecionada\n"
+"4        Read: Pausar / Retomar a escuta sem perder o que capturou\n"
+"         Freq Analyzer: Aproximar\n"
+"5        Read: Alternar salto de frequência (percorre as frequências\n"
+"         ISM enquanto escuta)\n"
+"         Freq Analyzer: Afastar\n"
+"4…8      Saved: as ações mostradas no rodapé\n"
+"         (Baixar/Atualizar o banco de dados, Apagar um arquivo)\n"
+"ESC      Voltar / parar / sair\n"
+"h        Esta ajuda\n"
+
+msgid ""
+"# Sub-GHz Wardriving\n"
+"Logs Sub-GHz transmitters (garage remotes, car keys, sensors) seen while\n"
+"moving, tagged with GPS coordinates when a fix is available.\n"
+"\n"
+"# Controls\n"
+"UP/DOWN  Scroll log\n"
+"ESC      Exit\n"
+msgstr ""
+"# Sub-GHz Wardriving\n"
+"Registra transmissores Sub-GHz (controles de garagem, chaves de carro,\n"
+"sensores) vistos em movimento, marcados com coordenadas GPS quando há\n"
+"fix.\n"
+"\n"
+"# Controles\n"
+"UP/DOWN  Rolar o registro\n"
+"ESC      Sair\n"
 
 msgid ""
 "# Tags\n"
@@ -49,6 +377,29 @@ msgstr ""
 "LEFT RIGHT  Formulário de gravação: alterar o TIPO\n"
 "ESC     Sair\n"
 "h       Esta ajuda\n"
+
+msgid ""
+"# Timing Tuner\n"
+"A debugging aid for porting sub-GHz protocols: captures one signal and\n"
+"compares its measured short/long pulse widths against the matched\n"
+"protocol's nominal timing definition.\n"
+"\n"
+"# Controls\n"
+"OK        Listen / retry\n"
+"LEFT RIGHT Tune frequency\n"
+"UP DOWN   Scroll results\n"
+"ESC       Exit\n"
+msgstr ""
+"# Timing Tuner\n"
+"Uma ferramenta de depuração para portar protocolos sub-GHz: captura\n"
+"um sinal e compara as larguras de pulso curto/longo medidas com a\n"
+"definição de timing nominal do protocolo identificado.\n"
+"\n"
+"# Controles\n"
+"OK        Escutar / tentar de novo\n"
+"LEFT RIGHT Sintonizar frequência\n"
+"UP DOWN   Rolar resultados\n"
+"ESC       Sair\n"
 
 msgid "(bank card, DESFire...)"
 msgstr "(cartão bancário, DESFire...)"
@@ -112,8 +463,15 @@ msgstr "<oculta>"
 msgid "?"
 msgstr "?"
 
+msgid "A file with that name exists."
+msgstr "Já existe um arquivo com esse nome."
+
 msgid "ACTIVE"
 msgstr "ATIVO"
+
+# | msgid "Address 2"
+msgid "ADDRESS"
+msgstr "ENDEREÇO"
 
 msgid ""
 "AI-driven WPA handshake harvester companion integration.\n"
@@ -127,6 +485,10 @@ msgstr ""
 "# Controles\n"
 "OK      Iniciar / parar\n"
 "ESC     Sair\n"
+
+# | msgid "Analyze"
+msgid "ANALYSIS:"
+msgstr "ANÁLISE:"
 
 #, python-brace-format
 msgid "AP '{ssid}' live"
@@ -214,6 +576,9 @@ msgstr "Adaptador"
 msgid "Adapter Index"
 msgstr "Índice do adaptador"
 
+msgid "Add to protocol_timings table."
+msgstr "Adicionar à tabela protocol_timings."
+
 msgid "Additional args (e.g. SSID for 'dev wifi connect')"
 msgstr "Argumentos adicionais (ex.: SSID para 'dev wifi connect')"
 
@@ -255,6 +620,9 @@ msgstr "Analisando..."
 # | msgid "scan"
 msgid "Arp Scan"
 msgstr "Arp Scan"
+
+msgid "Attach the CC1101 Cap; see RF Settings."
+msgstr "Conecte o Cap CC1101; veja RF Settings."
 
 # | msgid "Back"
 msgid "Attack"
@@ -302,8 +670,19 @@ msgstr "BSSID"
 msgid "BSSID: {value_0}"
 msgstr "BSSID: {value_0}"
 
+# | msgid "Btmon"
+msgid "BUTTON"
+msgstr "BOTÃO"
+
 msgid "Back"
 msgstr "Voltar"
+
+msgid "Bad RAW_Data values."
+msgstr "Valores de RAW_Data inválidos."
+
+#, python-brace-format
+msgid "Bad {protocol} key data."
+msgstr "Dados de chave {protocol} inválidos."
 
 msgid "Beacon Spam"
 msgstr "Spam de beacons"
@@ -314,6 +693,9 @@ msgstr "Bipe"
 # | msgid "Beep"
 msgid "Bettercap"
 msgstr "Bettercap"
+
+msgid "Bits"
+msgstr "Bits"
 
 msgid "Bleah"
 msgstr "Bleah"
@@ -345,6 +727,10 @@ msgstr ""
 "TAB     Trocar modo\n"
 "ESC     Sair\n"
 
+# | msgid "Avahi-browse"
+msgid "Browse"
+msgstr "Navegar"
+
 msgid ""
 "Brute-forces WPS PINs to recover WPA passphrases.\n"
 "\n"
@@ -371,6 +757,10 @@ msgstr "Ocupado"
 msgid "CALIBRATING..."
 msgstr "CALIBRANDO..."
 
+# | msgid "Cancel"
+msgid "CANCELLED"
+msgstr "CANCELADO"
+
 msgid "CH"
 msgstr "CH"
 
@@ -392,12 +782,23 @@ msgstr "CLIENTES"
 msgid "COLLECTING DATA..."
 msgstr "COLETANDO DADOS..."
 
+msgid "CONCLUSION:"
+msgstr "CONCLUSÃO:"
+
 msgid "CONNECTING..."
 msgstr "CONECTANDO..."
 
 # | msgid "Continue"
+# | msgid "COUNTRY"
+msgid "COUNTER"
+msgstr "CONTADOR"
+
+# | msgid "Continue"
 msgid "COUNTRY"
 msgstr "PAÍS"
+
+msgid "CRC"
+msgstr "CRC"
 
 msgid "CURRENCY"
 msgstr "MOEDA"
@@ -411,6 +812,14 @@ msgstr "Calib"
 
 msgid "Callback address for reverse payloads (empty = omit)"
 msgstr "Endereço de callback para payloads reversos (vazio = omitir)"
+
+#, python-brace-format
+msgid "Can't read file: {error}"
+msgstr "Não foi possível ler o arquivo: {error}"
+
+# | msgid "Read File"
+msgid "Can't read this file."
+msgstr "Não foi possível ler este arquivo."
 
 msgid "Can't write Classic cards yet (no keys)"
 msgstr "Ainda não é possível gravar cartões Classic (sem chaves)"
@@ -430,11 +839,27 @@ msgstr "Caplet"
 msgid "Caplet file to execute on start"
 msgstr "Arquivo caplet a executar na inicialização"
 
+# | msgid "PMKID Capture"
+msgid "Capture"
+msgstr "Captura"
+
 msgid "Capture extended advertising packets"
 msgstr "Capturar pacotes de anúncio estendido"
 
 msgid "Capture source (e.g. wlan0 or wlan0:name=mysource)"
 msgstr "Fonte de captura (ex.: wlan0 ou wlan0:name=minhafonte)"
+
+msgid "Captured frame's 16-bit Key2 (hex)"
+msgstr "Key2 de 16 bits do quadro capturado (hex)"
+
+msgid "Captured frame's 64-bit Key1 (hex) -- from a PSA Mode 0x36 decode"
+msgstr ""
+"Key1 de 64 bits do quadro capturado (hex) -- de uma decodificação PSA "
+"Modo 0x36"
+
+# | msgid "Card read. OK saves it."
+msgid "Captured. OK sends it again."
+msgstr "Capturado. OK envia de novo."
 
 msgid ""
 "Captures WPA/WPA2 4-way handshakes via deauth + sniff.\n"
@@ -474,6 +899,9 @@ msgstr ""
 msgid "Capturing..."
 msgstr "Capturando..."
 
+msgid "Car keys & garage"
+msgstr "Chaves de carro e garagem"
+
 msgid "Card answered, no number read."
 msgstr "O cartão respondeu, mas nenhum número foi lido."
 
@@ -482,6 +910,9 @@ msgstr "Cartão detectado. Mantenha-o imóvel"
 
 msgid "Card read. OK saves it."
 msgstr "Cartão lido. Pressione OK para salvar."
+
+msgid "Catch a remote and see its code"
+msgstr "Capture um controle e veja seu código"
 
 # | msgid "Cancel"
 # | msgid "Channel"
@@ -514,6 +945,9 @@ msgstr "Verificar"
 msgid "Check the NFC module and press OK."
 msgstr "Verifique o módulo NFC e pressione OK."
 
+msgid "Check the Wi-Fi connection (the device"
+msgstr "Verifique a conexão Wi-Fi (o dispositivo"
+
 msgid "Check the module and press OK."
 msgstr "Verifique o módulo e pressione OK."
 
@@ -528,6 +962,9 @@ msgstr "Verificando estado do nexmon..."
 
 msgid "Checking radio..."
 msgstr "Verificando rádio..."
+
+msgid "Checks 315 / 433 MHz and records"
+msgstr "Testa 315 / 433 MHz e grava"
 
 msgid "Classic"
 msgstr "Classic"
@@ -554,6 +991,9 @@ msgstr "A lista de clientes exige um adaptador USB em modo monitor"
 msgid "Client: {client}"
 msgstr "Cliente: {client}"
 
+msgid "Code length"
+msgstr "Tamanho do código"
+
 msgid "Command"
 msgstr "Comando"
 
@@ -562,6 +1002,26 @@ msgstr "Comandos a executar na inicialização (separados por ponto e vírgula)"
 
 msgid "Common payload. Use Custom below for anything else."
 msgstr "Payload comum. Use Personalizado abaixo para qualquer outro."
+
+# | msgid "" "Configure NFC module pins and protocol options.\n" "\n" "#
+# | Controls\n" "▲▼      Navigate\n" "◄ ►     Change value\n" "OK      Save\n"
+# | "ESC     Exit\n"
+msgid ""
+"Configure CC1101 RF module pins and frequency.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"Configure os pinos do módulo RF CC1101 e a frequência.\n"
+"\n"
+"# Controles\n"
+"▲▼      Navegar\n"
+"◄ ►     Alterar valor\n"
+"OK      Salvar\n"
+"ESC     Sair\n"
 
 msgid ""
 "Configure NFC module pins and protocol options.\n"
@@ -675,6 +1135,10 @@ msgstr ""
 msgid "Continue"
 msgstr "Continuar"
 
+#, python-brace-format
+msgid "Could not save: {error}"
+msgstr "Não foi possível salvar: {error}"
+
 # | msgid "Continue"
 msgid "Count"
 msgstr "Quantidade"
@@ -723,6 +1187,12 @@ msgstr "Curl"
 msgid "Custom"
 msgstr "Personalizado"
 
+msgid "Custom frequency"
+msgstr "Frequência personalizada"
+
+msgid "Custom radio preset: can't send it yet."
+msgstr "Preset de rádio personalizado: ainda não é possível enviar."
+
 msgid "Cycle"
 msgstr "Ciclar"
 
@@ -747,8 +1217,16 @@ msgstr "Deauth"
 msgid "Deauth Iface"
 msgstr "Interface de deauth"
 
+# | msgid "Encoder"
+msgid "Decode"
+msgstr "Decod."
+
 msgid "Delete"
 msgstr "Apagar"
+
+# | msgid "Delete tag?"
+msgid "Delete file?"
+msgstr "Apagar arquivo?"
 
 msgid "Delete tag?"
 msgstr "Apagar esta tag?"
@@ -800,6 +1278,12 @@ msgstr "Diretório/prefixo dos arquivos de log"
 msgid "Disable Client Attacks"
 msgstr "Desativar ataques a clientes"
 
+msgid "Discard"
+msgstr "Descartar"
+
+msgid "Discard?"
+msgstr "Descartar?"
+
 msgid "Disconnect?"
 msgstr "Desconectar?"
 
@@ -832,6 +1316,20 @@ msgstr "Não mova"
 # | msgid "Domain"
 msgid "Done"
 msgstr "Concluído"
+
+#, python-brace-format
+msgid "Done! {n} files saved."
+msgstr "Pronto! {n} arquivos salvos."
+
+msgid "Download"
+msgstr "Baixar"
+
+msgid "Downloaded files can't be deleted."
+msgstr "Arquivos baixados não podem ser apagados."
+
+# | msgid "Reading..."
+msgid "Downloading..."
+msgstr "Baixando..."
 
 msgid "Dump Mode"
 msgstr "Modo dump"
@@ -923,6 +1421,9 @@ msgstr "EVIL TWIN — BUSCA"
 msgid "EXPIRY"
 msgstr "VALIDADE"
 
+msgid "Each signal it hears shows up here."
+msgstr "Cada sinal ouvido aparece aqui."
+
 msgid "Edit"
 msgstr "Editar"
 
@@ -959,6 +1460,9 @@ msgstr "Eval"
 msgid "Event Count"
 msgstr "Quantidade de eventos"
 
+msgid "Every signal heard is logged"
+msgstr "Todo sinal ouvido é registrado"
+
 # | msgid "LPORT"
 msgid "Evil Portal"
 msgstr "Portal falso"
@@ -981,6 +1485,29 @@ msgstr "Vence em {expiry}"
 
 msgid "Expiry not shared"
 msgstr "Validade não informada"
+
+msgid ""
+"Exploits the MouseJack vulnerability in wireless mice (nRF24L01+).\n"
+"\n"
+"The target you will inject into is always highlighted in cyan in the\n"
+"list, and shown in the badge above it.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target device\n"
+"OK      Inject keystrokes\n"
+"5       Re-scan for devices (4 = Inject)\n"
+"ESC     Exit\n"
+msgstr ""
+"Explora a vulnerabilidade MouseJack em mouses sem fio (nRF24L01+).\n"
+"\n"
+"O alvo no qual você vai injetar está sempre destacado em ciano na\n"
+"lista, e mostrado no selo acima dela.\n"
+"\n"
+"# Controles\n"
+"▲▼      Selecionar dispositivo alvo\n"
+"OK      Injetar teclas\n"
+"5       Buscar dispositivos de novo (4 = Injetar)\n"
+"ESC     Sair\n"
 
 # | msgid "Port"
 msgid "Export"
@@ -1012,9 +1539,19 @@ msgstr[2] "{n} REDES ENCONTRADAS:"
 msgid "FOUND!"
 msgstr "ENCONTRADO!"
 
+# | msgid "Frames"
+msgid "FREQ"
+msgstr "FREQ"
+
+msgid "FSK remote: flint can't send it yet."
+msgstr "Controle FSK: o flint ainda não consegue enviar."
+
 # | msgid "Interface"
 msgid "Face"
 msgstr "Rosto"
+
+msgid "Fewer bits = faster. 12 is a good start."
+msgstr "Menos bits = mais rápido. 12 é um bom começo."
 
 msgid "Field"
 msgstr "Campo"
@@ -1118,14 +1655,33 @@ msgstr "Fping"
 msgid "Frames"
 msgstr "Quadros"
 
+# | msgid "Analyze"
+msgid "Freq Analyzer"
+msgstr "Freq Analyzer"
+
+#, python-brace-format
+msgid "Frequency: {freq:.2f} MHz"
+msgstr "Frequência: {freq:.2f} MHz"
+
 msgid "GATT operation to perform"
 msgstr "Operação GATT a executar"
+
+# | msgid "fps"
+msgid "GPS"
+msgstr "GPS"
 
 msgid "Gatttool"
 msgstr "Gatttool"
 
 msgid "Generate targets from local network interface"
 msgstr "Gerar alvos a partir da interface de rede local"
+
+# | msgid "Wget"
+msgid "Get DB"
+msgstr "Baixar"
+
+msgid "Gets thousands of community Sub-GHz"
+msgstr "Baixa milhares de sinais Sub-GHz"
 
 msgid "Grab Banners"
 msgstr "Capturar banners"
@@ -1167,6 +1723,9 @@ msgstr "Cabeçalho"
 msgid "Header to send (e.g. Content-Type: application/json)"
 msgstr "Cabeçalho a enviar (ex.: Content-Type: application/json)"
 
+msgid "Heard it, but could not record."
+msgstr "Ouvido, mas não foi possível gravar."
+
 msgid "Hex Value"
 msgstr "Valor hex"
 
@@ -1178,6 +1737,13 @@ msgstr "Ocultar avisos"
 
 msgid "Home"
 msgstr "Início"
+
+msgid "Hop"
+msgstr "Saltar"
+
+#, python-brace-format
+msgid "Hopping · {freq:.2f} MHz"
+msgstr "Saltando · {freq:.2f} MHz"
 
 msgid "Host"
 msgstr "Host"
@@ -1281,6 +1847,11 @@ msgstr "Ignorar local"
 msgid "Inactivity timeout in seconds (0=disabled)"
 msgstr "Tempo limite de inatividade em segundos (0 = desativado)"
 
+# | msgid "Netcat"
+# | msgid "Net"
+msgid "Inject"
+msgstr "Injet."
+
 msgid ""
 "Injects EAPOL deauthentication frames to force handshakes.\n"
 "\n"
@@ -1318,6 +1889,9 @@ msgstr "Intervalo (ms)"
 msgid "Interval (s)"
 msgstr "Intervalo (s)"
 
+msgid "Is it a Flipper Sub-GHz .sub file?"
+msgstr "É um arquivo .sub Sub-GHz do Flipper?"
+
 msgid "Iw"
 msgstr "Iw"
 
@@ -1344,9 +1918,17 @@ msgstr "KARMA — PROBES"
 msgid "KB"
 msgstr "KB"
 
+# | msgid "Key B"
+msgid "KEY"
+msgstr "CHAVE"
+
 # | msgid "Back"
 msgid "KEY ATTACK"
 msgstr "ATAQUE DE CHAVES"
+
+# | msgid "KEY FOUND!"
+msgid "KEY FOUND"
+msgstr "CHAVE ENCONTRADA"
 
 msgid "KEY FOUND!"
 msgstr "CHAVE ENCONTRADA!"
@@ -1359,6 +1941,17 @@ msgstr "TIPO"
 msgid "Karma Attack"
 msgstr "Ataque Karma"
 
+msgid "Keep pressing your remote."
+msgstr "Continue apertando o controle."
+
+msgid "Kept in ~/.flint/subghz as a Flipper .sub."
+msgstr "Guardado em ~/.flint/subghz como um .sub do Flipper."
+
+# | msgid "Key {type}  {key}"
+#, python-brace-format
+msgid "Key 0x{key:X}"
+msgstr "Chave 0x{key:X}"
+
 msgid "Key A"
 msgstr "Chave A"
 
@@ -1369,9 +1962,20 @@ msgstr "Chave B"
 msgid "Key not found"
 msgstr "Chave não encontrada"
 
+msgid "Key not found in either search space."
+msgstr "Chave não encontrada em nenhum dos espaços de busca."
+
 #, python-brace-format
 msgid "Key {type}  {key}"
 msgstr "Chave {type}  {key}"
+
+# | msgid "Key B"
+msgid "Key1"
+msgstr "Key1"
+
+# | msgid "Key B"
+msgid "Key2"
+msgstr "Key2"
 
 #, python-brace-format
 msgid "Keys:  {value_0}"
@@ -1411,8 +2015,28 @@ msgstr ""
 "Ativa o AP diretamente para este SSID; deixe vazio para monitorar apenas "
 "probes"
 
+msgid "Limit reached. Send it, or save it."
+msgstr "Limite atingido. Envie ou salve."
+
+# | msgid "Whois"
+# | msgid "Wordlist"
+msgid "List"
+msgstr "Lista"
+
+# | msgid "Listening..."
+msgid "Listen"
+msgstr "Ouvir"
+
+#, python-brace-format
+msgid "Listening on {freq:.2f} MHz"
+msgstr "Escutando em {freq:.2f} MHz"
+
 msgid "Listening..."
 msgstr "Escutando..."
+
+# | msgid "Listening..."
+msgid "Listing files..."
+msgstr "Listando arquivos..."
 
 msgid ""
 "Live capture and display of 802.11 packets in monitor mode.\n"
@@ -1451,11 +2075,21 @@ msgstr ""
 "OK      Iniciar / parar\n"
 "ESC     Sair (desativa o modo monitor)\n"
 
+msgid "Live signal strength across the band"
+msgstr "Força do sinal ao vivo em toda a faixa"
+
 msgid "Local Net"
 msgstr "Rede local"
 
 msgid "Local adapter interface"
 msgstr "Interface do adaptador local"
+
+# | msgid "locked"
+msgid "Lock"
+msgstr "Travar"
+
+msgid "Locked on the strongest signal."
+msgstr "Travado no sinal mais forte."
 
 msgid "Log Prefix"
 msgstr "Prefixo do log"
@@ -1502,6 +2136,9 @@ msgstr "Tempo máximo"
 msgid "Menu"
 msgstr "Menu"
 
+msgid "Meters & sensors"
+msgstr "Medidores e sensores"
+
 msgid "Method"
 msgstr "Método"
 
@@ -1510,6 +2147,9 @@ msgstr "Fab."
 
 msgid "Mimic: not supported on this hardware"
 msgstr "Mimic não é compatível com este hardware."
+
+msgid "Missing or bad Frequency."
+msgstr "Frequência ausente ou inválida."
 
 msgid "Missing target or wordlist"
 msgstr "Alvo ou lista de senhas ausente"
@@ -1549,6 +2189,9 @@ msgstr "O modo monitor é ligado/desligado por ferramenta — veja"
 msgid "Monitor-mode interface"
 msgstr "Interface em modo monitor"
 
+msgid "MouseJack"
+msgstr "MouseJack"
+
 msgid "Move"
 msgstr "Mover"
 
@@ -1564,6 +2207,9 @@ msgstr "NOME"
 
 msgid "NDEF"
 msgstr "NDEF"
+
+msgid "NEEDS ADJUSTMENT:"
+msgstr "PRECISA DE AJUSTE:"
 
 # | msgid "Network"
 msgid "NETWORKS"
@@ -1588,11 +2234,33 @@ msgstr "NFC APDU"
 msgid "NO"
 msgstr "NÃO"
 
+# | msgid "No Fail"
+msgid "NO FIX"
+msgstr "SEM FIX"
+
 msgid "NO NETWORKS FOUND."
 msgstr "NENHUMA REDE ENCONTRADA."
 
+msgid "NO PROTOCOL MATCHED"
+msgstr "NENHUM PROTOCOLO CORRESPONDEU"
+
+msgid "NO RESULT"
+msgstr "SEM RESULTADO"
+
+#, python-brace-format
+msgid "NO TIMING DATA FOR: {protocol}"
+msgstr "SEM DADOS DE TIMING PARA: {protocol}"
+
 msgid "NOT CONNECTED"
 msgstr "DESCONECTADO"
+
+# | msgid "Event Count"
+# | msgid "Not found"
+msgid "NOT FOUND"
+msgstr "NÃO ENCONTRADO"
+
+msgid "NRF24 MOUSEJACK"
+msgstr "NRF24 MOUSEJACK"
 
 # | msgid "Name + IP"
 msgid "Name"
@@ -1610,6 +2278,9 @@ msgstr "Navegar"
 # | msgid "scan"
 msgid "Nbtscan"
 msgstr "Nbtscan"
+
+msgid "Needs Wi-Fi. ~150 MB, many files."
+msgstr "Precisa de Wi-Fi. ~150 MB, muitos arquivos."
 
 # | msgid "Netcat"
 msgid "Net"
@@ -1631,6 +2302,9 @@ msgstr "Interface de rede a usar"
 # | msgid "Netcat"
 msgid "New"
 msgstr "Nova"
+
+msgid "New Search"
+msgstr "Nova Busca"
 
 msgid "Nmap"
 msgstr "Nmap"
@@ -1658,6 +2332,10 @@ msgstr "Sem duplicatas"
 
 msgid "No Fail"
 msgstr "Sem falha"
+
+# | msgid "No Dups"
+msgid "No Hop"
+msgstr "Fixar"
 
 msgid "No Logging"
 msgstr "Sem log"
@@ -1700,15 +2378,30 @@ msgstr "Ainda não há dispositivos conectados a esta rede"
 msgid "No frames captured"
 msgstr "Nenhum quadro capturado"
 
+msgid "No known protocol matched this recording."
+msgstr "Nenhum protocolo conhecido correspondeu a esta gravação."
+
 msgid "No networks found"
 msgstr "Nenhuma rede encontrada"
 
 msgid "No peers found"
 msgstr "Nenhum par encontrado"
 
+msgid "No protocol matched"
+msgstr "Nenhum protocolo correspondeu"
+
+msgid "No remote heard on any frequency."
+msgstr "Nenhum controle ouvido em nenhuma frequência."
+
 # | msgid "Event Count"
 msgid "No tag found"
 msgstr "Nenhuma tag encontrada"
+
+# | msgid "Target"
+# | msgid "1 target found"
+# | msgid_plural "{n} targets found"
+msgid "No targets found."
+msgstr "Nenhum alvo encontrado."
 
 msgid "No threats detected"
 msgstr "Nenhuma ameaça detectada"
@@ -1716,8 +2409,15 @@ msgstr "Nenhuma ameaça detectada"
 msgid "No valid handshake in file"
 msgstr "Nenhum handshake válido no arquivo"
 
+msgid "No waveform for this protocol yet."
+msgstr "Ainda sem forma de onda para este protocolo."
+
 msgid "No wordlists found"
 msgstr "Nenhuma lista de senhas encontrada"
+
+#, python-brace-format
+msgid "Not a Sub-GHz file ({filetype})."
+msgstr "Não é um arquivo Sub-GHz ({filetype})."
 
 msgid "Not a bank card"
 msgstr "Não é um cartão bancário"
@@ -1725,6 +2425,13 @@ msgstr "Não é um cartão bancário"
 # | msgid "Event Count"
 msgid "Not found"
 msgstr "Não encontrado"
+
+# | msgid "Your saved tags"
+msgid "Not saved yet."
+msgstr "Ainda não salvo."
+
+msgid "Nothing heard. Hold the remote closer."
+msgstr "Nada ouvido. Aproxime mais o controle."
 
 msgid "Nslookup"
 msgstr "Nslookup"
@@ -1737,6 +2444,12 @@ msgstr "Quantidade de pacotes (0 = ilimitado para deauth)"
 
 msgid "OFF"
 msgstr "DESLIGADO"
+
+msgid "OK records. Press the remote a few times."
+msgstr "OK grava. Aperte o controle algumas vezes."
+
+msgid "OK sends it. Stand near the receiver."
+msgstr "OK envia. Fique perto do receptor."
 
 # | msgid "PMKID Capture"
 msgid "OK: start capture"
@@ -1773,6 +2486,9 @@ msgstr "Abrir"
 # | msgid "Open"
 msgid "Open Only"
 msgstr "Só abertas"
+
+msgid "Open Saved > Community Database and"
+msgstr "Abra Saved > Community Database e"
 
 # | msgid "Open"
 msgid "Operation"
@@ -1850,6 +2566,19 @@ msgstr "PRESENÇA"
 msgid "PROBE SCAN"
 msgstr "BUSCA DE PROBES"
 
+# | msgid "Port"
+msgid "PROTO"
+msgstr "PROTO"
+
+msgid "PROTOCOL DEFINITION:"
+msgstr "DEFINIÇÃO DO PROTOCOLO:"
+
+msgid "PSA BRUTEFORCE"
+msgstr "PSA BRUTEFORCE"
+
+msgid "PSA Bruteforce"
+msgstr "PSA Bruteforce"
+
 #, python-brace-format
 msgid "PSK: {value_0}"
 msgstr "PSK: {value_0}"
@@ -1899,11 +2628,30 @@ msgstr "Caminho do arquivo com BSSIDs alvo (um por linha); vazio = todos os APs"
 msgid "Path to write the generated payload"
 msgstr "Caminho para gravar o payload gerado"
 
+# | msgid "PASSIVE"
+msgid "Pause"
+msgstr "Pausar"
+
+#, python-brace-format
+msgid "Paused on {freq:.2f} MHz"
+msgstr "Pausado em {freq:.2f} MHz"
+
 msgid "Payload"
 msgstr "Payload"
 
+#, python-brace-format
+msgid "Peak {freq:.3f} MHz"
+msgstr "Pico {freq:.3f} MHz"
+
+#, python-brace-format
+msgid "Peak {freq:.3f} MHz  {rssi:.0f} dBm"
+msgstr "Pico {freq:.3f} MHz  {rssi:.0f} dBm"
+
 msgid "Phone"
 msgstr "Telefone"
+
+msgid "Pick"
+msgstr "Escolher"
 
 msgid "Ping"
 msgstr "Ping"
@@ -1959,8 +2707,30 @@ msgstr "Aproxime de um leitor."
 msgid "Press OK to start sniffing"
 msgstr "Pressione OK para iniciar o sniffing"
 
+msgid "Press OK, then key your remote."
+msgstr "Pressione OK e aperte o controle."
+
+# | msgid "Then press OK to retry."
+msgid "Press OK, then press your remote."
+msgstr "Pressione OK e aperte o controle."
+
+msgid "Press OK, then use your remote"
+msgstr "Pressione OK e use o controle"
+
 msgid "Press TAB to scan"
 msgstr "Pressione TAB para buscar"
+
+msgid "Press buttons on your remote."
+msgstr "Aperte os botões do controle."
+
+msgid "Press the remote again."
+msgstr "Aperte o controle de novo."
+
+msgid "Press your remote a few times,"
+msgstr "Aperte o controle algumas vezes,"
+
+msgid "Press your remote: the bar should jump."
+msgstr "Aperte o controle: a barra deve saltar."
 
 msgid "Probes"
 msgstr "Probes"
@@ -1969,8 +2739,16 @@ msgstr "Probes"
 msgid "Probes ({value_0}):"
 msgstr "Probes ({value_0}):"
 
+#, python-brace-format
+msgid "Progress: {pct}%"
+msgstr "Progresso: {pct}%"
+
 msgid "Promiscuous"
 msgstr "Promíscuo"
+
+#, python-brace-format
+msgid "Protocol not supported yet: {protocol}"
+msgstr "Protocolo ainda não suportado: {protocol}"
 
 msgid "Pwnd"
 msgstr "Pwnd"
@@ -2004,9 +2782,63 @@ msgstr "ATUALIZANDO RÁDIO..."
 msgid "RATE"
 msgstr "TAXA"
 
+msgid "RAW"
+msgstr "RAW"
+
+msgid "RAW file has no RAW_Data."
+msgstr "Arquivo RAW não tem RAW_Data."
+
+msgid "RAW recording"
+msgstr "Gravação RAW"
+
+#, python-brace-format
+msgid "RAW {n} pulses"
+msgstr "RAW {n} pulsos"
+
+#, python-brace-format
+msgid "REC {elapsed:4.1f}s"
+msgstr "REC {elapsed:4.1f}s"
+
+msgid "RECEIVED SIGNAL:"
+msgstr "SINAL RECEBIDO:"
+
 # | msgid "Name + IP"
 msgid "RENAME"
 msgstr "RENOMEAR"
+
+msgid "RF"
+msgstr "RF"
+
+msgid "RF BRUTEFORCE"
+msgstr "RF BRUTEFORCE"
+
+msgid "RF Bruteforce"
+msgstr "RF Bruteforce"
+
+# | msgid "scan"
+# | msgid "Scan Only"
+msgid "RF SCAN & COPY"
+msgstr "RF SCAN & COPY"
+
+msgid "RF SIGNAL GEN"
+msgstr "RF SIGNAL GEN"
+
+msgid "RF SPECTRUM"
+msgstr "RF SPECTRUM"
+
+# | msgid "scan"
+# | msgid "Arp Scan"
+msgid "RF Scan"
+msgstr "RF Scan"
+
+msgid "RF Signal Gen"
+msgstr "RF Signal Gen"
+
+msgid "RF Spectrum"
+msgstr "RF Spectrum"
+
+msgid "RF module not found (CC1101)."
+msgstr "Módulo RF não encontrado (CC1101)."
 
 msgid "RSSI"
 msgstr "RSSI"
@@ -2030,6 +2862,11 @@ msgstr "Radar"
 msgid "Radio"
 msgstr "Rádio"
 
+# | msgid "Error: {error}"
+#, python-brace-format
+msgid "Radio error, OK retries: {error}"
+msgstr "Erro de rádio, OK tenta de novo: {error}"
+
 msgid "Radio updating..."
 msgstr "Atualizando rádio..."
 
@@ -2044,6 +2881,10 @@ msgstr "Ler tudo"
 
 msgid "Read File"
 msgstr "Ler arquivo"
+
+# | msgid "Read All"
+msgid "Read RAW"
+msgstr "Read RAW"
 
 msgid "Read all readable characteristics"
 msgstr "Ler todas as características legíveis"
@@ -2088,15 +2929,46 @@ msgstr "Rein."
 msgid "Rebooting automatically..."
 msgstr "Reiniciando automaticamente..."
 
+#, python-brace-format
+msgid "Recognized: {protocol} (serial={serial:X} counter={counter})"
+msgstr "Reconhecido: {protocol} (serial={serial:X} contador={counter})"
+
 msgid "Recommended: keep eth0 connected."
 msgstr "Recomendado: mantenha eth0 conectado."
+
+# | msgid "Retries"
+# | msgid "Restore"
+msgid "Record"
+msgstr "Gravar"
+
+msgid "Record anything, replay it exactly"
+msgstr "Grave qualquer coisa, reproduza-a com exatidão"
 
 msgid "Remote Bluetooth address (e.g. AA:BB:CC:DD:EE:FF)"
 msgstr "Endereço Bluetooth remoto (ex.: AA:BB:CC:DD:EE:FF)"
 
+msgid "Remotes & sensors"
+msgstr "Controles e sensores"
+
 # | msgid "Name + IP"
 msgid "Rename"
 msgstr "Renom."
+
+# | msgid "Read File"
+msgid "Rename file"
+msgstr "Renomear arquivo"
+
+#, python-brace-format
+msgid "Renamed to {name}"
+msgstr "Renomeado para {name}"
+
+# | msgid "Read File"
+msgid "Replace file?"
+msgstr "Substituir arquivo?"
+
+# | msgid "Reply"
+msgid "Replay"
+msgstr "Reenv."
 
 msgid "Reply"
 msgstr "Reply"
@@ -2104,6 +2976,11 @@ msgstr "Reply"
 # | msgid "scan"
 msgid "Rescan"
 msgstr "Buscar"
+
+# | msgid "Resolve"
+# | msgid "Revert"
+msgid "Reset"
+msgstr "Zerar"
 
 msgid "Resolve"
 msgstr "Resolver"
@@ -2134,6 +3011,10 @@ msgstr "Rest."
 
 msgid "Restoring..."
 msgstr "Restaurando..."
+
+# | msgid "Resume"
+msgid "Result"
+msgstr "Result."
 
 msgid "Resume"
 msgstr "Seguir"
@@ -2168,6 +3049,10 @@ msgstr "SALVO"
 msgid "SCANNING"
 msgstr "BUSCANDO"
 
+# | msgid "Scanning..."
+msgid "SCANNING 2.4GHz..."
+msgstr "ESCANEANDO 2.4GHz..."
+
 msgid "SCANNING NETWORKS..."
 msgstr "BUSCANDO REDES..."
 
@@ -2185,6 +3070,10 @@ msgstr "SETOR {sector:02d}"
 # | msgid "Network"
 msgid "SELECT NETWORK"
 msgstr "SELECIONAR REDE"
+
+# | msgid "Eval"
+msgid "SERIAL"
+msgstr "SERIAL"
 
 # | msgid "AP BSSID"
 msgid "SSID"
@@ -2217,6 +3106,12 @@ msgstr "STATUS"
 msgid "STOPPED"
 msgstr "PARADO"
 
+msgid "SUB-GHZ"
+msgstr "SUB-GHZ"
+
+msgid "SUBGHZ WARDRIVING"
+msgstr "SUBGHZ WARDRIVING"
+
 # | msgid "Beep"
 msgid "SWEEP"
 msgstr "VARREDURA"
@@ -2239,17 +3134,31 @@ msgstr "Falha ao salvar. Pressione OK para tentar novamente."
 msgid "Save read result"
 msgstr "Save read result"
 
+# | msgid "Save As"
+msgid "Save signal"
+msgstr "Salvar sinal"
+
 msgid "Save to file (- for stdout)"
 msgstr "Salvar em arquivo (- para stdout)"
 
 msgid "Saved"
 msgstr "Salvas"
 
+# | msgid "Save To File"
+# | msgid "Saved: {filename}"
+#, python-brace-format
+msgid "Saved as {name}"
+msgstr "Salvo como {name}"
+
 msgid "Saved tags"
 msgstr "Tags salvas"
 
 msgid "Saved to your loot folder."
 msgstr "Salvo na pasta de dados."
+
+# | msgid "Saved"
+msgid "Saved."
+msgstr "Salvo."
 
 # | msgid "Save To File"
 #, python-brace-format
@@ -2308,6 +3217,13 @@ msgstr "Telas"
 msgid "Scroll"
 msgstr "Rolar"
 
+msgid "Search was cancelled."
+msgstr "A busca foi cancelada."
+
+# | msgid "Checking nexmon state..."
+msgid "Searching key space..."
+msgstr "Buscando no espaço de chaves..."
+
 # | msgid "Select"
 msgid "Sec"
 msgstr "Set."
@@ -2339,6 +3255,21 @@ msgstr "Enviar"
 
 msgid "Send deauth to force re-association"
 msgstr "Enviar deauth para forçar reassociação"
+
+# | msgid "Save failed. Try OK again."
+#, python-brace-format
+msgid "Send failed, try again: {error}"
+msgstr "Falha ao enviar, tente de novo: {error}"
+
+msgid "Send it now, or save it for later."
+msgstr "Envie agora ou salve para depois."
+
+msgid "Send it, or save it for later."
+msgstr "Envie ou salve para depois."
+
+# | msgid "Listening..."
+msgid "Sending..."
+msgstr "Enviando..."
 
 msgid ""
 "Sends 802.11 deauthentication frames to disconnect clients.\n"
@@ -2385,6 +3316,13 @@ msgstr ""
 "A entrada APDU aceita espaços (\"00 A4 04 00 ...\") ou uma sequência "
 "hexadecimal sem espaços.\n"
 
+#, python-brace-format
+msgid "Sent 0x{key:06X}"
+msgstr "Enviado 0x{key:06X}"
+
+msgid "Sent! Check your receiver."
+msgstr "Enviado! Verifique seu receptor."
+
 msgid ""
 "Serves a captive portal page to capture credentials.\n"
 "\n"
@@ -2397,6 +3335,14 @@ msgstr ""
 "# Controles\n"
 "OK      Iniciar / parar\n"
 "ESC     Sair\n"
+
+#, python-brace-format
+msgid "Set te_long={n}"
+msgstr "Defina te_long={n}"
+
+#, python-brace-format
+msgid "Set te_short={n}"
+msgstr "Defina te_short={n}"
 
 msgid "Settings"
 msgstr "Ajustes"
@@ -2433,6 +3379,14 @@ msgstr "Mostrar estatísticas"
 msgid "Show only responding hosts"
 msgstr "Mostrar só hosts que respondem"
 
+# | msgid "Event Count"
+# | msgid "No tag found"
+msgid "Signal found!"
+msgstr "Sinal encontrado!"
+
+msgid "Signal preview (Princeton 24-bit)"
+msgstr "Prévia do sinal (Princeton 24 bits)"
+
 # | msgid "Select"
 msgid "Silent"
 msgstr "Silencioso"
@@ -2450,6 +3404,9 @@ msgstr "Ignorar verificação do certificado TLS"
 
 msgid "Skip ping"
 msgstr "Pular ping"
+
+msgid "Smart home, alarms"
+msgstr "Casa inteligente, alarmes"
 
 msgid "Sniff duration in seconds (0=forever)"
 msgstr "Duração da captura em segundos (0 = sem fim)"
@@ -2535,8 +3492,35 @@ msgstr "Parar AP"
 msgid "Stopped"
 msgstr "Parado"
 
+# | msgid "Then press OK to retry."
+msgid "Stopped. Press OK to sweep."
+msgstr "Parado. Pressione OK para varrer."
+
+msgid "Sub-GHz"
+msgstr "Sub-GHz"
+
+msgid "Sub-GHz Wardriving"
+msgstr "Sub-GHz Wardriving"
+
+msgid "Sub-GHz radio not found."
+msgstr "Rádio Sub-GHz não encontrado."
+
+# | msgid "Beep"
+# | msgid "SWEEP"
+msgid "Sweep"
+msgstr "Varrer"
+
+# | msgid "Sweeping..."
+#, python-brace-format
+msgid "Sweeping {band}..."
+msgstr "Varrendo {band}..."
+
 msgid "Sweeping..."
 msgstr "Varrendo..."
+
+# | msgid "Watch"
+msgid "Switch"
+msgstr "Trocar"
 
 msgid "Sync"
 msgstr "Sincronizar"
@@ -2560,6 +3544,10 @@ msgstr "LIM+"
 msgid "THR-"
 msgstr "LIM-"
 
+# | msgid "Timing"
+msgid "TIMING TUNER"
+msgstr "TIMING TUNER"
+
 msgid "TX LOG"
 msgstr "TX LOG"
 
@@ -2572,6 +3560,10 @@ msgstr "Tag bloqueada"
 
 msgid "Tags"
 msgstr "Etiquetas"
+
+#, python-brace-format
+msgid "Takes {eta} on air"
+msgstr "Leva {eta} no ar"
 
 # | msgid "Stop"
 msgid "Tap"
@@ -2603,6 +3595,11 @@ msgstr "MAC do dispositivo BLE alvo (vazio = varrer todos)"
 msgid "Target BSSID"
 msgstr "BSSID do AP alvo"
 
+# | msgid "Target"
+# | msgid "Target SSID"
+msgid "Target Index"
+msgstr "Índice do Alvo"
+
 msgid "Target MAC"
 msgstr "MAC alvo"
 
@@ -2626,6 +3623,11 @@ msgstr "Hosts, CIDR ou faixa alvo (vazio com --localnet)"
 msgid "Target: {value_0}"
 msgstr "Alvo: {value_0}"
 
+# | msgid "Target: {value_0}"
+#, python-brace-format
+msgid "Targets: {n}"
+msgstr "Alvos: {n}"
+
 # | msgid "Terminate"
 msgid "Template"
 msgstr "Modelo"
@@ -2640,14 +3642,24 @@ msgstr "Encerrar"
 msgid "Text"
 msgstr "Texto"
 
+# | msgid "Text"
+msgid "Text:"
+msgstr "Texto:"
+
 msgid "The device restarts to load the firmware."
 msgstr "O dispositivo reinicia para carregar o firmware."
+
+msgid "The file listing contained no .sub files."
+msgstr "A listagem de arquivos não continha arquivos .sub."
 
 msgid "Theme"
 msgstr "Tema"
 
 msgid "Then press OK to retry."
 msgstr "Depois, pressione OK para tentar novamente."
+
+msgid "This recording is empty."
+msgstr "Esta gravação está vazia."
 
 msgid "This reverts the onboard WiFi chip"
 msgstr "Isso restaura o firmware original do chip Wi-Fi integrado"
@@ -2679,6 +3691,16 @@ msgstr "Tempo limite do modo não interativo"
 
 msgid "Timing"
 msgstr "Temporização"
+
+# | msgid "Timing"
+msgid "Timing Tuner"
+msgstr "Timing Tuner"
+
+msgid "Timing matches fob! No changes needed."
+msgstr "O timing bate com o controle! Nenhuma mudança necessária."
+
+msgid "Tips: press the remote right next to"
+msgstr "Dicas: aperte o controle bem perto"
 
 # | msgid "Accept"
 msgid "Tracepath"
@@ -2723,6 +3745,10 @@ msgstr ""
 msgid "Trail"
 msgstr "Trail"
 
+# | msgid "Scanning probes..."
+msgid "Transmitting codes..."
+msgstr "Transmitindo códigos..."
+
 msgid "Treat all hosts as online (-Pn)"
 msgstr "Tratar todos os hosts como ativos (-Pn)"
 
@@ -2732,8 +3758,18 @@ msgstr "Tente um cartão bancário por aproximação,"
 msgid "Trying keys against"
 msgstr "Testando chaves em"
 
+#, python-brace-format
+msgid "Trying {freq:.3f} MHz"
+msgstr "Tentando {freq:.3f} MHz"
+
+msgid "Tune"
+msgstr "Sintonizar"
+
 msgid "Type"
 msgstr "Digitar"
+
+msgid "Type a name, or UP/DOWN to pick letters."
+msgstr "Digite um nome, ou UP/DOWN para escolher letras."
 
 msgid "UDP"
 msgstr "UDP"
@@ -2773,12 +3809,28 @@ msgstr "Indisponível"
 msgid "Unknown"
 msgstr "Desconhecido"
 
+# | msgid "Unknown"
+msgid "Unknown (raw)"
+msgstr "Desconhecido (bruto)"
+
 msgid "Unknown error"
 msgstr "Erro desconhecido"
+
+# | msgid "locked"
+msgid "Unlock"
+msgstr "Soltar"
 
 # | msgid "Navigate"
 msgid "Unreadable"
 msgstr "Ilegível"
+
+msgid "Unsendable files are marked later."
+msgstr "Arquivos que não podem ser enviados são marcados depois."
+
+# | msgid "Terminate"
+# | msgid "EMULATE"
+msgid "Update"
+msgstr "Atual."
 
 msgid "Updating radio..."
 msgstr "Atualizando rádio..."
@@ -2865,6 +3917,9 @@ msgstr "Nome da interface sem fio"
 msgid "Wireless interface to monitor"
 msgstr "Interface sem fio a monitorar"
 
+msgid "Within tolerance. Consider fine-tuning."
+msgstr "Dentro da tolerância. Considere um ajuste fino."
+
 # | msgid "Whois"
 msgid "Wordlist"
 msgstr "Lista de senhas"
@@ -2897,8 +3952,17 @@ msgstr "Gravada"
 msgid "YES"
 msgstr "SIM"
 
+msgid "Your recordings and keys"
+msgstr "Suas gravações e chaves"
+
 msgid "Your saved tags"
 msgstr "Suas tags salvas"
+
+msgid "Zoom+"
+msgstr "Zoom+"
+
+msgid "Zoom-"
+msgstr "Zoom-"
 
 #, python-brace-format
 msgid "[ {badge} ]"
@@ -2945,6 +4009,9 @@ msgstr "deauth=-0, fake_auth=-1, arp_replay=-3, injection_test=-9"
 msgid "detected"
 msgstr "detectado"
 
+msgid "downloaded files can't be renamed"
+msgstr "arquivos baixados não podem ser renomeados"
+
 msgid "each sector..."
 msgstr "cada setor..."
 
@@ -2971,6 +4038,9 @@ msgstr "fps"
 msgid "h:help"
 msgstr "h:ajuda"
 
+msgid "into ~/.flint/subghz/Community Database."
+msgstr "em ~/.flint/subghz/Community Database."
+
 #, python-brace-format
 msgid "invalid hex: {value}"
 msgstr "hexadecimal inválido: {value}"
@@ -2986,6 +4056,15 @@ msgstr "bloqueada"
 msgid "motion"
 msgstr "movimento"
 
+msgid "must reach github.com), then press OK."
+msgstr "deve alcançar github.com), depois pressione OK."
+
+msgid "nRF24 hardware not available on this device."
+msgstr "Hardware nRF24 não disponível neste dispositivo."
+
+msgid "name must not be empty"
+msgstr "o nome não pode estar vazio"
+
 msgid "nexmon active"
 msgstr "nexmon ativo"
 
@@ -2998,12 +4077,24 @@ msgstr "Subcomando do nmcli a executar"
 msgid "no EMV application found"
 msgstr "nenhuma aplicação EMV encontrada"
 
+# | msgid "No Fail"
+msgid "no Filetype"
+msgstr "sem Filetype"
+
 # | msgid "Adapter"
 msgid "no adapter"
 msgstr "sem adaptador"
 
+# | msgid "Radio"
+msgid "no radio"
+msgstr "sem rádio"
+
 msgid "no response (tag lost?)"
 msgstr "sem resposta (tag perdida?)"
+
+#, python-brace-format
+msgid "of 0x{code:06X}"
+msgstr "de 0x{code:06X}"
 
 msgid "off"
 msgstr "desligado"
@@ -3014,6 +4105,9 @@ msgstr "ligado"
 
 msgid "on the reader."
 msgstr "no leitor."
+
+msgid "pick a category. Unsupported files are marked."
+msgstr "escolha uma categoria. Arquivos não suportados são marcados."
 
 msgid "ping=-sn, quick=-F, service=-sV"
 msgstr "ping=-sn, quick=-F, service=-sV"
@@ -3043,8 +4137,29 @@ msgstr "buscar"
 msgid "selecting an ISO-DEP tag..."
 msgstr "Aguardando uma tag ISO-DEP..."
 
+msgid "signals (UberGuidoZ/Flipper, GPL-3.0)"
+msgstr "sinais (UberGuidoZ/Flipper, GPL-3.0)"
+
 msgid "sniffing tools under WiFi."
 msgstr "ferramentas de sniffing em Wi-Fi."
+
+#, python-brace-format
+msgid "te_long={n}"
+msgstr "te_long={n}"
+
+#, python-brace-format
+msgid "te_short={n}"
+msgstr "te_short={n}"
+
+msgid "the device and keep it pressed, or"
+msgstr "no dispositivo e segure pressionado, ou"
+
+msgid "the first signal it hears."
+msgstr "o primeiro sinal que ouvir."
+
+# | msgid "Then press OK to retry."
+msgid "then OK to stop."
+msgstr "depois OK para parar."
 
 msgid "then press OK."
 msgstr "e pressione OK."
@@ -3054,6 +4169,12 @@ msgstr "até a leitura terminar."
 
 msgid "until the reboot completes."
 msgstr "até a reinicialização terminar."
+
+msgid "use RF Listen to pick a frequency."
+msgstr "use o RF Listen para escolher uma frequência."
+
+msgid "with GPS. Keep moving."
+msgstr "com GPS. Continue se movendo."
 
 msgid "wlan0 keeps using stock firmware"
 msgstr "wlan0 continua usando o firmware original"
@@ -3069,6 +4190,33 @@ msgstr "wlan0 · monitor status unavailable"
 
 msgid "wlan0 · no radiotap · no injection"
 msgstr "wlan0 · no radiotap · no injection"
+
+#, python-brace-format
+msgid "x{count} {when}"
+msgstr "x{count} {when}"
+
+#, python-brace-format
+msgid "{age}m"
+msgstr "{age}m"
+
+# | msgid "PAGES"
+#, python-brace-format
+msgid "{age}s"
+msgstr "{age}s"
+
+#, python-brace-format
+msgid "{current:,} / {total:,} candidates"
+msgstr "{current:,} / {total:,} candidatas"
+
+# | msgid "{n} entries"
+#, python-brace-format
+msgid "{done} files"
+msgstr "{done} arquivos"
+
+# | msgid "{done}/{total} pages"
+#, python-brace-format
+msgid "{done} of {total} files"
+msgstr "{done} de {total} arquivos"
 
 #, python-brace-format
 msgid "{done}/{total} pages"
@@ -3091,8 +4239,30 @@ msgid "{indicator}{value_1}"
 msgstr "{indicator}{value_1}"
 
 #, python-brace-format
+msgid "{i} of {n} frequencies"
+msgstr "{i} de {n} frequências"
+
+#, python-brace-format
+msgid "{n:,} pulses"
+msgstr "{n:,} pulsos"
+
+# | msgid "{n} entries"
+#, python-brace-format
+msgid "{n} bits"
+msgstr "{n} bits"
+
+# | msgid "+{n} more"
+#, python-brace-format
+msgid "{n} codes"
+msgstr "{n} códigos"
+
+#, python-brace-format
 msgid "{n} entries"
 msgstr "{n} transações"
+
+#, python-brace-format
+msgid "{n} pulses"
+msgstr "{n} pulsos"
 
 #, python-brace-format
 msgid "{n}s left"
@@ -3101,6 +4271,10 @@ msgstr "restam {n}s"
 #, python-brace-format
 msgid "{reads} reads · {writes} writes"
 msgstr "{reads} leituras · {writes} gravações"
+
+#, python-brace-format
+msgid "{secs:.1f} s · {n:,} pulses"
+msgstr "{secs:.1f} s · {n:,} pulsos"
 
 #, python-brace-format
 msgid "{source_label} selected"
@@ -3119,6 +4293,10 @@ msgid "{status_text} ({count})"
 msgstr "{status_text} ({count})"
 
 #, python-brace-format
+msgid "{te}us"
+msgstr "{te}us"
+
+#, python-brace-format
 msgid "{value_0}: {truncated}"
 msgstr "{value_0}: {truncated}"
 
@@ -3129,6 +4307,26 @@ msgstr "{value_0}: {val_str}"
 #, python-brace-format
 msgid "{write_reason} / {emulate_reason}"
 msgstr "{emulate_reason} -- {write_reason}"
+
+#, python-brace-format
+msgid "~{n} days"
+msgstr "~{n} dias"
+
+# | msgid "+{n} more"
+#, python-brace-format
+msgid "~{n} hours"
+msgstr "~{n} horas"
+
+#, python-brace-format
+msgid "~{n} min"
+msgstr "~{n} min"
+
+#, python-brace-format
+msgid "~{n} sec"
+msgstr "~{n} seg"
+
+msgid "◄ ► to change"
+msgstr "◄ ► para mudar"
 
 # | msgid "Show Stats"
 #, python-brace-format
