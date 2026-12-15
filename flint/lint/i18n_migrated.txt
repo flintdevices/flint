@@ -1,0 +1,8 @@
+# Files whose user-visible text goes through tr()/N_(). Add a file here in the
+# same PR that migrates it; i18n-guard then keeps it migrated.
+flint/shell/shell.py
+flint/ui/tool_screen.py
+pixie/screens/carousel_screen.py
+pixie/screens/list_menu_screen.py
+pixie/status_bar.py
+tools/system/settings.py
