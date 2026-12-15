@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 15:58-0300\n"
+"POT-Creation-Date: 2026-12-15 16:35-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -19,6 +19,43 @@ msgstr ""
 
 msgid "! Tool Error"
 msgstr "! Erro na ferramenta"
+
+msgid ""
+"# Tags\n"
+"Read, save and write NFC-A tags (ISO 14443-A), in the same .nfc file\n"
+"format as a Flipper Zero.\n"
+"\n"
+"# Controls\n"
+"OK      Open the selected item / primary action\n"
+"UP DOWN Move\n"
+"4       Write form: write the tag / Saved: delete (asks first) /\n"
+"        after writing: save the written tag / MIFARE Classic tag detail:\n"
+"        try the key dictionary against every sector\n"
+"LEFT RIGHT  Write form: change the KIND\n"
+"ESC     Exit\n"
+"h       This help\n"
+msgstr ""
+"# Tags\n"
+"Leia, salve e grave tags NFC-A (ISO 14443-A) no mesmo formato de arquivo "
+".nfc do Flipper Zero.\n"
+"\n"
+"# Controles\n"
+"OK      Abrir o item selecionado / ação principal\n"
+"UP DOWN Mover\n"
+"4       Formulário de gravação: gravar a tag / Salvos: apagar (pede "
+"confirmação) /\n"
+"        após gravar: salvar a tag / detalhes da tag MIFARE Classic:\n"
+"        testar o dicionário de chaves em cada setor\n"
+"LEFT RIGHT  Formulário de gravação: alterar o TIPO\n"
+"ESC     Sair\n"
+"h       Esta ajuda\n"
+
+msgid "(bank card, DESFire...)"
+msgstr "(cartão bancário, DESFire...)"
+
+#, python-brace-format
+msgid "+{n} more"
+msgstr "+{n} a mais"
 
 msgid "1"
 msgstr "1"
@@ -137,8 +174,32 @@ msgstr "AP: {count}"
 msgid "AP: {value_0}"
 msgstr "AP: {value_0}"
 
+msgid "APDU (hex)"
+msgstr "APDU (hex)"
+
+msgid "APDU (hex):"
+msgstr "APDU (hex):"
+
+# | msgid "Cancel"
+# | msgid "Channel"
+msgid "APDU Shell"
+msgstr "Terminal APDU"
+
+msgid "APP"
+msgstr "APP"
+
+msgid "APP VER"
+msgstr "VERS. APP"
+
+msgid "ATC"
+msgstr "ATC"
+
 msgid "Accept"
 msgstr "Aceitar"
+
+# | msgid "Open"
+msgid "Action"
+msgstr "Action"
 
 # | msgid "Navigate"
 msgid "Activate"
@@ -207,6 +268,10 @@ msgstr "Falha no ataque"
 msgid "Attribute handle (for read/write operations, e.g. 0x0001)"
 msgstr "Handle do atributo (para leitura/escrita, ex.: 0x0001)"
 
+# | msgid "Data"
+msgid "Auth"
+msgstr "Auth"
+
 msgid "Autostart"
 msgstr "Início automático"
 
@@ -252,6 +317,9 @@ msgstr "Bettercap"
 
 msgid "Bleah"
 msgstr "Bleah"
+
+msgid "Blk"
+msgstr "Blk"
 
 msgid "Bluetooth"
 msgstr "Bluetooth"
@@ -306,6 +374,9 @@ msgstr "CALIBRANDO..."
 msgid "CH"
 msgstr "CH"
 
+msgid "CHIP"
+msgstr "CHIP"
+
 # | msgid "scan"
 msgid "CLEAN"
 msgstr "LIMPO"
@@ -324,12 +395,31 @@ msgstr "COLETANDO DADOS..."
 msgid "CONNECTING..."
 msgstr "CONECTANDO..."
 
+# | msgid "Continue"
+msgid "COUNTRY"
+msgstr "PAÍS"
+
+msgid "CURRENCY"
+msgstr "MOEDA"
+
+msgid "CVM"
+msgstr "CVM"
+
 # | msgid "Nmcli"
 msgid "Calib"
 msgstr "Calib"
 
 msgid "Callback address for reverse payloads (empty = omit)"
 msgstr "Endereço de callback para payloads reversos (vazio = omitir)"
+
+msgid "Can't write Classic cards yet (no keys)"
+msgstr "Ainda não é possível gravar cartões Classic (sem chaves)"
+
+msgid "Can't write DESFire cards yet"
+msgstr "Ainda não é possível gravar cartões DESFire"
+
+msgid "Can't write this tag type yet"
+msgstr "Ainda não é possível gravar este tipo de tag"
 
 msgid "Cancel"
 msgstr "Cancelar"
@@ -384,6 +474,15 @@ msgstr ""
 msgid "Capturing..."
 msgstr "Capturando..."
 
+msgid "Card answered, no number read."
+msgstr "O cartão respondeu, mas nenhum número foi lido."
+
+msgid "Card found. Keep it still"
+msgstr "Cartão detectado. Mantenha-o imóvel"
+
+msgid "Card read. OK saves it."
+msgstr "Cartão lido. Pressione OK para salvar."
+
 # | msgid "Cancel"
 # | msgid "Channel"
 #, python-brace-format
@@ -412,6 +511,12 @@ msgstr "Gráf."
 msgid "Check again"
 msgstr "Verificar"
 
+msgid "Check the NFC module and press OK."
+msgstr "Verifique o módulo NFC e pressione OK."
+
+msgid "Check the module and press OK."
+msgstr "Verifique o módulo e pressione OK."
+
 msgid "Checking USB adapters..."
 msgstr "Verificando adaptadores USB..."
 
@@ -423,6 +528,13 @@ msgstr "Verificando estado do nexmon..."
 
 msgid "Checking radio..."
 msgstr "Verificando rádio..."
+
+msgid "Classic"
+msgstr "Classic"
+
+# | msgid "Cycle"
+msgid "Clear"
+msgstr "Limpar"
 
 # | msgid "Client MAC"
 msgid "Client"
@@ -452,6 +564,23 @@ msgid "Common payload. Use Custom below for anything else."
 msgstr "Payload comum. Use Personalizado abaixo para qualquer outro."
 
 msgid ""
+"Configure NFC module pins and protocol options.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"Configure os pinos do módulo NFC e as opções de protocolo.\n"
+"\n"
+"# Controles\n"
+"▲▼      Navegar\n"
+"◄ ►     Alterar valor\n"
+"OK      Salvar\n"
+"ESC     Sair\n"
+
+msgid ""
 "Configure theme, display, and device preferences.\n"
 "\n"
 "# Controls\n"
@@ -470,6 +599,10 @@ msgstr ""
 
 msgid "Configuring rogue AP..."
 msgstr "Configurando AP falso..."
+
+# | msgid "Format"
+msgid "Confirm"
+msgstr "Confirmar"
 
 msgid "Connect Timeout"
 msgstr "Tempo limite de conexão"
@@ -614,9 +747,19 @@ msgstr "Deauth"
 msgid "Deauth Iface"
 msgstr "Interface de deauth"
 
+msgid "Delete"
+msgstr "Apagar"
+
+msgid "Delete tag?"
+msgstr "Apagar esta tag?"
+
 # | msgid "Eval"
 msgid "Detail"
 msgstr "Info"
+
+# | msgid "Eval"
+msgid "Details"
+msgstr "Detalhes"
 
 # | msgid "Select"
 msgid "Detect"
@@ -683,6 +826,9 @@ msgstr "Domínio"
 msgid "Domain/IP"
 msgstr "Domínio/IP"
 
+msgid "Don't move"
+msgstr "Não mova"
+
 # | msgid "Domain"
 msgid "Done"
 msgstr "Concluído"
@@ -703,9 +849,28 @@ msgstr "Injeção EAPOL"
 msgid "EAPOL: {value_0}"
 msgstr "EAPOL: {value_0}"
 
+msgid "EFFECTIVE"
+msgstr "VIGÊNCIA"
+
+# | msgid "Terminate"
+msgid "EMULATE"
+msgstr "EMULAR"
+
+msgid "EMV CARD"
+msgstr "CARTÃO EMV"
+
+msgid "EMV READ"
+msgstr "LEITURA EMV"
+
+msgid "EMV Read"
+msgstr "Leitura EMV"
+
 # | msgid "Encoder"
 msgid "ENC"
 msgstr "ENC"
+
+msgid "ERR"
+msgstr "ERRO"
 
 #, python-brace-format
 msgid "ERR: {error}"
@@ -754,11 +919,26 @@ msgstr "EVIL TWIN — CREDENCIAIS"
 msgid "EVIL TWIN — SCAN"
 msgstr "EVIL TWIN — BUSCA"
 
+# | msgid "Port"
+msgid "EXPIRY"
+msgstr "VALIDADE"
+
 msgid "Edit"
 msgstr "Editar"
 
 msgid "Empty directory"
 msgstr "Diretório vazio"
+
+msgid "Emulating"
+msgstr "Emulando"
+
+#, python-brace-format
+msgid "Emulation stopped — {summary}"
+msgstr "Emulação encerrada — {summary}"
+
+# | msgid "Terminate"
+msgid "Emule"
+msgstr "Emular"
 
 msgid "Enabling monitor mode..."
 msgstr "Ativando modo monitor..."
@@ -795,6 +975,13 @@ msgstr "Sair após listar (não interativo)"
 msgid "Exit app"
 msgstr "Sair do app"
 
+#, python-brace-format
+msgid "Expires {expiry}"
+msgstr "Vence em {expiry}"
+
+msgid "Expiry not shared"
+msgstr "Validade não informada"
+
 # | msgid "Port"
 msgid "Export"
 msgstr "Exp."
@@ -807,6 +994,10 @@ msgstr "Args extras"
 
 msgid "FIELD"
 msgstr "CAMPO"
+
+# | msgid "Read File"
+msgid "FILE"
+msgstr "ARQUIVO"
 
 msgid "FIRMWARE"
 msgstr "FIRMWARE"
@@ -824,6 +1015,9 @@ msgstr "ENCONTRADO!"
 # | msgid "Interface"
 msgid "Face"
 msgstr "Rosto"
+
+msgid "Field"
+msgstr "Campo"
 
 # | msgid "Read File"
 msgid "File"
@@ -1150,13 +1344,34 @@ msgstr "KARMA — PROBES"
 msgid "KB"
 msgstr "KB"
 
+# | msgid "Back"
+msgid "KEY ATTACK"
+msgstr "ATAQUE DE CHAVES"
+
 msgid "KEY FOUND!"
 msgstr "CHAVE ENCONTRADA!"
+
+msgid "KIND"
+msgstr "TIPO"
 
 # | msgid "Back"
 # | msgid "Attack"
 msgid "Karma Attack"
 msgstr "Ataque Karma"
+
+msgid "Key A"
+msgstr "Chave A"
+
+msgid "Key B"
+msgstr "Chave B"
+
+# | msgid "Event Count"
+msgid "Key not found"
+msgstr "Chave não encontrada"
+
+#, python-brace-format
+msgid "Key {type}  {key}"
+msgstr "Chave {type}  {key}"
 
 #, python-brace-format
 msgid "Keys:  {value_0}"
@@ -1290,6 +1505,12 @@ msgstr "Menu"
 msgid "Method"
 msgstr "Método"
 
+msgid "Mfg"
+msgstr "Fab."
+
+msgid "Mimic: not supported on this hardware"
+msgstr "Mimic não é compatível com este hardware."
+
 msgid "Missing target or wordlist"
 msgstr "Alvo ou lista de senhas ausente"
 
@@ -1337,12 +1558,32 @@ msgstr "Msfvenom"
 msgid "Mtr"
 msgstr "Mtr"
 
+# | msgid "Name + IP"
+msgid "NAME"
+msgstr "NOME"
+
+msgid "NDEF"
+msgstr "NDEF"
+
 # | msgid "Network"
 msgid "NETWORKS"
 msgstr "REDES"
 
 msgid "NEXMON SNIFFER"
 msgstr "SNIFFER NEXMON"
+
+# | msgid "Encoder"
+msgid "NFC"
+msgstr "NFC"
+
+msgid "NFC - READ"
+msgstr "NFC - LEITURA"
+
+msgid "NFC - WRITE"
+msgstr "NFC - GRAVAÇÃO"
+
+msgid "NFC APDU"
+msgstr "NFC APDU"
 
 msgid "NO"
 msgstr "NÃO"
@@ -1359,6 +1600,9 @@ msgstr "Nome"
 
 msgid "Name + IP"
 msgstr "Nome + IP"
+
+msgid "Name not shared"
+msgstr "Nome não informado"
 
 msgid "Navigate"
 msgstr "Navegar"
@@ -1383,6 +1627,10 @@ msgstr "Rede"
 
 msgid "Network interface to bind to"
 msgstr "Interface de rede a usar"
+
+# | msgid "Netcat"
+msgid "New"
+msgstr "Nova"
 
 msgid "Nmap"
 msgstr "Nmap"
@@ -1414,12 +1662,18 @@ msgstr "Sem falha"
 msgid "No Logging"
 msgstr "Sem log"
 
+msgid "No NFC hardware detected"
+msgstr "Hardware NFC não detectado"
+
 msgid "No Recursive"
 msgstr "Sem recursão"
 
 # | msgid "No Colors"
 msgid "No beacons"
 msgstr "Nenhum beacon"
+
+msgid "No card number"
+msgstr "Sem número do cartão"
 
 msgid "No client selected"
 msgstr "Nenhum cliente selecionado"
@@ -1452,6 +1706,10 @@ msgstr "Nenhuma rede encontrada"
 msgid "No peers found"
 msgstr "Nenhum par encontrado"
 
+# | msgid "Event Count"
+msgid "No tag found"
+msgstr "Nenhuma tag encontrada"
+
 msgid "No threats detected"
 msgstr "Nenhuma ameaça detectada"
 
@@ -1460,6 +1718,9 @@ msgstr "Nenhum handshake válido no arquivo"
 
 msgid "No wordlists found"
 msgstr "Nenhuma lista de senhas encontrada"
+
+msgid "Not a bank card"
+msgstr "Não é um cartão bancário"
 
 # | msgid "Event Count"
 msgid "Not found"
@@ -1546,6 +1807,12 @@ msgstr "MONITOR DE PACOTES"
 msgid "PACKET MONITOR · {mode_label}"
 msgstr "MONITOR DE PACOTES · {mode_label}"
 
+msgid "PAGES"
+msgstr "PÁGINAS"
+
+msgid "PAN"
+msgstr "PAN"
+
 msgid "PASSIVE"
 msgstr "PASSIVO"
 
@@ -1554,6 +1821,12 @@ msgstr "SENHA"
 
 msgid "PCAP Output"
 msgstr "Saída PCAP"
+
+msgid "PHONE"
+msgstr "TELEFONE"
+
+msgid "PIN TRIES"
+msgstr "TENT. PIN"
 
 #, python-brace-format
 msgid "PIN: {value_0}"
@@ -1629,12 +1902,30 @@ msgstr "Caminho para gravar o payload gerado"
 msgid "Payload"
 msgstr "Payload"
 
+msgid "Phone"
+msgstr "Telefone"
+
 msgid "Ping"
 msgstr "Ping"
 
 # | msgid "Ports"
 msgid "Pkts"
 msgstr "Pacotes"
+
+msgid "Place a blank tag"
+msgstr "Aproxime uma tag vazia"
+
+msgid "Place a contactless bank"
+msgstr "Aproxime um cartão"
+
+msgid "Place a tag on the"
+msgstr "Coloque a tag no"
+
+msgid "Place an ISO-DEP card"
+msgstr "Aproxime um cartão ISO-DEP"
+
+msgid "Place the tag flat on the reader,"
+msgstr "Posicione a tag plana sobre o leitor,"
 
 msgid "Plain"
 msgstr "Simples"
@@ -1661,6 +1952,9 @@ msgstr "Portas a varrer (ex.: 80,443 ou 1-1024)"
 
 msgid "Ports to scan, e.g. 22,80,443 or 1-1024 (empty = default)"
 msgstr "Portas a varrer, ex.: 22,80,443 ou 1-1024 (vazio = padrão)"
+
+msgid "Present to a reader."
+msgstr "Aproxime de um leitor."
 
 msgid "Press OK to start sniffing"
 msgstr "Pressione OK para iniciar o sniffing"
@@ -1710,6 +2004,10 @@ msgstr "ATUALIZANDO RÁDIO..."
 msgid "RATE"
 msgstr "TAXA"
 
+# | msgid "Name + IP"
+msgid "RENAME"
+msgstr "RENOMEAR"
+
 msgid "RSSI"
 msgstr "RSSI"
 
@@ -1738,6 +2036,9 @@ msgstr "Atualizando rádio..."
 msgid "Rate (pps)"
 msgstr "Taxa (pps)"
 
+msgid "Read"
+msgstr "Ler"
+
 msgid "Read All"
 msgstr "Ler tudo"
 
@@ -1750,6 +2051,37 @@ msgstr "Ler todas as características legíveis"
 msgid "Read and replay HCI events from file"
 msgstr "Ler e reproduzir eventos HCI de um arquivo"
 
+msgid "Reading the tag..."
+msgstr "Lendo a tag..."
+
+msgid "Reading..."
+msgstr "Lendo..."
+
+msgid ""
+"Reads public data from a contactless bank card: PAN, expiry, cardholder\n"
+"name, country/currency, CVM list, and a transaction log when the card\n"
+"exposes one. No PIN, no key -- this is the same public data any\n"
+"contactless terminal reads, and EMV cards answer it to any reader.\n"
+"\n"
+"Only ISO 14443-4A (ISO-DEP over NFC-A) cards are reachable with this\n"
+"hardware.\n"
+"\n"
+"# Controls\n"
+"OK      Retry the read; in the details, save the result\n"
+"ESC     Exit; in the details, back to the retry screen\n"
+msgstr ""
+"Lê dados públicos de um cartão bancário por aproximação: PAN, validade, "
+"nome do titular, país/moeda, lista CVM e, quando disponível, registro de "
+"transações. Não lê PIN nem chaves: são os mesmos dados públicos lidos por"
+" qualquer terminal, e cartões EMV respondem a qualquer leitor.\n"
+"\n"
+"Este hardware só consegue acessar cartões ISO 14443-4A (ISO-DEP sobre "
+"NFC-A).\n"
+"\n"
+"# Controles\n"
+"OK      Tentar a leitura novamente; nos detalhes, salvar o resultado\n"
+"ESC     Sair; nos detalhes, voltar à tela de nova tentativa\n"
+
 msgid "Reboot"
 msgstr "Rein."
 
@@ -1761,6 +2093,13 @@ msgstr "Recomendado: mantenha eth0 conectado."
 
 msgid "Remote Bluetooth address (e.g. AA:BB:CC:DD:EE:FF)"
 msgstr "Endereço Bluetooth remoto (ex.: AA:BB:CC:DD:EE:FF)"
+
+# | msgid "Name + IP"
+msgid "Rename"
+msgstr "Renom."
+
+msgid "Reply"
+msgstr "Reply"
 
 # | msgid "scan"
 msgid "Rescan"
@@ -1819,6 +2158,12 @@ msgstr "Rodadas: {value_0}"
 msgid "Run"
 msgstr "Rodar"
 
+msgid "SAVE"
+msgstr "SALVAR"
+
+msgid "SAVED"
+msgstr "SALVO"
+
 # | msgid "scan"
 msgid "SCANNING"
 msgstr "BUSCANDO"
@@ -1832,6 +2177,10 @@ msgstr "BUSCANDO..."
 # | msgid "Select"
 msgid "SEC"
 msgstr "SEG."
+
+#, python-brace-format
+msgid "SECTOR {sector:02d}"
+msgstr "SETOR {sector:02d}"
 
 # | msgid "Network"
 msgid "SELECT NETWORK"
@@ -1860,6 +2209,10 @@ msgstr "SSIDs"
 msgid "STATION SCAN"
 msgstr "BUSCA DE ESTAÇÕES"
 
+# | msgid "Status Output"
+msgid "STATUS"
+msgstr "STATUS"
+
 # | msgid "Stop"
 msgid "STOPPED"
 msgstr "PARADO"
@@ -1867,6 +2220,9 @@ msgstr "PARADO"
 # | msgid "Beep"
 msgid "SWEEP"
 msgstr "VARREDURA"
+
+msgid "Save"
+msgstr "Salvar"
 
 msgid "Save As"
 msgstr "Salvar como"
@@ -1877,13 +2233,32 @@ msgstr "Salvar em arquivo"
 msgid "Save captured HCI events to file"
 msgstr "Salvar eventos HCI capturados em arquivo"
 
+msgid "Save failed. Try OK again."
+msgstr "Falha ao salvar. Pressione OK para tentar novamente."
+
+msgid "Save read result"
+msgstr "Save read result"
+
 msgid "Save to file (- for stdout)"
 msgstr "Salvar em arquivo (- para stdout)"
+
+msgid "Saved"
+msgstr "Salvas"
+
+msgid "Saved tags"
+msgstr "Tags salvas"
+
+msgid "Saved to your loot folder."
+msgstr "Salvo na pasta de dados."
 
 # | msgid "Save To File"
 #, python-brace-format
 msgid "Saved: {filename}"
 msgstr "Salvo: {filename}"
+
+#, python-brace-format
+msgid "Saved: {value}"
+msgstr "Salvo: {value}"
 
 msgid "Scan"
 msgstr "Buscar"
@@ -1891,6 +2266,10 @@ msgstr "Buscar"
 # | msgid "scan"
 msgid "Scan Only"
 msgstr "Só varredura"
+
+# | msgid "scan"
+msgid "Scan any tag"
+msgstr "Ler qualquer tag"
 
 # | msgid "No Fail"
 msgid "Scan failed"
@@ -1929,14 +2308,34 @@ msgstr "Telas"
 msgid "Scroll"
 msgstr "Rolar"
 
+# | msgid "Select"
+msgid "Sec"
+msgstr "Set."
+
 msgid "Sec Level"
 msgstr "Nível seg."
 
 msgid "Second socat address (e.g. STDOUT or TCP:host:port)"
 msgstr "Segundo endereço socat (ex.: STDOUT ou TCP:host:porta)"
 
+#, python-brace-format
+msgid "Sector {done}/{total}"
+msgstr "Setor {done}/{total}"
+
 msgid "Select"
 msgstr "Sel."
+
+#, python-brace-format
+msgid "Selected {n}x"
+msgstr "Selecionado {n}x"
+
+#, python-brace-format
+msgid "Selected {selected}x · {reads} reads · {writes} writes"
+msgstr "Seleções {selected}x · {reads} leituras · {writes} gravações"
+
+# | msgid "Encoder"
+msgid "Send"
+msgstr "Enviar"
 
 msgid "Send deauth to force re-association"
 msgstr "Enviar deauth para forçar reassociação"
@@ -1955,6 +2354,36 @@ msgstr ""
 "▲▼      Selecionar alvo\n"
 "OK      Iniciar / parar ataque\n"
 "ESC     Sair\n"
+
+msgid ""
+"Sends raw ISO 7816 APDU commands to a selected ISO-DEP (14443-4A) tag --\n"
+"DESFire, EMV, MIFARE Plus SL3, NTAG 4xx, and other ISO-DEP-compatible "
+"cards.\n"
+"Manual exploration: no protocol above ISO-DEP is assumed.\n"
+"\n"
+"Only ISO 14443-4A is supported (this HAL's only implemented transport).\n"
+"\n"
+"# Controls\n"
+"OK      Select a tag; once selected, enter and send an APDU (hex)\n"
+"5       Clear the transcript (4 = Send)\n"
+"ESC     Cancel text entry, else close the session and exit\n"
+"\n"
+"APDU input accepts spaces (\"00 A4 04 00 ...\") or a bare hex string.\n"
+msgstr ""
+"Envia comandos APDU ISO 7816 brutos para uma tag ISO-DEP (14443-4A) "
+"selecionada -- DESFire, EMV, MIFARE Plus SL3, NTAG 4xx e outros cartões "
+"compatíveis com ISO-DEP. Exploração manual: nenhum protocolo acima de "
+"ISO-DEP é presumido.\n"
+"\n"
+"Este hardware implementa apenas ISO 14443-4A.\n"
+"\n"
+"# Controles\n"
+"OK      Selecionar uma tag; depois, digitar e enviar um APDU (hex)\n"
+"5       Limpar o histórico (4 = Enviar)\n"
+"ESC     Cancelar a digitação; caso contrário, encerrar a sessão e sair\n"
+"\n"
+"A entrada APDU aceita espaços (\"00 A4 04 00 ...\") ou uma sequência "
+"hexadecimal sem espaços.\n"
 
 msgid ""
 "Serves a captive portal page to capture credentials.\n"
@@ -2031,6 +2460,9 @@ msgstr "Capturando..."
 # | msgid "scan"
 msgid "Socat"
 msgstr "Socat"
+
+msgid "Something went wrong"
+msgstr "Algo deu errado"
 
 # | msgid "Port"
 msgid "Sort"
@@ -2115,15 +2547,41 @@ msgstr "Sistema"
 msgid "TAB: start monitor"
 msgstr "TAB: iniciar monitoramento"
 
+# | msgid "Eval"
+msgid "TAG DETAILS"
+msgstr "DETALHES DA TAG"
+
+msgid "TEXT"
+msgstr "TEXTO"
+
 msgid "THR+"
 msgstr "LIM+"
 
 msgid "THR-"
 msgstr "LIM-"
 
+msgid "TX LOG"
+msgstr "TX LOG"
+
 # | msgid "Type"
 msgid "TYPE"
 msgstr "TIPO"
+
+msgid "Tag is locked"
+msgstr "Tag bloqueada"
+
+msgid "Tags"
+msgstr "Etiquetas"
+
+# | msgid "Stop"
+msgid "Tap"
+msgstr "Aproxime"
+
+msgid "Tap a tag"
+msgstr "Aproxime uma tag"
+
+msgid "Tap your card"
+msgstr "Aproxime seu cartão"
 
 msgid "Target"
 msgstr "Alvo"
@@ -2179,17 +2637,29 @@ msgstr "Modelo: {template}"
 msgid "Terminate"
 msgstr "Encerrar"
 
+msgid "Text"
+msgstr "Texto"
+
 msgid "The device restarts to load the firmware."
 msgstr "O dispositivo reinicia para carregar o firmware."
 
 msgid "Theme"
 msgstr "Tema"
 
+msgid "Then press OK to retry."
+msgstr "Depois, pressione OK para tentar novamente."
+
 msgid "This reverts the onboard WiFi chip"
 msgstr "Isso restaura o firmware original do chip Wi-Fi integrado"
 
 msgid "This swaps the onboard WiFi chip's"
 msgstr "Isso troca o firmware do chip Wi-Fi integrado"
+
+msgid "This tag cannot be written."
+msgstr "Não é possível gravar nesta tag."
+
+msgid "This tag does not speak EMV."
+msgstr "Esta tag não é compatível com EMV."
 
 #, python-brace-format
 msgid "Time:  {value_0}"
@@ -2249,14 +2719,27 @@ msgstr ""
 "▲▼      Rolar lista\n"
 "ESC     Sair\n"
 
+# | msgid "Eval"
+msgid "Trail"
+msgstr "Trail"
+
 msgid "Treat all hosts as online (-Pn)"
 msgstr "Tratar todos os hosts como ativos (-Pn)"
+
+msgid "Try a contactless bank card,"
+msgstr "Tente um cartão bancário por aproximação,"
+
+msgid "Trying keys against"
+msgstr "Testando chaves em"
 
 msgid "Type"
 msgstr "Digitar"
 
 msgid "UDP"
 msgstr "UDP"
+
+msgid "UID"
+msgstr "UID"
 
 # | msgid "Navigate"
 msgid "UNAVAILABLE"
@@ -2293,11 +2776,18 @@ msgstr "Desconhecido"
 msgid "Unknown error"
 msgstr "Erro desconhecido"
 
+# | msgid "Navigate"
+msgid "Unreadable"
+msgstr "Ilegível"
+
 msgid "Updating radio..."
 msgstr "Atualizando rádio..."
 
 msgid "Use Port 137"
 msgstr "Usar porta 137"
+
+msgid "Use a blank NTAG/Ultralight tag."
+msgstr "Use uma tag NTAG/Ultralight vazia."
 
 # | msgid "Value"
 msgid "VALUE"
@@ -2319,6 +2809,9 @@ msgstr "Fabricante: {vendor}"
 
 msgid "Verbose"
 msgstr "Detalhado"
+
+msgid "WHY"
+msgstr "POR QUÊ"
 
 # | msgid "Whois"
 msgid "WORDLIST"
@@ -2347,6 +2840,10 @@ msgstr "Espere"
 msgid "Wait (s)"
 msgstr "Espera (s)"
 
+# | msgid "Wait (s)"
+msgid "Waiting"
+msgstr "Aguardando"
+
 msgid "Watch"
 msgstr "Vigiar"
 
@@ -2372,17 +2869,36 @@ msgstr "Interface sem fio a monitorar"
 msgid "Wordlist"
 msgstr "Lista de senhas"
 
+# | msgid "Wait (s)"
+msgid "Write"
+msgstr "Gravar"
+
 msgid "Write Handle"
 msgstr "Handle de escrita"
 
 msgid "Write Prefix"
 msgstr "Prefixo de escrita"
 
+msgid "Write a new tag"
+msgstr "Gravar uma nova tag"
+
 msgid "Write captured packets to PCAP file"
 msgstr "Gravar pacotes capturados em arquivo PCAP"
 
+msgid "Write kind"
+msgstr "Write kind"
+
+msgid "Writing"
+msgstr "Gravando"
+
+msgid "Written"
+msgstr "Gravada"
+
 msgid "YES"
 msgstr "SIM"
+
+msgid "Your saved tags"
+msgstr "Suas tags salvas"
 
 #, python-brace-format
 msgid "[ {badge} ]"
@@ -2398,6 +2914,9 @@ msgstr "ative em Firmware e reinicie"
 msgid "active"
 msgstr "ativo"
 
+msgid "app selected, no PAN read"
+msgstr "aplicação selecionada, PAN não lido"
+
 msgid "back to its stock firmware, then"
 msgstr "volta ao firmware original e"
 
@@ -2406,6 +2925,12 @@ msgstr "Comando do bluetoothctl a executar"
 
 msgid "build, then reboots automatically."
 msgstr "e reinicia automaticamente."
+
+msgid "card flat on the reader."
+msgstr "plano sobre o leitor."
+
+msgid "centered, and hold it still."
+msgstr "centralizada; mantenha-a imóvel."
 
 # | msgid "Check again"
 msgid "checking"
@@ -2420,11 +2945,25 @@ msgstr "deauth=-0, fake_auth=-1, arp_replay=-3, injection_test=-9"
 msgid "detected"
 msgstr "detectado"
 
+msgid "each sector..."
+msgstr "cada setor..."
+
+# | msgid "Terminate"
+msgid "empty"
+msgstr "vazia"
+
+#, python-brace-format
+msgid "error: {value}"
+msgstr "erro: {value}"
+
 msgid "firmware copied — reboot to activate"
 msgstr "firmware copiado — reinicie para ativar"
 
 msgid "firmware for the nexmon-patched"
 msgstr "para o firmware nexmon modificado"
+
+msgid "flat on the reader."
+msgstr "plana sobre o leitor."
 
 msgid "fps"
 msgstr "fps"
@@ -2432,8 +2971,15 @@ msgstr "fps"
 msgid "h:help"
 msgstr "h:ajuda"
 
+#, python-brace-format
+msgid "invalid hex: {value}"
+msgstr "hexadecimal inválido: {value}"
+
 msgid "iw dev <iface> <command>"
 msgstr "iw dev <iface> <comando>"
+
+msgid "locked"
+msgstr "bloqueada"
 
 # | msgid "Open"
 # | msgid "Operation"
@@ -2449,9 +2995,15 @@ msgstr "nmap -T1 (lento) a -T5 (insano)"
 msgid "nmcli subcommand to run"
 msgstr "Subcomando do nmcli a executar"
 
+msgid "no EMV application found"
+msgstr "nenhuma aplicação EMV encontrada"
+
 # | msgid "Adapter"
 msgid "no adapter"
 msgstr "sem adaptador"
+
+msgid "no response (tag lost?)"
+msgstr "sem resposta (tag perdida?)"
 
 msgid "off"
 msgstr "desligado"
@@ -2459,6 +3011,9 @@ msgstr "desligado"
 # | msgid "Open"
 msgid "on"
 msgstr "ligado"
+
+msgid "on the reader."
+msgstr "no leitor."
 
 msgid "ping=-sn, quick=-F, service=-sV"
 msgstr "ping=-sn, quick=-F, service=-sV"
@@ -2473,6 +3028,9 @@ msgstr "pkt/s"
 msgid "plug in a dongle — detected automatically"
 msgstr "conecte um adaptador — detecção automática"
 
+msgid "reader, flat and centered."
+msgstr "leitor, plana e centralizada."
+
 msgid "reboot"
 msgstr "reinicialização"
 
@@ -2482,8 +3040,17 @@ msgstr "reinicia automaticamente."
 msgid "scan"
 msgstr "buscar"
 
+msgid "selecting an ISO-DEP tag..."
+msgstr "Aguardando uma tag ISO-DEP..."
+
 msgid "sniffing tools under WiFi."
 msgstr "ferramentas de sniffing em Wi-Fi."
+
+msgid "then press OK."
+msgstr "e pressione OK."
+
+msgid "until the read finishes."
+msgstr "até a leitura terminar."
 
 msgid "until the reboot completes."
 msgstr "até a reinicialização terminar."
@@ -2504,12 +3071,36 @@ msgid "wlan0 · no radiotap · no injection"
 msgstr "wlan0 · no radiotap · no injection"
 
 #, python-brace-format
+msgid "{done}/{total} pages"
+msgstr "{done}/{total} páginas"
+
+#, python-brace-format
+msgid "{found}/{total} sectors cracked"
+msgstr "{found}/{total} setores encontrados"
+
+#, python-brace-format
+msgid "{found}/{total} sectors cracked — stopped early"
+msgstr "{found}/{total} setores encontrados — interrompido antes do fim"
+
+#, python-brace-format
 msgid "{indicator}Frames: {total}  Complete: {complete}"
 msgstr "{indicator}Quadros: {total}  Completos: {complete}"
 
 #, python-brace-format
 msgid "{indicator}{value_1}"
 msgstr "{indicator}{value_1}"
+
+#, python-brace-format
+msgid "{n} entries"
+msgstr "{n} transações"
+
+#, python-brace-format
+msgid "{n}s left"
+msgstr "restam {n}s"
+
+#, python-brace-format
+msgid "{reads} reads · {writes} writes"
+msgstr "{reads} leituras · {writes} gravações"
 
 #, python-brace-format
 msgid "{source_label} selected"
@@ -2534,6 +3125,10 @@ msgstr "{value_0}: {truncated}"
 #, python-brace-format
 msgid "{value_0}: {val_str}"
 msgstr "{value_0}: {val_str}"
+
+#, python-brace-format
+msgid "{write_reason} / {emulate_reason}"
+msgstr "{emulate_reason} -- {write_reason}"
 
 # | msgid "Show Stats"
 #, python-brace-format
