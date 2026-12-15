@@ -8,6 +8,7 @@ from typing import Any, TYPE_CHECKING
 from pixie.tokens import BG_PRIMARY, ERROR, TEXT_SECONDARY, TEXT_MUTED, TEXT_SIZE, CYAN_500, STONE_400
 from pixie.font import load_font
 from pixie.widgets.info_panel import InfoPanel, Rect
+from flint.core.i18n import tr
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -33,8 +34,8 @@ def _render_error(
     draw.rectangle([(0, 0), (w, h)], fill=BG_PRIMARY)
     font_lg = load_font(TEXT_SIZE["lg"])
     font_sm = load_font(TEXT_SIZE["sm"])
-    draw.text((w // 2, h // 2 - 20), "! Tool Error", fill=ERROR, font=font_lg, anchor="mm")
-    draw.text((w // 2, h // 2), tool_name, fill=TEXT_SECONDARY, font=font_sm, anchor="mm")
+    draw.text((w // 2, h // 2 - 20), tr("! Tool Error"), fill=ERROR, font=font_lg, anchor="mm")
+    draw.text((w // 2, h // 2), tr(tool_name), fill=TEXT_SECONDARY, font=font_sm, anchor="mm")
     msg = str(exc)[:48]
     draw.text((w // 2, h // 2 + 16), msg, fill=TEXT_MUTED, font=font_sm, anchor="mm")
 
@@ -79,7 +80,7 @@ class ToolScreen:
 
     @property
     def module_name(self) -> str:
-        return self._tool.name
+        return tr(self._tool.name)
 
     def render(self, draw: Any, img: "Image.Image", theme: Any = None) -> None:
         if self._error is not None:
@@ -141,8 +142,8 @@ class ToolScreen:
             text = getattr(self._tool, "help_text", None)
             if painter or text:
                 self._help_panel = InfoPanel(
-                    title=self._tool.name.upper(),
-                    painter=painter if painter else _make_text_painter(text or ""),
+                    title=tr(self._tool.name).upper(),
+                    painter=painter if painter else _make_text_painter(tr(text or "")),
                 )
             return None  # consume HELP always
 

@@ -56,3 +56,28 @@ def test_category_submenu_translates_title_and_tool_names(use_language):
 def test_untranslated_menu_stays_english():
     screen = shell_mod._build_home_list(_registry(), MagicMock(), MagicMock(), show_exit=False)
     assert _labels(screen) == ["System"]
+
+
+def _tool(**extra):
+    base = dict(id="demo", name="Settings", init=lambda ctx: None, deinit=lambda ctx: None)
+    base.update(extra)
+    return SimpleNamespace(**base)
+
+
+def test_tool_screen_module_name_is_translated(use_language):
+    from flint.ui.tool_screen import ToolScreen
+
+    use_language("pt_BR", {"Settings": "Configurações"})
+    assert ToolScreen(_tool(), MagicMock()).module_name == "Configurações"
+
+
+def test_tool_screen_help_title_and_body_are_translated(use_language):
+    from flint.ui.tool_screen import ToolScreen
+
+    use_language("pt_BR", {"Settings": "Configurações", "# Controls\nOK  Save": "# Controles\nOK  Salvar"})
+    screen = ToolScreen(_tool(help_text="# Controls\nOK  Save"), MagicMock())
+    with patch("flint.ui.tool_screen.InfoPanel") as panel, \
+         patch("flint.ui.tool_screen._make_text_painter") as painter:
+        screen.on_key("HELP")
+    assert panel.call_args.kwargs["title"] == "CONFIGURAÇÕES"
+    painter.assert_called_once_with("# Controles\nOK  Salvar")
