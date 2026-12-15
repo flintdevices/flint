@@ -4,6 +4,7 @@ import random
 import time
 from typing import TYPE_CHECKING
 
+from flint.core.i18n import N_, tr
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
@@ -19,11 +20,11 @@ if TYPE_CHECKING:
     from pixie.screen import Screen
 
 _FALLBACK_MESSAGES = [
-    "Ready to hack!",
-    "Stay stealthy.",
-    "All systems go.",
-    "What will you break today?",
-    "Keep it legal.",
+    N_("Ready to hack!"),
+    N_("Stay stealthy."),
+    N_("All systems go."),
+    N_("What will you break today?"),
+    N_("Keep it legal."),
 ]
 
 
@@ -31,17 +32,17 @@ _FALLBACK_MESSAGES = [
 @flint_tool
 class HomeTool:
     id = "home"
-    name = "Home"
-    category = "System"
+    name = N_("Home")
+    category = N_("System")
     icon = None
-    help_text = """\
+    help_text = N_("""\
 The flint home screen with D-pad shortcuts.
 
 # Controls
 OK      Open menu
 ▲▼◄►    Launch shortcut tool
 ESC     Exit
-"""
+""")
     hidden = True
 
     @property
@@ -78,7 +79,7 @@ ESC     Exit
         try:
             tool = ctx.registry.get(tool_id)  # type: ignore[union-attr]
             if tool:
-                return tool.name
+                return tr(tool.name)
         except Exception:
             pass
         return "—"
@@ -144,9 +145,9 @@ ESC     Exit
         _dir("►", right_name, x1 - 4, cy, anchor="rm")
 
         c.rectangle([cx - 18, cy - 9, cx + 18, cy + 9], fill=t.accent)
-        c.text((cx, cy), "Menu", fill=t.bg, font=font, anchor="mm")
+        c.text((cx, cy), tr("Menu"), fill=t.bg, font=font, anchor="mm")
 
-        c.text((cx, y1 - 2), "[BACK] Close", fill=t.muted, font=font, anchor="mb")
+        c.text((cx, y1 - 2), tr("[BACK] Close"), fill=t.muted, font=font, anchor="mb")
 
     def render(self, draw: ScaledDraw, img, theme: Theme | None = None) -> None:
         t = theme or Theme()
@@ -191,7 +192,7 @@ ESC     Exit
         if self._mascot is not None:
             img.paste(self._mascot, (mascot_x, mascot_y), self._mascot)
 
-        msg = notifications.latest() or self._fallback_msg
+        msg = notifications.latest() or tr(self._fallback_msg)
         if len(msg) > 28:
             msg = msg[:27] + "…"
 
@@ -217,4 +218,4 @@ ESC     Exit
         )
 
         # Key hints
-        render_key_hints(c, img, hints=[("OK", "Menu"), ("ESC 1s", "Exit")], text_color=t.muted, eink=_eink)
+        render_key_hints(c, img, hints=[("OK", tr("Menu")), ("ESC 1s", tr("Exit"))], text_color=t.muted, eink=_eink)

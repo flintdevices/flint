@@ -6,6 +6,11 @@ pixie/screens/carousel_screen.py
 pixie/screens/list_menu_screen.py
 pixie/status_bar.py
 tools/system/settings.py
+tools/system/about.py
+tools/system/home.py
+tools/system/sysmon.py
+tools/system/web_server_tool.py
+tools/system/file_manager.py
 flint/ui/monitor_unavailable.py
 flint/ui/nexmon_unavailable.py
 pixie/screens/bootstrap_screen.py

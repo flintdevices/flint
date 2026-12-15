@@ -144,6 +144,30 @@ def test_autostart_toggle_persists():
     assert ctx.hal.storage_get(None, "web_server", "autostart") == "0"
 
 
+def test_translated_autostart_values_still_persist(monkeypatch):
+    from tools.system import web_server_tool
+
+    translations = {"OFF": "DESLIGADO", "ON": "LIGADO"}
+    monkeypatch.setattr(
+        web_server_tool,
+        "tr",
+        lambda msgid: translations.get(msgid, msgid),
+        raising=False,
+    )
+    hal = get_hal()
+    hal.storage_set(None, "web_server", "autostart", "0")
+    try:
+        tool, ctx = _make_tool(hal)
+        assert tool._sel_auto.choices == ["DESLIGADO", "LIGADO"]
+        tool._focus.select(_FOCUS_AUTO)
+        tool.on_key(ctx, "RIGHT")
+
+        assert tool._sel_auto.value == "LIGADO"
+        assert ctx.hal.storage_get(None, "web_server", "autostart") == "1"
+    finally:
+        hal.storage_set(None, "web_server", "autostart", "0")
+
+
 # ---------------------------------------------------------------------------
 # Port field: prefilled, validated, persisted, used to bind
 # ---------------------------------------------------------------------------

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 19:54-0300\n"
+"POT-Creation-Date: 2026-12-15 20:22-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -107,6 +107,12 @@ msgstr "  Curto: {n} us"
 msgid "  Tolerance: +/-{n} us"
 msgstr "  Tolerância: +/-{n} us"
 
+msgid "  [modified]"
+msgstr "  [alterado]"
+
+msgid "  [truncated]"
+msgstr "  [truncado]"
+
 #, python-brace-format
 msgid "  heard x{n}"
 msgstr "  ouvido x{n}"
@@ -149,7 +155,8 @@ msgid ""
 "ESC      Back / stop / exit\n"
 msgstr ""
 "# Controle IR\n"
-"Um controle para TVs, projetores, ar-condicionado, ventiladores, luzes e outros.\n"
+"Um controle para TVs, projetores, ar-condicionado, ventiladores, luzes e "
+"outros.\n"
 "\n"
 "# Controles universais\n"
 "Escolha um tipo de aparelho e pressione um botão (OK ou 4). O aparelho\n"
@@ -159,7 +166,8 @@ msgstr ""
 "\n"
 "# Controles salvos\n"
 "Navegue por arquivos .ir (formato Flipper). Pressione 4 (Baixar) no topo\n"
-"(requer Wi-Fi) para obter milhares de controles prontos, ou copie arquivos\n"
+"(requer Wi-Fi) para obter milhares de controles prontos, ou copie "
+"arquivos\n"
 "para ~/.flint/ir. Abra um controle e pressione um botão para enviá-lo.\n"
 "\n"
 "# Aprender controle\n"
@@ -546,6 +554,15 @@ msgstr[0] "{n} controle"
 msgstr[1] "{n} controles"
 msgstr[2] "{n} controles"
 
+# | msgid "Select"
+# | msgid "Silent"
+#, python-brace-format
+msgid "1 sample"
+msgid_plural "{n} samples"
+msgstr[0] "1 amostra"
+msgstr[1] "{n} amostras"
+msgstr[2] "{n} amostras"
+
 # | msgid "Target"
 #, python-brace-format
 msgid "1 target found"
@@ -585,6 +602,16 @@ msgstr "?"
 msgid "A file with that name exists."
 msgstr "Já existe um arquivo com esse nome."
 
+msgid "ABOUT — CONTRIB"
+msgstr "SOBRE — COLAB."
+
+msgid "ABOUT — INFO"
+msgstr "SOBRE — INFO"
+
+# | msgid "Open"
+msgid "ACTIONS"
+msgstr "AÇÕES"
+
 msgid "ACTIVE"
 msgstr "ATIVO"
 
@@ -604,6 +631,10 @@ msgstr ""
 "# Controles\n"
 "OK      Iniciar / parar\n"
 "ESC     Sair\n"
+
+# | msgid "Run"
+msgid "ALREADY RUNNING"
+msgstr "JÁ EM EXECUÇÃO"
 
 # | msgid "Analyze"
 msgid "ANALYSIS:"
@@ -675,6 +706,13 @@ msgstr "VERS. APP"
 msgid "ATC"
 msgstr "ATC"
 
+msgid "AUTOSTART"
+msgstr "AUTOINÍCIO"
+
+# | msgid "Data"
+msgid "About"
+msgstr "Sobre"
+
 msgid "Accept"
 msgstr "Aceitar"
 
@@ -738,6 +776,9 @@ msgstr "Todos os serviços"
 msgid "All sent. Did the TV turn off? OK = again."
 msgstr "Tudo enviado. A TV desligou? OK tenta de novo."
 
+msgid "All systems go."
+msgstr "Tudo pronto."
+
 msgid "Analyze"
 msgstr "Analisar"
 
@@ -779,6 +820,10 @@ msgstr "Início automático"
 
 msgid "Avahi-browse"
 msgstr "Avahi-browse"
+
+#, python-brace-format
+msgid "BAT  {percent}%"
+msgstr "BAT  {percent}%"
 
 msgid "BD_ADDR Filter"
 msgstr "Filtro BD_ADDR"
@@ -827,6 +872,10 @@ msgstr "Valores de RAW_Data inválidos."
 msgid "Bad {protocol} key data."
 msgstr "Dados de chave {protocol} inválidos."
 
+# | msgid "Beep"
+msgid "Battery"
+msgstr "Bateria"
+
 msgid "Beacon Spam"
 msgstr "Spam de beacons"
 
@@ -836,6 +885,9 @@ msgstr "Bipe"
 # | msgid "Beep"
 msgid "Bettercap"
 msgstr "Bettercap"
+
+msgid "Binary file — cannot edit"
+msgstr "Arquivo binário — não é possível editar"
 
 msgid "Bits"
 msgstr "Bits"
@@ -884,6 +936,31 @@ msgid "Browse"
 msgstr "Navegar"
 
 msgid ""
+"Browse, view, and manage files on the device storage.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"OK      Open / enter\n"
+"4       Menu: rename, move, delete…\n"
+"5       Jump to the loot folder\n"
+"ESC     Go up / exit\n"
+"\n"
+"# Editor / Move\n"
+"4       Save the file / Move here\n"
+msgstr ""
+"Explore, visualize e gerencie arquivos no armazenamento do dispositivo.\n"
+"\n"
+"# Controles\n"
+"▲▼      Navegar\n"
+"OK      Abrir / entrar\n"
+"4       Menu: renomear, mover, excluir…\n"
+"5       Ir à pasta loot\n"
+"ESC     Subir / sair\n"
+"\n"
+"# Editor / Mover\n"
+"4       Salvar arquivo / Mover para cá\n"
+
+msgid ""
 "Brute-forces WPS PINs to recover WPA passphrases.\n"
 "\n"
 "# Controls\n"
@@ -926,6 +1003,12 @@ msgstr "CAN+"
 msgid "CH-"
 msgstr "CAN-"
 
+msgid "CHG  No"
+msgstr "CHG  Não"
+
+msgid "CHG  Yes"
+msgstr "CHG  Sim"
+
 msgid "CHIP"
 msgstr "CHIP"
 
@@ -965,8 +1048,24 @@ msgstr "CONTADOR"
 msgid "COUNTRY"
 msgstr "PAÍS"
 
+#, python-brace-format
+msgid "CPU  {percent:.0f}%"
+msgstr "CPU  {percent:.0f}%"
+
+msgid "CPU Graph"
+msgstr "Gráfico CPU"
+
 msgid "CRC"
 msgstr "CRC"
+
+msgid "CREATED"
+msgstr "CRIADO"
+
+msgid "CREDENTIALS: NOT SET"
+msgstr "CRED.: PENDENTES"
+
+msgid "CREDENTIALS: SET"
+msgstr "CRED.: CONFIG."
 
 msgid "CURRENCY"
 msgstr "MOEDA"
@@ -1000,6 +1099,13 @@ msgstr "Ainda não é possível gravar este tipo de tag"
 
 msgid "Cancel"
 msgstr "Cancelar"
+
+msgid "Cannot move across devices"
+msgstr "Não é possível mover entre discos"
+
+#, python-brace-format
+msgid "Cap: {capacity:.0f}G"
+msgstr "Tam.: {capacity:.0f}G"
 
 msgid "Caplet"
 msgstr "Caplet"
@@ -1098,6 +1204,11 @@ msgstr "Canal a capturar (0 = alternar entre todos)"
 #, python-brace-format
 msgid "Channel: {channel}"
 msgstr "Canal: {channel}"
+
+# | msgid "scan"
+# | msgid "Socat"
+msgid "Char"
+msgstr "Caract."
 
 msgid "Char UUID"
 msgstr "UUID da característica"
@@ -1216,6 +1327,9 @@ msgstr "Comandos a executar na inicialização (separados por ponto e vírgula)"
 
 msgid "Common payload. Use Custom below for anything else."
 msgstr "Payload comum. Use Personalizado abaixo para qualquer outro."
+
+msgid "Computing…"
+msgstr "Calculando…"
 
 # | msgid "" "Configure NFC module pins and protocol options.\n" "\n" "#
 # | Controls\n" "▲▼      Navigate\n" "◄ ►     Change value\n" "OK      Save\n"
@@ -1360,6 +1474,10 @@ msgstr "Quantidade"
 msgid "Cracking..."
 msgstr "Testando senhas..."
 
+# | msgid "Terminate"
+msgid "Create"
+msgstr "Criar"
+
 msgid ""
 "Creates a rogue AP with the same SSID as a target network.\n"
 "\n"
@@ -1398,6 +1516,10 @@ msgid "Curl"
 msgstr "Curl"
 
 # | msgid "Stop"
+msgid "Cursor"
+msgstr "Cursor"
+
+# | msgid "Stop"
 msgid "Custom"
 msgstr "Personalizado"
 
@@ -1418,6 +1540,13 @@ msgstr "Ciclos"
 msgid "DEAUTH"
 msgstr "DEAUTH"
 
+msgid "DELETE"
+msgstr "EXCLUIR"
+
+# | msgid "Eval"
+msgid "DETAILS"
+msgstr "DETALHES"
+
 msgid "DNS Server"
 msgstr "Servidor DNS"
 
@@ -1426,6 +1555,9 @@ msgstr "CONCLUÍDO"
 
 msgid "DRY"
 msgstr "SECO"
+
+msgid "Dashboard"
+msgstr "Painel"
 
 msgid "Data"
 msgstr "Dados"
@@ -1456,6 +1588,17 @@ msgstr "Apagar controle?"
 
 msgid "Delete tag?"
 msgstr "Apagar esta tag?"
+
+#, python-brace-format
+msgid ""
+"Delete {name}?\n"
+"This cannot be undone."
+msgstr ""
+"Excluir {name}?\n"
+"Esta ação não pode ser desfeita."
+
+msgid "Description"
+msgstr "Descrição"
 
 # | msgid "Eval"
 msgid "Detail"
@@ -1504,6 +1647,9 @@ msgstr "Dig"
 msgid "Digital signs"
 msgstr "Painéis digitais"
 
+msgid "Directory not empty"
+msgstr "Diretório não vazio"
+
 msgid "Directory/prefix for log files"
 msgstr "Diretório/prefixo dos arquivos de log"
 
@@ -1515,6 +1661,9 @@ msgstr "Reprodutores de disco"
 
 msgid "Discard"
 msgstr "Descartar"
+
+msgid "Discard changes?"
+msgstr "Descartar alterações?"
 
 msgid "Discard?"
 msgstr "Descartar?"
@@ -1537,6 +1686,17 @@ msgstr ""
 "OK / 4  Abrir cliente selecionado\n"
 "5       Alterar ordenação\n"
 "▲▼      Rolar\n"
+"ESC     Sair\n"
+
+msgid ""
+"Displays flint firmware version, hardware info, and license.\n"
+"\n"
+"# Controls\n"
+"ESC     Exit\n"
+msgstr ""
+"Exibe a versão do firmware flint, informações do hardware e licença.\n"
+"\n"
+"# Controles\n"
 "ESC     Sair\n"
 
 msgid "Domain"
@@ -1592,6 +1752,9 @@ msgstr "Injeção EAPOL"
 msgid "EAPOL: {value_0}"
 msgstr "EAPOL: {value_0}"
 
+msgid "EDITOR"
+msgstr "EDITOR"
+
 msgid "EFFECTIVE"
 msgstr "VIGÊNCIA"
 
@@ -1633,6 +1796,9 @@ msgstr "ERRO: {value_0}"
 
 msgid "ERROR"
 msgstr "ERRO"
+
+msgid "ERROR: AUTH NOT READY"
+msgstr "ERRO: AUTENTICAÇÃO INDISP."
 
 #, python-brace-format
 msgid "ERROR: {value_0}"
@@ -1786,6 +1952,10 @@ msgstr "CAMPO"
 msgid "FILE"
 msgstr "ARQUIVO"
 
+# | msgid "Analyze"
+msgid "FILE MANAGER"
+msgstr "ARQUIVOS"
+
 msgid "FIRMWARE"
 msgstr "FIRMWARE"
 
@@ -1802,6 +1972,9 @@ msgstr "ENCONTRADO!"
 # | msgid "Frames"
 msgid "FREQ"
 msgstr "FREQ"
+
+msgid "FREQUENCY"
+msgstr "FREQUÊNCIA"
 
 msgid "FSK remote: flint can't send it yet."
 msgstr "Controle FSK: o flint ainda não consegue enviar."
@@ -1825,6 +1998,10 @@ msgstr "Campo"
 # | msgid "Read File"
 msgid "File"
 msgstr "Arquivo"
+
+# | msgid "Analyze"
+msgid "File Manager"
+msgstr "Gerenciador de arquivos"
 
 #, python-brace-format
 msgid "File: {value_0}"
@@ -1931,6 +2108,14 @@ msgstr "Fping"
 msgid "Frames"
 msgstr "Quadros"
 
+#, python-brace-format
+msgid "Free {free:.0f}G"
+msgstr "Livre {free:.0f}G"
+
+#, python-brace-format
+msgid "Free {free:.1f}G"
+msgstr "Livre {free:.1f}G"
+
 # | msgid "Analyze"
 msgid "Freq Analyzer"
 msgstr "Freq Analyzer"
@@ -1975,11 +2160,9 @@ msgstr "Capturar banners"
 msgid "HANDSHAKE CAPTURE"
 msgstr "CAPTURA DE HANDSHAKE"
 
-#, python-brace-format
 msgid "HEAT+"
 msgstr "CALOR+"
 
-#, python-brace-format
 msgid "HEAT-"
 msgstr "CALOR-"
 
@@ -2103,6 +2286,9 @@ msgstr "Modo ICMP"
 msgid "IDLE"
 msgstr "INATIVO"
 
+msgid "INFO"
+msgstr "INFO"
+
 msgid "INPUT"
 msgstr "ENTR."
 
@@ -2114,6 +2300,10 @@ msgstr "IP, CIDR ou faixa"
 
 msgid "IP, CIDR, or range to scan"
 msgstr "IP, CIDR ou faixa a varrer"
+
+#, python-brace-format
+msgid "IP: {ip}"
+msgstr "IP: {ip}"
 
 #, python-brace-format
 msgid "IP: {value_0}"
@@ -2191,6 +2381,10 @@ msgid "Interface for rogue AP (hostapd)"
 msgstr "Interface do AP falso (hostapd)"
 
 # | msgid "Interface"
+msgid "Internal:"
+msgstr "Interno:"
+
+# | msgid "Interface"
 msgid "Internet"
 msgstr "Internet"
 
@@ -2254,6 +2448,9 @@ msgstr "Ataque Karma"
 
 msgid "Keep it aimed at the TV until it finishes."
 msgstr "Mantenha apontado para a TV até terminar."
+
+msgid "Keep it legal."
+msgstr "Use com autorização."
 
 msgid "Keep pressing your remote."
 msgstr "Continue apertando o controle."
@@ -2338,6 +2535,9 @@ msgstr "Captar"
 msgid "Learn new remote"
 msgstr "Aprender controle"
 
+msgid "License"
+msgstr "Licença"
+
 msgid "Limit reached. Send it, or save it."
 msgstr "Limite atingido. Envie ou salve."
 
@@ -2401,6 +2601,10 @@ msgstr ""
 msgid "Live signal strength across the band"
 msgstr "Força do sinal ao vivo em toda a faixa"
 
+# | msgid "Reading..."
+msgid "Loading…"
+msgstr "Carregando…"
+
 msgid "Local Net"
 msgstr "Rede local"
 
@@ -2416,6 +2620,9 @@ msgstr "Travado no sinal mais forte."
 
 msgid "Log Prefix"
 msgstr "Prefixo do log"
+
+msgid "Loot"
+msgstr "Loot"
 
 # | msgid "scan"
 # | msgid "Masscan"
@@ -2433,11 +2640,18 @@ msgstr "MAC: {value_0}"
 msgid "MANAGED"
 msgstr "GERENCIADO"
 
+msgid "MD5"
+msgstr "MD5"
+
 msgid "MENU"
 msgstr "MENU"
 
 msgid "MODE"
 msgstr "MODO"
+
+# | msgid "Move"
+msgid "MODIFIED"
+msgstr "ALTERADO"
 
 # | msgid "Mtr"
 msgid "MONITOR"
@@ -2448,6 +2662,10 @@ msgstr "MONITOR ATIVO · wlan0"
 
 msgid "MONITORING"
 msgstr "MONITORANDO"
+
+#, python-brace-format
+msgid "MOVE: {name}"
+msgstr "MOVER: {name}"
 
 msgid "MULTI-SSID"
 msgstr "MÚLTIPLOS SSIDs"
@@ -2539,6 +2757,9 @@ msgstr "Msfvenom"
 msgid "Mtr"
 msgstr "Mtr"
 
+msgid "N/A"
+msgstr "N/A"
+
 msgid "NA + EU"
 msgstr "Am. N. + EU"
 
@@ -2555,6 +2776,9 @@ msgstr "PRECISA DE AJUSTE:"
 # | msgid "Network"
 msgid "NETWORKS"
 msgstr "REDES"
+
+msgid "NEW FOLDER"
+msgstr "NOVA PASTA"
 
 msgid "NEXMON SNIFFER"
 msgstr "SNIFFER NEXMON"
@@ -2603,6 +2827,9 @@ msgstr "DESCONECTADO"
 msgid "NOT FOUND"
 msgstr "NÃO ENCONTRADO"
 
+msgid "NOT SET: WEB SETUP ON 1ST LOGIN"
+msgstr "Configure a Web no primeiro acesso"
+
 msgid "NRF24 MOUSEJACK"
 msgstr "NRF24 MOUSEJACK"
 
@@ -2612,6 +2839,9 @@ msgstr "Nome"
 
 msgid "Name + IP"
 msgstr "Nome + IP"
+
+msgid "Name cannot be empty"
+msgstr "O nome não pode ficar vazio"
 
 msgid "Name not shared"
 msgstr "Nome não informado"
@@ -2636,6 +2866,9 @@ msgstr "Requer Wi-Fi. Download de ~18 MB."
 msgid "Net"
 msgstr "Rede"
 
+msgid "Net Info"
+msgstr "Info de rede"
+
 msgid "Netcat"
 msgstr "Netcat"
 
@@ -2652,6 +2885,9 @@ msgstr "Interface de rede a usar"
 # | msgid "Netcat"
 msgid "New"
 msgstr "Nova"
+
+msgid "New Folder"
+msgstr "Nova pasta"
 
 msgid "New Search"
 msgstr "Nova Busca"
@@ -2715,7 +2951,6 @@ msgstr "Nenhum cliente encontrado"
 msgid "No codes for selection"
 msgstr "Nenhum código para esta seleção"
 
-#, python-brace-format
 msgid "No codes here."
 msgstr "Não há códigos."
 
@@ -2737,6 +2972,9 @@ msgstr "Ainda não há dispositivos conectados a esta rede"
 
 msgid "No frames captured"
 msgstr "Nenhum quadro capturado"
+
+msgid "No interfaces"
+msgstr "Sem interfaces"
 
 msgid "No known protocol matched this recording."
 msgstr "Nenhum protocolo conhecido correspondeu a esta gravação."
@@ -2849,6 +3087,9 @@ msgstr "INTEGRADO (NEXMON)"
 msgid "Off, dry, cool, heat"
 msgstr "Desligar, secar, resfriar, aquecer"
 
+msgid "Offensive security firmware"
+msgstr "Firmware de segurança ofensiva"
+
 msgid ""
 "Offline WPA/WPA2 dictionary attack against a captured handshake.\n"
 "\n"
@@ -2922,6 +3163,10 @@ msgstr "MONITOR DE PACOTES"
 msgid "PACKET MONITOR · {mode_label}"
 msgstr "MONITOR DE PACOTES · {mode_label}"
 
+# | msgid "Ports"
+msgid "PACKETS"
+msgstr "PACOTES"
+
 msgid "PAGES"
 msgstr "PÁGINAS"
 
@@ -2963,6 +3208,19 @@ msgstr "TOCAR"
 msgid "PMKID Capture"
 msgstr "PMKID Capture"
 
+msgid "PORT"
+msgstr "PORTA"
+
+msgid "PORT SAVED"
+msgstr "PORTA SALVA"
+
+msgid "PORT: 1-65535"
+msgstr "PORTA: 1-65535"
+
+#, python-brace-format
+msgid "PORT: {port}"
+msgstr "PORTA: {port}"
+
 msgid "POST body data"
 msgstr "Dados do corpo POST"
 
@@ -2983,6 +3241,10 @@ msgstr "BUSCA DE PROBES"
 # | msgid "Port"
 msgid "PROTO"
 msgstr "PROTO"
+
+# | msgid "Port"
+msgid "PROTOCOL"
+msgstr "PROTOCOLO"
 
 msgid "PROTOCOL DEFINITION:"
 msgstr "DEFINIÇÃO DO PROTOCOLO:"
@@ -3097,6 +3359,9 @@ msgstr "Posicione a tag plana sobre o leitor,"
 
 msgid "Plain"
 msgstr "Simples"
+
+msgid "Platform"
+msgstr "Plataforma"
 
 msgid "Point at the device,"
 msgstr "Aponte para o aparelho,"
@@ -3222,6 +3487,14 @@ msgstr "RÁDIO DESLIGADO"
 msgid "RADIO UPDATING..."
 msgstr "ATUALIZANDO RÁDIO..."
 
+#, python-brace-format
+msgid "RAM  {used}/{total}"
+msgstr "RAM  {used}/{total}"
+
+#, python-brace-format
+msgid "RAM  {used}MB"
+msgstr "RAM  {used}MB"
+
 # | msgid "Terminate"
 msgid "RATE"
 msgstr "TAXA"
@@ -3305,6 +3578,10 @@ msgstr "EXECUTAR"
 msgid "RUNNING"
 msgstr "EM EXECUÇÃO"
 
+#, python-brace-format
+msgid "RX {rx}  TX {tx}"
+msgstr "RX {rx}  TX {tx}"
+
 # | msgid "Adapter"
 msgid "Radar"
 msgstr "Radar"
@@ -3376,6 +3653,9 @@ msgstr ""
 "OK      Tentar a leitura novamente; nos detalhes, salvar o resultado\n"
 "ESC     Sair; nos detalhes, voltar à tela de nova tentativa\n"
 
+msgid "Ready to hack!"
+msgstr "Pronto para testar!"
+
 msgid "Reboot"
 msgstr "Rein."
 
@@ -3396,6 +3676,9 @@ msgstr "Gravar"
 
 msgid "Record anything, replay it exactly"
 msgstr "Grave qualquer coisa, reproduza-a com exatidão"
+
+msgid "Refresh"
+msgstr "Atualizar"
 
 msgid "Region"
 msgstr "Região"
@@ -3439,6 +3722,9 @@ msgstr "Reenv."
 
 msgid "Reply"
 msgstr "Reply"
+
+msgid "Repo"
+msgstr "Repo"
 
 # | msgid "scan"
 msgid "Rescan"
@@ -3526,6 +3812,9 @@ msgstr "BUSCANDO REDES..."
 msgid "SCANNING..."
 msgstr "BUSCANDO..."
 
+msgid "SD card:"
+msgstr "Cartão SD:"
+
 # | msgid "Select"
 msgid "SEC"
 msgstr "SEG."
@@ -3544,6 +3833,11 @@ msgstr "ENVIANDO"
 # | msgid "Eval"
 msgid "SERIAL"
 msgstr "SERIAL"
+
+# | msgid "Select"
+# | msgid "Silent"
+msgid "SIZE"
+msgstr "TAM."
 
 msgid "SPD+"
 msgstr "VEL+"
@@ -3578,6 +3872,13 @@ msgstr "BUSCA DE ESTAÇÕES"
 msgid "STATUS"
 msgstr "STATUS"
 
+# | msgid "Run"
+msgid "STATUS: RUNNING"
+msgstr "STATUS: ATIVO"
+
+msgid "STATUS: STOPPED"
+msgstr "STATUS: PARADO"
+
 msgid "STOP"
 msgstr "PARAR"
 
@@ -3600,6 +3901,9 @@ msgstr "VARREDURA"
 
 msgid "SWING"
 msgstr "OSCIL."
+
+msgid "SYSMON"
+msgstr "SYSMON"
 
 msgid "Save"
 msgstr "Salvar"
@@ -4007,6 +4311,29 @@ msgstr "Iniciando hostapd..."
 msgid "Starting monitor..."
 msgstr "Iniciando monitor..."
 
+msgid ""
+"Starts the flint web interface for browser-based control.\n"
+"\n"
+"PORT is saved as soon as you leave the field and applies\n"
+"the next time the server starts (also on autostart).\n"
+"\n"
+"# Controls\n"
+"4       Save credentials\n"
+"5       Start server\n"
+"OK      Stop server (while running)\n"
+"ESC     Exit\n"
+msgstr ""
+"Inicia a interface web do flint para controle pelo navegador.\n"
+"\n"
+"A PORTA é salva ao sair do campo e aplicada na próxima inicialização\n"
+"do servidor (inclusive no início automático).\n"
+"\n"
+"# Controles\n"
+"4       Salvar credenciais\n"
+"5       Iniciar servidor\n"
+"OK      Parar servidor (enquanto ativo)\n"
+"ESC     Sair\n"
+
 # | msgid "Settings"
 msgid "Station Scan"
 msgstr "Busca de estações"
@@ -4039,6 +4366,9 @@ msgstr "Estado: {status_text}"
 msgid "Status: {status_txt}"
 msgstr "Estado: {status_txt}"
 
+msgid "Stay stealthy."
+msgstr "Mantenha a discrição."
+
 msgid "Stop"
 msgstr "Parar"
 
@@ -4053,6 +4383,10 @@ msgstr "Parado"
 # | msgid "Then press OK to retry."
 msgid "Stopped. Press OK to sweep."
 msgstr "Parado. Pressione OK para varrer."
+
+# | msgid "Retries"
+msgid "Storage"
+msgstr "Disco"
 
 msgid "Sub-GHz"
 msgstr "Sub-GHz"
@@ -4083,8 +4417,25 @@ msgstr "Trocar"
 msgid "Sync"
 msgstr "Sincronizar"
 
+# | msgid "Mtr"
+msgid "Sys Monitor"
+msgstr "Monitor do sistema"
+
 msgid "System"
 msgstr "Sistema"
+
+msgid ""
+"System resource monitor — CPU, memory, temperature.\n"
+"\n"
+"# Controls\n"
+"TAB     Refresh\n"
+"ESC     Exit\n"
+msgstr ""
+"Monitor de recursos do sistema — CPU, memória, temperatura.\n"
+"\n"
+"# Controles\n"
+"TAB     Atualizar\n"
+"ESC     Sair\n"
 
 msgid "TAB: start monitor"
 msgstr "TAB: iniciar monitoramento"
@@ -4092,6 +4443,13 @@ msgstr "TAB: iniciar monitoramento"
 # | msgid "Eval"
 msgid "TAG DETAILS"
 msgstr "DETALHES DA TAG"
+
+msgid "TAG TYPE"
+msgstr "TIPO TAG"
+
+#, python-brace-format
+msgid "TEMP {celsius:.0f}C"
+msgstr "TEMP {celsius:.0f}C"
 
 msgid "TEXT"
 msgstr "TEXTO"
@@ -4105,9 +4463,16 @@ msgstr "LIM-"
 msgid "TIMER"
 msgstr "TEMP."
 
+msgid "TIMESTAMP"
+msgstr "DATA/HORA"
+
 # | msgid "Timing"
 msgid "TIMING TUNER"
 msgstr "TIMING TUNER"
+
+# | msgid "Port"
+msgid "TOP PROTO"
+msgstr "PROTO"
 
 msgid "TV-B-GONE"
 msgstr "TV-B-GONE"
@@ -4234,6 +4599,21 @@ msgstr "O dispositivo reinicia para carregar o firmware."
 msgid "The file listing contained no .sub files."
 msgstr "A listagem de arquivos não continha arquivos .sub."
 
+msgid ""
+"The flint home screen with D-pad shortcuts.\n"
+"\n"
+"# Controls\n"
+"OK      Open menu\n"
+"▲▼◄►    Launch shortcut tool\n"
+"ESC     Exit\n"
+msgstr ""
+"Tela inicial do flint com atalhos no direcional.\n"
+"\n"
+"# Controles\n"
+"OK      Abrir menu\n"
+"▲▼◄►    Abrir ferramenta do atalho\n"
+"ESC     Sair\n"
+
 msgid "Theme"
 msgstr "Tema"
 
@@ -4353,7 +4733,6 @@ msgstr "Tente outro botão."
 msgid "Try every known code for a device type"
 msgstr "Tente todos os códigos conhecidos para um tipo de aparelho"
 
-#, python-brace-format
 msgid "Trying codes"
 msgstr "Enviando códigos"
 
@@ -4390,6 +4769,13 @@ msgstr "UID"
 msgid "UNAVAILABLE"
 msgstr "INDISPONÍVEL"
 
+msgid "UNSAVED"
+msgstr "NÃO SALVO"
+
+#, python-brace-format
+msgid "UP {uptime}"
+msgstr "TEMPO {uptime}"
+
 msgid "URL"
 msgstr "URL"
 
@@ -4398,6 +4784,13 @@ msgstr "ADAPTADOR USB"
 
 msgid "USB Dongle"
 msgstr "Adaptador USB"
+
+msgid "USER + PASS REQUIRED"
+msgstr "USUÁRIO E SENHA OBRIGATÓRIOS"
+
+# | msgid "Name + IP"
+msgid "USERNAME"
+msgstr "USUÁRIO"
 
 msgid "UUID"
 msgstr "UUID"
@@ -4476,6 +4869,10 @@ msgstr "VOL+"
 msgid "VOL-"
 msgstr "VOL-"
 
+#, python-brace-format
+msgid "VOLT {volts:.1f}V"
+msgstr "VOLT {volts:.1f}V"
+
 msgid "Value"
 msgstr "Valor"
 
@@ -4488,6 +4885,10 @@ msgstr "Fabricante: {vendor}"
 
 msgid "Verbose"
 msgstr "Detalhado"
+
+# | msgid "Open"
+msgid "Version"
+msgstr "Versão"
 
 msgid "WHITE"
 msgstr "BRANCO"
@@ -4535,11 +4936,17 @@ msgstr "Observe o aparelho."
 msgid "Wavemon"
 msgstr "Wavemon"
 
+msgid "Web Server"
+msgstr "Servidor Web"
+
 msgid "Wget"
 msgstr "Wget"
 
 msgid "What does this button do?"
 msgstr "O que este botão faz?"
+
+msgid "What will you break today?"
+msgstr "O que vai explorar hoje?"
 
 msgid "Whois"
 msgstr "Whois"
@@ -4603,6 +5010,9 @@ msgstr "Zoom-"
 #, python-brace-format
 msgid "[ {badge} ]"
 msgstr "[ {badge} ]"
+
+msgid "[BACK] Close"
+msgstr "[BACK] Fechar"
 
 #, python-brace-format
 msgid "[{sort_label}]"
@@ -4672,6 +5082,9 @@ msgstr "cada setor..."
 # | msgid "Terminate"
 msgid "empty"
 msgstr "vazia"
+
+msgid "error"
+msgstr "erro"
 
 #, python-brace-format
 msgid "error: {value}"
@@ -4844,6 +5257,10 @@ msgstr "e pressione OK."
 
 msgid "then press OK. Every"
 msgstr "e pressione OK. Todos os"
+
+# | msgid "Navigate"
+msgid "unreadable"
+msgstr "ilegível"
 
 msgid "until the read finishes."
 msgstr "até a leitura terminar."

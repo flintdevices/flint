@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flint VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 19:54-0300\n"
+"POT-Creation-Date: 2026-12-15 20:22-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -105,6 +105,12 @@ msgstr ""
 
 #, python-brace-format
 msgid "  Tolerance: +/-{n} us"
+msgstr ""
+
+msgid "  [modified]"
+msgstr ""
+
+msgid "  [truncated]"
 msgstr ""
 
 #, python-brace-format
@@ -378,6 +384,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, python-brace-format
+msgid "1 sample"
+msgid_plural "{n} samples"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
 msgid "1 target found"
 msgid_plural "{n} targets found"
 msgstr[0] ""
@@ -413,6 +425,15 @@ msgstr ""
 msgid "A file with that name exists."
 msgstr ""
 
+msgid "ABOUT — CONTRIB"
+msgstr ""
+
+msgid "ABOUT — INFO"
+msgstr ""
+
+msgid "ACTIONS"
+msgstr ""
+
 msgid "ACTIVE"
 msgstr ""
 
@@ -425,6 +446,9 @@ msgid ""
 "# Controls\n"
 "OK      Start / stop\n"
 "ESC     Exit\n"
+msgstr ""
+
+msgid "ALREADY RUNNING"
 msgstr ""
 
 msgid "ANALYSIS:"
@@ -484,6 +508,12 @@ msgid "APP VER"
 msgstr ""
 
 msgid "ATC"
+msgstr ""
+
+msgid "AUTOSTART"
+msgstr ""
+
+msgid "About"
 msgstr ""
 
 msgid "Accept"
@@ -547,6 +577,9 @@ msgstr ""
 msgid "All sent. Did the TV turn off? OK = again."
 msgstr ""
 
+msgid "All systems go."
+msgstr ""
+
 msgid "Analyze"
 msgstr ""
 
@@ -581,6 +614,10 @@ msgid "Autostart"
 msgstr ""
 
 msgid "Avahi-browse"
+msgstr ""
+
+#, python-brace-format
+msgid "BAT  {percent}%"
 msgstr ""
 
 msgid "BD_ADDR Filter"
@@ -627,6 +664,9 @@ msgstr ""
 msgid "Bad {protocol} key data."
 msgstr ""
 
+msgid "Battery"
+msgstr ""
+
 msgid "Beacon Spam"
 msgstr ""
 
@@ -634,6 +674,9 @@ msgid "Beep"
 msgstr ""
 
 msgid "Bettercap"
+msgstr ""
+
+msgid "Binary file — cannot edit"
 msgstr ""
 
 msgid "Bits"
@@ -676,6 +719,20 @@ msgid "Browse"
 msgstr ""
 
 msgid ""
+"Browse, view, and manage files on the device storage.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"OK      Open / enter\n"
+"4       Menu: rename, move, delete…\n"
+"5       Jump to the loot folder\n"
+"ESC     Go up / exit\n"
+"\n"
+"# Editor / Move\n"
+"4       Save the file / Move here\n"
+msgstr ""
+
+msgid ""
 "Brute-forces WPS PINs to recover WPA passphrases.\n"
 "\n"
 "# Controls\n"
@@ -708,6 +765,12 @@ msgid "CH+"
 msgstr ""
 
 msgid "CH-"
+msgstr ""
+
+msgid "CHG  No"
+msgstr ""
+
+msgid "CHG  Yes"
 msgstr ""
 
 msgid "CHIP"
@@ -743,7 +806,23 @@ msgstr ""
 msgid "COUNTRY"
 msgstr ""
 
+#, python-brace-format
+msgid "CPU  {percent:.0f}%"
+msgstr ""
+
+msgid "CPU Graph"
+msgstr ""
+
 msgid "CRC"
+msgstr ""
+
+msgid "CREATED"
+msgstr ""
+
+msgid "CREDENTIALS: NOT SET"
+msgstr ""
+
+msgid "CREDENTIALS: SET"
 msgstr ""
 
 msgid "CURRENCY"
@@ -775,6 +854,13 @@ msgid "Can't write this tag type yet"
 msgstr ""
 
 msgid "Cancel"
+msgstr ""
+
+msgid "Cannot move across devices"
+msgstr ""
+
+#, python-brace-format
+msgid "Cap: {capacity:.0f}G"
 msgstr ""
 
 msgid "Caplet"
@@ -851,6 +937,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Channel: {channel}"
+msgstr ""
+
+msgid "Char"
 msgstr ""
 
 msgid "Char UUID"
@@ -953,6 +1042,9 @@ msgstr ""
 msgid "Common payload. Use Custom below for anything else."
 msgstr ""
 
+msgid "Computing…"
+msgstr ""
+
 msgid ""
 "Configure CC1101 RF module pins and frequency.\n"
 "\n"
@@ -1039,6 +1131,9 @@ msgstr ""
 msgid "Cracking..."
 msgstr ""
 
+msgid "Create"
+msgstr ""
+
 msgid ""
 "Creates a rogue AP with the same SSID as a target network.\n"
 "\n"
@@ -1067,6 +1162,9 @@ msgstr ""
 msgid "Curl"
 msgstr ""
 
+msgid "Cursor"
+msgstr ""
+
 msgid "Custom"
 msgstr ""
 
@@ -1085,6 +1183,12 @@ msgstr ""
 msgid "DEAUTH"
 msgstr ""
 
+msgid "DELETE"
+msgstr ""
+
+msgid "DETAILS"
+msgstr ""
+
 msgid "DNS Server"
 msgstr ""
 
@@ -1092,6 +1196,9 @@ msgid "DONE"
 msgstr ""
 
 msgid "DRY"
+msgstr ""
+
+msgid "Dashboard"
 msgstr ""
 
 msgid "Data"
@@ -1119,6 +1226,15 @@ msgid "Delete remote?"
 msgstr ""
 
 msgid "Delete tag?"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Delete {name}?\n"
+"This cannot be undone."
+msgstr ""
+
+msgid "Description"
 msgstr ""
 
 msgid "Detail"
@@ -1159,6 +1275,9 @@ msgstr ""
 msgid "Digital signs"
 msgstr ""
 
+msgid "Directory not empty"
+msgstr ""
+
 msgid "Directory/prefix for log files"
 msgstr ""
 
@@ -1169,6 +1288,9 @@ msgid "Disc players"
 msgstr ""
 
 msgid "Discard"
+msgstr ""
+
+msgid "Discard changes?"
 msgstr ""
 
 msgid "Discard?"
@@ -1184,6 +1306,13 @@ msgid ""
 "OK / 4  Open the selected client\n"
 "5       Change sort order\n"
 "▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Displays flint firmware version, hardware info, and license.\n"
+"\n"
+"# Controls\n"
 "ESC     Exit\n"
 msgstr ""
 
@@ -1237,6 +1366,9 @@ msgstr ""
 msgid "EAPOL: {value_0}"
 msgstr ""
 
+msgid "EDITOR"
+msgstr ""
+
 msgid "EFFECTIVE"
 msgstr ""
 
@@ -1274,6 +1406,9 @@ msgid "ERR: {value_0}"
 msgstr ""
 
 msgid "ERROR"
+msgstr ""
+
+msgid "ERROR: AUTH NOT READY"
 msgstr ""
 
 #, python-brace-format
@@ -1410,6 +1545,9 @@ msgstr ""
 msgid "FILE"
 msgstr ""
 
+msgid "FILE MANAGER"
+msgstr ""
+
 msgid "FIRMWARE"
 msgstr ""
 
@@ -1423,6 +1561,9 @@ msgid "FOUND!"
 msgstr ""
 
 msgid "FREQ"
+msgstr ""
+
+msgid "FREQUENCY"
 msgstr ""
 
 msgid "FSK remote: flint can't send it yet."
@@ -1444,6 +1585,9 @@ msgid "Field"
 msgstr ""
 
 msgid "File"
+msgstr ""
+
+msgid "File Manager"
 msgstr ""
 
 #, python-brace-format
@@ -1535,6 +1679,14 @@ msgid "Fping"
 msgstr ""
 
 msgid "Frames"
+msgstr ""
+
+#, python-brace-format
+msgid "Free {free:.0f}G"
+msgstr ""
+
+#, python-brace-format
+msgid "Free {free:.1f}G"
 msgstr ""
 
 msgid "Freq Analyzer"
@@ -1677,6 +1829,9 @@ msgstr ""
 msgid "IDLE"
 msgstr ""
 
+msgid "INFO"
+msgstr ""
+
 msgid "INPUT"
 msgstr ""
 
@@ -1687,6 +1842,10 @@ msgid "IP, CIDR, or range"
 msgstr ""
 
 msgid "IP, CIDR, or range to scan"
+msgstr ""
+
+#, python-brace-format
+msgid "IP: {ip}"
 msgstr ""
 
 #, python-brace-format
@@ -1753,6 +1912,9 @@ msgstr ""
 msgid "Interface for rogue AP (hostapd)"
 msgstr ""
 
+msgid "Internal:"
+msgstr ""
+
 msgid "Internet"
 msgstr ""
 
@@ -1807,6 +1969,9 @@ msgid "Karma Attack"
 msgstr ""
 
 msgid "Keep it aimed at the TV until it finishes."
+msgstr ""
+
+msgid "Keep it legal."
 msgstr ""
 
 msgid "Keep pressing your remote."
@@ -1886,6 +2051,9 @@ msgstr ""
 msgid "Learn new remote"
 msgstr ""
 
+msgid "License"
+msgstr ""
+
 msgid "Limit reached. Send it, or save it."
 msgstr ""
 
@@ -1929,6 +2097,9 @@ msgstr ""
 msgid "Live signal strength across the band"
 msgstr ""
 
+msgid "Loading…"
+msgstr ""
+
 msgid "Local Net"
 msgstr ""
 
@@ -1944,6 +2115,9 @@ msgstr ""
 msgid "Log Prefix"
 msgstr ""
 
+msgid "Loot"
+msgstr ""
+
 msgid "MAC"
 msgstr ""
 
@@ -1957,10 +2131,16 @@ msgstr ""
 msgid "MANAGED"
 msgstr ""
 
+msgid "MD5"
+msgstr ""
+
 msgid "MENU"
 msgstr ""
 
 msgid "MODE"
+msgstr ""
+
+msgid "MODIFIED"
 msgstr ""
 
 msgid "MONITOR"
@@ -1970,6 +2150,10 @@ msgid "MONITOR ON · wlan0"
 msgstr ""
 
 msgid "MONITORING"
+msgstr ""
+
+#, python-brace-format
+msgid "MOVE: {name}"
 msgstr ""
 
 msgid "MULTI-SSID"
@@ -2057,6 +2241,9 @@ msgstr ""
 msgid "Mtr"
 msgstr ""
 
+msgid "N/A"
+msgstr ""
+
 msgid "NA + EU"
 msgstr ""
 
@@ -2070,6 +2257,9 @@ msgid "NEEDS ADJUSTMENT:"
 msgstr ""
 
 msgid "NETWORKS"
+msgstr ""
+
+msgid "NEW FOLDER"
 msgstr ""
 
 msgid "NEXMON SNIFFER"
@@ -2115,6 +2305,9 @@ msgstr ""
 msgid "NOT FOUND"
 msgstr ""
 
+msgid "NOT SET: WEB SETUP ON 1ST LOGIN"
+msgstr ""
+
 msgid "NRF24 MOUSEJACK"
 msgstr ""
 
@@ -2122,6 +2315,9 @@ msgid "Name"
 msgstr ""
 
 msgid "Name + IP"
+msgstr ""
+
+msgid "Name cannot be empty"
 msgstr ""
 
 msgid "Name not shared"
@@ -2145,6 +2341,9 @@ msgstr ""
 msgid "Net"
 msgstr ""
 
+msgid "Net Info"
+msgstr ""
+
 msgid "Netcat"
 msgstr ""
 
@@ -2158,6 +2357,9 @@ msgid "Network interface to bind to"
 msgstr ""
 
 msgid "New"
+msgstr ""
+
+msgid "New Folder"
 msgstr ""
 
 msgid "New Search"
@@ -2239,6 +2441,9 @@ msgid "No devices connected to this network yet"
 msgstr ""
 
 msgid "No frames captured"
+msgstr ""
+
+msgid "No interfaces"
 msgstr ""
 
 msgid "No known protocol matched this recording."
@@ -2344,6 +2549,9 @@ msgstr ""
 msgid "Off, dry, cool, heat"
 msgstr ""
 
+msgid "Offensive security firmware"
+msgstr ""
+
 msgid ""
 "Offline WPA/WPA2 dictionary attack against a captured handshake.\n"
 "\n"
@@ -2408,6 +2616,9 @@ msgstr ""
 msgid "PACKET MONITOR · {mode_label}"
 msgstr ""
 
+msgid "PACKETS"
+msgstr ""
+
 msgid "PAGES"
 msgstr ""
 
@@ -2448,6 +2659,19 @@ msgstr ""
 msgid "PMKID Capture"
 msgstr ""
 
+msgid "PORT"
+msgstr ""
+
+msgid "PORT SAVED"
+msgstr ""
+
+msgid "PORT: 1-65535"
+msgstr ""
+
+#, python-brace-format
+msgid "PORT: {port}"
+msgstr ""
+
 msgid "POST body data"
 msgstr ""
 
@@ -2464,6 +2688,9 @@ msgid "PROBE SCAN"
 msgstr ""
 
 msgid "PROTO"
+msgstr ""
+
+msgid "PROTOCOL"
 msgstr ""
 
 msgid "PROTOCOL DEFINITION:"
@@ -2570,6 +2797,9 @@ msgid "Place the tag flat on the reader,"
 msgstr ""
 
 msgid "Plain"
+msgstr ""
+
+msgid "Platform"
 msgstr ""
 
 msgid "Point at the device,"
@@ -2694,6 +2924,14 @@ msgstr ""
 msgid "RADIO UPDATING..."
 msgstr ""
 
+#, python-brace-format
+msgid "RAM  {used}/{total}"
+msgstr ""
+
+#, python-brace-format
+msgid "RAM  {used}MB"
+msgstr ""
+
 msgid "RATE"
 msgstr ""
 
@@ -2769,6 +3007,10 @@ msgstr ""
 msgid "RUNNING"
 msgstr ""
 
+#, python-brace-format
+msgid "RX {rx}  TX {tx}"
+msgstr ""
+
 msgid "Radar"
 msgstr ""
 
@@ -2826,6 +3068,9 @@ msgid ""
 "ESC     Exit; in the details, back to the retry screen\n"
 msgstr ""
 
+msgid "Ready to hack!"
+msgstr ""
+
 msgid "Reboot"
 msgstr ""
 
@@ -2843,6 +3088,9 @@ msgid "Record"
 msgstr ""
 
 msgid "Record anything, replay it exactly"
+msgstr ""
+
+msgid "Refresh"
 msgstr ""
 
 msgid "Region"
@@ -2882,6 +3130,9 @@ msgid "Replay"
 msgstr ""
 
 msgid "Reply"
+msgstr ""
+
+msgid "Repo"
 msgstr ""
 
 msgid "Rescan"
@@ -2954,6 +3205,9 @@ msgstr ""
 msgid "SCANNING..."
 msgstr ""
 
+msgid "SD card:"
+msgstr ""
+
 msgid "SEC"
 msgstr ""
 
@@ -2968,6 +3222,9 @@ msgid "SENDING"
 msgstr ""
 
 msgid "SERIAL"
+msgstr ""
+
+msgid "SIZE"
 msgstr ""
 
 msgid "SPD+"
@@ -2999,6 +3256,12 @@ msgstr ""
 msgid "STATUS"
 msgstr ""
 
+msgid "STATUS: RUNNING"
+msgstr ""
+
+msgid "STATUS: STOPPED"
+msgstr ""
+
 msgid "STOP"
 msgstr ""
 
@@ -3018,6 +3281,9 @@ msgid "SWEEP"
 msgstr ""
 
 msgid "SWING"
+msgstr ""
+
+msgid "SYSMON"
 msgstr ""
 
 msgid "Save"
@@ -3350,6 +3616,19 @@ msgstr ""
 msgid "Starting monitor..."
 msgstr ""
 
+msgid ""
+"Starts the flint web interface for browser-based control.\n"
+"\n"
+"PORT is saved as soon as you leave the field and applies\n"
+"the next time the server starts (also on autostart).\n"
+"\n"
+"# Controls\n"
+"4       Save credentials\n"
+"5       Start server\n"
+"OK      Stop server (while running)\n"
+"ESC     Exit\n"
+msgstr ""
+
 msgid "Station Scan"
 msgstr ""
 
@@ -3378,6 +3657,9 @@ msgstr ""
 msgid "Status: {status_txt}"
 msgstr ""
 
+msgid "Stay stealthy."
+msgstr ""
+
 msgid "Stop"
 msgstr ""
 
@@ -3388,6 +3670,9 @@ msgid "Stopped"
 msgstr ""
 
 msgid "Stopped. Press OK to sweep."
+msgstr ""
+
+msgid "Storage"
 msgstr ""
 
 msgid "Sub-GHz"
@@ -3415,13 +3700,31 @@ msgstr ""
 msgid "Sync"
 msgstr ""
 
+msgid "Sys Monitor"
+msgstr ""
+
 msgid "System"
+msgstr ""
+
+msgid ""
+"System resource monitor — CPU, memory, temperature.\n"
+"\n"
+"# Controls\n"
+"TAB     Refresh\n"
+"ESC     Exit\n"
 msgstr ""
 
 msgid "TAB: start monitor"
 msgstr ""
 
 msgid "TAG DETAILS"
+msgstr ""
+
+msgid "TAG TYPE"
+msgstr ""
+
+#, python-brace-format
+msgid "TEMP {celsius:.0f}C"
 msgstr ""
 
 msgid "TEXT"
@@ -3436,7 +3739,13 @@ msgstr ""
 msgid "TIMER"
 msgstr ""
 
+msgid "TIMESTAMP"
+msgstr ""
+
 msgid "TIMING TUNER"
+msgstr ""
+
+msgid "TOP PROTO"
 msgstr ""
 
 msgid "TV-B-GONE"
@@ -3552,6 +3861,15 @@ msgid "The device restarts to load the firmware."
 msgstr ""
 
 msgid "The file listing contained no .sub files."
+msgstr ""
+
+msgid ""
+"The flint home screen with D-pad shortcuts.\n"
+"\n"
+"# Controls\n"
+"OK      Open menu\n"
+"▲▼◄►    Launch shortcut tool\n"
+"ESC     Exit\n"
 msgstr ""
 
 msgid "Theme"
@@ -3691,6 +4009,13 @@ msgstr ""
 msgid "UNAVAILABLE"
 msgstr ""
 
+msgid "UNSAVED"
+msgstr ""
+
+#, python-brace-format
+msgid "UP {uptime}"
+msgstr ""
+
 msgid "URL"
 msgstr ""
 
@@ -3698,6 +4023,12 @@ msgid "USB DONGLE"
 msgstr ""
 
 msgid "USB Dongle"
+msgstr ""
+
+msgid "USER + PASS REQUIRED"
+msgstr ""
+
+msgid "USERNAME"
 msgstr ""
 
 msgid "UUID"
@@ -3769,6 +4100,10 @@ msgstr ""
 msgid "VOL-"
 msgstr ""
 
+#, python-brace-format
+msgid "VOLT {volts:.1f}V"
+msgstr ""
+
 msgid "Value"
 msgstr ""
 
@@ -3780,6 +4115,9 @@ msgid "Vendor: {vendor}"
 msgstr ""
 
 msgid "Verbose"
+msgstr ""
+
+msgid "Version"
 msgstr ""
 
 msgid "WHITE"
@@ -3821,10 +4159,16 @@ msgstr ""
 msgid "Wavemon"
 msgstr ""
 
+msgid "Web Server"
+msgstr ""
+
 msgid "Wget"
 msgstr ""
 
 msgid "What does this button do?"
+msgstr ""
+
+msgid "What will you break today?"
 msgstr ""
 
 msgid "Whois"
@@ -3886,6 +4230,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "[ {badge} ]"
+msgstr ""
+
+msgid "[BACK] Close"
 msgstr ""
 
 #, python-brace-format
@@ -3953,6 +4300,9 @@ msgid "each sector..."
 msgstr ""
 
 msgid "empty"
+msgstr ""
+
+msgid "error"
 msgstr ""
 
 #, python-brace-format
@@ -4117,6 +4467,9 @@ msgid "then press OK."
 msgstr ""
 
 msgid "then press OK. Every"
+msgstr ""
+
+msgid "unreadable"
 msgstr ""
 
 msgid "until the read finishes."

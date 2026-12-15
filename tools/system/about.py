@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.config import VERSION as _VERSION
 from flint.display.image_utils import load_rgba
@@ -10,7 +11,7 @@ from pixie.screens.detail_screen import DetailScreen, DetailField
 
 _REPO_URL = "github.com/flintdevices/flint"
 _LICENSE = "GPL-3.0"
-_DESCRIPTION = "Offensive security firmware"
+_DESCRIPTION = N_("Offensive security firmware")
 _PLATFORM = "M5Stack CardputerZero"
 
 _CONTRIBUTORS = [
@@ -35,42 +36,42 @@ def _get_logo() -> object | None:
 
 def _build_info_screen() -> DetailScreen:
     return DetailScreen(
-        title="ABOUT — INFO",
+        title=tr("ABOUT — INFO"),
         fields=[
-            DetailField("name",     "Name",     "FLINT",         accent=True),
-            DetailField("version",  "Version",  f"v{_VERSION}"),
-            DetailField("platform", "Platform", _PLATFORM),
-            DetailField("repo",     "Repo",     _REPO_URL),
-            DetailField("license",  "License",  _LICENSE),
-            DetailField("desc",     "Desc",     _DESCRIPTION),
+            DetailField("name",     tr("Name"),     "FLINT",         accent=True),
+            DetailField("version",  tr("Version"),  f"v{_VERSION}"),
+            DetailField("platform", tr("Platform"), _PLATFORM),
+            DetailField("repo",     tr("Repo"),     _REPO_URL),
+            DetailField("license",  tr("License"),  _LICENSE),
+            DetailField("desc",     tr("Description"), tr(_DESCRIPTION)),
         ],
-        module_name="about",
+        module_name=tr("About"),
     )
 
 
 def _build_contrib_screen() -> DetailScreen:
     return DetailScreen(
-        title="ABOUT — CONTRIB",
+        title=tr("ABOUT — CONTRIB"),
         fields=[
             DetailField(f"c{i}", f"#{i+1}", name)
             for i, name in enumerate(_CONTRIBUTORS)
         ],
-        module_name="about",
+        module_name=tr("About"),
     )
 
 
 @flint_tool
 class AboutTool:
     id = "about"
-    name = "About"
-    category = "System"
+    name = N_("About")
+    category = N_("System")
     icon = chr(0xF05A)  # fa-circle-info
-    help_text = """\
+    help_text = N_("""\
 Displays flint firmware version, hardware info, and license.
 
 # Controls
 ESC     Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._tab = 0
