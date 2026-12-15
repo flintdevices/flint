@@ -81,3 +81,54 @@ def test_tool_screen_help_title_and_body_are_translated(use_language):
         screen.on_key("HELP")
     assert panel.call_args.kwargs["title"] == "CONFIGURAÇÕES"
     painter.assert_called_once_with("# Controles\nOK  Salvar")
+
+
+def _translate_with(mapping):
+    from pixie import i18n as pixie_i18n
+
+    pixie_i18n.set_translator(lambda s: mapping.get(s, s))
+
+
+def test_carousel_exit_item_and_hints_are_translated():
+    from PIL import Image, ImageDraw
+    from pixie.screens.carousel_screen import CarouselItem, CarouselScreen
+    from pixie.theme_provider import MockThemeProvider
+    from pixie import i18n as pixie_i18n
+
+    _translate_with({"Exit": "Sair", "Navigate": "Navegar", "Select": "Selecionar", "Exit app": "Sair do app"})
+    try:
+        screen = CarouselScreen(
+            items=[CarouselItem(label="A")], on_select=lambda i: None, module_name="X", show_exit=True
+        )
+        assert screen._items[-1].label == "Sair"
+        img = Image.new("RGB", (320, 170))
+        with patch("pixie.screens.carousel_screen.render_key_hints") as hints:
+            screen.render(ImageDraw.Draw(img), img, MockThemeProvider())
+        assert hints.call_args.kwargs["hints"] == [
+            ("◄ ►", "Navegar"), ("OK", "Selecionar"), ("ESC 1s", "Sair do app")
+        ]
+    finally:
+        pixie_i18n.set_translator(None)
+
+
+def test_list_menu_exit_item_and_hints_are_translated():
+    from PIL import Image, ImageDraw
+    from pixie.screens.list_menu_screen import ListMenuItem, ListMenuScreen
+    from pixie.theme_provider import MockThemeProvider
+    from pixie import i18n as pixie_i18n
+
+    _translate_with({"Exit": "Sair", "Scroll": "Rolar", "Open": "Abrir", "Back": "Voltar"})
+    try:
+        screen = ListMenuScreen(
+            items=[ListMenuItem(label="A")], on_select=lambda i: None, module_name="X", show_exit=False
+        )
+        img = Image.new("RGB", (320, 170))
+        with patch("pixie.screens.list_menu_screen.render_key_hints") as hints:
+            screen.render(ImageDraw.Draw(img), img, MockThemeProvider())
+        assert hints.call_args.kwargs["hints"] == [("▲▼", "Rolar"), ("OK", "Abrir"), ("ESC", "Voltar")]
+        with_exit = ListMenuScreen(
+            items=[ListMenuItem(label="A")], on_select=lambda i: None, module_name="X", show_exit=True
+        )
+        assert with_exit._items[-1].label == "Sair"
+    finally:
+        pixie_i18n.set_translator(None)
