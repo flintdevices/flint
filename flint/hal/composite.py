@@ -105,6 +105,8 @@ class CompositeHAL(FlintHAL):
     # HID
     def hid_inject(self, script, layout="us"):                             return self._hid.inject(script, layout)
     def hid_configure_gadget(self, manufacturer, product, vid, pid):       return self._hid.configure_gadget(manufacturer, product, vid, pid)
+    def hid_bind_gadget(self):                                            return self._hid.bind_gadget()
+    def hid_unbind_gadget(self):                                          return self._hid.unbind_gadget()
 
     # System
     def sys_exec(self, argv):                                              return self._sys.exec(argv)

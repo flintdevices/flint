@@ -88,6 +88,17 @@ h        This help
         self._ctx = ctx
         self._screen, self._sel, self._modal, self._notice = _HOME, 0, None, None
         self._refresh_home_item()
+        # Binds the USB HID gadget to its UDC (ADR-0041) — a privileged helper
+        # call, so it runs off the main loop to keep init() under 16ms. Only
+        # matters on real hardware; best-effort (e.g. emulator/mock has no
+        # gadget, Host-mode switch has no UDC to bind to).
+        threading.Thread(target=self._bind_gadget, daemon=True).start()
+
+    def _bind_gadget(self) -> None:
+        try:
+            self._ctx.hal.hid_bind_gadget()
+        except Exception:
+            pass
 
     def _refresh_home_item(self) -> None:
         if self._lib.has_database():
@@ -101,6 +112,10 @@ h        This help
     def deinit(self, ctx: Any) -> None:
         self._orphan()
         self._running = False
+        try:
+            ctx.hal.hid_unbind_gadget()
+        except Exception:
+            pass
 
     def _orphan(self) -> int:
         with self._lock:

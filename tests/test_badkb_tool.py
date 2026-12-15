@@ -22,6 +22,31 @@ def tool(tmp_path):
     return t
 
 
+def test_init_binds_hid_gadget(tool):
+    import time
+
+    for _ in range(50):
+        if tool._ctx.hal.hid_bind_gadget.called:
+            break
+        time.sleep(0.01)
+    tool._ctx.hal.hid_bind_gadget.assert_called_once()
+
+
+def test_deinit_unbinds_hid_gadget(tool):
+    tool.deinit(tool._ctx)
+    tool._ctx.hal.hid_unbind_gadget.assert_called_once()
+
+
+def test_init_bind_failure_does_not_raise(tool):
+    tool._ctx.hal.hid_bind_gadget.side_effect = RuntimeError("no UDC")
+    tool._bind_gadget()  # must not raise
+
+
+def test_deinit_unbind_failure_does_not_raise(tool):
+    tool._ctx.hal.hid_unbind_gadget.side_effect = RuntimeError("boom")
+    tool.deinit(tool._ctx)  # must not raise
+
+
 def test_starts_on_home_screen(tool):
     assert tool._screen == "home"
 

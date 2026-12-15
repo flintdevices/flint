@@ -394,6 +394,18 @@ class FlintHAL(ABC):
         4-hex-digit vid/pid) and persist it for the next boot."""
         ...
 
+    @abstractmethod
+    def hid_bind_gadget(self) -> None:
+        """Bind the (already-created, boot-inert) USB HID gadget to the UDC so it
+        enumerates to a connected host. Call when BadKB starts using it."""
+        ...
+
+    @abstractmethod
+    def hid_unbind_gadget(self) -> None:
+        """Unbind the USB HID gadget from the UDC, freeing it for stock USB
+        behavior (e.g. ADB). Call when BadKB stops using it."""
+        ...
+
     # System
     @abstractmethod
     def sys_exec(self, argv: list[str]) -> tuple[int, str]:
