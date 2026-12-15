@@ -6,3 +6,14 @@ pixie/screens/carousel_screen.py
 pixie/screens/list_menu_screen.py
 pixie/status_bar.py
 tools/system/settings.py
+flint/ui/monitor_unavailable.py
+flint/ui/nexmon_unavailable.py
+pixie/screens/bootstrap_screen.py
+pixie/screens/detail_screen.py
+pixie/screens/file_browser_screen.py
+pixie/screens/form_screen_base.py
+pixie/screens/output_screen.py
+pixie/screens/rich_output_screen.py
+pixie/screens/virtual_keyboard_screen.py
+pixie/screens/warning_screen.py
+pixie/widgets/modal.py

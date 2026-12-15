@@ -132,3 +132,19 @@ def test_list_menu_exit_item_and_hints_are_translated():
         assert with_exit._items[-1].label == "Sair"
     finally:
         pixie_i18n.set_translator(None)
+
+
+def test_modal_translates_default_buttons(use_language):
+    from pixie.widgets.modal import Modal
+
+    use_language("pt_BR", {"YES": "SIM", "NO": "NÃO"})
+    modal = Modal("Delete?", "x")
+    assert (modal._confirm, modal._cancel) == ("SIM", "NÃO")
+
+
+def test_form_footer_translates_hints(use_language):
+    from pixie.screens.form_screen_base import FormRow, FormScreenBase
+
+    use_language("pt_BR", {"Scroll": "Rolar", "Edit": "Editar", "Back": "Voltar"})
+    screen = FormScreenBase(title="T", rows=[FormRow("a", "A", "string", "")], button_label=None)
+    assert screen._key_hints() == [("▲▼", "Rolar"), ("◄ ►", "Editar"), ("ESC", "Voltar")]

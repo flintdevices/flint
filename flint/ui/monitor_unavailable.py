@@ -7,6 +7,7 @@ from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import WARNING
 from pixie.key_hints import render_key_hints
 from pixie.primitives import HEADER_H, draw_tool_header
+from flint.core.i18n import tr
 
 
 _BODY = [
@@ -106,4 +107,4 @@ def render_no_monitor(
         draw.text((4, y), line, fill=color, font=font)
         y += 12
 
-    render_key_hints(draw, img, [("OK", "Check again"), ("ESC", "Exit")], text_color=t.muted)
+    render_key_hints(draw, img, [("OK", tr("Check again")), ("ESC", tr("Exit"))], text_color=t.muted)

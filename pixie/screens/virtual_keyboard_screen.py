@@ -12,6 +12,7 @@ from pixie.layout import glyph_height
 from pixie.primitives import HEADER_H, draw_tool_header
 from pixie.theme_provider import MockThemeProvider
 from pixie.tokens import TEXT_INVERSE, TEXT_SIZE
+from pixie.i18n import tr
 
 
 def _draw_glow(
@@ -182,5 +183,5 @@ class VirtualKeyboardScreen:
                     lw = len(label) * 5
                 draw.text((x + (key_w - lw) // 2, y + 1), label, fill=lc, font=lf)
 
-        hints = [("▲▼◄ ►", "Move"), ("OK", "Type"), ("TAB", "Shift"), ("ESC", "Cancel")]
+        hints = [("▲▼◄ ►", tr("Move")), ("OK", tr("Type")), ("TAB", tr("Shift")), ("ESC", tr("Cancel"))]
         render_key_hints(draw, img, hints, text_color=t.muted)

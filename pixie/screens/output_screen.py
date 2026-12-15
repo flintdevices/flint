@@ -10,6 +10,7 @@ from pixie.key_hints import HINT_H, render_key_hints
 from pixie.theme_provider import MockThemeProvider
 from pixie.tokens import WARNING, ERROR, SUCCESS
 from pixie.widgets.scrollbar import draw_scrollbar
+from pixie.i18n import tr
 
 # #152: OutputScreen.lines was an unbounded list. A high-frequency tool
 # (tshark, ping without -c, airodump-ng verbose mode) left running appends
@@ -118,5 +119,5 @@ class OutputScreen:
                 accent=t.accent,
             )
 
-        back_label = "Stop" if self.status == "RUNNING" else "Back"
+        back_label = tr("Stop") if self.status == "RUNNING" else tr("Back")
         render_key_hints(draw, img, [("ESC", back_label)], text_color=t.muted)

@@ -16,6 +16,7 @@ from pixie.tokens import FORM_RADIUS, STONE_700, TEXT_MUTED, TEXT_SIZE
 from pixie.widgets.toggle_switch import ToggleSwitch
 from pixie.widgets.scrollbar import draw_scrollbar
 from pixie.widgets.string_editor import StringEditor
+from pixie.i18n import tr
 
 if TYPE_CHECKING := False:
     pass
@@ -136,8 +137,8 @@ class FormScreenBase:
     def _key_hints(self) -> list[tuple[str, str]]:
         """Text footer, used only when the form has no slot actions."""
         if self._show_button:
-            return [("▲▼", "Scroll"), ("◄ ►", "Edit"), ("OK", self._button_label.title() if self._button_label else "Run")]
-        return [("▲▼", "Scroll"), ("◄ ►", "Edit"), ("ESC", "Back")]
+            return [("▲▼", tr("Scroll")), ("◄ ►", tr("Edit")), ("OK", tr(self._button_label.title()) if self._button_label else tr("Run"))]
+        return [("▲▼", tr("Scroll")), ("◄ ►", tr("Edit")), ("ESC", tr("Back"))]
 
     def _action_labels(self) -> list[str] | None:
         """Positional footer labels for keys 4–8 (ADR-0022), or None.
@@ -150,7 +151,7 @@ class FormScreenBase:
         """
         if self._button_label is None or not self._has_keyboard:
             return None
-        return [self._button_label.title()]
+        return [tr(self._button_label.title())]
 
     def on_key(self, key: str) -> str | tuple | None:
         if self._editor is not None:

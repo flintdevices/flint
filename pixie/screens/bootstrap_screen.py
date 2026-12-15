@@ -12,6 +12,7 @@ from pixie.tokens import (
     VOID, BG_SECONDARY, STONE_700, TEXT_PRIMARY, TEXT_MUTED, CYAN_500, ERROR, WARNING,
     TEXT_SIZE,
 )
+from pixie.i18n import tr
 
 if TYPE_CHECKING:
     from pixie.render_target import RenderTarget
@@ -191,5 +192,5 @@ class BootstrapScreen:
             draw.text((_PAD_X, y + 1), f"  {name}", font=font_xs, fill=TEXT_PRIMARY)
             y += _ROW_H
 
-        hints = [("OK", "Continue"), ("ESC", "Exit")]
+        hints = [("OK", tr("Continue")), ("ESC", tr("Exit"))]
         render_key_hints(draw, img, hints=hints)

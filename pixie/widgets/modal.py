@@ -4,6 +4,7 @@ from typing import Callable, TYPE_CHECKING
 from pixie.font import load_font, load_icon_font
 from pixie.layout import text_row_height
 from pixie.tokens import BG_ELEVATED, STONE_600, TEXT_INVERSE, TEXT_PRIMARY, VOID, TEXT_SIZE, CYAN_500, TEXT_MUTED
+from pixie.i18n import N_, tr
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -21,15 +22,15 @@ class Modal:
         self,
         title: str,
         message: str,
-        confirm: str = "YES",
-        cancel: str = "NO",
+        confirm: str = N_("YES"),
+        cancel: str = N_("NO"),
         on_result: Callable[[bool], None] = lambda _: None,
         sprite: str | None = None,
     ) -> None:
         self._title = title
         self._message = message
-        self._confirm = confirm
-        self._cancel = cancel
+        self._confirm = tr(confirm)
+        self._cancel = tr(cancel)
         self._on_result = on_result
         self._sprite = sprite
         self._focus = 0
