@@ -61,6 +61,38 @@ The sweep now opens a non-promiscuous HAL socket for one 2-second window, closes
 it, waits the existing 3-second settle, then changes channel. This latest
 approach still needs user-coordinated hardware verification.
 
+### Amendment — 2026-12-14: hop cap after a reproduced wedge on the per-window design
+
+A fresh-boot `cpz` run with the per-window + 3-second-settle design still
+reproduced the failure: `nexutil channel 1 timed out after 3 seconds`, with
+no kernel `brcmfmac -110`, SDIO, or MMC log at all. A follow-up read-only
+`flint-nexmon-toggle status` probe (no mode or channel change) also timed
+out, showing the firmware's command path was fully dead, not just slow to
+accept a chanspec change — matching the user's report that only a reboot
+restores it. This is the fourth distinct mitigation (plain Scapy sockets,
+persistent `promisc=True`, persistent `promisc=False`, the current per-window
+design) to hit this same class of failure, and none of them produces a
+matching kernel-level error to debug further.
+
+Because the wedge is intermittent and not reliably tied to a fixed channel,
+hop count, or settle duration (an earlier 12-13 run completed 116 channel
+changes over 10 minutes with no failure), no in-session retry or timing
+change can be proven to prevent it, and none can recover from it once the
+firmware's command path is dead. The only available lever is reducing how
+many chanspec IOCTLs a single sweep issues:
+
+- `_POST_CAPTURE_SETTLE_S` increased from 3.0 to 5.0 seconds.
+- A new `_MAX_CHANNEL_CHANGES_PER_SWEEP` (60) caps chanspec changes per
+  sweep. Once reached, the sweep stops hopping and keeps listening on the
+  last channel set, with no further `nexutil channel` calls or settle waits,
+  for the rest of that tool session.
+
+This remains a mitigation, not a fix: a session can still hit the wedge
+before reaching the cap, and `exit_monitor_mode()` (`nexutil -m0`) itself can
+time out afterward, which the caller already tolerates (`DeviceFinder.deinit`
+swallows that exception). Recovery from an actual wedge still requires a
+device reboot.
+
 ## Consequences
 
 - No onboard channel change is issued while a beacon capture window is open.

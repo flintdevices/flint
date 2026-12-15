@@ -295,3 +295,68 @@ per-window implementation has not reached capture on hardware yet because
   discard them.
 - This handoff is an added repository document:
   `docs/superpowers/handoffs/2026-12-14-cpz-nexmon-device-finder.md`.
+
+## Continuation — 2026-12-14, later the same day
+
+The device was rebooted by the user, then Device Finder was run again under
+the deployed per-window + 3-second-settle design from this handoff. The same
+class of failure reproduced immediately: `channel hop: flint-nexmon-toggle
+channel failed: nexutil channel 1 timed out after 3 seconds`.
+
+Read-only evidence gathered on the fresh boot (uptime ~5 minutes):
+
+- No `brcmfmac -110`, SDIO, or MMC log entries at all this boot — not even a
+  promiscuous-mode log line, consistent with the current non-promiscuous
+  per-window capture.
+- SSH to `cpz` goes over USB Ethernet (`eth0`, `r8152`), not `wlan0` — device
+  reachability over SSH does not imply Wi-Fi/Nexmon health.
+- `wlan0` was `NM-MANAGED: no` (reason 75) but still held its prior DHCP IP
+  (leftover kernel state, not NetworkManager activity).
+- With the user's explicit one-time authorization, a bounded, read-only
+  `flint-nexmon-toggle status` probe (no mode/channel change) was run and
+  **also timed out** (`nexutil status timed out after 3 seconds`). This is
+  new evidence: the firmware's command path was fully dead, not merely slow
+  to accept a chanspec change.
+
+This is the fourth distinct onboard-sweep mitigation (across this and the
+earlier handoff history) to hit this same class of failure with zero kernel
+evidence, and the failure remains intermittent (a 2026-12-13 run completed
+116 channel changes over 10 minutes with none). Per the user's direction, the
+response was a mitigation that reduces exposure rather than another blind
+timing tweak:
+
+- `tools/wifi/_iface.py`: `_POST_CAPTURE_SETTLE_S` raised 3.0 → 5.0s; new
+  `_MAX_CHANNEL_CHANGES_PER_SWEEP = 60` stops hopping (keeps listening on the
+  last channel, no more `nexutil channel` calls) once a sweep has made that
+  many chanspec changes. See the ADR-0040 2026-12-14 amendment for full
+  reasoning.
+- New test: `test_windowed_sweep_stops_hopping_after_max_channel_changes` in
+  `tests/test_wifi_iface_monitor_source.py`.
+- Verified: targeted wifi/device-finder test files (118 tests) and
+  `make lint` both pass. Full suite not rerun (focused-tests convention).
+  No hardware verification yet — this change has **not** been deployed or
+  exercised on `cpz`.
+
+This does not fix the underlying wedge — it only bounds how many chanspec
+IOCTLs one session can issue, and a session can still hit the wedge before
+reaching the cap. `exit_monitor_mode()` can still time out afterward; that
+is pre-existing, tolerated behavior (`DeviceFinder.deinit` swallows it), not
+something this change touches. Recovery from an actual wedge still requires
+a reboot.
+
+### Next-agent checklist (continuation)
+
+- Do not deploy or exercise this change on hardware without the user's
+  explicit go-ahead; the device may need a reboot first if the current
+  session is already wedged from the status probe above (unconfirmed either
+  way — no further Nexmon calls were made after the probe).
+- If/when hardware-verifying: expect graceful single-channel degradation
+  after 60 chanspec changes (~20 cycles through channels 1/6/11) rather than
+  a hard stop; confirm this shows up correctly in Device Finder's network
+  list (still populates, just stops gaining new-channel networks).
+- The deeper, still-open question is unchanged from the original handoff:
+  why `nexutil` IOCTLs (including plain status reads) can hang indefinitely
+  on this firmware with no kernel-level trace, and whether that is fixable
+  at all from userspace, or is a hard limitation of the nexmon CYW43439
+  patch that should be documented as a known limitation of
+  `monitor_source=onboard` channel hopping rather than chased further.
