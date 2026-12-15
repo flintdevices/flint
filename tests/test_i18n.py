@@ -72,3 +72,19 @@ def test_available_languages_lists_english_first_then_catalogs(use_language):
 
 def test_available_languages_without_catalogs_is_english_only(tmp_path):
     assert i18n.available_languages(tmp_path) == ["en"]
+
+
+def test_compiled_catalogs_are_declared_as_package_data():
+    import tomllib
+    from pathlib import Path
+
+    data = tomllib.loads((Path(__file__).parent.parent / "pyproject.toml").read_text())
+    assert "locale/*/LC_MESSAGES/*.mo" in data["tool"]["setuptools"]["package-data"]["flint"]
+
+
+def test_babel_is_a_dev_dependency():
+    import tomllib
+    from pathlib import Path
+
+    data = tomllib.loads((Path(__file__).parent.parent / "pyproject.toml").read_text())
+    assert any(dep.lower().startswith("babel") for dep in data["project"]["optional-dependencies"]["dev"])

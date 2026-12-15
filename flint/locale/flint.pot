@@ -1,0 +1,98 @@
+# Translations template for flint.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the flint project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: flint VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-15 12:10-0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+msgid "! Tool Error"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Beep"
+msgstr ""
+
+msgid ""
+"Configure theme, display, and device preferences.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Cycle"
+msgstr ""
+
+msgid "Exit"
+msgstr ""
+
+msgid "Exit app"
+msgstr ""
+
+msgid "Home"
+msgstr ""
+
+msgid "Menu"
+msgstr ""
+
+msgid "Navigate"
+msgstr ""
+
+msgid "Open"
+msgstr ""
+
+msgid "Scan"
+msgstr ""
+
+msgid "Scroll"
+msgstr ""
+
+msgid "Select"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Shell Tools"
+msgstr ""
+
+msgid "Shortcut ▲"
+msgstr ""
+
+msgid "Shortcut ►"
+msgstr ""
+
+msgid "Shortcut ▼"
+msgstr ""
+
+msgid "Shortcut ◄"
+msgstr ""
+
+msgid "System"
+msgstr ""
+
+msgid "Theme"
+msgstr ""
+
+msgid "h:help"
+msgstr ""
+
+msgid "scan"
+msgstr ""
+
