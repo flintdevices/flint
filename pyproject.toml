@@ -33,6 +33,7 @@ key-hint-guard = "flint.lint.key_hint_guard:main"
 raw-color-guard = "flint.lint.raw_color_guard:main"
 daemon-guard = "flint.lint.daemon_guard:main"
 i18n-guard = "flint.lint.i18n_guard:main"
+i18n-check = "flint.lint.i18n_check:main"
 
 [build-system]
 requires = ["setuptools>=84.2.1"]

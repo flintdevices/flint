@@ -435,3 +435,12 @@ from flint.ui.key_hints import render_key_hints, HINT_H
 # Drawing primitives
 from flint.ui.primitives import draw_button, draw_badge, draw_card, draw_alert
 ```
+
+## Translations
+
+User-visible text is translated with gettext (`docs/i18n.md`, ADR-0042).
+Write it translatable from the first draft: `tr("…")` for labels and titles,
+`N_("…")` for `name`/`category`/`help_text` class attributes (inside `pixie/`
+import from `pixie.i18n`), placeholders in the msgid, no concatenation of
+translated pieces. Before the PR run `/i18n-sync` so the catalogs and
+`flint/lint/i18n_migrated.txt` are updated.

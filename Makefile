@@ -15,7 +15,7 @@ _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
-.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy deploy-fast deploy-require-host run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship i18n-extract i18n-compile i18n-init
+.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy deploy-fast deploy-require-host run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship i18n-extract i18n-update i18n-check i18n-status i18n-compile i18n-init
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airodump-ng aplay arp-scan avahi-browse \
@@ -42,12 +42,25 @@ check-tools:
 	  echo "All tool binaries present."; \
 	fi
 
-I18N_KEYWORDS := -k tr -k N_ -k ptr:1c,2 -k ntr:1,2
-
 i18n-extract:
-	mkdir -p flint/locale
-	$(VENV)/bin/pybabel extract -F babel.cfg $(I18N_KEYWORDS) --no-location --sort-output \
-	  --project flint -o flint/locale/flint.pot .
+	$(VENV)/bin/python -m flint.lint.i18n_extract
+
+# Re-extract, then merge new/changed messages into every language catalog.
+# Changed English text becomes a fuzzy entry (previous msgid kept) for review;
+# removed messages are dropped (git history keeps them).
+i18n-update: i18n-extract
+	@if ls flint/locale/*/LC_MESSAGES/flint.po >/dev/null 2>&1; then \
+	  $(VENV)/bin/pybabel update -D flint -i flint/locale/flint.pot -d flint/locale \
+	    --ignore-obsolete --previous; \
+	else \
+	  echo "[i18n] no catalogs to update"; \
+	fi
+
+i18n-check:
+	$(VENV)/bin/i18n-check
+
+i18n-status:
+	$(VENV)/bin/i18n-check --status
 
 # make i18n-init LANG_CODE=pt_BR
 i18n-init:
@@ -100,7 +113,7 @@ test-pixie:
 	@rm -rf /tmp/pixie-isolated-venv
 
 lint:
-	$(RUFF) check . && $(MYPY) flint/ tools/ && $(VENV)/bin/lint-imports && $(VENV)/bin/draw-guard && $(VENV)/bin/shell-override-guard && $(VENV)/bin/key-hint-guard && $(VENV)/bin/raw-color-guard && $(VENV)/bin/daemon-guard && $(VENV)/bin/i18n-guard
+	$(RUFF) check . && $(MYPY) flint/ tools/ && $(VENV)/bin/lint-imports && $(VENV)/bin/draw-guard && $(VENV)/bin/shell-override-guard && $(VENV)/bin/key-hint-guard && $(VENV)/bin/raw-color-guard && $(VENV)/bin/daemon-guard && $(VENV)/bin/i18n-guard && $(VENV)/bin/i18n-check
 
 # Two things are required below, not cosmetic, to keep /opt/flint/tools in
 # sync with what the running flint actually imports:

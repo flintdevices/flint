@@ -11,6 +11,10 @@ These tools are intended for authorized security testing, penetration testing on
 4. Run `make test` — registry validates the contract automatically
 5. Open a PR
 
+User-visible text must be translatable: `tr("…")` for labels, `N_("…")` for
+`name`, `category` and `help_text`. Run `/i18n-sync` before opening the PR (see
+[docs/i18n.md](../docs/i18n.md)).
+
 Place tools in the relevant subdirectory (`tools/wifi/`, `tools/net/`, `tools/rf/`, `tools/nfc/`, `tools/system/`, etc.). ShellTools go in `<category>/shell_tools/` next to their YAML. Create a new directory if a new category is justified. Naming convention: `tools/<category>/<tool_id>.py`.
 
 ## Mandatory contract
