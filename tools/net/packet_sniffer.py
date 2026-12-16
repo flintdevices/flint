@@ -346,8 +346,10 @@ ESC     Exit
         else:
             live_status = tr("LIVE") if capturing else tr("IDLE")
             header_status = f"{iface[:10]} · {live_status}"
+        sniffer_title = tr("SNIFFER")
+        view_label = tr(_VIEWS[view_idx]).upper()
         draw_tool_header(
-            c, img, f"{tr('SNIFFER')} · {tr(_VIEWS[view_idx]).upper()}",
+            c, img, f"{sniffer_title} · {view_label}",
             title_color=_t.accent, bg_color=_t.status_bg,
             status_text=header_status,
         )

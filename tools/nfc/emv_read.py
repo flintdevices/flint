@@ -235,7 +235,8 @@ ESC     Exit; in the details, back to the retry screen
         try:
             self._save_msg = (tr("SAVED"), _save_result(self._result, self._found))
         except Exception as exc:
-            self._save_msg = (tr("SAVE"), f"{tr('ERR')}: {exc}"[:64])
+            err_label = tr("ERR")
+            self._save_msg = (tr("SAVE"), f"{err_label}: {exc}"[:64])
         if self._detail is not None:
             extra = []
             if self._save_msg is not None:
