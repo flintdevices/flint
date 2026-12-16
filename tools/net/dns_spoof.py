@@ -17,6 +17,7 @@ from typing import Any, Callable
 
 
 from flint.core.dependency import Dependency
+from flint.core.i18n import N_, tr
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
@@ -72,16 +73,16 @@ class _StaticHTTPHandler(http.server.BaseHTTPRequestHandler):
 @flint_tool
 class DNSSpoofTool(NavigationMixin):
     id = "dns_spoof"
-    name = "DNS Spoof"
-    category = "Network"
+    name = N_("DNS Spoof")
+    category = N_("Network")
     icon = chr(0xF630)  # fa-masks-theater
-    help_text = """\
+    help_text = N_("""\
 Responds to DNS queries with a spoofed IP address.
 
 # Controls
 OK      Start / stop
 ESC     Exit
-"""
+""")
 
     dependencies = [
         Dependency(name="ettercap", required=True),
@@ -100,8 +101,8 @@ ESC     Exit
         self._sites = _SITES
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="iface", label="Iface", type="string", default="wlan0"),
-        ParamDef(key="site", label="Site", type="enum",
+        ParamDef(key="iface", label=N_("Iface"), type="string", default="wlan0"),
+        ParamDef(key="site", label=N_("Site"), type="enum",
                  default=_SITES[0] if _SITES else "", choices=_SITES),
     ]
 
@@ -146,18 +147,18 @@ ESC     Exit
         default_iface = self._iface if self._iface in ifaces else ifaces[0]
 
         self._param_screen = ParamScreen(
-            title="DNS Spoof",
+            title=tr("DNS Spoof"),
             params=[
                 ParamDef(
                     key="iface",
-                    label="Iface",
+                    label=tr("Iface"),
                     type="iface",
                     default=default_iface,
                     choices=ifaces,
                 ),
                 ParamDef(
                     key="site",
-                    label="Site",
+                    label=tr("Site"),
                     type="enum",
                     default=self._site,
                     choices=self._sites,
@@ -209,12 +210,12 @@ ESC     Exit
         if self._error:
             font_xs = _default_font(_t.font_size_xs)
             y = HEADER_H + _PAD_Y + 4
-            c.text((_PAD_X, y), "ERROR:", fill=ERROR, font=font_xs)
+            c.text((_PAD_X, y), tr("ERROR:"), fill=ERROR, font=font_xs)
             y += _ROW_H
             for chunk in [self._error[i : i + 44] for i in range(0, min(len(self._error), 88), 44)]:
                 c.text((_PAD_X, y), chunk, fill=ERROR, font=font_xs)
                 y += _ROW_H - 2
-            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", tr("Retry")), ("ESC", tr("Exit"))], text_color=_t.muted)
             return
 
         if self._param_screen is not None:
@@ -231,14 +232,14 @@ ESC     Exit
         return None
 
     def _render_status(self, c: ScaledDraw, img, _t: Any) -> None:
-        status_text = "RUNNING" if self._running else "STOPPED"
+        status_text = tr("RUNNING") if self._running else tr("STOPPED")
         fields = [
-            DetailField("status", "Status", status_text, accent=self._running),
-            DetailField("iface",  "Iface",  self._iface),
-            DetailField("site",   "Site",   self._site),
-            DetailField("error",  "Error",  self._error or "—"),
+            DetailField("status", tr("Status"), status_text, accent=self._running),
+            DetailField("iface",  tr("Iface"),  self._iface),
+            DetailField("site",   tr("Site"),   self._site),
+            DetailField("error",  tr("Error"),  self._error or "—"),
         ]
-        screen = DetailScreen(title="DNS SPOOF ●", fields=fields, module_name="dns_spoof")
+        screen = DetailScreen(title=tr("DNS SPOOF ●"), fields=fields, module_name=self.id)
         screen.render(c, img, _t)
 
     # ------------------------------------------------------------------

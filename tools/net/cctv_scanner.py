@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from flint.config import DISPLAY_HEIGHT, DISPLAY_WIDTH
 from flint.display.image_utils import jpeg_to_rgb
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.config import _default_font
@@ -57,7 +58,7 @@ def _skip_ip(ip: str) -> bool:
             or ip.startswith("169.254."))
 
 
-_MODES = ["LAN", "Single"]
+_MODES = [N_("LAN"), N_("Single")]
 
 _VIEW_STATS   = 0
 _VIEW_CAMERAS = 1
@@ -85,10 +86,10 @@ _DETAIL_LABEL_W = 44
 @flint_tool
 class CctvScannerTool:
     id = "cctv_scanner"
-    name = "CCTV Scanner"
-    category = "Network"
+    name = N_("CCTV Scanner")
+    category = N_("Network")
     icon = ""
-    help_text = """\
+    help_text = N_("""\
 Discovers IP cameras on the local network and attempts default credentials.
 
 # Controls
@@ -97,12 +98,12 @@ OK / 4  Scan / stop; select camera
 ▲▼      Navigate camera list
 ▶       Camera list view
 ESC     Exit / go back
-"""
+""")
 
     _MODES = _MODES
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="mode", label="Mode", type="enum", default=_MODES[0], choices=_MODES),
+        ParamDef(key="mode", label=N_("Mode"), type="enum", default=_MODES[0], choices=_MODES),
     ]
 
     def __init__(self) -> None:
@@ -168,7 +169,13 @@ ESC     Exit / go back
 
     def init(self, ctx: "FlintContext") -> None:
         self._ctx = ctx
-        self._set(stop=False, selected_idx=0, detail_scroll=0)
+        self._set(
+            stop=False,
+            selected_idx=0,
+            detail_scroll=0,
+            status=tr("Idle"),
+            stream_status=tr("Connecting..."),
+        )
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._set(stop=True, stream_stop=True)
@@ -180,15 +187,17 @@ ESC     Exit / go back
     def _worker(self) -> None:
         self._set(stop=False, cameras=[], scroll=0, selected_idx=0,
                   stats={"scanned": 0, "cameras": 0, "streams": 0, "creds": 0},
-                  status="Starting...")
+                  status=tr("Starting..."))
         try:
             mode = _MODES[self._mode_idx]
             if mode == "LAN":
                 targets = self._arp_hosts()
-                self._set(status=f"LAN: {len(targets)} hosts")
+                self._set(status=tr("LAN: {count} hosts").format(count=len(targets)))
             else:
                 targets = self._gateway_hosts()
-                self._set(status=f"Single: {targets[0] if targets else 'none'}")
+                self._set(status=tr("Single: {target}").format(
+                    target=targets[0] if targets else tr("none")
+                ))
 
             total = len(targets)
             cams = 0
@@ -198,7 +207,9 @@ ESC     Exit / go back
             for idx, ip in enumerate(targets):
                 if self._get("stop"):
                     break
-                self._set(status=f"{idx + 1}/{total}: {ip}")
+                self._set(status=tr("{current}/{total}: {ip}").format(
+                    current=idx + 1, total=total, ip=ip
+                ))
                 with self._lock:
                     stats = dict(self._stats)
                     stats["scanned"] = idx + 1
@@ -220,9 +231,11 @@ ESC     Exit / go back
                         }
 
             self._save_loot()
-            self._set(status=f"Done: {cams} cams, {streams} streams")
+            self._set(status=tr("Done: {cameras} cams, {streams} streams").format(
+                cameras=cams, streams=streams
+            ))
         except Exception as exc:
-            self._set(status=f"Error: {exc}")
+            self._set(status=tr("Error: {error}").format(error=exc))
         finally:
             self._set(scanning=False)
 
@@ -240,12 +253,12 @@ ESC     Exit / go back
     # ------------------------------------------------------------------
 
     def _stream_worker(self, url: str, creds: tuple[str, str] | None) -> None:
-        self._set(frame=None, stream_status="Connecting...")
+        self._set(frame=None, stream_status=tr("Connecting..."))
         raw: socket.socket | None = None
         try:
             m = re.match(r"(https?)://([^/:]+)(?::(\d+))?(/[^?#]*)?$", url)
             if not m:
-                self._set(stream_status="Bad URL")
+                self._set(stream_status=tr("Bad URL"))
                 return
             scheme = m.group(1)
             host   = m.group(2)
@@ -278,7 +291,7 @@ ESC     Exit / go back
                     return
                 chunk = sock.recv(4096)
                 if not chunk:
-                    self._set(stream_status="No data")
+                    self._set(stream_status=tr("No data"))
                     return
                 buf += chunk
             buf = buf.split(b"\r\n\r\n", 1)[1]
@@ -302,11 +315,11 @@ ESC     Exit / go back
                     buf = b""  # garbage / no markers found; reset
                 chunk = sock.recv(8192)
                 if not chunk:
-                    self._set(stream_status="Stream ended")
+                    self._set(stream_status=tr("Stream ended"))
                     break
                 buf += chunk
         except Exception as exc:
-            self._set(stream_status=f"Error: {exc}")
+            self._set(stream_status=tr("Error: {error}").format(error=exc))
         finally:
             if raw is not None:
                 raw.close()
@@ -469,7 +482,7 @@ ESC     Exit / go back
 
         subnet = self._local_subnet()
         if subnet:
-            self._set(status=f"Ping sweep {subnet}.0/24…")
+            self._set(status=tr("Ping sweep {subnet}.0/24…").format(subnet=subnet))
             self._ping_sweep(subnet)
 
         try:
@@ -629,7 +642,7 @@ ESC     Exit / go back
             lines.append(("User", user))
             lines.append(("Pass", passwd))
         else:
-            lines.append(("Creds", "none"))
+            lines.append(("Creds", tr("none")))
         if cam["streams"]:
             for i, s in enumerate(cam["streams"]):
                 lines.append((f"RTSP{i + 1}", s))
@@ -637,7 +650,7 @@ ESC     Exit / go back
             for i, s in enumerate(cam["mjpeg_urls"]):
                 lines.append((f"MJPG{i + 1}", s))
         if not cam["streams"] and not cam["mjpeg_urls"]:
-            lines.append(("Streams", "none"))
+            lines.append(("Streams", tr("none")))
         return lines
 
     # ------------------------------------------------------------------
@@ -798,19 +811,19 @@ ESC     Exit / go back
             [(dot_x, content_top + 1), (dot_x + 7, content_top + 8)],
             fill=dot_color,
         )
-        c.text((_PAD_X, content_top), f"[{mode}]", font=font_xs, fill=_t.muted)
+        c.text((_PAD_X, content_top), f"[{tr(mode)}]", font=font_xs, fill=_t.muted)
         content_top += _ROW_H
 
         # Stats grid
         _GRID_H = 80
         grid = StatsGrid(cards=[
-            StatCard(label="SCN",  value=str(stats["scanned"]),
+            StatCard(label=tr("SCN"),  value=str(stats["scanned"]),
                      color=_t.accent if stats["scanned"] > 0 else _t.muted),
-            StatCard(label="CAM",  value=str(stats["cameras"]),
+            StatCard(label=tr("CAM"),  value=str(stats["cameras"]),
                      color=_t.accent if stats["cameras"] > 0 else _t.muted),
-            StatCard(label="STR",  value=str(stats["streams"]),
+            StatCard(label=tr("STR"),  value=str(stats["streams"]),
                      color=_t.accent if stats["streams"] > 0 else _t.muted),
-            StatCard(label="CRED", value=str(stats["creds"]),
+            StatCard(label=tr("CRED"), value=str(stats["creds"]),
                      color=SUCCESS  if stats["creds"]   > 0 else _t.muted),
         ])
         grid.render(c, img, (_PAD_X, content_top, w - _PAD_X * 2, _GRID_H))
@@ -842,13 +855,17 @@ ESC     Exit / go back
                         font=font_xs, fill=_t.muted,
                     )
             else:
-                c.text((_PAD_X, list_top), "No cameras found yet",
+                c.text((_PAD_X, list_top), tr("No cameras found yet"),
                           font=font_xs, fill=_t.muted)
 
         c.text((_PAD_X, status_y), status[:42], font=font_xs, fill=_t.muted)
 
         assert self._ctx is not None
-        render_action_bar(c, img, ["Stop" if scanning else "Scan", "Mode"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+        render_action_bar(
+            c, img, [tr("Stop") if scanning else tr("Scan"), tr("Mode")],
+            base_centers=self._ctx.capabilities.action_slot_centers,
+            key_labels=self._ctx.capabilities.action_slot_key_labels,
+        )  # keys 4, 5
 
     def _render_cameras(
         self,
@@ -866,7 +883,7 @@ ESC     Exit / go back
         footer_y    = h - HINT_H
 
         # Page title
-        c.text((_PAD_X, content_top), f"Cameras ({len(cameras)})",
+        c.text((_PAD_X, content_top), tr("Cameras ({count})").format(count=len(cameras)),
                   font=font_xs, fill=_t.fg)
         content_top += _ROW_H
         c.line([(0, content_top), (w, content_top)], fill=_t.muted)
@@ -876,9 +893,9 @@ ESC     Exit / go back
             # Column header row
             c.rectangle([(0, content_top), (w, content_top + _ROW_H - 1)],
                            fill=_t.status_bg)
-            c.text((_PAD_X,       content_top + 2), "IP",    font=font_xs, fill=_t.muted)
-            c.text((_PAD_X + 100, content_top + 2), "BRAND", font=font_xs, fill=_t.muted)
-            c.text((_PAD_X + 210, content_top + 2), "INFO",  font=font_xs, fill=_t.muted)
+            c.text((_PAD_X,       content_top + 2), tr("IP"),    font=font_xs, fill=_t.muted)
+            c.text((_PAD_X + 100, content_top + 2), tr("BRAND"), font=font_xs, fill=_t.muted)
+            c.text((_PAD_X + 210, content_top + 2), tr("INFO"),  font=font_xs, fill=_t.muted)
             content_top += _ROW_H
 
             max_rows = (footer_y - content_top) // _ROW_H
@@ -898,12 +915,17 @@ ESC     Exit / go back
                 c.text((_PAD_X + 100, ry + 2), cam["brand"][:8] + cred_mark, font=font_xs, fill=tc)
                 c.text((_PAD_X + 210, ry + 2), info,                         font=font_xs, fill=tc)
         else:
-            c.text((_PAD_X, content_top), "No cameras found yet",
+            c.text((_PAD_X, content_top), tr("No cameras found yet"),
                       font=font_xs, fill=_t.muted)
 
         render_key_hints(
             c, img,
-            hints=[("OK", "Detail"), ("▲▼", "Move"), ("◀", "Stats"), ("ESC", "Exit")],
+            hints=[
+                ("OK", tr("Detail")),
+                ("▲▼", tr("Move")),
+                ("◀", tr("Stats")),
+                ("ESC", tr("Exit")),
+            ],
             text_color=_t.muted,
         )
 
@@ -955,7 +977,7 @@ ESC     Exit / go back
             is_cred = label in ("User", "Pass")
             val_color = SUCCESS if is_cred else _t.fg
 
-            c.text((_PAD_X,         ry + 2), label[:5].upper(), font=font_xs, fill=_t.muted)
+            c.text((_PAD_X,         ry + 2), tr(label).upper()[:5], font=font_xs, fill=_t.muted)
             c.text((_DETAIL_LABEL_W, ry + 2), value[:avail_chars], font=font_xs, fill=val_color)
 
         # Scrollbar
@@ -965,10 +987,10 @@ ESC     Exit / go back
             bar_y   = content_top + (total_h - bar_h) * scroll // max(1, max_scroll)
             c.rectangle([(w - 3, bar_y), (w - 1, bar_y + bar_h)], fill=_t.fg)
 
-        hints = [("▲▼", "Scroll")]
+        hints = [("▲▼", tr("Scroll"))]
         if cam["mjpeg_urls"]:
-            hints.append(("OK", "Live"))
-        hints.append(("ESC", "List"))
+            hints.append(("OK", tr("Live")))
+        hints.append(("ESC", tr("List")))
         render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def _render_stream(
@@ -985,7 +1007,7 @@ ESC     Exit / go back
         else:
             w, h = img.width, img.height
             font_sm = _default_font(_t.font_size_sm)
-            msg = status or "Connecting..."
+            msg = status or tr("Connecting...")
             try:
                 tw = int(c.textlength(msg, font=font_sm))
             except Exception:
@@ -993,4 +1015,4 @@ ESC     Exit / go back
             c.text(((w - tw) // 2, h // 2 - 6), msg,
                       font=font_sm, fill=_t.muted)
 
-        render_key_hints(c, img, hints=[("ESC", "Detail")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("ESC", tr("Detail"))], text_color=_t.muted)

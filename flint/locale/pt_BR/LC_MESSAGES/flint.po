@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 20:22-0300\n"
+"POT-Creation-Date: 2026-12-16 09:58-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -640,6 +640,12 @@ msgstr "JÁ EM EXECUÇÃO"
 msgid "ANALYSIS:"
 msgstr "ANÁLISE:"
 
+msgid "ANOM"
+msgstr "ANOM."
+
+msgid "ANOMALY"
+msgstr "ANOMALIA"
+
 #, python-brace-format
 msgid "AP '{ssid}' live"
 msgstr "AP '{ssid}' ativo"
@@ -767,6 +773,9 @@ msgstr "Airodump-ng"
 msgid "Alert at {_MULTISSID_THRESHOLD}+ SSIDs"
 msgstr "Alerta a partir de {_MULTISSID_THRESHOLD}+ SSIDs"
 
+msgid "Alerts"
+msgstr "Alertas"
+
 msgid "Alive Only"
 msgstr "Só ativos"
 
@@ -788,6 +797,9 @@ msgstr "Analisar e imprimir o arquivo (usar com Ler arquivo)"
 # | msgid "Analyze"
 msgid "Analyzing..."
 msgstr "Analisando..."
+
+msgid "Anomaly Detector"
+msgstr "Anomaly Detector"
 
 # | msgid "scan"
 msgid "Arp Scan"
@@ -821,6 +833,9 @@ msgstr "Início automático"
 msgid "Avahi-browse"
 msgstr "Avahi-browse"
 
+msgid "B/S"
+msgstr "B/S"
+
 #, python-brace-format
 msgid "BAT  {percent}%"
 msgstr "BAT  {percent}%"
@@ -843,6 +858,9 @@ msgstr "Nível de segurança BLE"
 
 msgid "BLUE"
 msgstr "AZUL"
+
+msgid "BRAND"
+msgstr "MARCA"
 
 msgid "BRIGHT+"
 msgstr "BRI+"
@@ -868,9 +886,15 @@ msgstr "Voltar"
 msgid "Bad RAW_Data values."
 msgstr "Valores de RAW_Data inválidos."
 
+msgid "Bad URL"
+msgstr "URL inválida"
+
 #, python-brace-format
 msgid "Bad {protocol} key data."
 msgstr "Dados de chave {protocol} inválidos."
+
+msgid "Basic shellcode only — not a msfvenom replacement."
+msgstr "Apenas shellcode básico — não substitui o msfvenom."
 
 # | msgid "Beep"
 msgid "Battery"
@@ -990,9 +1014,15 @@ msgstr "Botão {count}"
 msgid "CALIBRATING..."
 msgstr "CALIBRANDO..."
 
+msgid "CAM"
+msgstr "CÂM."
+
 # | msgid "Cancel"
 msgid "CANCELLED"
 msgstr "CANCELADO"
+
+msgid "CCTV Scanner"
+msgstr "CCTV Scanner"
 
 msgid "CH"
 msgstr "CH"
@@ -1030,6 +1060,9 @@ msgstr "COLETANDO DADOS..."
 msgid "CONCLUSION:"
 msgstr "CONCLUSÃO:"
 
+msgid "CONNECT"
+msgstr "CONECTAR"
+
 msgid "CONNECTING..."
 msgstr "CONECTANDO..."
 
@@ -1061,6 +1094,9 @@ msgstr "CRC"
 msgid "CREATED"
 msgstr "CRIADO"
 
+msgid "CRED"
+msgstr "CRED."
+
 msgid "CREDENTIALS: NOT SET"
 msgstr "CRED.: PENDENTES"
 
@@ -1077,8 +1113,17 @@ msgstr "CVM"
 msgid "Calib"
 msgstr "Calib"
 
+msgid "Callback IP (reverse) or bind address (bind; leave blank for 0.0.0.0)"
+msgstr ""
+"IP de retorno (reverse) ou endereço de escuta (bind; deixe em branco para"
+" 0.0.0.0)"
+
 msgid "Callback address for reverse payloads (empty = omit)"
 msgstr "Endereço de callback para payloads reversos (vazio = omitir)"
+
+#, python-brace-format
+msgid "Cameras ({count})"
+msgstr "Câmeras ({count})"
 
 #, python-brace-format
 msgid "Can't read file: {error}"
@@ -1119,6 +1164,10 @@ msgstr "Captura"
 
 msgid "Capture extended advertising packets"
 msgstr "Capturar pacotes de anúncio estendido"
+
+#, python-brace-format
+msgid "Capture failed: {error}"
+msgstr "Falha na captura: {error}"
 
 msgid "Capture source (e.g. wlan0 or wlan0:name=mysource)"
 msgstr "Fonte de captura (ex.: wlan0 ou wlan0:name=minhafonte)"
@@ -1168,6 +1217,31 @@ msgstr ""
 "5       Exportar CSV\n"
 "▲▼      Rolar lista\n"
 "▶ ◀     Detalhes / voltar\n"
+"ESC     Sair\n"
+
+msgid ""
+"Captures live packets on a network interface (promiscuous mode, no "
+"monitor\n"
+"mode needed) and shows live stats plus a scrollable packet log.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop capture\n"
+"4       Clear captured packets and stats\n"
+"5       Save capture as a PCAP file in loot\n"
+"◄ ►     Switch page (Stats / Log)\n"
+"▲▼      Scroll the packet log\n"
+"ESC     Exit\n"
+msgstr ""
+"Captura pacotes em tempo real em uma interface de rede (modo promíscuo, "
+"sem precisar do modo monitor) e exibe estatísticas e um registro rolável."
+"\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar captura\n"
+"4       Limpar pacotes e estatísticas\n"
+"5       Salvar captura em arquivo PCAP na pasta de arquivos\n"
+"◄ ►     Alternar página (Estatísticas / Registro)\n"
+"▲▼      Rolar o registro de pacotes\n"
 "ESC     Sair\n"
 
 msgid "Capturing..."
@@ -1460,6 +1534,13 @@ msgstr ""
 "\n"
 "Desligar o rádio também desativa o modo monitor integrado.\n"
 
+#, python-brace-format
+msgid "Connected: {peer}"
+msgstr "Conectado: {peer}"
+
+msgid "Connecting..."
+msgstr "Conectando..."
+
 msgid "Continue"
 msgstr "Continuar"
 
@@ -1547,14 +1628,23 @@ msgstr "EXCLUIR"
 msgid "DETAILS"
 msgstr "DETALHES"
 
+msgid "DNS SPOOF ●"
+msgstr "DNS SPOOF ●"
+
 msgid "DNS Server"
 msgstr "Servidor DNS"
+
+msgid "DNS Spoof"
+msgstr "DNS Spoof"
 
 msgid "DONE"
 msgstr "CONCLUÍDO"
 
 msgid "DRY"
 msgstr "SECO"
+
+msgid "DST"
+msgstr "DST"
 
 msgid "Dashboard"
 msgstr "Painel"
@@ -1672,6 +1762,26 @@ msgid "Disconnect?"
 msgstr "Desconectar?"
 
 msgid ""
+"Discovers IP cameras on the local network and attempts default "
+"credentials.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Scan / stop; select camera\n"
+"5       Switch scan mode (LAN / Single)\n"
+"▲▼      Navigate camera list\n"
+"▶       Camera list view\n"
+"ESC     Exit / go back\n"
+msgstr ""
+"Localiza câmeras IP na rede local e testa credenciais padrão.\n"
+"\n"
+"# Controles\n"
+"OK / 4  Buscar / parar; selecionar câmera\n"
+"5       Alternar modo de busca (LAN / único)\n"
+"▲▼      Navegar pela lista de câmeras\n"
+"▶       Exibir lista de câmeras\n"
+"ESC     Sair / voltar\n"
+
+msgid ""
 "Discovers associated Wi-Fi client stations.\n"
 "\n"
 "# Controls\n"
@@ -1686,6 +1796,19 @@ msgstr ""
 "OK / 4  Abrir cliente selecionado\n"
 "5       Alterar ordenação\n"
 "▲▼      Rolar\n"
+"ESC     Sair\n"
+
+msgid ""
+"Discovers hosts on the LAN using ARP requests.\n"
+"\n"
+"# Controls\n"
+"OK      Run scan\n"
+"ESC     Exit\n"
+msgstr ""
+"Localiza hosts na LAN usando requisições ARP.\n"
+"\n"
+"# Controles\n"
+"OK      Executar busca\n"
 "ESC     Sair\n"
 
 msgid ""
@@ -1722,6 +1845,10 @@ msgid_plural "Done! {n} remotes saved."
 msgstr[0] "Pronto! {n} controle salvo."
 msgstr[1] "Pronto! {n} controles salvos."
 msgstr[2] "Pronto! {n} controles salvos."
+
+#, python-brace-format
+msgid "Done: {cameras} cams, {streams} streams"
+msgstr "Concluído: {cameras} câmeras, {streams} fluxos"
 
 msgid "Download"
 msgstr "Baixar"
@@ -1797,6 +1924,9 @@ msgstr "ERRO: {value_0}"
 msgid "ERROR"
 msgstr "ERRO"
 
+msgid "ERROR:"
+msgstr "ERRO:"
+
 msgid "ERROR: AUTH NOT READY"
 msgstr "ERRO: AUTENTICAÇÃO INDISP."
 
@@ -1869,6 +1999,9 @@ msgstr "Codificador"
 
 msgid "Encryption"
 msgstr "Criptografia"
+
+msgid "Error"
+msgstr "Erro"
 
 #, python-brace-format
 msgid "Error: {error}"
@@ -2140,6 +2273,23 @@ msgstr "Gatttool"
 msgid "Generate targets from local network interface"
 msgstr "Gerar alvos a partir da interface de rede local"
 
+msgid ""
+"Generates reverse-shell and exploitation payloads for various platforms.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate options\n"
+"◄ ►     Change value\n"
+"OK      Generate\n"
+"ESC     Previous step (exit from the first screen)\n"
+msgstr ""
+"Gera payloads de shell reverso e exploração para várias plataformas.\n"
+"\n"
+"# Controles\n"
+"▲▼      Navegar pelas opções\n"
+"◄ ►     Alterar valor\n"
+"OK      Gerar\n"
+"ESC     Etapa anterior (sair na primeira tela)\n"
+
 # | msgid "Wget"
 msgid "Get DB"
 msgstr "Baixar"
@@ -2165,6 +2315,9 @@ msgstr "CALOR+"
 
 msgid "HEAT-"
 msgstr "CALOR-"
+
+msgid "HOSTS"
+msgstr "HOSTS"
 
 # | msgid "Host"
 msgid "HS"
@@ -2285,6 +2438,9 @@ msgstr "Modo ICMP"
 # | msgid "Silent"
 msgid "IDLE"
 msgstr "INATIVO"
+
+msgid "IFACE"
+msgstr "IFACE"
 
 msgid "INFO"
 msgstr "INFO"
@@ -2499,11 +2655,27 @@ msgstr "Chaves: {value_0}  Tempo: {value_1}"
 msgid "Kismet"
 msgstr "Kismet"
 
+msgid "LAN"
+msgstr "LAN"
+
+#, python-brace-format
+msgid "LAN: {count} hosts"
+msgstr "LAN: {count} dispositivos"
+
 msgid "LED lights"
 msgstr "Luzes LED"
 
+msgid "LEN"
+msgstr "TAM."
+
 msgid "LHOST"
 msgstr "LHOST"
+
+msgid "LISTEN"
+msgstr "OUVIR"
+
+msgid "LISTENER"
+msgstr "OUVINTE"
 
 msgid "LIVE"
 msgstr "AO VIVO"
@@ -2550,6 +2722,9 @@ msgstr "Lista"
 msgid "Listen"
 msgstr "Ouvir"
 
+msgid "Listener"
+msgstr "Ouvinte"
+
 #, python-brace-format
 msgid "Listening on {freq:.2f} MHz"
 msgstr "Escutando em {freq:.2f} MHz"
@@ -2560,6 +2735,9 @@ msgstr "Escutando..."
 # | msgid "Listening..."
 msgid "Listing files..."
 msgstr "Listando arquivos..."
+
+msgid "Live"
+msgstr "Ao vivo"
 
 msgid ""
 "Live capture and display of 802.11 packets in monitor mode.\n"
@@ -2618,6 +2796,9 @@ msgstr "Travar"
 msgid "Locked on the strongest signal."
 msgstr "Travado no sinal mais forte."
 
+msgid "Log"
+msgstr "Registro"
+
 msgid "Log Prefix"
 msgstr "Prefixo do log"
 
@@ -2645,6 +2826,9 @@ msgstr "MD5"
 
 msgid "MENU"
 msgstr "MENU"
+
+msgid "ML READY"
+msgstr "ML PRONTA"
 
 msgid "MODE"
 msgstr "MODO"
@@ -2715,6 +2899,10 @@ msgstr "Modo"
 msgid "Mode:    {mode}"
 msgstr "Modo:    {mode}"
 
+#, python-brace-format
+msgid "Mode: {mode}"
+msgstr "Modo: {mode}"
+
 msgid "Modules to auto-start (comma-separated)"
 msgstr "Módulos a iniciar automaticamente (separados por vírgula)"
 
@@ -2744,6 +2932,28 @@ msgstr "Interface em modo monitor"
 
 msgid "Monitors"
 msgstr "Monitores"
+
+msgid ""
+"Monitors Wi-Fi traffic and flags deviations from a learned baseline.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop monitoring\n"
+"4…8     The actions shown in the footer:\n"
+"        Start/Stop, Train on current traffic, Clear alerts\n"
+"◄ ►     Switch view (Live / Alerts / Stats)\n"
+"▲▼      Scroll alerts\n"
+"ESC     Exit\n"
+msgstr ""
+"Monitora o tráfego Wi-Fi e sinaliza desvios em relação a um padrão "
+"aprendido.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar monitoramento\n"
+"4…8     Ações exibidas no rodapé:\n"
+"        Iniciar/Parar, treinar com o tráfego atual, limpar alertas\n"
+"◄ ►     Alternar visualização (Ao vivo / Alertas / Estatísticas)\n"
+"▲▼      Rolar alertas\n"
+"ESC     Sair\n"
 
 msgid "MouseJack"
 msgstr "MouseJack"
@@ -2805,6 +3015,9 @@ msgstr "NÃO"
 # | msgid "No Fail"
 msgid "NO FIX"
 msgstr "SEM FIX"
+
+msgid "NO MODEL"
+msgstr "SEM MODELO"
 
 msgid "NO NETWORKS FOUND."
 msgstr "NENHUMA REDE ENCONTRADA."
@@ -2935,9 +3148,15 @@ msgstr "Hardware NFC não detectado"
 msgid "No Recursive"
 msgstr "Sem recursão"
 
+msgid "No alerts"
+msgstr "Sem alertas"
+
 # | msgid "No Colors"
 msgid "No beacons"
 msgstr "Nenhum beacon"
+
+msgid "No cameras found yet"
+msgstr "Nenhuma câmera encontrada ainda"
 
 msgid "No card number"
 msgstr "Sem número do cartão"
@@ -2981,6 +3200,9 @@ msgstr "Nenhum protocolo conhecido correspondeu a esta gravação."
 
 msgid "No networks found"
 msgstr "Nenhuma rede encontrada"
+
+msgid "No packets to save"
+msgstr "Não há pacotes para salvar"
 
 msgid "No peers found"
 msgstr "Nenhum par encontrado"
@@ -3026,6 +3248,10 @@ msgstr "Não é um arquivo Sub-GHz ({filetype})."
 msgid "Not a bank card"
 msgstr "Não é um cartão bancário"
 
+#, python-brace-format
+msgid "Not enough traffic ({samples} samples, need {required})"
+msgstr "Tráfego insuficiente ({samples} amostras; necessário: {required})"
+
 # | msgid "Event Count"
 msgid "Not found"
 msgstr "Não encontrado"
@@ -3033,6 +3259,9 @@ msgstr "Não encontrado"
 # | msgid "Your saved tags"
 msgid "Not saved yet."
 msgstr "Ainda não salvo."
+
+msgid "Nothing captured yet. Press OK to start sniffing."
+msgstr "Nada capturado ainda. Pressione OK para iniciar a captura."
 
 msgid "Nothing heard."
 msgstr "Nenhum sinal recebido."
@@ -3185,6 +3414,9 @@ msgstr "PAUSA"
 msgid "PAUSED"
 msgstr "PAUSADO"
 
+msgid "PAYLOAD READY"
+msgstr "PAYLOAD PRONTO"
+
 msgid "PCAP Output"
 msgstr "Saída PCAP"
 
@@ -3227,6 +3459,9 @@ msgstr "Dados do corpo POST"
 msgid "POWER"
 msgstr "LIGAR"
 
+msgid "PPS"
+msgstr "PPS"
+
 msgid "PRESENCE"
 msgstr "PRESENÇA"
 
@@ -3265,6 +3500,9 @@ msgstr "PWNAGOTCHI"
 msgid "PWR"
 msgstr "POT."
 
+msgid "Packet Sniffer"
+msgstr "Packet Sniffer"
+
 msgid "Packets to send (0 = continuous)"
 msgstr "Pacotes a enviar (0 = contínuo)"
 
@@ -3301,6 +3539,12 @@ msgid ""
 " APs"
 msgstr "Caminho do arquivo com BSSIDs alvo (um por linha); vazio = todos os APs"
 
+msgid "Path to the file to serve"
+msgstr "Caminho do arquivo a disponibilizar"
+
+msgid "Path to write generated payload"
+msgstr "Caminho para salvar o payload gerado"
+
 msgid "Path to write the generated payload"
 msgstr "Caminho para gravar o payload gerado"
 
@@ -3317,6 +3561,9 @@ msgstr "Pausado em {freq:.2f} MHz"
 
 msgid "Payload"
 msgstr "Payload"
+
+msgid "Payload Gen"
+msgstr "Payload Gen"
 
 #, python-brace-format
 msgid "Peak {freq:.3f} MHz"
@@ -3337,6 +3584,10 @@ msgstr "Escolha outra marca ou região,"
 
 msgid "Ping"
 msgstr "Ping"
+
+#, python-brace-format
+msgid "Ping sweep {subnet}.0/24…"
+msgstr "Varredura por ping em {subnet}.0/24…"
 
 # | msgid "Ports"
 msgid "Pkts"
@@ -3409,6 +3660,9 @@ msgstr "Liga/desliga, volume, reproduzir"
 
 msgid "Present to a reader."
 msgstr "Aproxime de um leitor."
+
+msgid "Press OK to serve & catch shell"
+msgstr "Pressione OK para disponibilizar o arquivo e receber o shell"
 
 msgid "Press OK to start sniffing"
 msgstr "Pressione OK para iniciar o sniffing"
@@ -3519,6 +3773,9 @@ msgstr "REC {elapsed:4.1f}s"
 msgid "RECEIVED SIGNAL:"
 msgstr "SINAL RECEBIDO:"
 
+msgid "RECENT"
+msgstr "RECENTE"
+
 msgid "RED"
 msgstr "VERM."
 
@@ -3562,6 +3819,9 @@ msgstr "RF Spectrum"
 
 msgid "RF module not found (CC1101)."
 msgstr "Módulo RF não encontrado (CC1101)."
+
+msgid "ROLE"
+msgstr "PAPEL"
 
 msgid "RSSI"
 msgstr "RSSI"
@@ -3739,6 +3999,19 @@ msgid "Resolve"
 msgstr "Resolver"
 
 msgid ""
+"Responds to DNS queries with a spoofed IP address.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit\n"
+msgstr ""
+"Responde a consultas DNS com um endereço IP falsificado.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar\n"
+"ESC     Sair\n"
+
+msgid ""
 "Responds to probe requests with a matching AP to lure clients.\n"
 "\n"
 "# Controls\n"
@@ -3792,11 +4065,17 @@ msgstr "Rodadas: {value_0}"
 msgid "Run"
 msgstr "Rodar"
 
+msgid "SAMPLES"
+msgstr "AMOSTRAS"
+
 msgid "SAVE"
 msgstr "SALVAR"
 
 msgid "SAVED"
 msgstr "SALVO"
+
+msgid "SCANNED"
+msgstr "BUSCAS"
 
 # | msgid "scan"
 msgid "SCANNING"
@@ -3811,6 +4090,12 @@ msgstr "BUSCANDO REDES..."
 
 msgid "SCANNING..."
 msgstr "BUSCANDO..."
+
+msgid "SCN"
+msgstr "BUSCA"
+
+msgid "SCORE"
+msgstr "PONTOS"
 
 msgid "SD card:"
 msgstr "Cartão SD:"
@@ -3834,16 +4119,28 @@ msgstr "ENVIANDO"
 msgid "SERIAL"
 msgstr "SERIAL"
 
+msgid "SERVING"
+msgstr "SERVINDO"
+
 # | msgid "Select"
 # | msgid "Silent"
 msgid "SIZE"
 msgstr "TAM."
+
+msgid "SNIFFER"
+msgstr "SNIFFER"
 
 msgid "SPD+"
 msgstr "VEL+"
 
 msgid "SPD-"
 msgstr "VEL-"
+
+msgid "SRC"
+msgstr "SRC"
+
+msgid "SRC→DST"
+msgstr "ORIG→DEST"
 
 # | msgid "AP BSSID"
 msgid "SSID"
@@ -3886,6 +4183,9 @@ msgstr "PARAR"
 msgid "STOPPED"
 msgstr "PARADO"
 
+msgid "STR"
+msgstr "FLUX."
+
 msgid "SUB-GHZ"
 msgstr "SUB-GHZ"
 
@@ -3901,6 +4201,9 @@ msgstr "VARREDURA"
 
 msgid "SWING"
 msgstr "OSCIL."
+
+msgid "SYN"
+msgstr "SYN"
 
 msgid "SYSMON"
 msgstr "SYSMON"
@@ -3919,6 +4222,10 @@ msgstr "Salvar eventos HCI capturados em arquivo"
 
 msgid "Save failed. Try OK again."
 msgstr "Falha ao salvar. Pressione OK para tentar novamente."
+
+#, python-brace-format
+msgid "Save failed: {error}"
+msgstr "Falha ao salvar: {error}"
 
 msgid "Save read result"
 msgstr "Save read result"
@@ -3947,6 +4254,10 @@ msgstr "Tags salvas"
 
 msgid "Saved to your loot folder."
 msgstr "Salvo na pasta de dados."
+
+#, python-brace-format
+msgid "Saved {filename}"
+msgstr "Salvo: {filename}"
 
 # | msgid "Saved"
 msgid "Saved."
@@ -4182,6 +4493,9 @@ msgstr "Enviado!"
 msgid "Sent! Check your receiver."
 msgstr "Enviado! Verifique seu receptor."
 
+msgid "Serve File"
+msgstr "Disponibilizar arquivo"
+
 msgid ""
 "Serves a captive portal page to capture credentials.\n"
 "\n"
@@ -4212,6 +4526,9 @@ msgstr "Config"
 
 msgid "Shell Tools"
 msgstr "Ferramentas Shell"
+
+msgid "Shellcode template (basic TCP shell, no encoder)"
+msgstr "Modelo de shellcode (shell TCP básico, sem codificador)"
 
 msgid "Shift"
 msgstr "Shift"
@@ -4254,6 +4571,16 @@ msgstr "Silencioso"
 # | msgid "Silent"
 msgid "Simple"
 msgstr "Sim."
+
+msgid "Single"
+msgstr "Único"
+
+#, python-brace-format
+msgid "Single: {target}"
+msgstr "Alvo único: {target}"
+
+msgid "Site"
+msgstr "Site"
 
 msgid "Skip TLS Check"
 msgstr "Ignorar checagem TLS"
@@ -4311,6 +4638,9 @@ msgstr "Iniciando hostapd..."
 msgid "Starting monitor..."
 msgstr "Iniciando monitor..."
 
+msgid "Starting..."
+msgstr "Iniciando..."
+
 msgid ""
 "Starts the flint web interface for browser-based control.\n"
 "\n"
@@ -4337,6 +4667,9 @@ msgstr ""
 # | msgid "Settings"
 msgid "Station Scan"
 msgstr "Busca de estações"
+
+msgid "Stats"
+msgstr "Estatísticas"
 
 # | msgid "Status Output"
 msgid "Status"
@@ -4387,6 +4720,9 @@ msgstr "Parado. Pressione OK para varrer."
 # | msgid "Retries"
 msgid "Storage"
 msgstr "Disco"
+
+msgid "Stream ended"
+msgstr "Fluxo encerrado"
 
 msgid "Sub-GHz"
 msgstr "Sub-GHz"
@@ -4447,6 +4783,9 @@ msgstr "DETALHES DA TAG"
 msgid "TAG TYPE"
 msgstr "TIPO TAG"
 
+msgid "TCP"
+msgstr "TCP"
+
 #, python-brace-format
 msgid "TEMP {celsius:.0f}C"
 msgstr "TEMP {celsius:.0f}C"
@@ -4459,6 +4798,9 @@ msgstr "LIM+"
 
 msgid "THR-"
 msgstr "LIM-"
+
+msgid "TIME"
+msgstr "HORA"
 
 msgid "TIMER"
 msgstr "TEMP."
@@ -4473,6 +4815,12 @@ msgstr "TIMING TUNER"
 # | msgid "Port"
 msgid "TOP PROTO"
 msgstr "PROTO"
+
+msgid "TRAINED"
+msgstr "TREINADO"
+
+msgid "TRAINING..."
+msgstr "TREINANDO..."
 
 msgid "TV-B-GONE"
 msgstr "TV-B-GONE"
@@ -4635,6 +4983,9 @@ msgstr "Não é possível gravar nesta tag."
 msgid "This tag does not speak EMV."
 msgstr "Esta tag não é compatível com EMV."
 
+msgid "Time"
+msgstr "Hora"
+
 #, python-brace-format
 msgid "Time:  {value_0}"
 msgstr "Tempo: {value_0}"
@@ -4712,6 +5063,13 @@ msgstr ""
 # | msgid "Eval"
 msgid "Trail"
 msgstr "Trail"
+
+msgid "Train"
+msgstr "Treino"
+
+#, python-brace-format
+msgid "Training failed: {error}"
+msgstr "Falha no treinamento: {error}"
 
 # | msgid "Scanning probes..."
 msgid "Transmitting codes..."
@@ -4896,6 +5254,9 @@ msgstr "BRANCO"
 msgid "WHY"
 msgstr "POR QUÊ"
 
+msgid "WINDOW"
+msgstr "JANELA"
+
 # | msgid "Whois"
 msgid "WORDLIST"
 msgstr "LISTA DE SENHAS"
@@ -4926,6 +5287,9 @@ msgstr "Espera (s)"
 # | msgid "Wait (s)"
 msgid "Waiting"
 msgstr "Aguardando"
+
+msgid "Waiting..."
+msgstr "Aguardando..."
 
 msgid "Watch"
 msgstr "Vigiar"
@@ -5013,6 +5377,10 @@ msgstr "[ {badge} ]"
 
 msgid "[BACK] Close"
 msgstr "[BACK] Fechar"
+
+#, python-brace-format
+msgid "[error] {error}"
+msgstr "ERRO: {error}"
 
 #, python-brace-format
 msgid "[{sort_label}]"
@@ -5165,6 +5533,9 @@ msgstr "sem rádio"
 msgid "no response (tag lost?)"
 msgstr "sem resposta (tag perdida?)"
 
+msgid "none"
+msgstr "nenhum"
+
 #, python-brace-format
 msgid "of 0x{code:06X}"
 msgstr "de 0x{code:06X}"
@@ -5309,6 +5680,10 @@ msgstr "{current:,} / {total:,} candidatas"
 #, python-brace-format
 msgid "{current} of {total}"
 msgstr "{current} de {total}"
+
+#, python-brace-format
+msgid "{current}/{total}: {ip}"
+msgstr "{current}/{total}: {ip}"
 
 # | msgid "{n} entries"
 #, python-brace-format

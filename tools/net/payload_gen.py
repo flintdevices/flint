@@ -20,10 +20,12 @@ import http.server
 import socket
 import socketserver
 import threading
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from flint.core.tool import flint_tool
+from flint.core.i18n import N_, tr
 from flint.display.theme import SUCCESS, ERROR, WARNING
 from flint.ui.focus import FocusRing
 from pixie.widgets.text_input import TextInput
@@ -157,7 +159,7 @@ class _TcpListener:
                 self._run_connect(host, port)
         except OSError as exc:
             with self._lock:
-                self._buf.append(f"[error] {exc}")
+                self._buf.append(tr("[error] {error}").format(error=exc))
 
     def _run_listen(self, host: str, port: int) -> None:
         server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -229,22 +231,22 @@ _FORMATS = ["raw", "c", "python", "elf", "hex"]
 _PARAMS = [
     ParamDef(
         key="payload",
-        label="Payload",
+        label=N_("Payload"),
         type="enum",
         default=_PAYLOAD_NAMES[0],
         choices=_PAYLOAD_NAMES,
-        description="Shellcode template (basic TCP shell, no encoder)",
+        description=N_("Shellcode template (basic TCP shell, no encoder)"),
     ),
     ParamDef(
         key="lhost",
-        label="LHOST",
+        label=N_("LHOST"),
         type="string",
         default="192.168.1.10",
-        description="Callback IP (reverse) or bind address (bind; leave blank for 0.0.0.0)",
+        description=N_("Callback IP (reverse) or bind address (bind; leave blank for 0.0.0.0)"),
     ),
     ParamDef(
         key="lport",
-        label="LPORT",
+        label=N_("LPORT"),
         type="int",
         default=4444,
         min=1,
@@ -252,18 +254,18 @@ _PARAMS = [
     ),
     ParamDef(
         key="format",
-        label="Format",
+        label=N_("Format"),
         type="enum",
         default="elf",
         choices=_FORMATS,
     ),
     ParamDef(
         key="outfile",
-        label="Output",
+        label=N_("Output"),
         type="string",
         default="/tmp/payload.bin",
         required=True,
-        description="Path to write generated payload",
+        description=N_("Path to write generated payload"),
     ),
 ]
 
@@ -273,10 +275,10 @@ class PayloadGenTool:
     """Pure-Python payload generator for basic TCP reverse/bind shells."""
 
     id = "payload_gen"
-    name = "Payload Gen"
-    category = "Network"
+    name = N_("Payload Gen")
+    category = N_("Network")
     icon = chr(0xF192)  # fa-dot-circle-o
-    help_text = """\
+    help_text = N_("""\
 Generates reverse-shell and exploitation payloads for various platforms.
 
 # Controls
@@ -284,7 +286,7 @@ Generates reverse-shell and exploitation payloads for various platforms.
 ◄ ►     Change value
 OK      Generate
 ESC     Previous step (exit from the first screen)
-"""
+""")
 
     def __init__(self) -> None:
         self._param_screen: ParamScreen | None = None
@@ -342,20 +344,39 @@ ESC     Previous step (exit from the first screen)
 
     def init(self, ctx: "FlintContext") -> None:
         has_keyboard = getattr(ctx.capabilities, "has_keyboard", True)
+        params = [
+            replace(
+                param,
+                label=tr(param.label),
+                description=tr(param.description) if param.description else "",
+            )
+            for param in _PARAMS
+        ]
         self._param_screen = ParamScreen(
-            "Payload Gen",
-            list(_PARAMS),
+            tr("Payload Gen"),
+            params,
             has_keyboard=has_keyboard,
         )
         self._serve_param_screen = ParamScreen(
-            "Serve File",
+            tr("Serve File"),
             [
-                ParamDef(key="port", label="Port", type="int", default=9191, min=1, max=65535),
-                ParamDef(key="file", label="File", type="string", default="/tmp/payload.bin", required=True),
+                ParamDef(key="port", label=tr("Port"), type="int", default=9191, min=1, max=65535),
+                ParamDef(
+                    key="file",
+                    label=tr("File"),
+                    type="string",
+                    default="/tmp/payload.bin",
+                    required=True,
+                    description=tr("Path to the file to serve"),
+                ),
             ],
             has_keyboard=has_keyboard,
         )
-        self._listen_port_input = TextInput(label="Port", value=str(self._listen_port), context="Listener")
+        self._listen_port_input = TextInput(
+            label=tr("Port"),
+            value=str(self._listen_port),
+            context=tr("Listener"),
+        )
         self._listen_focus = FocusRing(1)
         self._state = "PARAMS"
         self._result_msg = ""
@@ -492,7 +513,7 @@ ESC     Previous step (exit from the first screen)
             font_xs = load_font(t.font_size_xs)
 
             c.rectangle([(x0, y0), (x0 + w, y0 + h)], fill=t.bg)
-            draw_tool_header(c, canvas_img, "Payload Gen", title_color=t.fg, bg_color=t.status_bg)  # type: ignore[arg-type]
+            draw_tool_header(c, canvas_img, tr("Payload Gen"), title_color=t.fg, bg_color=t.status_bg)  # type: ignore[arg-type]
 
             y = y0 + HEADER_H + 10
 
@@ -500,12 +521,12 @@ ESC     Previous step (exit from the first screen)
                 if self._error:
                     banner_bg = (80, 20, 20)
                     banner_fg = ERROR
-                    label = "ERROR"
+                    label = tr("ERROR")
                     msg = self._error
                 else:
                     banner_bg = (10, 50, 20)
                     banner_fg = SUCCESS
-                    label = "PAYLOAD READY"
+                    label = tr("PAYLOAD READY")
                     msg = self._result_msg
                 # Banner block
                 banner_h = t.font_size_sm + 10
@@ -528,14 +549,14 @@ ESC     Previous step (exit from the first screen)
                     y += t.font_size_sm + 10
                 # Next-step prompt (success only)
                 if not self._error:
-                    prompt = "Press OK to serve & catch shell"
+                    prompt = tr("Press OK to serve & catch shell")
                     c.text((x0 + 8, y), prompt, fill=SUCCESS, font=font_xs)
-                note = "Basic shellcode only — not a msfvenom replacement."
+                note = tr("Basic shellcode only — not a msfvenom replacement.")
                 note_y = y0 + h - HINT_H - t.font_size_xs - 4
                 c.text((x0 + 8, note_y), note, fill=t.muted, font=font_xs)
 
             elif self._state == "SERVE":
-                c.text((x0 + 8, y), "SERVING", fill=SUCCESS, font=font)
+                c.text((x0 + 8, y), tr("SERVING"), fill=SUCCESS, font=font)
                 y += t.font_size_sm + 6
                 url = self._http_server.url if self._http_server else f":{self._serve_port}"
                 max_chars_xs = max(1, (w - 16) // max(1, t.font_size_xs // 2))
@@ -544,7 +565,7 @@ ESC     Previous step (exit from the first screen)
                     y += t.font_size_xs + 2
 
             elif self._state == "LISTEN_CONFIRM":
-                c.text((x0 + 8, y), "LISTENER", fill=t.fg, font=font)
+                c.text((x0 + 8, y), tr("LISTENER"), fill=t.fg, font=font)
                 y += t.font_size_sm + 8
                 if self._listen_port_input is not None:
                     self._listen_port_input.render(
@@ -554,12 +575,16 @@ ESC     Previous step (exit from the first screen)
                         has_keyboard=True,
                     )
                     y += 20
-                mode_label = f"Mode: {'LISTEN' if self._listen_mode == 'listen' else 'CONNECT'}"
+                mode_label = tr("Mode: {mode}").format(
+                    mode=tr("LISTEN") if self._listen_mode == "listen" else tr("CONNECT")
+                )
                 c.text((x0 + 8, y), mode_label, fill=t.muted, font=font_xs)
 
             elif self._state == "LISTEN":
-                has_peer = self._listener is not None and self._listener.peer is not None
-                status = f"Connected: {self._listener.peer}" if has_peer else "Waiting..."  # type: ignore[union-attr]
+                listener = self._listener
+                peer = listener.peer if listener is not None else None
+                has_peer = peer is not None
+                status = tr("Connected: {peer}").format(peer=peer) if peer else tr("Waiting...")
                 status_color = SUCCESS if has_peer else WARNING
                 c.text((x0 + 8, y), status, fill=status_color, font=font)
                 y += t.font_size_sm + 6
@@ -577,17 +602,17 @@ ESC     Previous step (exit from the first screen)
         hints: list[tuple[str, str]]
         if self._state == "RESULT":
             if self._error:
-                hints = [("ESC", "Back")]
+                hints = [("ESC", tr("Back"))]
             else:
-                hints = [("OK", "Next"), ("ESC", "Back")]
+                hints = [("OK", tr("Next")), ("ESC", tr("Back"))]
         elif self._state == "SERVE":
-            hints = [("OK", "Next"), ("ESC", "Stop")]
+            hints = [("OK", tr("Next")), ("ESC", tr("Stop"))]
         elif self._state == "LISTEN_CONFIRM":
-            hints = [("OK", "Listen"), ("ESC", "Back")]
+            hints = [("OK", tr("Listen")), ("ESC", tr("Back"))]
         elif self._state == "LISTEN":
-            hints = [("ESC", "Stop")]
+            hints = [("ESC", tr("Stop"))]
         else:
-            hints = [("ESC", "Back")]
+            hints = [("ESC", tr("Back"))]
         render_key_hints(draw, img, hints, text_color=t.muted)  # type: ignore[arg-type]
 
     def _generate(self) -> None:

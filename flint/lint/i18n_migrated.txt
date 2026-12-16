@@ -60,6 +60,12 @@ tools/wifi/wifi_manager.py
 tools/wifi/wifi_scan.py
 tools/wifi/wpa_crack.py
 tools/wifi/wps_attack.py
+tools/net/anomaly_detector.py
+tools/net/cctv_scanner.py
+tools/net/dns_spoof.py
+tools/net/packet_sniffer.py
+tools/net/payload_gen.py
+tools/net/shell_tools/arp_scan.py
 tools/rf/_subdb.py
 tools/rf/_subfile.py
 tools/rf/_subhistory.py
