@@ -89,6 +89,27 @@ def _fallback_text_ttf() -> str | None:
 _REGULAR_TTF = _JBM_REGULAR_TTF or _fallback_text_ttf()
 _BOLD_TTF    = _JBM_BOLD_TTF or _REGULAR_TTF
 
+# CJK glyph fallback (issue #202): JetBrains Mono has no CJK coverage, so
+# zh/ko text would render as tofu without a fallback font. The CardputerZero
+# image ships Noto Sans CJK; other hosts (emulator, other images) simply
+# don't have it, and pixie.font.load_fallback_font() degrades to None, which
+# every draw path already treats as "no fallback available" (draw with the
+# primary font, same as before this existed).
+_CJK_FONTS = [
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+]
+
+
+def _find_cjk_fallback_ttf() -> str | None:
+    for path in _CJK_FONTS:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+_CJK_FALLBACK_TTF: str | None = _find_cjk_fallback_ttf()
+
 # Wire pixie.font to flint's named font slots.
 import pixie.font as _pf  # noqa: E402
 _pf.configure(
@@ -96,6 +117,7 @@ _pf.configure(
     bold_ttf=_BOLD_TTF,
     display_ttf=_BOLD_TTF,
     icon_ttf=_ICON_TTF_PATH,
+    fallback_ttf=_CJK_FALLBACK_TTF,
 )
 
 # Expose resolved path for tests and diagnostics

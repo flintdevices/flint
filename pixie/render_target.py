@@ -2,6 +2,8 @@ from __future__ import annotations
 from typing import Any, Protocol
 from PIL import Image, ImageDraw
 
+from pixie.font import render_text_with_fallback, resolve_fallback
+
 __all__ = ["RenderTarget", "MockRenderTarget", "ClippedDraw"]
 
 
@@ -21,7 +23,9 @@ class MockRenderTarget:
         self._draw = ImageDraw.Draw(self.image)
 
     def text(self, xy: Any, text: str, fill: Any = None, font: Any = None, **kw: Any) -> None:
-        self._draw.text(xy, text, fill=fill, font=font, **kw)
+        render_text_with_fallback(
+            self._draw, xy, text, fill=fill, font=font, fallback_font=resolve_fallback(font), **kw
+        )
 
     def rectangle(self, xy: Any, fill: Any = None, outline: Any = None, width: int = 1, **kw: Any) -> None:
         self._draw.rectangle(xy, fill=fill, outline=outline, width=width, **kw)
