@@ -13,6 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.ui.key_hints import ACTION_BAR_H, HINT_H, render_action_bar, render_key_hints
 from flint.ui.primitives import HEADER_H, draw_alert, draw_tool_header
@@ -26,7 +27,7 @@ from tools.badkb._config import BadKbConfigStore
 from tools.badkb._library import PayloadLibrary
 
 _HOME, _BROWSE, _DOWNLOAD, _RUN = "home", "browse", "download", "run"
-_DL_STEPS = ["List", "Download", "Done"]
+_DL_STEPS = [N_("List"), N_("Download"), N_("Done")]
 _PAD_X, _PAD_Y, _STEPS_H = 4, 4, 30
 _ANIM_PERIOD_S = 1.4
 
@@ -39,10 +40,10 @@ def _anim_phase() -> float:
 @flint_tool
 class BadKbTool:
     id = "badkb"
-    name = "BadKB"
-    category = "BadKB"
+    name = N_("BadKB")
+    category = N_("BadKB")
     icon = ""  # fa-keyboard
-    help_text = """# BadKB
+    help_text = N_("""# BadKB
 Runs DuckyScript payloads as a USB keyboard against a connected host.
 
 # Hardware setup (required)
@@ -55,7 +56,7 @@ OK       Open a payload / run it
 4        Saved: Download/Update the community payload library
 ESC      Back / stop a running payload
 h        This help
-"""
+""")
 
     def __init__(self, library: PayloadLibrary | None = None) -> None:
         self._lib = library or PayloadLibrary()
@@ -64,12 +65,12 @@ h        This help
         self._gen = 0
         self._screen = _HOME
         self._sel = 0
-        self._home_items = [ListItem(label="Payloads")]
+        self._home_items = [ListItem(label=tr("Payloads"))]
         self._home_menu: ListMenuScreen
         self._refresh_home_item()
         self._browse_screen = FileBrowserScreen(
             root=self._lib.user_root, on_select=self._open_payload, mode="file",
-            filter=None, title="Payloads", bounded=True)
+            filter=None, title=tr("Payloads"), bounded=True)
         self._modal: Modal | None = None
         self._notice: str | None = None
         self._notice_variant = "error"
@@ -102,12 +103,12 @@ h        This help
 
     def _refresh_home_item(self) -> None:
         if self._lib.has_database():
-            sub, badge = "Your scripts plus the community library", "DB"
+            sub, badge = tr("Your scripts plus the community library"), tr("DB")
         else:
-            sub, badge = "Run or manage your scripts", None
+            sub, badge = tr("Run or manage your scripts"), None
         self._home_items[0] = replace(self._home_items[0], sublabel=sub, badge=badge)
         self._home_menu = ListMenuScreen(items=self._home_items, on_select=self._home_select,
-                                         module_name="BadKB")
+                                         module_name=tr("BadKB"))
 
     def deinit(self, ctx: Any) -> None:
         self._orphan()
@@ -155,8 +156,10 @@ h        This help
 
     def _browse_actions(self) -> list[tuple[str, Any]]:
         if self._browse_screen.cwd == self._lib.user_root:
-            label = "Update" if self._lib.has_database() else "Get DB"
-            return [(label, self._open_download)]
+            return [(
+                tr("Update") if self._lib.has_database() else tr("Get DB"),
+                self._open_download,
+            )]
         return []
 
     def _key_browse(self, key: str) -> str | None:
@@ -217,9 +220,11 @@ h        This help
                         if gen == self._gen:
                             self._running = False
                             self._notice = (
-                                "No permission for the HID device. If BadKB "
-                                "was just installed or updated, reboot the "
-                                "device once so the new permissions apply.")
+                                tr(
+                                    "No permission for the HID device. If BadKB was just installed or updated, "
+                                    "reboot the device once so the new permissions apply."
+                                )
+                            )
                             self._notice_variant = "error"
                     return
                 except BlockingIOError:
@@ -234,16 +239,20 @@ h        This help
                         if gen == self._gen:
                             self._running = False
                             self._notice = (
-                                "The USB connection is stuck (a known Pi "
-                                "USB quirk). Unplug and replug the cable, "
-                                "then try again.")
+                                tr(
+                                    "The USB connection is stuck (a known Pi USB quirk). "
+                                    "Unplug and replug the cable, then try again."
+                                )
+                            )
                             self._notice_variant = "error"
                     return
                 except OSError as exc:
                     with self._lock:
                         if gen == self._gen:
                             self._running = False
-                            self._notice = f"HID device unavailable: {exc}"
+                            self._notice = tr(
+                                "HID device unavailable: {error}"
+                            ).format(error=exc)
                             self._notice_variant = "error"
                     return
             with self._lock:
@@ -309,7 +318,7 @@ h        This help
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "BADKB", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("BADKB"), title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
         actions = self._browse_actions() if self._screen == _BROWSE else []
         labels = [label for label, _ in actions]
@@ -325,7 +334,7 @@ h        This help
                               base_centers=caps.action_slot_centers if caps else None,
                               key_labels=caps.action_slot_key_labels if caps else None)
         elif self._screen != _HOME:
-            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Back"))], text_color=t.muted)
         if self._modal is not None and self._modal.active:
             self._modal.render(c, img)
 
@@ -335,7 +344,7 @@ h        This help
 
     def _render_browse(self, c, img, t, body) -> None:
         self._browse_screen.render(c, img, replace(t, status_bar_h=HEADER_H),
-                                   hints=[("OK", "Open"), ("ESC", "Back")],
+                                   hints=[("OK", tr("Open")), ("ESC", tr("Back"))],
                                    actions=[label for label, _ in self._browse_actions()] or None)
 
     def _render_download(self, c, img, t, body) -> None:
@@ -343,25 +352,33 @@ h        This help
         d = self._dl
         step = {"confirm": 0, "error": 0, "done": 2}.get(
             d["state"], 1 if d["stage"] == "download" else 0)
-        StepTracker(_DL_STEPS, step).render(c, img, (x, y, w, _STEPS_H))
+        StepTracker([tr(label) for label in _DL_STEPS], step).render(
+            c, img, (x, y, w, _STEPS_H))
         y += _STEPS_H
         remaining = max(18, h - _STEPS_H)
         if d["state"] == "confirm":
             draw_alert(img, (x, y, x + w, y + remaining),
-                      "Press OK to download the community payload library.", draw=c,
+                      tr("Press OK to download the community payload library."), draw=c,
                       variant="info")
         elif d["state"] == "running":
             frac = (d["done"] / d["total"]) if d["total"] else 0.0
             ProgressBar(fraction=frac).render(c, img, (x, y, w, 10))
-            c.text((x, y + 14), f"{d['stage']}: {d['done']}" + (f"/{d['total']}" if d["total"] else ""),
-                  fill=t.muted)
+            stage = tr("list") if d["stage"] == "list" else tr("download")
+            if d["total"]:
+                progress = tr("{stage}: {done}/{total}").format(
+                    stage=stage, done=d["done"], total=d["total"])
+            else:
+                progress = tr("{stage}: {done}").format(stage=stage, done=d["done"])
+            c.text((x, y + 14), progress, fill=t.muted)
             RadarPulse(phase=_anim_phase()).render(c, img, (x, y + 28, w, remaining - 28))
         elif d["state"] == "done":
             draw_alert(img, (x, y, x + w, y + remaining),
-                      f"Downloaded {d['files']} payload(s). Press OK.", draw=c, variant="success")
+                      tr("Downloaded files: {files}. Press OK.").format(files=d["files"]),
+                      draw=c, variant="success")
         elif d["state"] == "error":
-            draw_alert(img, (x, y, x + w, y + remaining), d["error"] or "Download failed.",
-                      draw=c, variant="error")
+            draw_alert(img, (x, y, x + w, y + remaining),
+                       d["error"] or tr("Download failed."),
+                       draw=c, variant="error")
 
     def _render_run(self, c, img, t, body) -> None:
         x, y, w, h = body
@@ -377,13 +394,17 @@ h        This help
             frac = (done / total) if total else 0.0
             bar_y = y + name_h
             ProgressBar(fraction=frac).render(c, img, (x, bar_y, w, 10))
-            c.text((x, bar_y + 14),
-                  f"Sending key {done}/{total}" if total else "Sending keystrokes…",
-                  fill=t.muted)
+            progress = (
+                tr("Sending key {done}/{total}").format(done=done, total=total)
+                if total else tr("Sending keystrokes…")
+            )
+            c.text((x, bar_y + 14), progress, fill=t.muted)
             pulse_top = bar_y + 30
             if h - (pulse_top - y) > 12:
                 RadarPulse(phase=_anim_phase()).render(c, img, (x, pulse_top, w, h - (pulse_top - y)))
         else:
             draw_alert(img, (x, y + name_h, x + w, y + h),
-                      "Connect a cable to the RIGHT USB-C port and flip the "
-                      "USB switch to Slave. Press OK to run.", draw=c, variant="info")
+                      tr(
+                          "Connect a cable to the RIGHT USB-C port and flip the USB switch to Slave. "
+                          "Press OK to run."
+                      ), draw=c, variant="info")

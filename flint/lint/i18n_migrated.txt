@@ -11,6 +11,12 @@ tools/system/home.py
 tools/system/sysmon.py
 tools/system/web_server_tool.py
 tools/system/file_manager.py
+tools/badkb/_config.py
+tools/badkb/_ducky.py
+tools/badkb/_library.py
+tools/badkb/_payloaddb.py
+tools/badkb/badkb.py
+tools/badkb/badkb_settings.py
 flint/ui/monitor_unavailable.py
 flint/ui/nexmon_unavailable.py
 pixie/screens/bootstrap_screen.py
