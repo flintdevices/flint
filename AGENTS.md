@@ -3,7 +3,8 @@
 Guidance for AI coding agents (Claude Code, Codex, Cursor, Gemini, or any
 other agent) working in this repository. This is the canonical source —
 tool-specific files (`CLAUDE.md`, `GEMINI.md`) point back here and add only
-what is specific to that tool.
+what is specific to that tool. **Record every new or changed rule here**, not in
+those files.
 
 # flint
 
@@ -210,6 +211,41 @@ All documentation must be written in English. This applies to all files under `d
 - When something about the target hardware is unknown: say so explicitly. Do not fill hardware gaps with assumptions.
 - Reproduce a reported bug before proposing a fix.
 
+## Delegating to a cheaper model
+
+When the `model-delegate` skill is available, follow it. It is not part of this
+repo; if it is not installed, work as usual and read only the line ranges you
+need. Worker model and channel belong in your own agent config, not here.
+
+flint-specific rules, on top of the skill:
+
+- **Never delegate** device captures or loot (handshakes, NFC dumps), or work on
+  threading, HAL behavior, or hardware that is unknown.
+- Delegated code meets the same `make lint` and `make test` bar.
+
+## Task guides
+
+Step-by-step guides for recurring tasks live in `.claude/skills/<name>/SKILL.md`.
+They are plain Markdown: if your agent does not load skills, read the file
+before starting the matching task.
+
+| Guide | Use when |
+|---|---|
+| `shell-tool-implementation` | Adding or reviewing a shell tool |
+| `tool-logic-review` | Reviewing a tool's functional correctness |
+| `ui-implementation` | Writing a screen or `render()` method |
+| `ui-review` | Auditing a screen against the design system |
+| `pixie-screen-authoring` | Adding a screen to `pixie/` |
+| `pixie-widget-authoring` | Adding a widget to `pixie/` |
+| `i18n-sync` | Adding, editing or removing user-visible text |
+| `nexmon-release-sync` | Bumping the pinned nexmon firmware release |
+
+Porting a feature from ESP32Marauder, Bruce or Raspyjack: use the
+`port-to-flint` skill (personal, not in this repo) or the `/port` command if
+present locally. See
+[docs/contributing.md](docs/contributing.md#developer-tooling-port-command).
+
 ## ADRs
 
 Consult `adr/INDEX.md` before architectural decisions, library choices, infrastructure changes, or anything with lasting impact. Record new decisions there as an ADR instead of only in a commit message or PR description.
+When available, use the `adr-reader` skill to load only the relevant ADR context and `adr-writer` to record a new one.
