@@ -12,6 +12,7 @@ Depends: python3 (>= 3.11), python3-pip, python3-venv,
  libjpeg62-turbo | libjpeg8, libfreetype6, libsdl2-2.0-0, libsdl2-image-2.0-0,
  reaver, bluez, iw
 Recommends: aircrack-ng, arp-scan, avahi-daemon, curl,
+ fonts-noto-cjk,
  dnsmasq, dnsutils, ettercap-text-only, fping, hcxdumptool,
  hcxtools, hostapd, iputils-ping, masscan, mdk4,
  mtr-tiny, nbtscan, netcat-openbsd, nmap, socat, tcpdump, traceroute,

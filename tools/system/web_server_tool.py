@@ -4,6 +4,7 @@ import socket
 import threading
 import time
 from typing import Any, Callable
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS, WARNING, ERROR
@@ -32,10 +33,10 @@ _ROW_PITCH = 19
 @flint_tool
 class WebServerTool:
     id = "web_server"
-    name = "Web Server"
-    category = "System"
+    name = N_("Web Server")
+    category = N_("System")
     icon = chr(0xF120)  # fa-terminal
-    help_text = """\
+    help_text = N_("""\
 Starts the flint web interface for browser-based control.
 
 PORT is saved as soon as you leave the field and applies
@@ -46,7 +47,7 @@ the next time the server starts (also on autostart).
 5       Start server
 OK      Stop server (while running)
 ESC     Exit
-"""
+""")
 
     cli_params: list[ParamDef] = []
 
@@ -91,10 +92,10 @@ ESC     Exit
         self._auth: AuthManager | None = None  # created in init()
 
         self._focus = FocusRing(4)
-        self._inp_user = TextInput(label="USERNAME", value="", context="Web Server")
-        self._inp_pass = TextInput(label="PASSWORD", value="", mask=True, context="Web Server")
-        self._sel_auto = SelectField(label="AUTOSTART", choices=["OFF", "ON"])
-        self._inp_port = TextInput(label="PORT", value="", context="Web Server")
+        self._inp_user = TextInput(label=tr("USERNAME"), value="", context=tr("Web Server"))
+        self._inp_pass = TextInput(label=tr("PASSWORD"), value="", mask=True, context=tr("Web Server"))
+        self._sel_auto = SelectField(label=tr("AUTOSTART"), choices=[tr("OFF"), tr("ON")])
+        self._inp_port = TextInput(label=tr("PORT"), value="", context=tr("Web Server"))
         self._saved_port = ""  # last persisted/effective port, as text
         self._save_msg: str = ""
         self._save_color = SUCCESS
@@ -105,7 +106,7 @@ ESC     Exit
         RUNTIME.bind_status_icons(ctx.status_icons)
         # Reflect persisted state so the form never contradicts storage.
         self._inp_user.value = self._auth.username or ""
-        self._sel_auto.value = "ON" if self._read_autostart() else "OFF"
+        self._sel_auto.value = tr("ON") if self._read_autostart() else tr("OFF")
         self._saved_port = str(configured_port(ctx.hal))
         self._inp_port.value = self._saved_port
 
@@ -124,10 +125,10 @@ ESC     Exit
 
     def _start_server(self) -> None:
         if RUNTIME.running or (self._thread and self._thread.is_alive()):
-            self._set_msg("ALREADY RUNNING", WARNING)
+            self._set_msg(tr("ALREADY RUNNING"), WARNING)
             return
         if not (self._auth and self._auth.is_configured()):
-            self._set_msg("NOT SET: WEB SETUP ON 1ST LOGIN", WARNING)
+            self._set_msg(tr("NOT SET: WEB SETUP ON 1ST LOGIN"), WARNING)
         self._thread = threading.Thread(target=self._run_server, daemon=True)
         self._thread.start()
 
@@ -184,24 +185,24 @@ ESC     Exit
         has_kb = getattr(self._ctx.capabilities, "has_keyboard", True)
 
         configured = bool(self._auth and self._auth.is_configured())
-        cred_label = "CREDENTIALS: SET" if configured else "CREDENTIALS: NOT SET"
+        cred_label = tr("CREDENTIALS: SET") if configured else tr("CREDENTIALS: NOT SET")
         cred_color = t.muted if configured else WARNING
 
         if RUNTIME.running:
-            c.text((t.padding_x, y0), "STATUS: RUNNING", fill=SUCCESS, font=font_base)
-            c.text((t.padding_x, y0 + 16), f"IP: {RUNTIME.ip}", fill=t.fg, font=font_base)
-            c.text((t.padding_x, y0 + 32), f"PORT: {RUNTIME.port}", fill=t.fg, font=font_base)
+            c.text((t.padding_x, y0), tr("STATUS: RUNNING"), fill=SUCCESS, font=font_base)
+            c.text((t.padding_x, y0 + 16), tr("IP: {ip}").format(ip=RUNTIME.ip), fill=t.fg, font=font_base)
+            c.text((t.padding_x, y0 + 32), tr("PORT: {port}").format(port=RUNTIME.port), fill=t.fg, font=font_base)
             c.text((t.padding_x, y0 + 52), cred_label, fill=cred_color, font=font_mono)
-            render_key_hints(c, img, [("OK", "Stop"), ("ESC", "Exit")], text_color=t.muted)
+            render_key_hints(c, img, [("OK", tr("Stop")), ("ESC", tr("Exit"))], text_color=t.muted)
             return
 
         if self._error_msg:
-            err = f"ERR: {self._error_msg}"
+            err = tr("ERR: {error}").format(error=self._error_msg)
             if len(err) > 48:
                 err = err[:45] + "..."
             c.text((t.padding_x, y0), err, fill=ERROR, font=font_mono)
         else:
-            c.text((t.padding_x, y0), "STATUS: STOPPED", fill=t.muted, font=font_base)
+            c.text((t.padding_x, y0), tr("STATUS: STOPPED"), fill=t.muted, font=font_base)
 
         fy = y0 + 16
         field_w = img.width - t.padding_x * 2
@@ -241,7 +242,7 @@ ESC     Exit
             c.text((t.padding_x, msg_y), cred_label, fill=cred_color, font=font_mono)
 
         render_action_bar(
-            c, img, ["Save", "Start"],
+            c, img, [tr("Save"), tr("Start")],
             base_centers=self._ctx.capabilities.action_slot_centers,
             key_labels=self._ctx.capabilities.action_slot_key_labels,
         )
@@ -307,7 +308,7 @@ ESC     Exit
         return None
 
     def _persist_autostart(self) -> None:
-        value = "1" if self._sel_auto.value == "ON" else "0"
+        value = "1" if self._sel_auto.value == tr("ON") else "0"
         self._ctx.hal.storage_set(None, self.id, _AUTOSTART_KEY, value)
 
     def _commit_port(self) -> bool:
@@ -320,21 +321,21 @@ ESC     Exit
         port = parse_port(self._inp_port.value)
         if port is None:
             self._inp_port.value = self._saved_port
-            self._set_msg("PORT: 1-65535", ERROR)
+            self._set_msg(tr("PORT: 1-65535"), ERROR)
             return True
         self._ctx.hal.storage_set(None, self.id, PORT_KEY, str(port))
         self._saved_port = self._inp_port.value = str(port)
-        self._set_msg("PORT SAVED", SUCCESS)
+        self._set_msg(tr("PORT SAVED"), SUCCESS)
         return True
 
     def _save_credentials(self) -> None:
         username = self._inp_user.value.strip()
         password = self._inp_pass.value
         if not username or not password:
-            self._set_msg("USER + PASS REQUIRED", ERROR)
+            self._set_msg(tr("USER + PASS REQUIRED"), ERROR)
             return
         if self._auth:
             self._auth.set_credential(username, password)
-            self._set_msg("SAVED", SUCCESS)
+            self._set_msg(tr("SAVED"), SUCCESS)
         else:
-            self._set_msg("ERROR: AUTH NOT READY", ERROR)
+            self._set_msg(tr("ERROR: AUTH NOT READY"), ERROR)

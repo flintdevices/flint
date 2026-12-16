@@ -11,6 +11,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+from flint.core.i18n import N_, tr
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.ui.key_hints import ACTION_BAR_H, render_action_bar, render_key_hints, HINT_H
@@ -41,9 +42,9 @@ from tools.nfc._nfcfile import (
 from tools.nfc._visuals import draw_card_status, draw_error
 
 _HOME_ROWS = (
-    ("Read", "Scan any tag"),
-    ("Saved", "Your saved tags"),
-    ("Write", "Write a new tag"),
+    (N_("Read"), N_("Scan any tag")),
+    (N_("Saved"), N_("Your saved tags")),
+    (N_("Write"), N_("Write a new tag")),
 )
 _PAD_X = 4
 _PAD_Y = 4
@@ -154,7 +155,7 @@ def _ndef_summary(tag: dict) -> str:
         return "-"
     message = ndef.get("message")
     if not message:
-        return "empty" if ndef.get("readable") else "locked"
+        return tr("empty") if ndef.get("readable") else tr("locked")
     try:
         records = parse_message(message)
     except NdefError:
@@ -204,10 +205,10 @@ def _saved_write_blocked_reason(nfc_file) -> "str | None":
     if nfc_file.device_type == "NTAG/Ultralight":
         return None
     if nfc_file.device_type == "Mifare Classic":
-        return "Can't write Classic cards yet (no keys)"
+        return tr("Can't write Classic cards yet (no keys)")
     if nfc_file.device_type == "Mifare DESFire":
-        return "Can't write DESFire cards yet"
-    return "Can't write this tag type yet"
+        return tr("Can't write DESFire cards yet")
+    return tr("Can't write this tag type yet")
 
 
 def _tag_file_name(tag: dict) -> str:
@@ -278,7 +279,7 @@ def _saved_ndef_summary(nfc_file) -> str:
     was already on disk, the Saved view just never showed it)."""
     message = _ndef_message_from_nfc_file(nfc_file)
     if not message:
-        return "empty"
+        return tr("empty")
     try:
         records = parse_message(message)
     except NdefError:
@@ -297,8 +298,8 @@ _WRITE_FIELD_ROWS = {
     "VCARD": ["name", "phone"],
 }
 _WRITE_FIELD_LABELS = {
-    "url": "URL", "text": "TEXT", "ssid": "SSID", "password": "PASSWORD",
-    "name": "NAME", "phone": "PHONE",
+    "url": N_("URL"), "text": N_("TEXT"), "ssid": N_("SSID"),
+    "password": N_("PASSWORD"), "name": N_("NAME"), "phone": N_("PHONE"),
 }
 
 
@@ -309,14 +310,17 @@ class _WriteForm(FormScreenBase):
     Key 4 ("Write") submits from any row (ADR-0022)."""
 
     def __init__(self, values: dict, has_keyboard: bool) -> None:
-        super().__init__("NFC - WRITE", self._rows_for(values["kind"]),
+        super().__init__(tr("NFC - WRITE"), self._rows_for(values["kind"]),
                          button_label="WRITE", has_keyboard=has_keyboard)
         self._values = values
 
     @staticmethod
     def _rows_for(kind: str) -> "list[FormRow]":
-        rows = [FormRow("kind", "KIND", "enum", kind, choices=list(_WRITE_KINDS))]
-        rows += [FormRow(k, _WRITE_FIELD_LABELS[k], "string", "") for k in _WRITE_FIELD_ROWS[kind]]
+        rows = [FormRow("kind", tr("KIND"), "enum", kind, choices=list(_WRITE_KINDS))]
+        rows += [
+            FormRow(k, tr(_WRITE_FIELD_LABELS[k]), "string", "")
+            for k in _WRITE_FIELD_ROWS[kind]
+        ]
         return rows
 
     def on_key(self, key: str) -> "str | tuple | None":
@@ -410,10 +414,10 @@ _SLOT_KEYS = (KEY1, KEY2, KEY3, KEY4, KEY5)   # number keys 4–8 (ADR-0022)
 @flint_tool
 class NfcTool:
     id       = "nfc"
-    name     = "Tags"
-    category = "NFC"
+    name     = N_("Tags")
+    category = N_("NFC")
     icon     = None
-    help_text = """\
+    help_text = N_("""\
 # Tags
 Read, save and write NFC-A tags (ISO 14443-A), in the same .nfc file
 format as a Flipper Zero.
@@ -427,20 +431,20 @@ UP DOWN Move
 LEFT RIGHT  Write form: change the KIND
 ESC     Exit
 h       This help
-"""
+""")
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="action", label="Action", type="enum", default="read", choices=["read", "write"]),
-        ParamDef(key="save", label="Save read result", type="bool", default=False),
-        ParamDef(key="kind", label="Write kind", type="enum", default="URL", choices=["URL", "TEXT", "WIFI", "VCARD"]),
-        ParamDef(key="url", label="URL", type="string", default="https://"),
-        ParamDef(key="text", label="Text", type="string", default=""),
-        ParamDef(key="ssid", label="SSID", type="string", default=""),
-        ParamDef(key="password", label="Password", type="string", default=""),
-        ParamDef(key="auth", label="Auth", type="enum", default="WPA2-Personal",
+        ParamDef(key="action", label=N_("Action"), type="enum", default="read", choices=["read", "write"]),
+        ParamDef(key="save", label=N_("Save read result"), type="bool", default=False),
+        ParamDef(key="kind", label=N_("Write kind"), type="enum", default="URL", choices=["URL", "TEXT", "WIFI", "VCARD"]),
+        ParamDef(key="url", label=N_("URL"), type="string", default="https://"),
+        ParamDef(key="text", label=N_("Text"), type="string", default=""),
+        ParamDef(key="ssid", label=N_("SSID"), type="string", default=""),
+        ParamDef(key="password", label=N_("Password"), type="string", default=""),
+        ParamDef(key="auth", label=N_("Auth"), type="enum", default="WPA2-Personal",
                  choices=["Open", "WPA-Personal", "WPA2-Personal"]),
-        ParamDef(key="name", label="Name", type="string", default=""),
-        ParamDef(key="phone", label="Phone", type="string", default=""),
+        ParamDef(key="name", label=N_("Name"), type="string", default=""),
+        ParamDef(key="phone", label=N_("Phone"), type="string", default=""),
     ]
 
     def __init__(self, library: "Library | None" = None) -> None:
@@ -451,8 +455,8 @@ h       This help
         self._screen = "home"
         self._home_sel = 0
         self._home_menu = ListMenuScreen(
-            items=[ListItem(label=label, sublabel=sub) for label, sub in _HOME_ROWS],
-            on_select=self._home_select, module_name="Tags")
+            items=[ListItem(label=tr(label), sublabel=tr(sub)) for label, sub in _HOME_ROWS],
+            on_select=self._home_select, module_name=tr("Tags"))
 
         # Read: scans once, then acts on the first tag found immediately
         # (no multi-tag list to browse -- see docs/superpowers/specs/
@@ -484,23 +488,25 @@ h       This help
         self._classic_attack_save_msg: "tuple[str, str] | None" = None
         self._classic_sector_sel = 0
         self._classic_sector_table = ScrollableTable(
-            columns=["Sec", "Key A", "Key B"], col_widths=[28, 90, 90])
+            columns=[tr("Sec"), tr("Key A"), tr("Key B")], col_widths=[28, 90, 90])
         self._classic_sector_detail = 0
         self._classic_block_table = ScrollableTable(
-            columns=["Blk", "Data", ""], col_widths=[28, 224, 40])
+            columns=[tr("Blk"), tr("Data"), ""], col_widths=[28, 224, 40])
         # Field:value info tables (Read detail, Saved file view) -- plain
         # rows like the Mifare tables above, not StatsGrid cards: a long
         # UID/ATQA hex string overflowed StatCard's fixed-width box (no
         # wrapping/clipping in that widget), confirmed on real hardware
         # 2026-12-01.
-        self._read_detail_table = ScrollableTable(columns=["Field", "Value"], col_widths=[64, 248])
-        self._saved_file_table = ScrollableTable(columns=["Field", "Value"], col_widths=[64, 248])
+        self._read_detail_table = ScrollableTable(
+            columns=[tr("Field"), tr("Value")], col_widths=[64, 248])
+        self._saved_file_table = ScrollableTable(
+            columns=[tr("Field"), tr("Value")], col_widths=[64, 248])
 
         # Saved -- browsed via FileBrowserScreen (pixie), same as RF/IR's
         # Saved screens (port of that pattern onto .nfc files).
         self._browse_screen = FileBrowserScreen(
             root=self._lib.user_root, on_select=self._open_saved_file, mode="file",
-            filter=".nfc", title="Saved tags", bounded=True)
+            filter=".nfc", title=tr("Saved tags"), bounded=True)
         self._saved_open: "str | None" = None
         self._saved_msg: "tuple[str, str] | None" = None
         # (label, action) pairs for the saved-file view, left to right on keys
@@ -546,7 +552,7 @@ h       This help
         # FileBrowserScreen captures its root at construction time.
         self._browse_screen = FileBrowserScreen(
             root=self._lib.user_root, on_select=self._open_saved_file, mode="file",
-            filter=".nfc", title="Saved tags", bounded=True)
+            filter=".nfc", title=tr("Saved tags"), bounded=True)
 
     def deinit(self, ctx: Any) -> None:
         self._stop_read()
@@ -684,7 +690,7 @@ h       This help
         try:
             caps = self._ctx.hal.nfc_capabilities()
             if not caps.get("has_nfc"):
-                self._read_error = str(caps.get("error") or "No NFC hardware detected")
+                self._read_error = str(caps.get("error") or tr("No NFC hardware detected"))
                 return
             while not self._read_stop.is_set():
                 tags = self._ctx.hal.nfc_scan(timeout_s=_POLL_TIMEOUT_S, on_detected=self._on_read_detected)
@@ -711,7 +717,7 @@ h       This help
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "NFC - READ", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("NFC - READ"), title_color=t.accent, bg_color=t.status_bg)
         content_top = HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
         body = (_PAD_X, content_top, w - 2 * _PAD_X, content_bottom - content_top)
@@ -723,10 +729,11 @@ h       This help
             # "don't move" state (_render_read_classic_attack) -- shared
             # vocabulary across every NFC screen that has a brief slow read
             # right after detection (feedback 2026-12-02).
-            draw_card_status(c, img, t, body, "Don't move", ["Reading the tag..."], found=True)
+            draw_card_status(c, img, t, body, tr("Don't move"), [tr("Reading the tag...")], found=True)
         else:
-            draw_card_status(c, img, t, body, "Waiting", ["Place a tag on the", "reader, flat and centered."])
-        render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+            draw_card_status(c, img, t, body, tr("Waiting"),
+                             [tr("Place a tag on the"), tr("reader, flat and centered.")])
+        render_key_hints(c, img, hints=[("ESC", tr("Back"))], text_color=t.muted)
 
     def _on_key_read(self, key: str) -> "str | None":
         if key == "BACK":
@@ -744,10 +751,10 @@ h       This help
         tag = self._current_read_tag()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "TAG DETAILS", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("TAG DETAILS"), title_color=t.accent, bg_color=t.status_bg)
         content_top = HEADER_H + _PAD_Y
         if tag is None:
-            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Back"))], text_color=t.muted)
             return
 
         pages = tag.get("pages")
@@ -755,7 +762,7 @@ h       This help
             (f"{len(pages)} (partial)" if pages else "-")
         rows = [
             ["UID", tag["uid"]],
-            ["TYPE", _short_family(tag.get("sak")) or tag["type"]],
+            [tr("TYPE"), _short_family(tag.get("sak")) or tag["type"]],
         ]
         # The exact chip (e.g. "NTAG215") beats the generic Type 2/Ultralight
         # family whenever GET_VERSION identified it -- scan() already carries
@@ -763,10 +770,10 @@ h       This help
         # it was just never shown here (found 2026-12-02).
         chip = _chip_name(tag.get("version"))
         if chip:
-            rows.append(["CHIP", chip])
+            rows.append([tr("CHIP"), chip])
         rows += [
-            ["NDEF", _ndef_summary(tag)],
-            ["PAGES", page_stat],
+            [tr("NDEF"), _ndef_summary(tag)],
+            [tr("PAGES"), page_stat],
         ]
         self._read_detail_table.rows = rows
         # Bounded to the actual space above the action bar and scrollable
@@ -782,7 +789,7 @@ h       This help
         if self._read_save_msg:
             from flint.display.config import _default_font
             label, value = self._read_save_msg
-            msg = "Saved: " + value if label == "SAVED" else value
+            msg = tr("Saved: {value}").format(value=value) if label == "SAVED" else value
             c.text((_PAD_X, content_top + table_h + _PAD_Y), msg[:40],
                     font=_default_font(t.font_size_xs), fill=t.muted)
 
@@ -790,7 +797,7 @@ h       This help
         # routes them straight into the Key Attack flow instead. Save stays
         # the primary action (OK, mirrored on slot 1 per ADR-0022); Emulate
         # (#225) is the second slot.
-        render_action_bar(c, img, ["Save", "Emule"],
+        render_action_bar(c, img, [tr("Save"), tr("Emule")],
                            base_centers=self._ctx.capabilities.action_slot_centers,
                            key_labels=self._ctx.capabilities.action_slot_key_labels)
 
@@ -884,25 +891,27 @@ h       This help
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "KEY ATTACK", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("KEY ATTACK"), title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
         small = _default_font(t.font_size_xs)
 
         if self._classic_attack_running:
             done, total = self._classic_attack_progress
             body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
-            tx, ty, tw = draw_card_status(c, img, t, body, "Don't move",
-                                           ["Trying keys against", "each sector..."], found=True)
+            tx, ty, tw = draw_card_status(
+                c, img, t, body, tr("Don't move"),
+                [tr("Trying keys against"), tr("each sector...")], found=True)
             if total:
                 ProgressBar(fraction=done / total, color=t.accent).render(c, img, (tx, ty, tw, 8))
-                c.text((tx, ty + 10), f"Sector {done}/{total}", font=small, fill=t.muted)
-            render_key_hints(c, img, hints=[("ESC", "Cancel")], text_color=t.muted)
+                c.text((tx, ty + 10), tr("Sector {done}/{total}").format(done=done, total=total),
+                       font=small, fill=t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Cancel"))], text_color=t.muted)
             return
 
         if self._classic_attack_error:
             body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
             draw_error(c, img, t, body, self._classic_attack_error)
-            render_action_bar(c, img, ["Retry"],
+            render_action_bar(c, img, [tr("Retry")],
                                base_centers=self._ctx.capabilities.action_slot_centers,
                                key_labels=self._ctx.capabilities.action_slot_key_labels)
             return
@@ -911,17 +920,20 @@ h       This help
         if result is None:
             # Only reachable if this screen is shown with no attack ever
             # started -- defensive, not a state the tool itself creates.
-            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Back"))], text_color=t.muted)
             return
 
         tag = self._classic_attack_tag or {}
         uid = tag.get("uid", "-")
-        family = _short_family(tag.get("sak")) or "Classic"
+        family = _short_family(tag.get("sak")) or tr("Classic")
         c.text((_PAD_X, top), f"{uid}   {family}", font=small, fill=t.fg)
         all_cracked = result.sectors_found == result.sectors_total
-        status = f"{result.sectors_found}/{result.sectors_total} sectors cracked"
         if result.truncated:
-            status += " · stopped early"
+            status = tr("{found}/{total} sectors cracked — stopped early").format(
+                found=result.sectors_found, total=result.sectors_total)
+        else:
+            status = tr("{found}/{total} sectors cracked").format(
+                found=result.sectors_found, total=result.sectors_total)
         c.text((_PAD_X, top + 14), status, font=small, fill=SUCCESS if all_cracked else t.muted)
         list_top = top + 28
         # ADR-0029: the ST25R3916 has no custom-parity support in listener
@@ -933,11 +945,12 @@ h       This help
         # user might otherwise expect, mirroring the existing
         # `_saved_write_blocked_reason` convention for "unsupported for this
         # tag type" (see Saved -> file view's Write action).
-        c.text((_PAD_X, list_top), "Mimic: not supported on this hardware", font=small, fill=t.muted)
+        c.text((_PAD_X, list_top), tr("Mimic: not supported on this hardware"),
+               font=small, fill=t.muted)
         list_top += 14
         if self._classic_attack_save_msg:
             label, value = self._classic_attack_save_msg
-            msg = "Saved: " + value if label == "SAVED" else value
+            msg = tr("Saved: {value}").format(value=value) if label == "SAVED" else value
             c.text((_PAD_X, list_top), msg[:40], font=small, fill=t.muted)
             list_top += 14
 
@@ -964,35 +977,40 @@ h       This help
                                base_centers=self._ctx.capabilities.action_slot_centers,
                                key_labels=self._ctx.capabilities.action_slot_key_labels)
         else:
-            render_key_hints(c, img, hints=[("▲▼", "Scroll"), ("ESC", "Back")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("▲▼", tr("Scroll")), ("ESC", tr("Back"))],
+                             text_color=t.muted)
 
     def _render_read_classic_sector(self, c: Any, img: Any, theme: Any) -> None:
         from flint.display.config import _default_font
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, f"SECTOR {self._classic_sector_detail:02d}",
+        draw_tool_header(
+            c, img, tr("SECTOR {sector:02d}").format(sector=self._classic_sector_detail),
                           title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
         small = _default_font(t.font_size_xs)
         result = self._classic_attack_result
         sr = result.sectors.get(self._classic_sector_detail) if result else None
         if result is None or sr is None:
-            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Back"))], text_color=t.muted)
             return
 
-        key_line = f"Key {sr.key_type}  {sr.key.hex().upper()}" if sr.key else "Key not found"
+        key_line = tr("Key {type}  {key}").format(
+            type=sr.key_type, key=sr.key.hex().upper()) if sr.key else tr("Key not found")
         c.text((_PAD_X, top), key_line, font=small, fill=t.muted)
         list_top = top + 14
         content_bottom = h - (HINT_H + _PAD_Y)
         trailer = _mifare_classic.sector_trailer_block(sr.sector, result.block_count)
         rows = []
         for block in sorted(sr.blocks):
-            note = "Mfg" if (sr.sector == 0 and block == 0) else ("Trail" if block == trailer else "")
+            note = tr("Mfg") if (sr.sector == 0 and block == 0) else (
+                tr("Trail") if block == trailer else "")
             rows.append([f"{block:02d}", sr.blocks[block].hex().upper(), note])
         self._classic_block_table.rows = rows
         self._classic_block_table.render(c, img, (0, list_top, w, content_bottom - list_top))
-        render_key_hints(c, img, hints=[("▲▼", "Scroll"), ("ESC", "Back")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("▲▼", tr("Scroll")), ("ESC", tr("Back"))],
+                         text_color=t.muted)
 
     def _enter_classic_sector(self, sr) -> None:
         self._classic_sector_detail = sr.sector
@@ -1076,13 +1094,13 @@ h       This help
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
         labels = [label for label, _ in self._saved_root_actions()]
         self._browse_screen.render(c, img, replace(t, status_bar_h=HEADER_H),
-                                   hints=[("OK", "Open"), ("ESC", "Back")],
+                                   hints=[("OK", tr("Open")), ("ESC", tr("Back"))],
                                    actions=labels or None)
 
     def _saved_root_actions(self) -> "list[tuple[str, Callable[[], None]]]":
         entry = self._browse_screen.focused_entry
         if entry is not None and not entry.is_dir:
-            return [("Delete", self._browse_delete)]
+            return [(tr("Delete"), self._browse_delete)]
         return []
 
     def _browse_delete(self) -> None:
@@ -1090,7 +1108,7 @@ h       This help
         if entry is None or entry.is_dir:
             return
         # A single bare key (4) now deletes, so ask first (ADR-0022).
-        self._modal = Modal("Delete tag?", entry.name[:24],
+        self._modal = Modal(tr("Delete tag?"), entry.name[:24],
                             on_result=partial(self._do_delete_saved, path=entry.path))
 
     def _do_delete_saved(self, confirmed: bool, *, path: Path) -> None:
@@ -1136,8 +1154,8 @@ h       This help
             readable = False
         actions: list[tuple[str, str]] = []
         if blocked is None:
-            actions.append(("Write", "write"))
-        actions += [("Rename", "rename"), ("Delete", "delete")]
+            actions.append((tr("Write"), "write"))
+        actions += [(tr("Rename"), "rename"), (tr("Delete"), "delete")]
         emulate_blocked = False
         if readable:
             if nfc_file.device_type == "Mifare Classic":
@@ -1151,7 +1169,7 @@ h       This help
                 # Emulate (#225) needs UID/ATQA/SAK, which every other
                 # readable .nfc device type has -- unlike Write, it is never
                 # blocked by type.
-                actions.append(("Emule", "emulate"))
+                actions.append((tr("Emule"), "emulate"))
         self._saved_actions = actions
         self._saved_blocked_reason = blocked
         self._saved_emulate_blocked = emulate_blocked
@@ -1161,13 +1179,14 @@ h       This help
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, self._saved_open or "FILE", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, self._saved_open or tr("FILE"),
+                         title_color=t.accent, bg_color=t.status_bg)
         content_top = HEADER_H + _PAD_Y
         unreadable_reason = None
         try:
             nfc_file = self._lib.open(self._saved_open or "")
             rows = [
-                ["TYPE", nfc_file.device_type],
+                [tr("TYPE"), nfc_file.device_type],
                 ["UID", nfc_file.uid.hex(":")],
                 ["ATQA", nfc_file.get("ATQA") or "-"],
                 ["SAK", nfc_file.get("SAK") or "-"],
@@ -1181,18 +1200,18 @@ h       This help
             if nfc_file.device_type == "NTAG/Ultralight":
                 chip = nfc_file.get("NTAG/Ultralight type")
                 if chip:
-                    rows.append(["CHIP", chip])
+                    rows.append([tr("CHIP"), chip])
                 total, read = nfc_file.get("Pages total"), nfc_file.get("Pages read")
                 if total:
-                    rows.append(["PAGES", f"{read}/{total}" if read else total])
-                rows.append(["NDEF", _saved_ndef_summary(nfc_file)])
+                    rows.append([tr("PAGES"), f"{read}/{total}" if read else total])
+                rows.append([tr("NDEF"), _saved_ndef_summary(nfc_file)])
         except Exception as exc:
             # The exception message can be arbitrarily long (it can quote
             # the malformed line) -- the full reason goes in the same
             # full-width alert the blocked-write reason already uses below,
             # not in this table.
             unreadable_reason = str(exc)[:40]
-            rows = [["TYPE", "Unreadable"]]
+            rows = [[tr("TYPE"), tr("Unreadable")]]
         self._saved_file_table.rows = rows
         # Bounded and scrollable, same reasoning and fix as
         # _render_read_detail's table just above (found 2026-12-02): CHIP/
@@ -1216,10 +1235,18 @@ h       This help
                 # this hardware -- Mimic is never offered for a MIFARE
                 # Classic file (see _enter_saved_file()), this explains why
                 # instead of leaving the missing action unexplained.
-                blocked_reasons.append("Mimic: not supported on this hardware")
+                blocked_reasons.append(tr("Mimic: not supported on this hardware"))
             if blocked_reasons:
+                reason = (
+                    tr("{write_reason} / {emulate_reason}").format(
+                        write_reason=blocked_reasons[0],
+                        emulate_reason=blocked_reasons[1],
+                    )
+                    if len(blocked_reasons) == 2
+                    else blocked_reasons[0]
+                )
                 draw_alert(img, (_PAD_X, pad_top, w - _PAD_X, pad_top + 16),
-                           " / ".join(blocked_reasons), draw=c)
+                           reason, draw=c)
                 pad_top += 20
 
         if self._saved_msg:
@@ -1243,7 +1270,7 @@ h       This help
             if action == "delete" and self._saved_open:
                 # A single bare key fires this, so ask first (ADR-0022).
                 name = self._saved_open
-                self._modal = Modal("Delete tag?", name[:24],
+                self._modal = Modal(tr("Delete tag?"), name[:24],
                                     on_result=partial(self._on_saved_file_delete, name=name))
             elif action == "rename":
                 current = (self._saved_open or "").removesuffix(".nfc")
@@ -1268,12 +1295,13 @@ h       This help
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "RENAME", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("RENAME"), title_color=t.accent, bg_color=t.status_bg)
         editor = self._saved_rename_editor
         if editor is not None:
             c.text((_PAD_X, HEADER_H + 10), editor.display,
                     font=_default_font(t.font_size_md), fill=t.fg)
-        render_key_hints(c, img, hints=[("OK", "Confirm"), ("ESC", "Cancel")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("OK", tr("Confirm")), ("ESC", tr("Cancel"))],
+                         text_color=t.muted)
 
     def _on_key_saved_rename(self, key: str) -> "str | None":
         editor = self._saved_rename_editor
@@ -1312,7 +1340,7 @@ h       This help
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "NFC - WRITE", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("NFC - WRITE"), title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
         body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
         small = _default_font(t.font_size_xs)
@@ -1320,26 +1348,32 @@ h       This help
         if self._write_step == 1:
             if self._writing:
                 done, total = self._write_progress
-                tx, ty, tw = draw_card_status(c, img, t, body, "Writing",
-                                               ["Place a blank tag", "on the reader."])
+                tx, ty, tw = draw_card_status(c, img, t, body, tr("Writing"),
+                                               [tr("Place a blank tag"), tr("on the reader.")])
                 if total:
                     ProgressBar(fraction=done / total, color=t.accent).render(c, img, (tx, ty, tw, 8))
-                    c.text((tx, ty + 10), f"{done}/{total} pages", font=small, fill=t.muted)
+                    c.text((tx, ty + 10), tr("{done}/{total} pages").format(done=done, total=total),
+                           font=small, fill=t.muted)
             else:
-                draw_card_status(c, img, t, body, "Waiting", ["Place a blank tag", "on the reader."])
-            render_key_hints(c, img, hints=[("ESC", "Cancel")], text_color=t.muted)
+                draw_card_status(c, img, t, body, tr("Waiting"),
+                                 [tr("Place a blank tag"), tr("on the reader.")])
+            render_key_hints(c, img, hints=[("ESC", tr("Cancel"))], text_color=t.muted)
             return
 
         label, detail = self._write_outcome or ("error", "unknown")
         if label == "ok":
-            draw_card_status(c, img, t, body, "Written", [detail[:26]], found=True)
+            draw_card_status(c, img, t, body, tr("Written"), [detail[:26]], found=True)
             if self._write_offer_save:
-                render_action_bar(c, img, ["Save"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
+                render_action_bar(
+                    c, img, [tr("Save")],
+                    base_centers=self._ctx.capabilities.action_slot_centers,
+                    key_labels=self._ctx.capabilities.action_slot_key_labels,
+                )
                 return
-            hints = [("OK", "New"), ("ESC", "Home")]
+            hints = [("OK", tr("New")), ("ESC", tr("Home"))]
         else:
             draw_error(c, img, t, body, detail)
-            hints = [("OK", "Retry"), ("ESC", "Home")]
+            hints = [("OK", tr("Retry")), ("ESC", tr("Home"))]
         render_key_hints(c, img, hints=hints, text_color=t.muted)
 
     def _on_key_write(self, key: str) -> "str | tuple | None":
@@ -1505,7 +1539,7 @@ h       This help
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "EMULATE", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("EMULATE"), title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
         body = (_PAD_X, top, w - 2 * _PAD_X, h - HINT_H - _PAD_Y - top)
         counts = self._emulate_counts
@@ -1515,25 +1549,33 @@ h       This help
         # which looked like nothing was happening even while a real reader
         # was actively re-reading the tag (confirmed on real hardware
         # 2026-12-01, selection logged repeatedly with no visible UI change).
-        summary = (f"Selected {counts.get('selected', 0)}x · "
-                   f"{counts.get('read', 0)} reads · {counts.get('write', 0)} writes")
+        summary = tr("Selected {selected}x · {reads} reads · {writes} writes").format(
+            selected=counts.get("selected", 0),
+            reads=counts.get("read", 0),
+            writes=counts.get("write", 0),
+        )
 
         if self._emulate_error:
             draw_error(c, img, t, body, self._emulate_error)
-            render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Back"))], text_color=t.muted)
             return
 
         if self._emulate_running:
             draw_card_status(
-                c, img, t, body, "Emulating",
-                ["Present to a reader.", f"Selected {counts.get('selected', 0)}x",
-                 f"{counts.get('read', 0)} reads · {counts.get('write', 0)} writes"],
+                c, img, t, body, tr("Emulating"),
+                [tr("Present to a reader."),
+                 tr("Selected {n}x").format(n=counts.get("selected", 0)),
+                 tr("{reads} reads · {writes} writes").format(
+                     reads=counts.get("read", 0), writes=counts.get("write", 0))],
                 found=self._emulate_selected)
-            render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Stop"))], text_color=t.muted)
             return
 
-        draw_alert(img, (_PAD_X, top, w - _PAD_X, top + 32), f"Emulation stopped — {summary}", draw=c)
-        render_key_hints(c, img, hints=[("OK", "Back"), ("ESC", "Back")], text_color=t.muted)
+        draw_alert(
+            img, (_PAD_X, top, w - _PAD_X, top + 32),
+            tr("Emulation stopped — {summary}").format(summary=summary), draw=c)
+        render_key_hints(c, img, hints=[("OK", tr("Back")), ("ESC", tr("Back"))],
+                         text_color=t.muted)
 
     def _on_key_emulate(self, key: str) -> "str | None":
         if self._emulate_running:

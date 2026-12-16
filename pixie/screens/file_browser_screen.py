@@ -11,6 +11,7 @@ from pixie.action_bar import ACTION_BAR_H, render_action_bar
 from pixie.primitives import draw_tool_header, draw_alert, HEADER_H
 from pixie.tokens import BG_ELEVATED, STONE_700
 from pixie.widgets.scrollbar import draw_scrollbar
+from pixie.i18n import tr
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -209,7 +210,7 @@ class FileBrowserScreen:
         if actions is not None:
             render_action_bar(draw, img, actions, base_centers=slot_centers, key_labels=slot_key_labels)
         else:
-            footer = hints if hints is not None else [("▲▼", "Scroll"), ("OK", "Open"), ("ESC", "Back")]
+            footer = hints if hints is not None else [("▲▼", tr("Scroll")), ("OK", tr("Open")), ("ESC", tr("Back"))]
             render_key_hints(draw, img, hints=footer, text_color=_t.muted)
 
     def _render_breadcrumb(self, draw: "RenderTarget", font: Any, icon_font: Any, w: int, y_top: int, crumb_h: int, _t: Any) -> None:
@@ -301,7 +302,7 @@ class FileBrowserScreen:
             _draw_row("EXT", ext, _t.fg)
 
     def _render_empty(self, draw: "RenderTarget", font: Any, top: int, bottom: int, w: int, _t: Any) -> None:
-        msg = "Empty directory"
+        msg = tr("Empty directory")
         try:
             tw = draw.textlength(msg, font=font)
         except Exception:

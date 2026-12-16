@@ -1,0 +1,5582 @@
+# Translations template for flint.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the flint project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: flint VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-16 11:45-0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#, python-brace-format
+msgid "  Long Avg: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long Diff: {n:+d} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long Jitter: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long Max: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long Min: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long Samples: {n}"
+msgstr ""
+
+msgid "  Long: EXCELLENT"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long: HIGH by {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long: LOW by {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long: OK ({n:+d})"
+msgstr ""
+
+#, python-brace-format
+msgid "  Long: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Avg: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Diff: {n:+d} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Jitter: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Max: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Min: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short Samples: {n}"
+msgstr ""
+
+msgid "  Short: EXCELLENT"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short: HIGH by {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short: LOW by {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short: OK ({n:+d})"
+msgstr ""
+
+#, python-brace-format
+msgid "  Short: {n} us"
+msgstr ""
+
+#, python-brace-format
+msgid "  Tolerance: +/-{n} us"
+msgstr ""
+
+msgid "  [modified]"
+msgstr ""
+
+msgid "  [truncated]"
+msgstr ""
+
+#, python-brace-format
+msgid "  heard x{n}"
+msgstr ""
+
+msgid "! Tool Error"
+msgstr ""
+
+msgid ""
+"# BadKB\n"
+"Runs DuckyScript payloads as a USB keyboard against a connected host.\n"
+"\n"
+"# Hardware setup (required)\n"
+"Flip the Host/Slave switch on the left side of the device to Slave, then\n"
+"connect a USB-C cable to the RIGHT-side port. The left ports, USB-A, and\n"
+"Ethernet go offline while in Slave mode — that's expected.\n"
+"\n"
+"# Controls\n"
+"OK       Open a payload / run it\n"
+"4        Saved: Download/Update the community payload library\n"
+"ESC      Back / stop a running payload\n"
+"h        This help\n"
+msgstr ""
+
+msgid ""
+"# IR Remote\n"
+"A remote control for TVs, projectors, ACs, fans, lights and more.\n"
+"\n"
+"# Universal remotes\n"
+"Pick a device type, then press a button (OK or 4). The device tries\n"
+"every known code for it, one after another, until something in the\n"
+"room reacts. OK or 4 pauses a running blast; while paused, ◄/► steps\n"
+"through the codes one at a time, OK or 5 sends just the focused one,\n"
+"and 4 resumes the blast from there — useful for zeroing in on the\n"
+"exact code once you've seen the device react.\n"
+"\n"
+"# Saved remotes\n"
+"Browse .ir files (Flipper format). Press 4 (Get DB) at the top (needs\n"
+"Wi-Fi) to get thousands of ready-made remotes, or copy files to "
+"~/.flint/ir. Open a\n"
+"remote and press a button to send it.\n"
+"\n"
+"# Learn new remote\n"
+"Point a real remote at the device, press ONE button, name it, save it.\n"
+"Repeat for the other buttons.\n"
+"\n"
+"# Controls\n"
+"Arrows   Move\n"
+"OK       Open / send / confirm\n"
+"4…8      The actions shown in the footer:\n"
+"         Download/Update the database, Delete a remote (list)\n"
+"         Learn another button, Delete a button (your remotes)\n"
+"         Retry listening (after a capture)\n"
+"ESC      Back / cancel\n"
+"h        This help\n"
+"A-Z      Jump to the next entry with that letter\n"
+"ESC      Back / stop / exit\n"
+msgstr ""
+
+msgid ""
+"# PSA Bruteforce\n"
+"Searches two fixed 16.7M-candidate key spaces to recover the serial,\n"
+"counter and button from a captured PSA (Peugeot/Citroen) Mode 0x36\n"
+"frame -- for vehicles you are authorized to test. This is CPU-bound and\n"
+"can take a long time; the bar shows how far along it is.\n"
+"\n"
+"# Controls\n"
+"OK      Start search / new search\n"
+"ESC     Cancel / Exit\n"
+msgstr ""
+
+msgid ""
+"# RF Bruteforce\n"
+"Tries every possible fixed code one after another, like pressing every\n"
+"combination on a remote — for garage/gate systems you're authorized to "
+"test.\n"
+"Each extra bit doubles the time: 12 bits takes minutes, 24 bits takes "
+"hours.\n"
+"The bar shows how far along it is.\n"
+"\n"
+"# Controls\n"
+"LEFT/RIGHT  Adjust bit count\n"
+"OK          Start\n"
+"ESC         Stop / Exit\n"
+msgstr ""
+
+msgid ""
+"# RF Scan\n"
+"Finds a wireless remote for you. The device checks the common 315 / 433 "
+"MHz\n"
+"frequencies one by one, then records the first signal it hears.\n"
+"\n"
+"# How to use\n"
+"1. Sweep: press OK, then press your remote's button repeatedly.\n"
+"2. Capture: when a frequency lights up, keep pressing until it is "
+"recorded.\n"
+"3. Replay: press OK to send the captured signal again.\n"
+"\n"
+"# Controls\n"
+"OK      Scan / Replay captured signal\n"
+"5       Re-scan (4 = Replay)\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"# RF Signal Gen\n"
+"Build a remote-control code by hand and transmit it. The waveform on top "
+"is\n"
+"exactly what will be sent. For testing decoders and access-control "
+"systems\n"
+"you're authorized to test.\n"
+"\n"
+"# Controls\n"
+"TAB          Switch between KEY and FREQ\n"
+"LEFT/RIGHT   Adjust the focused field\n"
+"UP/DOWN      Adjust the focused field\n"
+"OK           Send\n"
+"ESC          Exit\n"
+msgstr ""
+
+msgid ""
+"# RF Spectrum\n"
+"A live picture of the radio bands using the CC1101 module.\n"
+"Each bar is one frequency; the taller the bar, the stronger the signal "
+"there.\n"
+"The orange bar is the strongest. Press your remote and watch it jump.\n"
+"Use it to find an active channel before recording with RF Scan.\n"
+"Switch between the 300-440 MHz band and the 779-928 MHz band with 6.\n"
+"\n"
+"# Controls\n"
+"OK      Lock onto the strongest frequency / unlock\n"
+"5       Reset: restart the live sweep (4 = Lock/Unlock)\n"
+"6       Switch band (only while sweeping)\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"# Sub-GHz\n"
+"Record remotes for gates, garages, sockets and sensors, keep them as\n"
+"Flipper .sub files, and send them again.\n"
+"\n"
+"# Read\n"
+"Listens on one frequency and lists every signal it hears. Open one\n"
+"to send it or save it.\n"
+"\n"
+"# Read RAW\n"
+"Records everything on the frequency until you stop. Press the remote\n"
+"a few times while recording, then save or send the recording.\n"
+"\n"
+"# Saved\n"
+"Your .sub files in ~/.flint/subghz. Copy files from a Flipper there.\n"
+"A RAW recording flint recognizes offers Decode: save its protocol and\n"
+"key as a separate file instead of just the raw timing.\n"
+"\"Download database\" fetches the UberGuidoZ/Flipper community collection"
+"\n"
+"(GPL-3.0) into Community Database/, read-only. Files flint can't send yet"
+"\n"
+"are marked when you browse them.\n"
+"\n"
+"# Freq Analyzer\n"
+"A live picture of signal strength around the tuned frequency. OK starts\n"
+"or stops the sweep; zoom in for a close look, zoom out to see more band\n"
+"at once.\n"
+"\n"
+"# Controls\n"
+"Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)\n"
+"OK       Open / start / stop / run the selected action\n"
+"4        Read: Pause / Resume listening without losing what you caught\n"
+"         Freq Analyzer: Zoom in\n"
+"5        Read: Toggle frequency hopping (cycles ISM frequencies while "
+"listening)\n"
+"         Freq Analyzer: Zoom out\n"
+"4…8      Saved: the actions shown in the footer\n"
+"         (Download/Update the database, Delete a file)\n"
+"ESC      Back / stop / exit\n"
+"h        This help\n"
+msgstr ""
+
+msgid ""
+"# Sub-GHz Wardriving\n"
+"Logs Sub-GHz transmitters (garage remotes, car keys, sensors) seen while\n"
+"moving, tagged with GPS coordinates when a fix is available.\n"
+"\n"
+"# Controls\n"
+"UP/DOWN  Scroll log\n"
+"ESC      Exit\n"
+msgstr ""
+
+msgid ""
+"# Tags\n"
+"Read, save and write NFC-A tags (ISO 14443-A), in the same .nfc file\n"
+"format as a Flipper Zero.\n"
+"\n"
+"# Controls\n"
+"OK      Open the selected item / primary action\n"
+"UP DOWN Move\n"
+"4       Write form: write the tag / Saved: delete (asks first) /\n"
+"        after writing: save the written tag / MIFARE Classic tag detail:\n"
+"        try the key dictionary against every sector\n"
+"LEFT RIGHT  Write form: change the KIND\n"
+"ESC     Exit\n"
+"h       This help\n"
+msgstr ""
+
+msgid ""
+"# Timing Tuner\n"
+"A debugging aid for porting sub-GHz protocols: captures one signal and\n"
+"compares its measured short/long pulse widths against the matched\n"
+"protocol's nominal timing definition.\n"
+"\n"
+"# Controls\n"
+"OK        Listen / retry\n"
+"LEFT RIGHT Tune frequency\n"
+"UP DOWN   Scroll results\n"
+"ESC       Exit\n"
+msgstr ""
+
+msgid "(Flipper-IRDB, CC0) from GitHub and"
+msgstr ""
+
+msgid "(about 100 MB of storage)."
+msgstr ""
+
+msgid "(bank card, DESFire...)"
+msgstr ""
+
+msgid "(qrcode unavailable)"
+msgstr ""
+
+#, python-brace-format
+msgid "+{n} more"
+msgstr ""
+
+msgid "1"
+msgstr ""
+
+#, python-brace-format
+msgid "1 THREAT"
+msgid_plural "{n} THREATS"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 client"
+msgid_plural "{n} clients"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 code"
+msgid_plural "{n} codes"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 code  ({where})"
+msgid_plural "{n} codes  ({where})"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 code failed: {error}"
+msgid_plural "{n} codes failed: {error}"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 code for this brand only"
+msgid_plural "{n} codes for this brand only"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 code sent"
+msgid_plural "{n} codes sent"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 network found"
+msgid_plural "{n} networks found"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 remote"
+msgid_plural "{n} remotes"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 sample"
+msgid_plural "{n} samples"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 target found"
+msgid_plural "{n} targets found"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "1 type"
+msgid_plural "{n} types"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "2"
+msgstr ""
+
+msgid "2 = use filterlist as allowlist; 1 = blocklist"
+msgstr ""
+
+msgid "3"
+msgstr ""
+
+msgid "4"
+msgstr ""
+
+msgid "802.11 channel (1-13)"
+msgstr ""
+
+msgid "<hidden>"
+msgstr ""
+
+msgid "?"
+msgstr ""
+
+msgid "A file with that name exists."
+msgstr ""
+
+msgid "ABOUT — CONTRIB"
+msgstr ""
+
+msgid "ABOUT — INFO"
+msgstr ""
+
+msgid "ACTIONS"
+msgstr ""
+
+msgid "ACTIVE"
+msgstr ""
+
+msgid "ADDRESS"
+msgstr ""
+
+msgid "AI WINS"
+msgstr ""
+
+msgid ""
+"AI-driven WPA handshake harvester companion integration.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "ALLOW"
+msgstr ""
+
+msgid "ALREADY RUNNING"
+msgstr ""
+
+msgid "ALT"
+msgstr ""
+
+msgid "ANALYSIS:"
+msgstr ""
+
+msgid "ANOM"
+msgstr ""
+
+msgid "ANOMALY"
+msgstr ""
+
+#, python-brace-format
+msgid "AP '{ssid}' live"
+msgstr ""
+
+msgid "AP BSSID"
+msgstr ""
+
+msgid "AP Iface"
+msgstr ""
+
+msgid "AP MAC"
+msgstr ""
+
+msgid "AP channel"
+msgstr ""
+
+msgid "AP channel (0 = all)"
+msgstr ""
+
+msgid "AP/ESSID"
+msgstr ""
+
+#, python-brace-format
+msgid "AP:     {bssid}"
+msgstr ""
+
+#, python-brace-format
+msgid "AP:    {value_0}"
+msgstr ""
+
+#, python-brace-format
+msgid "AP: {count}"
+msgstr ""
+
+#, python-brace-format
+msgid "AP: {value_0}"
+msgstr ""
+
+msgid "APDU (hex)"
+msgstr ""
+
+msgid "APDU (hex):"
+msgstr ""
+
+msgid "APDU Shell"
+msgstr ""
+
+msgid "APP"
+msgstr ""
+
+msgid "APP VER"
+msgstr ""
+
+msgid "ATC"
+msgstr ""
+
+msgid "AUTOSTART"
+msgstr ""
+
+msgid "About"
+msgstr ""
+
+msgid "Accept"
+msgstr ""
+
+msgid "Acquiring..."
+msgstr ""
+
+msgid "Action"
+msgstr ""
+
+msgid "Actions"
+msgstr ""
+
+msgid "Activate"
+msgstr ""
+
+msgid "Activating..."
+msgstr ""
+
+msgid "Adapter"
+msgstr ""
+
+msgid "Adapter Index"
+msgstr ""
+
+msgid "Add to protocol_timings table."
+msgstr ""
+
+msgid "Additional args (e.g. SSID for 'dev wifi connect')"
+msgstr ""
+
+msgid "Address 1"
+msgstr ""
+
+msgid "Address 2"
+msgstr ""
+
+msgid "Advanced: full payload name, overrides Payload when set"
+msgstr ""
+
+msgid "Again"
+msgstr ""
+
+msgid "Aim at the TV, then press OK."
+msgstr ""
+
+msgid "Air conditioners"
+msgstr ""
+
+msgid "Aireplay-ng"
+msgstr ""
+
+msgid "Airodump-ng"
+msgstr ""
+
+#, python-brace-format
+msgid "Alert at {_MULTISSID_THRESHOLD}+ SSIDs"
+msgstr ""
+
+msgid "Alerts"
+msgstr ""
+
+msgid "Alive Only"
+msgstr ""
+
+msgid "All Services"
+msgstr ""
+
+msgid "All sent. Did the TV turn off? OK = again."
+msgstr ""
+
+msgid "All systems go."
+msgstr ""
+
+msgid "Analyze"
+msgstr ""
+
+msgid "Analyze and print file (use with Read File)"
+msgstr ""
+
+msgid "Analyzing..."
+msgstr ""
+
+msgid "Anomaly Detector"
+msgstr ""
+
+msgid "Arp Scan"
+msgstr ""
+
+msgid "Attach the CC1101 Cap; see RF Settings."
+msgstr ""
+
+msgid "Attack"
+msgstr ""
+
+msgid "Attack failed"
+msgstr ""
+
+msgid "Attribute handle (for read/write operations, e.g. 0x0001)"
+msgstr ""
+
+msgid "Audio players"
+msgstr ""
+
+msgid "Auth"
+msgstr ""
+
+msgid "Autostart"
+msgstr ""
+
+msgid "Avahi-browse"
+msgstr ""
+
+msgid "B/S"
+msgstr ""
+
+msgid "BADKB"
+msgstr ""
+
+msgid "BADKB SETTINGS"
+msgstr ""
+
+#, python-brace-format
+msgid "BAT  {percent}%"
+msgstr ""
+
+msgid "BD_ADDR Filter"
+msgstr ""
+
+msgid "BEACON MONITOR"
+msgstr ""
+
+msgid "BEACON SPAM"
+msgstr ""
+
+msgid "BLE SPAM"
+msgstr ""
+
+msgid "BLE Scan"
+msgstr ""
+
+msgid "BLE Spam"
+msgstr ""
+
+msgid ""
+"BLE scanner and enumerator wrapping the bleah tool.\n"
+"\n"
+"# Controls\n"
+"OK      Run / stop scan\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "BLE security level"
+msgstr ""
+
+msgid "BLUE"
+msgstr ""
+
+msgid "BRAND"
+msgstr ""
+
+msgid "BRIGHT+"
+msgstr ""
+
+msgid "BRIGHT-"
+msgstr ""
+
+msgid "BSSID"
+msgstr ""
+
+#, python-brace-format
+msgid "BSSID: {value_0}"
+msgstr ""
+
+msgid "BUTTON"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Bad RAW_Data values."
+msgstr ""
+
+msgid "Bad URL"
+msgstr ""
+
+#, python-brace-format
+msgid "Bad {protocol} key data."
+msgstr ""
+
+msgid "BadKB"
+msgstr ""
+
+msgid "Basic shellcode only — not a msfvenom replacement."
+msgstr ""
+
+msgid "Battery"
+msgstr ""
+
+msgid "Beacon Spam"
+msgstr ""
+
+msgid "Beep"
+msgstr ""
+
+msgid "Bettercap"
+msgstr ""
+
+msgid "Binary file — cannot edit"
+msgstr ""
+
+msgid "Bits"
+msgstr ""
+
+msgid "Blast"
+msgstr ""
+
+msgid "Bleah"
+msgstr ""
+
+msgid "Blk"
+msgstr ""
+
+msgid "Blu-ray / DVD"
+msgstr ""
+
+msgid "Bluetooth"
+msgstr ""
+
+msgid "Bluetooth adapter index"
+msgstr ""
+
+msgid "Bluetooth hardware not available on this board."
+msgstr ""
+
+msgid ""
+"Bluetooth monitor — captures and displays HCI packets.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop capture\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Bluetoothctl"
+msgstr ""
+
+msgid "Brand"
+msgstr ""
+
+msgid ""
+"Broadcasts an Apple FindMy advertisement packet to appear as a lost "
+"device.\n"
+"\n"
+"# Controls\n"
+"OK / 4     Start / stop the beacon\n"
+"5          New ID: generate a new MAC / key\n"
+"◄ ►        Change setting\n"
+"▲▼         Navigate rows\n"
+"ESC        Exit\n"
+msgstr ""
+
+msgid ""
+"Broadcasts hundreds of fake Wi-Fi network names.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"TAB     Change mode\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Browse"
+msgstr ""
+
+msgid ""
+"Browse, view, and manage files on the device storage.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"OK      Open / enter\n"
+"4       Menu: rename, move, delete…\n"
+"5       Jump to the loot folder\n"
+"ESC     Go up / exit\n"
+"\n"
+"# Editor / Move\n"
+"4       Save the file / Move here\n"
+msgstr ""
+
+msgid ""
+"Brute-forces WPS PINs to recover WPA passphrases.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target AP\n"
+"OK      Start attack / stop\n"
+"4       Retry after it finishes\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Btmon"
+msgstr ""
+
+msgid "Busy"
+msgstr ""
+
+#, python-brace-format
+msgid "Button {count}"
+msgstr ""
+
+msgid "CALIBRATING..."
+msgstr ""
+
+msgid "CALLS"
+msgstr ""
+
+msgid "CAM"
+msgstr ""
+
+msgid "CANCELLED"
+msgstr ""
+
+msgid "CCTV Scanner"
+msgstr ""
+
+msgid "CH"
+msgstr ""
+
+msgid "CH+"
+msgstr ""
+
+msgid "CH-"
+msgstr ""
+
+msgid "CHG  No"
+msgstr ""
+
+msgid "CHG  Yes"
+msgstr ""
+
+msgid "CHIP"
+msgstr ""
+
+msgid "CLEAN"
+msgstr ""
+
+msgid "CLEAR"
+msgstr ""
+
+msgid "CLIENT"
+msgstr ""
+
+msgid "CLIENTS"
+msgstr ""
+
+msgid "COLLECTING DATA..."
+msgstr ""
+
+msgid "CONCLUSION:"
+msgstr ""
+
+msgid "CONNECT"
+msgstr ""
+
+msgid "CONNECTING..."
+msgstr ""
+
+msgid "COOL+"
+msgstr ""
+
+msgid "COOL-"
+msgstr ""
+
+msgid "COUNTER"
+msgstr ""
+
+msgid "COUNTRY"
+msgstr ""
+
+#, python-brace-format
+msgid "CPU  {percent:.0f}%"
+msgstr ""
+
+msgid "CPU Graph"
+msgstr ""
+
+msgid "CRC"
+msgstr ""
+
+msgid "CREATED"
+msgstr ""
+
+msgid "CRED"
+msgstr ""
+
+msgid "CREDENTIALS: NOT SET"
+msgstr ""
+
+msgid "CREDENTIALS: SET"
+msgstr ""
+
+msgid "CURRENCY"
+msgstr ""
+
+msgid "CVM"
+msgstr ""
+
+msgid "Calib"
+msgstr ""
+
+msgid "Callback IP (reverse) or bind address (bind; leave blank for 0.0.0.0)"
+msgstr ""
+
+msgid "Callback address for reverse payloads (empty = omit)"
+msgstr ""
+
+#, python-brace-format
+msgid "Cameras ({count})"
+msgstr ""
+
+#, python-brace-format
+msgid "Can't read file: {error}"
+msgstr ""
+
+msgid "Can't read this file."
+msgstr ""
+
+msgid "Can't write Classic cards yet (no keys)"
+msgstr ""
+
+msgid "Can't write DESFire cards yet"
+msgstr ""
+
+msgid "Can't write this tag type yet"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Cannot move across devices"
+msgstr ""
+
+#, python-brace-format
+msgid "Cap: {capacity:.0f}G"
+msgstr ""
+
+msgid "Caplet"
+msgstr ""
+
+msgid "Caplet file to execute on start"
+msgstr ""
+
+msgid "Capture"
+msgstr ""
+
+msgid "Capture extended advertising packets"
+msgstr ""
+
+#, python-brace-format
+msgid "Capture failed: {error}"
+msgstr ""
+
+msgid "Capture source (e.g. wlan0 or wlan0:name=mysource)"
+msgstr ""
+
+msgid "Captured frame's 16-bit Key2 (hex)"
+msgstr ""
+
+msgid "Captured frame's 64-bit Key1 (hex) -- from a PSA Mode 0x36 decode"
+msgstr ""
+
+msgid "Captured. OK sends it again."
+msgstr ""
+
+msgid ""
+"Captures WPA/WPA2 4-way handshakes via deauth + sniff.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target AP\n"
+"OK      Start / stop capture\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Captures Wi-Fi probe requests to reveal device histories.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop\n"
+"5       Export to CSV\n"
+"▲▼      Scroll list\n"
+"▶ ◀     Device detail / back\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Captures live packets on a network interface (promiscuous mode, no "
+"monitor\n"
+"mode needed) and shows live stats plus a scrollable packet log.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop capture\n"
+"4       Clear captured packets and stats\n"
+"5       Save capture as a PCAP file in loot\n"
+"◄ ►     Switch page (Stats / Log)\n"
+"▲▼      Scroll the packet log\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Capturing..."
+msgstr ""
+
+msgid "Car keys & garage"
+msgstr ""
+
+msgid "Card answered, no number read."
+msgstr ""
+
+msgid "Card found. Keep it still"
+msgstr ""
+
+msgid "Card read. OK saves it."
+msgstr ""
+
+msgid "Catch a remote and see its code"
+msgstr ""
+
+#, python-brace-format
+msgid "Chan:  {channel}"
+msgstr ""
+
+msgid "Channel"
+msgstr ""
+
+msgid "Channel to capture (0=hop all)"
+msgstr ""
+
+#, python-brace-format
+msgid "Channel: {channel}"
+msgstr ""
+
+msgid "Char"
+msgstr ""
+
+msgid "Char UUID"
+msgstr ""
+
+msgid "Chart"
+msgstr ""
+
+msgid "Check IR > Settings"
+msgstr ""
+
+msgid "Check IR > Settings (receiver pin),"
+msgstr ""
+
+msgid "Check again"
+msgstr ""
+
+msgid "Check the IR transmitter pin in"
+msgstr ""
+
+msgid "Check the NFC module and press OK."
+msgstr ""
+
+msgid "Check the Wi-Fi connection (the device"
+msgstr ""
+
+msgid "Check the module and press OK."
+msgstr ""
+
+msgid "Checking USB adapters..."
+msgstr ""
+
+msgid "Checking monitor status..."
+msgstr ""
+
+msgid "Checking nexmon state..."
+msgstr ""
+
+msgid "Checking radio..."
+msgstr ""
+
+msgid "Checks 315 / 433 MHz and records"
+msgstr ""
+
+msgid "Chick"
+msgstr ""
+
+msgid ""
+"Choose Onboard, Custom or None for the IR transceiver.\n"
+"\n"
+"# Note\n"
+"The actual TX/RX GPIO is set by a device-tree\n"
+"overlay at boot, not read from this form. Custom's\n"
+"GPIO fields are a record of your overlay config,\n"
+"not something flint applies at runtime.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate rows\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Classic"
+msgstr ""
+
+msgid ""
+"Classic Snake game.\n"
+"\n"
+"# Controls\n"
+"UP / DOWN / LEFT / RIGHT   Steer\n"
+"OK                         Pause / resume\n"
+"ESC                        Exit\n"
+msgstr ""
+
+msgid ""
+"Classic Tetris block-stacking game.\n"
+"\n"
+"# Controls\n"
+"LEFT / RIGHT   Move piece\n"
+"UP             Rotate\n"
+"DOWN           Drop faster\n"
+"OK             Pause / resume\n"
+"ESC            Exit\n"
+msgstr ""
+
+msgid ""
+"Classic two-paddle Pong game.\n"
+"\n"
+"# Controls\n"
+"UP / DOWN   Move paddle\n"
+"OK          Pause / resume\n"
+"ESC         Exit\n"
+msgstr ""
+
+msgid "Claude"
+msgstr ""
+
+msgid "Clear"
+msgstr ""
+
+msgid "Client"
+msgstr ""
+
+msgid "Client MAC"
+msgstr ""
+
+msgid "Client MAC for targeted deauth (empty = all)"
+msgstr ""
+
+msgid "Client list needs a USB monitor dongle"
+msgstr ""
+
+#, python-brace-format
+msgid "Client: {client}"
+msgstr ""
+
+msgid "Code length"
+msgstr ""
+
+#, python-brace-format
+msgid "Code {current} of {total}"
+msgstr ""
+
+#, python-brace-format
+msgid "Code {current}/{total}"
+msgstr ""
+
+msgid "CodeGotchi"
+msgstr ""
+
+msgid "Command"
+msgstr ""
+
+msgid "Commands to run on start (semicolon-separated)"
+msgstr ""
+
+msgid "Common payload. Use Custom below for anything else."
+msgstr ""
+
+msgid "Computing…"
+msgstr ""
+
+msgid ""
+"Configure CC1101 RF module pins and frequency.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Configure GPS module pins and baud rate.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Configure LoRa module frequency, spreading factor, and bandwidth.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate rows\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Configure NFC module pins and protocol options.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Configure the BadKB keyboard layout, connection and USB identity.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Edit text field\n"
+"4       Save\n"
+"5       Randomize VID/PID\n"
+"6       Restore defaults\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Configure theme, display, and device preferences.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Configuring rogue AP..."
+msgstr ""
+
+msgid "Confirm"
+msgstr ""
+
+msgid "Connect Timeout"
+msgstr ""
+
+msgid ""
+"Connect a cable to the RIGHT USB-C port and flip the USB switch to Slave."
+" Press OK to run."
+msgstr ""
+
+msgid ""
+"Connect to, disconnect from, and manage Wi-Fi networks.\n"
+"\n"
+"# Controls — Status\n"
+"OK      Toggle radio on/off\n"
+"4       Radio on/off (same as OK)\n"
+"5       Networks: join and scan\n"
+"6       Monitor: source and adapters\n"
+"7       Firmware: activate/restore nexmon\n"
+"ESC     Exit\n"
+"\n"
+"# Controls — Networks\n"
+"▲▼      Navigate APs\n"
+"OK      Connect / Disconnect\n"
+"4       Join the selected network\n"
+"5       Rescan\n"
+"ESC     Back to Status\n"
+"\n"
+"# Controls — Monitor\n"
+"4       Toggle source: USB Dongle / Onboard (nexmon)\n"
+"▲▼      Select an adapter\n"
+"OK      Toggle monitor / managed\n"
+"5       Detect adapters again\n"
+"6       Firmware\n"
+"ESC     Back to Status\n"
+"\n"
+"# Controls — Firmware\n"
+"OK      Activate nexmon firmware\n"
+"4       Restore stock firmware (when active)\n"
+"ESC     Back to Status\n"
+"\n"
+"Turning the radio off also turns off onboard monitor mode.\n"
+msgstr ""
+
+#, python-brace-format
+msgid "Connected: {peer}"
+msgstr ""
+
+msgid "Connecting..."
+msgstr ""
+
+msgid "Connection"
+msgstr ""
+
+msgid "Continue"
+msgstr ""
+
+#, python-brace-format
+msgid "Could not save: {error}"
+msgstr ""
+
+msgid "Count"
+msgstr ""
+
+msgid "Cracking..."
+msgstr ""
+
+msgid "Create"
+msgstr ""
+
+msgid ""
+"Creates a rogue AP with the same SSID as a target network.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target AP\n"
+"OK / 4  Select / start / stop\n"
+"5       Scan again (4 = Retry after an error)\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Creds"
+msgstr ""
+
+#, python-brace-format
+msgid "Creds captured: {cred_count}"
+msgstr ""
+
+#, python-brace-format
+msgid "Creds:  {cred_count}"
+msgstr ""
+
+#, python-brace-format
+msgid "Creds: {cred_count}"
+msgstr ""
+
+msgid "Curl"
+msgstr ""
+
+msgid "Cursor"
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
+msgid "Custom frequency"
+msgstr ""
+
+msgid "Custom radio preset: can't send it yet."
+msgstr ""
+
+msgid "Cycle"
+msgstr ""
+
+msgid "Cycles"
+msgstr ""
+
+msgid "DB"
+msgstr ""
+
+msgid "DEAUTH"
+msgstr ""
+
+msgid "DELETE"
+msgstr ""
+
+msgid "DENY"
+msgstr ""
+
+msgid "DETAILS"
+msgstr ""
+
+msgid "DNS SPOOF ●"
+msgstr ""
+
+msgid "DNS Server"
+msgstr ""
+
+msgid "DNS Spoof"
+msgstr ""
+
+msgid "DONE"
+msgstr ""
+
+msgid "DRY"
+msgstr ""
+
+msgid "DST"
+msgstr ""
+
+msgid "Dashboard"
+msgstr ""
+
+msgid "Data"
+msgstr ""
+
+msgid "Deauth"
+msgstr ""
+
+msgid "Deauth Iface"
+msgstr ""
+
+msgid "Decode"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Delete button?"
+msgstr ""
+
+msgid "Delete file?"
+msgstr ""
+
+msgid "Delete remote?"
+msgstr ""
+
+msgid "Delete tag?"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Delete {name}?\n"
+"This cannot be undone."
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Detail"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "Detect"
+msgstr ""
+
+msgid ""
+"Detects rogue APs impersonating known networks.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop scan\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "Device Finder"
+msgstr ""
+
+msgid "Device MAC"
+msgstr ""
+
+msgid "Device MAC address (for pair/connect/disconnect/info)"
+msgstr ""
+
+msgid "Did it react?"
+msgstr ""
+
+msgid "Dig"
+msgstr ""
+
+msgid "Digital signs"
+msgstr ""
+
+msgid "Directory not empty"
+msgstr ""
+
+msgid "Directory/prefix for log files"
+msgstr ""
+
+msgid "Disable Client Attacks"
+msgstr ""
+
+msgid "Disc players"
+msgstr ""
+
+msgid "Discard"
+msgstr ""
+
+msgid "Discard changes?"
+msgstr ""
+
+msgid "Discard?"
+msgstr ""
+
+msgid "Disconnect?"
+msgstr ""
+
+msgid ""
+"Discovers IP cameras on the local network and attempts default "
+"credentials.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Scan / stop; select camera\n"
+"5       Switch scan mode (LAN / Single)\n"
+"▲▼      Navigate camera list\n"
+"▶       Camera list view\n"
+"ESC     Exit / go back\n"
+msgstr ""
+
+msgid ""
+"Discovers associated Wi-Fi client stations.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Open the selected client\n"
+"5       Change sort order\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Discovers hosts on the LAN using ARP requests.\n"
+"\n"
+"# Controls\n"
+"OK      Run scan\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Dismiss"
+msgstr ""
+
+msgid ""
+"Displays flint firmware version, hardware info, and license.\n"
+"\n"
+"# Controls\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Displays live GPS coordinates, altitude, and fix quality.\n"
+"\n"
+"# Controls\n"
+"OK      Refresh fix\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Domain"
+msgstr ""
+
+msgid "Domain/IP"
+msgstr ""
+
+msgid "Don't move"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+#, python-brace-format
+msgid "Done! {n} files saved."
+msgstr ""
+
+#, python-brace-format
+msgid "Done! {n} remote saved."
+msgid_plural "Done! {n} remotes saved."
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "Done: {cameras} cams, {streams} streams"
+msgstr ""
+
+msgid "Download"
+msgstr ""
+
+msgid "Download failed."
+msgstr ""
+
+msgid "Downloaded files can't be deleted."
+msgstr ""
+
+#, python-brace-format
+msgid "Downloaded files: {files}. Press OK."
+msgstr ""
+
+msgid "Downloaded remotes can't be deleted."
+msgstr ""
+
+msgid "Downloading..."
+msgstr ""
+
+msgid "Drop"
+msgstr ""
+
+msgid "Dummy"
+msgstr ""
+
+msgid ""
+"Dummy tool\n"
+"Press BACK to exit"
+msgstr ""
+
+msgid "Dump Mode"
+msgstr ""
+
+msgid "Dump interface parameters to stdout (non-interactive)"
+msgstr ""
+
+msgid "EAPOL INJECT"
+msgstr ""
+
+msgid "EAPOL Inject"
+msgstr ""
+
+#, python-brace-format
+msgid "EAPOL: {value_0}"
+msgstr ""
+
+msgid "EDITOR"
+msgstr ""
+
+msgid "EFFECTIVE"
+msgstr ""
+
+msgid "EJECT"
+msgstr ""
+
+msgid "EMULATE"
+msgstr ""
+
+msgid "EMV CARD"
+msgstr ""
+
+msgid "EMV READ"
+msgstr ""
+
+msgid "EMV Read"
+msgstr ""
+
+msgid "ENC"
+msgstr ""
+
+msgid "ERR"
+msgstr ""
+
+#, python-brace-format
+msgid "ERR: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "ERR: {err}"
+msgstr ""
+
+#, python-brace-format
+msgid "ERR: {value_0}"
+msgstr ""
+
+msgid "ERROR"
+msgstr ""
+
+msgid "ERROR:"
+msgstr ""
+
+msgid "ERROR: AUTH NOT READY"
+msgstr ""
+
+msgid "ERROR: quickjs not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "ERROR: {value_0}"
+msgstr ""
+
+msgid "ESSID"
+msgstr ""
+
+msgid "EVIL PORTAL"
+msgstr ""
+
+msgid "EVIL PORTAL ○●"
+msgstr ""
+
+msgid "EVIL PORTAL ●○"
+msgstr ""
+
+msgid "EVIL TWIN DETECT"
+msgstr ""
+
+msgid "EVIL TWIN — ATTACK"
+msgstr ""
+
+msgid "EVIL TWIN — CREDS"
+msgstr ""
+
+msgid "EVIL TWIN — SCAN"
+msgstr ""
+
+msgid "EXIT"
+msgstr ""
+
+msgid "EXPIRY"
+msgstr ""
+
+msgid "Each signal it hears shows up here."
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Egg"
+msgstr ""
+
+msgid "Empty directory"
+msgstr ""
+
+msgid "Empty remote. 4 to learn."
+msgstr ""
+
+msgid "Emulating"
+msgstr ""
+
+#, python-brace-format
+msgid "Emulation stopped — {summary}"
+msgstr ""
+
+msgid "Emule"
+msgstr ""
+
+msgid "Enabling monitor mode..."
+msgstr ""
+
+msgid "Encoder"
+msgstr ""
+
+msgid "Encryption"
+msgstr ""
+
+msgid "Error"
+msgstr ""
+
+#, python-brace-format
+msgid "Error: {error}"
+msgstr ""
+
+msgid "Europe / Middle East"
+msgstr ""
+
+msgid "Eval"
+msgstr ""
+
+msgid "Event Count"
+msgstr ""
+
+msgid "Every signal heard is logged"
+msgstr ""
+
+msgid "Evil Portal"
+msgstr ""
+
+msgid "Evil Twin"
+msgstr ""
+
+msgid "Exit"
+msgstr ""
+
+msgid "Exit after listing (non-interactive)"
+msgstr ""
+
+msgid "Exit app"
+msgstr ""
+
+#, python-brace-format
+msgid "Expires {expiry}"
+msgstr ""
+
+msgid "Expiry not shared"
+msgstr ""
+
+msgid ""
+"Exploits the MouseJack vulnerability in wireless mice (nRF24L01+).\n"
+"\n"
+"The target you will inject into is always highlighted in cyan in the\n"
+"list, and shown in the badge above it.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target device\n"
+"OK      Inject keystrokes\n"
+"5       Re-scan for devices (4 = Inject)\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Export"
+msgstr ""
+
+msgid "Extended Adv"
+msgstr ""
+
+msgid "Extra Args"
+msgstr ""
+
+msgid "FF"
+msgstr ""
+
+msgid "FIELD"
+msgstr ""
+
+msgid "FILE"
+msgstr ""
+
+msgid "FILE MANAGER"
+msgstr ""
+
+msgid "FINDMY BEACON"
+msgstr ""
+
+msgid "FIRMWARE"
+msgstr ""
+
+msgid "FIX OK"
+msgstr ""
+
+#, python-brace-format
+msgid "FOUND {n} NETWORK:"
+msgid_plural "FOUND {n} NETWORKS:"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "FOUND!"
+msgstr ""
+
+msgid "FREQ"
+msgstr ""
+
+msgid "FREQUENCY"
+msgstr ""
+
+msgid "FSK remote: flint can't send it yet."
+msgstr ""
+
+msgid "Face"
+msgstr ""
+
+msgid "Failed"
+msgstr ""
+
+msgid "Fans"
+msgstr ""
+
+msgid "Fewer bits = faster. 12 is a good start."
+msgstr ""
+
+msgid "Field"
+msgstr ""
+
+msgid "File"
+msgstr ""
+
+msgid "File Manager"
+msgstr ""
+
+#, python-brace-format
+msgid "File: {value_0}"
+msgstr ""
+
+msgid "Filter BSSID"
+msgstr ""
+
+msgid "Filter BSSID File"
+msgstr ""
+
+msgid "Filter ESSID"
+msgstr ""
+
+msgid "Filter Mode"
+msgstr ""
+
+msgid "Filter by AP BSSID"
+msgstr ""
+
+msgid "Filter by encryption type"
+msgstr ""
+
+msgid ""
+"Find a Wi-Fi device by walking toward it — pick a network (hidden ones\n"
+"show up too) or one of its connected clients, then listen: the beep\n"
+"speeds up and rises in pitch as you get closer.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Open the selected network's clients\n"
+"5       Hunt the selected network directly (it may be the device itself)\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "FindMy Beacon"
+msgstr ""
+
+msgid "Finished"
+msgstr ""
+
+msgid "Firm"
+msgstr ""
+
+msgid ""
+"Firmware copied, but the device has not rebooted yet. Reboot now to load "
+"it."
+msgstr ""
+
+msgid "First TTL"
+msgstr ""
+
+msgid "First socat address (e.g. TCP-LISTEN:4444,reuseaddr)"
+msgstr ""
+
+msgid ""
+"Floods nearby devices with Bluetooth Low Energy advertisement packets.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop spam\n"
+"◄ ►     Change setting\n"
+"▲▼      Navigate rows\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Focus"
+msgstr ""
+
+msgid "Focus only on AP-side PMKID (no deauth/client attacks)"
+msgstr ""
+
+#, python-brace-format
+msgid "Focused on {name}"
+msgstr ""
+
+msgid "Follow"
+msgstr ""
+
+msgid "Follow Redirects"
+msgstr ""
+
+msgid "Follow mode (hop with connection)"
+msgstr ""
+
+msgid "Follow specific BD_ADDR (leave empty for all)"
+msgstr ""
+
+msgid "Force Discover"
+msgstr ""
+
+msgid "Format"
+msgstr ""
+
+#, python-brace-format
+msgid "Found 1 AP"
+msgid_plural "Found {n} APs"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Fping"
+msgstr ""
+
+msgid "Frames"
+msgstr ""
+
+#, python-brace-format
+msgid "Free {free:.0f}G"
+msgstr ""
+
+#, python-brace-format
+msgid "Free {free:.1f}G"
+msgstr ""
+
+msgid "Freq Analyzer"
+msgstr ""
+
+#, python-brace-format
+msgid "Frequency: {freq:.2f} MHz"
+msgstr ""
+
+msgid "GAME OVER"
+msgstr ""
+
+msgid ""
+"GATT attribute protocol tool for BLE devices.\n"
+"\n"
+"# Controls\n"
+"OK      Run\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "GATT operation to perform"
+msgstr ""
+
+msgid "GENERATING..."
+msgstr ""
+
+msgid "GPS"
+msgstr ""
+
+msgid "GPS INFO"
+msgstr ""
+
+msgid "GPS Info"
+msgstr ""
+
+msgid "GREEN"
+msgstr ""
+
+msgid "Games"
+msgstr ""
+
+msgid "Gatttool"
+msgstr ""
+
+msgid "Generate targets from local network interface"
+msgstr ""
+
+msgid ""
+"Generates reverse-shell and exploitation payloads for various platforms.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate options\n"
+"◄ ►     Change value\n"
+"OK      Generate\n"
+"ESC     Previous step (exit from the first screen)\n"
+msgstr ""
+
+msgid "Get DB"
+msgstr ""
+
+msgid "Gets thousands of community Sub-GHz"
+msgstr ""
+
+msgid "Gets thousands of ready-made remotes"
+msgstr ""
+
+msgid "Got it! OK names it, 4 retries."
+msgstr ""
+
+msgid "Grab Banners"
+msgstr ""
+
+msgid "HANDSHAKE CAPTURE"
+msgstr ""
+
+#, python-brace-format
+msgid "HDOP {v:.1f}"
+msgstr ""
+
+msgid "HEAT+"
+msgstr ""
+
+msgid "HEAT-"
+msgstr ""
+
+#, python-brace-format
+msgid "HID device unavailable: {error}"
+msgstr ""
+
+msgid "HOSTS"
+msgstr ""
+
+msgid "HS"
+msgstr ""
+
+msgid "HUMAN DETECTOR"
+msgstr ""
+
+msgid "HUNT"
+msgstr ""
+
+msgid "Handle"
+msgstr ""
+
+msgid "Handshake"
+msgstr ""
+
+msgid "Handshake Capture"
+msgstr ""
+
+#, python-brace-format
+msgid "Handshake! ({count})"
+msgstr ""
+
+msgid "Header"
+msgstr ""
+
+msgid "Header to send (e.g. Content-Type: application/json)"
+msgstr ""
+
+msgid "Heard it, but could not record."
+msgstr ""
+
+msgid "Hex Value"
+msgstr ""
+
+msgid "Hex value to write to handle"
+msgstr ""
+
+msgid "Hide Disclaimers"
+msgstr ""
+
+msgid "Hold the real remote 5-10 cm from the"
+msgstr ""
+
+msgid "Home"
+msgstr ""
+
+msgid "Hop"
+msgstr ""
+
+#, python-brace-format
+msgid "Hopping · {freq:.2f} MHz"
+msgstr ""
+
+msgid "Host"
+msgstr ""
+
+msgid "Host or CIDR range to scan (e.g. 192.168.1.0/24)"
+msgstr ""
+
+msgid "Hosts, CIDR, or space-separated IPs"
+msgstr ""
+
+msgid "Hosts/CIDR"
+msgstr ""
+
+msgid ""
+"Human Detector uses Wi-Fi beacon RSSI variance to detect motion.\n"
+"\n"
+"OK / 4: Calib — calibrate (stand still, room empty)\n"
+"5 / 6:  Raise / lower the detection threshold\n"
+"TAB / 7: Toggle between simple view and radar view\n"
+"ESC:    Exit\n"
+"\n"
+"Simple view:\n"
+"- Bar: current motion level (red = above threshold)\n"
+"- PRESENCE/CLEAR: detection state\n"
+"- Graph: 60-second motion history\n"
+"\n"
+"Radar view:\n"
+"- Sweep arm: rotates every 6 s, brighter when motion detected\n"
+"- Blips: each AP as a contact (strong = close, weak = far)\n"
+"- Ripples: ping effect when sweep crosses a contact\n"
+"\n"
+msgstr ""
+
+msgid "Hunt"
+msgstr ""
+
+msgid "ICMP Mode"
+msgstr ""
+
+msgid "IDLE"
+msgstr ""
+
+msgid "IFACE"
+msgstr ""
+
+msgid "INFO"
+msgstr ""
+
+msgid "INPUT"
+msgstr ""
+
+msgid "INTERVAL"
+msgstr ""
+
+msgid "INVALID SETTINGS"
+msgstr ""
+
+msgid "IP"
+msgstr ""
+
+msgid "IP, CIDR, or range"
+msgstr ""
+
+msgid "IP, CIDR, or range to scan"
+msgstr ""
+
+#, python-brace-format
+msgid "IP: {ip}"
+msgstr ""
+
+#, python-brace-format
+msgid "IP: {value_0}"
+msgstr ""
+
+msgid "IR"
+msgstr ""
+
+msgid "IR > Settings, then press OK to retry."
+msgstr ""
+
+msgid "IR REMOTE"
+msgstr ""
+
+msgid "IR Remote"
+msgstr ""
+
+msgid "Idle"
+msgstr ""
+
+msgid "Iface"
+msgstr ""
+
+#, python-brace-format
+msgid "Iface:   {iface}"
+msgstr ""
+
+#, python-brace-format
+msgid "Iface:  {iface}"
+msgstr ""
+
+#, python-brace-format
+msgid "Iface: {iface}"
+msgstr ""
+
+msgid "Ignore Local"
+msgstr ""
+
+msgid "Inactivity timeout in seconds (0=disabled)"
+msgstr ""
+
+msgid "Inject"
+msgstr ""
+
+msgid ""
+"Injects EAPOL deauthentication frames to force handshakes.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop\n"
+"5       Switch mode\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Inline script"
+msgstr ""
+
+msgid "Insecure"
+msgstr ""
+
+msgid "Install"
+msgstr ""
+
+msgid "Install hooks on PC:"
+msgstr ""
+
+msgid ""
+"Interactive Bluetooth controller shell.\n"
+"\n"
+"# Controls\n"
+"OK      Run\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Interface"
+msgstr ""
+
+msgid "Interface for monitor mode + deauth frames"
+msgstr ""
+
+msgid "Interface for rogue AP (hostapd)"
+msgstr ""
+
+msgid "Internal:"
+msgstr ""
+
+msgid "Internet"
+msgstr ""
+
+msgid "Interval"
+msgstr ""
+
+msgid "Interval (ms)"
+msgstr ""
+
+msgid "Interval (s)"
+msgstr ""
+
+msgid "Is it a Flipper Sub-GHz .sub file?"
+msgstr ""
+
+msgid "Iw"
+msgstr ""
+
+msgid "JS Interpreter"
+msgstr ""
+
+msgid "JS OUTPUT"
+msgstr ""
+
+msgid "JS RUNNER"
+msgstr ""
+
+msgid "JS Runner"
+msgstr ""
+
+msgid "Join"
+msgstr ""
+
+msgid "KARMA ATTACK"
+msgstr ""
+
+#, python-brace-format
+msgid "KARMA — AP {tab_indicator}"
+msgstr ""
+
+#, python-brace-format
+msgid "KARMA — CREDS {tab_indicator}"
+msgstr ""
+
+msgid "KARMA — PROBES"
+msgstr ""
+
+msgid "KB"
+msgstr ""
+
+msgid "KEY"
+msgstr ""
+
+msgid "KEY ATTACK"
+msgstr ""
+
+msgid "KEY FOUND"
+msgstr ""
+
+msgid "KEY FOUND!"
+msgstr ""
+
+msgid "KIND"
+msgstr ""
+
+msgid "Karma Attack"
+msgstr ""
+
+msgid "Keep it aimed at the TV until it finishes."
+msgstr ""
+
+msgid "Keep it legal."
+msgstr ""
+
+msgid "Keep pressing your remote."
+msgstr ""
+
+msgid "Kept in ~/.flint/subghz as a Flipper .sub."
+msgstr ""
+
+#, python-brace-format
+msgid "Key 0x{key:X}"
+msgstr ""
+
+msgid "Key A"
+msgstr ""
+
+msgid "Key B"
+msgstr ""
+
+msgid "Key not found"
+msgstr ""
+
+msgid "Key not found in either search space."
+msgstr ""
+
+#, python-brace-format
+msgid "Key {type}  {key}"
+msgstr ""
+
+msgid "Key1"
+msgstr ""
+
+msgid "Key2"
+msgstr ""
+
+#, python-brace-format
+msgid "Keys:  {value_0}"
+msgstr ""
+
+#, python-brace-format
+msgid "Keys: {value_0}  Time: {value_1}"
+msgstr ""
+
+msgid "Kismet"
+msgstr ""
+
+msgid "LAN"
+msgstr ""
+
+#, python-brace-format
+msgid "LAN: {count} hosts"
+msgstr ""
+
+msgid "LAST"
+msgstr ""
+
+msgid "LAT"
+msgstr ""
+
+msgid "LED lights"
+msgstr ""
+
+msgid "LEN"
+msgstr ""
+
+msgid "LHOST"
+msgstr ""
+
+msgid "LINES"
+msgstr ""
+
+msgid "LISTEN"
+msgstr ""
+
+msgid "LISTENER"
+msgstr ""
+
+msgid "LIVE"
+msgstr ""
+
+msgid "LON"
+msgstr ""
+
+msgid "LORA RADIO"
+msgstr ""
+
+msgid "LPORT"
+msgstr ""
+
+msgid "LVL"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Last Seen"
+msgstr ""
+
+#, python-brace-format
+msgid "Last: {value_0}"
+msgstr ""
+
+msgid "Launch"
+msgstr ""
+
+msgid "Launch the AP directly for this SSID; leave empty to only monitor probes"
+msgstr ""
+
+msgid "Layout"
+msgstr ""
+
+msgid "Learn"
+msgstr ""
+
+msgid "Learn new remote"
+msgstr ""
+
+msgid "Legend"
+msgstr ""
+
+msgid "License"
+msgstr ""
+
+msgid "Limit reached. Send it, or save it."
+msgstr ""
+
+msgid "List"
+msgstr ""
+
+msgid "Listen"
+msgstr ""
+
+msgid "Listener"
+msgstr ""
+
+#, python-brace-format
+msgid "Listening on {freq:.2f} MHz"
+msgstr ""
+
+msgid "Listening..."
+msgstr ""
+
+msgid "Listing files..."
+msgstr ""
+
+msgid "Live"
+msgstr ""
+
+msgid ""
+"Live capture and display of 802.11 packets in monitor mode.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Live frame-rate counter over nexmon monitor mode on the onboard\n"
+"WiFi chip (CardputerZero only). No radiotap, no injection — this\n"
+"counts frames, it does not decode them.\n"
+"\n"
+"Requires nexmon firmware active first (Wi-Fi > Settings > Firmware).\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit (stops monitor mode)\n"
+msgstr ""
+
+msgid "Live signal strength across the band"
+msgstr ""
+
+msgid "LoRa"
+msgstr ""
+
+msgid "LoRa Radio"
+msgstr ""
+
+msgid "Loading…"
+msgstr ""
+
+msgid "Local Net"
+msgstr ""
+
+msgid "Local adapter interface"
+msgstr ""
+
+msgid "Lock"
+msgstr ""
+
+msgid "Locked on the strongest signal."
+msgstr ""
+
+msgid "Log"
+msgstr ""
+
+msgid "Log Prefix"
+msgstr ""
+
+msgid "Loot"
+msgstr ""
+
+msgid "MAC"
+msgstr ""
+
+msgid "MAC TRACKER"
+msgstr ""
+
+#, python-brace-format
+msgid "MAC: {value_0}"
+msgstr ""
+
+msgid "MANAGED"
+msgstr ""
+
+msgid "MD5"
+msgstr ""
+
+msgid "MENU"
+msgstr ""
+
+msgid "ML READY"
+msgstr ""
+
+msgid "MODE"
+msgstr ""
+
+msgid "MODIFIED"
+msgstr ""
+
+msgid "MONITOR"
+msgstr ""
+
+msgid "MONITOR ON · wlan0"
+msgstr ""
+
+msgid "MONITORING"
+msgstr ""
+
+#, python-brace-format
+msgid "MOVE: {name}"
+msgstr ""
+
+msgid "MULTI-SSID"
+msgstr ""
+
+msgid "MUTE"
+msgstr ""
+
+msgid "Manufacturer"
+msgstr ""
+
+msgid "Masscan"
+msgstr ""
+
+msgid "Max Hops"
+msgstr ""
+
+msgid "Max Time"
+msgstr ""
+
+msgid "Maybe that one!"
+msgstr ""
+
+msgid "Menu"
+msgstr ""
+
+msgid "Meters & sensors"
+msgstr ""
+
+msgid "Method"
+msgstr ""
+
+msgid "Mfg"
+msgstr ""
+
+msgid "Mimic: not supported on this hardware"
+msgstr ""
+
+msgid "Missing dep: pip install cryptography"
+msgstr ""
+
+msgid "Missing or bad Frequency."
+msgstr ""
+
+msgid "Missing target or wordlist"
+msgstr ""
+
+msgid "Mode"
+msgstr ""
+
+#, python-brace-format
+msgid "Mode:    {mode}"
+msgstr ""
+
+#, python-brace-format
+msgid "Mode: {mode}"
+msgstr ""
+
+msgid "Modules to auto-start (comma-separated)"
+msgstr ""
+
+msgid "Monitor mode WiFi interface (must support monitor mode)"
+msgstr ""
+
+msgid "Monitor mode interface"
+msgstr ""
+
+msgid "Monitor mode is per capture tool"
+msgstr ""
+
+msgid "Monitor mode stops working."
+msgstr ""
+
+msgid "Monitor mode works after the reboot."
+msgstr ""
+
+msgid "Monitor on/off is per-tool — see"
+msgstr ""
+
+msgid "Monitor-mode interface"
+msgstr ""
+
+msgid "Monitors"
+msgstr ""
+
+msgid ""
+"Monitors Wi-Fi traffic and flags deviations from a learned baseline.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop monitoring\n"
+"4…8     The actions shown in the footer:\n"
+"        Start/Stop, Train on current traffic, Clear alerts\n"
+"◄ ►     Switch view (Live / Alerts / Stats)\n"
+"▲▼      Scroll alerts\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "MouseJack"
+msgstr ""
+
+msgid "Move"
+msgstr ""
+
+msgid "Msfvenom"
+msgstr ""
+
+msgid "Mtr"
+msgstr ""
+
+msgid "N/A"
+msgstr ""
+
+msgid "NA + EU"
+msgstr ""
+
+msgid "NAME"
+msgstr ""
+
+msgid "NDEF"
+msgstr ""
+
+msgid "NEEDS ADJUSTMENT:"
+msgstr ""
+
+msgid "NETWORKS"
+msgstr ""
+
+msgid "NEW FOLDER"
+msgstr ""
+
+msgid "NEXMON SNIFFER"
+msgstr ""
+
+msgid "NEXT"
+msgstr ""
+
+msgid "NFC"
+msgstr ""
+
+msgid "NFC - READ"
+msgstr ""
+
+msgid "NFC - WRITE"
+msgstr ""
+
+msgid "NFC APDU"
+msgstr ""
+
+msgid "NO"
+msgstr ""
+
+msgid "NO FIX"
+msgstr ""
+
+msgid "NO MODEL"
+msgstr ""
+
+msgid "NO NETWORKS FOUND."
+msgstr ""
+
+msgid "NO PROTOCOL MATCHED"
+msgstr ""
+
+msgid "NO RESULT"
+msgstr ""
+
+#, python-brace-format
+msgid "NO TIMING DATA FOR: {protocol}"
+msgstr ""
+
+msgid "NOT CONNECTED"
+msgstr ""
+
+msgid "NOT FOUND"
+msgstr ""
+
+msgid "NOT SET: WEB SETUP ON 1ST LOGIN"
+msgstr ""
+
+msgid "NRF24 MOUSEJACK"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Name + IP"
+msgstr ""
+
+msgid "Name cannot be empty"
+msgstr ""
+
+msgid "Name not shared"
+msgstr ""
+
+msgid "Name this remote"
+msgstr ""
+
+msgid "Navigate"
+msgstr ""
+
+msgid "Nbtscan"
+msgstr ""
+
+msgid "Needs Wi-Fi. ~150 MB, many files."
+msgstr ""
+
+msgid "Needs Wi-Fi. ~18 MB download."
+msgstr ""
+
+msgid "Net"
+msgstr ""
+
+msgid "Net Info"
+msgstr ""
+
+msgid "Netcat"
+msgstr ""
+
+msgid "Nets"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Network interface to bind to"
+msgstr ""
+
+msgid "New"
+msgstr ""
+
+msgid "New Folder"
+msgstr ""
+
+msgid "New ID"
+msgstr ""
+
+msgid "New Search"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Nmap"
+msgstr ""
+
+msgid "Nmcli"
+msgstr ""
+
+msgid "No .cap files found"
+msgstr ""
+
+msgid "No APs. Press TAB to scan."
+msgstr ""
+
+msgid "No Colors"
+msgstr ""
+
+msgid "No DB Lookup"
+msgstr ""
+
+msgid "No DNS"
+msgstr ""
+
+msgid "No Dups"
+msgstr ""
+
+msgid "No Fail"
+msgstr ""
+
+msgid "No Hop"
+msgstr ""
+
+msgid "No LoRa hardware"
+msgstr ""
+
+msgid "No Logging"
+msgstr ""
+
+msgid "No NFC hardware detected"
+msgstr ""
+
+msgid "No Recursive"
+msgstr ""
+
+msgid "No alerts"
+msgstr ""
+
+msgid "No beacons"
+msgstr ""
+
+msgid "No cameras found yet"
+msgstr ""
+
+msgid "No card number"
+msgstr ""
+
+msgid "No client selected"
+msgstr ""
+
+msgid "No clients found"
+msgstr ""
+
+msgid "No codes for selection"
+msgstr ""
+
+msgid "No codes here."
+msgstr ""
+
+msgid "No credentials captured yet."
+msgstr ""
+
+msgid "No credentials yet."
+msgstr ""
+
+msgid "No data"
+msgstr ""
+
+msgid "No device selected"
+msgstr ""
+
+msgid "No devices connected to this network yet"
+msgstr ""
+
+msgid "No frames captured"
+msgstr ""
+
+msgid "No interfaces"
+msgstr ""
+
+msgid "No known protocol matched this recording."
+msgstr ""
+
+msgid "No messages."
+msgstr ""
+
+msgid "No networks found"
+msgstr ""
+
+msgid "No packets to save"
+msgstr ""
+
+msgid "No peers found"
+msgstr ""
+
+msgid ""
+"No permission for the HID device. If BadKB was just installed or updated,"
+" reboot the device once so the new permissions apply."
+msgstr ""
+
+msgid "No protocol matched"
+msgstr ""
+
+msgid "No remote heard on any frequency."
+msgstr ""
+
+msgid "No sessions"
+msgstr ""
+
+msgid "No tag found"
+msgstr ""
+
+msgid "No targets found."
+msgstr ""
+
+msgid "No threats detected"
+msgstr ""
+
+msgid "No valid handshake in file"
+msgstr ""
+
+msgid "No waveform for this protocol yet."
+msgstr ""
+
+msgid "No wordlists found"
+msgstr ""
+
+msgid "No? OK tries again."
+msgstr ""
+
+msgid "North America / Asia"
+msgstr ""
+
+#, python-brace-format
+msgid "Not a Sub-GHz file ({filetype})."
+msgstr ""
+
+msgid "Not a bank card"
+msgstr ""
+
+#, python-brace-format
+msgid "Not enough traffic ({samples} samples, need {required})"
+msgstr ""
+
+msgid "Not found"
+msgstr ""
+
+msgid "Not saved yet."
+msgstr ""
+
+msgid "Nothing captured yet. Press OK to start sniffing."
+msgstr ""
+
+msgid "Nothing heard."
+msgstr ""
+
+msgid "Nothing heard. Hold the remote closer."
+msgstr ""
+
+msgid "Nothing was sent."
+msgstr ""
+
+msgid "Nslookup"
+msgstr ""
+
+msgid "Number of HCI events to capture (0=unlimited)"
+msgstr ""
+
+msgid "Number of packets (0=unlimited for deauth)"
+msgstr ""
+
+msgid "OFF"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "OK records. Press the remote a few times."
+msgstr ""
+
+msgid "OK sends it. Stand near the receiver."
+msgstr ""
+
+msgid "OK sends this code."
+msgstr ""
+
+msgid "OK sends this code. ◄► fine-tunes."
+msgstr ""
+
+msgid "OK to restart"
+msgstr ""
+
+msgid "OK to start"
+msgstr ""
+
+msgid "OK tries all again."
+msgstr ""
+
+msgid "OK: start capture"
+msgstr ""
+
+msgid "OK=restart"
+msgstr ""
+
+msgid "ON"
+msgstr ""
+
+msgid "ONBOARD (NEXMON)"
+msgstr ""
+
+msgid "Off, dry, cool, heat"
+msgstr ""
+
+msgid "Offensive security firmware"
+msgstr ""
+
+msgid ""
+"Offline WPA/WPA2 dictionary attack against a captured handshake.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select handshake / wordlist\n"
+"OK      Start crack\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "On/off, brightness, colour"
+msgstr ""
+
+msgid "Onboard (nexmon)"
+msgstr ""
+
+msgid "Open"
+msgstr ""
+
+msgid "Open .ir files, learned or from a database"
+msgstr ""
+
+msgid "Open Only"
+msgstr ""
+
+msgid "Open Saved > Community Database and"
+msgstr ""
+
+msgid "Open Saved remotes > Community Database and"
+msgstr ""
+
+msgid "Operation"
+msgstr ""
+
+msgid "Optional DNS server to query (e.g. 8.8.8.8)"
+msgstr ""
+
+msgid "Optional encoder (empty = none)"
+msgstr ""
+
+msgid "Or copy .ir files to ~/.flint/ir."
+msgstr ""
+
+msgid "Output"
+msgstr ""
+
+msgid "Output .cap file prefix"
+msgstr ""
+
+msgid "Output File"
+msgstr ""
+
+msgid "Output Format"
+msgstr ""
+
+msgid "Output filename prefix (leave empty for no file output)"
+msgstr ""
+
+msgid "PACKET MONITOR"
+msgstr ""
+
+#, python-brace-format
+msgid "PACKET MONITOR · {mode_label}"
+msgstr ""
+
+msgid "PACKETS"
+msgstr ""
+
+msgid "PAGES"
+msgstr ""
+
+msgid "PAN"
+msgstr ""
+
+msgid "PASSIVE"
+msgstr ""
+
+msgid "PASSWORD"
+msgstr ""
+
+msgid "PAUSE"
+msgstr ""
+
+msgid "PAUSED"
+msgstr ""
+
+msgid "PAYLOAD"
+msgstr ""
+
+msgid "PAYLOAD READY"
+msgstr ""
+
+msgid "PCAP Output"
+msgstr ""
+
+msgid "PHONE"
+msgstr ""
+
+msgid "PID"
+msgstr ""
+
+msgid "PIN TRIES"
+msgstr ""
+
+#, python-brace-format
+msgid "PIN: {value_0}"
+msgstr ""
+
+msgid "PKTS"
+msgstr ""
+
+msgid "PLAY"
+msgstr ""
+
+msgid "PMKID Capture"
+msgstr ""
+
+msgid "POLLING"
+msgstr ""
+
+msgid "PONG"
+msgstr ""
+
+msgid "PORT"
+msgstr ""
+
+msgid "PORT SAVED"
+msgstr ""
+
+msgid "PORT: 1-65535"
+msgstr ""
+
+#, python-brace-format
+msgid "PORT: {port}"
+msgstr ""
+
+msgid "POST body data"
+msgstr ""
+
+msgid "POWER"
+msgstr ""
+
+msgid "PPS"
+msgstr ""
+
+msgid "PRESENCE"
+msgstr ""
+
+msgid "PREV"
+msgstr ""
+
+msgid "PROBE SCAN"
+msgstr ""
+
+msgid "PROTO"
+msgstr ""
+
+msgid "PROTOCOL"
+msgstr ""
+
+msgid "PROTOCOL DEFINITION:"
+msgstr ""
+
+msgid "PSA BRUTEFORCE"
+msgstr ""
+
+msgid "PSA Bruteforce"
+msgstr ""
+
+#, python-brace-format
+msgid "PSK: {value_0}"
+msgstr ""
+
+msgid "PWNAGOTCHI"
+msgstr ""
+
+msgid "PWR"
+msgstr ""
+
+msgid "Packet Sniffer"
+msgstr ""
+
+msgid "Packets to send (0 = continuous)"
+msgstr ""
+
+#, python-brace-format
+msgid "Packets: {value_0}"
+msgstr ""
+
+msgid "Parsable"
+msgstr ""
+
+msgid ""
+"Passive BLE device scanner (hcitool lescan --duplicates).\n"
+"\n"
+"Discovers nearby BLE devices by address and advertised name.\n"
+"\n"
+"# Controls\n"
+"OK      Start scan / stop scan (resume with OK again)\n"
+"4       Clear list\n"
+"ESC     Exit (stops the scan)\n"
+msgstr ""
+
+msgid ""
+"Passively monitors 802.11 beacon frames and lists nearby APs.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Path for .pcapng output file (convert with hcxpcapngtool)"
+msgstr ""
+
+msgid ""
+"Path to file with target BSSIDs (one per line); leave empty to target all"
+" APs"
+msgstr ""
+
+msgid "Path to the file to serve"
+msgstr ""
+
+msgid "Path to write generated payload"
+msgstr ""
+
+msgid "Path to write the generated payload"
+msgstr ""
+
+msgid "Pause"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+#, python-brace-format
+msgid "Paused on {freq:.2f} MHz"
+msgstr ""
+
+msgid "Payload"
+msgstr ""
+
+msgid "Payload Gen"
+msgstr ""
+
+msgid "Payloads"
+msgstr ""
+
+#, python-brace-format
+msgid "Peak {freq:.3f} MHz"
+msgstr ""
+
+#, python-brace-format
+msgid "Peak {freq:.3f} MHz  {rssi:.0f} dBm"
+msgstr ""
+
+msgid "Permission Request"
+msgstr ""
+
+msgid "Phone"
+msgstr ""
+
+msgid "Pick"
+msgstr ""
+
+msgid "Pick another brand or a region,"
+msgstr ""
+
+msgid "Ping"
+msgstr ""
+
+#, python-brace-format
+msgid "Ping sweep {subnet}.0/24…"
+msgstr ""
+
+msgid "Pkts"
+msgstr ""
+
+msgid "Place a blank tag"
+msgstr ""
+
+msgid "Place a contactless bank"
+msgstr ""
+
+msgid "Place a tag on the"
+msgstr ""
+
+msgid "Place an ISO-DEP card"
+msgstr ""
+
+msgid "Place the tag flat on the reader,"
+msgstr ""
+
+msgid ""
+"Placeholder tool for testing and development.\n"
+"\n"
+"# Controls\n"
+"OK      No-op\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Plain"
+msgstr ""
+
+msgid "Platform"
+msgstr ""
+
+msgid "Point at the device,"
+msgstr ""
+
+msgid "Point your real remote at"
+msgstr ""
+
+msgid ""
+"Point-to-point LoRa transceiver using the SX1262 module.\n"
+"\n"
+"# Controls\n"
+"OK      Transmit a test packet\n"
+"5       Listen: start receiving (4 = Send)\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Pong"
+msgstr ""
+
+msgid "Port"
+msgstr ""
+
+msgid "Port scan mode (no data send)"
+msgstr ""
+
+msgid "Portal"
+msgstr ""
+
+#, python-brace-format
+msgid "Portal: {value_0}"
+msgstr ""
+
+msgid "Ports"
+msgstr ""
+
+msgid "Ports to scan (e.g. 80,443 or 1-1024)"
+msgstr ""
+
+msgid "Ports to scan, e.g. 22,80,443 or 1-1024 (empty = default)"
+msgstr ""
+
+msgid "Power, input, menu"
+msgstr ""
+
+msgid "Power, source, play"
+msgstr ""
+
+msgid "Power, speed, timer"
+msgstr ""
+
+msgid "Power, volume, channel"
+msgstr ""
+
+msgid "Power, volume, play"
+msgstr ""
+
+msgid "Present to a reader."
+msgstr ""
+
+msgid "Press OK to download the community payload library."
+msgstr ""
+
+msgid "Press OK to serve & catch shell"
+msgstr ""
+
+msgid "Press OK to start sniffing"
+msgstr ""
+
+msgid "Press OK, then key your remote."
+msgstr ""
+
+msgid "Press OK, then press your remote."
+msgstr ""
+
+msgid "Press OK, then use your remote"
+msgstr ""
+
+msgid "Press TAB to scan"
+msgstr ""
+
+msgid "Press buttons on your remote."
+msgstr ""
+
+msgid "Press the remote again."
+msgstr ""
+
+msgid "Press your remote a few times,"
+msgstr ""
+
+msgid "Press your remote: the bar should jump."
+msgstr ""
+
+msgid "Probes"
+msgstr ""
+
+#, python-brace-format
+msgid "Probes ({value_0}):"
+msgstr ""
+
+msgid "Product"
+msgstr ""
+
+#, python-brace-format
+msgid "Progress: {pct}%"
+msgstr ""
+
+msgid "Projectors"
+msgstr ""
+
+msgid "Promiscuous"
+msgstr ""
+
+#, python-brace-format
+msgid "Protocol not supported yet: {protocol}"
+msgstr ""
+
+msgid "Pwnd"
+msgstr ""
+
+#, python-brace-format
+msgid "Pwr: {value_0} dBm   Pkts: {value_1}"
+msgstr ""
+
+msgid "Queries/Hop"
+msgstr ""
+
+msgid "Query Type"
+msgstr ""
+
+msgid "Quiet"
+msgstr ""
+
+msgid "RADIO"
+msgstr ""
+
+msgid "RADIO IS OFF"
+msgstr ""
+
+msgid "RADIO OFF"
+msgstr ""
+
+msgid "RADIO UPDATING..."
+msgstr ""
+
+#, python-brace-format
+msgid "RAM  {used}/{total}"
+msgstr ""
+
+#, python-brace-format
+msgid "RAM  {used}MB"
+msgstr ""
+
+msgid "RATE"
+msgstr ""
+
+msgid "RAW"
+msgstr ""
+
+msgid "RAW file has no RAW_Data."
+msgstr ""
+
+msgid "RAW recording"
+msgstr ""
+
+#, python-brace-format
+msgid "RAW {n} pulses"
+msgstr ""
+
+#, python-brace-format
+msgid "REC {elapsed:4.1f}s"
+msgstr ""
+
+msgid "RECEIVED SIGNAL:"
+msgstr ""
+
+msgid "RECENT"
+msgstr ""
+
+msgid "RED"
+msgstr ""
+
+msgid "RENAME"
+msgstr ""
+
+msgid "REPEAT with no previous line to repeat"
+msgstr ""
+
+msgid "RESTORE DEFAULTS"
+msgstr ""
+
+msgid "REW"
+msgstr ""
+
+msgid "RF"
+msgstr ""
+
+msgid "RF BRUTEFORCE"
+msgstr ""
+
+msgid "RF Bruteforce"
+msgstr ""
+
+msgid "RF SCAN & COPY"
+msgstr ""
+
+msgid "RF SIGNAL GEN"
+msgstr ""
+
+msgid "RF SPECTRUM"
+msgstr ""
+
+msgid "RF Scan"
+msgstr ""
+
+msgid "RF Signal Gen"
+msgstr ""
+
+msgid "RF Spectrum"
+msgstr ""
+
+msgid "RF module not found (CC1101)."
+msgstr ""
+
+msgid "ROLE"
+msgstr ""
+
+msgid "RSSI"
+msgstr ""
+
+#, python-brace-format
+msgid "RSSI {rssi}dBm  SNR {snr}dB"
+msgstr ""
+
+#, python-brace-format
+msgid "RSSI: {rssi_str}"
+msgstr ""
+
+msgid "RUN"
+msgstr ""
+
+msgid "RUNNING"
+msgstr ""
+
+#, python-brace-format
+msgid "RX {rx}  TX {tx}"
+msgstr ""
+
+msgid "Radar"
+msgstr ""
+
+msgid "Radio"
+msgstr ""
+
+#, python-brace-format
+msgid "Radio error, OK retries: {error}"
+msgstr ""
+
+msgid "Radio updating..."
+msgstr ""
+
+msgid "Rand"
+msgstr ""
+
+msgid "Rate (pps)"
+msgstr ""
+
+msgid "Re-listen"
+msgstr ""
+
+msgid "Re-poll"
+msgstr ""
+
+msgid "Re-run"
+msgstr ""
+
+msgid "Read"
+msgstr ""
+
+msgid "Read All"
+msgstr ""
+
+msgid "Read File"
+msgstr ""
+
+msgid "Read RAW"
+msgstr ""
+
+msgid "Read all readable characteristics"
+msgstr ""
+
+msgid "Read and replay HCI events from file"
+msgstr ""
+
+msgid "Reading the tag..."
+msgstr ""
+
+msgid "Reading..."
+msgstr ""
+
+msgid ""
+"Reads public data from a contactless bank card: PAN, expiry, cardholder\n"
+"name, country/currency, CVM list, and a transaction log when the card\n"
+"exposes one. No PIN, no key -- this is the same public data any\n"
+"contactless terminal reads, and EMV cards answer it to any reader.\n"
+"\n"
+"Only ISO 14443-4A (ISO-DEP over NFC-A) cards are reachable with this\n"
+"hardware.\n"
+"\n"
+"# Controls\n"
+"OK      Retry the read; in the details, save the result\n"
+"ESC     Exit; in the details, back to the retry screen\n"
+msgstr ""
+
+msgid "Ready to hack!"
+msgstr ""
+
+msgid "Ready. OK=TX  TAB=RX"
+msgstr ""
+
+msgid "Reboot"
+msgstr ""
+
+msgid "Rebooting automatically..."
+msgstr ""
+
+#, python-brace-format
+msgid "Recognized: {protocol} (serial={serial:X} counter={counter})"
+msgstr ""
+
+msgid "Recommended: keep eth0 connected."
+msgstr ""
+
+msgid "Record"
+msgstr ""
+
+msgid "Record anything, replay it exactly"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Region"
+msgstr ""
+
+#, python-brace-format
+msgid "Region {region}"
+msgstr ""
+
+msgid "Remote"
+msgstr ""
+
+msgid "Remote Bluetooth address (e.g. AA:BB:CC:DD:EE:FF)"
+msgstr ""
+
+#, python-brace-format
+msgid "Remote: {name}"
+msgstr ""
+
+msgid "Remotes & sensors"
+msgstr ""
+
+msgid "Rename"
+msgstr ""
+
+msgid "Rename file"
+msgstr ""
+
+#, python-brace-format
+msgid "Renamed to {name}"
+msgstr ""
+
+msgid "Replace file?"
+msgstr ""
+
+msgid "Replay"
+msgstr ""
+
+msgid "Reply"
+msgstr ""
+
+msgid "Repo"
+msgstr ""
+
+msgid "Rescan"
+msgstr ""
+
+msgid "Reset"
+msgstr ""
+
+msgid ""
+"Reset layout, connection, manufacturer, product, VID and PID to their "
+"defaults?"
+msgstr ""
+
+msgid "Resolve"
+msgstr ""
+
+msgid ""
+"Responds to DNS queries with a spoofed IP address.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Responds to probe requests with a matching AP to lure clients.\n"
+"\n"
+"# Controls\n"
+"OK / 5  Launch the AP for the selected probe\n"
+"4       Watch: start / stop probe monitoring\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Restart"
+msgstr ""
+
+msgid "Restore"
+msgstr ""
+
+msgid "Restoring..."
+msgstr ""
+
+msgid "Result"
+msgstr ""
+
+msgid "Resume"
+msgstr ""
+
+msgid "Retransmits"
+msgstr ""
+
+msgid "Retries"
+msgstr ""
+
+msgid "Retry"
+msgstr ""
+
+msgid "Revert"
+msgstr ""
+
+msgid "Rotate"
+msgstr ""
+
+#, python-brace-format
+msgid "Rounds:  {value_0}"
+msgstr ""
+
+msgid "Run"
+msgstr ""
+
+msgid "Run or manage your scripts"
+msgstr ""
+
+msgid "Run: pip install quickjs"
+msgstr ""
+
+msgid ""
+"Runs JavaScript payloads via a Ducky-style HID attack.\n"
+"\n"
+"# Controls\n"
+"OK      Run selected script\n"
+"▲▼      Navigate scripts\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "SAMPLES"
+msgstr ""
+
+msgid "SAT"
+msgstr ""
+
+msgid "SAVE"
+msgstr ""
+
+msgid "SAVED"
+msgstr ""
+
+msgid "SCANNED"
+msgstr ""
+
+msgid "SCANNING"
+msgstr ""
+
+msgid "SCANNING 2.4GHz..."
+msgstr ""
+
+msgid "SCANNING NETWORKS..."
+msgstr ""
+
+msgid "SCANNING..."
+msgstr ""
+
+msgid "SCN"
+msgstr ""
+
+msgid "SCORE"
+msgstr ""
+
+msgid "SD card:"
+msgstr ""
+
+msgid "SEC"
+msgstr ""
+
+#, python-brace-format
+msgid "SECTOR {sector:02d}"
+msgstr ""
+
+msgid "SELECT NETWORK"
+msgstr ""
+
+msgid "SENDING"
+msgstr ""
+
+msgid "SERIAL"
+msgstr ""
+
+msgid "SERVING"
+msgstr ""
+
+msgid "SESSION"
+msgstr ""
+
+msgid "SESSIONS"
+msgstr ""
+
+msgid "SIZE"
+msgstr ""
+
+msgid "SNAKE"
+msgstr ""
+
+msgid "SNIFFER"
+msgstr ""
+
+msgid "SNR"
+msgstr ""
+
+#, python-brace-format
+msgid "SPD {v:.1f}km/h"
+msgstr ""
+
+msgid "SPD+"
+msgstr ""
+
+msgid "SPD-"
+msgstr ""
+
+msgid "SPEED"
+msgstr ""
+
+msgid "SRC"
+msgstr ""
+
+msgid "SRC→DST"
+msgstr ""
+
+msgid "SSID"
+msgstr ""
+
+msgid "SSID preset to broadcast"
+msgstr ""
+
+#, python-brace-format
+msgid "SSID:     {ssid}"
+msgstr ""
+
+#, python-brace-format
+msgid "SSID:   {ssid_label}"
+msgstr ""
+
+msgid "SSIDs"
+msgstr ""
+
+msgid "STATION SCAN"
+msgstr ""
+
+msgid "STATUS"
+msgstr ""
+
+msgid "STATUS: RUNNING"
+msgstr ""
+
+msgid "STATUS: STOPPED"
+msgstr ""
+
+msgid "STOP"
+msgstr ""
+
+msgid "STOPPED"
+msgstr ""
+
+msgid "STR"
+msgstr ""
+
+msgid "STREAK"
+msgstr ""
+
+msgid "SUB-GHZ"
+msgstr ""
+
+msgid "SUBGHZ WARDRIVING"
+msgstr ""
+
+msgid "SUBS"
+msgstr ""
+
+msgid "SWEEP"
+msgstr ""
+
+msgid "SWING"
+msgstr ""
+
+msgid "SYN"
+msgstr ""
+
+msgid "SYSMON"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Save As"
+msgstr ""
+
+msgid "Save To File"
+msgstr ""
+
+msgid "Save captured HCI events to file"
+msgstr ""
+
+msgid "Save failed. Try OK again."
+msgstr ""
+
+#, python-brace-format
+msgid "Save failed: {error}"
+msgstr ""
+
+msgid "Save read result"
+msgstr ""
+
+msgid "Save signal"
+msgstr ""
+
+msgid "Save to file (- for stdout)"
+msgstr ""
+
+msgid "Saved"
+msgstr ""
+
+#, python-brace-format
+msgid "Saved as {name}"
+msgstr ""
+
+msgid "Saved remotes"
+msgstr ""
+
+msgid "Saved tags"
+msgstr ""
+
+msgid "Saved to your loot folder."
+msgstr ""
+
+#, python-brace-format
+msgid "Saved {filename}"
+msgstr ""
+
+msgid "Saved."
+msgstr ""
+
+#, python-brace-format
+msgid "Saved: {filename}"
+msgstr ""
+
+#, python-brace-format
+msgid "Saved: {name}. 4 learns another."
+msgstr ""
+
+#, python-brace-format
+msgid "Saved: {value}"
+msgstr ""
+
+msgid "Scan"
+msgstr ""
+
+msgid "Scan Only"
+msgstr ""
+
+msgid "Scan any tag"
+msgstr ""
+
+msgid "Scan failed"
+msgstr ""
+
+msgid "Scanning for networks..."
+msgstr ""
+
+msgid "Scanning for threats..."
+msgstr ""
+
+msgid "Scanning probes..."
+msgstr ""
+
+msgid "Scanning..."
+msgstr ""
+
+msgid ""
+"Scans for nearby Wi-Fi access points and displays their details.\n"
+"\n"
+"# Controls\n"
+"OK      Scan\n"
+"▲▼      Scroll results\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Screen"
+msgstr ""
+
+msgid "Screens"
+msgstr ""
+
+msgid "Script path"
+msgstr ""
+
+msgid "Scroll"
+msgstr ""
+
+msgid "Search was cancelled."
+msgstr ""
+
+msgid "Searching key space..."
+msgstr ""
+
+msgid "Sec"
+msgstr ""
+
+msgid "Sec Level"
+msgstr ""
+
+msgid "Second socat address (e.g. STDOUT or TCP:host:port)"
+msgstr ""
+
+#, python-brace-format
+msgid "Sector {done}/{total}"
+msgstr ""
+
+msgid "Select"
+msgstr ""
+
+#, python-brace-format
+msgid "Selected {n}x"
+msgstr ""
+
+#, python-brace-format
+msgid "Selected {selected}x · {reads} reads · {writes} writes"
+msgstr ""
+
+msgid "Send"
+msgstr ""
+
+msgid "Send deauth to force re-association"
+msgstr ""
+
+#, python-brace-format
+msgid "Send failed, try again: {error}"
+msgstr ""
+
+msgid "Send failed."
+msgstr ""
+
+#, python-brace-format
+msgid "Send failed: {error}"
+msgstr ""
+
+msgid "Send it now, or save it for later."
+msgstr ""
+
+msgid "Send it, or save it for later."
+msgstr ""
+
+#, python-brace-format
+msgid "Sending key {done}/{total}"
+msgstr ""
+
+msgid "Sending keystrokes…"
+msgstr ""
+
+msgid "Sending..."
+msgstr ""
+
+msgid ""
+"Sends 802.11 deauthentication frames to disconnect clients.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target\n"
+"OK      Start / stop attack\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Sends IR power-off codes for hundreds of TV models.\n"
+"Aim the device's IR window at the TV (within a few\n"
+"metres) and press OK. The TV switches off when it\n"
+"hears the code made for its brand.\n"
+"\n"
+"# Controls\n"
+"OK         Start; pause while sending; send the\n"
+"           focused code while paused\n"
+"4          Resume the automatic blast (while paused)\n"
+"◄ ►        Change selection; fine-tune the focused\n"
+"           code one at a time while paused\n"
+"ESC        Cancel a running blast / leave the result screen; exit when "
+"idle\n"
+"▲▼         Switch focus (Region / Brand), when idle\n"
+"\n"
+"# Notes\n"
+"The focused row decides what is sent:\n"
+"Region = every code of the region,\n"
+"Brand = only that brand's codes.\n"
+"A code that fails to send is skipped and\n"
+"counted; the run stops only if the device\n"
+"keeps failing.\n"
+"Pausing lets you step through the list with\n"
+"◄ ► and fire OK on just one code at a time —\n"
+"useful for zeroing in on the right one once\n"
+"you've seen the TV react.\n"
+msgstr ""
+
+msgid ""
+"Sends raw ISO 7816 APDU commands to a selected ISO-DEP (14443-4A) tag --\n"
+"DESFire, EMV, MIFARE Plus SL3, NTAG 4xx, and other ISO-DEP-compatible "
+"cards.\n"
+"Manual exploration: no protocol above ISO-DEP is assumed.\n"
+"\n"
+"Only ISO 14443-4A is supported (this HAL's only implemented transport).\n"
+"\n"
+"# Controls\n"
+"OK      Select a tag; once selected, enter and send an APDU (hex)\n"
+"5       Clear the transcript (4 = Send)\n"
+"ESC     Cancel text entry, else close the session and exit\n"
+"\n"
+"APDU input accepts spaces (\"00 A4 04 00 ...\") or a bare hex string.\n"
+msgstr ""
+
+msgid "Sent"
+msgstr ""
+
+#, python-brace-format
+msgid "Sent 0x{key:06X}"
+msgstr ""
+
+msgid "Sent!"
+msgstr ""
+
+msgid "Sent! Check your receiver."
+msgstr ""
+
+msgid "Sent."
+msgstr ""
+
+msgid "Serve File"
+msgstr ""
+
+msgid ""
+"Serves a captive portal page to capture credentials.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Sessions"
+msgstr ""
+
+#, python-brace-format
+msgid "Set te_long={n}"
+msgstr ""
+
+#, python-brace-format
+msgid "Set te_short={n}"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Setup"
+msgstr ""
+
+msgid "Shell Tools"
+msgstr ""
+
+msgid "Shellcode template (basic TCP shell, no encoder)"
+msgstr ""
+
+msgid "Shift"
+msgstr ""
+
+msgid "Shortcut ▲"
+msgstr ""
+
+msgid "Shortcut ►"
+msgstr ""
+
+msgid "Shortcut ▼"
+msgstr ""
+
+msgid "Shortcut ◄"
+msgstr ""
+
+msgid "Show RTT"
+msgstr ""
+
+msgid "Show Stats"
+msgstr ""
+
+msgid "Show only responding hosts"
+msgstr ""
+
+msgid "Signal found!"
+msgstr ""
+
+msgid "Signal preview (Princeton 24-bit)"
+msgstr ""
+
+msgid "Silent"
+msgstr ""
+
+msgid "Simple"
+msgstr ""
+
+msgid "Single"
+msgstr ""
+
+#, python-brace-format
+msgid "Single: {target}"
+msgstr ""
+
+msgid "Site"
+msgstr ""
+
+msgid "Skip TLS Check"
+msgstr ""
+
+msgid "Skip TLS certificate verification"
+msgstr ""
+
+msgid "Skip ping"
+msgstr ""
+
+msgid "Smart home, alarms"
+msgstr ""
+
+msgid "Snake"
+msgstr ""
+
+msgid "Sniff duration in seconds (0=forever)"
+msgstr ""
+
+msgid "Sniffing..."
+msgstr ""
+
+msgid "Socat"
+msgstr ""
+
+msgid "Something went wrong"
+msgstr ""
+
+msgid "Sort"
+msgstr ""
+
+msgid "Source"
+msgstr ""
+
+msgid "Speakers, receivers"
+msgstr ""
+
+msgid "Speed"
+msgstr ""
+
+#, python-brace-format
+msgid "Speed: {value_0}"
+msgstr ""
+
+msgid "Start"
+msgstr ""
+
+msgid "Starting aircrack-ng..."
+msgstr ""
+
+msgid "Starting airodump-ng..."
+msgstr ""
+
+msgid "Starting hostapd..."
+msgstr ""
+
+msgid "Starting monitor..."
+msgstr ""
+
+msgid "Starting..."
+msgstr ""
+
+msgid ""
+"Starts the flint web interface for browser-based control.\n"
+"\n"
+"PORT is saved as soon as you leave the field and applies\n"
+"the next time the server starts (also on autostart).\n"
+"\n"
+"# Controls\n"
+"4       Save credentials\n"
+"5       Start server\n"
+"OK      Stop server (while running)\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Station Scan"
+msgstr ""
+
+msgid "Stats"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Status Output"
+msgstr ""
+
+msgid "Status output verbosity (3 = PMKID + EAPOL events)"
+msgstr ""
+
+#, python-brace-format
+msgid "Status:  {status_text}"
+msgstr ""
+
+#, python-brace-format
+msgid "Status: {ap_text}"
+msgstr ""
+
+#, python-brace-format
+msgid "Status: {status_text}"
+msgstr ""
+
+#, python-brace-format
+msgid "Status: {status_txt}"
+msgstr ""
+
+msgid "Stay stealthy."
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Stop AP"
+msgstr ""
+
+msgid "Stopped"
+msgstr ""
+
+msgid "Stopped. Press OK to sweep."
+msgstr ""
+
+msgid "Storage"
+msgstr ""
+
+msgid "Stream ended"
+msgstr ""
+
+msgid "Sub-GHz"
+msgstr ""
+
+msgid "Sub-GHz Wardriving"
+msgstr ""
+
+msgid "Sub-GHz radio not found."
+msgstr ""
+
+msgid "Sweep"
+msgstr ""
+
+#, python-brace-format
+msgid "Sweeping {band}..."
+msgstr ""
+
+msgid "Sweeping..."
+msgstr ""
+
+msgid "Switch"
+msgstr ""
+
+msgid "Sync"
+msgstr ""
+
+msgid "Sys Monitor"
+msgstr ""
+
+msgid "System"
+msgstr ""
+
+msgid ""
+"System resource monitor — CPU, memory, temperature.\n"
+"\n"
+"# Controls\n"
+"TAB     Refresh\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "TAB: start monitor"
+msgstr ""
+
+msgid "TAG DETAILS"
+msgstr ""
+
+msgid "TAG TYPE"
+msgstr ""
+
+msgid "TARGETS"
+msgstr ""
+
+msgid "TCP"
+msgstr ""
+
+msgid "TCP ERROR:"
+msgstr ""
+
+#, python-brace-format
+msgid "TEMP {celsius:.0f}C"
+msgstr ""
+
+msgid "TETRIS"
+msgstr ""
+
+msgid "TEXT"
+msgstr ""
+
+msgid "THR+"
+msgstr ""
+
+msgid "THR-"
+msgstr ""
+
+msgid "TIER"
+msgstr ""
+
+msgid "TIME"
+msgstr ""
+
+msgid "TIMER"
+msgstr ""
+
+msgid "TIMESTAMP"
+msgstr ""
+
+msgid "TIMING TUNER"
+msgstr ""
+
+msgid "TOOL"
+msgstr ""
+
+msgid "TOP PROTO"
+msgstr ""
+
+msgid "TRAINED"
+msgstr ""
+
+msgid "TRAINING..."
+msgstr ""
+
+msgid "TV-B-GONE"
+msgstr ""
+
+msgid "TV-B-Gone"
+msgstr ""
+
+msgid "TVs"
+msgstr ""
+
+msgid "TX LOG"
+msgstr ""
+
+msgid "TYPE"
+msgstr ""
+
+msgid "Tag Type"
+msgstr ""
+
+msgid "Tag is locked"
+msgstr ""
+
+msgid "Tags"
+msgstr ""
+
+#, python-brace-format
+msgid "Takes {eta} on air"
+msgstr ""
+
+msgid "Tap"
+msgstr ""
+
+msgid "Tap a tag"
+msgstr ""
+
+msgid "Tap your card"
+msgstr ""
+
+msgid "Target"
+msgstr ""
+
+msgid "Target AP BSSID"
+msgstr ""
+
+msgid "Target AP BSSID (empty = broadcast)"
+msgstr ""
+
+msgid "Target AP BSSID (required)"
+msgstr ""
+
+msgid "Target BLE device MAC address (empty=scan all)"
+msgstr ""
+
+msgid "Target BSSID"
+msgstr ""
+
+msgid "Target Index"
+msgstr ""
+
+msgid "Target MAC"
+msgstr ""
+
+msgid "Target SSID"
+msgstr ""
+
+msgid "Target access point MAC address"
+msgstr ""
+
+msgid "Target characteristic UUID"
+msgstr ""
+
+msgid "Target client MAC (for deauth)"
+msgstr ""
+
+msgid "Target hosts, CIDR, or range (leave empty with --localnet)"
+msgstr ""
+
+#, python-brace-format
+msgid "Target: {value_0}"
+msgstr ""
+
+#, python-brace-format
+msgid "Targets: {n}"
+msgstr ""
+
+msgid "Teach a button from your real remote"
+msgstr ""
+
+msgid "Template"
+msgstr ""
+
+#, python-brace-format
+msgid "Template: {template}"
+msgstr ""
+
+msgid "Terminate"
+msgstr ""
+
+msgid "Tetris"
+msgstr ""
+
+msgid "Text"
+msgstr ""
+
+msgid "Text:"
+msgstr ""
+
+msgid "That brand has no codes."
+msgstr ""
+
+msgid "The IR receiver may be off or not wired."
+msgstr ""
+
+msgid ""
+"The USB connection is stuck (a known Pi USB quirk). Unplug and replug the"
+" cable, then try again."
+msgstr ""
+
+msgid "The archive contained no .ir files."
+msgstr ""
+
+msgid "The device restarts to load the firmware."
+msgstr ""
+
+msgid "The file listing contained no .sub files."
+msgstr ""
+
+msgid "The file listing contained no payload files."
+msgstr ""
+
+msgid ""
+"The flint home screen with D-pad shortcuts.\n"
+"\n"
+"# Controls\n"
+"OK      Open menu\n"
+"▲▼◄►    Launch shortcut tool\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Theme"
+msgstr ""
+
+msgid "Then press OK to retry."
+msgstr ""
+
+msgid "This recording is empty."
+msgstr ""
+
+msgid "This reverts the onboard WiFi chip"
+msgstr ""
+
+msgid "This swaps the onboard WiFi chip's"
+msgstr ""
+
+msgid "This tag cannot be written."
+msgstr ""
+
+msgid "This tag does not speak EMV."
+msgstr ""
+
+msgid "Time"
+msgstr ""
+
+#, python-brace-format
+msgid "Time:  {value_0}"
+msgstr ""
+
+msgid "Timeout"
+msgstr ""
+
+msgid "Timeout (ms)"
+msgstr ""
+
+msgid "Timeout (s)"
+msgstr ""
+
+msgid "Timeout for non-interactive mode"
+msgstr ""
+
+msgid "Timing"
+msgstr ""
+
+msgid "Timing Tuner"
+msgstr ""
+
+msgid "Timing matches fob! No changes needed."
+msgstr ""
+
+msgid "Tips: press the remote right next to"
+msgstr ""
+
+msgid "Tool not initialised"
+msgstr ""
+
+msgid "Tools"
+msgstr ""
+
+msgid "Total"
+msgstr ""
+
+msgid "Tracepath"
+msgstr ""
+
+msgid "Traceroute"
+msgstr ""
+
+msgid ""
+"Tracks clients across multiple SSIDs simultaneously.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop\n"
+"5       Export to CSV\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Tracks device presence by monitoring 802.11 probe frames.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"▲▼      Scroll list\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Trail"
+msgstr ""
+
+msgid "Train"
+msgstr ""
+
+#, python-brace-format
+msgid "Training failed: {error}"
+msgstr ""
+
+msgid "Transmitting codes..."
+msgstr ""
+
+msgid "Treat all hosts as online (-Pn)"
+msgstr ""
+
+#, python-brace-format
+msgid "Tried {sent} of {total} codes."
+msgstr ""
+
+msgid "Try a contactless bank card,"
+msgstr ""
+
+msgid "Try another button."
+msgstr ""
+
+msgid "Try every known code for a device type"
+msgstr ""
+
+msgid "Trying codes"
+msgstr ""
+
+msgid "Trying keys against"
+msgstr ""
+
+#, python-brace-format
+msgid "Trying {freq:.3f} MHz"
+msgstr ""
+
+#, python-brace-format
+msgid "Trying {target}"
+msgstr ""
+
+msgid "Tune"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Type a name, or UP/DOWN to pick letters."
+msgstr ""
+
+msgid "Type, or UP/DOWN to pick letters."
+msgstr ""
+
+msgid "UDP"
+msgstr ""
+
+msgid "UID"
+msgstr ""
+
+msgid "UNAVAILABLE"
+msgstr ""
+
+msgid "UNSAVED"
+msgstr ""
+
+#, python-brace-format
+msgid "UP {uptime}"
+msgstr ""
+
+msgid "URL"
+msgstr ""
+
+msgid "USB DONGLE"
+msgstr ""
+
+msgid "USB Dongle"
+msgstr ""
+
+msgid "USER + PASS REQUIRED"
+msgstr ""
+
+msgid "USERNAME"
+msgstr ""
+
+msgid "UUID"
+msgstr ""
+
+msgid "UUID filter for discovery"
+msgstr ""
+
+msgid "Ubertooth"
+msgstr ""
+
+msgid ""
+"Ubertooth One Bluetooth sniffer.\n"
+"\n"
+"# Controls\n"
+"OK      Start capture\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Ubertooth device index"
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "Universal remotes"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Unknown (raw)"
+msgstr ""
+
+msgid "Unknown error"
+msgstr ""
+
+msgid "Unlock"
+msgstr ""
+
+msgid "Unpack"
+msgstr ""
+
+msgid "Unpacking..."
+msgstr ""
+
+msgid "Unreadable"
+msgstr ""
+
+msgid "Unsendable files are marked later."
+msgstr ""
+
+msgid "Unsupported signal type in this file."
+msgstr ""
+
+msgid "Update"
+msgstr ""
+
+msgid "Updating radio..."
+msgstr ""
+
+msgid "Use Port 137"
+msgstr ""
+
+msgid "Use a blank NTAG/Ultralight tag."
+msgstr ""
+
+msgid "VALUE"
+msgstr ""
+
+msgid "VENDOR"
+msgstr ""
+
+msgid "VID"
+msgstr ""
+
+msgid "VOL+"
+msgstr ""
+
+msgid "VOL-"
+msgstr ""
+
+#, python-brace-format
+msgid "VOLT {volts:.1f}V"
+msgstr ""
+
+msgid "Value"
+msgstr ""
+
+msgid "Value to write (hex, e.g. 0100)"
+msgstr ""
+
+#, python-brace-format
+msgid "Vendor: {vendor}"
+msgstr ""
+
+msgid "Verbose"
+msgstr ""
+
+msgid "Version"
+msgstr ""
+
+msgid ""
+"Virtual hacking companion — keep it alive and level it up.\n"
+"\n"
+"# Controls\n"
+"OK          Feed / interact\n"
+"ESC         Exit\n"
+msgstr ""
+
+msgid "WHITE"
+msgstr ""
+
+msgid "WHY"
+msgstr ""
+
+msgid "WINDOW"
+msgstr ""
+
+msgid "WORDLIST"
+msgstr ""
+
+msgid "WPA CRACK"
+msgstr ""
+
+msgid "WPA Crack"
+msgstr ""
+
+msgid "WPS ATTACK"
+msgstr ""
+
+msgid "WPS Attack"
+msgstr ""
+
+msgid "Wait"
+msgstr ""
+
+msgid "Wait (s)"
+msgstr ""
+
+msgid "Waiting"
+msgstr ""
+
+msgid "Waiting..."
+msgstr ""
+
+msgid "Watch"
+msgstr ""
+
+msgid "Watch the device."
+msgstr ""
+
+msgid "Wavemon"
+msgstr ""
+
+msgid "Web Server"
+msgstr ""
+
+msgid "Wget"
+msgstr ""
+
+msgid "What does this button do?"
+msgstr ""
+
+msgid "What will you break today?"
+msgstr ""
+
+msgid "Whois"
+msgstr ""
+
+msgid "WiFi"
+msgstr ""
+
+msgid "Wireless interface name"
+msgstr ""
+
+msgid "Wireless interface to monitor"
+msgstr ""
+
+msgid "Within tolerance. Consider fine-tuning."
+msgstr ""
+
+msgid "Wordlist"
+msgstr ""
+
+msgid "Write"
+msgstr ""
+
+msgid "Write Handle"
+msgstr ""
+
+msgid "Write Prefix"
+msgstr ""
+
+msgid "Write a new tag"
+msgstr ""
+
+msgid "Write captured packets to PCAP file"
+msgstr ""
+
+msgid "Write kind"
+msgstr ""
+
+msgid "Writing"
+msgstr ""
+
+msgid "Written"
+msgstr ""
+
+msgid "XP"
+msgstr ""
+
+msgid "YES"
+msgstr ""
+
+msgid "YOU WIN!"
+msgstr ""
+
+msgid "Your recordings and keys"
+msgstr ""
+
+msgid "Your saved tags"
+msgstr ""
+
+msgid "Your scripts plus the community library"
+msgstr ""
+
+msgid "Zoom+"
+msgstr ""
+
+msgid "Zoom-"
+msgstr ""
+
+#, python-brace-format
+msgid "[ {badge} ]"
+msgstr ""
+
+msgid "[BACK] Close"
+msgstr ""
+
+#, python-brace-format
+msgid "[error] {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "[{sort_label}]"
+msgstr ""
+
+msgid "activate in Firm, then reboot"
+msgstr ""
+
+msgid "active"
+msgstr ""
+
+msgid "app selected, no PAN read"
+msgstr ""
+
+msgid "back to its stock firmware, then"
+msgstr ""
+
+msgid "bluetoothctl command to run"
+msgstr ""
+
+msgid "browse"
+msgstr ""
+
+msgid "build, then reboots automatically."
+msgstr ""
+
+msgid "button name must not be empty"
+msgstr ""
+
+msgid "card flat on the reader."
+msgstr ""
+
+msgid "centered, and hold it still."
+msgstr ""
+
+msgid "checking"
+msgstr ""
+
+msgid "dBm"
+msgstr ""
+
+msgid "deauth=-0, fake_auth=-1, arp_replay=-3, injection_test=-9"
+msgstr ""
+
+msgid "detected"
+msgstr ""
+
+msgid "device error"
+msgstr ""
+
+msgid "device's IR window, press a button once,"
+msgstr ""
+
+msgid "download"
+msgstr ""
+
+msgid "downloaded files can't be renamed"
+msgstr ""
+
+msgid "e.g. Living room TV."
+msgstr ""
+
+msgid "e.g. Power, Vol +, Mute"
+msgstr ""
+
+msgid "each sector..."
+msgstr ""
+
+msgid "empty"
+msgstr ""
+
+msgid "ended"
+msgstr ""
+
+msgid "error"
+msgstr ""
+
+#, python-brace-format
+msgid "error: {value}"
+msgstr ""
+
+msgid "firmware copied — reboot to activate"
+msgstr ""
+
+msgid "firmware for the nexmon-patched"
+msgstr ""
+
+msgid "flat on the reader."
+msgstr ""
+
+msgid "fps"
+msgstr ""
+
+msgid "get DB"
+msgstr ""
+
+msgid "h:help"
+msgstr ""
+
+msgid "into ~/.flint/subghz/Community Database."
+msgstr ""
+
+#, python-brace-format
+msgid "invalid hex: {value}"
+msgstr ""
+
+msgid "iw dev <iface> <command>"
+msgstr ""
+
+msgid "key not ready"
+msgstr ""
+
+msgid "known code is tried."
+msgstr ""
+
+msgid "list"
+msgstr ""
+
+msgid "locked"
+msgstr ""
+
+msgid "motion"
+msgstr ""
+
+msgid "must reach github.com), then press OK."
+msgstr ""
+
+msgid "nRF24 hardware not available on this device."
+msgstr ""
+
+msgid "name must not be empty"
+msgstr ""
+
+msgid "nexmon active"
+msgstr ""
+
+msgid "nmap -T1 (slow) to -T5 (insane)"
+msgstr ""
+
+msgid "nmcli subcommand to run"
+msgstr ""
+
+msgid "no EMV application found"
+msgstr ""
+
+msgid "no Filetype"
+msgstr ""
+
+msgid "no adapter"
+msgstr ""
+
+msgid "no radio"
+msgstr ""
+
+msgid "no response (tag lost?)"
+msgstr ""
+
+msgid "none"
+msgstr ""
+
+#, python-brace-format
+msgid "of 0x{code:06X}"
+msgstr ""
+
+msgid "off"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "on the reader."
+msgstr ""
+
+msgid "pick a category. Unsupported files are marked."
+msgstr ""
+
+msgid "pick your device's brand, then the model."
+msgstr ""
+
+msgid "ping=-sn, quick=-F, service=-sV"
+msgstr ""
+
+msgid "pixie=Pixie Dust, brute=online brute-force"
+msgstr ""
+
+msgid "pkt/s"
+msgstr ""
+
+msgid "plug in a dongle — detected automatically"
+msgstr ""
+
+msgid "raw capture"
+msgstr ""
+
+msgid "reader, flat and centered."
+msgstr ""
+
+msgid "reboot"
+msgstr ""
+
+msgid "reboots automatically."
+msgstr ""
+
+msgid "remote name must not be empty"
+msgstr ""
+
+msgid "saves them in ~/.flint/ir/Community Database"
+msgstr ""
+
+msgid "scan"
+msgstr ""
+
+msgid "selecting an ISO-DEP tag..."
+msgstr ""
+
+msgid "signals (UberGuidoZ/Flipper, GPL-3.0)"
+msgstr ""
+
+msgid "sniffing tools under WiFi."
+msgstr ""
+
+#, python-brace-format
+msgid "te_long={n}"
+msgstr ""
+
+#, python-brace-format
+msgid "te_short={n}"
+msgstr ""
+
+msgid "the device and keep it pressed, or"
+msgstr ""
+
+msgid "the device; press ONE button."
+msgstr ""
+
+msgid "the first signal it hears."
+msgstr ""
+
+msgid "then OK to stop."
+msgstr ""
+
+msgid "then press OK to try again."
+msgstr ""
+
+msgid "then press OK."
+msgstr ""
+
+msgid "then press OK. Every"
+msgstr ""
+
+msgid "unreadable"
+msgstr ""
+
+msgid "until the read finishes."
+msgstr ""
+
+msgid "until the reboot completes."
+msgstr ""
+
+msgid "use RF Listen to pick a frequency."
+msgstr ""
+
+msgid "with GPS. Keep moving."
+msgstr ""
+
+msgid "wlan0 keeps using stock firmware"
+msgstr ""
+
+msgid "wlan0 · monitor off"
+msgstr ""
+
+msgid "wlan0 · monitor on"
+msgstr ""
+
+msgid "wlan0 · monitor status unavailable"
+msgstr ""
+
+msgid "wlan0 · no radiotap · no injection"
+msgstr ""
+
+#, python-brace-format
+msgid "x{count} {when}"
+msgstr ""
+
+#, python-brace-format
+msgid "{age}m"
+msgstr ""
+
+#, python-brace-format
+msgid "{age}s"
+msgstr ""
+
+#, python-brace-format
+msgid "{current:,} / {total:,} candidates"
+msgstr ""
+
+#, python-brace-format
+msgid "{current} of {total}"
+msgstr ""
+
+#, python-brace-format
+msgid "{current}/{total}: {ip}"
+msgstr ""
+
+#, python-brace-format
+msgid "{done} files"
+msgstr ""
+
+#, python-brace-format
+msgid "{done} of {total} files"
+msgstr ""
+
+#, python-brace-format
+msgid "{done}/{total} pages"
+msgstr ""
+
+#, python-brace-format
+msgid "{downloaded:.1f} MB"
+msgstr ""
+
+#, python-brace-format
+msgid "{downloaded:.1f} MB of {total:.1f} MB"
+msgstr ""
+
+#, python-brace-format
+msgid "{found}/{total} sectors cracked"
+msgstr ""
+
+#, python-brace-format
+msgid "{found}/{total} sectors cracked — stopped early"
+msgstr ""
+
+#, python-brace-format
+msgid "{freq} kHz  {count} pulse  {time} ms"
+msgid_plural "{freq} kHz  {count} pulses  {time} ms"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "{indicator}Frames: {total}  Complete: {complete}"
+msgstr ""
+
+#, python-brace-format
+msgid "{indicator}{value_1}"
+msgstr ""
+
+#, python-brace-format
+msgid "{i} of {n} frequencies"
+msgstr ""
+
+#, python-brace-format
+msgid "{n:,} pulses"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} bits"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} calls"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} codes"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} day{s}"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} entries"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} pulses"
+msgstr ""
+
+#, python-brace-format
+msgid "{n}s left"
+msgstr ""
+
+#, python-brace-format
+msgid "{reads} reads · {writes} writes"
+msgstr ""
+
+#, python-brace-format
+msgid "{seconds}s left"
+msgstr ""
+
+#, python-brace-format
+msgid "{secs:.1f} s · {n:,} pulses"
+msgstr ""
+
+#, python-brace-format
+msgid "{source_label} selected"
+msgstr ""
+
+#, python-brace-format
+msgid "{ssid:<16} {rssi:>4}dBm {sec}"
+msgstr ""
+
+#, python-brace-format
+msgid "{ssid_txt:<18} {rssi:>4} ch{ch}"
+msgstr ""
+
+#, python-brace-format
+msgid "{stage}: {done}"
+msgstr ""
+
+#, python-brace-format
+msgid "{stage}: {done}/{total}"
+msgstr ""
+
+#, python-brace-format
+msgid "{status_text} ({count})"
+msgstr ""
+
+#, python-brace-format
+msgid "{te}us"
+msgstr ""
+
+#, python-brace-format
+msgid "{value_0}: {truncated}"
+msgstr ""
+
+#, python-brace-format
+msgid "{value_0}: {val_str}"
+msgstr ""
+
+#, python-brace-format
+msgid "{write_reason} / {emulate_reason}"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n} days"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n} hours"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n} min"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n} sec"
+msgstr ""
+
+msgid "◄ ► to change"
+msgstr ""
+
+msgid "◄► fine-tunes"
+msgstr ""
+
+#, python-brace-format
+msgid "● {status}"
+msgstr ""
+

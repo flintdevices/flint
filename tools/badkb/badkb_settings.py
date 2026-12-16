@@ -9,6 +9,7 @@ import random
 from typing import Any
 
 from flint.core.errors import FlintHWUnavailableError
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from pixie.keys import KEY1, KEY2, KEY3
 from pixie.screens.form_screen_base import FormRow, FormScreenBase
@@ -33,10 +34,10 @@ def _random_hex4() -> str:
 @flint_tool
 class BadKbSettingsTool(FormScreenBase):
     id = "badkb_settings"
-    name = "Settings"
-    category = "BadKB"
+    name = N_("Settings")
+    category = N_("BadKB")
     icon = None
-    help_text = """\
+    help_text = N_("""\
 Configure the BadKB keyboard layout, connection and USB identity.
 
 # Controls
@@ -47,24 +48,24 @@ OK      Edit text field
 5       Randomize VID/PID
 6       Restore defaults
 ESC     Exit
-"""
+""")
 
     def __init__(self, config_store: Any = BadKbConfigStore) -> None:
         self._store = config_store
         cfg = BadKbConfig()
         rows = self._build_rows(cfg)
-        super().__init__("BADKB SETTINGS", rows, button_label=None)
+        super().__init__(tr("BADKB SETTINGS"), rows, button_label=None)
         self._ctx: Any = None
         self._modal: Modal | None = None
 
     def _build_rows(self, cfg: BadKbConfig) -> list[FormRow]:
         return [
-            FormRow("layout", "Layout", "enum", cfg.layout, choices=list(LAYOUT_CHOICES)),
-            FormRow("connection", "Connection", "enum", cfg.connection, choices=list(CONNECTION_CHOICES)),
-            FormRow("manufacturer", "Manufacturer", "string", cfg.manufacturer),
-            FormRow("product", "Product", "string", cfg.product),
-            FormRow("vid", "VID", "string", cfg.vid),
-            FormRow("pid", "PID", "string", cfg.pid),
+            FormRow("layout", tr("Layout"), "enum", cfg.layout, choices=list(LAYOUT_CHOICES)),
+            FormRow("connection", tr("Connection"), "enum", cfg.connection, choices=list(CONNECTION_CHOICES)),
+            FormRow("manufacturer", tr("Manufacturer"), "string", cfg.manufacturer),
+            FormRow("product", tr("Product"), "string", cfg.product),
+            FormRow("vid", tr("VID"), "string", cfg.vid),
+            FormRow("pid", tr("PID"), "string", cfg.pid),
         ]
 
     def init(self, ctx: Any) -> None:
@@ -76,7 +77,7 @@ ESC     Exit
         pass
 
     def _action_labels(self) -> list[str] | None:
-        return ["Save", "Rand", "Reset"]
+        return [tr("Save"), tr("Rand"), tr("Reset")]
 
     def on_key(self, ctx: Any, key: str) -> str | tuple | None:  # type: ignore[override]
         if self._modal is not None and self._modal.active:
@@ -91,8 +92,8 @@ ESC     Exit
             return None
         if key == KEY3:
             self._modal = Modal(
-                "RESTORE DEFAULTS",
-                "Reset layout, connection, manufacturer, product, VID and PID to their defaults?",
+                tr("RESTORE DEFAULTS"),
+                tr("Reset layout, connection, manufacturer, product, VID and PID to their defaults?"),
                 on_result=self._on_restore_confirmed,
             )
             return None
@@ -114,7 +115,8 @@ ESC     Exit
             try:
                 self._ctx.hal.hid_configure_gadget(cfg.manufacturer, cfg.product, cfg.vid, cfg.pid)
             except (ValueError, FlintHWUnavailableError) as exc:
-                self._modal = Modal("INVALID SETTINGS", str(exc), confirm="OK", cancel="OK")
+                self._modal = Modal(
+                    tr("INVALID SETTINGS"), str(exc), confirm=tr("OK"), cancel=tr("OK"))
                 return False
         self._store.save(cfg)
         return True

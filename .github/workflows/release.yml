@@ -18,6 +18,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
       - name: Set version from tag
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV
 
@@ -30,6 +35,11 @@ jobs:
 
       - name: Install dpkg and cross-compilers
         run: sudo apt-get install -y dpkg gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf
+
+      - name: Install dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -e ".[dev]"
 
       - name: Build .deb
         run: |

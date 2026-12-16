@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 
 import glob
 import threading
@@ -74,20 +75,10 @@ def rssi_to_beep(rssi: "int | float | None") -> tuple[float, int]:
 @flint_tool
 class DeviceFinder(NavigationMixin):
     id = "device_finder"
-    name = "Device Finder"
-    category = "WiFi"
+    name = N_('Device Finder')
+    category = N_('WiFi')
     icon = chr(0xF1EB)  # fa-wifi
-    help_text = """\
-Find a Wi-Fi device by walking toward it — pick a network (hidden ones
-show up too) or one of its connected clients, then listen: the beep
-speeds up and rises in pitch as you get closer.
-
-# Controls
-OK / 4  Open the selected network's clients
-5       Hunt the selected network directly (it may be the device itself)
-▲▼      Scroll
-ESC     Exit
-"""
+    help_text = N_("Find a Wi-Fi device by walking toward it — pick a network (hidden ones\nshow up too) or one of its connected clients, then listen: the beep\nspeeds up and rises in pitch as you get closer.\n\n# Controls\nOK / 4  Open the selected network's clients\n5       Hunt the selected network directly (it may be the device itself)\n▲▼      Scroll\nESC     Exit\n")
 
     cli_params: list[ParamDef] = []
 
@@ -127,11 +118,11 @@ ESC     Exit
         self._nav_init("networks")
         mac_w = int(_default_font(Theme().font_size_xs).getlength("00:11:22:33:44:55")) + 8
         self._net_table = ScrollableTable(
-            columns=["BSSID", "ESSID", "CH", "ENC"],
+            columns=[tr('BSSID'), tr('ESSID'), tr('CH'), tr('ENC')],
             col_widths=[mac_w, 108, 28, 40],
         )
         self._cli_table = ScrollableTable(
-            columns=["MAC", "VENDOR", "PWR", "PKTS"],
+            columns=[tr('MAC'), tr('VENDOR'), tr('PWR'), tr('PKTS')],
             col_widths=[mac_w, 92, 36, 38],
         )
         ifaces = ctx.hal.sys_net_interfaces() or []
@@ -345,7 +336,11 @@ ESC     Exit
         font_xs = _default_font(_t.font_size_xs)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        title = {"networks": "NETWORKS", "clients": "CLIENTS", "hunt": "HUNT"}[self.current_view]
+        title = {
+            "networks": tr("NETWORKS"),
+            "clients": tr("CLIENTS"),
+            "hunt": tr("HUNT"),
+        }[self.current_view]
         draw_tool_header(c, img, title, title_color=_t.accent, bg_color=_t.status_bg)
 
         if self._error:
@@ -357,7 +352,7 @@ ESC     Exit
                 variant="error",
                 font=font_xs,
             )
-            render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         content_top = _CONTENT_TOP
@@ -375,7 +370,7 @@ ESC     Exit
         if not networks:
             c.text(
                 (_PAD_X, content_top + 8),
-                "Scanning for networks..." if self._running else "No networks found",
+                tr('Scanning for networks...') if self._running else tr('No networks found'),
                 font=font_xs,
                 fill=WARNING if self._running else _t.muted,
             )
@@ -395,7 +390,7 @@ ESC     Exit
             self._net_table.render(c, img, rect=(0, content_top, w, content_h))
 
         render_action_bar(
-            c, img, ["Open", "Hunt"],
+            c, img, [tr('Open'), tr('Hunt')],
             base_centers=self._ctx.capabilities.action_slot_centers,
             key_labels=self._ctx.capabilities.action_slot_key_labels,
         )
@@ -405,9 +400,9 @@ ESC     Exit
         clients = self._network_clients(bssid)
         if not clients:
             msg = (
-                "Client list needs a USB monitor dongle"
+                tr('Client list needs a USB monitor dongle')
                 if self._monitor_source == "onboard"
-                else "No devices connected to this network yet"
+                else tr('No devices connected to this network yet')
             )
             c.text(
                 (_PAD_X, content_top + 8),
@@ -427,14 +422,14 @@ ESC     Exit
             self._cli_table.render(c, img, rect=(0, content_top, w, content_h))
 
         render_action_bar(
-            c, img, ["Hunt", "Net"],
+            c, img, [tr('Hunt'), tr('Net')],
             base_centers=self._ctx.capabilities.action_slot_centers,
             key_labels=self._ctx.capabilities.action_slot_key_labels,
         )
 
     def _render_hunt(self, c, img, content_top, content_h, w, font_sm, font_xs, _t) -> None:
         target = self._hunt_target
-        label = (target["label"][:26] if target else "?")
+        label = (target["label"][:26] if target else tr('?'))
         c.text((_PAD_X, content_top), label, font=font_sm, fill=_t.accent)
 
         rssi = self._last_rssi
@@ -448,10 +443,10 @@ ESC     Exit
             with self._lock:
                 samples = list(self._samples)
             if len(samples) >= 2:
-                chart = LineChart(samples=samples, label="dBm", color=_t.accent)
+                chart = LineChart(samples=samples, label=tr('dBm'), color=_t.accent)
                 chart.render(c, img, (_PAD_X, area_top, w - _PAD_X * 2, area_h))
             else:
-                c.text((_PAD_X, area_top + 4), "COLLECTING DATA...", font=font_sm, fill=_t.muted)
+                c.text((_PAD_X, area_top + 4), tr('COLLECTING DATA...'), font=font_sm, fill=_t.muted)
         else:
             meter_h = 14
             # lo/hi match this module's own _MIN_DBM/_MAX_DBM, not the
@@ -470,10 +465,10 @@ ESC     Exit
                 )
             if found:
                 found_w = int(c.textlength("FOUND!", font=font_sm))
-                c.text(((w - found_w) // 2, pulse_top + 2), "FOUND!", font=font_sm, fill=SUCCESS)
+                c.text(((w - found_w) // 2, pulse_top + 2), tr('FOUND!'), font=font_sm, fill=SUCCESS)
 
         render_action_bar(
-            c, img, ["Chart"],
+            c, img, [tr('Chart')],
             base_centers=self._ctx.capabilities.action_slot_centers,
             key_labels=self._ctx.capabilities.action_slot_key_labels,
         )

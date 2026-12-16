@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 
+from flint.core.i18n import N_, ntr, tr
 from flint.core.paths import flint_home
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
@@ -151,9 +152,9 @@ def _loot_handshake_cards(path: Path, ext: str) -> list[StatCard]:
         ssid, bssid = _extract_beacon(data)
     ts = time.strftime("%Y-%m-%d %H:%M", time.localtime(path.stat().st_mtime))
     return [
-        StatCard("SSID", ssid or "Unknown"),
-        StatCard("BSSID", bssid or "Unknown"),
-        StatCard("TIMESTAMP", ts),
+        StatCard(tr("SSID"), ssid or tr("Unknown")),
+        StatCard(tr("BSSID"), bssid or tr("Unknown")),
+        StatCard(tr("TIMESTAMP"), ts),
     ]
 
 
@@ -162,19 +163,23 @@ def _loot_pcap_cards(path: Path) -> list[StatCard]:
     count, top = _pcap_summary(data)
     top_str = ", ".join(f"{name}:{n}" for name, n in top) or "—"
     return [
-        StatCard("PACKETS", str(count)),
-        StatCard("SIZE", _loot_format_size(path.stat().st_size)),
-        StatCard("TOP PROTO", top_str[:20]),
+        StatCard(tr("PACKETS"), str(count)),
+        StatCard(tr("SIZE"), _loot_format_size(path.stat().st_size)),
+        StatCard(tr("TOP PROTO"), top_str[:20]),
     ]
 
 
 def _loot_sub_cards(path: Path) -> list[StatCard]:
     sub = _load_sub(path)
-    info = f"{len(sub.raw)} samples" if sub.is_raw else f"key={sub.key:X} bits={sub.bits}"
+    info = (
+        ntr("1 sample", "{n} samples", len(sub.raw)).format(n=len(sub.raw))
+        if sub.is_raw
+        else f"key={sub.key:X} bits={sub.bits}"
+    )
     return [
-        StatCard("PROTOCOL", sub.protocol),
-        StatCard("FREQUENCY", f"{sub.freq_mhz:.3f} MHz"),
-        StatCard("INFO", info),
+        StatCard(tr("PROTOCOL"), sub.protocol),
+        StatCard(tr("FREQUENCY"), f"{sub.freq_mhz:.3f} MHz"),
+        StatCard(tr("INFO"), info),
     ]
 
 
@@ -197,11 +202,11 @@ def _loot_nfc_cards(path: Path) -> list[StatCard]:
                 if records:
                     ndef_summary = records[0].summary or records[0].type or "—"
             except NdefError:
-                ndef_summary = "unreadable"
+                ndef_summary = tr("unreadable")
     return [
-        StatCard("UID", uid),
-        StatCard("TAG TYPE", nfc_file.device_type or nfc_file.filetype),
-        StatCard("NDEF", ndef_summary[:20]),
+        StatCard(tr("UID"), uid),
+        StatCard(tr("TAG TYPE"), nfc_file.device_type or nfc_file.filetype),
+        StatCard(tr("NDEF"), ndef_summary[:20]),
     ]
 
 
@@ -212,9 +217,9 @@ def _loot_json_cards(path: Path) -> list[StatCard]:
     tag_type = str(data.get("device_type") or data.get("type") or "—")
     ndef = str(data.get("ndef") or data.get("ssid") or "—")
     return [
-        StatCard("UID", uid[:20]),
-        StatCard("TAG TYPE", tag_type[:20]),
-        StatCard("NDEF", ndef[:20]),
+        StatCard(tr("UID"), uid[:20]),
+        StatCard(tr("TAG TYPE"), tag_type[:20]),
+        StatCard(tr("NDEF"), ndef[:20]),
     ]
 
 
@@ -252,10 +257,10 @@ class _State(Enum):
 @flint_tool
 class FileManagerTool:
     id = "file_manager"
-    name = "File Manager"
-    category = "System"
+    name = N_("File Manager")
+    category = N_("System")
     icon = chr(0xF07C)  # fa-folder-open
-    help_text = """\
+    help_text = N_("""\
 Browse, view, and manage files on the device storage.
 
 # Controls
@@ -267,7 +272,7 @@ ESC     Go up / exit
 
 # Editor / Move
 4       Save the file / Move here
-"""
+""")
 
     def __init__(self) -> None:
         self._root: Path = Path.home()
@@ -276,6 +281,7 @@ ESC     Go up / exit
         self._browser: FileBrowserScreen | None = None
         self._ctx: FlintContext | None = None
         self._context_menu: ContextMenu | None = None
+        self._context_action_ids: dict[str, str] = {}
         self._rename_editor: StringEditor | None = None
         self._rename_target: Path | None = None
         self._error: str | None = None
@@ -306,7 +312,7 @@ ESC     Go up / exit
         self._state = _State.BROWSE
         self._browser = FileBrowserScreen(
             root=self._root,
-            title="FILE MANAGER",
+            title=tr("FILE MANAGER"),
         )
 
     def deinit(self, ctx: FlintContext) -> None:
@@ -374,21 +380,23 @@ ESC     Go up / exit
         entry = self._browser.focused_entry if self._browser else None
         is_dir = entry.is_dir if entry else True
         if is_dir:
-            items = ["New Folder", "Rename", "Move", "Details", "Delete"]
+            actions = ["New Folder", "Rename", "Move", "Details", "Delete"]
         else:
-            items = ["New Folder", "Open/Edit", "Rename", "Move", "Details", "Delete"]
+            actions = ["New Folder", "Open/Edit", "Rename", "Move", "Details", "Delete"]
         name = entry.name if entry else ""
         title = name[:26] + "…" if len(name) > 26 else name
+        self._context_action_ids = {tr(action): action for action in actions}
         self._context_menu = ContextMenu(
-            title=title or "ACTIONS",
-            items=items,
+            title=title or tr("ACTIONS"),
+            items=list(self._context_action_ids),
             on_select=lambda action: self._on_context_select(action),
         )
         self._state = _State.ACTION_MENU
 
     def _on_context_select(self, action: str) -> None:
         if self._ctx is not None:
-            self._pending_push = self._dispatch_action(self._ctx, action)
+            action_id = self._context_action_ids.get(action, action)
+            self._pending_push = self._dispatch_action(self._ctx, action_id)
 
     def _on_key_action_menu(self, ctx: FlintContext, key: str) -> str | tuple | None:
         if self._pending_push is not None:
@@ -411,10 +419,10 @@ ESC     Go up / exit
         entry = self._browser.focused_entry if self._browser else None
         if action == "New Folder":
             push = open_text_entry(
-                "New Folder", "",
+                tr("New Folder"), "",
                 self._do_mkdir,
                 ctx.capabilities.has_keyboard,
-                context="File Manager",
+                context=tr("File Manager"),
             )
             if push is not None:
                 return push
@@ -423,10 +431,10 @@ ESC     Go up / exit
         elif action == "Rename" and entry:
             self._rename_target = entry.path
             push = open_text_entry(
-                "Rename", entry.name,
+                tr("Rename"), entry.name,
                 self._do_rename,
                 ctx.capabilities.has_keyboard,
-                context="File Manager",
+                context=tr("File Manager"),
             )
             if push is not None:
                 return push
@@ -436,7 +444,7 @@ ESC     Go up / exit
             self._move_target = entry.path
             self._move_browser = FileBrowserScreen(
                 root=self._browser._cwd if self._browser else Path.home(),
-                title=f"MOVE: {entry.name}",
+                title=tr("MOVE: {name}").format(name=entry.name),
                 mode="dir",
             )
             self._state = _State.MOVE
@@ -446,10 +454,10 @@ ESC     Go up / exit
             self._delete_target = entry.path
             label = entry.name + ("/" if entry.is_dir else "")
             self._modal = Modal(
-                "DELETE",
-                f"Delete {label}?\nThis cannot be undone.",
-                confirm="YES",
-                cancel="NO",
+                tr("DELETE"),
+                tr("Delete {name}?\nThis cannot be undone.").format(name=label),
+                confirm=tr("YES"),
+                cancel=tr("NO"),
                 on_result=self._on_delete_result,
             )
         elif action == "Open/Edit" and entry and not entry.is_dir:
@@ -472,7 +480,7 @@ ESC     Go up / exit
         except OSError as exc:
             msg = str(exc)
             if "Directory not empty" in msg or exc.errno == 39:
-                self._error = "Directory not empty"
+                self._error = tr("Directory not empty")
             else:
                 self._error = msg
         if self._browser:
@@ -494,7 +502,7 @@ ESC     Go up / exit
         try:
             raw = path.read_bytes()
             if b"\x00" in raw[:512]:
-                self._editor_error = "Binary file — cannot edit"
+                self._editor_error = tr("Binary file — cannot edit")
                 self._lines_ready = True
                 return
             text = raw.decode("utf-8", errors="replace")
@@ -523,10 +531,10 @@ ESC     Go up / exit
         if key == "BACK":
             if self._editor_dirty:
                 self._modal = Modal(
-                    "UNSAVED",
-                    "Discard changes?",
-                    confirm="YES",
-                    cancel="NO",
+                    tr("UNSAVED"),
+                    tr("Discard changes?"),
+                    confirm=tr("YES"),
+                    cancel=tr("NO"),
                     on_result=self._on_discard_result,
                 )
             else:
@@ -567,11 +575,11 @@ ESC     Go up / exit
 
     def _render_editor(self, c: ScaledDraw, img, t: Theme) -> None:
         w, h = img.width, img.height
-        title = (self._editor_path.name if self._editor_path else "EDITOR")
+        title = self._editor_path.name if self._editor_path else tr("EDITOR")
         if self._editor_dirty:
-            title += "  [modified]"
+            title += tr("  [modified]")
         if self._editor_truncated:
-            title += "  [truncated]"
+            title += tr("  [truncated]")
         draw_tool_header(c, img, title)
 
         font = _default_font(t.font_size_xs)
@@ -582,7 +590,7 @@ ESC     Go up / exit
         if self._editor_error:
             draw_alert(img, (0, top, w, top + 16), self._editor_error, draw=c, variant="error")
         elif not self._lines_ready:
-            c.text((4, top + 4), "Loading…", fill=t.muted, font=font)
+            c.text((4, top + 4), tr("Loading…"), fill=t.muted, font=font)
         else:
             scroll = max(0, self._editor_focus.index - visible + 1)
             for i in range(visible):
@@ -603,10 +611,10 @@ ESC     Go up / exit
                 c.text((26, y), line_text, fill=t.accent if focused else t.fg, font=font)
 
         if self._line_editor:
-            render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Confirm"), ("ESC", "Cancel")], text_color=t.muted)
+            render_key_hints(c, img, hints=[("◄ ►", tr("Cursor")), ("▲▼", tr("Char")), ("OK", tr("Confirm")), ("ESC", tr("Cancel"))], text_color=t.muted)
         else:
             assert self._ctx is not None
-            render_action_bar(c, img, ["Save"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
+            render_action_bar(c, img, [tr("Save")], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _enter_details(self, path: Path) -> None:
         self._details_path = path
@@ -632,12 +640,12 @@ ESC     Go up / exit
         if path.is_file():
             self._details_loot_cards = _loot_detail_cards(path)
             if self._details_loot_cards is not None:
-                self._details_md5 = "N/A"
+                self._details_md5 = tr("N/A")
                 self._details_ready = True
             else:
                 threading.Thread(target=self._compute_md5, args=(path,), daemon=True).start()
         else:
-            self._details_md5 = "N/A"
+            self._details_md5 = tr("N/A")
             self._details_ready = True
 
     def _compute_md5(self, path: Path) -> None:
@@ -648,7 +656,7 @@ ESC     Go up / exit
                     h.update(chunk)
             self._details_md5 = h.hexdigest()
         except OSError:
-            self._details_md5 = "error"
+            self._details_md5 = tr("error")
         self._details_ready = True
 
     def _on_key_details(self, ctx: FlintContext, key: str) -> str | None:
@@ -657,7 +665,7 @@ ESC     Go up / exit
         return None
 
     def _render_details(self, c: ScaledDraw, img, t: Theme) -> None:
-        draw_tool_header(c, img, "DETAILS")
+        draw_tool_header(c, img, tr("DETAILS"))
         w, h = img.width, img.height
         font = _default_font(t.font_size_sm)
         name = self._details_path.name if self._details_path else ""
@@ -666,19 +674,19 @@ ESC     Go up / exit
         if self._details_loot_cards is not None:
             cards = self._details_loot_cards
         else:
-            md5_display = (self._details_md5[:8] + "…") if self._details_md5 else "Computing…"
+            md5_display = (self._details_md5[:8] + "…") if self._details_md5 else tr("Computing…")
             cards = [
-                StatCard("SIZE",     self._details_size),
-                StatCard("MODIFIED", self._details_mtime),
-                StatCard("MD5",      md5_display),
-                StatCard("CREATED",  self._details_ctime),
+                StatCard(tr("SIZE"),     self._details_size),
+                StatCard(tr("MODIFIED"), self._details_mtime),
+                StatCard(tr("MD5"),      md5_display),
+                StatCard(tr("CREATED"),  self._details_ctime),
             ]
 
         grid = StatsGrid(cards=cards)
         top = HEADER_H + t.font_size_sm + 8
         grid.render(c, img, rect=(4, top, w - 8, h - top - _HINT_H - 4))
 
-        render_key_hints(c, img, hints=[("ESC", "Back")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("ESC", tr("Back"))], text_color=t.muted)
 
     def _on_key_move(self, ctx: FlintContext, key: str) -> str | None:
         assert self._move_browser is not None
@@ -695,7 +703,7 @@ ESC     Go up / exit
                 self._move_target.rename(new_path)
             except OSError as exc:
                 if exc.errno == errno.EXDEV:
-                    self._error = "Cannot move across devices"
+                    self._error = tr("Cannot move across devices")
                 else:
                     self._error = str(exc)
             self._move_browser = None
@@ -710,7 +718,7 @@ ESC     Go up / exit
     def _do_rename(self, new_name: str) -> None:
         new_name = new_name.strip()
         if not new_name or self._rename_target is None:
-            self._error = "Name cannot be empty"
+            self._error = tr("Name cannot be empty")
             return
         new_path = self._rename_target.parent / new_name
         try:
@@ -725,7 +733,7 @@ ESC     Go up / exit
     def _do_mkdir(self, name: str) -> None:
         name = name.strip()
         if not name:
-            self._error = "Name cannot be empty"
+            self._error = tr("Name cannot be empty")
             return
         cwd = self._browser._cwd if self._browser else Path.home()
         try:
@@ -775,11 +783,11 @@ ESC     Go up / exit
         c.rectangle([box_x0, box_y0, box_x1, box_y1], outline=t.muted, width=1)
 
         font = _default_font(t.font_size_sm)
-        c.text((box_x0 + 8, box_y0 + 4), "NEW FOLDER", fill=t.accent, font=font)
+        c.text((box_x0 + 8, box_y0 + 4), tr("NEW FOLDER"), fill=t.accent, font=font)
         c.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=t.muted, width=1)
         c.text((box_x0 + 8, box_y0 + 22), self._mkdir_editor.display, fill=t.fg, font=font)
 
-        render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Create"), ("ESC", "Cancel")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("◄ ►", tr("Cursor")), ("▲▼", tr("Char")), ("OK", tr("Create")), ("ESC", tr("Cancel"))], text_color=t.muted)
 
     def _render_rename(self, c: ScaledDraw, img, t: Theme) -> None:
         assert self._rename_editor is not None
@@ -793,18 +801,18 @@ ESC     Go up / exit
         c.rectangle([box_x0, box_y0, box_x1, box_y1], outline=t.muted, width=1)
 
         font = _default_font(t.font_size_sm)
-        c.text((box_x0 + 8, box_y0 + 4), "RENAME", fill=t.accent, font=font)
+        c.text((box_x0 + 8, box_y0 + 4), tr("RENAME"), fill=t.accent, font=font)
         c.line([(box_x0, box_y0 + 16), (box_x1, box_y0 + 16)], fill=t.muted, width=1)
         c.text((box_x0 + 8, box_y0 + 22), self._rename_editor.display, fill=t.fg, font=font)
 
-        render_key_hints(c, img, hints=[("◄ ►", "Cursor"), ("▲▼", "Char"), ("OK", "Save"), ("ESC", "Cancel")], text_color=t.muted)
+        render_key_hints(c, img, hints=[("◄ ►", tr("Cursor")), ("▲▼", tr("Char")), ("OK", tr("Save")), ("ESC", tr("Cancel"))], text_color=t.muted)
 
     def render(self, c: ScaledDraw, img, theme: Theme | None = None) -> None:
         t = theme or Theme()
         if self._state == _State.BROWSE:
             assert self._browser is not None
             assert self._ctx is not None
-            self._browser.render(c, img, t, actions=["Menu", "Loot"], slot_centers=self._ctx.capabilities.action_slot_centers, slot_key_labels=self._ctx.capabilities.action_slot_key_labels)
+            self._browser.render(c, img, t, actions=[tr("Menu"), tr("Loot")], slot_centers=self._ctx.capabilities.action_slot_centers, slot_key_labels=self._ctx.capabilities.action_slot_key_labels)
         elif self._state == _State.ACTION_MENU:
             assert self._browser is not None
             self._browser.render(c, img, t)
@@ -821,7 +829,7 @@ ESC     Go up / exit
         elif self._state == _State.MOVE:
             assert self._move_browser is not None
             assert self._ctx is not None
-            self._move_browser.render(c, img, t, actions=["Move"], slot_centers=self._ctx.capabilities.action_slot_centers, slot_key_labels=self._ctx.capabilities.action_slot_key_labels)
+            self._move_browser.render(c, img, t, actions=[tr("Move")], slot_centers=self._ctx.capabilities.action_slot_centers, slot_key_labels=self._ctx.capabilities.action_slot_key_labels)
         elif self._state == _State.DETAILS:
             self._render_details(c, img, t)
         elif self._state == _State.EDITOR:

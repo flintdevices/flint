@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, ntr, tr
 import threading
 import time
 from typing import Any, Callable
@@ -18,17 +19,10 @@ def _ssid_label(ssid: "str | None") -> str:
 @flint_tool
 class WifiScan:
     id = "wifi_scan"
-    name = "Scan"
-    category = "WiFi"
+    name = N_('Scan')
+    category = N_('WiFi')
     icon = chr(0xF1EB)  # fa-wifi
-    help_text = """\
-Scans for nearby Wi-Fi access points and displays their details.
-
-# Controls
-OK      Scan
-▲▼      Scroll results
-ESC     Exit
-"""
+    help_text = N_('Scans for nearby Wi-Fi access points and displays their details.\n\n# Controls\nOK      Scan\n▲▼      Scroll results\nESC     Exit\n')
 
     cli_params: list[ParamDef] = []
 
@@ -94,29 +88,35 @@ ESC     Exit
         font_mono = _default_font(t.font_size_xs)
 
         if self._scanning:
-            c.text((t.padding_x, y_start), "SCANNING NETWORKS...", fill=WARNING, font=font_base)
+            c.text((t.padding_x, y_start), tr('SCANNING NETWORKS...'), fill=WARNING, font=font_base)
             return
 
         if self._error:
-            c.text((t.padding_x, y_start), f"ERROR: {self._error[:40]}", fill=ERROR, font=font_base)
+            c.text((t.padding_x, y_start), tr('ERROR: {value_0}').format(value_0=self._error[:40]), fill=ERROR, font=font_base)
             return
 
         if not self._aps:
-            c.text((t.padding_x, y_start), "NO NETWORKS FOUND.", fill=t.muted, font=font_base)
-            render_key_hints(c, img, [("OK", "Rescan")], text_color=t.muted)
+            c.text((t.padding_x, y_start), tr('NO NETWORKS FOUND.'), fill=t.muted, font=font_base)
+            render_key_hints(c, img, [("OK", tr('Rescan'))], text_color=t.muted)
             return
 
-        c.text((t.padding_x, y_start), f"FOUND {len(self._aps)} NETWORKS:", fill=SUCCESS, font=font_base)
+        count = len(self._aps)
+        c.text(
+            (t.padding_x, y_start),
+            ntr("FOUND {n} NETWORK:", "FOUND {n} NETWORKS:", count).format(n=count),
+            fill=SUCCESS,
+            font=font_base,
+        )
 
         y = y_start + 18
         for i, ap in enumerate(self._aps[:7]):
             ssid = _ssid_label(ap.get("ssid"))[:16]
             rssi = ap.get("rssi", 0)
             sec  = ap.get("security", "?")[:4]
-            c.text((t.padding_x, y), f"{ssid:<16} {rssi:>4}dBm {sec}", fill=t.fg, font=font_mono)
+            c.text((t.padding_x, y), tr('{ssid:<16} {rssi:>4}dBm {sec}').format(ssid=ssid, rssi=rssi, sec=sec), fill=t.fg, font=font_mono)
             y += t.font_size_xs + 4
 
-        render_key_hints(c, img, [("OK", "Rescan")], text_color=t.muted)
+        render_key_hints(c, img, [("OK", tr('Rescan'))], text_color=t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
         if key == "BACK":

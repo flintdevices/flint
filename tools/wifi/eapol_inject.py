@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import threading
 import time
 from typing import Any, Callable
@@ -25,21 +26,14 @@ _MODES = ("passive", "active")
 @flint_tool
 class EapolInjectTool:
     id = "eapol_inject"
-    name = "EAPOL Inject"
-    category = "WiFi"
+    name = N_('EAPOL Inject')
+    category = N_('WiFi')
     icon = chr(0xF1EB)  # fa-wifi
-    help_text = """\
-Injects EAPOL deauthentication frames to force handshakes.
-
-# Controls
-OK / 4  Start / stop
-5       Switch mode
-ESC     Exit
-"""
+    help_text = N_('Injects EAPOL deauthentication frames to force handshakes.\n\n# Controls\nOK / 4  Start / stop\n5       Switch mode\nESC     Exit\n')
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="iface", label="Iface", type="string", default="wlan0mon"),
-        ParamDef(key="mode", label="Mode", type="enum", default="passive", choices=list(_MODES)),
+        ParamDef(key="iface", label=tr('Iface'), type="string", default="wlan0mon"),
+        ParamDef(key="mode", label=tr('Mode'), type="enum", default="passive", choices=list(_MODES)),
     ]
 
     def __init__(self) -> None:
@@ -130,7 +124,7 @@ ESC     Exit
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(c, img, "EAPOL INJECT", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr('EAPOL INJECT'), title_color=_t.accent, bg_color=_t.status_bg)
 
         content_top = HEADER_H + _PAD_Y + 2
         content_bottom = h - ACTION_BAR_H - 1  # ADR-0023: only reached by the always-action-bar path
@@ -142,7 +136,7 @@ ESC     Exit
         # stats row below is short and left-aligned, leaving the top-right
         # corner free — draw=c is required for correct scaling under the
         # emulator's HiDPI scale (flint/config.py, EMULATOR_SCALE=2).
-        mode_badge = "ACTIVE" if self._mode == "active" else "PASSIVE"
+        mode_badge = tr('ACTIVE') if self._mode == "active" else tr('PASSIVE')
         badge_variant = "warning" if self._mode == "active" else "cyan"
         # draw_badge defaults to font_size_xs internally — measure with the
         # same font instead of a flat "6px per char" guess (ADR-0020).
@@ -162,27 +156,27 @@ ESC     Exit
         indicator = "● " if running else "■ "
         c.text(
             (_PAD_X, content_top),
-            f"{indicator}Frames: {total}  Complete: {complete}",
+            tr('{indicator}Frames: {total}  Complete: {complete}').format(indicator=indicator, total=total, complete=complete),
             font=font_xs,
             fill=status_color,
         )
         content_top += 12
 
         if error:
-            c.text((_PAD_X, content_top), f"ERR: {error[:42]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Restart"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, content_top), tr('ERR: {value_0}').format(value_0=error[:42]), font=font_xs, fill=ERROR)
+            render_key_hints(c, img, hints=[("OK", tr('Restart')), ("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         c.line([(0, content_top), (w, content_top)], fill=_t.muted)
         content_top += 2
 
         if not rows:
-            msg = "Sniffing..." if running else "No frames captured"
+            msg = tr('Sniffing...') if running else tr('No frames captured')
             c.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=_t.muted)
         else:
             # Build table: BSSID | Client | M1 M2 M3 M4
             col_w = [100, 100, 16, 16, 16, 16]
-            headers = ["BSSID", "Client", "1", "2", "3", "4"]
+            headers = [tr('BSSID'), tr('Client'), tr('1'), tr('2'), tr('3'), tr('4')]
             table_rows: list[list[str]] = []
             visible_rows = rows[self._scroll_offset:]
             for bssid, info in visible_rows:
@@ -210,7 +204,7 @@ ESC     Exit
             )
             table.render(c, img, table_rect)
 
-        render_action_bar(c, img, ["Start" if not running else "Stop", "Mode"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+        render_action_bar(c, img, [tr('Start') if not running else tr('Stop'), tr('Mode')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def on_key(self, ctx: Any, key: str) -> str | None:
         if self._gate.blocked:

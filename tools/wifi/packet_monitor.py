@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import threading
 import time
 from collections import deque
@@ -29,21 +30,14 @@ _MODE_SWEEP = "sweep"
 @flint_tool
 class PacketMonitor:
     id = "packet_monitor"
-    name = "PACKET MONITOR"
-    category = "WiFi"
+    name = N_('PACKET MONITOR')
+    category = N_('WiFi')
     icon = chr(0xF201)  # fa-chart-line
-    help_text = """\
-Live capture and display of 802.11 packets in monitor mode.
-
-# Controls
-OK      Start / stop
-▲▼      Scroll
-ESC     Exit
-"""
+    help_text = N_('Live capture and display of 802.11 packets in monitor mode.\n\n# Controls\nOK      Start / stop\n▲▼      Scroll\nESC     Exit\n')
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="iface", label="Iface", type="string", default="wlan0"),
-        ParamDef(key="mode", label="Mode", type="enum", default=_MODE_RATE,
+        ParamDef(key="iface", label=tr('Iface'), type="string", default="wlan0"),
+        ParamDef(key="mode", label=tr('Mode'), type="enum", default=_MODE_RATE,
                  choices=[_MODE_RATE, _MODE_SWEEP]),
     ]
 
@@ -58,7 +52,7 @@ ESC     Exit
         self._current_channel: int = 0
         self._stop_event = threading.Event()
         self._ctx: Any = None
-        self._chart = LineChart(samples=[], label="pkt/s", color=(0, 210, 211))
+        self._chart = LineChart(samples=[], label=tr('pkt/s'), color=(0, 210, 211))
 
     def cli_run(
         self,
@@ -149,19 +143,19 @@ ESC     Exit
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        mode_label = "RATE" if self._mode == _MODE_RATE else "SWEEP"
-        draw_tool_header(c, img, f"PACKET MONITOR · {mode_label}", title_color=_t.accent, bg_color=_t.status_bg)
+        mode_label = tr('RATE') if self._mode == _MODE_RATE else tr('SWEEP')
+        draw_tool_header(c, img, tr('PACKET MONITOR · {mode_label}').format(mode_label=mode_label), title_color=_t.accent, bg_color=_t.status_bg)
 
         status_color = INFO if self._running else _t.muted
-        status_text  = "LIVE" if self._running else "IDLE"
+        status_text  = tr('LIVE') if self._running else tr('IDLE')
         c.text((w - 28, 3), status_text, font=font_sm, fill=status_color)
 
         content_top    = _HEADER_H + _PAD_Y
         content_bottom = h - HINT_H - _PAD_Y
 
         if self._error:
-            c.text((_PAD_X, content_top + 6), f"ERR: {self._error[:44]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, content_top + 6), tr('ERR: {value_0}').format(value_0=self._error[:44]), font=font_xs, fill=ERROR)
+            render_key_hints(c, img, hints=[("OK", tr('Retry')), ("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         if self._mode == _MODE_RATE:
@@ -169,8 +163,8 @@ ESC     Exit
         else:
             self._render_sweep(c, img, font_xs, content_top, content_bottom, w, _t)
 
-        ok_label = "Stop" if self._running else "Start"
-        render_key_hints(c, img, hints=[("OK", ok_label), ("←/→", "Mode"), ("ESC", "Exit")], text_color=_t.muted)
+        ok_label = tr('Stop') if self._running else tr('Start')
+        render_key_hints(c, img, hints=[("OK", ok_label), ("←/→", tr('Mode')), ("ESC", tr('Exit'))], text_color=_t.muted)
 
     # ------------------------------------------------------------------
 
@@ -186,7 +180,7 @@ ESC     Exit
     ) -> None:
         samples = list(self._rate_samples)
         if not samples:
-            msg = "Sniffing..." if self._running else "No data"
+            msg = tr('Sniffing...') if self._running else tr('No data')
             c.text((_PAD_X, top + 8), msg, font=font_xs, fill=_t.muted)
             return
 
@@ -210,7 +204,7 @@ ESC     Exit
     ) -> None:
         counts = self._channel_counts
         if not counts:
-            msg = "Sweeping..." if self._running else "No data"
+            msg = tr('Sweeping...') if self._running else tr('No data')
             c.text((_PAD_X, top + 8), msg, font=font_xs, fill=_t.muted)
             return
 

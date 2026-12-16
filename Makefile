@@ -15,7 +15,7 @@ _SSH  = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" ssh,ssh)
 _RSYNC = $(if $(SSH_PASS),sshpass -p "$(SSH_PASS)" rsync,rsync)
 _SUDO = $(if $(SSH_PASS),echo '$(SSH_PASS)' | sudo -S,sudo)
 
-.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy deploy-fast deploy-require-host run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship
+.PHONY: setup run run-real run-dev-eink run-cgroup test test-pixie lint clean deploy deploy-fast deploy-require-host run-dev sync-live build-helpers build-helpers-arm64 build-helpers-armhf deb deb-arm64 deb-armhf release changelog check-tools ship i18n-extract i18n-update i18n-check i18n-status i18n-baseline i18n-sync i18n-compile i18n-init
 
 # Binaries referenced by tools/**/*.yaml and tool Dependency() declarations
 TOOL_BINARIES := aireplay-ng airodump-ng aplay arp-scan avahi-browse \
@@ -42,31 +42,73 @@ check-tools:
 	  echo "All tool binaries present."; \
 	fi
 
+i18n-extract:
+	$(VENV)/bin/python -m flint.lint.i18n_extract
+
+# Re-extract, then merge new/changed messages into every language catalog.
+# Changed English text becomes a fuzzy entry (previous msgid kept) for review;
+# removed messages are dropped (git history keeps them).
+i18n-update: i18n-extract
+	@if ls flint/locale/*/LC_MESSAGES/flint.po >/dev/null 2>&1; then \
+	  $(VENV)/bin/pybabel update -D flint -i flint/locale/flint.pot -d flint/locale \
+	    --ignore-obsolete --previous; \
+	else \
+	  echo "[i18n] no catalogs to update"; \
+	fi
+
+# One command after touching user-visible text: merge new strings into every
+# catalog, then list what still needs a translation or a fuzzy review.
+i18n-sync: i18n-update
+	-$(VENV)/bin/i18n-check
+
+i18n-check:
+	$(VENV)/bin/i18n-check
+
+# Rewrite the untranslated baselines (must only shrink; review the diff).
+i18n-baseline:
+	$(VENV)/bin/i18n-check --update-baseline
+
+i18n-status:
+	$(VENV)/bin/i18n-check --status
+
+# make i18n-init LANG_CODE=pt_BR
+i18n-init:
+	$(VENV)/bin/pybabel init -D flint -i flint/locale/flint.pot -d flint/locale -l $(LANG_CODE)
+
+# .mo files are build artifacts (gitignored): compile before packaging.
+i18n-compile:
+	@if ls flint/locale/*/LC_MESSAGES/flint.po >/dev/null 2>&1; then \
+	  $(VENV)/bin/pybabel compile -D flint -d flint/locale; \
+	else \
+	  echo "[i18n] no catalogs to compile"; \
+	fi
+
 setup:
 	python3 -m venv $(VENV)
 	$(PIP) install -e ".[dev]"
+	@$(MAKE) i18n-compile
 	$(PYTHON) -c "import pygame; pygame.init(); pygame.quit(); print('pygame OK')"
 	$(PYTHON) -c "import evdev; print('evdev OK')" 2>/dev/null \
 	  || echo "[WARN] evdev not available — physical input disabled (normal on macOS/WSL)"
 	@$(MAKE) check-tools
 
-run:
+run: i18n-compile
 	FLINT_TARGET=emulator FLINT_MOCK_HAL=1 FLINT_WEB=1 $(PYTHON) -m flint
 
-run-cgroup:
+run-cgroup: i18n-compile
 	systemd-run --user --scope --property=MemoryMax=$(FLINT_MEM_LIMIT) \
 	  env FLINT_TARGET=emulator FLINT_MOCK_HAL=1 $(PYTHON) -m flint
 
-run-no-mock:
+run-no-mock: i18n-compile
 	FLINT_TARGET=emulator FLINT_MOCK_HAL=0 FLINT_WEB=1 $(PYTHON) -m flint
 
 screenshots:
 	$(PYTHON) tools/scripts/capture_screenshots.py
 
-run-real:
+run-real: i18n-compile
 	FLINT_TARGET=cardputer $(PYTHON) -m flint
 
-run-dev-eink:
+run-dev-eink: i18n-compile
 	$(MAKE) run-dev DEV_TARGET=rpi3b-eink DEV_HEADLESS=0 DEV_WEB=1
 
 test:
@@ -80,7 +122,7 @@ test-pixie:
 	@rm -rf /tmp/pixie-isolated-venv
 
 lint:
-	$(RUFF) check . && $(MYPY) flint/ tools/ && $(VENV)/bin/lint-imports && $(VENV)/bin/draw-guard && $(VENV)/bin/shell-override-guard && $(VENV)/bin/key-hint-guard && $(VENV)/bin/raw-color-guard && $(VENV)/bin/daemon-guard
+	$(RUFF) check . && $(MYPY) flint/ tools/ && $(VENV)/bin/lint-imports && $(VENV)/bin/draw-guard && $(VENV)/bin/shell-override-guard && $(VENV)/bin/key-hint-guard && $(VENV)/bin/raw-color-guard && $(VENV)/bin/daemon-guard && $(VENV)/bin/i18n-guard && $(VENV)/bin/i18n-check
 
 # Two things are required below, not cosmetic, to keep /opt/flint/tools in
 # sync with what the running flint actually imports:
@@ -105,7 +147,7 @@ lint:
 #    confirmed on hardware 2026-12-01 (tools/nfc/assets/mifare_classic_system_keys.txt,
 #    issue #224). tests/test_packaging_assets.py catches this for every
 #    tools/*/assets file; add a package-data entry when it fails.
-deploy: $(if $(strip $(HOST)),fetch-nexmon-artifacts,deploy-require-host)
+deploy: i18n-compile $(if $(strip $(HOST)),fetch-nexmon-artifacts,deploy-require-host)
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make deploy HOST=pi@<ip>"; exit 1; }
 	@set -e; \
 	  trap '$(_SSH) $(HOST) "rm -rf /tmp/flint_sync" >/dev/null 2>&1 || true' EXIT; \
@@ -152,7 +194,7 @@ deploy-fast: $(if $(strip $(HOST)),deploy-require-host)
 	$(_SSH) $(HOST) "rm -rf /tmp/flint_sync"
 	@echo "Deployed to $(HOST):/opt/flint. APPLaunch left running; relaunch flint to pick up changes."
 
-run-dev:
+run-dev: i18n-compile
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make run-dev HOST=pi@<ip> [SSH_PASS=xxx] [DEV_TARGET=rpi3b] [DEV_HEADLESS=1] [DEV_WEB=1] [DEV_KEYBOARD_DEVICE=/dev/input/cardputerzero-kbd]"; exit 1; }
 	$(_RSYNC) -az --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
 	  . $(HOST):/tmp/flint-dev/
@@ -200,7 +242,7 @@ run-dev:
 # it and the panel goes black until flint is started manually.
 # pip step uses --force-reinstall and clears build/ + *.egg-info first for the
 # same reasons as `deploy` above.
-sync-live:
+sync-live: i18n-compile
 	@test -n "$(HOST)" || { echo "[ERROR] Usage: make sync-live HOST=flint@<ip> [SSH_PASS=xxx]"; exit 1; }
 	$(_SSH) $(HOST) "systemctl --user stop APPLaunch.service 2>/dev/null || true"
 	$(_SSH) $(HOST) "$(_SUDO) bash -c 'echo 50 > /sys/class/backlight/backlight/brightness' 2>/dev/null || true"
@@ -325,7 +367,7 @@ fetch-nexmon-artifacts:
 	    $(NEXMON_ASSETS_URL)/nexutil
 	chmod 755 $(NEXMON_OUT)/nexutil
 
-deb: build-helpers
+deb: build-helpers i18n-compile
 	rm -rf dist/deb
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/DEBIAN
 	mkdir -p dist/deb/flint_$(DEB_VERSION)_all/opt/flint
@@ -373,7 +415,7 @@ deb: build-helpers
 	    dist/flint_$(DEB_VERSION)_all.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_all.deb"
 
-deb-arm64: build-helpers-arm64 fetch-nexmon-artifacts
+deb-arm64: build-helpers-arm64 fetch-nexmon-artifacts i18n-compile
 	rm -rf dist/deb-arm64
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/DEBIAN
 	mkdir -p dist/deb-arm64/flint_$(DEB_VERSION)_arm64/opt/flint
@@ -429,7 +471,7 @@ deb-arm64: build-helpers-arm64 fetch-nexmon-artifacts
 	    dist/flint_$(DEB_VERSION)_arm64.deb
 	@echo "Built: dist/flint_$(DEB_VERSION)_arm64.deb"
 
-deb-armhf: build-helpers-armhf
+deb-armhf: build-helpers-armhf i18n-compile
 	rm -rf dist/deb-armhf
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/DEBIAN
 	mkdir -p dist/deb-armhf/flint_$(DEB_VERSION)_armhf/opt/flint

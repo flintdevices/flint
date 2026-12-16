@@ -3,7 +3,8 @@
 Guidance for AI coding agents (Claude Code, Codex, Cursor, Gemini, or any
 other agent) working in this repository. This is the canonical source —
 tool-specific files (`CLAUDE.md`, `GEMINI.md`) point back here and add only
-what is specific to that tool.
+what is specific to that tool. **Record every new or changed rule here**, not in
+those files.
 
 # flint
 
@@ -181,6 +182,7 @@ dpkg-deb --contents dist/flint_0.0.0-test_all.deb
 - [docs/flint-cli.md](docs/flint-cli.md) — flint-cli usage, architecture, adding CLI support to a tool
 - [docs/releasing.md](docs/releasing.md) — full release process
 - [docs/contributing.md](docs/contributing.md) — PR process, code style
+- [docs/i18n.md](docs/i18n.md) — translating strings, adding a language, migrating a file
 - [CardputerZero key specification](https://cardputer.cc/#/documents/cp0-keys) — official physical key behavior, modifier keys, fn combinations
 - [CardputerZero app development guidelines](https://cardputer.cc/#/documents/cp0-dev) — official AppStore metadata, permissions, fonts, storage conventions (see `app-builder.json`)
 
@@ -196,6 +198,7 @@ All documentation must be written in English. This applies to all files under `d
 - Every HAL function has a real implementation and a mock. Mocks are first-class citizens. PRs that add HAL functions without a corresponding mock are rejected.
 - `hal_sys_exec` / subprocess calls receive only `argv[]`. No shell string interpolation, ever.
 - `make lint` and `make test` must pass clean before any PR.
+- **Translations are a gate, not a follow-up.** Any change that adds, edits or removes user-visible text must wrap it in `tr()`, run `make i18n-sync`, and translate the new `.po` entries in the same PR (tool names, protocols and CLI terms: `msgstr` = `msgid`). `i18n-check` in `make lint` rejects untranslated new strings. Use the `i18n-sync` skill. ([docs/i18n.md](docs/i18n.md))
 - **ShellTool subclasses must override `_build_argv`, not `_start_run`.** Copy-pasting `_start_run` silently bypasses `process_runner` injection and breaks integration tests. `OutputScreen` and `RichOutputScreen` own their footers — tools must not add a second `render_key_hints` call on top. (ADR-0011)
 - **Key assignment (ADR-0022):** `OK` = primary action (every screen must stay operable with `OK` + `ESC` + arrows); `ESC` (`BACK`) always exits/cancels; `TAB` only moves focus between fields (also: Shift on the virtual keyboard, a gameplay key in games) — every other action, including mode/sort/view toggles, goes to a slot; secondary actions go to the action slots `KEY1`→`KEY5` (number keys 4–8), left to right by importance, no gaps, at most 5. A screen draws **either** the positional action bar (`render_action_bar`, when it binds any slot) **or** the text hint footer (`render_key_hints`, physical key names: `OK`, `ESC`, `TAB`) — never both. Action-bar labels must fit 48 px (`tests/test_action_bar_labels.py`). A tool hosting a text field must implement `is_text_editing()` (`tests/test_text_editing_contract.py`).
 - **`img` in `render()` always carries logical dimensions (320×170).** Use `img.width`/`img.height` for layout. Never call raw PIL ops (`tobytes`, `getpixel`, `putpixel`, direct array access) on `img` — pass through `draw.*` or use the safe overlay pattern: `img.paste(rgba_overlay, (0,0), rgba_overlay)`. Never `img.paste(rgb_image)` without a mask — that replaces the entire canvas and blurs all prior ScaledDraw content. (ADR-0013)
@@ -208,6 +211,41 @@ All documentation must be written in English. This applies to all files under `d
 - When something about the target hardware is unknown: say so explicitly. Do not fill hardware gaps with assumptions.
 - Reproduce a reported bug before proposing a fix.
 
+## Delegating to a cheaper model
+
+When the `model-delegate` skill is available, follow it. It is not part of this
+repo; if it is not installed, work as usual and read only the line ranges you
+need. Worker model and channel belong in your own agent config, not here.
+
+flint-specific rules, on top of the skill:
+
+- **Never delegate** device captures or loot (handshakes, NFC dumps), or work on
+  threading, HAL behavior, or hardware that is unknown.
+- Delegated code meets the same `make lint` and `make test` bar.
+
+## Task guides
+
+Step-by-step guides for recurring tasks live in `.claude/skills/<name>/SKILL.md`.
+They are plain Markdown: if your agent does not load skills, read the file
+before starting the matching task.
+
+| Guide | Use when |
+|---|---|
+| `shell-tool-implementation` | Adding or reviewing a shell tool |
+| `tool-logic-review` | Reviewing a tool's functional correctness |
+| `ui-implementation` | Writing a screen or `render()` method |
+| `ui-review` | Auditing a screen against the design system |
+| `pixie-screen-authoring` | Adding a screen to `pixie/` |
+| `pixie-widget-authoring` | Adding a widget to `pixie/` |
+| `i18n-sync` | Adding, editing or removing user-visible text |
+| `nexmon-release-sync` | Bumping the pinned nexmon firmware release |
+
+Porting a feature from ESP32Marauder, Bruce or Raspyjack: use the
+`port-to-flint` skill (personal, not in this repo) or the `/port` command if
+present locally. See
+[docs/contributing.md](docs/contributing.md#developer-tooling-port-command).
+
 ## ADRs
 
 Consult `adr/INDEX.md` before architectural decisions, library choices, infrastructure changes, or anything with lasting impact. Record new decisions there as an ADR instead of only in a commit message or PR description.
+When available, use the `adr-reader` skill to load only the relevant ADR context and `adr-writer` to record a new one.

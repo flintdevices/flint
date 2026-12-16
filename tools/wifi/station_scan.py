@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, ntr, tr
 
 import threading
 import time
@@ -38,18 +39,10 @@ _SORT_MODES = ["packets", "probes"]
 @flint_tool
 class StationScanTool(NavigationMixin):
     id = "station_scan"
-    name = "Station Scan"
-    category = "WiFi"
+    name = N_('Station Scan')
+    category = N_('WiFi')
     icon = ""
-    help_text = """\
-Discovers associated Wi-Fi client stations.
-
-# Controls
-OK / 4  Open the selected client
-5       Change sort order
-▲▼      Scroll
-ESC     Exit
-"""
+    help_text = N_('Discovers associated Wi-Fi client stations.\n\n# Controls\nOK / 4  Open the selected client\n5       Change sort order\n▲▼      Scroll\nESC     Exit\n')
 
     cli_params: list[ParamDef] = []
 
@@ -57,7 +50,7 @@ ESC     Exit
         self._gate = MonitorGate()
         self._clients: list[dict] = []
         self._aps: dict[str, dict] = {}
-        self._status = "Idle"
+        self._status = tr("Idle")
         self._error: str | None = None
         self._running = False
         self._selected = 0
@@ -75,7 +68,7 @@ ESC     Exit
         self._ctx = ctx
         self._running = True
         self._error = None
-        self._status = "Starting monitor..."
+        self._status = tr("Starting monitor...")
         self._clients = []
         self._aps = {}
         self._selected = 0
@@ -86,7 +79,7 @@ ESC     Exit
         # 110px and bled into the AP/ESSID column.
         mac_w = int(_default_font(Theme().font_size_xs).getlength("00:11:22:33:44:55")) + 8
         self._table = ScrollableTable(
-            columns=["MAC", "AP/ESSID", "PWR", "PKTS"],
+            columns=[tr('MAC'), tr('AP/ESSID'), tr('PWR'), tr('PKTS')],
             col_widths=[mac_w, 108, 36, 38],
         )
         ifaces = ctx.hal.sys_net_interfaces() or []
@@ -107,7 +100,7 @@ ESC     Exit
             self._mon_iface = ctx.hal.wifi_monitor_mode(iface)
 
             with self._lock:
-                self._status = "Scanning..."
+                self._status = tr("Scanning...")
 
             argv = [
                 "airodump-ng", self._mon_iface,
@@ -130,7 +123,10 @@ ESC     Exit
                     with self._lock:
                         self._clients = clients
                         self._aps = aps
-                        self._status = f"{len(clients)} clients"
+                        count = len(clients)
+                        self._status = ntr("1 client", "{n} clients", count).format(
+                            n=count
+                        )
                 time.sleep(3.0)
 
         except Exception as e:
@@ -223,19 +219,24 @@ ESC     Exit
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
         # Header
-        draw_tool_header(c, img, "STATION SCAN", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr('STATION SCAN'), title_color=_t.accent, bg_color=_t.status_bg)
         with self._lock:
             count = len(self._clients)
             status = self._status
-        c.text((w - 60, 3), f"{count} clients", font=font_xs, fill=_t.muted)
+        c.text(
+            (w - 60, 3),
+            ntr("1 client", "{n} clients", count).format(n=count),
+            font=font_xs,
+            fill=_t.muted,
+        )
 
         content_top = _CONTENT_TOP
         bottom_offset = _CONTENT_BOTTOM_OFFSET if self.current_view == "detail" else _ACTION_BAR_BOTTOM_OFFSET
         content_h = h - content_top - bottom_offset
 
         if self._error:
-            c.text((_PAD_X, content_top + 4), f"ERR: {self._error}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, content_top + 4), tr('ERR: {value_0}').format(value_0=self._error), font=font_xs, fill=ERROR)
+            render_key_hints(c, img, [("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         if self.current_view == "detail":
@@ -260,7 +261,7 @@ ESC     Exit
         if not clients:
             c.text(
                 (_PAD_X, content_top + 8),
-                status if self._running else "No clients found",
+                status if self._running else tr('No clients found'),
                 font=font_xs,
                 fill=WARNING if self._running else _t.muted,
             )
@@ -282,10 +283,10 @@ ESC     Exit
                 rect=(0, content_top, w, content_h),
             )
 
-        sort_label = "Pkts" if self._sort_mode == "packets" else "Probes"
-        c.text((w - 40, _HEADER_H + 2), f"[{sort_label}]", font=font_xs, fill=_t.accent)
+        sort_label = tr('Pkts') if self._sort_mode == "packets" else tr('Probes')
+        c.text((w - 40, _HEADER_H + 2), tr('[{sort_label}]').format(sort_label=sort_label), font=font_xs, fill=_t.accent)
 
-        render_action_bar(c, img, ["Detail", "Sort"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+        render_action_bar(c, img, [tr('Detail'), tr('Sort')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def _render_detail(
         self,
@@ -300,37 +301,37 @@ ESC     Exit
     ) -> None:
         clients = self._sorted_clients()
         if not clients or self._selected >= len(clients):
-            c.text((_PAD_X, content_top + 4), "No client selected", font=font_xs, fill=_t.muted)
-            render_key_hints(c, img, [("OK", "Back"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, content_top + 4), tr('No client selected'), font=font_xs, fill=_t.muted)
+            render_key_hints(c, img, [("OK", tr('Back')), ("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         cli = clients[self._selected]
         y = content_top + 2
 
-        c.text((_PAD_X, y), f"MAC: {cli['mac']}", font=font_xs, fill=_t.fg)
+        c.text((_PAD_X, y), tr('MAC: {value_0}').format(value_0=cli['mac']), font=font_xs, fill=_t.fg)
         y += 14
-        vendor = cli["vendor"] or "Unknown"
-        c.text((_PAD_X, y), f"Vendor: {vendor}", font=font_xs, fill=_t.muted)
+        vendor = cli["vendor"] or tr("Unknown")
+        c.text((_PAD_X, y), tr('Vendor: {vendor}').format(vendor=vendor), font=font_xs, fill=_t.muted)
         y += 14
-        c.text((_PAD_X, y), f"Pwr: {cli['power']} dBm   Pkts: {cli['packets']}", font=font_xs, fill=_t.muted)
+        c.text((_PAD_X, y), tr('Pwr: {value_0} dBm   Pkts: {value_1}').format(value_0=cli['power'], value_1=cli['packets']), font=font_xs, fill=_t.muted)
         y += 14
 
         if cli["essid"]:
-            c.text((_PAD_X, y), f"AP: {cli['essid'][:20]}", font=font_xs, fill=_t.accent)
+            c.text((_PAD_X, y), tr('AP: {value_0}').format(value_0=cli['essid'][:20]), font=font_xs, fill=_t.accent)
             y += 14
         if cli["bssid"]:
-            c.text((_PAD_X, y), f"BSSID: {cli['bssid']}", font=font_xs, fill=_t.muted)
+            c.text((_PAD_X, y), tr('BSSID: {value_0}').format(value_0=cli['bssid']), font=font_xs, fill=_t.muted)
             y += 14
 
         probes = cli["probes"]
-        c.text((_PAD_X, y), f"Probes ({len(probes)}):", font=font_xs, fill=_t.accent)
+        c.text((_PAD_X, y), tr('Probes ({value_0}):').format(value_0=len(probes)), font=font_xs, fill=_t.accent)
         y += 12
         visible = probes[self._detail_scroll: self._detail_scroll + 3]
         for probe in visible:
             c.text((_PAD_X + 4, y), probe[:30], font=font_xs, fill=WARNING)
             y += 12
 
-        render_key_hints(c, img, [("OK", "Back"), ("▲▼", "Scroll"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Back')), ("▲▼", tr('Scroll')), ("ESC", tr('Exit'))], text_color=_t.muted)
 
     def on_key(self, ctx: "FlintContext", key: str) -> str | None:
         if self._gate.blocked:

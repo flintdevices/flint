@@ -5,6 +5,7 @@ from PIL import Image
 
 from pixie.key_hints import HINT_H, render_key_hints
 from pixie.primitives import HEADER_H, draw_alert, draw_tool_header
+from pixie.i18n import tr
 
 _DEFAULT_TITLE = "WARNING"
 _DEFAULT_MESSAGE = "AUTHORIZED USE ONLY\nUse only on devices you own\nor have explicit permission to test."
@@ -46,6 +47,6 @@ class WarningScreen:
         )
 
         render_key_hints(draw, img, [
-            ("OK", "Accept"),
-            ("ESC", "Exit"),
+            ("OK", tr("Accept")),
+            ("ESC", tr("Exit")),
         ], text_color=_t.muted)

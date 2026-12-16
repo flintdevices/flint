@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, ntr, tr
 import re
 import threading
 from pathlib import Path
@@ -59,22 +60,15 @@ def _fmt_keys(count: int) -> str:
 @flint_tool
 class WpaCrack:
     id = "wpa_crack"
-    name = "WPA Crack"
-    category = "WiFi"
+    name = N_('WPA Crack')
+    category = N_('WiFi')
     icon = chr(0xF084)  # fa-key
-    help_text = """\
-Offline WPA/WPA2 dictionary attack against a captured handshake.
-
-# Controls
-▲▼      Select handshake / wordlist
-OK      Start crack
-ESC     Exit
-"""
+    help_text = N_('Offline WPA/WPA2 dictionary attack against a captured handshake.\n\n# Controls\n▲▼      Select handshake / wordlist\nOK      Start crack\nESC     Exit\n')
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="target", label="Target", type="string", default=""),
-        ParamDef(key="wordlist", label="Wordlist", type="string", default=""),
-        ParamDef(key="bssid", label="BSSID", type="string", default=""),
+        ParamDef(key="target", label=tr('Target'), type="string", default=""),
+        ParamDef(key="wordlist", label=tr('Wordlist'), type="string", default=""),
+        ParamDef(key="bssid", label=tr('BSSID'), type="string", default=""),
     ]
 
     def __init__(self) -> None:
@@ -121,11 +115,15 @@ ESC     Exit
         self._error = None
         self._found_key = ""
         self._loot_saved = False
-        self._status = "Scanning..."
+        self._status = N_("Scanning...")
         self._targets = self._scan_targets()
         self._wordlists = self._find_wordlists()
         self._file_table = self._build_file_table()
-        self._status = f"{len(self._targets)} target(s) found" if self._targets else "No .cap files found"
+        self._status = (
+            f"{len(self._targets)} target(s) found"
+            if self._targets
+            else N_("No .cap files found")
+        )
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
@@ -319,7 +317,7 @@ ESC     Exit
 
     def _build_file_table(self) -> ScrollableTable:
         tbl = ScrollableTable(
-            columns=["File", "KB"],
+            columns=[tr('File'), tr('KB')],
             col_widths=[280, 36],
         )
         tbl.rows = [[t["name"][:34], str(t["size_kb"])] for t in self._targets]
@@ -327,7 +325,7 @@ ESC     Exit
 
     def _build_wordlist_table(self) -> ScrollableTable:
         tbl = ScrollableTable(
-            columns=["Wordlist", "KB"],
+            columns=[tr('Wordlist'), tr('KB')],
             col_widths=[280, 36],
         )
         tbl.rows = []
@@ -341,7 +339,7 @@ ESC     Exit
 
     def _build_net_table(self) -> ScrollableTable:
         tbl = ScrollableTable(
-            columns=["ESSID", "BSSID", "HS"],
+            columns=[tr('ESSID'), tr('BSSID'), tr('HS')],
             col_widths=[100, 162, 34],
         )
         tbl.rows = [
@@ -370,7 +368,7 @@ ESC     Exit
         elif key == "OK":
             t = self._targets[self._selected_idx]
             self._target_path = t["path"]
-            self._status = "Analyzing..."
+            self._status = N_("Analyzing...")
             self._phase = "analyzing"
             threading.Thread(target=self._analyze_worker, daemon=True).start()
 
@@ -381,13 +379,13 @@ ESC     Exit
         try:
             networks = self._list_networks(self._target_path)
         except Exception as e:
-            self._status = f"Error: {e}"
+            self._status = tr("Error: {error}").format(error=e)
             self._phase = "files"
             return
         if self._phase != "analyzing":
             return  # cancelled via BACK
         if not networks:
-            self._status = "No valid handshake in file"
+            self._status = N_("No valid handshake in file")
             self._phase = "files"
             return
         self._networks = networks
@@ -441,7 +439,7 @@ ESC     Exit
         if key in ("OK", "TAB", "BACK"):
             self._running = False  # stop_flag triggers sys_spawn to kill the proc
             with self._lock:
-                self._status = "Stopped"
+                self._status = N_("Stopped")
             self._phase = "results"
 
     def _on_key_results(self, ctx: Any, key: str) -> None:
@@ -466,7 +464,7 @@ ESC     Exit
         self._keys_tested = 0
         self._speed = ""
         self._elapsed = 0
-        self._status = "Starting aircrack-ng..."
+        self._status = N_("Starting aircrack-ng...")
         threading.Thread(target=self._crack_worker, daemon=True).start()
 
     def _crack_worker(self) -> None:
@@ -474,7 +472,7 @@ ESC     Exit
 
         if not self._target_path or not self._wordlist_path:
             with self._lock:
-                self._status = "Missing target or wordlist"
+                self._status = N_("Missing target or wordlist")
                 self._running = False
                 self._phase = "results"
             return
@@ -491,7 +489,7 @@ ESC     Exit
                 if key:
                     with self._lock:
                         self._found_key = key
-                        self._status = "KEY FOUND!"
+                        self._status = N_("KEY FOUND!")
                     self._running = False
                     return
                 keys, speed = self._parse_progress(line)
@@ -499,7 +497,7 @@ ESC     Exit
                     with self._lock:
                         self._keys_tested = keys
                         self._speed = speed
-                        self._status = "Cracking..."
+                        self._status = N_("Cracking...")
 
             self._ctx.hal.sys_spawn(argv, _on_line, lambda: not self._running)
         except Exception as exc:
@@ -512,11 +510,19 @@ ESC     Exit
                 if self._phase == "cracking":
                     self._phase = "results"
                     if not self._found_key and not self._error:
-                        self._status = "Not found"
+                        self._status = N_("Not found")
 
     # ------------------------------------------------------------------
     # Rendering helpers
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _display_status(status: str) -> str:
+        match = re.fullmatch(r"(\d+) target\(s\) found", status)
+        if match:
+            count = int(match.group(1))
+            return ntr("1 target found", "{n} targets found", count).format(n=count)
+        return tr(status)
 
     def _render_header(self, c: ScaledDraw, img, title: str, _t: Theme) -> None:
         font = _default_font(_t.font_size_xs)
@@ -532,44 +538,50 @@ ESC     Exit
         return x, y, w, h
 
     def _render_files(self, c: ScaledDraw, img, _t: Theme) -> None:
-        self._render_header(c, img, "WPA CRACK", _t)
+        self._render_header(c, img, tr('WPA CRACK'), _t)
         font = _default_font(_t.font_size_xs)
         x, y, w, h = self._content_rect(img)
 
         if not self._targets:
-            c.text((_PAD_X, y + 4), self._status, fill=_t.muted, font=font)
-            render_key_hints(c, img, [("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, y + 4), self._display_status(self._status), fill=_t.muted, font=font)
+            render_key_hints(c, img, [("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
-        c.text((_PAD_X, y), self._status, fill=_t.muted, font=font)
+        c.text((_PAD_X, y), self._display_status(self._status), fill=_t.muted, font=font)
         y += 12
 
         if self._file_table:
             self._file_table.render(c, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Select')), ("▲▼", tr('Move')), ("ESC", tr('Exit'))], text_color=_t.muted)
 
     def _render_analyzing(self, c: ScaledDraw, img, _t: Theme) -> None:
-        self._render_header(c, img, "WPA CRACK", _t)
+        self._render_header(c, img, tr('WPA CRACK'), _t)
         font = _default_font(_t.font_size_xs)
         y = _HEADER_H + _PAD_Y + 4
-        c.text((_PAD_X, y), self._status, fill=INFO, font=font)
-        render_key_hints(c, img, [("ESC", "Cancel")], text_color=_t.muted)
+        c.text((_PAD_X, y), self._display_status(self._status), fill=INFO, font=font)
+        render_key_hints(c, img, [("ESC", tr('Cancel'))], text_color=_t.muted)
 
     def _render_network_select(self, c: ScaledDraw, img, _t: Theme) -> None:
-        self._render_header(c, img, "SELECT NETWORK", _t)
+        self._render_header(c, img, tr('SELECT NETWORK'), _t)
         font = _default_font(_t.font_size_xs)
         x, y, w, h = self._content_rect(img)
-        c.text((_PAD_X, y), f"{len(self._networks)} networks found", fill=_t.muted, font=font)
+        count = len(self._networks)
+        c.text(
+            (_PAD_X, y),
+            ntr("1 network found", "{n} networks found", count).format(n=count),
+            fill=_t.muted,
+            font=font,
+        )
         y += 12
 
         if self._net_table:
             self._net_table.render(c, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(c, img, [("OK", "Select"), ("▲▼", "Move"), ("ESC", "Back")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Select')), ("▲▼", tr('Move')), ("ESC", tr('Back'))], text_color=_t.muted)
 
     def _render_wordlist(self, c: ScaledDraw, img, _t: Theme) -> None:
-        self._render_header(c, img, "WORDLIST", _t)
+        self._render_header(c, img, tr('WORDLIST'), _t)
         font = _default_font(_t.font_size_xs)
         x, y, w, h = self._content_rect(img)
 
@@ -579,17 +591,17 @@ ESC     Exit
             y += 12
 
         if not self._wordlists:
-            c.text((_PAD_X, y), "No wordlists found", fill=ERROR, font=font)
-            render_key_hints(c, img, [("ESC", "Back")], text_color=_t.muted)
+            c.text((_PAD_X, y), tr('No wordlists found'), fill=ERROR, font=font)
+            render_key_hints(c, img, [("ESC", tr('Back'))], text_color=_t.muted)
             return
 
         if self._wl_table:
             self._wl_table.render(c, img, (_PAD_X, y, img.width - _PAD_X * 2, h - 12))
 
-        render_key_hints(c, img, [("OK", "Start"), ("▲▼", "Move"), ("ESC", "Back")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Start')), ("▲▼", tr('Move')), ("ESC", tr('Back'))], text_color=_t.muted)
 
     def _render_cracking(self, c: ScaledDraw, img, _t: Theme) -> None:
-        self._render_header(c, img, "WPA CRACK", _t)
+        self._render_header(c, img, tr('WPA CRACK'), _t)
         font = _default_font(_t.font_size_xs)
         y = _HEADER_H + _PAD_Y + 4
 
@@ -601,27 +613,32 @@ ESC     Exit
             err = self._error
 
         if err:
-            c.text((_PAD_X, y), f"ERR: {err}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("ESC", "Back")], text_color=_t.muted)
+            c.text((_PAD_X, y), tr('ERR: {err}').format(err=err), fill=ERROR, font=font)
+            render_key_hints(c, img, [("ESC", tr('Back'))], text_color=_t.muted)
             return
 
-        c.text((_PAD_X, y), f"● {status}", fill=INFO, font=font)
+        c.text(
+            (_PAD_X, y),
+            tr('● {status}').format(status=self._display_status(status)),
+            fill=INFO,
+            font=font,
+        )
         y += 14
         c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=_t.muted)
         y += 4
 
-        c.text((_PAD_X, y), f"Time:  {_fmt_elapsed(elapsed)}", fill=_t.fg, font=font)
+        c.text((_PAD_X, y), tr('Time:  {value_0}').format(value_0=_fmt_elapsed(elapsed)), fill=_t.fg, font=font)
         y += 12
-        c.text((_PAD_X, y), f"Keys:  {_fmt_keys(tested)}", fill=_t.muted, font=font)
+        c.text((_PAD_X, y), tr('Keys:  {value_0}').format(value_0=_fmt_keys(tested)), fill=_t.muted, font=font)
         y += 12
         if speed:
-            c.text((_PAD_X, y), f"Speed: {speed[:20]}", fill=_t.muted, font=font)
+            c.text((_PAD_X, y), tr('Speed: {value_0}').format(value_0=speed[:20]), fill=_t.muted, font=font)
             y += 12
 
-        render_key_hints(c, img, [("OK", "Stop"), ("ESC", "Stop")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Stop')), ("ESC", tr('Stop'))], text_color=_t.muted)
 
     def _render_results(self, c: ScaledDraw, img, _t: Theme) -> None:
-        self._render_header(c, img, "WPA CRACK", _t)
+        self._render_header(c, img, tr('WPA CRACK'), _t)
         font = _default_font(_t.font_size_xs)
         y = _HEADER_H + _PAD_Y + 4
 
@@ -632,23 +649,23 @@ ESC     Exit
             elapsed = self._elapsed
 
         if found:
-            c.text((_PAD_X, y), "KEY FOUND!", fill=SUCCESS, font=font)
+            c.text((_PAD_X, y), tr('KEY FOUND!'), fill=SUCCESS, font=font)
             y += 14
             c.text((_PAD_X, y), found[:40], fill=SUCCESS, font=font)
             y += 14
         else:
-            c.text((_PAD_X, y), status, fill=WARNING, font=font)
+            c.text((_PAD_X, y), self._display_status(status), fill=WARNING, font=font)
             y += 14
 
         c.line([(_PAD_X, y), (img.width - _PAD_X, y)], fill=_t.muted)
         y += 4
-        c.text((_PAD_X, y), f"Keys: {_fmt_keys(tested)}  Time: {_fmt_elapsed(elapsed)}", fill=_t.muted, font=font)
+        c.text((_PAD_X, y), tr('Keys: {value_0}  Time: {value_1}').format(value_0=_fmt_keys(tested), value_1=_fmt_elapsed(elapsed)), fill=_t.muted, font=font)
 
         if found and not self._loot_saved:
             self._save_loot()
             self._loot_saved = True
 
-        render_key_hints(c, img, [("OK", "Back"), ("ESC", "Back")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Back')), ("ESC", tr('Back'))], text_color=_t.muted)
 
     # ------------------------------------------------------------------
     # Loot export

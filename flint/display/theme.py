@@ -89,6 +89,27 @@ def _fallback_text_ttf() -> str | None:
 _REGULAR_TTF = _JBM_REGULAR_TTF or _fallback_text_ttf()
 _BOLD_TTF    = _JBM_BOLD_TTF or _REGULAR_TTF
 
+# CJK glyph fallback (issue #202): JetBrains Mono has no CJK coverage, so
+# zh/ko text would render as tofu without a fallback font. The CardputerZero
+# image ships Noto Sans CJK; other hosts (emulator, other images) simply
+# don't have it, and pixie.font.load_fallback_font() degrades to None, which
+# every draw path already treats as "no fallback available" (draw with the
+# primary font, same as before this existed).
+_CJK_FONTS = [
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+]
+
+
+def _find_cjk_fallback_ttf() -> str | None:
+    for path in _CJK_FONTS:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+_CJK_FALLBACK_TTF: str | None = _find_cjk_fallback_ttf()
+
 # Wire pixie.font to flint's named font slots.
 import pixie.font as _pf  # noqa: E402
 _pf.configure(
@@ -96,10 +117,52 @@ _pf.configure(
     bold_ttf=_BOLD_TTF,
     display_ttf=_BOLD_TTF,
     icon_ttf=_ICON_TTF_PATH,
+    fallback_ttf=_CJK_FALLBACK_TTF,
 )
 
 # Expose resolved path for tests and diagnostics
 _TTF_PATH: str | None = _REGULAR_TTF
+
+# ---------------------------------------------------------------------------
+# CJK fallback: re-point the Noto Sans CJK TTC face on language switch, and
+# pre-warm it off the render thread (issue #204).
+#
+# load_fallback_font() already opens lazily (first draw that needs it), but
+# that still means the very first CJK frame pays the cold-open cost (~165 ms
+# on cpz — see #204) on the main render thread. Pre-warming in a worker
+# thread right after a CJK language is selected moves that cost off the
+# critical path; by the time a screen actually draws CJK text the font is
+# already cached.
+# ---------------------------------------------------------------------------
+import threading  # noqa: E402
+
+from flint.core.i18n import on_language_changed  # noqa: E402
+
+_FALLBACK_PREWARM_SIZES = (TEXT_SIZE["xs"], TEXT_SIZE["sm"], TEXT_SIZE["md"], TEXT_SIZE["lg"])
+
+
+def _prewarm_fallback_font() -> None:
+    for size in _FALLBACK_PREWARM_SIZES:
+        _pf.load_fallback_font(size)
+
+
+def _on_language_changed(language: str) -> None:
+    if not _CJK_FALLBACK_TTF:
+        return  # nothing to re-point or pre-warm on this host
+    index = _pf.cjk_face_index(language) if language in _pf.CJK_FACE_INDEX else 0
+    _pf.configure(
+        ttf=_REGULAR_TTF,
+        bold_ttf=_BOLD_TTF,
+        display_ttf=_BOLD_TTF,
+        icon_ttf=_ICON_TTF_PATH,
+        fallback_ttf=_CJK_FALLBACK_TTF,
+        fallback_ttf_index=index,
+    )
+    if language in _pf.CJK_FACE_INDEX:
+        threading.Thread(target=_prewarm_fallback_font, daemon=True).start()
+
+
+on_language_changed(_on_language_changed)
 
 
 def _load_font_px(px: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:

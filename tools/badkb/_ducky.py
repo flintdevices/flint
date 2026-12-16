@@ -6,6 +6,8 @@ only place that understands DuckyScript as a language.
 """
 from __future__ import annotations
 
+from flint.core.i18n import tr
+
 
 class DuckyParseError(Exception):
     """Script can't be parsed; message is fit to show the user."""
@@ -32,7 +34,7 @@ def parse(script: str) -> list[str]:
 
         if line.startswith("REPEAT "):
             if previous is None:
-                raise DuckyParseError("REPEAT with no previous line to repeat")
+                raise DuckyParseError(tr("REPEAT with no previous line to repeat"))
             count = int(line.split(None, 1)[1])
             for _ in range(count):
                 out.append(previous)

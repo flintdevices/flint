@@ -1,3 +1,4 @@
+from pixie import font as pixie_font
 from pixie.render_target import RenderTarget, MockRenderTarget, ClippedDraw
 
 
@@ -124,3 +125,31 @@ def test_clipped_draw_satisfies_render_target_protocol():
     assert callable(cd.line)
     assert callable(cd.ellipse)
     assert callable(cd.textlength)
+
+
+def test_mock_render_target_draws_cjk_text_without_fallback_configured():
+    """No fallback TTF configured (emulator default) -- must still not raise."""
+    pixie_font.configure()
+    rt = MockRenderTarget()
+    rt.text((0, 0), "无线网络", fill=(255, 255, 255))
+
+
+def test_mock_render_target_routes_cjk_runs_to_the_fallback_font():
+    """Issue #202: with a fallback TTF configured, CJK runs use it, not the primary font."""
+    import os
+
+    fonts_dir = os.path.join(os.path.dirname(__file__), "..", "..", "flint", "assets", "fonts")
+    jbm_regular = os.path.join(fonts_dir, "JetBrainsMono-Regular.ttf")
+    jbm_bold = os.path.join(fonts_dir, "JetBrainsMono-Bold.ttf")  # stand-in CJK font: just must differ from primary
+    pixie_font.configure(ttf=jbm_regular, fallback_ttf=jbm_bold)
+    try:
+        primary = pixie_font.load_font(12)
+        fallback = pixie_font.load_fallback_font(12)
+        assert fallback is not None and fallback is not primary
+        calls: list = []
+        rt = MockRenderTarget()
+        rt._draw.text = lambda xy, text, fill=None, font=None, **kw: calls.append((text, font))
+        rt.text((0, 0), "SSID 无线", fill=(255, 255, 255), font=primary)
+        assert calls == [("SSID ", primary), ("无线", fallback)]
+    finally:
+        pixie_font.configure()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from flint.core.i18n import N_, tr
 from flint.shell.shell_tool import ShellTool
 from pixie.screens.output_screen import OutputScreen
 from pixie.screens.rich_output_screen import RichOutputScreen, WidgetLayout, HEADER_H
@@ -24,16 +25,16 @@ _CONTENT_H = DISPLAY_HEIGHT - _HEADER_H - _FOOTER_H
 @flint_tool
 class ArpScanTool(ShellTool):
     id = "arp_scan"
-    name = "ARP Scan"
-    category = "Network"
+    name = N_("Arp Scan")
+    category = N_("Network")
     icon = ""
-    help_text = """\
+    help_text = N_("""\
 Discovers hosts on the LAN using ARP requests.
 
 # Controls
 OK      Run scan
 ESC     Exit
-"""
+""")
     tool_yaml = "tools/net/shell_tools/arp_scan.yaml"
 
     def _make_screens(self, stats: ArpStats) -> list:
@@ -47,25 +48,26 @@ ESC     Exit
         ip_w = int(xs_font.getlength("255.255.255.255")) + 8
         mac_w = int(xs_font.getlength("00:11:22:33:44:55")) + 8
         table = ScrollableTable(
-            columns=["IP", "MAC", "VENDOR"],
+            columns=[tr("IP"), tr("MAC"), tr("VENDOR")],
             col_widths=[ip_w, mac_w, DISPLAY_WIDTH - ip_w - mac_w - 8],
             rows=rows,
         )
         table_page = [WidgetLayout(widget=table, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
         cards = [
-            StatCard(label="HOSTS",   value=None, color=SUCCESS),
-            StatCard(label="SCANNED", value=None, color=Theme().fg),
-            StatCard(label="IFACE",   value=None, color=INFO),
-            StatCard(label="TIME",    value=None, color=WARNING),
+            StatCard(label=tr("HOSTS"),   value=None, color=SUCCESS),
+            StatCard(label=tr("SCANNED"), value=None, color=Theme().fg),
+            StatCard(label=tr("IFACE"),   value=None, color=INFO),
+            StatCard(label=tr("TIME"),    value=None, color=WARNING),
         ]
         grid = StatsGrid(cards=cards)
         summary_page = [WidgetLayout(widget=grid, rect=(0, _HEADER_H, DISPLAY_WIDTH, _CONTENT_H))]
 
-        text_screen = OutputScreen(self.name, display_parser=self.display_parser)
+        title = tr(type(self).name)
+        text_screen = OutputScreen(title, display_parser=self.display_parser)
 
-        rich0 = RichOutputScreen(title=self.name, pages=[table_page])
-        rich1 = RichOutputScreen(title=self.name, pages=[summary_page])
+        rich0 = RichOutputScreen(title=title, pages=[table_page])
+        rich1 = RichOutputScreen(title=title, pages=[summary_page])
 
         self._arp_stats = stats
         self._arp_rows = rows

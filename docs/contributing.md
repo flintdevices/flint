@@ -163,6 +163,7 @@ Full guide: [tool-development.md](tool-development.md)
 - `deinit()` is idempotent — called even if `init()` failed partially.
 - Every new HAL function needs a real implementation **and** a mock (`FLINT_MOCK_HAL=1`). PRs without mocks are rejected.
 - Subprocess calls use `argv: list[str]` only. No shell string interpolation, ever.
+- User-visible text goes through `tr()` and every catalog stays in sync: run `make i18n-sync` after touching text. `make lint` (and CI) reject untranslated new strings.
 
 ### UI rules (non-negotiable)
 
@@ -203,6 +204,7 @@ Format: `type(scope): description`
 
 - [ ] `make test` passes
 - [ ] `make lint` passes
+- [ ] New or changed user-visible text is wrapped in `tr()`, and `make i18n-sync` was run and the new entries translated (see [docs/i18n.md](i18n.md))
 - [ ] Tool id matches `[a-z0-9_]{1,32}`
 - [ ] `deinit` is idempotent
 - [ ] No blocking calls in `init` (use worker threads)

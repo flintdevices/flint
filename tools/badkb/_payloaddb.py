@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
+from flint.core.i18n import tr
 from flint.core._community_db import fetch_tree_subdir
 from flint.core._downloader import Cancelled, DownloadError  # re-exported for callers
 
@@ -51,5 +52,5 @@ def download_database(
         accept=_accept,
         on_progress=on_progress,
         should_stop=should_stop,
-        empty_message="The file listing contained no payload files.",
+        empty_message=tr("The file listing contained no payload files."),
     )

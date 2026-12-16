@@ -10,6 +10,7 @@ from pixie.tokens import (
     SUCCESS, ERROR, TEXT_SIZE,
 )
 from pixie.widgets.widget import Widget
+from pixie.i18n import tr
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -98,5 +99,5 @@ class RichOutputScreen:
             layout.widget.render(draw, img, layout.rect)
 
     def _render_footer(self, draw: "RenderTarget", img: "Image.Image") -> None:
-        hints = [("◄ ►", "Screens"), *self._extra_hints, ("ESC", "Back")]
+        hints = [("◄ ►", tr("Screens")), *self._extra_hints, ("ESC", tr("Back"))]
         render_key_hints(draw, img, hints)

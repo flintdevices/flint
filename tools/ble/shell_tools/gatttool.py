@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from flint.core.i18n import N_
 from flint.shell.shell_tool import ShellTool
 from flint.core.tool import flint_tool
 
@@ -7,16 +8,16 @@ from flint.core.tool import flint_tool
 @flint_tool
 class GatttoolTool(ShellTool):
     id = "gatttool"
-    name = "Gatttool"
-    category = "Bluetooth"
+    name = N_("Gatttool")
+    category = N_("Bluetooth")
     icon = ""  # fa-bluetooth
-    help_text = """\
+    help_text = N_("""\
 GATT attribute protocol tool for BLE devices.
 
 # Controls
 OK      Run
 ESC     Exit
-"""
+""")
     tool_yaml = "tools/ble/shell_tools/gatttool.yaml"
 
     def _build_argv(self) -> list[str]:

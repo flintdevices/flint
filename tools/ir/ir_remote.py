@@ -8,6 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+from flint.core.i18n import N_, ntr, tr
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import SUCCESS, WARNING
@@ -29,7 +30,7 @@ from tools.ir._visuals import anim_phase, clip, durations_of, signal_detail
 _PAD_X = 4
 _PAD_Y = 4
 _STEPS_H = 30
-_LEARN_STEPS = ["Remote", "Listen", "Name", "Save"]
+_LEARN_STEPS = [N_("Remote"), N_("Listen"), N_("Name"), N_("Save")]
 _SCROLL_W = 4                   # room kept for the list scrollbar
 _SLOT_KEYS = (KEY1, KEY2, KEY3, KEY4, KEY5)   # number keys 4–8 (ADR-0022)
 _RECEIVE_TIMEOUT_S = 10.0
@@ -42,12 +43,12 @@ _FAIL_LIMIT = 3                 # abort a blast after this many consecutive send
     "home", "uni_list", "uni_pad", "browse", "remote", "name_remote", "learn", "name_button",
     "download",
 )
-_DL_STEPS = ["Download", "Unpack", "Done"]
-_HOME_ROWS = ("Universal remotes", "Saved remotes", "Learn new remote")
+_DL_STEPS = [N_("Download"), N_("Unpack"), N_("Done")]
+_HOME_ROWS = (N_("Universal remotes"), N_("Saved remotes"), N_("Learn new remote"))
 _HOME_BLURBS = (
-    "Try every known code for a device type",
-    "Open .ir files, learned or from a database",
-    "Teach a button from your real remote",
+    N_("Try every known code for a device type"),
+    N_("Open .ir files, learned or from a database"),
+    N_("Teach a button from your real remote"),
 )
 
 
@@ -55,7 +56,7 @@ def _describe(entry: dict[str, str]) -> str:
     if entry.get("type") == "parsed":
         return f"{entry.get('protocol', '?')}  addr {entry.get('address', '?').split()[0]}" \
                f"  cmd {entry.get('command', '?').split()[0]}"
-    return "raw capture"
+    return tr("raw capture")
 
 
 def _fit(font: Any, text: str, width: int) -> str:
@@ -66,10 +67,10 @@ def _fit(font: Any, text: str, width: int) -> str:
 @flint_tool
 class IrRemoteTool:
     id = "ir_remote"
-    name = "IR Remote"
-    category = "IR"
+    name = N_("IR Remote")
+    category = N_("IR")
     icon = ""  # fa-tv
-    help_text = """# IR Remote
+    help_text = N_("""# IR Remote
 A remote control for TVs, projectors, ACs, fans, lights and more.
 
 # Universal remotes
@@ -100,7 +101,7 @@ ESC      Back / cancel
 h        This help
 A-Z      Jump to the next entry with that letter
 ESC      Back / stop / exit
-"""
+""")
 
     def __init__(self, library: Library | None = None) -> None:
         self._lib = library or Library()
@@ -109,17 +110,18 @@ ESC      Back / stop / exit
         self._gen = 0                       # bumped to orphan a running worker
         self._screen = _HOME
         self._sel = 0                       # selection in the current list
-        self._home_items = [ListItem(label=label, sublabel=blurb)
+        self._home_items = [ListItem(label=tr(label), sublabel=tr(blurb))
                             for label, blurb in zip(_HOME_ROWS, _HOME_BLURBS)]
         self._home_menu = ListMenuScreen(
-            items=self._home_items, on_select=self._home_select, module_name="IR Remote")
+            items=self._home_items, on_select=self._home_select, module_name=tr("IR Remote"))
         self._modal: Modal | None = None
         self._notice: str | None = None     # one-line error/info shown by the current screen
         self._notice_variant = "error"
         # universal
         self._uni_menu = ListMenuScreen(
-            items=[ListItem(label=cat.title, sublabel=cat.blurb) for cat in universal.CATEGORIES],
-            on_select=self._uni_select, module_name="IR Remote")
+            items=[ListItem(label=tr(cat.title), sublabel=tr(cat.blurb))
+                   for cat in universal.CATEGORIES],
+            on_select=self._uni_select, module_name=tr("IR Remote"))
         self._cat: universal.Category | None = None
         self._pad = ButtonPad()
         self._blast: dict[str, Any] = {"state": "idle", "i": 0, "n": 0, "ok": 0, "data": b"",
@@ -127,7 +129,7 @@ ESC      Back / stop / exit
         # library browsing / remote view
         self._browse_screen = FileBrowserScreen(
             root=self._lib.user_root, on_select=self._open_remote, mode="file",
-            filter=".ir", title="Saved remotes", bounded=True)
+            filter=".ir", title=tr("Saved remotes"), bounded=True)
         self._dl: dict[str, Any] = {"state": "confirm", "stage": "", "done": 0, "total": None,
                                     "files": 0, "error": None}
         self._path: Path | None = None
@@ -244,7 +246,8 @@ ESC      Back / stop / exit
 
     def _uni_select(self, i: int) -> None:
         self._cat = universal.CATEGORIES[i]
-        self._pad = ButtonPad(list(self._cat.buttons), title=self._cat.title)
+        buttons = [replace(button, label=tr(button.label)) for button in self._cat.buttons]
+        self._pad = ButtonPad(buttons, title=tr(self._cat.title))
         self._blast = {"state": "idle", "i": 0, "n": 0, "ok": 0, "data": b"", "name": ""}
         self._goto(_UNI_PAD)
 
@@ -414,11 +417,11 @@ ESC      Back / stop / exit
         """
         actions: list[tuple[str, Callable[[], None]]] = []
         if self._browse_screen.cwd == self._lib.user_root:
-            label = "Update" if self._lib.has_database() else "Get DB"
+            label = tr("Update") if self._lib.has_database() else tr("Get DB")
             actions.append((label, self._open_download))
         entry = self._browse_screen.focused_entry
         if entry is not None and not entry.is_dir and self._lib.is_user_file(entry.path):
-            actions.append(("Delete", self._browse_delete))
+            actions.append((tr("Delete"), self._browse_delete))
         return actions
 
     def _open_download(self) -> None:
@@ -431,10 +434,10 @@ ESC      Back / stop / exit
         if entry is None or entry.is_dir:
             return
         if self._lib.is_user_file(entry.path):
-            self._modal = Modal("Delete remote?", clip(entry.path.stem, 24),
+            self._modal = Modal(tr("Delete remote?"), clip(entry.path.stem, 24),
                                 on_result=partial(self._do_delete_remote, path=entry.path))
         else:
-            self._notice = "Downloaded remotes can't be deleted."
+            self._notice = tr("Downloaded remotes can't be deleted.")
 
     def _do_delete_remote(self, yes: bool, *, path: Path) -> None:
         if yes:
@@ -501,7 +504,7 @@ ESC      Back / stop / exit
                 self._begin_listen()
             elif self._entries:                               # Delete
                 name = self._entries[self._sel]["name"]
-                self._modal = Modal("Delete button?", clip(name, 24),
+                self._modal = Modal(tr("Delete button?"), clip(name, 24),
                                     on_result=partial(self._do_delete_button, name=name))
         elif key == "BACK":
             self._orphan()
@@ -524,7 +527,7 @@ ESC      Back / stop / exit
     def _send_entry(self, entry: dict[str, str]) -> None:
         code = entry_to_code(entry)
         if code is None:
-            self._notice = "Unsupported signal type in this file."
+            self._notice = tr("Unsupported signal type in this file.")
             return
         gen = self._orphan()
         self._sending, self._notice, self._sent_at = True, None, None
@@ -541,7 +544,7 @@ ESC      Back / stop / exit
             if gen != self._gen:
                 return
             self._sending = False
-            self._notice = f"Send failed: {error}" if error else None
+            self._notice = tr("Send failed: {error}").format(error=error) if error else None
             self._sent_at = None if error else time.monotonic()
 
     # --- learning ----------------------------------------------------------
@@ -593,7 +596,7 @@ ESC      Back / stop / exit
             if self._captured is not None and key == "OK":
                 count = len(self._lib.entries(self._lib.remote_path(self._remote_name))) \
                     if self._lib.remote_path(self._remote_name).exists() else 0
-                self._editor = StringEditor(f"Button {count + 1}")
+                self._editor = StringEditor(tr("Button {count}").format(count=count + 1))
                 self._goto(_NAME_BUTTON)
             else:
                 self._begin_listen()
@@ -608,12 +611,13 @@ ESC      Back / stop / exit
                     path = self._lib.save_button(
                         self._remote_name, name, self._captured["freq"], self._captured["data"])
                 except (OSError, ValueError) as exc:
-                    self._notice = f"Could not save: {exc}"
+                    self._notice = tr("Could not save: {error}").format(error=tr(str(exc)))
                     return None
                 self._captured = None
                 self._open_remote(path)
                 self._sel = next((i for i, e in enumerate(self._entries) if e["name"] == name), 0)
-                self._notice, self._notice_variant = f"Saved: {name}. 4 learns another.", "success"
+                self._notice = tr("Saved: {name}. 4 learns another.").format(name=name)
+                self._notice_variant = "success"
         elif result is False:
             self._goto(_LEARN)
         return None
@@ -626,7 +630,7 @@ ESC      Back / stop / exit
         t = theme or Theme()
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=t.bg)
-        draw_tool_header(c, img, "IR REMOTE", title_color=t.accent, bg_color=t.status_bg)
+        draw_tool_header(c, img, tr("IR REMOTE"), title_color=t.accent, bg_color=t.status_bg)
         top = HEADER_H + _PAD_Y
         # ADR-0023: _REMOTE/_LEARN sometimes draw the (taller) action bar
         # depending on runtime state (a loaded user file, a captured signal);
@@ -679,8 +683,9 @@ ESC      Back / stop / exit
     # --- home / universal list --------------------------------------------
 
     def _render_home(self, c, img, t, body) -> None:
-        self._home_items[0].right_text = f"{len(universal.CATEGORIES)} types"
-        self._home_items[1].right_text = "browse" if self._lib.has_database() else "get DB"
+        count = len(universal.CATEGORIES)
+        self._home_items[0].right_text = ntr("1 type", "{n} types", count).format(n=count)
+        self._home_items[1].right_text = tr("browse") if self._lib.has_database() else tr("get DB")
         self._home_menu.select(self._sel)
         # same vertical rhythm as every other screen in this tool: reserve
         # HEADER_H (not ListMenuScreen's own default status_bar_h) below the
@@ -711,7 +716,7 @@ ESC      Back / stop / exit
             codes = b.get("codes") or []
             focus = b.get("focus", 0)
             data = codes[focus]["data"] if focus < len(codes) else b["data"]
-            c.text((tx, y + 2), "Paused", font=sm, fill=WARNING)
+            c.text((tx, y + 2), tr("Paused"), font=sm, fill=WARNING)
             c.text((tx, y + 18), _fit(small, f"{b['name']}  ({focus + 1}/{b['n']})", pw - 54),
                    font=small, fill=t.fg)
             PulseTrain(durations_of(data), color=WARNING).render(c, img, (px, y + 54, pw, 18))
@@ -722,65 +727,71 @@ ESC      Back / stop / exit
             # one line long enough to mention both OK and the arrows gets
             # clipped before the arrow instruction, so it is split in two.
             if manual_sending:
-                line1, color1 = "Sending...", t.fg
+                line1, color1 = tr("Sending..."), t.fg
             elif just_sent:
-                line1, color1 = "Sent!", SUCCESS
+                line1, color1 = tr("Sent!"), SUCCESS
             else:
-                line1, color1 = "OK sends this code.", t.muted
+                line1, color1 = tr("OK sends this code."), t.muted
             c.text((px, y + 76), _fit(small, line1, pw), font=small, fill=color1)
-            c.text((px, y + 88), _fit(small, "◄► fine-tunes", pw),
+            c.text((px, y + 88), _fit(small, tr("◄► fine-tunes"), pw),
                    font=small, fill=t.muted)
-            self._uni_action_bar(c, img, ["Resume", "Send"])
+            self._uni_action_bar(c, img, [tr("Resume"), tr("Send")])
             return
         if running:
             # The two info lines are anchored to the bottom of `body` (not a
             # fixed y+96/+108): HINT_H has grown since this was tuned, and
             # the fixed offsets ended up under the footer (found by
             # rendering this screen, not a test).
-            c.text((tx, y + 2), "Trying codes", font=sm, fill=WARNING)
-            c.text((tx, y + 18), f"{b['i'] + 1} of {b['n']}", font=small, fill=t.fg)
+            c.text((tx, y + 2), tr("Trying codes"), font=sm, fill=WARNING)
+            c.text((tx, y + 18), tr("{current} of {total}").format(
+                current=b["i"] + 1, total=b["n"]), font=small, fill=t.fg)
             ProgressBar(b["i"] / max(b["n"], 1), color=t.accent).render(
                 c, img, (px, y + 54, pw, 8))
             PulseTrain(durations_of(b["data"]), color=t.accent).render(
                 c, img, (px, y + 68, pw, 18))
-            c.text((px, y + h - 24), "Watch the device.", font=small, fill=t.muted)
-            self._uni_action_bar(c, img, ["Pause"])
+            c.text((px, y + h - 24), tr("Watch the device."), font=small, fill=t.muted)
+            self._uni_action_bar(c, img, [tr("Pause")])
             return
         if b["state"] == "idle":
             foc = self._pad.focused
             if foc is not None and self._cat is not None:
                 n = universal.code_count(self._cat, foc.key)
                 c.text((tx, y + 2), foc.label, font=sm, fill=t.fg)
-                c.text((tx, y + 18), f"{n} codes", font=small, fill=t.muted)
-            c.text((px, y + 56), "Point at the device,", font=small, fill=t.fg)
-            c.text((px, y + 68), "then press OK. Every", font=small, fill=t.muted)
-            c.text((px, y + 80), "known code is tried.", font=small, fill=t.muted)
-            self._uni_action_bar(c, img, ["Send"])
+                c.text((tx, y + 18), ntr("1 code", "{n} codes", n).format(n=n),
+                       font=small, fill=t.muted)
+            c.text((px, y + 56), tr("Point at the device,"), font=small, fill=t.fg)
+            c.text((px, y + 68), tr("then press OK. Every"), font=small, fill=t.muted)
+            c.text((px, y + 80), tr("known code is tried."), font=small, fill=t.muted)
+            self._uni_action_bar(c, img, [tr("Send")])
             return
         if b["state"] in ("done", "stopped"):
             # Alert holds the short headline; the next step goes on its own line below
             # so it is never cut at the screen edge (the panel is only ~150 px wide).
             if b["state"] == "done":
-                c.text((tx, y + 2), "Finished", font=sm, fill=SUCCESS)
-                c.text((tx, y + 18), _fit(small, f"{b['ok']} codes sent", pw - 54),
+                sent = b["ok"]
+                c.text((tx, y + 2), tr("Finished"), font=sm, fill=SUCCESS)
+                c.text((tx, y + 18), _fit(small, ntr(
+                    "1 code sent", "{n} codes sent", sent).format(n=sent), pw - 54),
                        font=small, fill=t.fg)
-                msg, variant, nxt = "Did it react?", "success", "No? OK tries again."
+                msg, variant, nxt = tr("Did it react?"), "success", tr("No? OK tries again.")
             else:
-                c.text((tx, y + 2), "Stopped", font=sm, fill=WARNING)
-                c.text((tx, y + 18), _fit(small, f"code {b['i'] + 1}/{b['n']}", pw - 54),
+                c.text((tx, y + 2), tr("Stopped"), font=sm, fill=WARNING)
+                c.text((tx, y + 18), _fit(small, tr("Code {current}/{total}").format(
+                    current=b["i"] + 1, total=b["n"]), pw - 54),
                        font=small, fill=t.fg)
-                msg, variant, nxt = "Maybe that one!", "warning", "OK tries all again."
+                msg, variant, nxt = tr("Maybe that one!"), "warning", tr("OK tries all again.")
             draw_alert(img, (px, y + 56, px + pw, y + 74), msg, draw=c, variant=variant)
             c.text((px, y + 80), _fit(small, nxt, pw), font=small, fill=t.muted)
         elif b["state"] == "error":
-            draw_alert(img, (px, y + 56, px + pw, y + 74), "Send failed.", draw=c, variant="error")
+            draw_alert(img, (px, y + 56, px + pw, y + 74), tr("Send failed."),
+                       draw=c, variant="error")
             c.text((px, y + 80), _fit(small, str(b.get("error")), pw), font=small, fill=t.fg)
-            c.text((px, y + 92), "Check IR > Settings", font=small, fill=t.muted)
+            c.text((px, y + 92), tr("Check IR > Settings"), font=small, fill=t.muted)
         else:   # b["state"] == "empty"
-            draw_alert(img, (px, y + 56, px + pw, y + 74), "No codes here.",
+            draw_alert(img, (px, y + 56, px + pw, y + 74), tr("No codes here."),
                        draw=c, variant="warning")
-            c.text((px, y + 80), "Try another button.", font=small, fill=t.muted)
-        self._hints(c, img, t, [("OK", "Send"), ("ESC", "Back")])
+            c.text((px, y + 80), tr("Try another button."), font=small, fill=t.muted)
+        self._hints(c, img, t, [("OK", tr("Send")), ("ESC", tr("Back"))])
 
     def _uni_action_bar(self, c, img, labels: list[str]) -> None:
         caps = getattr(self._ctx, "capabilities", None)
@@ -796,7 +807,7 @@ ESC      Back / stop / exit
         # painted-over-by-the-shell) header this tool draws in render().
         labels = [label for label, _ in self._browse_actions()]
         self._browse_screen.render(c, img, replace(t, status_bar_h=HEADER_H),
-                                   hints=[("OK", "Open"), ("ESC", "Back")],
+                                   hints=[("OK", tr("Open")), ("ESC", tr("Back"))],
                                    actions=labels or None)
         self._notice_bar(c, img, t, body, "warning")
 
@@ -806,52 +817,62 @@ ESC      Back / stop / exit
         small = _default_font(t.font_size_xs)
         step = {"confirm": 0, "error": 0, "done": 3}.get(
             d["state"], 1 if d["stage"] == "unpack" else 0)
-        StepTracker(_DL_STEPS, step).render(c, img, (x, y, w, _STEPS_H))
+        StepTracker([tr(label) for label in _DL_STEPS], step).render(
+            c, img, (x, y, w, _STEPS_H))
         y += _STEPS_H
         if d["state"] == "confirm":
-            draw_alert(img, (x, y, x + w, y + 18), "Needs Wi-Fi. ~18 MB download.",
+            draw_alert(img, (x, y, x + w, y + 18), tr("Needs Wi-Fi. ~18 MB download."),
                        draw=c, variant="info")
-            c.text((x, y + 26), "Gets thousands of ready-made remotes", font=small, fill=t.fg)
-            c.text((x, y + 38), "(Flipper-IRDB, CC0) from GitHub and", font=small, fill=t.muted)
-            c.text((x, y + 50), "saves them in ~/.flint/ir/Community Database",
+            c.text((x, y + 26), tr("Gets thousands of ready-made remotes"),
+                   font=small, fill=t.fg)
+            c.text((x, y + 38), tr("(Flipper-IRDB, CC0) from GitHub and"),
                    font=small, fill=t.muted)
-            c.text((x, y + 62), "(about 100 MB of storage).", font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Download"), ("ESC", "Cancel")])
+            c.text((x, y + 50), tr("saves them in ~/.flint/ir/Community Database"),
+                   font=small, fill=t.muted)
+            c.text((x, y + 62), tr("(about 100 MB of storage)."), font=small, fill=t.muted)
+            self._hints(c, img, t, [("OK", tr("Download")), ("ESC", tr("Cancel"))])
         elif d["state"] == "running":
             RadarPulse(anim_phase(), color=t.accent, bg=t.bg, outward=False).render(
                 c, img, (x, y, 56, 56))
             tx = x + 68
             unpack = d["stage"] == "unpack"
-            c.text((tx, y + 2), "Unpacking..." if unpack else "Downloading...",
+            c.text((tx, y + 2), tr("Unpacking...") if unpack else tr("Downloading..."),
                    font=_default_font(t.font_size_md), fill=WARNING)
             if unpack:
-                c.text((tx, y + 22), f"{d['done']} remotes", font=small, fill=t.fg)
+                done = d["done"]
+                c.text((tx, y + 22), ntr("1 remote", "{n} remotes", done).format(n=done),
+                       font=small, fill=t.fg)
                 frac = (anim_phase(1.6) if d["done"] == 0 else min(1.0, d["done"] / 9000))
             else:
                 mb = d["done"] / 1_000_000
                 tot = d["total"]
-                c.text((tx, y + 22), f"{mb:.1f} MB" + (f" of {tot / 1_000_000:.1f}" if tot else ""),
+                text = (tr("{downloaded:.1f} MB of {total:.1f} MB").format(
+                    downloaded=mb, total=tot / 1_000_000) if tot
+                    else tr("{downloaded:.1f} MB").format(downloaded=mb))
+                c.text((tx, y + 22), text,
                        font=small, fill=t.fg)
                 frac = d["done"] / tot if tot else anim_phase(1.6)
             ProgressBar(frac, color=t.accent).render(c, img, (tx, y + 40, w - 68, 8))
-            self._hints(c, img, t, [("ESC", "Cancel")])
+            self._hints(c, img, t, [("ESC", tr("Cancel"))])
         elif d["state"] == "done":
-            draw_alert(img, (x, y, x + w, y + 18), f"Done! {d['files']} remotes saved.",
+            files = d["files"]
+            msg = ntr("Done! {n} remote saved.", "Done! {n} remotes saved.", files).format(n=files)
+            draw_alert(img, (x, y, x + w, y + 18), msg,
                        draw=c, variant="success")
-            c.text((x, y + 26), "Open Saved remotes > Community Database and",
+            c.text((x, y + 26), tr("Open Saved remotes > Community Database and"),
                    font=small, fill=t.fg)
-            c.text((x, y + 38), "pick your device's brand, then the model.",
+            c.text((x, y + 38), tr("pick your device's brand, then the model."),
                    font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Browse"), ("ESC", "Back")])
+            self._hints(c, img, t, [("OK", tr("Browse")), ("ESC", tr("Back"))])
         else:
             draw_alert(img, (x, y, x + w, y + 18), clip(str(d["error"]), 40),
                        draw=c, variant="error")
-            tips = ("Check the Wi-Fi connection (the device",
-                    "must reach github.com), then press OK.",
-                    "Or copy .ir files to ~/.flint/ir.")
+            tips = (tr("Check the Wi-Fi connection (the device"),
+                    tr("must reach github.com), then press OK."),
+                    tr("Or copy .ir files to ~/.flint/ir."))
             for i, line in enumerate(tips):
                 c.text((x, y + 26 + i * 12), line, font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Retry"), ("ESC", "Back")])
+            self._hints(c, img, t, [("OK", tr("Retry")), ("ESC", tr("Back"))])
 
     def _sent_recently(self) -> bool:
         return self._sent_at is not None and time.monotonic() - self._sent_at < _SENT_FLASH_S
@@ -902,7 +923,7 @@ ESC      Back / stop / exit
         else:
             # Stop short of the badge drawn above instead of running under
             # it full-width (that would paint over and hide it again).
-            draw_alert(img, (x, y, img.width - bw - 8, y + 18), "Empty remote. 4 to learn.",
+            draw_alert(img, (x, y, img.width - bw - 8, y + 18), tr("Empty remote. 4 to learn."),
                        draw=c, variant="info")
         if not self._notice:
             # Same row the description uses when idle (y+98) — the two are
@@ -911,16 +932,16 @@ ESC      Back / stop / exit
             # this screen, not a test).
             status_y = y + 98
             if self._sending:
-                c.text((px, status_y), "Sending...", font=small, fill=WARNING)
+                c.text((px, status_y), tr("Sending..."), font=small, fill=WARNING)
             elif self._sent_recently():
-                c.text((px, status_y), "Sent!", font=small, fill=SUCCESS)
+                c.text((px, status_y), tr("Sent!"), font=small, fill=SUCCESS)
         self._notice_bar(c, img, t, body)
 
         user = self._path is not None and self._lib.is_user_file(self._path)
         if user:
-            render_action_bar(c, img, ["Learn", "Delete"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
+            render_action_bar(c, img, [tr("Learn"), tr("Delete")], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
         else:
-            self._hints(c, img, t, [("OK", "Send"), ("ESC", "Back")])
+            self._hints(c, img, t, [("OK", tr("Send")), ("ESC", tr("Back"))])
 
     # --- learning ----------------------------------------------------------
 
@@ -936,21 +957,26 @@ ESC      Back / stop / exit
 
     def _render_name_remote(self, c, img, t, body) -> None:
         x, y, w, h = body
-        StepTracker(_LEARN_STEPS, 0).render(c, img, (x, y, w, _STEPS_H))
-        self._render_editor(c, img, t, (x, y + _STEPS_H, w, h - _STEPS_H), "Name this remote",
-                            ("e.g. Living room TV.", "Type, or UP/DOWN to pick letters."))
-        self._hints(c, img, t, [("OK", "Next"), ("ESC", "Cancel")])
+        StepTracker([tr(label) for label in _LEARN_STEPS], 0).render(
+            c, img, (x, y, w, _STEPS_H))
+        self._render_editor(
+            c, img, t, (x, y + _STEPS_H, w, h - _STEPS_H), tr("Name this remote"),
+            (tr("e.g. Living room TV."), tr("Type, or UP/DOWN to pick letters.")))
+        self._hints(c, img, t, [("OK", tr("Next")), ("ESC", tr("Cancel"))])
 
     def _render_name_button(self, c, img, t, body) -> None:
         x, y, w, h = body
-        StepTracker(_LEARN_STEPS, 2).render(c, img, (x, y, w, _STEPS_H))
-        self._render_editor(c, img, t, (x, y + _STEPS_H, w, h - _STEPS_H),
-                            "What does this button do?", ("e.g. Power, Vol +, Mute",))
-        self._hints(c, img, t, [("OK", "Save"), ("ESC", "Re-listen")])
+        StepTracker([tr(label) for label in _LEARN_STEPS], 2).render(
+            c, img, (x, y, w, _STEPS_H))
+        self._render_editor(
+            c, img, t, (x, y + _STEPS_H, w, h - _STEPS_H),
+            tr("What does this button do?"), (tr("e.g. Power, Vol +, Mute"),))
+        self._hints(c, img, t, [("OK", tr("Save")), ("ESC", tr("Re-listen"))])
 
     def _render_learn(self, c, img, t, body) -> None:
         x, y, w, h = body
-        StepTracker(_LEARN_STEPS, 2 if self._captured is not None else 1).render(
+        StepTracker([tr(label) for label in _LEARN_STEPS],
+                    2 if self._captured is not None else 1).render(
             c, img, (x, y, w, _STEPS_H))
         y += _STEPS_H
         small = _default_font(t.font_size_xs)
@@ -958,19 +984,21 @@ ESC      Back / stop / exit
             RadarPulse(anim_phase(), color=t.accent, bg=t.bg, outward=False).render(
                 c, img, (x, y, 64, 64))
             tx = x + 76
-            c.text((tx, y + 2), "Listening...", font=_default_font(t.font_size_md), fill=WARNING)
-            c.text((tx, y + 20), "Point your real remote at", font=small, fill=t.fg)
-            c.text((tx, y + 32), "the device; press ONE button.", font=small, fill=t.fg)
+            c.text((tx, y + 2), tr("Listening..."),
+                   font=_default_font(t.font_size_md), fill=WARNING)
+            c.text((tx, y + 20), tr("Point your real remote at"), font=small, fill=t.fg)
+            c.text((tx, y + 32), tr("the device; press ONE button."), font=small, fill=t.fg)
             elapsed = time.monotonic() - self._listen_started
             left = max(0, int(_RECEIVE_TIMEOUT_S - elapsed + 0.999))
             ProgressBar(elapsed / _RECEIVE_TIMEOUT_S, color=WARNING).render(
                 c, img, (tx, y + 50, w - 76, 8))
-            c.text((tx, y + 60), f"{left}s left", font=small, fill=t.muted)
-            self._hints(c, img, t, [("ESC", "Cancel")])
+            c.text((tx, y + 60), tr("{seconds}s left").format(seconds=left),
+                   font=small, fill=t.muted)
+            self._hints(c, img, t, [("ESC", tr("Cancel"))])
         elif self._captured is not None:
             data = self._captured["data"]
             PulseTrain(durations_of(data), color=t.accent).render(c, img, (x, y, w, 32))
-            c.text((x, y + 36), clip(f"Remote: {self._remote_name}", 30),
+            c.text((x, y + 36), clip(tr("Remote: {name}").format(name=self._remote_name), 30),
                    font=_default_font(t.font_size_md), fill=t.fg)
             c.text((x, y + 52), signal_detail(data, self._captured["freq"]), font=small, fill=t.muted)
             # Anchored to the bottom of the remaining space (h - _STEPS_H,
@@ -978,15 +1006,18 @@ ESC      Back / stop / exit
             # offset from the top, so it never overlaps the action bar below
             # it — same overflow bug as rf_scan's _render_captured.
             draw_alert(img, (x, y + (h - _STEPS_H) - 18, x + w, y + (h - _STEPS_H)),
-                       "Got it! OK names it, 4 retries.", draw=c, variant="success")
-            render_action_bar(c, img, ["Retry"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
+                        tr("Got it! OK names it, 4 retries."), draw=c, variant="success")
+            render_action_bar(c, img, [tr("Retry")], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
         else:
-            msg = "Nothing heard." if self._error == "nothing" else clip(f"Error: {self._error}", 34)
+            msg = (tr("Nothing heard.") if self._error == "nothing"
+                   else clip(tr("Error: {error}").format(error=self._error), 34))
             draw_alert(img, (x, y, x + w, y + 18), msg, draw=c, variant="error")
-            tips = ("Hold the real remote 5-10 cm from the", "device's IR window, press a button once,",
-                    "then press OK to try again.") if self._error == "nothing" else (
-                    "The IR receiver may be off or not wired.", "Check IR > Settings (receiver pin),",
-                    "then press OK to try again.")
+            tips = ((tr("Hold the real remote 5-10 cm from the"),
+                     tr("device's IR window, press a button once,"),
+                     tr("then press OK to try again.")) if self._error == "nothing" else (
+                     tr("The IR receiver may be off or not wired."),
+                     tr("Check IR > Settings (receiver pin),"),
+                     tr("then press OK to try again.")))
             for i, line in enumerate(tips):
                 c.text((x, y + 26 + i * 14), line, font=small, fill=t.muted)
-            self._hints(c, img, t, [("OK", "Retry"), ("ESC", "Cancel")])
+            self._hints(c, img, t, [("OK", tr("Retry")), ("ESC", tr("Cancel"))])

@@ -83,12 +83,36 @@ def _literals(node):
     elif isinstance(node, ast.IfExp):
         yield from _literals(node.body)
         yield from _literals(node.orelse)
+    elif isinstance(node, ast.Call) and getattr(node.func, "id", None) in ("tr", "N_") and node.args:
+        yield from _literals(node.args[0])
     elif isinstance(node, ast.Constant) and isinstance(node.value, str):
         yield node.value
 
 
 def test_scanner_finds_calls():
     assert list(_calls()), "no render_action_bar calls found — scanner broken?"
+
+
+def _catalog_translations(lang_dir: Path) -> dict[str, str]:
+    from babel.messages.pofile import read_po
+
+    with lang_dir.open("rb") as fh:
+        return {m.id: m.string for m in read_po(fh) if m.id and isinstance(m.id, str) and m.string}
+
+
+def test_every_literal_label_fits_its_slot_in_every_catalog():
+    """Each action-bar msgid, in every shipped language, must fit the slot."""
+    msgids = {lab for _, _, arg in _calls() for lab in _literals(arg)}
+    po_files = sorted((_ROOT / "flint" / "locale").glob("*/LC_MESSAGES/flint.po"))
+    assert po_files
+    too_wide = []
+    for po in po_files:
+        cat = _catalog_translations(po)
+        for lab in msgids:
+            text = cat.get(lab)
+            if text and label_width(text) > LABEL_TEXT_MAX_W:
+                too_wide.append(f"{po.parent.parent.name}: {lab!r} -> {text!r} = {label_width(text)}px")
+    assert not too_wide, f"translated labels wider than {LABEL_TEXT_MAX_W}px: {too_wide}"
 
 
 def test_every_literal_label_fits_its_slot():

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from flint.core.paths import flint_home
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import SUCCESS
@@ -38,7 +39,7 @@ _PAD_X = 4
 _PAD_Y = 4
 _ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 
-_VIEWS = ["Stats", "Log"]
+_VIEWS = [N_("Stats"), N_("Log")]
 _VIEW_STATS = 0
 _VIEW_LOG = 1
 
@@ -68,10 +69,10 @@ def _writable_loot_dir() -> Path:
 @flint_tool
 class PacketSnifferTool:
     id = "packet_sniffer"
-    name = "Packet Sniffer"
-    category = "Network"
+    name = N_("Packet Sniffer")
+    category = N_("Network")
     icon = chr(0xF1E6)  # fa-exchange
-    help_text = """\
+    help_text = N_("""\
 Captures live packets on a network interface (promiscuous mode, no monitor
 mode needed) and shows live stats plus a scrollable packet log.
 
@@ -82,7 +83,7 @@ OK      Start / stop capture
 ◄ ►     Switch page (Stats / Log)
 ▲▼      Scroll the packet log
 ESC     Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._ctx: "FlintContext | None" = None
@@ -155,7 +156,7 @@ ESC     Exit
         except Exception as exc:
             with self._lock:
                 self._capturing = False
-                self._status_msg = f"Capture failed: {exc}"[:48]
+                self._status_msg = tr("Capture failed: {error}").format(error=exc)[:48]
 
     def _stop_capture(self) -> None:
         with self._lock:
@@ -242,7 +243,7 @@ ESC     Exit
     # ------------------------------------------------------------------
 
     def _slot_actions(self) -> list[tuple[str, str]]:
-        return [("Clear", "CLEAR"), ("Save", "SAVE")]
+        return [(tr("Clear"), "CLEAR"), (tr("Save"), "SAVE")]
 
     def _clear(self) -> None:
         with self._lock:
@@ -263,7 +264,7 @@ ESC     Exit
         with self._lock:
             packets = list(self._packets)
         if not packets:
-            self._set(status_msg="No packets to save")
+            self._set(status_msg=tr("No packets to save"))
             return
 
         def _do_save() -> None:
@@ -273,9 +274,9 @@ ESC     Exit
                 loot_dir = _writable_loot_dir()
                 path = loot_dir / f"capture_{ts}.pcap"
                 wrpcap(str(path), packets)
-                self._set(status_msg=f"Saved {path.name}")
+                self._set(status_msg=tr("Saved {filename}").format(filename=path.name))
             except Exception as exc:
-                self._set(status_msg=f"Save failed: {exc}"[:48])
+                self._set(status_msg=tr("Save failed: {error}").format(error=exc)[:48])
 
         threading.Thread(target=_do_save, daemon=True).start()
 
@@ -343,9 +344,12 @@ ESC     Exit
         if status_msg:
             header_status = status_msg
         else:
-            header_status = f"{iface[:10]} · {'LIVE' if capturing else 'IDLE'}"
+            live_status = tr("LIVE") if capturing else tr("IDLE")
+            header_status = f"{iface[:10]} · {live_status}"
+        sniffer_title = tr("SNIFFER")
+        view_label = tr(_VIEWS[view_idx]).upper()
         draw_tool_header(
-            c, img, f"SNIFFER · {_VIEWS[view_idx].upper()}",
+            c, img, f"{sniffer_title} · {view_label}",
             title_color=_t.accent, bg_color=_t.status_bg,
             status_text=header_status,
         )
@@ -380,12 +384,12 @@ ESC     Exit
 
         grid_h = 60
         grid = StatsGrid(cards=[
-            StatCard(label="PKTS", value=str(stats["packets"]),
+            StatCard(label=tr("PKTS"), value=str(stats["packets"]),
                      color=_t.accent if stats["packets"] > 0 else _t.muted),
-            StatCard(label="B/S", value=f"{bps:,.0f}",
+            StatCard(label=tr("B/S"), value=f"{bps:,.0f}",
                      color=SUCCESS if capturing and bps > 0 else _t.muted),
-            StatCard(label="TCP", value=str(stats["proto_counts"].get("TCP", 0)), color=_t.fg),
-            StatCard(label="UDP", value=str(stats["proto_counts"].get("UDP", 0)), color=_t.fg),
+            StatCard(label=tr("TCP"), value=str(stats["proto_counts"].get("TCP", 0)), color=_t.fg),
+            StatCard(label=tr("UDP"), value=str(stats["proto_counts"].get("UDP", 0)), color=_t.fg),
         ])
         grid.render(c, img, (_PAD_X, top, w - _PAD_X * 2, grid_h))
 
@@ -405,11 +409,11 @@ ESC     Exit
             top_src = stats["src_counts"].most_common(1)
             top_dst = stats["dst_counts"].most_common(1)
             table = ScrollableTable(
-                columns=["ROLE", "IP", "PKTS"],
+                columns=[tr("ROLE"), tr("IP"), tr("PKTS")],
                 col_widths=[44, 130, 44],
                 rows=[
-                    ["SRC", top_src[0][0] if top_src else "-", str(top_src[0][1] if top_src else 0)],
-                    ["DST", top_dst[0][0] if top_dst else "-", str(top_dst[0][1] if top_dst else 0)],
+                    [tr("SRC"), top_src[0][0] if top_src else "-", str(top_src[0][1] if top_src else 0)],
+                    [tr("DST"), top_dst[0][0] if top_dst else "-", str(top_dst[0][1] if top_dst else 0)],
                 ],
             )
             table.render(c, img, (_PAD_X, table_y, w - _PAD_X * 2, table_h))
@@ -430,14 +434,14 @@ ESC     Exit
             draw_alert(
                 img,
                 (_PAD_X, top, w - _PAD_X, top + 40),
-                "Nothing captured yet. Press OK to start sniffing.",
+                tr("Nothing captured yet. Press OK to start sniffing."),
                 draw=c, variant="info", font=font_sm,
             )
             return
 
         rows = [[e["time"], e["proto"], f"{e['src']}→{e['dst']}", str(e["len"])] for e in log]
         table = ScrollableTable(
-            columns=["TIME", "PROTO", "SRC→DST", "LEN"],
+            columns=[tr("TIME"), tr("PROTO"), tr("SRC→DST"), tr("LEN")],
             col_widths=[50, 38, 180, 40],
             rows=rows,
             scroll_offset=scroll,

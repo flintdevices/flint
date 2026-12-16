@@ -222,3 +222,15 @@ Apply all fixes, then run `make test && make lint`.
 | Spaces in flag strings in args_order: `"-d  --debug"` | Split: `"-d"` only, or use the long flag |
 | `_start_run` missing for complex argv | Override it; don't fight args_order |
 | `icon = None` left when a relevant icon exists | Set `icon = chr(0xF...)` from the icon map |
+
+## Translations
+
+User-visible text is translated with gettext (`docs/i18n.md`, ADR-0042).
+Write it translatable from the first draft: `tr("…")` for labels and titles,
+`N_("…")` for `name`/`category`/`help_text` class attributes (inside `pixie/`
+import from `pixie.i18n`), placeholders in the msgid, no concatenation of
+translated pieces. Before the PR run `/i18n-sync` so the catalogs and
+`flint/lint/i18n_migrated.txt` are updated.
+
+YAML `label` and `description` fields are not extracted automatically yet.
+Keep them in English and mention this limitation in the PR.

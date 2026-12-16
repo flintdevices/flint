@@ -5,6 +5,7 @@ from collections import deque
 from typing import TYPE_CHECKING
 
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -44,7 +45,7 @@ _BOX_CLEAR = text_row_height(Theme().font_size_xs)     # generous clearance befo
 _REFRESH_INTERVAL = 2.0
 _HISTORY_LEN = 60
 
-_VIEWS = ["Dashboard", "CPU Graph", "Network", "Net Info"]
+_VIEWS = [N_("Dashboard"), N_("CPU Graph"), N_("Network"), N_("Net Info")]
 
 # Column layout constants (canvas-local, content area is 320 wide)
 _COL1_W = 102
@@ -96,16 +97,16 @@ def _bat_color(pct: int, charging: bool) -> tuple[int, int, int]:
 @flint_tool
 class SysmonTool:
     id = "sysmon"
-    name = "Sys Monitor"
-    category = "System"
+    name = N_("Sys Monitor")
+    category = N_("System")
     icon = chr(0xF625)  # fa-gauge
-    help_text = """\
+    help_text = N_("""\
 System resource monitor — CPU, memory, temperature.
 
 # Controls
 TAB     Refresh
 ESC     Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._view_idx = 0
@@ -197,7 +198,8 @@ ESC     Exit
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
         view_name = _VIEWS[self._view_idx]
-        draw_tool_header(c, img, "SYSMON", title_color=_t.fg, bg_color=_t.status_bg)
+        view_label = tr(view_name)
+        draw_tool_header(c, img, tr("SYSMON"), title_color=_t.fg, bg_color=_t.status_bg)
 
         # The Dashboard view's three columns are packed with zero vertical
         # slack (see the ADR-0020 overflow comments on _paint_dashboard) —
@@ -209,7 +211,7 @@ ESC     Exit
         if show_badge:
             # draw_badge defaults to font_size_xs internally — measure with
             # the same font instead of a flat "6px per char" guess (ADR-0020).
-            badge_label = view_name[:4].upper()
+            badge_label = view_label[:4].upper()
             badge_w = int(_default_font(_t.font_size_xs).getlength(badge_label)) + 8
             badge_h = _BADGE_ROW_H - 4
             badge_y0 = _HEADER_H + _PAD_Y + 2
@@ -260,19 +262,19 @@ ESC     Exit
         elif view_name == "Network":
             if not net_rates:
                 font_xs = _default_font(_t.font_size_xs)
-                c.text((_PAD_X, content_top + 20), "No interfaces", font=font_xs, fill=_t.muted)
+                c.text((_PAD_X, content_top + 20), tr("No interfaces"), font=font_xs, fill=_t.muted)
             else:
                 screen = self._build_network_list(net_rates)
                 screen.render(c, img, _t)
         else:  # Net Info
             if not iface_ips:
                 font_xs = _default_font(_t.font_size_xs)
-                c.text((_PAD_X, content_top + 20), "No interfaces", font=font_xs, fill=_t.muted)
+                c.text((_PAD_X, content_top + 20), tr("No interfaces"), font=font_xs, fill=_t.muted)
             else:
                 screen = self._build_net_info_list(iface_ips)
                 screen.render(c, img, _t)
 
-        render_key_hints(c, img, [("◄ ►", "Switch"), ("OK", "Refresh"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, [("◄ ►", tr("Switch")), ("OK", tr("Refresh")), ("ESC", tr("Exit"))], text_color=_t.muted)
 
     def _paint_dashboard(
         self, c, rect,
@@ -292,7 +294,7 @@ ESC     Exit
         pad = 3
         gap = 4
         cpu_color = _cpu_color(cpu)
-        c.text((pad, 1), f"CPU  {cpu:.0f}%", font=font_xs, fill=cpu_color)
+        c.text((pad, 1), tr("CPU  {percent:.0f}%").format(percent=cpu), font=font_xs, fill=cpu_color)
 
         # _BOX_CLEAR (not the tighter _LINE_H): the histogram is a filled box,
         # not another text line — a hard edge is much less forgiving of tight
@@ -307,7 +309,11 @@ ESC     Exit
         ram_y = hist1_top + half_h + gap
         ram_pct = (mem / mem_total * 100.0) if mem_total > 0 else 0.0
         ram_color = _cpu_color(ram_pct)
-        ram_label = f"RAM  {mem}/{mem_total}" if mem_total > 0 else f"RAM  {mem}MB"
+        ram_label = (
+            tr("RAM  {used}/{total}").format(used=mem, total=mem_total)
+            if mem_total > 0
+            else tr("RAM  {used}MB").format(used=mem)
+        )
         c.text((pad, ram_y), ram_label, font=font_xs, fill=ram_color)
 
         hist2_top = ram_y + _BOX_CLEAR
@@ -317,7 +323,7 @@ ESC     Exit
 
         # ── Column 2: Storage ────────────────────────────────────────────────
         cx2 = _COL2_X
-        c.text((cx2 + pad, 1), "Storage", font=font_xs, fill=_t.muted)
+        c.text((cx2 + pad, 1), tr("Storage"), font=font_xs, fill=_t.muted)
         divider_y = 1 + _LINE_H
         c.line([(cx2, divider_y), (cx2 + _COL2_W, divider_y)], fill=_t.muted, width=1)
 
@@ -327,14 +333,14 @@ ESC     Exit
 
         # Internal storage
         sec1_y = divider_y + 2
-        c.text((cx2 + pad, sec1_y), "Internal:", font=font_xs, fill=_t.muted)
+        c.text((cx2 + pad, sec1_y), tr("Internal:"), font=font_xs, fill=_t.muted)
         if disk_total > 0:
             int_pct = disk_used / disk_total * 100.0
-            c.text((cx2 + pad, sec1_y + _LINE_H), f"Free {disk_free:.1f}G", font=font_xs, fill=_t.fg)
-            c.text((cx2 + pad, sec1_y + 2 * _LINE_H), f"Cap: {disk_total:.0f}G", font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec1_y + _LINE_H), tr("Free {free:.1f}G").format(free=disk_free), font=font_xs, fill=_t.fg)
+            c.text((cx2 + pad, sec1_y + 2 * _LINE_H), tr("Cap: {capacity:.0f}G").format(capacity=disk_total), font=font_xs, fill=_t.muted)
         else:
             int_pct = 0.0
-            c.text((cx2 + pad, sec1_y + _LINE_H), "N/A", font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec1_y + _LINE_H), tr("N/A"), font=font_xs, fill=_t.muted)
         pie1_y = sec1_y + (sec_h - pie_diam) // 2
         PieChart(used_pct=int_pct, used_color=_t.accent, bg_color=_t.muted).render(
             c, None, (pie_x, pie1_y, pie_diam, pie_diam)  # type: ignore[arg-type]
@@ -348,20 +354,20 @@ ESC     Exit
         if sd_disk is not None:
             sd_used, sd_free, sd_total = sd_disk
             sd_pct = (sd_used / sd_total * 100.0) if sd_total > 0 else 0.0
-            c.text((cx2 + pad, sec2_y), "SD card:", font=font_xs, fill=_t.muted)
-            c.text((cx2 + pad, sec2_y + _LINE_H), f"Free {sd_free:.0f}G", font=font_xs, fill=_t.fg)
-            c.text((cx2 + pad, sec2_y + 2 * _LINE_H), f"Cap: {sd_total:.0f}G", font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec2_y), tr("SD card:"), font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec2_y + _LINE_H), tr("Free {free:.0f}G").format(free=sd_free), font=font_xs, fill=_t.fg)
+            c.text((cx2 + pad, sec2_y + 2 * _LINE_H), tr("Cap: {capacity:.0f}G").format(capacity=sd_total), font=font_xs, fill=_t.muted)
             pie2_y = sec2_y + (sec_h - pie_diam) // 2
             PieChart(used_pct=sd_pct, used_color=_t.accent, bg_color=_t.muted).render(
                 c, None, (pie_x, pie2_y, pie_diam, pie_diam)  # type: ignore[arg-type]
             )
         else:
-            c.text((cx2 + pad, sec2_y), "SD card:", font=font_xs, fill=_t.muted)
-            c.text((cx2 + pad, sec2_y + _LINE_H), "Not found", font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec2_y), tr("SD card:"), font=font_xs, fill=_t.muted)
+            c.text((cx2 + pad, sec2_y + _LINE_H), tr("Not found"), font=font_xs, fill=_t.muted)
 
         # ── Column 3: Battery ────────────────────────────────────────────────
         cx3 = _COL3_X
-        c.text((cx3 + pad, 1), "Battery", font=font_xs, fill=_t.muted)
+        c.text((cx3 + pad, 1), tr("Battery"), font=font_xs, fill=_t.muted)
         divider_y3 = 1 + _LINE_H
         c.line([(cx3, divider_y3), (cx3 + _COL3_W, divider_y3)], fill=_t.muted, width=1)
 
@@ -383,24 +389,24 @@ ESC     Exit
 
         if bat_pct >= 0:
             bc = _bat_color(bat_pct, bat_charging)
-            c.text((cx3 + pad, stat_y), f"BAT  {bat_pct}%", font=font_xs, fill=bc)
+            c.text((cx3 + pad, stat_y), tr("BAT  {percent}%").format(percent=bat_pct), font=font_xs, fill=bc)
             stat_y += row_h
 
         tc = _temp_color(temp)
-        c.text((cx3 + pad, stat_y), f"TEMP {temp:.0f}C", font=font_xs, fill=tc)
+        c.text((cx3 + pad, stat_y), tr("TEMP {celsius:.0f}C").format(celsius=temp), font=font_xs, fill=tc)
         stat_y += row_h
 
         if bat_mv >= 0:
             volts = bat_mv / 1000.0
-            c.text((cx3 + pad, stat_y), f"VOLT {volts:.1f}V", font=font_xs, fill=_t.fg)
+            c.text((cx3 + pad, stat_y), tr("VOLT {volts:.1f}V").format(volts=volts), font=font_xs, fill=_t.fg)
             stat_y += row_h
 
-        chg_label = "CHG  Yes" if bat_charging else "CHG  No"
+        chg_label = tr("CHG  Yes") if bat_charging else tr("CHG  No")
         chg_col = SUCCESS if bat_charging else _t.muted
         c.text((cx3 + pad, stat_y), chg_label, font=font_xs, fill=chg_col)
 
         stat_y += row_h
-        c.text((cx3 + pad, stat_y), f"UP {_fmt_uptime(uptime)}", font=font_xs, fill=_t.muted)
+        c.text((cx3 + pad, stat_y), tr("UP {uptime}").format(uptime=_fmt_uptime(uptime)), font=font_xs, fill=_t.muted)
 
     def _paint_cpu_graph(self, c, rect, cpu, cpu_hist, _t) -> None:
         x, y_off, w, h = rect
@@ -426,7 +432,7 @@ ESC     Exit
             items=[
                 ListItem(
                     label=iface.upper(),
-                    sublabel=f"RX {_fmt_bytes(rx)}  TX {_fmt_bytes(tx)}",
+                    sublabel=tr("RX {rx}  TX {tx}").format(rx=_fmt_bytes(rx), tx=_fmt_bytes(tx)),
                 )
                 for iface, (rx, tx) in net_rates.items()
             ],

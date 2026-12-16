@@ -8,6 +8,7 @@ Closes #<!-- issue number -->
 
 - [ ] `make test` passes
 - [ ] `make lint` passes
+- [ ] User-visible text uses `tr()`; `make i18n-sync` run and new entries translated (or "no text changed")
 - [ ] Tool id matches `[a-z0-9_]{1,32}` (if adding/renaming a tool)
 - [ ] `deinit` is idempotent
 - [ ] No blocking calls in `init` (use worker threads)

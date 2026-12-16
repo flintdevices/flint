@@ -6,6 +6,18 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.81] - 2026-12-16
+
+### Internationalization
+- **New:** Full language support — select Portuguese (Brazil), Simplified Chinese, or Korean from Settings to translate the entire interface and all tools
+- **Improved:** Chinese and Korean characters now render correctly with optimized font loading instead of showing placeholder boxes and slow renders on first use
+- **Fixed:** String extraction for translations now works correctly across Python versions, maintaining catalog accuracy
+
+### Wi-Fi
+- **Fixed:** WPA crack status now displays in all languages
+
+---
+
 ## [0.0.80] - 2026-12-15
 
 ### BadKB

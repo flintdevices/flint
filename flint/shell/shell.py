@@ -1,6 +1,8 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
+from flint.core import i18n
+from flint.core.i18n import tr
 from flint.core.prefs import PrefsStore
 from flint.shell.categories import CATEGORY_ICONS
 from flint.shell.shell_tool import ShellTool
@@ -51,34 +53,34 @@ def _build_home_carousel(
         regular_tools = _sort_tools([t for t in all_tools if not isinstance(t, ShellTool)])
 
         items: list[CarouselItem] = [
-            CarouselItem(label=t.name, icon=_tool_icon(getattr(t, "icon", None), cat))
+            CarouselItem(label=tr(t.name), icon=_tool_icon(getattr(t, "icon", None), cat))
             for t in regular_tools
         ]
         # None sentinel marks the Shell Tools submenu slot
         selectors: list = list(regular_tools)
 
         if shell_tools:
-            items.append(CarouselItem(label="Shell Tools", icon=_SHELL_SUBMENU_ICON))
+            items.append(CarouselItem(label=tr("Shell Tools"), icon=_SHELL_SUBMENU_ICON))
             selectors.append(None)
 
         def open_item(idx: int) -> None:
             if selectors[idx] is None:
                 sub_items = [
-                    CarouselItem(label=t.name, icon=_tool_icon(getattr(t, "icon", None), cat))
+                    CarouselItem(label=tr(t.name), icon=_tool_icon(getattr(t, "icon", None), cat))
                     for t in shell_tools
                 ]
 
                 def open_shell_tool(st_idx: int) -> None:
                     stack.push(ToolScreen(shell_tools[st_idx], ctx))
 
-                stack.push(CarouselScreen(items=sub_items, on_select=open_shell_tool, module_name="Shell Tools"))
+                stack.push(CarouselScreen(items=sub_items, on_select=open_shell_tool, module_name=tr("Shell Tools")))
             else:
                 stack.push(ToolScreen(selectors[idx], ctx))
 
-        stack.push(CarouselScreen(items=items, on_select=open_item, module_name=cat))
+        stack.push(CarouselScreen(items=items, on_select=open_item, module_name=tr(cat)))
 
-    items = [CarouselItem(label=cat, icon=_category_icon(cat)) for cat in categories]
-    return CarouselScreen(items=items, on_select=open_category, module_name="Home", show_exit=show_exit)
+    items = [CarouselItem(label=tr(cat), icon=_category_icon(cat)) for cat in categories]
+    return CarouselScreen(items=items, on_select=open_category, module_name=tr("Home"), show_exit=show_exit)
 
 
 def _build_home_list(
@@ -96,33 +98,33 @@ def _build_home_list(
         regular_tools = _sort_tools([t for t in all_tools if not isinstance(t, ShellTool)])
 
         items: list[ListMenuItem] = [
-            ListMenuItem(label=t.name, icon=_tool_icon(getattr(t, "icon", None), cat))
+            ListMenuItem(label=tr(t.name), icon=_tool_icon(getattr(t, "icon", None), cat))
             for t in regular_tools
         ]
         selectors: list = list(regular_tools)
 
         if shell_tools:
-            items.append(ListMenuItem(label="Shell Tools", icon=_SHELL_SUBMENU_ICON))
+            items.append(ListMenuItem(label=tr("Shell Tools"), icon=_SHELL_SUBMENU_ICON))
             selectors.append(None)
 
         def open_item(idx: int) -> None:
             if selectors[idx] is None:
                 sub_items = [
-                    ListMenuItem(label=t.name, icon=_tool_icon(getattr(t, "icon", None), cat))
+                    ListMenuItem(label=tr(t.name), icon=_tool_icon(getattr(t, "icon", None), cat))
                     for t in shell_tools
                 ]
 
                 def open_shell_tool(st_idx: int) -> None:
                     stack.push(ToolScreen(shell_tools[st_idx], ctx))
 
-                stack.push(ListMenuScreen(items=sub_items, on_select=open_shell_tool, module_name="Shell Tools"))
+                stack.push(ListMenuScreen(items=sub_items, on_select=open_shell_tool, module_name=tr("Shell Tools")))
             else:
                 stack.push(ToolScreen(selectors[idx], ctx))
 
-        stack.push(ListMenuScreen(items=items, on_select=open_item, module_name=cat))
+        stack.push(ListMenuScreen(items=items, on_select=open_item, module_name=tr(cat)))
 
-    cat_items = [ListMenuItem(label=cat, icon=_category_icon(cat)) for cat in categories]
-    return ListMenuScreen(items=cat_items, on_select=open_category, module_name="Home", show_exit=show_exit)
+    cat_items = [ListMenuItem(label=tr(cat), icon=_category_icon(cat)) for cat in categories]
+    return ListMenuScreen(items=cat_items, on_select=open_category, module_name=tr("Home"), show_exit=show_exit)
 
 
 class Shell:
@@ -139,6 +141,7 @@ class Shell:
     def _build(self, ctx: "FlintContext", registry: "Registry") -> AppShell:
         from tools.system.home import HomeTool
         prefs = PrefsStore.load()
+        i18n.set_language(prefs.language)
         from flint.hal.capabilities import PixelFormat
         is_eink = (ctx.capabilities.pixel_format == PixelFormat.MONO1BIT)
         if is_eink and prefs.theme not in ("light",):

@@ -7,6 +7,7 @@ Flow: hostapd (AP) → dnsmasq (DHCP + wildcard DNS) → iptables (redirect port
 All subprocess calls use argv[] — no shell=True, no string interpolation.
 """
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 
 import time
 from pathlib import Path
@@ -49,27 +50,21 @@ _ROW_H = ROW_H  # tracks pixie.widgets.scrollable_table's row height
 @flint_tool
 class EvilPortalTool(NavigationMixin):
     id = "evil_portal"
-    name = "Evil Portal"
-    category = "WiFi"
+    name = N_('Evil Portal')
+    category = N_('WiFi')
     icon = chr(0xF1EB)  # fa-wifi
-    help_text = """\
-Serves a captive portal page to capture credentials.
-
-# Controls
-OK      Start / stop
-ESC     Exit
-"""
+    help_text = N_('Serves a captive portal page to capture credentials.\n\n# Controls\nOK      Start / stop\nESC     Exit\n')
     dependencies = [
         Dependency(name="hostapd", required=True),
         Dependency(name="dnsmasq", required=True),
     ]
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="ssid", label="SSID", type="string", default="Free Wifi"),
-        ParamDef(key="template", label="Template", type="enum",
+        ParamDef(key="ssid", label=tr('SSID'), type="string", default="Free Wifi"),
+        ParamDef(key="template", label=tr('Template'), type="enum",
                  default=_TEMPLATE_KEYS[0], choices=_TEMPLATE_KEYS),
-        ParamDef(key="iface", label="Iface", type="string", default="wlan0"),
-        ParamDef(key="allow_internet", label="Internet", type="bool", default=False),
+        ParamDef(key="iface", label=tr('Iface'), type="string", default="wlan0"),
+        ParamDef(key="allow_internet", label=tr('Internet'), type="bool", default=False),
     ]
 
     def cli_run(
@@ -132,14 +127,14 @@ ESC     Exit
             ifaces = ctx.hal.sys_net_interfaces() or ["wlan0"]
             default_iface = ifaces[0]
             self._param_screen = ParamScreen(
-                title="Evil Portal",
+                title=tr('Evil Portal'),
                 params=[
-                    ParamDef(key="ssid", label="SSID", type="string", default="Free Wifi"),
-                    ParamDef(key="template", label="Template", type="enum",
+                    ParamDef(key="ssid", label=tr('SSID'), type="string", default="Free Wifi"),
+                    ParamDef(key="template", label=tr('Template'), type="enum",
                              default=_TEMPLATE_KEYS[0], choices=_TEMPLATE_KEYS),
-                    ParamDef(key="iface", label="Iface", type="iface",
+                    ParamDef(key="iface", label=tr('Iface'), type="iface",
                              default=default_iface, choices=ifaces),
-                    ParamDef(key="allow_internet", label="Internet", type="bool",
+                    ParamDef(key="allow_internet", label=tr('Internet'), type="bool",
                              default=False),
                 ],
             )
@@ -223,7 +218,7 @@ ESC     Exit
 
     def _render_config(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_xs)
-        self._render_header(c, img, "EVIL PORTAL", _t)
+        self._render_header(c, img, tr('EVIL PORTAL'), _t)
 
         if self._param_screen is not None:
             self._param_screen.render(c, img, _t)
@@ -233,7 +228,7 @@ ESC     Exit
             ey = img.height - HINT_H - 14
             c.rectangle([0, ey, img.width, img.height - HINT_H], fill=_t.status_bg)
             c.text((4, ey + 1), error[:44], fill=ERROR, font=font_sm)
-            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, [("OK", tr('Retry')), ("ESC", tr('Exit'))], text_color=_t.muted)
 
     def _render_status(self, c: ScaledDraw, img, _t: Theme) -> None:
         if self._screen_idx == 0:
@@ -243,7 +238,7 @@ ESC     Exit
 
     def _render_status_main(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_xs)
-        self._render_header(c, img, "EVIL PORTAL ●○", _t)
+        self._render_header(c, img, tr('EVIL PORTAL ●○'), _t)
 
         y = _HEADER_H + 6
         running = EVIL_PORTAL_RUNTIME.running
@@ -253,8 +248,8 @@ ESC     Exit
         credentials = EVIL_PORTAL_RUNTIME.credentials
 
         status_color = SUCCESS if running else _t.muted
-        status_text = "RUNNING" if running else "STOPPED"
-        c.text((4, y), f"Status: {status_text}", fill=status_color, font=font_sm)
+        status_text = tr('RUNNING') if running else tr('STOPPED')
+        c.text((4, y), tr('Status: {status_text}').format(status_text=status_text), fill=status_color, font=font_sm)
         y += 14
 
         if error:
@@ -262,42 +257,42 @@ ESC     Exit
                 c.text((4, y), chunk, fill=ERROR, font=font_sm)
                 y += 13
 
-        c.text((4, y), f"SSID:     {ssid}", fill=_t.fg, font=font_sm)
+        c.text((4, y), tr('SSID:     {ssid}').format(ssid=ssid), fill=_t.fg, font=font_sm)
         y += 14
-        c.text((4, y), f"Template: {template}", fill=_t.fg, font=font_sm)
+        c.text((4, y), tr('Template: {template}').format(template=template), fill=_t.fg, font=font_sm)
         y += 14
 
         cred_count = len(credentials)
         last = credentials[-1] if credentials else None
 
         cred_color = WARNING if cred_count else _t.muted
-        c.text((4, y), f"Creds: {cred_count}", fill=cred_color, font=font_sm)
+        c.text((4, y), tr('Creds: {cred_count}').format(cred_count=cred_count), fill=cred_color, font=font_sm)
         y += 14
 
         if last:
             y += 2
             c.rectangle([2, y - 1, img.width - 2, y + 26], fill=_t.muted)
-            c.text((4, y), f"IP: {last['ip']}", fill=_t.fg, font=font_sm)
+            c.text((4, y), tr('IP: {value_0}').format(value_0=last['ip']), fill=_t.fg, font=font_sm)
             y += 13
             first_field = next(iter(last["fields"].items()), ("?", "?"))
             truncated = str(first_field[1])[:28]
-            c.text((4, y), f"{first_field[0]}: {truncated}", fill=WARNING, font=font_sm)
+            c.text((4, y), tr('{value_0}: {truncated}').format(value_0=first_field[0], truncated=truncated), fill=WARNING, font=font_sm)
 
-        action = "Stop" if running else "Back"
-        render_key_hints(c, img, [("◄ ►", "Screens"), ("OK", action), ("ESC", "Exit")],
+        action = tr('Stop') if running else tr('Back')
+        render_key_hints(c, img, [("◄ ►", tr('Screens')), ("OK", action), ("ESC", tr('Exit'))],
                          text_color=_t.muted)
 
     def _render_creds_table(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_xs)
-        self._render_header(c, img, "EVIL PORTAL ○●", _t)
+        self._render_header(c, img, tr('EVIL PORTAL ○●'), _t)
 
         content_y = _HEADER_H
         content_h = img.height - _HEADER_H - HINT_H
 
         c.rectangle([0, content_y, img.width, content_y + _ROW_H], fill=_t.status_bg)
-        c.text((4, content_y + 2), "IP", fill=_t.muted, font=font_sm)
-        c.text((84, content_y + 2), "FIELD", fill=_t.muted, font=font_sm)
-        c.text((164, content_y + 2), "VALUE", fill=_t.muted, font=font_sm)
+        c.text((4, content_y + 2), tr('IP'), fill=_t.muted, font=font_sm)
+        c.text((84, content_y + 2), tr('FIELD'), fill=_t.muted, font=font_sm)
+        c.text((164, content_y + 2), tr('VALUE'), fill=_t.muted, font=font_sm)
         content_y += _ROW_H
 
         creds = EVIL_PORTAL_RUNTIME.credentials
@@ -330,6 +325,6 @@ ESC     Exit
             c.rectangle([img.width - 2, bar_y, img.width - 1, bar_y + bar_h], fill=_t.muted)
 
         if not rows:
-            c.text((4, content_y + 6), "No credentials captured yet.", fill=_t.muted, font=font_sm)
+            c.text((4, content_y + 6), tr('No credentials captured yet.'), fill=_t.muted, font=font_sm)
 
-        render_key_hints(c, img, [("◄ ►", "Screens"), ("▲▼", "Scroll")], text_color=_t.muted)
+        render_key_hints(c, img, [("◄ ►", tr('Screens')), ("▲▼", tr('Scroll'))], text_color=_t.muted)

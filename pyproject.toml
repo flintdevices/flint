@@ -1,6 +1,6 @@
 [project]
 name = "flint"
-version = "0.0.80"
+version = "0.0.81"
 description = "Security research firmware for the M5Stack CardputerZero"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.11"
@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff<0.16", "mypy", "pytest-asyncio", "aiohttp", "pytest-aiohttp", "import-linter"]
+dev = ["pytest", "ruff<0.16", "mypy", "pytest-asyncio", "aiohttp", "pytest-aiohttp", "import-linter", "babel", "fonttools"]
 
 [project.scripts]
 flint = "flint.main:main"
@@ -32,6 +32,8 @@ shell-override-guard = "flint.lint.shell_override_guard:main"
 key-hint-guard = "flint.lint.key_hint_guard:main"
 raw-color-guard = "flint.lint.raw_color_guard:main"
 daemon-guard = "flint.lint.daemon_guard:main"
+i18n-guard = "flint.lint.i18n_guard:main"
+i18n-check = "flint.lint.i18n_check:main"
 
 [build-system]
 requires = ["setuptools>=84.2.1"]
@@ -51,6 +53,7 @@ include = ["flint*", "tools*", "pixie*"]
     "web/static/*.css",
     "web/codegotchi/*.tmpl",
     "web/codegotchi/*.sh.tmpl",
+    "locale/*/LC_MESSAGES/*.mo",
 ]
 "tools.ble" = ["shell_tools/*.yaml"]
 "tools.bluetooth" = ["*.yaml"]

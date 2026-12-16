@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from flint.core.i18n import tr
 from tools.rf._visuals import durations_of
 
 HISTORY_CAP = 50
@@ -67,11 +68,11 @@ def entry_label(e: HistoryEntry) -> str:
     sig = e.signal
     proto = str(sig.get("protocol", "RAW"))
     if proto == "RAW":
-        return f"RAW {len(durations_of(sig))} pulses"
+        return tr("RAW {n} pulses").format(n=len(durations_of(sig)))
     return f"{proto.split(' ')[0]} {int(sig.get('key') or 0):X}"
 
 
 def entry_tag(e: HistoryEntry, now: float) -> str:
     age = max(0, int(now - e.last_seen))
-    when = f"{age}s" if age < 60 else f"{age // 60}m"
-    return f"x{e.count} {when}" if e.count > 1 else when
+    when = tr("{age}s").format(age=age) if age < 60 else tr("{age}m").format(age=age // 60)
+    return tr("x{count} {when}").format(count=e.count, when=when) if e.count > 1 else when

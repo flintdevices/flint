@@ -21,6 +21,7 @@ from pathlib import Path, PurePosixPath
 
 from flint.core._community_db import fetch_tree_subdir
 from flint.core._downloader import Cancelled, DownloadError
+from flint.core.i18n import tr
 
 __all__ = [
     "Cancelled", "DownloadError", "download_database",
@@ -64,7 +65,7 @@ def download_database(
         accept=_accept_sub,
         on_progress=on_progress,
         should_stop=should_stop,
-        empty_message="The file listing contained no .sub files.",
+        empty_message=tr("The file listing contained no .sub files."),
         max_tree_bytes=MAX_TREE_BYTES,
         max_unpacked_bytes=MAX_UNPACKED_BYTES,
         max_file_bytes=MAX_FILE_BYTES,

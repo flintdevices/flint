@@ -9,6 +9,7 @@ from collections import Counter, deque
 from typing import TYPE_CHECKING, Any, Callable
 
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -34,7 +35,7 @@ _PAD_X = 4
 _PAD_Y = 2
 _ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 _WINDOW_SEC = 10
-_VIEWS = ["Live", "Alerts", "Stats"]
+_VIEWS = [N_("Live"), N_("Alerts"), N_("Stats")]
 _MODEL_FILE = "anomaly_model.pkl"
 
 
@@ -93,10 +94,10 @@ class TrafficFeatures:
 @flint_tool
 class AnomalyDetectorTool:
     id = "anomaly_detector"
-    name = "Anomaly Detector"
-    category = "Network"
+    name = N_("Anomaly Detector")
+    category = N_("Network")
     icon = chr(0xF06E)  # fa-eye
-    help_text = """\
+    help_text = N_("""\
 Monitors Wi-Fi traffic and flags deviations from a learned baseline.
 
 # Controls
@@ -106,7 +107,7 @@ OK      Start / stop monitoring
 ◄ ►     Switch view (Live / Alerts / Stats)
 ▲▼      Scroll alerts
 ESC     Exit
-"""
+""")
 
     cli_params: list[ParamDef] = []
 
@@ -296,7 +297,9 @@ ESC     Exit
                 time.sleep(0.5)
 
             if len(samples) < 10:
-                self._train_error = f"Not enough traffic ({len(samples)} samples, need 10)"
+                self._train_error = tr(
+                    "Not enough traffic ({samples} samples, need {required})"
+                ).format(samples=len(samples), required=10)
                 return
 
             X = np.array(samples)
@@ -309,7 +312,7 @@ ESC     Exit
             if self._ctx is not None:
                 self._save_model(self._ctx)
         except Exception as e:
-            self._train_error = f"Training failed: {e}"
+            self._train_error = tr("Training failed: {error}").format(error=e)
         finally:
             self._training = False
 
@@ -322,9 +325,10 @@ ESC     Exit
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(c, img, "ANOMALY", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("ANOMALY"), title_color=_t.accent, bg_color=_t.status_bg)
         tab_x = 60
-        for i, label in enumerate(_VIEWS):
+        for i, msgid in enumerate(_VIEWS):
+            label = tr(msgid)
             active = i == self._view_idx
             color = _t.accent if active else _t.muted
             c.text((tab_x + i * 68, 3), label.upper(), font=font_xs, fill=color)
@@ -357,13 +361,13 @@ ESC     Exit
             score = self._stats["last_score"]
 
         mon_color = SUCCESS if self._monitoring else _t.muted
-        mon_label = "MONITORING" if self._monitoring else "STOPPED"
+        mon_label = tr("MONITORING") if self._monitoring else tr("STOPPED")
         if self._training:
-            mon_label = "TRAINING..."
+            mon_label = tr("TRAINING...")
             mon_color = WARNING
 
         trained_color = SUCCESS if self._trained else WARNING
-        trained_label = "ML READY" if self._trained else "NO MODEL"
+        trained_label = tr("ML READY") if self._trained else tr("NO MODEL")
 
         y = top + 2
         c.text((_PAD_X, y), mon_label, font=font_sm, fill=mon_color)
@@ -377,16 +381,16 @@ ESC     Exit
         c.line([(0, y), (img.width, y)], fill=_t.muted, width=1)
         y += 3
 
-        c.text((_PAD_X, y), "PKTS", font=font_xs, fill=_t.muted)
+        c.text((_PAD_X, y), tr("PKTS"), font=font_xs, fill=_t.muted)
         c.text((40, y), str(pkts), font=font_xs, fill=_t.fg)
         y += _ROW_H
 
         anom_color = ERROR if anom > 0 else _t.muted
-        c.text((_PAD_X, y), "ANOM", font=font_xs, fill=_t.muted)
+        c.text((_PAD_X, y), tr("ANOM"), font=font_xs, fill=_t.muted)
         c.text((40, y), str(anom), font=font_xs, fill=anom_color)
         y += _ROW_H
 
-        c.text((_PAD_X, y), "SCORE", font=font_xs, fill=_t.muted)
+        c.text((_PAD_X, y), tr("SCORE"), font=font_xs, fill=_t.muted)
         c.text((40, y), f"{score:.3f}", font=font_xs, fill=INFO)
         y += _ROW_H
 
@@ -395,7 +399,7 @@ ESC     Exit
         if recent_alerts:
             c.line([(0, y), (img.width, y)], fill=_t.muted, width=1)
             y += 3
-            c.text((_PAD_X, y), "RECENT", font=font_xs, fill=_t.muted)
+            c.text((_PAD_X, y), tr("RECENT"), font=font_xs, fill=_t.muted)
             y += _ROW_H
             for alert in recent_alerts:
                 if y + _ROW_H > bottom:
@@ -408,9 +412,10 @@ ESC     Exit
     def _render_alerts(self, c, img, top, bottom, font_xs, _t) -> None:
         with self._lock:
             if not self._alerts:
-                c.text((_PAD_X, top + 20), "No alerts", font=font_xs, fill=_t.muted)
+                c.text((_PAD_X, top + 20), tr("No alerts"), font=font_xs, fill=_t.muted)
                 return
             rows = [[a["time"], a["pps"], a["ports"], a["syn_ratio"]] for a in self._alerts]
+        self._alert_table.columns = [tr("Time"), tr("PPS"), tr("Ports"), tr("SYN")]
         self._alert_table.rows = rows
         rect_h = bottom - top
         max_rows = max(1, (rect_h - _ROW_H) // _ROW_H)
@@ -421,13 +426,13 @@ ESC     Exit
         self._alert_table.render(c, img, rect)
 
     def _render_stats(self, c, img, top, bottom, font_xs) -> None:
-        trained_val = "YES" if self._trained else "NO"
+        trained_val = tr("YES") if self._trained else tr("NO")
         samples_val = str(self._train_samples) if self._trained else "-"
         cards = [
-            StatCard(label="TRAINED", value=trained_val),
-            StatCard(label="SAMPLES", value=samples_val),
-            StatCard(label="WINDOW", value=f"{_WINDOW_SEC}s"),
-            StatCard(label="IFACE", value=self._iface[:8]),
+            StatCard(label=tr("TRAINED"), value=trained_val),
+            StatCard(label=tr("SAMPLES"), value=samples_val),
+            StatCard(label=tr("WINDOW"), value=f"{_WINDOW_SEC}s"),
+            StatCard(label=tr("IFACE"), value=self._iface[:8]),
         ]
         grid = StatsGrid(cards=cards)
         rect_h = bottom - top
@@ -439,10 +444,10 @@ ESC     Exit
         Slot 1 mirrors OK (Start/Stop) so the primary action stays visible in
         the positional footer (ADR-0022).
         """
-        actions = [("Stop" if self._monitoring else "Start", "OK")]
+        actions = [(tr("Stop") if self._monitoring else tr("Start"), "OK")]
         if self._monitoring and not self._training:
-            actions.append(("Train", "TRAIN"))
-        actions.append(("Clear", "CLEAR"))
+            actions.append((tr("Train"), "TRAIN"))
+        actions.append((tr("Clear"), "CLEAR"))
         return actions
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:

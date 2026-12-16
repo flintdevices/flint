@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import threading
 import time
 from typing import Any, Callable
@@ -25,24 +26,17 @@ _HEADER_H = 3 + text_row_height(Theme().font_size_xs)
 @flint_tool
 class WifiDeauth(NavigationMixin):
     id = "wifi_deauth"
-    name = "DEAUTH"
-    category = "WiFi"
+    name = N_('DEAUTH')
+    category = N_('WiFi')
     icon = chr(0xF0E7)  # fa-bolt
-    help_text = """\
-Sends 802.11 deauthentication frames to disconnect clients.
-
-# Controls
-▲▼      Select target
-OK      Start / stop attack
-ESC     Exit
-"""
+    help_text = N_('Sends 802.11 deauthentication frames to disconnect clients.\n\n# Controls\n▲▼      Select target\nOK      Start / stop attack\nESC     Exit\n')
     dependencies = [Dependency(name="aireplay-ng", required=True)]
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="bssid", label="AP MAC", type="string", default=""),
-        ParamDef(key="client", label="Client", type="string", default=""),
-        ParamDef(key="count", label="Count", type="int", default=0, min=0, max=9999),
-        ParamDef(key="iface", label="Iface", type="string", default="wlan0mon"),
+        ParamDef(key="bssid", label=tr('AP MAC'), type="string", default=""),
+        ParamDef(key="client", label=tr('Client'), type="string", default=""),
+        ParamDef(key="count", label=tr('Count'), type="int", default=0, min=0, max=9999),
+        ParamDef(key="iface", label=tr('Iface'), type="string", default="wlan0mon"),
     ]
 
     def __init__(self) -> None:
@@ -149,25 +143,25 @@ ESC     Exit
         default_iface = ifaces[0] if ifaces else "wlan0mon"
 
         self._param_screen = ParamScreen(
-            title="Deauth",
+            title=tr('Deauth'),
             params=[
                 ParamDef(
-                    key="bssid", label="AP MAC", type="string", default="",
-                    description="Target AP BSSID (empty = broadcast)",
+                    key="bssid", label=tr('AP MAC'), type="string", default="",
+                    description=tr('Target AP BSSID (empty = broadcast)'),
                 ),
                 ParamDef(
-                    key="client", label="Client", type="string", default="",
-                    description="Client MAC for targeted deauth (empty = all)",
+                    key="client", label=tr('Client'), type="string", default="",
+                    description=tr('Client MAC for targeted deauth (empty = all)'),
                 ),
                 ParamDef(
-                    key="count", label="Count", type="int", default=0,
+                    key="count", label=tr('Count'), type="int", default=0,
                     min=0, max=9999,
-                    description="Packets to send (0 = continuous)",
+                    description=tr('Packets to send (0 = continuous)'),
                 ),
                 ParamDef(
-                    key="iface", label="Iface", type="iface",
+                    key="iface", label=tr('Iface'), type="iface",
                     default=default_iface, choices=ifaces,
-                    description="Monitor-mode interface",
+                    description=tr('Monitor-mode interface'),
                 ),
             ],
         )
@@ -244,18 +238,18 @@ ESC     Exit
         c.text((4, 3), title, fill=_t.accent, font=font)
 
     def _render_config(self, c: ScaledDraw, img, _t: Theme) -> None:
-        self._render_header(c, img, "DEAUTH", _t)
+        self._render_header(c, img, tr('DEAUTH'), _t)
         if self._param_screen is not None:
             self._param_screen.render(c, img, _t)
 
     def _render_status(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_sm = _default_font(_t.font_size_xs)
-        self._render_header(c, img, "DEAUTH", _t)
+        self._render_header(c, img, tr('DEAUTH'), _t)
 
         y = _HEADER_H + 6
         status_color = INFO if self._running else _t.muted
-        status_text = "RUNNING" if self._running else "STOPPED"
-        c.text((4, y), f"Status: {status_text}", fill=status_color, font=font_sm)
+        status_text = tr('RUNNING') if self._running else tr('STOPPED')
+        c.text((4, y), tr('Status: {status_text}').format(status_text=status_text), fill=status_color, font=font_sm)
         y += 14
 
         if self._param_screen:
@@ -263,19 +257,19 @@ ESC     Exit
             bssid = str(v.get("bssid", "")).strip() or "FF:FF:FF:FF:FF:FF"
             client = str(v.get("client", "")).strip()
             iface = str(v.get("iface", ""))
-            c.text((4, y), f"AP:     {bssid}", fill=_t.fg, font=font_sm)
+            c.text((4, y), tr('AP:     {bssid}').format(bssid=bssid), fill=_t.fg, font=font_sm)
             y += 13
             if client:
-                c.text((4, y), f"Client: {client}", fill=_t.fg, font=font_sm)
+                c.text((4, y), tr('Client: {client}').format(client=client), fill=_t.fg, font=font_sm)
                 y += 13
-            c.text((4, y), f"Iface:  {iface}", fill=_t.muted, font=font_sm)
+            c.text((4, y), tr('Iface:  {iface}').format(iface=iface), fill=_t.muted, font=font_sm)
             y += 13
 
-        c.text((4, y), f"Packets: {self._packets}", fill=SUCCESS, font=font_sm)
+        c.text((4, y), tr('Packets: {value_0}').format(value_0=self._packets), fill=SUCCESS, font=font_sm)
         y += 13
 
         if self._error:
-            c.text((4, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font_sm)
+            c.text((4, y), tr('ERR: {value_0}').format(value_0=self._error[:44]), fill=ERROR, font=font_sm)
 
-        hint = [("OK", "Stop")] if self._running else [("OK", "Back")]
+        hint = [("OK", tr('Stop'))] if self._running else [("OK", tr('Back'))]
         render_key_hints(c, img, hint, text_color=_t.muted)

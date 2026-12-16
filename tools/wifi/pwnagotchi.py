@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import threading
 import time
 from typing import Any, Callable
@@ -19,26 +20,20 @@ _HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X = 4
 _PAD_Y = 2
 
-_COL_HEADERS = ["Name",  "Face",   "Pwnd", "RSSI"]
+_COL_HEADERS = [N_('Name'),  N_('Face'),   N_('Pwnd'), N_('RSSI')]
 _COL_WIDTHS  = [80,      80,       48,     48]
 
 
 @flint_tool
 class PwnagotchiDetector:
     id = "pwnagotchi"
-    name = "PWNAGOTCHI"
-    category = "WiFi"
+    name = N_('PWNAGOTCHI')
+    category = N_('WiFi')
     icon = chr(0xF6E2)  # fa-ghost
-    help_text = """\
-AI-driven WPA handshake harvester companion integration.
-
-# Controls
-OK      Start / stop
-ESC     Exit
-"""
+    help_text = N_('AI-driven WPA handshake harvester companion integration.\n\n# Controls\nOK      Start / stop\nESC     Exit\n')
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="iface", label="Iface", type="string", default="wlan0"),
+        ParamDef(key="iface", label=tr('Iface'), type="string", default="wlan0"),
     ]
 
     def __init__(self) -> None:
@@ -130,22 +125,22 @@ ESC     Exit
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(c, img, "PWNAGOTCHI", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr('PWNAGOTCHI'), title_color=_t.accent, bg_color=_t.status_bg)
 
         status_color = INFO if self._running else _t.muted
-        status_text = "LIVE" if self._running else "IDLE"
+        status_text = tr('LIVE') if self._running else tr('IDLE')
         c.text((w - 30, 3), status_text, font=font_sm, fill=status_color)
 
         if self._error:
-            c.text((_PAD_X, _HEADER_H + 8), f"ERR: {self._error[:44]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, _HEADER_H + 8), tr('ERR: {value_0}').format(value_0=self._error[:44]), font=font_xs, fill=ERROR)
+            render_key_hints(c, img, [("OK", tr('Retry')), ("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         content_top = _HEADER_H + _PAD_Y
         content_bottom = h - 14 - _PAD_Y
 
         if not self._peers:
-            msg = "Scanning..." if self._running else "No peers found"
+            msg = tr('Scanning...') if self._running else tr('No peers found')
             c.text((_PAD_X, content_top + 8), msg, font=font_xs, fill=_t.muted)
         else:
             rows = [
@@ -159,7 +154,7 @@ ESC     Exit
             ]
             if self._table is None:
                 self._table = ScrollableTable(
-                    columns=_COL_HEADERS,
+                    columns=[tr(column) for column in _COL_HEADERS],
                     col_widths=_COL_WIDTHS,
                     rows=rows,
                 )
@@ -169,7 +164,7 @@ ESC     Exit
             table_rect = (_PAD_X, content_top, w - _PAD_X, content_bottom - content_top)
             self._table.render(c, img, table_rect)
 
-        hint = [("OK", "Stop"), ("ESC", "Exit")] if self._running else [("OK", "Scan"), ("ESC", "Exit")]
+        hint = [("OK", tr('Stop')), ("ESC", tr('Exit'))] if self._running else [("OK", tr('Scan')), ("ESC", tr('Exit'))]
         render_key_hints(c, img, hint, text_color=_t.muted)
 
     def _start_scan(self) -> None:

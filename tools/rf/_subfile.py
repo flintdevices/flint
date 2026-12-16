@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from flint.core.i18n import tr
 from tools.rf import protocols
 
 RAW_FILETYPE = "Flipper SubGhz RAW File"
@@ -59,27 +60,29 @@ def parse(text: str) -> SubFile:
     scalars = {k: v for k, v in fields if k != "RAW_Data"}
     filetype = scalars.get("Filetype", "")
     if filetype not in (RAW_FILETYPE, KEY_FILETYPE):
-        raise SubFileError(f"Not a Sub-GHz file ({filetype or 'no Filetype'}).")
+        raise SubFileError(
+            tr("Not a Sub-GHz file ({filetype}).").format(filetype=filetype or tr("no Filetype"))
+        )
     try:
         frequency = int(scalars["Frequency"])
     except (KeyError, ValueError):
-        raise SubFileError("Missing or bad Frequency.") from None
+        raise SubFileError(tr("Missing or bad Frequency.")) from None
     sub = SubFile(frequency=frequency, preset=scalars.get("Preset", DEFAULT_PRESET),
                   protocol=scalars.get("Protocol", "RAW"))
     if sub.is_raw:
         try:
             sub.raw = [int(x) for k, v in fields if k == "RAW_Data" for x in v.split()]
         except ValueError:
-            raise SubFileError("Bad RAW_Data values.") from None
+            raise SubFileError(tr("Bad RAW_Data values.")) from None
         if not sub.raw:
-            raise SubFileError("RAW file has no RAW_Data.")
+            raise SubFileError(tr("RAW file has no RAW_Data."))
     else:
         try:
             sub.bits = int(scalars["Bit"])
             sub.key = int(scalars["Key"].replace(" ", ""), 16)
             sub.te = int(scalars["TE"]) if "TE" in scalars else None
         except (KeyError, ValueError):
-            raise SubFileError(f"Bad {sub.protocol} key data.") from None
+            raise SubFileError(tr("Bad {protocol} key data.").format(protocol=sub.protocol)) from None
     sub.extra = [(k, v) for k, v in fields if k not in _KNOWN]
     return sub
 
@@ -111,7 +114,7 @@ def load(path: Path) -> SubFile:
     try:
         text = path.read_text(errors="replace")
     except OSError as exc:
-        raise SubFileError(f"Can't read file: {exc.strerror or exc}") from None
+        raise SubFileError(tr("Can't read file: {error}").format(error=exc.strerror or exc)) from None
     return parse(text)
 
 

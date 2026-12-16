@@ -9,9 +9,12 @@ are shared with every AI agent working in this repo — see
 [AGENTS.md](AGENTS.md), the canonical source. Everything below is specific to
 Claude Code.
 
+## Where to record changes
+
+Add or change project guidance in [AGENTS.md](AGENTS.md), never in this file, so
+every agent gets it. This file holds only what works in Claude Code alone.
+
 ## Claude Code project assets
 
-- `.claude/commands/` — slash commands: `/changelog`, `/shell-tool`, `/tool-review`, `/ui-review`
-- `.claude/skills/` — `pixie-screen-authoring`, `pixie-widget-authoring`, `shell-tool-implementation`, `tool-logic-review`, `ui-implementation`, `ui-review`
-- ADRs: use the `adr-reader` skill to load only the relevant ADR context before an architectural decision, and `adr-writer` to record a new one in `adr/INDEX.md`.
-- Porting a feature from ESP32Marauder, Bruce, or Raspyjack: use the `port-to-flint` skill (personal, not in this repo) or the `/port` command if present locally — see [docs/contributing.md](docs/contributing.md#developer-tooling-port-command).
+- `.claude/commands/` — slash commands: `/changelog`, `/shell-tool`, `/tool-review`, `/ui-review`, `/i18n-sync`
+- `.claude/skills/` — loaded through the `Skill` tool; see "Task guides" in [AGENTS.md](AGENTS.md#task-guides)

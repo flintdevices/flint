@@ -1,0 +1,6192 @@
+# Chinese (Simplified, China) translations for flint.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the flint project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: flint VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-16 11:45-0300\n"
+"PO-Revision-Date: 2026-12-16 11:01-0300\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: zh_Hans_CN\n"
+"Language-Team: zh_Hans_CN <LL@li.org>\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#, python-brace-format
+msgid "  Long Avg: {n} us"
+msgstr "  长脉冲 平均: {n} us"
+
+#, python-brace-format
+msgid "  Long Diff: {n:+d} us"
+msgstr "  长脉冲 差值: {n:+d} us"
+
+#, python-brace-format
+msgid "  Long Jitter: {n} us"
+msgstr "  长脉冲 抖动: {n} us"
+
+#, python-brace-format
+msgid "  Long Max: {n} us"
+msgstr "  长脉冲 最大: {n} us"
+
+#, python-brace-format
+msgid "  Long Min: {n} us"
+msgstr "  长脉冲 最小: {n} us"
+
+#, python-brace-format
+msgid "  Long Samples: {n}"
+msgstr "  长脉冲 样本数: {n}"
+
+msgid "  Long: EXCELLENT"
+msgstr "  长脉冲: 优秀"
+
+#, python-brace-format
+msgid "  Long: HIGH by {n}"
+msgstr "  长脉冲: 偏高 {n}"
+
+#, python-brace-format
+msgid "  Long: LOW by {n}"
+msgstr "  长脉冲: 偏低 {n}"
+
+#, python-brace-format
+msgid "  Long: OK ({n:+d})"
+msgstr "  长脉冲: 正常 ({n:+d})"
+
+#, python-brace-format
+msgid "  Long: {n} us"
+msgstr "  长脉冲: {n} us"
+
+#, python-brace-format
+msgid "  Short Avg: {n} us"
+msgstr "  短脉冲 平均: {n} us"
+
+#, python-brace-format
+msgid "  Short Diff: {n:+d} us"
+msgstr "  短脉冲 差值: {n:+d} us"
+
+#, python-brace-format
+msgid "  Short Jitter: {n} us"
+msgstr "  短脉冲 抖动: {n} us"
+
+#, python-brace-format
+msgid "  Short Max: {n} us"
+msgstr "  短脉冲 最大: {n} us"
+
+#, python-brace-format
+msgid "  Short Min: {n} us"
+msgstr "  短脉冲 最小: {n} us"
+
+#, python-brace-format
+msgid "  Short Samples: {n}"
+msgstr "  短脉冲 样本数: {n}"
+
+msgid "  Short: EXCELLENT"
+msgstr "  短脉冲: 优秀"
+
+#, python-brace-format
+msgid "  Short: HIGH by {n}"
+msgstr "  短脉冲: 偏高 {n}"
+
+#, python-brace-format
+msgid "  Short: LOW by {n}"
+msgstr "  短脉冲: 偏低 {n}"
+
+#, python-brace-format
+msgid "  Short: OK ({n:+d})"
+msgstr "  短脉冲: 正常 ({n:+d})"
+
+#, python-brace-format
+msgid "  Short: {n} us"
+msgstr "  短脉冲: {n} us"
+
+#, python-brace-format
+msgid "  Tolerance: +/-{n} us"
+msgstr "  容差: +/-{n} us"
+
+msgid "  [modified]"
+msgstr "  [已修改]"
+
+msgid "  [truncated]"
+msgstr "  [已截断]"
+
+#, python-brace-format
+msgid "  heard x{n}"
+msgstr "  已收到 x{n}"
+
+msgid "! Tool Error"
+msgstr "! 工具错误"
+
+msgid ""
+"# BadKB\n"
+"Runs DuckyScript payloads as a USB keyboard against a connected host.\n"
+"\n"
+"# Hardware setup (required)\n"
+"Flip the Host/Slave switch on the left side of the device to Slave, then\n"
+"connect a USB-C cable to the RIGHT-side port. The left ports, USB-A, and\n"
+"Ethernet go offline while in Slave mode — that's expected.\n"
+"\n"
+"# Controls\n"
+"OK       Open a payload / run it\n"
+"4        Saved: Download/Update the community payload library\n"
+"ESC      Back / stop a running payload\n"
+"h        This help\n"
+msgstr ""
+"# BadKB\n"
+"将 DuckyScript 攻击载荷作为 USB 键盘运行，针对已连接的主机。\n"
+"\n"
+"# 硬件设置（必需）\n"
+"将设备左侧的 Host/Slave 开关拨到 Slave，然后将 USB-C 线\n"
+"接到右侧端口。左侧端口、USB-A 和以太网在 Slave 模式下会\n"
+"离线——这是正常现象。\n"
+"\n"
+"# 操作\n"
+"OK       打开一个载荷 / 运行它\n"
+"4        Saved：下载/更新社区载荷库\n"
+"ESC      返回 / 停止正在运行的载荷\n"
+"h        本帮助\n"
+
+msgid ""
+"# IR Remote\n"
+"A remote control for TVs, projectors, ACs, fans, lights and more.\n"
+"\n"
+"# Universal remotes\n"
+"Pick a device type, then press a button (OK or 4). The device tries\n"
+"every known code for it, one after another, until something in the\n"
+"room reacts. OK or 4 pauses a running blast; while paused, ◄/► steps\n"
+"through the codes one at a time, OK or 5 sends just the focused one,\n"
+"and 4 resumes the blast from there — useful for zeroing in on the\n"
+"exact code once you've seen the device react.\n"
+"\n"
+"# Saved remotes\n"
+"Browse .ir files (Flipper format). Press 4 (Get DB) at the top (needs\n"
+"Wi-Fi) to get thousands of ready-made remotes, or copy files to "
+"~/.flint/ir. Open a\n"
+"remote and press a button to send it.\n"
+"\n"
+"# Learn new remote\n"
+"Point a real remote at the device, press ONE button, name it, save it.\n"
+"Repeat for the other buttons.\n"
+"\n"
+"# Controls\n"
+"Arrows   Move\n"
+"OK       Open / send / confirm\n"
+"4…8      The actions shown in the footer:\n"
+"         Download/Update the database, Delete a remote (list)\n"
+"         Learn another button, Delete a button (your remotes)\n"
+"         Retry listening (after a capture)\n"
+"ESC      Back / cancel\n"
+"h        This help\n"
+"A-Z      Jump to the next entry with that letter\n"
+"ESC      Back / stop / exit\n"
+msgstr ""
+"# IR 遥控\n"
+"可遥控电视、投影仪、空调、风扇、灯具等。\n"
+"\n"
+"# 通用遥控\n"
+"选择设备类型，然后按一个按钮 (OK 或 4)。设备会依次尝试\n"
+"该类型已知的所有代码，直到房间里的设备有反应为止。OK 或 4\n"
+"暂停正在进行的发送；暂停时，◄/► 逐个浏览代码，OK 或 5 只\n"
+"发送当前选中的代码，4 从该处继续批量发送——在看到设备\n"
+"反应后，用它来精确定位具体代码。\n"
+"\n"
+"# 已保存遥控器\n"
+"浏览 .ir 文件（Flipper 格式）。在顶部按 4（获取数据库，需要\n"
+"Wi-Fi）可获取上千个现成遥控器，或将文件复制到 ~/.flint/ir。\n"
+"打开一个遥控器并按按钮即可发送。\n"
+"\n"
+"# 学习新遥控器\n"
+"将真实遥控器对准设备，按下一个按钮，命名并保存。\n"
+"对其他按钮重复此操作。\n"
+"\n"
+"# 操作\n"
+"方向键    移动\n"
+"OK        打开 / 发送 / 确认\n"
+"4…8       页脚显示的操作：\n"
+"          下载/更新数据库，删除遥控器（列表）\n"
+"          学习新按钮，删除按钮（你的遥控器）\n"
+"          重新监听（捕获之后）\n"
+"ESC       返回 / 取消\n"
+"h         本帮助\n"
+"A-Z       跳转到以该字母开头的下一项\n"
+"ESC       返回 / 停止 / 退出\n"
+
+msgid ""
+"# PSA Bruteforce\n"
+"Searches two fixed 16.7M-candidate key spaces to recover the serial,\n"
+"counter and button from a captured PSA (Peugeot/Citroen) Mode 0x36\n"
+"frame -- for vehicles you are authorized to test. This is CPU-bound and\n"
+"can take a long time; the bar shows how far along it is.\n"
+"\n"
+"# Controls\n"
+"OK      Start search / new search\n"
+"ESC     Cancel / Exit\n"
+msgstr ""
+"# PSA 暴力破解\n"
+"在两个各含 1670 万候选值的固定密钥空间中搜索，以从已捕获的\n"
+"PSA（标致/雪铁龙）Mode 0x36 帧中恢复序列号、计数器和按键——\n"
+"仅限你已获授权测试的车辆。此过程占用大量 CPU，耗时可能很长；\n"
+"进度条显示当前进度。\n"
+"\n"
+"# 操作\n"
+"OK      开始搜索 / 新建搜索\n"
+"ESC     取消 / 退出\n"
+
+msgid ""
+"# RF Bruteforce\n"
+"Tries every possible fixed code one after another, like pressing every\n"
+"combination on a remote — for garage/gate systems you're authorized to "
+"test.\n"
+"Each extra bit doubles the time: 12 bits takes minutes, 24 bits takes "
+"hours.\n"
+"The bar shows how far along it is.\n"
+"\n"
+"# Controls\n"
+"LEFT/RIGHT  Adjust bit count\n"
+"OK          Start\n"
+"ESC         Stop / Exit\n"
+msgstr ""
+"# RF 暴力破解\n"
+"依次尝试每一个可能的固定码，相当于按遍遥控器上的每种组合——\n"
+"仅限你已获授权测试的车库/大门系统。每多一位耗时翻倍：\n"
+"12 位需要几分钟，24 位需要几小时。进度条显示当前进度。\n"
+"\n"
+"# 操作\n"
+"LEFT/RIGHT  调整位数\n"
+"OK          开始\n"
+"ESC         停止 / 退出\n"
+
+msgid ""
+"# RF Scan\n"
+"Finds a wireless remote for you. The device checks the common 315 / 433 "
+"MHz\n"
+"frequencies one by one, then records the first signal it hears.\n"
+"\n"
+"# How to use\n"
+"1. Sweep: press OK, then press your remote's button repeatedly.\n"
+"2. Capture: when a frequency lights up, keep pressing until it is "
+"recorded.\n"
+"3. Replay: press OK to send the captured signal again.\n"
+"\n"
+"# Controls\n"
+"OK      Scan / Replay captured signal\n"
+"5       Re-scan (4 = Replay)\n"
+"ESC     Exit\n"
+msgstr ""
+"# RF 扫描\n"
+"帮你找到无线遥控器的频率。设备会逐一检测常见的 315 / 433 MHz\n"
+"频段，并记录它听到的第一个信号。\n"
+"\n"
+"# 使用方法\n"
+"1. 扫频：按 OK，然后反复按遥控器上的按钮。\n"
+"2. 捕获：某个频率出现反应时，持续按直到信号被记录。\n"
+"3. 回放：按 OK 再次发送已捕获的信号。\n"
+"\n"
+"# 操作\n"
+"OK      扫描 / 回放已捕获信号\n"
+"5       重新扫描（4 = 回放）\n"
+"ESC     退出\n"
+
+msgid ""
+"# RF Signal Gen\n"
+"Build a remote-control code by hand and transmit it. The waveform on top "
+"is\n"
+"exactly what will be sent. For testing decoders and access-control "
+"systems\n"
+"you're authorized to test.\n"
+"\n"
+"# Controls\n"
+"TAB          Switch between KEY and FREQ\n"
+"LEFT/RIGHT   Adjust the focused field\n"
+"UP/DOWN      Adjust the focused field\n"
+"OK           Send\n"
+"ESC          Exit\n"
+msgstr ""
+"# RF 信号发生器\n"
+"手动构建遥控码并发送。上方的波形即将要发送的真实内容。\n"
+"用于测试你已获授权测试的解码器和门禁系统。\n"
+"\n"
+"# 操作\n"
+"TAB          切换 KEY 和 FREQ\n"
+"LEFT/RIGHT   调整当前字段\n"
+"UP/DOWN      调整当前字段\n"
+"OK           发送\n"
+"ESC          退出\n"
+
+msgid ""
+"# RF Spectrum\n"
+"A live picture of the radio bands using the CC1101 module.\n"
+"Each bar is one frequency; the taller the bar, the stronger the signal "
+"there.\n"
+"The orange bar is the strongest. Press your remote and watch it jump.\n"
+"Use it to find an active channel before recording with RF Scan.\n"
+"Switch between the 300-440 MHz band and the 779-928 MHz band with 6.\n"
+"\n"
+"# Controls\n"
+"OK      Lock onto the strongest frequency / unlock\n"
+"5       Reset: restart the live sweep (4 = Lock/Unlock)\n"
+"6       Switch band (only while sweeping)\n"
+"ESC     Exit\n"
+msgstr ""
+"# RF 频谱\n"
+"使用 CC1101 模块实时显示无线电频段情况。\n"
+"每根柱子代表一个频率；柱子越高，该频率信号越强。\n"
+"橙色柱子代表最强信号。按下遥控器，观察柱子跳动。\n"
+"可用于在用 RF 扫描录制之前先找到活跃信道。\n"
+"按 6 可在 300-440 MHz 和 779-928 MHz 两个频段间切换。\n"
+"\n"
+"# 操作\n"
+"OK      锁定最强频率 / 解锁\n"
+"5       重置：重新开始实时扫频（4 = 锁定/解锁）\n"
+"6       切换频段（仅扫频时可用）\n"
+"ESC     退出\n"
+
+msgid ""
+"# Sub-GHz\n"
+"Record remotes for gates, garages, sockets and sensors, keep them as\n"
+"Flipper .sub files, and send them again.\n"
+"\n"
+"# Read\n"
+"Listens on one frequency and lists every signal it hears. Open one\n"
+"to send it or save it.\n"
+"\n"
+"# Read RAW\n"
+"Records everything on the frequency until you stop. Press the remote\n"
+"a few times while recording, then save or send the recording.\n"
+"\n"
+"# Saved\n"
+"Your .sub files in ~/.flint/subghz. Copy files from a Flipper there.\n"
+"A RAW recording flint recognizes offers Decode: save its protocol and\n"
+"key as a separate file instead of just the raw timing.\n"
+"\"Download database\" fetches the UberGuidoZ/Flipper community collection"
+"\n"
+"(GPL-3.0) into Community Database/, read-only. Files flint can't send yet"
+"\n"
+"are marked when you browse them.\n"
+"\n"
+"# Freq Analyzer\n"
+"A live picture of signal strength around the tuned frequency. OK starts\n"
+"or stops the sweep; zoom in for a close look, zoom out to see more band\n"
+"at once.\n"
+"\n"
+"# Controls\n"
+"Arrows   Move / tune (LEFT/RIGHT 50 kHz, UP/DOWN band)\n"
+"OK       Open / start / stop / run the selected action\n"
+"4        Read: Pause / Resume listening without losing what you caught\n"
+"         Freq Analyzer: Zoom in\n"
+"5        Read: Toggle frequency hopping (cycles ISM frequencies while "
+"listening)\n"
+"         Freq Analyzer: Zoom out\n"
+"4…8      Saved: the actions shown in the footer\n"
+"         (Download/Update the database, Delete a file)\n"
+"ESC      Back / stop / exit\n"
+"h        This help\n"
+msgstr ""
+"# Sub-GHz\n"
+"录制大门、车库、插座和传感器等遥控信号，保存为 Flipper .sub\n"
+"文件，并可再次发送。\n"
+"\n"
+"# Read（读取）\n"
+"在一个频率上监听，并列出听到的每个信号。打开某个信号即可\n"
+"发送或保存。\n"
+"\n"
+"# Read RAW（原始读取）\n"
+"持续录制该频率上的一切，直到你停止。录制时多按几次遥控器，\n"
+"然后保存或发送录制内容。\n"
+"\n"
+"# Saved（已保存）\n"
+"你的 .sub 文件保存在 ~/.flint/subghz。可从 Flipper 复制文件到\n"
+"这里。flint 能识别的 RAW 录制可用 Decode（解码）：将其协议和\n"
+"密钥保存为单独文件，而不仅是原始时序。\n"
+"“下载数据库”会将 UberGuidoZ/Flipper 社区合集（GPL-3.0）获取到\n"
+"Community Database/，只读。浏览时，flint 尚不能发送的文件会被标出。\n"
+"\n"
+"# Freq Analyzer（频率分析仪）\n"
+"实时显示调谐频率附近的信号强度。OK 开始或停止扫频；放大可\n"
+"仔细观察，缩小可一次看到更多频段。\n"
+"\n"
+"# 操作\n"
+"方向键   移动 / 调谐（LEFT/RIGHT 调 50 kHz，UP/DOWN 切换频段）\n"
+"OK       打开 / 开始 / 停止 / 执行选中操作\n"
+"4        Read：暂停/恢复监听而不丢失已捕获内容\n"
+"         Freq Analyzer：放大\n"
+"5        Read：切换跳频（监听时轮询 ISM 频率）\n"
+"         Freq Analyzer：缩小\n"
+"4…8      Saved：页脚显示的操作\n"
+"         （下载/更新数据库，删除文件）\n"
+"ESC      返回 / 停止 / 退出\n"
+"h        本帮助\n"
+
+msgid ""
+"# Sub-GHz Wardriving\n"
+"Logs Sub-GHz transmitters (garage remotes, car keys, sensors) seen while\n"
+"moving, tagged with GPS coordinates when a fix is available.\n"
+"\n"
+"# Controls\n"
+"UP/DOWN  Scroll log\n"
+"ESC      Exit\n"
+msgstr ""
+"# Sub-GHz 巡测\n"
+"记录移动过程中检测到的 Sub-GHz 发射器（车库遥控、车钥匙、\n"
+"传感器等），有 GPS 定位时会附带坐标。\n"
+"\n"
+"# 操作\n"
+"UP/DOWN  滚动日志\n"
+"ESC      退出\n"
+
+msgid ""
+"# Tags\n"
+"Read, save and write NFC-A tags (ISO 14443-A), in the same .nfc file\n"
+"format as a Flipper Zero.\n"
+"\n"
+"# Controls\n"
+"OK      Open the selected item / primary action\n"
+"UP DOWN Move\n"
+"4       Write form: write the tag / Saved: delete (asks first) /\n"
+"        after writing: save the written tag / MIFARE Classic tag detail:\n"
+"        try the key dictionary against every sector\n"
+"LEFT RIGHT  Write form: change the KIND\n"
+"ESC     Exit\n"
+"h       This help\n"
+msgstr ""
+"# Tags（标签）\n"
+"读取、保存和写入 NFC-A 标签（ISO 14443-A），文件格式与\n"
+"Flipper Zero 的 .nfc 相同。\n"
+"\n"
+"# 操作\n"
+"OK      打开选中项 / 主操作\n"
+"UP DOWN 移动\n"
+"4       写入表单：写入标签 / 已保存：删除（会先确认）/\n"
+"        写入后：保存已写入的标签 / MIFARE Classic 标签详情：\n"
+"        用密钥字典尝试每个扇区\n"
+"LEFT RIGHT  写入表单：更改 KIND（类型）\n"
+"ESC     退出\n"
+"h       本帮助\n"
+
+msgid ""
+"# Timing Tuner\n"
+"A debugging aid for porting sub-GHz protocols: captures one signal and\n"
+"compares its measured short/long pulse widths against the matched\n"
+"protocol's nominal timing definition.\n"
+"\n"
+"# Controls\n"
+"OK        Listen / retry\n"
+"LEFT RIGHT Tune frequency\n"
+"UP DOWN   Scroll results\n"
+"ESC       Exit\n"
+msgstr ""
+"# Timing Tuner（时序校准）\n"
+"用于移植 Sub-GHz 协议的调试工具：捕获一个信号，并将测得的\n"
+"短/长脉冲宽度与匹配协议的标称时序定义进行比较。\n"
+"\n"
+"# 操作\n"
+"OK        监听 / 重试\n"
+"LEFT RIGHT 调谐频率\n"
+"UP DOWN   滚动结果\n"
+"ESC       退出\n"
+
+msgid "(Flipper-IRDB, CC0) from GitHub and"
+msgstr "（Flipper-IRDB，CC0 协议）来自 GitHub，并"
+
+msgid "(about 100 MB of storage)."
+msgstr "（约占用 100 MB 存储空间）。"
+
+msgid "(bank card, DESFire...)"
+msgstr "（银行卡、DESFire 等）"
+
+msgid "(qrcode unavailable)"
+msgstr "（二维码不可用）"
+
+#, python-brace-format
+msgid "+{n} more"
+msgstr "+{n} 更多"
+
+msgid "1"
+msgstr "1"
+
+#, python-brace-format
+msgid "1 THREAT"
+msgid_plural "{n} THREATS"
+msgstr[0] "{n} 个威胁"
+
+#, python-brace-format
+msgid "1 client"
+msgid_plural "{n} clients"
+msgstr[0] "{n} 个客户端"
+
+#, python-brace-format
+msgid "1 code"
+msgid_plural "{n} codes"
+msgstr[0] "{n} 个代码"
+
+#, python-brace-format
+msgid "1 code  ({where})"
+msgid_plural "{n} codes  ({where})"
+msgstr[0] "{n} 个代码 ({where})"
+
+#, python-brace-format
+msgid "1 code failed: {error}"
+msgid_plural "{n} codes failed: {error}"
+msgstr[0] "{n} 个代码失败：{error}"
+
+#, python-brace-format
+msgid "1 code for this brand only"
+msgid_plural "{n} codes for this brand only"
+msgstr[0] "仅 {n} 个该品牌的代码"
+
+#, python-brace-format
+msgid "1 code sent"
+msgid_plural "{n} codes sent"
+msgstr[0] "已发送 {n} 个代码"
+
+#, python-brace-format
+msgid "1 network found"
+msgid_plural "{n} networks found"
+msgstr[0] "找到 {n} 个网络"
+
+#, python-brace-format
+msgid "1 remote"
+msgid_plural "{n} remotes"
+msgstr[0] "{n} 个遥控器"
+
+#, python-brace-format
+msgid "1 sample"
+msgid_plural "{n} samples"
+msgstr[0] "{n} 个样本"
+
+#, python-brace-format
+msgid "1 target found"
+msgid_plural "{n} targets found"
+msgstr[0] "找到 {n} 个目标"
+
+#, python-brace-format
+msgid "1 type"
+msgid_plural "{n} types"
+msgstr[0] "{n} 种类型"
+
+msgid "2"
+msgstr "2"
+
+msgid "2 = use filterlist as allowlist; 1 = blocklist"
+msgstr "2 = 将过滤列表作为允许列表；1 = 黑名单"
+
+msgid "3"
+msgstr "3"
+
+msgid "4"
+msgstr "4"
+
+msgid "802.11 channel (1-13)"
+msgstr "802.11 信道 (1-13)"
+
+msgid "<hidden>"
+msgstr "<隐藏>"
+
+msgid "?"
+msgstr "？"
+
+msgid "A file with that name exists."
+msgstr "已存在同名文件。"
+
+msgid "ABOUT — CONTRIB"
+msgstr "关于 — 贡献者"
+
+msgid "ABOUT — INFO"
+msgstr "关于 — 信息"
+
+msgid "ACTIONS"
+msgstr "操作"
+
+msgid "ACTIVE"
+msgstr "活动"
+
+msgid "ADDRESS"
+msgstr "地址"
+
+msgid "AI WINS"
+msgstr "AI 获胜"
+
+msgid ""
+"AI-driven WPA handshake harvester companion integration.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit\n"
+msgstr ""
+"AI 驱动的 WPA 握手采集伴侣集成。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止\n"
+"ESC     退出\n"
+
+msgid "ALLOW"
+msgstr "允许"
+
+msgid "ALREADY RUNNING"
+msgstr "已在运行"
+
+msgid "ALT"
+msgstr "ALT"
+
+msgid "ANALYSIS:"
+msgstr "分析："
+
+msgid "ANOM"
+msgstr "异常"
+
+msgid "ANOMALY"
+msgstr "异常"
+
+#, python-brace-format
+msgid "AP '{ssid}' live"
+msgstr "AP '{ssid}' 实时"
+
+msgid "AP BSSID"
+msgstr "AP BSSID"
+
+msgid "AP Iface"
+msgstr "AP 接口"
+
+msgid "AP MAC"
+msgstr "AP MAC"
+
+msgid "AP channel"
+msgstr "AP 信道"
+
+msgid "AP channel (0 = all)"
+msgstr "AP 信道（0 = 全部）"
+
+msgid "AP/ESSID"
+msgstr "AP/ESSID"
+
+#, python-brace-format
+msgid "AP:     {bssid}"
+msgstr "AP:     {bssid}"
+
+#, python-brace-format
+msgid "AP:    {value_0}"
+msgstr "AP:    {value_0}"
+
+#, python-brace-format
+msgid "AP: {count}"
+msgstr "AP: {count}"
+
+#, python-brace-format
+msgid "AP: {value_0}"
+msgstr "AP: {value_0}"
+
+msgid "APDU (hex)"
+msgstr "APDU（十六进制）"
+
+msgid "APDU (hex):"
+msgstr "APDU（十六进制）："
+
+msgid "APDU Shell"
+msgstr "APDU Shell"
+
+msgid "APP"
+msgstr "应用"
+
+msgid "APP VER"
+msgstr "应用版本"
+
+msgid "ATC"
+msgstr "ATC"
+
+msgid "AUTOSTART"
+msgstr "自启动"
+
+msgid "About"
+msgstr "关于"
+
+msgid "Accept"
+msgstr "接受"
+
+msgid "Acquiring..."
+msgstr "获取中…"
+
+msgid "Action"
+msgstr "操作"
+
+msgid "Actions"
+msgstr "操作"
+
+msgid "Activate"
+msgstr "激活"
+
+msgid "Activating..."
+msgstr "激活中…"
+
+msgid "Adapter"
+msgstr "适配器"
+
+msgid "Adapter Index"
+msgstr "适配器索引"
+
+msgid "Add to protocol_timings table."
+msgstr "添加到 protocol_timings 表。"
+
+msgid "Additional args (e.g. SSID for 'dev wifi connect')"
+msgstr "附加参数（例如 'dev wifi connect' 的 SSID）"
+
+msgid "Address 1"
+msgstr "地址 1"
+
+msgid "Address 2"
+msgstr "地址 2"
+
+msgid "Advanced: full payload name, overrides Payload when set"
+msgstr "高级：完整载荷名称，设置后将覆盖 Payload"
+
+msgid "Again"
+msgstr "再次"
+
+msgid "Aim at the TV, then press OK."
+msgstr "对准电视，然后按 OK。"
+
+msgid "Air conditioners"
+msgstr "空调"
+
+msgid "Aireplay-ng"
+msgstr "Aireplay-ng"
+
+msgid "Airodump-ng"
+msgstr "Airodump-ng"
+
+#, python-brace-format
+msgid "Alert at {_MULTISSID_THRESHOLD}+ SSIDs"
+msgstr "达到 {_MULTISSID_THRESHOLD}+ 个 SSID 时告警"
+
+msgid "Alerts"
+msgstr "告警"
+
+msgid "Alive Only"
+msgstr "仅存活"
+
+msgid "All Services"
+msgstr "全部服务"
+
+msgid "All sent. Did the TV turn off? OK = again."
+msgstr "已全部发送。电视关机了吗？OK = 再试一次。"
+
+msgid "All systems go."
+msgstr "一切就绪。"
+
+msgid "Analyze"
+msgstr "分析"
+
+msgid "Analyze and print file (use with Read File)"
+msgstr "分析并打印文件（与 Read File 配合使用）"
+
+msgid "Analyzing..."
+msgstr "分析中…"
+
+msgid "Anomaly Detector"
+msgstr "异常检测器"
+
+msgid "Arp Scan"
+msgstr "Arp Scan"
+
+msgid "Attach the CC1101 Cap; see RF Settings."
+msgstr "接上 CC1101 扩展板；参见 RF 设置。"
+
+msgid "Attack"
+msgstr "攻击"
+
+msgid "Attack failed"
+msgstr "攻击失败"
+
+msgid "Attribute handle (for read/write operations, e.g. 0x0001)"
+msgstr "属性句柄（用于读/写操作，例如 0x0001）"
+
+msgid "Audio players"
+msgstr "音频播放器"
+
+msgid "Auth"
+msgstr "认证"
+
+msgid "Autostart"
+msgstr "自启动"
+
+msgid "Avahi-browse"
+msgstr "Avahi-browse"
+
+msgid "B/S"
+msgstr "字节/扇区"
+
+msgid "BADKB"
+msgstr "BADKB"
+
+msgid "BADKB SETTINGS"
+msgstr "BADKB 设置"
+
+#, python-brace-format
+msgid "BAT  {percent}%"
+msgstr "电池  {percent}%"
+
+msgid "BD_ADDR Filter"
+msgstr "BD_ADDR 过滤"
+
+msgid "BEACON MONITOR"
+msgstr "信标监控"
+
+msgid "BEACON SPAM"
+msgstr "信标轰炸"
+
+msgid "BLE SPAM"
+msgstr "BLE 轰炸"
+
+msgid "BLE Scan"
+msgstr "BLE 扫描"
+
+msgid "BLE Spam"
+msgstr "BLE 轰炸"
+
+msgid ""
+"BLE scanner and enumerator wrapping the bleah tool.\n"
+"\n"
+"# Controls\n"
+"OK      Run / stop scan\n"
+"ESC     Exit\n"
+msgstr ""
+"基于 bleah 工具的 BLE 扫描与枚举器。\n"
+"\n"
+"# 操作\n"
+"OK      运行 / 停止扫描\n"
+"ESC     退出\n"
+
+msgid "BLE security level"
+msgstr "BLE 安全级别"
+
+msgid "BLUE"
+msgstr "蓝"
+
+msgid "BRAND"
+msgstr "品牌"
+
+msgid "BRIGHT+"
+msgstr "亮度+"
+
+msgid "BRIGHT-"
+msgstr "亮度-"
+
+msgid "BSSID"
+msgstr "BSSID"
+
+#, python-brace-format
+msgid "BSSID: {value_0}"
+msgstr "BSSID: {value_0}"
+
+msgid "BUTTON"
+msgstr "按钮"
+
+msgid "Back"
+msgstr "返回"
+
+msgid "Bad RAW_Data values."
+msgstr "RAW_Data 数值无效。"
+
+msgid "Bad URL"
+msgstr "URL 无效"
+
+#, python-brace-format
+msgid "Bad {protocol} key data."
+msgstr "{protocol} 密钥数据无效。"
+
+msgid "BadKB"
+msgstr "BadKB"
+
+msgid "Basic shellcode only — not a msfvenom replacement."
+msgstr "仅提供基础 shellcode，并非 msfvenom 的替代品。"
+
+msgid "Battery"
+msgstr "电池"
+
+msgid "Beacon Spam"
+msgstr "信标轰炸"
+
+msgid "Beep"
+msgstr "蜂鸣"
+
+msgid "Bettercap"
+msgstr "Bettercap"
+
+msgid "Binary file — cannot edit"
+msgstr "二进制文件 — 无法编辑"
+
+msgid "Bits"
+msgstr "位数"
+
+msgid "Blast"
+msgstr "批量发送"
+
+msgid "Bleah"
+msgstr "Bleah"
+
+msgid "Blk"
+msgstr "块"
+
+msgid "Blu-ray / DVD"
+msgstr "蓝光 / DVD"
+
+msgid "Bluetooth"
+msgstr "蓝牙"
+
+msgid "Bluetooth adapter index"
+msgstr "蓝牙适配器索引"
+
+msgid "Bluetooth hardware not available on this board."
+msgstr "此主板没有可用的蓝牙硬件。"
+
+msgid ""
+"Bluetooth monitor — captures and displays HCI packets.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop capture\n"
+"ESC     Exit\n"
+msgstr ""
+"蓝牙监控 — 捕获并显示 HCI 数据包。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止捕获\n"
+"ESC     退出\n"
+
+msgid "Bluetoothctl"
+msgstr "Bluetoothctl"
+
+msgid "Brand"
+msgstr "品牌"
+
+msgid ""
+"Broadcasts an Apple FindMy advertisement packet to appear as a lost "
+"device.\n"
+"\n"
+"# Controls\n"
+"OK / 4     Start / stop the beacon\n"
+"5          New ID: generate a new MAC / key\n"
+"◄ ►        Change setting\n"
+"▲▼         Navigate rows\n"
+"ESC        Exit\n"
+msgstr ""
+"广播苹果 FindMy 广告包，伪装成一个丢失的设备。\n"
+"\n"
+"# 操作\n"
+"OK / 4     开始 / 停止信标\n"
+"5          New ID：生成新的 MAC / 密钥\n"
+"◄ ►        更改设置\n"
+"▲▼         浏览行\n"
+"ESC        退出\n"
+
+msgid ""
+"Broadcasts hundreds of fake Wi-Fi network names.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"TAB     Change mode\n"
+"ESC     Exit\n"
+msgstr ""
+"广播数百个虚假 Wi-Fi 网络名称。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止\n"
+"TAB     切换模式\n"
+"ESC     退出\n"
+
+msgid "Browse"
+msgstr "浏览"
+
+msgid ""
+"Browse, view, and manage files on the device storage.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"OK      Open / enter\n"
+"4       Menu: rename, move, delete…\n"
+"5       Jump to the loot folder\n"
+"ESC     Go up / exit\n"
+"\n"
+"# Editor / Move\n"
+"4       Save the file / Move here\n"
+msgstr ""
+"浏览、查看并管理设备存储中的文件。\n"
+"\n"
+"# 操作\n"
+"▲▼      浏览\n"
+"OK      打开 / 进入\n"
+"4       菜单：重命名、移动、删除…\n"
+"5       跳转到战果文件夹\n"
+"ESC     返回上级 / 退出\n"
+"\n"
+"# 编辑器 / 移动\n"
+"4       保存文件 / 移动到此处\n"
+
+msgid ""
+"Brute-forces WPS PINs to recover WPA passphrases.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target AP\n"
+"OK      Start attack / stop\n"
+"4       Retry after it finishes\n"
+"ESC     Exit\n"
+msgstr ""
+"暴力破解 WPS PIN 以恢复 WPA 密码。\n"
+"\n"
+"# 操作\n"
+"▲▼      选择目标 AP\n"
+"OK      开始攻击 / 停止\n"
+"4       结束后重试\n"
+"ESC     退出\n"
+
+msgid "Btmon"
+msgstr "Btmon"
+
+msgid "Busy"
+msgstr "忙碌"
+
+#, python-brace-format
+msgid "Button {count}"
+msgstr "按钮 {count}"
+
+msgid "CALIBRATING..."
+msgstr "校准中…"
+
+msgid "CALLS"
+msgstr "调用次数"
+
+msgid "CAM"
+msgstr "摄像头"
+
+msgid "CANCELLED"
+msgstr "已取消"
+
+msgid "CCTV Scanner"
+msgstr "CCTV 扫描器"
+
+msgid "CH"
+msgstr "CH"
+
+msgid "CH+"
+msgstr "频道+"
+
+msgid "CH-"
+msgstr "频道-"
+
+msgid "CHG  No"
+msgstr "变化  否"
+
+msgid "CHG  Yes"
+msgstr "变化  是"
+
+msgid "CHIP"
+msgstr "芯片"
+
+msgid "CLEAN"
+msgstr "正常"
+
+msgid "CLEAR"
+msgstr "清除"
+
+msgid "CLIENT"
+msgstr "客户端"
+
+msgid "CLIENTS"
+msgstr "客户端"
+
+msgid "COLLECTING DATA..."
+msgstr "采集数据中…"
+
+msgid "CONCLUSION:"
+msgstr "结论："
+
+msgid "CONNECT"
+msgstr "连接"
+
+msgid "CONNECTING..."
+msgstr "连接中…"
+
+msgid "COOL+"
+msgstr "制冷+"
+
+msgid "COOL-"
+msgstr "制冷-"
+
+msgid "COUNTER"
+msgstr "计数器"
+
+msgid "COUNTRY"
+msgstr "国家/地区"
+
+#, python-brace-format
+msgid "CPU  {percent:.0f}%"
+msgstr "CPU  {percent:.0f}%"
+
+msgid "CPU Graph"
+msgstr "CPU 图表"
+
+msgid "CRC"
+msgstr "CRC"
+
+msgid "CREATED"
+msgstr "已创建"
+
+msgid "CRED"
+msgstr "凭据"
+
+msgid "CREDENTIALS: NOT SET"
+msgstr "凭据：未设置"
+
+msgid "CREDENTIALS: SET"
+msgstr "凭据：已设置"
+
+msgid "CURRENCY"
+msgstr "货币"
+
+msgid "CVM"
+msgstr "CVM"
+
+msgid "Calib"
+msgstr "校准"
+
+msgid "Callback IP (reverse) or bind address (bind; leave blank for 0.0.0.0)"
+msgstr "回连 IP（reverse）或绑定地址（bind；留空表示 0.0.0.0）"
+
+msgid "Callback address for reverse payloads (empty = omit)"
+msgstr "反向载荷的回连地址（留空表示省略）"
+
+#, python-brace-format
+msgid "Cameras ({count})"
+msgstr "摄像头 ({count})"
+
+#, python-brace-format
+msgid "Can't read file: {error}"
+msgstr "无法读取文件：{error}"
+
+msgid "Can't read this file."
+msgstr "无法读取此文件。"
+
+msgid "Can't write Classic cards yet (no keys)"
+msgstr "暂不支持写入 Classic 卡（无密钥）"
+
+msgid "Can't write DESFire cards yet"
+msgstr "暂不支持写入 DESFire 卡"
+
+msgid "Can't write this tag type yet"
+msgstr "暂不支持写入此类型标签"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Cannot move across devices"
+msgstr "无法跨设备移动"
+
+#, python-brace-format
+msgid "Cap: {capacity:.0f}G"
+msgstr "容量: {capacity:.0f}G"
+
+msgid "Caplet"
+msgstr "Caplet"
+
+msgid "Caplet file to execute on start"
+msgstr "启动时执行的 Caplet 文件"
+
+msgid "Capture"
+msgstr "捕获"
+
+msgid "Capture extended advertising packets"
+msgstr "捕获扩展广播包"
+
+#, python-brace-format
+msgid "Capture failed: {error}"
+msgstr "捕获失败：{error}"
+
+msgid "Capture source (e.g. wlan0 or wlan0:name=mysource)"
+msgstr "捕获源（例如 wlan0 或 wlan0:name=mysource）"
+
+msgid "Captured frame's 16-bit Key2 (hex)"
+msgstr "已捕获帧的 16 位 Key2（十六进制）"
+
+msgid "Captured frame's 64-bit Key1 (hex) -- from a PSA Mode 0x36 decode"
+msgstr "已捕获帧的 64 位 Key1（十六进制）-- 来自 PSA Mode 0x36 解码"
+
+msgid "Captured. OK sends it again."
+msgstr "已捕获。OK 再次发送。"
+
+msgid ""
+"Captures WPA/WPA2 4-way handshakes via deauth + sniff.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target AP\n"
+"OK      Start / stop capture\n"
+"ESC     Exit\n"
+msgstr ""
+"通过解除认证 + 嗅探捕获 WPA/WPA2 四次握手。\n"
+"\n"
+"# 操作\n"
+"▲▼      选择目标 AP\n"
+"OK      开始 / 停止捕获\n"
+"ESC     退出\n"
+
+msgid ""
+"Captures Wi-Fi probe requests to reveal device histories.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop\n"
+"5       Export to CSV\n"
+"▲▼      Scroll list\n"
+"▶ ◀     Device detail / back\n"
+"ESC     Exit\n"
+msgstr ""
+"捕获 Wi-Fi 探测请求以揭示设备的历史活动。\n"
+"\n"
+"# 操作\n"
+"OK / 4  开始 / 停止\n"
+"5       导出为 CSV\n"
+"▲▼      滚动列表\n"
+"▶ ◀     设备详情 / 返回\n"
+"ESC     退出\n"
+
+msgid ""
+"Captures live packets on a network interface (promiscuous mode, no "
+"monitor\n"
+"mode needed) and shows live stats plus a scrollable packet log.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop capture\n"
+"4       Clear captured packets and stats\n"
+"5       Save capture as a PCAP file in loot\n"
+"◄ ►     Switch page (Stats / Log)\n"
+"▲▼      Scroll the packet log\n"
+"ESC     Exit\n"
+msgstr ""
+"在网络接口上实时捕获数据包（混杂模式，无需监听模式），\n"
+"并显示实时统计信息及可滚动的数据包日志。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止捕获\n"
+"4       清除已捕获的数据包和统计信息\n"
+"5       将捕获内容另存为战果目录下的 PCAP 文件\n"
+"◄ ►     切换页面（统计 / 日志）\n"
+"▲▼      滚动数据包日志\n"
+"ESC     退出\n"
+
+msgid "Capturing..."
+msgstr "捕获中…"
+
+msgid "Car keys & garage"
+msgstr "车钥匙与车库"
+
+msgid "Card answered, no number read."
+msgstr "卡片有响应，但未读到卡号。"
+
+msgid "Card found. Keep it still"
+msgstr "已找到卡片，请保持不动"
+
+msgid "Card read. OK saves it."
+msgstr "已读取卡片。OK 保存。"
+
+msgid "Catch a remote and see its code"
+msgstr "捕获遥控器并查看其代码"
+
+#, python-brace-format
+msgid "Chan:  {channel}"
+msgstr "信道:  {channel}"
+
+msgid "Channel"
+msgstr "信道"
+
+msgid "Channel to capture (0=hop all)"
+msgstr "要捕获的信道（0=跳频全部）"
+
+#, python-brace-format
+msgid "Channel: {channel}"
+msgstr "信道: {channel}"
+
+msgid "Char"
+msgstr "特征值"
+
+msgid "Char UUID"
+msgstr "特征值 UUID"
+
+msgid "Chart"
+msgstr "图表"
+
+msgid "Check IR > Settings"
+msgstr "检查 IR > 设置"
+
+msgid "Check IR > Settings (receiver pin),"
+msgstr "检查 IR > 设置（接收引脚），"
+
+msgid "Check again"
+msgstr "再次检查"
+
+msgid "Check the IR transmitter pin in"
+msgstr "检查 IR 发射引脚，位置在"
+
+msgid "Check the NFC module and press OK."
+msgstr "检查 NFC 模块后按 OK。"
+
+msgid "Check the Wi-Fi connection (the device"
+msgstr "检查 Wi-Fi 连接（该设备"
+
+msgid "Check the module and press OK."
+msgstr "检查模块后按 OK。"
+
+msgid "Checking USB adapters..."
+msgstr "检查 USB 适配器中…"
+
+msgid "Checking monitor status..."
+msgstr "检查监听状态中…"
+
+msgid "Checking nexmon state..."
+msgstr "检查 nexmon 状态中…"
+
+msgid "Checking radio..."
+msgstr "检查无线电中…"
+
+msgid "Checks 315 / 433 MHz and records"
+msgstr "检测 315 / 433 MHz 并录制"
+
+msgid "Chick"
+msgstr "小鸡"
+
+msgid ""
+"Choose Onboard, Custom or None for the IR transceiver.\n"
+"\n"
+"# Note\n"
+"The actual TX/RX GPIO is set by a device-tree\n"
+"overlay at boot, not read from this form. Custom's\n"
+"GPIO fields are a record of your overlay config,\n"
+"not something flint applies at runtime.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate rows\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"为红外收发器选择 Onboard（板载）、Custom（自定义）或 None（无）。\n"
+"\n"
+"# 说明\n"
+"实际的 TX/RX GPIO 由启动时加载的 device-tree overlay\n"
+"决定，并非读取自此表单。Custom 的 GPIO 字段只是记录你的\n"
+"overlay 配置，flint 运行时并不会应用它。\n"
+"\n"
+"# 操作\n"
+"▲▼      浏览各行\n"
+"◄ ►     更改数值\n"
+"OK      保存\n"
+"ESC     退出\n"
+
+msgid "Classic"
+msgstr "经典"
+
+msgid ""
+"Classic Snake game.\n"
+"\n"
+"# Controls\n"
+"UP / DOWN / LEFT / RIGHT   Steer\n"
+"OK                         Pause / resume\n"
+"ESC                        Exit\n"
+msgstr ""
+"经典贪吃蛇游戏。\n"
+"\n"
+"# 操作\n"
+"UP / DOWN / LEFT / RIGHT   控制方向\n"
+"OK                         暂停 / 继续\n"
+"ESC                        退出\n"
+
+msgid ""
+"Classic Tetris block-stacking game.\n"
+"\n"
+"# Controls\n"
+"LEFT / RIGHT   Move piece\n"
+"UP             Rotate\n"
+"DOWN           Drop faster\n"
+"OK             Pause / resume\n"
+"ESC            Exit\n"
+msgstr ""
+"经典俄罗斯方块游戏。\n"
+"\n"
+"# 操作\n"
+"LEFT / RIGHT   移动方块\n"
+"UP             旋转\n"
+"DOWN           加速下落\n"
+"OK             暂停 / 继续\n"
+"ESC            退出\n"
+
+msgid ""
+"Classic two-paddle Pong game.\n"
+"\n"
+"# Controls\n"
+"UP / DOWN   Move paddle\n"
+"OK          Pause / resume\n"
+"ESC         Exit\n"
+msgstr ""
+"经典双挡板乒乓球游戏。\n"
+"\n"
+"# 操作\n"
+"UP / DOWN   移动挡板\n"
+"OK          暂停 / 继续\n"
+"ESC         退出\n"
+
+msgid "Claude"
+msgstr "Claude"
+
+msgid "Clear"
+msgstr "清除"
+
+msgid "Client"
+msgstr "客户端"
+
+msgid "Client MAC"
+msgstr "客户端 MAC"
+
+msgid "Client MAC for targeted deauth (empty = all)"
+msgstr "定向解除认证的客户端 MAC（留空 = 全部）"
+
+msgid "Client list needs a USB monitor dongle"
+msgstr "客户端列表需要 USB 监听网卡"
+
+#, python-brace-format
+msgid "Client: {client}"
+msgstr "客户端: {client}"
+
+msgid "Code length"
+msgstr "代码长度"
+
+#, python-brace-format
+msgid "Code {current} of {total}"
+msgstr "代码 {current} / {total}"
+
+#, python-brace-format
+msgid "Code {current}/{total}"
+msgstr "代码 {current}/{total}"
+
+msgid "CodeGotchi"
+msgstr "CodeGotchi"
+
+msgid "Command"
+msgstr "命令"
+
+msgid "Commands to run on start (semicolon-separated)"
+msgstr "启动时运行的命令（用分号分隔）"
+
+msgid "Common payload. Use Custom below for anything else."
+msgstr "常用载荷。其他情况请使用下方的 Custom。"
+
+msgid "Computing…"
+msgstr "计算中…"
+
+msgid ""
+"Configure CC1101 RF module pins and frequency.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"配置 CC1101 射频模块的引脚与频率。\n"
+"\n"
+"# 操作\n"
+"▲▼      浏览\n"
+"◄ ►     更改数值\n"
+"OK      保存\n"
+"ESC     退出\n"
+
+msgid ""
+"Configure GPS module pins and baud rate.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"配置 GPS 模块的引脚与波特率。\n"
+"\n"
+"# 操作\n"
+"▲▼      浏览\n"
+"◄ ►     更改数值\n"
+"OK      保存\n"
+"ESC     退出\n"
+
+msgid ""
+"Configure LoRa module frequency, spreading factor, and bandwidth.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate rows\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"配置 LoRa 模块的频率、扩频因子和带宽。\n"
+"\n"
+"# 操作\n"
+"▲▼      浏览各行\n"
+"◄ ►     更改数值\n"
+"OK      保存\n"
+"ESC     退出\n"
+
+msgid ""
+"Configure NFC module pins and protocol options.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"配置 NFC 模块的引脚与协议选项。\n"
+"\n"
+"# 操作\n"
+"▲▼      浏览\n"
+"◄ ►     更改数值\n"
+"OK      保存\n"
+"ESC     退出\n"
+
+msgid ""
+"Configure the BadKB keyboard layout, connection and USB identity.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Edit text field\n"
+"4       Save\n"
+"5       Randomize VID/PID\n"
+"6       Restore defaults\n"
+"ESC     Exit\n"
+msgstr ""
+"配置 BadKB 的键盘布局、连接方式和 USB 身份信息。\n"
+"\n"
+"# 操作\n"
+"▲▼      浏览\n"
+"◄ ►     更改数值\n"
+"OK      编辑文本字段\n"
+"4       保存\n"
+"5       随机生成 VID/PID\n"
+"6       恢复默认值\n"
+"ESC     退出\n"
+
+msgid ""
+"Configure theme, display, and device preferences.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"配置主题、显示和设备偏好设置。\n"
+"\n"
+"# 操作\n"
+"▲▼      浏览\n"
+"◄ ►     更改数值\n"
+"OK      保存\n"
+"ESC     退出\n"
+
+msgid "Configuring rogue AP..."
+msgstr "配置仿冒 AP 中…"
+
+msgid "Confirm"
+msgstr "确认"
+
+msgid "Connect Timeout"
+msgstr "连接超时"
+
+msgid ""
+"Connect a cable to the RIGHT USB-C port and flip the USB switch to Slave."
+" Press OK to run."
+msgstr "将线缆接到右侧的 USB-C 端口，并将 USB 开关拨到 Slave。按 OK 运行。"
+
+msgid ""
+"Connect to, disconnect from, and manage Wi-Fi networks.\n"
+"\n"
+"# Controls — Status\n"
+"OK      Toggle radio on/off\n"
+"4       Radio on/off (same as OK)\n"
+"5       Networks: join and scan\n"
+"6       Monitor: source and adapters\n"
+"7       Firmware: activate/restore nexmon\n"
+"ESC     Exit\n"
+"\n"
+"# Controls — Networks\n"
+"▲▼      Navigate APs\n"
+"OK      Connect / Disconnect\n"
+"4       Join the selected network\n"
+"5       Rescan\n"
+"ESC     Back to Status\n"
+"\n"
+"# Controls — Monitor\n"
+"4       Toggle source: USB Dongle / Onboard (nexmon)\n"
+"▲▼      Select an adapter\n"
+"OK      Toggle monitor / managed\n"
+"5       Detect adapters again\n"
+"6       Firmware\n"
+"ESC     Back to Status\n"
+"\n"
+"# Controls — Firmware\n"
+"OK      Activate nexmon firmware\n"
+"4       Restore stock firmware (when active)\n"
+"ESC     Back to Status\n"
+"\n"
+"Turning the radio off also turns off onboard monitor mode.\n"
+msgstr ""
+"连接、断开并管理 Wi-Fi 网络。\n"
+"\n"
+"# 操作 — 状态\n"
+"OK      切换无线电开/关\n"
+"4       无线电开/关（同 OK）\n"
+"5       网络：加入与扫描\n"
+"6       监听：来源与适配器\n"
+"7       固件：激活/恢复 nexmon\n"
+"ESC     退出\n"
+"\n"
+"# 操作 — 网络\n"
+"▲▼      浏览 AP\n"
+"OK      连接 / 断开\n"
+"4       加入选中的网络\n"
+"5       重新扫描\n"
+"ESC     返回状态页\n"
+"\n"
+"# 操作 — 监听\n"
+"4       切换来源：USB 网卡 / 板载（nexmon）\n"
+"▲▼      选择适配器\n"
+"OK      切换监听 / 托管模式\n"
+"5       重新检测适配器\n"
+"6       固件\n"
+"ESC     返回状态页\n"
+"\n"
+"# 操作 — 固件\n"
+"OK      激活 nexmon 固件\n"
+"4       恢复原厂固件（激活时）\n"
+"ESC     返回状态页\n"
+"\n"
+"关闭无线电也会关闭板载监听模式。\n"
+
+#, python-brace-format
+msgid "Connected: {peer}"
+msgstr "已连接: {peer}"
+
+msgid "Connecting..."
+msgstr "连接中…"
+
+msgid "Connection"
+msgstr "连接"
+
+msgid "Continue"
+msgstr "继续"
+
+#, python-brace-format
+msgid "Could not save: {error}"
+msgstr "无法保存：{error}"
+
+msgid "Count"
+msgstr "数量"
+
+msgid "Cracking..."
+msgstr "破解中…"
+
+msgid "Create"
+msgstr "新建"
+
+msgid ""
+"Creates a rogue AP with the same SSID as a target network.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target AP\n"
+"OK / 4  Select / start / stop\n"
+"5       Scan again (4 = Retry after an error)\n"
+"ESC     Exit\n"
+msgstr ""
+"创建与目标网络同名 SSID 的仿冒 AP。\n"
+"\n"
+"# 操作\n"
+"▲▼      选择目标 AP\n"
+"OK / 4  选择 / 开始 / 停止\n"
+"5       重新扫描（出错后 4 = 重试）\n"
+"ESC     退出\n"
+
+msgid "Creds"
+msgstr "凭据"
+
+#, python-brace-format
+msgid "Creds captured: {cred_count}"
+msgstr "已捕获凭据: {cred_count}"
+
+#, python-brace-format
+msgid "Creds:  {cred_count}"
+msgstr "凭据:  {cred_count}"
+
+#, python-brace-format
+msgid "Creds: {cred_count}"
+msgstr "凭据: {cred_count}"
+
+msgid "Curl"
+msgstr "Curl"
+
+msgid "Cursor"
+msgstr "光标"
+
+msgid "Custom"
+msgstr "自定义"
+
+msgid "Custom frequency"
+msgstr "自定义频率"
+
+msgid "Custom radio preset: can't send it yet."
+msgstr "自定义无线电预设：暂不支持发送。"
+
+msgid "Cycle"
+msgstr "循环"
+
+msgid "Cycles"
+msgstr "循环次数"
+
+msgid "DB"
+msgstr "DB"
+
+msgid "DEAUTH"
+msgstr "DEAUTH"
+
+msgid "DELETE"
+msgstr "删除"
+
+msgid "DENY"
+msgstr "拒绝"
+
+msgid "DETAILS"
+msgstr "详情"
+
+msgid "DNS SPOOF ●"
+msgstr "DNS 欺骗 ●"
+
+msgid "DNS Server"
+msgstr "DNS 服务器"
+
+msgid "DNS Spoof"
+msgstr "DNS 欺骗"
+
+msgid "DONE"
+msgstr "完成"
+
+msgid "DRY"
+msgstr "除湿"
+
+msgid "DST"
+msgstr "目的地"
+
+msgid "Dashboard"
+msgstr "仪表盘"
+
+msgid "Data"
+msgstr "数据"
+
+msgid "Deauth"
+msgstr "解除认证"
+
+msgid "Deauth Iface"
+msgstr "解除认证接口"
+
+msgid "Decode"
+msgstr "解码"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "Delete button?"
+msgstr "删除此按钮？"
+
+msgid "Delete file?"
+msgstr "删除文件？"
+
+msgid "Delete remote?"
+msgstr "删除遥控器？"
+
+msgid "Delete tag?"
+msgstr "删除标签？"
+
+#, python-brace-format
+msgid ""
+"Delete {name}?\n"
+"This cannot be undone."
+msgstr ""
+"删除 {name}？\n"
+"此操作无法撤销。"
+
+msgid "Description"
+msgstr "描述"
+
+msgid "Detail"
+msgstr "详情"
+
+msgid "Details"
+msgstr "详情"
+
+msgid "Detect"
+msgstr "检测"
+
+msgid ""
+"Detects rogue APs impersonating known networks.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop scan\n"
+"ESC     Exit\n"
+msgstr ""
+"检测冒充已知网络的仿冒 AP。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止扫描\n"
+"ESC     退出\n"
+
+msgid "Device"
+msgstr "设备"
+
+msgid "Device Finder"
+msgstr "设备定位"
+
+msgid "Device MAC"
+msgstr "设备 MAC"
+
+msgid "Device MAC address (for pair/connect/disconnect/info)"
+msgstr "设备 MAC 地址（用于配对/连接/断开/信息）"
+
+msgid "Did it react?"
+msgstr "设备有反应吗？"
+
+msgid "Dig"
+msgstr "Dig"
+
+msgid "Digital signs"
+msgstr "数字标牌"
+
+msgid "Directory not empty"
+msgstr "目录非空"
+
+msgid "Directory/prefix for log files"
+msgstr "日志文件的目录/前缀"
+
+msgid "Disable Client Attacks"
+msgstr "禁用客户端攻击"
+
+msgid "Disc players"
+msgstr "影碟机"
+
+msgid "Discard"
+msgstr "放弃"
+
+msgid "Discard changes?"
+msgstr "放弃更改？"
+
+msgid "Discard?"
+msgstr "放弃？"
+
+msgid "Disconnect?"
+msgstr "断开连接？"
+
+msgid ""
+"Discovers IP cameras on the local network and attempts default "
+"credentials.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Scan / stop; select camera\n"
+"5       Switch scan mode (LAN / Single)\n"
+"▲▼      Navigate camera list\n"
+"▶       Camera list view\n"
+"ESC     Exit / go back\n"
+msgstr ""
+"发现局域网内的 IP 摄像头，并尝试默认凭据。\n"
+"\n"
+"# 操作\n"
+"OK / 4  扫描 / 停止；选择摄像头\n"
+"5       切换扫描模式（局域网 / 单个）\n"
+"▲▼      浏览摄像头列表\n"
+"▶       摄像头列表视图\n"
+"ESC     退出 / 返回\n"
+
+msgid ""
+"Discovers associated Wi-Fi client stations.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Open the selected client\n"
+"5       Change sort order\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+"发现已关联的 Wi-Fi 客户端站点。\n"
+"\n"
+"# 操作\n"
+"OK / 4  打开选中的客户端\n"
+"5       更改排序方式\n"
+"▲▼      滚动\n"
+"ESC     退出\n"
+
+msgid ""
+"Discovers hosts on the LAN using ARP requests.\n"
+"\n"
+"# Controls\n"
+"OK      Run scan\n"
+"ESC     Exit\n"
+msgstr ""
+"使用 ARP 请求发现局域网内的主机。\n"
+"\n"
+"# 操作\n"
+"OK      运行扫描\n"
+"ESC     退出\n"
+
+msgid "Dismiss"
+msgstr "关闭"
+
+msgid ""
+"Displays flint firmware version, hardware info, and license.\n"
+"\n"
+"# Controls\n"
+"ESC     Exit\n"
+msgstr ""
+"显示 flint 固件版本、硬件信息及许可证。\n"
+"\n"
+"# 操作\n"
+"ESC     退出\n"
+
+msgid ""
+"Displays live GPS coordinates, altitude, and fix quality.\n"
+"\n"
+"# Controls\n"
+"OK      Refresh fix\n"
+"ESC     Exit\n"
+msgstr ""
+"实时显示 GPS 坐标、海拔和定位质量。\n"
+"\n"
+"# 操作\n"
+"OK      刷新定位\n"
+"ESC     退出\n"
+
+msgid "Domain"
+msgstr "域名"
+
+msgid "Domain/IP"
+msgstr "域名/IP"
+
+msgid "Don't move"
+msgstr "请勿移动"
+
+msgid "Done"
+msgstr "完成"
+
+#, python-brace-format
+msgid "Done! {n} files saved."
+msgstr "完成！已保存 {n} 个文件。"
+
+#, python-brace-format
+msgid "Done! {n} remote saved."
+msgid_plural "Done! {n} remotes saved."
+msgstr[0] "完成！已保存 {n} 个遥控器。"
+
+#, python-brace-format
+msgid "Done: {cameras} cams, {streams} streams"
+msgstr "完成：{cameras} 个摄像头，{streams} 个流"
+
+msgid "Download"
+msgstr "下载"
+
+msgid "Download failed."
+msgstr "下载失败。"
+
+msgid "Downloaded files can't be deleted."
+msgstr "已下载的文件无法删除。"
+
+#, python-brace-format
+msgid "Downloaded files: {files}. Press OK."
+msgstr "已下载文件：{files}。按 OK。"
+
+msgid "Downloaded remotes can't be deleted."
+msgstr "已下载的遥控器无法删除。"
+
+msgid "Downloading..."
+msgstr "下载中…"
+
+msgid "Drop"
+msgstr "丢弃"
+
+msgid "Dummy"
+msgstr "占位"
+
+msgid ""
+"Dummy tool\n"
+"Press BACK to exit"
+msgstr ""
+"占位工具\n"
+"按 BACK 退出"
+
+msgid "Dump Mode"
+msgstr "转储模式"
+
+msgid "Dump interface parameters to stdout (non-interactive)"
+msgstr "将接口参数转储到标准输出（非交互模式）"
+
+msgid "EAPOL INJECT"
+msgstr "EAPOL 注入"
+
+msgid "EAPOL Inject"
+msgstr "EAPOL 注入"
+
+#, python-brace-format
+msgid "EAPOL: {value_0}"
+msgstr "EAPOL: {value_0}"
+
+msgid "EDITOR"
+msgstr "编辑器"
+
+msgid "EFFECTIVE"
+msgstr "有效"
+
+msgid "EJECT"
+msgstr "弹出"
+
+msgid "EMULATE"
+msgstr "模拟"
+
+msgid "EMV CARD"
+msgstr "EMV 卡"
+
+msgid "EMV READ"
+msgstr "EMV 读取"
+
+msgid "EMV Read"
+msgstr "EMV 读取"
+
+msgid "ENC"
+msgstr "加密"
+
+msgid "ERR"
+msgstr "错误"
+
+#, python-brace-format
+msgid "ERR: {error}"
+msgstr "错误: {error}"
+
+#, python-brace-format
+msgid "ERR: {err}"
+msgstr "错误: {err}"
+
+#, python-brace-format
+msgid "ERR: {value_0}"
+msgstr "错误: {value_0}"
+
+msgid "ERROR"
+msgstr "错误"
+
+msgid "ERROR:"
+msgstr "错误："
+
+msgid "ERROR: AUTH NOT READY"
+msgstr "错误：认证未就绪"
+
+msgid "ERROR: quickjs not installed"
+msgstr "错误：未安装 quickjs"
+
+#, python-brace-format
+msgid "ERROR: {value_0}"
+msgstr "错误: {value_0}"
+
+msgid "ESSID"
+msgstr "ESSID"
+
+msgid "EVIL PORTAL"
+msgstr "虚假门户"
+
+msgid "EVIL PORTAL ○●"
+msgstr "虚假门户 ○●"
+
+msgid "EVIL PORTAL ●○"
+msgstr "虚假门户 ●○"
+
+msgid "EVIL TWIN DETECT"
+msgstr "双生 AP 检测"
+
+msgid "EVIL TWIN — ATTACK"
+msgstr "双生 AP — 攻击"
+
+msgid "EVIL TWIN — CREDS"
+msgstr "双生 AP — 凭据"
+
+msgid "EVIL TWIN — SCAN"
+msgstr "双生 AP — 扫描"
+
+msgid "EXIT"
+msgstr "退出"
+
+msgid "EXPIRY"
+msgstr "有效期"
+
+msgid "Each signal it hears shows up here."
+msgstr "每个听到的信号都会显示在这里。"
+
+msgid "Edit"
+msgstr "编辑"
+
+msgid "Egg"
+msgstr "彩蛋"
+
+msgid "Empty directory"
+msgstr "空目录"
+
+msgid "Empty remote. 4 to learn."
+msgstr "空遥控器。按 4 学习。"
+
+msgid "Emulating"
+msgstr "模拟中"
+
+#, python-brace-format
+msgid "Emulation stopped — {summary}"
+msgstr "模拟已停止 — {summary}"
+
+msgid "Emule"
+msgstr "模拟"
+
+msgid "Enabling monitor mode..."
+msgstr "正在启用监听模式…"
+
+msgid "Encoder"
+msgstr "编码器"
+
+msgid "Encryption"
+msgstr "加密方式"
+
+msgid "Error"
+msgstr "错误"
+
+#, python-brace-format
+msgid "Error: {error}"
+msgstr "错误：{error}"
+
+msgid "Europe / Middle East"
+msgstr "欧洲 / 中东"
+
+msgid "Eval"
+msgstr "求值"
+
+msgid "Event Count"
+msgstr "事件数量"
+
+msgid "Every signal heard is logged"
+msgstr "每个听到的信号都会被记录"
+
+msgid "Evil Portal"
+msgstr "虚假门户"
+
+msgid "Evil Twin"
+msgstr "双生 AP"
+
+msgid "Exit"
+msgstr "退出"
+
+msgid "Exit after listing (non-interactive)"
+msgstr "列出后退出（非交互模式）"
+
+msgid "Exit app"
+msgstr "退出应用"
+
+#, python-brace-format
+msgid "Expires {expiry}"
+msgstr "有效期至 {expiry}"
+
+msgid "Expiry not shared"
+msgstr "未提供有效期"
+
+msgid ""
+"Exploits the MouseJack vulnerability in wireless mice (nRF24L01+).\n"
+"\n"
+"The target you will inject into is always highlighted in cyan in the\n"
+"list, and shown in the badge above it.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target device\n"
+"OK      Inject keystrokes\n"
+"5       Re-scan for devices (4 = Inject)\n"
+"ESC     Exit\n"
+msgstr ""
+"利用无线鼠标（nRF24L01+）的 MouseJack 漏洞。\n"
+"\n"
+"将要注入的目标会在列表中以青色高亮，并显示在上方的徽标中。\n"
+"\n"
+"# 操作\n"
+"▲▼      选择目标设备\n"
+"OK      注入按键\n"
+"5       重新扫描设备（4 = 注入）\n"
+"ESC     退出\n"
+
+msgid "Export"
+msgstr "导出"
+
+msgid "Extended Adv"
+msgstr "扩展广播"
+
+msgid "Extra Args"
+msgstr "额外参数"
+
+msgid "FF"
+msgstr "快进"
+
+msgid "FIELD"
+msgstr "字段"
+
+msgid "FILE"
+msgstr "文件"
+
+msgid "FILE MANAGER"
+msgstr "文件管理器"
+
+msgid "FINDMY BEACON"
+msgstr "FINDMY 信标"
+
+msgid "FIRMWARE"
+msgstr "固件"
+
+msgid "FIX OK"
+msgstr "定位正常"
+
+#, python-brace-format
+msgid "FOUND {n} NETWORK:"
+msgid_plural "FOUND {n} NETWORKS:"
+msgstr[0] "找到 {n} 个网络："
+
+msgid "FOUND!"
+msgstr "已找到！"
+
+msgid "FREQ"
+msgstr "频率"
+
+msgid "FREQUENCY"
+msgstr "频率"
+
+msgid "FSK remote: flint can't send it yet."
+msgstr "FSK 遥控器：flint 暂不支持发送。"
+
+msgid "Face"
+msgstr "面孔"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Fans"
+msgstr "风扇"
+
+msgid "Fewer bits = faster. 12 is a good start."
+msgstr "位数越少越快。从 12 位开始是不错的选择。"
+
+msgid "Field"
+msgstr "字段"
+
+msgid "File"
+msgstr "文件"
+
+msgid "File Manager"
+msgstr "文件管理器"
+
+#, python-brace-format
+msgid "File: {value_0}"
+msgstr "文件: {value_0}"
+
+msgid "Filter BSSID"
+msgstr "过滤 BSSID"
+
+msgid "Filter BSSID File"
+msgstr "过滤 BSSID 文件"
+
+msgid "Filter ESSID"
+msgstr "过滤 ESSID"
+
+msgid "Filter Mode"
+msgstr "过滤模式"
+
+msgid "Filter by AP BSSID"
+msgstr "按 AP BSSID 过滤"
+
+msgid "Filter by encryption type"
+msgstr "按加密类型过滤"
+
+msgid ""
+"Find a Wi-Fi device by walking toward it — pick a network (hidden ones\n"
+"show up too) or one of its connected clients, then listen: the beep\n"
+"speeds up and rises in pitch as you get closer.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Open the selected network's clients\n"
+"5       Hunt the selected network directly (it may be the device itself)\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+"靠近走动以定位 Wi-Fi 设备 — 选择一个网络（隐藏网络也会\n"
+"显示）或其某个已连接客户端，然后监听：越靠近，蜂鸣声\n"
+"越快、音调越高。\n"
+"\n"
+"# 操作\n"
+"OK / 4  打开选中网络的客户端\n"
+"5       直接追踪该网络（它本身可能就是目标）\n"
+"▲▼      滚动\n"
+"ESC     退出\n"
+
+msgid "FindMy Beacon"
+msgstr "FindMy 信标"
+
+msgid "Finished"
+msgstr "已完成"
+
+msgid "Firm"
+msgstr "固件"
+
+msgid ""
+"Firmware copied, but the device has not rebooted yet. Reboot now to load "
+"it."
+msgstr "固件已复制，但设备尚未重启。请立即重启以加载固件。"
+
+msgid "First TTL"
+msgstr "起始 TTL"
+
+msgid "First socat address (e.g. TCP-LISTEN:4444,reuseaddr)"
+msgstr "第一个 socat 地址（例如 TCP-LISTEN:4444,reuseaddr）"
+
+msgid ""
+"Floods nearby devices with Bluetooth Low Energy advertisement packets.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop spam\n"
+"◄ ►     Change setting\n"
+"▲▼      Navigate rows\n"
+"ESC     Exit\n"
+msgstr ""
+"向附近设备泛洪发送蓝牙低功耗广播包。\n"
+"\n"
+"# 操作\n"
+"OK / 4  开始 / 停止轰炸\n"
+"◄ ►     更改设置\n"
+"▲▼      浏览各行\n"
+"ESC     退出\n"
+
+msgid "Focus"
+msgstr "聚焦"
+
+msgid "Focus only on AP-side PMKID (no deauth/client attacks)"
+msgstr "仅聚焦 AP 侧 PMKID（不进行解除认证/客户端攻击）"
+
+#, python-brace-format
+msgid "Focused on {name}"
+msgstr "已聚焦于 {name}"
+
+msgid "Follow"
+msgstr "跟随"
+
+msgid "Follow Redirects"
+msgstr "跟随重定向"
+
+msgid "Follow mode (hop with connection)"
+msgstr "跟随模式（随连接跳转）"
+
+msgid "Follow specific BD_ADDR (leave empty for all)"
+msgstr "跟踪特定 BD_ADDR（留空表示全部）"
+
+msgid "Force Discover"
+msgstr "强制发现"
+
+msgid "Format"
+msgstr "格式"
+
+#, python-brace-format
+msgid "Found 1 AP"
+msgid_plural "Found {n} APs"
+msgstr[0] "找到 {n} 个接入点"
+
+msgid "Fping"
+msgstr "Fping"
+
+msgid "Frames"
+msgstr "帧"
+
+#, python-brace-format
+msgid "Free {free:.0f}G"
+msgstr "剩余 {free:.0f}G"
+
+#, python-brace-format
+msgid "Free {free:.1f}G"
+msgstr "剩余 {free:.1f}G"
+
+msgid "Freq Analyzer"
+msgstr "频率分析仪"
+
+#, python-brace-format
+msgid "Frequency: {freq:.2f} MHz"
+msgstr "频率: {freq:.2f} MHz"
+
+msgid "GAME OVER"
+msgstr "游戏结束"
+
+msgid ""
+"GATT attribute protocol tool for BLE devices.\n"
+"\n"
+"# Controls\n"
+"OK      Run\n"
+"ESC     Exit\n"
+msgstr ""
+"面向 BLE 设备的 GATT 属性协议工具。\n"
+"\n"
+"# 操作\n"
+"OK      运行\n"
+"ESC     退出\n"
+
+msgid "GATT operation to perform"
+msgstr "要执行的 GATT 操作"
+
+msgid "GENERATING..."
+msgstr "生成中…"
+
+msgid "GPS"
+msgstr "GPS"
+
+msgid "GPS INFO"
+msgstr "GPS 信息"
+
+msgid "GPS Info"
+msgstr "GPS 信息"
+
+msgid "GREEN"
+msgstr "绿"
+
+msgid "Games"
+msgstr "游戏"
+
+msgid "Gatttool"
+msgstr "Gatttool"
+
+msgid "Generate targets from local network interface"
+msgstr "从本地网络接口生成目标"
+
+msgid ""
+"Generates reverse-shell and exploitation payloads for various platforms.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate options\n"
+"◄ ►     Change value\n"
+"OK      Generate\n"
+"ESC     Previous step (exit from the first screen)\n"
+msgstr ""
+"为多种平台生成反弹 shell 与渗透载荷。\n"
+"\n"
+"# 操作\n"
+"▲▼      浏览选项\n"
+"◄ ►     更改数值\n"
+"OK      生成\n"
+"ESC     返回上一步（在首屏退出）\n"
+
+msgid "Get DB"
+msgstr "获取数据库"
+
+msgid "Gets thousands of community Sub-GHz"
+msgstr "获取上千个社区 Sub-GHz"
+
+msgid "Gets thousands of ready-made remotes"
+msgstr "获取上千个现成遥控器"
+
+msgid "Got it! OK names it, 4 retries."
+msgstr "已捕获！OK 命名，4 重试。"
+
+msgid "Grab Banners"
+msgstr "抓取 Banner"
+
+msgid "HANDSHAKE CAPTURE"
+msgstr "握手捕获"
+
+#, python-brace-format
+msgid "HDOP {v:.1f}"
+msgstr "HDOP {v:.1f}"
+
+msgid "HEAT+"
+msgstr "制热+"
+
+msgid "HEAT-"
+msgstr "制热-"
+
+#, python-brace-format
+msgid "HID device unavailable: {error}"
+msgstr "HID 设备不可用：{error}"
+
+msgid "HOSTS"
+msgstr "主机"
+
+msgid "HS"
+msgstr "HS"
+
+msgid "HUMAN DETECTOR"
+msgstr "人体探测"
+
+msgid "HUNT"
+msgstr "追踪"
+
+msgid "Handle"
+msgstr "句柄"
+
+msgid "Handshake"
+msgstr "握手"
+
+msgid "Handshake Capture"
+msgstr "握手捕获"
+
+#, python-brace-format
+msgid "Handshake! ({count})"
+msgstr "握手成功！({count})"
+
+msgid "Header"
+msgstr "标头"
+
+msgid "Header to send (e.g. Content-Type: application/json)"
+msgstr "要发送的标头（例如 Content-Type: application/json）"
+
+msgid "Heard it, but could not record."
+msgstr "已听到信号，但无法录制。"
+
+msgid "Hex Value"
+msgstr "十六进制值"
+
+msgid "Hex value to write to handle"
+msgstr "要写入句柄的十六进制值"
+
+msgid "Hide Disclaimers"
+msgstr "隐藏免责声明"
+
+msgid "Hold the real remote 5-10 cm from the"
+msgstr "将真实遥控器放在距离 5-10 厘米处，对准"
+
+msgid "Home"
+msgstr "主页"
+
+msgid "Hop"
+msgstr "跳频"
+
+#, python-brace-format
+msgid "Hopping · {freq:.2f} MHz"
+msgstr "跳频中 · {freq:.2f} MHz"
+
+msgid "Host"
+msgstr "主机"
+
+msgid "Host or CIDR range to scan (e.g. 192.168.1.0/24)"
+msgstr "要扫描的主机或 CIDR 范围（例如 192.168.1.0/24）"
+
+msgid "Hosts, CIDR, or space-separated IPs"
+msgstr "主机、CIDR 或以空格分隔的 IP"
+
+msgid "Hosts/CIDR"
+msgstr "主机/CIDR"
+
+msgid ""
+"Human Detector uses Wi-Fi beacon RSSI variance to detect motion.\n"
+"\n"
+"OK / 4: Calib — calibrate (stand still, room empty)\n"
+"5 / 6:  Raise / lower the detection threshold\n"
+"TAB / 7: Toggle between simple view and radar view\n"
+"ESC:    Exit\n"
+"\n"
+"Simple view:\n"
+"- Bar: current motion level (red = above threshold)\n"
+"- PRESENCE/CLEAR: detection state\n"
+"- Graph: 60-second motion history\n"
+"\n"
+"Radar view:\n"
+"- Sweep arm: rotates every 6 s, brighter when motion detected\n"
+"- Blips: each AP as a contact (strong = close, weak = far)\n"
+"- Ripples: ping effect when sweep crosses a contact\n"
+"\n"
+msgstr ""
+"人体探测使用 Wi-Fi 信标 RSSI 波动来检测移动。\n"
+"\n"
+"OK / 4：Calib — 校准（站立不动，房间无人）\n"
+"5 / 6：  提高 / 降低检测阈值\n"
+"TAB / 7：在简洁视图和雷达视图之间切换\n"
+"ESC：    退出\n"
+"\n"
+"简洁视图：\n"
+"- 柱状图：当前移动等级（红色 = 超过阈值）\n"
+"- PRESENCE/CLEAR：检测状态\n"
+"- 曲线图：60 秒移动历史\n"
+"\n"
+"雷达视图：\n"
+"- 扫描臂：每 6 秒旋转一次，检测到移动时变亮\n"
+"- 光点：每个 AP 作为一个接触点（强 = 近，弱 = 远）\n"
+"- 波纹：扫描臂经过接触点时的 ping 效果\n"
+"\n"
+
+msgid "Hunt"
+msgstr "追踪"
+
+msgid "ICMP Mode"
+msgstr "ICMP 模式"
+
+msgid "IDLE"
+msgstr "空闲"
+
+msgid "IFACE"
+msgstr "接口"
+
+msgid "INFO"
+msgstr "信息"
+
+msgid "INPUT"
+msgstr "输入"
+
+msgid "INTERVAL"
+msgstr "间隔"
+
+msgid "INVALID SETTINGS"
+msgstr "设置无效"
+
+msgid "IP"
+msgstr "IP"
+
+msgid "IP, CIDR, or range"
+msgstr "IP、CIDR 或范围"
+
+msgid "IP, CIDR, or range to scan"
+msgstr "要扫描的 IP、CIDR 或范围"
+
+#, python-brace-format
+msgid "IP: {ip}"
+msgstr "IP: {ip}"
+
+#, python-brace-format
+msgid "IP: {value_0}"
+msgstr "IP: {value_0}"
+
+msgid "IR"
+msgstr "IR"
+
+msgid "IR > Settings, then press OK to retry."
+msgstr "IR > 设置，然后按 OK 重试。"
+
+msgid "IR REMOTE"
+msgstr "IR 遥控"
+
+msgid "IR Remote"
+msgstr "IR 遥控"
+
+msgid "Idle"
+msgstr "空闲"
+
+msgid "Iface"
+msgstr "Iface"
+
+#, python-brace-format
+msgid "Iface:   {iface}"
+msgstr "接口:   {iface}"
+
+#, python-brace-format
+msgid "Iface:  {iface}"
+msgstr "接口:  {iface}"
+
+#, python-brace-format
+msgid "Iface: {iface}"
+msgstr "接口: {iface}"
+
+msgid "Ignore Local"
+msgstr "忽略本地"
+
+msgid "Inactivity timeout in seconds (0=disabled)"
+msgstr "空闲超时秒数（0=禁用）"
+
+msgid "Inject"
+msgstr "注入"
+
+msgid ""
+"Injects EAPOL deauthentication frames to force handshakes.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop\n"
+"5       Switch mode\n"
+"ESC     Exit\n"
+msgstr ""
+"注入 EAPOL 解除认证帧以强制触发握手。\n"
+"\n"
+"# 操作\n"
+"OK / 4  开始 / 停止\n"
+"5       切换模式\n"
+"ESC     退出\n"
+
+msgid "Inline script"
+msgstr "内联脚本"
+
+msgid "Insecure"
+msgstr "不安全"
+
+msgid "Install"
+msgstr "安装"
+
+msgid "Install hooks on PC:"
+msgstr "在 PC 上安装钩子："
+
+msgid ""
+"Interactive Bluetooth controller shell.\n"
+"\n"
+"# Controls\n"
+"OK      Run\n"
+"ESC     Exit\n"
+msgstr ""
+"交互式蓝牙控制器 shell。\n"
+"\n"
+"# 操作\n"
+"OK      运行\n"
+"ESC     退出\n"
+
+msgid "Interface"
+msgstr "接口"
+
+msgid "Interface for monitor mode + deauth frames"
+msgstr "用于监听模式 + 解除认证帧的接口"
+
+msgid "Interface for rogue AP (hostapd)"
+msgstr "仿冒 AP（hostapd）使用的接口"
+
+msgid "Internal:"
+msgstr "内部："
+
+msgid "Internet"
+msgstr "互联网"
+
+msgid "Interval"
+msgstr "间隔"
+
+msgid "Interval (ms)"
+msgstr "间隔（毫秒）"
+
+msgid "Interval (s)"
+msgstr "间隔（秒）"
+
+msgid "Is it a Flipper Sub-GHz .sub file?"
+msgstr "这是 Flipper Sub-GHz 的 .sub 文件吗？"
+
+msgid "Iw"
+msgstr "Iw"
+
+msgid "JS Interpreter"
+msgstr "JS 解释器"
+
+msgid "JS OUTPUT"
+msgstr "JS 输出"
+
+msgid "JS RUNNER"
+msgstr "JS 运行器"
+
+msgid "JS Runner"
+msgstr "JS 运行器"
+
+msgid "Join"
+msgstr "加入"
+
+msgid "KARMA ATTACK"
+msgstr "KARMA 攻击"
+
+#, python-brace-format
+msgid "KARMA — AP {tab_indicator}"
+msgstr "KARMA — AP {tab_indicator}"
+
+#, python-brace-format
+msgid "KARMA — CREDS {tab_indicator}"
+msgstr "KARMA — 凭据 {tab_indicator}"
+
+msgid "KARMA — PROBES"
+msgstr "KARMA — 探测"
+
+msgid "KB"
+msgstr "KB"
+
+msgid "KEY"
+msgstr "密钥"
+
+msgid "KEY ATTACK"
+msgstr "密钥攻击"
+
+msgid "KEY FOUND"
+msgstr "密钥已找到"
+
+msgid "KEY FOUND!"
+msgstr "密钥已找到！"
+
+msgid "KIND"
+msgstr "类型"
+
+msgid "Karma Attack"
+msgstr "KARMA 攻击"
+
+msgid "Keep it aimed at the TV until it finishes."
+msgstr "持续对准电视直到发送完成。"
+
+msgid "Keep it legal."
+msgstr "请遵守法律规定。"
+
+msgid "Keep pressing your remote."
+msgstr "持续按遥控器。"
+
+msgid "Kept in ~/.flint/subghz as a Flipper .sub."
+msgstr "以 Flipper .sub 格式保存在 ~/.flint/subghz 中。"
+
+#, python-brace-format
+msgid "Key 0x{key:X}"
+msgstr "密钥 0x{key:X}"
+
+msgid "Key A"
+msgstr "密钥 A"
+
+msgid "Key B"
+msgstr "密钥 B"
+
+msgid "Key not found"
+msgstr "未找到密钥"
+
+msgid "Key not found in either search space."
+msgstr "两个搜索空间中均未找到密钥。"
+
+#, python-brace-format
+msgid "Key {type}  {key}"
+msgstr "密钥 {type}  {key}"
+
+msgid "Key1"
+msgstr "Key1"
+
+msgid "Key2"
+msgstr "Key2"
+
+#, python-brace-format
+msgid "Keys:  {value_0}"
+msgstr "密钥:  {value_0}"
+
+#, python-brace-format
+msgid "Keys: {value_0}  Time: {value_1}"
+msgstr "密钥: {value_0}  耗时: {value_1}"
+
+msgid "Kismet"
+msgstr "Kismet"
+
+msgid "LAN"
+msgstr "LAN"
+
+#, python-brace-format
+msgid "LAN: {count} hosts"
+msgstr "局域网：{count} 台主机"
+
+msgid "LAST"
+msgstr "上次"
+
+msgid "LAT"
+msgstr "纬度"
+
+msgid "LED lights"
+msgstr "LED 灯"
+
+msgid "LEN"
+msgstr "长度"
+
+msgid "LHOST"
+msgstr "LHOST"
+
+msgid "LINES"
+msgstr "行数"
+
+msgid "LISTEN"
+msgstr "监听"
+
+msgid "LISTENER"
+msgstr "监听器"
+
+msgid "LIVE"
+msgstr "实时"
+
+msgid "LON"
+msgstr "经度"
+
+msgid "LORA RADIO"
+msgstr "LORA 无线电"
+
+msgid "LPORT"
+msgstr "LPORT"
+
+msgid "LVL"
+msgstr "级别"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Last Seen"
+msgstr "最后出现"
+
+#, python-brace-format
+msgid "Last: {value_0}"
+msgstr "上次: {value_0}"
+
+msgid "Launch"
+msgstr "启动"
+
+msgid "Launch the AP directly for this SSID; leave empty to only monitor probes"
+msgstr "直接为该 SSID 启动 AP；留空则仅监控探测请求"
+
+msgid "Layout"
+msgstr "布局"
+
+msgid "Learn"
+msgstr "学习"
+
+msgid "Learn new remote"
+msgstr "学习新遥控器"
+
+msgid "Legend"
+msgstr "图例"
+
+msgid "License"
+msgstr "许可证"
+
+msgid "Limit reached. Send it, or save it."
+msgstr "已达上限。发送或保存它。"
+
+msgid "List"
+msgstr "列表"
+
+msgid "Listen"
+msgstr "监听"
+
+msgid "Listener"
+msgstr "监听器"
+
+#, python-brace-format
+msgid "Listening on {freq:.2f} MHz"
+msgstr "正在监听 {freq:.2f} MHz"
+
+msgid "Listening..."
+msgstr "监听中…"
+
+msgid "Listing files..."
+msgstr "正在列出文件…"
+
+msgid "Live"
+msgstr "实时"
+
+msgid ""
+"Live capture and display of 802.11 packets in monitor mode.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+"在监听模式下实时捕获并显示 802.11 数据包。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止\n"
+"▲▼      滚动\n"
+"ESC     退出\n"
+
+msgid ""
+"Live frame-rate counter over nexmon monitor mode on the onboard\n"
+"WiFi chip (CardputerZero only). No radiotap, no injection — this\n"
+"counts frames, it does not decode them.\n"
+"\n"
+"Requires nexmon firmware active first (Wi-Fi > Settings > Firmware).\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit (stops monitor mode)\n"
+msgstr ""
+"基于板载 WiFi 芯片的 nexmon 监听模式的实时帧率计数器\n"
+"（仅限 CardputerZero）。无 radiotap，无注入 — 只统计帧数，\n"
+"不解码。\n"
+"\n"
+"需先激活 nexmon 固件（Wi-Fi > 设置 > 固件）。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止\n"
+"ESC     退出（停止监听模式）\n"
+
+msgid "Live signal strength across the band"
+msgstr "整个频段的实时信号强度"
+
+msgid "LoRa"
+msgstr "LoRa"
+
+msgid "LoRa Radio"
+msgstr "LoRa 无线电"
+
+msgid "Loading…"
+msgstr "加载中…"
+
+msgid "Local Net"
+msgstr "本地网络"
+
+msgid "Local adapter interface"
+msgstr "本地适配器接口"
+
+msgid "Lock"
+msgstr "锁定"
+
+msgid "Locked on the strongest signal."
+msgstr "已锁定最强信号。"
+
+msgid "Log"
+msgstr "日志"
+
+msgid "Log Prefix"
+msgstr "日志前缀"
+
+msgid "Loot"
+msgstr "战果"
+
+msgid "MAC"
+msgstr "MAC"
+
+msgid "MAC TRACKER"
+msgstr "MAC 追踪"
+
+#, python-brace-format
+msgid "MAC: {value_0}"
+msgstr "MAC: {value_0}"
+
+msgid "MANAGED"
+msgstr "托管模式"
+
+msgid "MD5"
+msgstr "MD5"
+
+msgid "MENU"
+msgstr "菜单"
+
+msgid "ML READY"
+msgstr "ML 就绪"
+
+msgid "MODE"
+msgstr "模式"
+
+msgid "MODIFIED"
+msgstr "已修改"
+
+msgid "MONITOR"
+msgstr "监听"
+
+msgid "MONITOR ON · wlan0"
+msgstr "监听开启 · wlan0"
+
+msgid "MONITORING"
+msgstr "监听中"
+
+#, python-brace-format
+msgid "MOVE: {name}"
+msgstr "移动：{name}"
+
+msgid "MULTI-SSID"
+msgstr "多 SSID"
+
+msgid "MUTE"
+msgstr "静音"
+
+msgid "Manufacturer"
+msgstr "厂商"
+
+msgid "Masscan"
+msgstr "Masscan"
+
+msgid "Max Hops"
+msgstr "最大跳数"
+
+msgid "Max Time"
+msgstr "最长时间"
+
+msgid "Maybe that one!"
+msgstr "可能是这个！"
+
+msgid "Menu"
+msgstr "菜单"
+
+msgid "Meters & sensors"
+msgstr "仪表与传感器"
+
+msgid "Method"
+msgstr "方法"
+
+msgid "Mfg"
+msgstr "厂商"
+
+msgid "Mimic: not supported on this hardware"
+msgstr "Mimic：此硬件不支持"
+
+msgid "Missing dep: pip install cryptography"
+msgstr "缺少依赖：pip install cryptography"
+
+msgid "Missing or bad Frequency."
+msgstr "频率缺失或无效。"
+
+msgid "Missing target or wordlist"
+msgstr "缺少目标或密码字典"
+
+msgid "Mode"
+msgstr "模式"
+
+#, python-brace-format
+msgid "Mode:    {mode}"
+msgstr "模式:    {mode}"
+
+#, python-brace-format
+msgid "Mode: {mode}"
+msgstr "模式: {mode}"
+
+msgid "Modules to auto-start (comma-separated)"
+msgstr "自启动的模块（用逗号分隔）"
+
+msgid "Monitor mode WiFi interface (must support monitor mode)"
+msgstr "监听模式 WiFi 接口（必须支持监听模式）"
+
+msgid "Monitor mode interface"
+msgstr "监听模式接口"
+
+msgid "Monitor mode is per capture tool"
+msgstr "监听模式按捕获工具单独设置"
+
+msgid "Monitor mode stops working."
+msgstr "监听模式将停止工作。"
+
+msgid "Monitor mode works after the reboot."
+msgstr "重启后监听模式才可用。"
+
+msgid "Monitor on/off is per-tool — see"
+msgstr "监听开关按工具单独设置 — 参见"
+
+msgid "Monitor-mode interface"
+msgstr "监听模式接口"
+
+msgid "Monitors"
+msgstr "监视器"
+
+msgid ""
+"Monitors Wi-Fi traffic and flags deviations from a learned baseline.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop monitoring\n"
+"4…8     The actions shown in the footer:\n"
+"        Start/Stop, Train on current traffic, Clear alerts\n"
+"◄ ►     Switch view (Live / Alerts / Stats)\n"
+"▲▼      Scroll alerts\n"
+"ESC     Exit\n"
+msgstr ""
+"监控 Wi-Fi 流量，并标记偏离已学习基线的异常。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止监控\n"
+"4…8     页脚显示的操作：\n"
+"        开始/停止，基于当前流量训练，清除告警\n"
+"◄ ►     切换视图（实时 / 告警 / 统计）\n"
+"▲▼      滚动告警\n"
+"ESC     退出\n"
+
+msgid "MouseJack"
+msgstr "MouseJack"
+
+msgid "Move"
+msgstr "移动"
+
+msgid "Msfvenom"
+msgstr "Msfvenom"
+
+msgid "Mtr"
+msgstr "Mtr"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "NA + EU"
+msgstr "北美 + 欧洲"
+
+msgid "NAME"
+msgstr "名称"
+
+msgid "NDEF"
+msgstr "NDEF"
+
+msgid "NEEDS ADJUSTMENT:"
+msgstr "需要调整："
+
+msgid "NETWORKS"
+msgstr "网络"
+
+msgid "NEW FOLDER"
+msgstr "新建文件夹"
+
+msgid "NEXMON SNIFFER"
+msgstr "NEXMON 嗅探器"
+
+msgid "NEXT"
+msgstr "下一个"
+
+msgid "NFC"
+msgstr "NFC"
+
+msgid "NFC - READ"
+msgstr "NFC - 读取"
+
+msgid "NFC - WRITE"
+msgstr "NFC - 写入"
+
+msgid "NFC APDU"
+msgstr "NFC APDU"
+
+msgid "NO"
+msgstr "否"
+
+msgid "NO FIX"
+msgstr "无定位"
+
+msgid "NO MODEL"
+msgstr "无型号"
+
+msgid "NO NETWORKS FOUND."
+msgstr "未找到网络。"
+
+msgid "NO PROTOCOL MATCHED"
+msgstr "未匹配到协议"
+
+msgid "NO RESULT"
+msgstr "无结果"
+
+#, python-brace-format
+msgid "NO TIMING DATA FOR: {protocol}"
+msgstr "无 {protocol} 的时序数据"
+
+msgid "NOT CONNECTED"
+msgstr "未连接"
+
+msgid "NOT FOUND"
+msgstr "未找到"
+
+msgid "NOT SET: WEB SETUP ON 1ST LOGIN"
+msgstr "未设置：首次登录时在网页端设置"
+
+msgid "NRF24 MOUSEJACK"
+msgstr "NRF24 MOUSEJACK"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Name + IP"
+msgstr "名称 + IP"
+
+msgid "Name cannot be empty"
+msgstr "名称不能为空"
+
+msgid "Name not shared"
+msgstr "未提供姓名"
+
+msgid "Name this remote"
+msgstr "为此遥控器命名"
+
+msgid "Navigate"
+msgstr "浏览"
+
+msgid "Nbtscan"
+msgstr "Nbtscan"
+
+msgid "Needs Wi-Fi. ~150 MB, many files."
+msgstr "需要 Wi-Fi。约 150 MB，包含大量文件。"
+
+msgid "Needs Wi-Fi. ~18 MB download."
+msgstr "需要 Wi-Fi。下载约 18 MB。"
+
+msgid "Net"
+msgstr "网络"
+
+msgid "Net Info"
+msgstr "网络信息"
+
+msgid "Netcat"
+msgstr "Netcat"
+
+msgid "Nets"
+msgstr "网络"
+
+msgid "Network"
+msgstr "网络"
+
+msgid "Network interface to bind to"
+msgstr "要绑定的网络接口"
+
+msgid "New"
+msgstr "新建"
+
+msgid "New Folder"
+msgstr "新建文件夹"
+
+msgid "New ID"
+msgstr "新建 ID"
+
+msgid "New Search"
+msgstr "新建搜索"
+
+msgid "Next"
+msgstr "下一个"
+
+msgid "Nmap"
+msgstr "Nmap"
+
+msgid "Nmcli"
+msgstr "Nmcli"
+
+msgid "No .cap files found"
+msgstr "未找到 .cap 文件"
+
+msgid "No APs. Press TAB to scan."
+msgstr "没有 AP。按 TAB 扫描。"
+
+msgid "No Colors"
+msgstr "无颜色"
+
+msgid "No DB Lookup"
+msgstr "不查询数据库"
+
+msgid "No DNS"
+msgstr "不解析 DNS"
+
+msgid "No Dups"
+msgstr "无重复"
+
+msgid "No Fail"
+msgstr "不显示失败"
+
+msgid "No Hop"
+msgstr "不跳频"
+
+msgid "No LoRa hardware"
+msgstr "没有 LoRa 硬件"
+
+msgid "No Logging"
+msgstr "不记录日志"
+
+msgid "No NFC hardware detected"
+msgstr "未检测到 NFC 硬件"
+
+msgid "No Recursive"
+msgstr "不递归"
+
+msgid "No alerts"
+msgstr "暂无告警"
+
+msgid "No beacons"
+msgstr "暂无信标"
+
+msgid "No cameras found yet"
+msgstr "暂未发现摄像头"
+
+msgid "No card number"
+msgstr "无卡号"
+
+msgid "No client selected"
+msgstr "未选择客户端"
+
+msgid "No clients found"
+msgstr "未找到客户端"
+
+msgid "No codes for selection"
+msgstr "该选择没有可用代码"
+
+msgid "No codes here."
+msgstr "此处没有代码。"
+
+msgid "No credentials captured yet."
+msgstr "尚未捕获到凭据。"
+
+msgid "No credentials yet."
+msgstr "尚无凭据。"
+
+msgid "No data"
+msgstr "暂无数据"
+
+msgid "No device selected"
+msgstr "未选择设备"
+
+msgid "No devices connected to this network yet"
+msgstr "尚无设备连接到此网络"
+
+msgid "No frames captured"
+msgstr "未捕获到帧"
+
+msgid "No interfaces"
+msgstr "没有接口"
+
+msgid "No known protocol matched this recording."
+msgstr "此录制未匹配到已知协议。"
+
+msgid "No messages."
+msgstr "没有消息。"
+
+msgid "No networks found"
+msgstr "未找到网络"
+
+msgid "No packets to save"
+msgstr "没有可保存的数据包"
+
+msgid "No peers found"
+msgstr "未找到对端"
+
+msgid ""
+"No permission for the HID device. If BadKB was just installed or updated,"
+" reboot the device once so the new permissions apply."
+msgstr "没有 HID 设备权限。如果 BadKB 刚刚安装或更新，请重启设备一次以使新权限生效。"
+
+msgid "No protocol matched"
+msgstr "未匹配到协议"
+
+msgid "No remote heard on any frequency."
+msgstr "未在任何频率上检测到遥控器信号。"
+
+msgid "No sessions"
+msgstr "没有会话"
+
+msgid "No tag found"
+msgstr "未找到标签"
+
+msgid "No targets found."
+msgstr "未找到目标。"
+
+msgid "No threats detected"
+msgstr "未检测到威胁"
+
+msgid "No valid handshake in file"
+msgstr "文件中没有有效的握手"
+
+msgid "No waveform for this protocol yet."
+msgstr "此协议暂无波形。"
+
+msgid "No wordlists found"
+msgstr "未找到密码字典"
+
+msgid "No? OK tries again."
+msgstr "不是吗？按 OK 再试一次。"
+
+msgid "North America / Asia"
+msgstr "北美 / 亚洲"
+
+#, python-brace-format
+msgid "Not a Sub-GHz file ({filetype})."
+msgstr "不是 Sub-GHz 文件 ({filetype})。"
+
+msgid "Not a bank card"
+msgstr "不是银行卡"
+
+#, python-brace-format
+msgid "Not enough traffic ({samples} samples, need {required})"
+msgstr "流量不足（已有 {samples} 个样本，需要 {required} 个）"
+
+msgid "Not found"
+msgstr "未找到"
+
+msgid "Not saved yet."
+msgstr "尚未保存。"
+
+msgid "Nothing captured yet. Press OK to start sniffing."
+msgstr "尚未捕获任何内容。按 OK 开始嗅探。"
+
+msgid "Nothing heard."
+msgstr "未听到任何信号。"
+
+msgid "Nothing heard. Hold the remote closer."
+msgstr "未听到任何信号。请将遥控器靠近一些。"
+
+msgid "Nothing was sent."
+msgstr "未发送任何内容。"
+
+msgid "Nslookup"
+msgstr "Nslookup"
+
+msgid "Number of HCI events to capture (0=unlimited)"
+msgstr "要捕获的 HCI 事件数量（0=不限）"
+
+msgid "Number of packets (0=unlimited for deauth)"
+msgstr "数据包数量（解除认证时 0=不限）"
+
+msgid "OFF"
+msgstr "关"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "OK records. Press the remote a few times."
+msgstr "OK 开始录制。请多按几次遥控器。"
+
+msgid "OK sends it. Stand near the receiver."
+msgstr "OK 发送。请站在接收器附近。"
+
+msgid "OK sends this code."
+msgstr "OK 发送此代码。"
+
+msgid "OK sends this code. ◄► fine-tunes."
+msgstr "OK 发送此代码。◄► 微调。"
+
+msgid "OK to restart"
+msgstr "OK 重新开始"
+
+msgid "OK to start"
+msgstr "OK 开始"
+
+msgid "OK tries all again."
+msgstr "OK 再次全部尝试。"
+
+msgid "OK: start capture"
+msgstr "OK：开始捕获"
+
+msgid "OK=restart"
+msgstr "OK=重新开始"
+
+msgid "ON"
+msgstr "开"
+
+msgid "ONBOARD (NEXMON)"
+msgstr "板载（NEXMON）"
+
+msgid "Off, dry, cool, heat"
+msgstr "关闭、除湿、制冷、制热"
+
+msgid "Offensive security firmware"
+msgstr "攻防安全固件"
+
+msgid ""
+"Offline WPA/WPA2 dictionary attack against a captured handshake.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select handshake / wordlist\n"
+"OK      Start crack\n"
+"ESC     Exit\n"
+msgstr ""
+"针对已捕获握手的离线 WPA/WPA2 字典攻击。\n"
+"\n"
+"# 操作\n"
+"▲▼      选择握手文件 / 密码字典\n"
+"OK      开始破解\n"
+"ESC     退出\n"
+
+msgid "On/off, brightness, colour"
+msgstr "开关、亮度、颜色"
+
+msgid "Onboard (nexmon)"
+msgstr "板载（nexmon）"
+
+msgid "Open"
+msgstr "打开"
+
+msgid "Open .ir files, learned or from a database"
+msgstr "打开 .ir 文件（学习得到或来自数据库）"
+
+msgid "Open Only"
+msgstr "仅打开"
+
+msgid "Open Saved > Community Database and"
+msgstr "打开 已保存 > 社区数据库，并"
+
+msgid "Open Saved remotes > Community Database and"
+msgstr "打开 已保存遥控器 > 社区数据库，并"
+
+msgid "Operation"
+msgstr "操作"
+
+msgid "Optional DNS server to query (e.g. 8.8.8.8)"
+msgstr "要查询的可选 DNS 服务器（例如 8.8.8.8）"
+
+msgid "Optional encoder (empty = none)"
+msgstr "可选编码器（留空 = 无）"
+
+msgid "Or copy .ir files to ~/.flint/ir."
+msgstr "或将 .ir 文件复制到 ~/.flint/ir。"
+
+msgid "Output"
+msgstr "输出"
+
+msgid "Output .cap file prefix"
+msgstr "输出 .cap 文件前缀"
+
+msgid "Output File"
+msgstr "输出文件"
+
+msgid "Output Format"
+msgstr "输出格式"
+
+msgid "Output filename prefix (leave empty for no file output)"
+msgstr "输出文件名前缀（留空表示不输出文件）"
+
+msgid "PACKET MONITOR"
+msgstr "数据包监控"
+
+#, python-brace-format
+msgid "PACKET MONITOR · {mode_label}"
+msgstr "数据包监控 · {mode_label}"
+
+msgid "PACKETS"
+msgstr "数据包"
+
+msgid "PAGES"
+msgstr "页数"
+
+msgid "PAN"
+msgstr "PAN"
+
+msgid "PASSIVE"
+msgstr "被动"
+
+msgid "PASSWORD"
+msgstr "密码"
+
+msgid "PAUSE"
+msgstr "暂停"
+
+msgid "PAUSED"
+msgstr "已暂停"
+
+msgid "PAYLOAD"
+msgstr "载荷"
+
+msgid "PAYLOAD READY"
+msgstr "载荷就绪"
+
+msgid "PCAP Output"
+msgstr "PCAP 输出"
+
+msgid "PHONE"
+msgstr "电话"
+
+msgid "PID"
+msgstr "PID"
+
+msgid "PIN TRIES"
+msgstr "PIN 尝试次数"
+
+#, python-brace-format
+msgid "PIN: {value_0}"
+msgstr "PIN: {value_0}"
+
+msgid "PKTS"
+msgstr "数据包"
+
+msgid "PLAY"
+msgstr "播放"
+
+msgid "PMKID Capture"
+msgstr "PMKID 捕获"
+
+msgid "POLLING"
+msgstr "轮询中"
+
+msgid "PONG"
+msgstr "PONG"
+
+msgid "PORT"
+msgstr "端口"
+
+msgid "PORT SAVED"
+msgstr "端口已保存"
+
+msgid "PORT: 1-65535"
+msgstr "端口: 1-65535"
+
+#, python-brace-format
+msgid "PORT: {port}"
+msgstr "端口: {port}"
+
+msgid "POST body data"
+msgstr "POST 请求体数据"
+
+msgid "POWER"
+msgstr "电源"
+
+msgid "PPS"
+msgstr "PPS"
+
+msgid "PRESENCE"
+msgstr "有人"
+
+msgid "PREV"
+msgstr "上一个"
+
+msgid "PROBE SCAN"
+msgstr "探测扫描"
+
+msgid "PROTO"
+msgstr "协议"
+
+msgid "PROTOCOL"
+msgstr "协议"
+
+msgid "PROTOCOL DEFINITION:"
+msgstr "协议定义："
+
+msgid "PSA BRUTEFORCE"
+msgstr "PSA 暴力破解"
+
+msgid "PSA Bruteforce"
+msgstr "PSA 暴力破解"
+
+#, python-brace-format
+msgid "PSK: {value_0}"
+msgstr "PSK: {value_0}"
+
+msgid "PWNAGOTCHI"
+msgstr "PWNAGOTCHI"
+
+msgid "PWR"
+msgstr "功率"
+
+msgid "Packet Sniffer"
+msgstr "数据包嗅探器"
+
+msgid "Packets to send (0 = continuous)"
+msgstr "要发送的数据包数（0 = 持续发送）"
+
+#, python-brace-format
+msgid "Packets: {value_0}"
+msgstr "数据包: {value_0}"
+
+msgid "Parsable"
+msgstr "可解析"
+
+msgid ""
+"Passive BLE device scanner (hcitool lescan --duplicates).\n"
+"\n"
+"Discovers nearby BLE devices by address and advertised name.\n"
+"\n"
+"# Controls\n"
+"OK      Start scan / stop scan (resume with OK again)\n"
+"4       Clear list\n"
+"ESC     Exit (stops the scan)\n"
+msgstr ""
+"被动 BLE 设备扫描器（hcitool lescan --duplicates）。\n"
+"\n"
+"按地址和广播名称发现附近的 BLE 设备。\n"
+"\n"
+"# 操作\n"
+"OK      开始扫描 / 停止扫描（再按 OK 恢复）\n"
+"4       清空列表\n"
+"ESC     退出（会停止扫描）\n"
+
+msgid ""
+"Passively monitors 802.11 beacon frames and lists nearby APs.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+"被动监听 802.11 信标帧，并列出附近的 AP。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止\n"
+"▲▼      滚动\n"
+"ESC     退出\n"
+
+msgid "Password"
+msgstr "密码"
+
+msgid "Path for .pcapng output file (convert with hcxpcapngtool)"
+msgstr ".pcapng 输出文件路径（可用 hcxpcapngtool 转换）"
+
+msgid ""
+"Path to file with target BSSIDs (one per line); leave empty to target all"
+" APs"
+msgstr "包含目标 BSSID 的文件路径（每行一个）；留空表示以全部 AP 为目标"
+
+msgid "Path to the file to serve"
+msgstr "要提供服务的文件路径"
+
+msgid "Path to write generated payload"
+msgstr "生成载荷的写入路径"
+
+msgid "Path to write the generated payload"
+msgstr "生成载荷的写入路径"
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "Paused"
+msgstr "已暂停"
+
+#, python-brace-format
+msgid "Paused on {freq:.2f} MHz"
+msgstr "已暂停于 {freq:.2f} MHz"
+
+msgid "Payload"
+msgstr "载荷"
+
+msgid "Payload Gen"
+msgstr "载荷生成"
+
+msgid "Payloads"
+msgstr "载荷"
+
+#, python-brace-format
+msgid "Peak {freq:.3f} MHz"
+msgstr "峰值 {freq:.3f} MHz"
+
+#, python-brace-format
+msgid "Peak {freq:.3f} MHz  {rssi:.0f} dBm"
+msgstr "峰值 {freq:.3f} MHz  {rssi:.0f} dBm"
+
+msgid "Permission Request"
+msgstr "权限请求"
+
+msgid "Phone"
+msgstr "电话"
+
+msgid "Pick"
+msgstr "选择"
+
+msgid "Pick another brand or a region,"
+msgstr "选择其他品牌或地区，"
+
+msgid "Ping"
+msgstr "Ping"
+
+#, python-brace-format
+msgid "Ping sweep {subnet}.0/24…"
+msgstr "Ping 扫描 {subnet}.0/24…"
+
+msgid "Pkts"
+msgstr "数据包"
+
+msgid "Place a blank tag"
+msgstr "放置一张空白标签"
+
+msgid "Place a contactless bank"
+msgstr "放置一张非接触式银行卡"
+
+msgid "Place a tag on the"
+msgstr "将标签放在"
+
+msgid "Place an ISO-DEP card"
+msgstr "放置一张 ISO-DEP 卡"
+
+msgid "Place the tag flat on the reader,"
+msgstr "将标签平放在读卡器上，"
+
+msgid ""
+"Placeholder tool for testing and development.\n"
+"\n"
+"# Controls\n"
+"OK      No-op\n"
+"ESC     Exit\n"
+msgstr ""
+"用于测试和开发的占位工具。\n"
+"\n"
+"# 操作\n"
+"OK      无操作\n"
+"ESC     退出\n"
+
+msgid "Plain"
+msgstr "明文"
+
+msgid "Platform"
+msgstr "平台"
+
+msgid "Point at the device,"
+msgstr "对准设备，"
+
+msgid "Point your real remote at"
+msgstr "将真实遥控器对准"
+
+msgid ""
+"Point-to-point LoRa transceiver using the SX1262 module.\n"
+"\n"
+"# Controls\n"
+"OK      Transmit a test packet\n"
+"5       Listen: start receiving (4 = Send)\n"
+"ESC     Exit\n"
+msgstr ""
+"使用 SX1262 模块的点对点 LoRa 收发器。\n"
+"\n"
+"# 操作\n"
+"OK      发送测试数据包\n"
+"5       监听：开始接收（4 = 发送）\n"
+"ESC     退出\n"
+
+msgid "Pong"
+msgstr "Pong"
+
+msgid "Port"
+msgstr "端口"
+
+msgid "Port scan mode (no data send)"
+msgstr "端口扫描模式（不发送数据）"
+
+msgid "Portal"
+msgstr "门户"
+
+#, python-brace-format
+msgid "Portal: {value_0}"
+msgstr "门户: {value_0}"
+
+msgid "Ports"
+msgstr "端口"
+
+msgid "Ports to scan (e.g. 80,443 or 1-1024)"
+msgstr "要扫描的端口（例如 80,443 或 1-1024）"
+
+msgid "Ports to scan, e.g. 22,80,443 or 1-1024 (empty = default)"
+msgstr "要扫描的端口，例如 22,80,443 或 1-1024（留空 = 默认）"
+
+msgid "Power, input, menu"
+msgstr "电源、输入源、菜单"
+
+msgid "Power, source, play"
+msgstr "电源、信源、播放"
+
+msgid "Power, speed, timer"
+msgstr "电源、风速、定时"
+
+msgid "Power, volume, channel"
+msgstr "电源、音量、频道"
+
+msgid "Power, volume, play"
+msgstr "电源、音量、播放"
+
+msgid "Present to a reader."
+msgstr "靠近读卡器。"
+
+msgid "Press OK to download the community payload library."
+msgstr "按 OK 下载社区载荷库。"
+
+msgid "Press OK to serve & catch shell"
+msgstr "按 OK 开始提供服务并捕获 shell"
+
+msgid "Press OK to start sniffing"
+msgstr "按 OK 开始嗅探"
+
+msgid "Press OK, then key your remote."
+msgstr "按 OK，然后按下遥控器上的按键。"
+
+msgid "Press OK, then press your remote."
+msgstr "按 OK，然后按下遥控器。"
+
+msgid "Press OK, then use your remote"
+msgstr "按 OK，然后使用你的遥控器"
+
+msgid "Press TAB to scan"
+msgstr "按 TAB 扫描"
+
+msgid "Press buttons on your remote."
+msgstr "按下遥控器上的按钮。"
+
+msgid "Press the remote again."
+msgstr "再次按下遥控器。"
+
+msgid "Press your remote a few times,"
+msgstr "多按几次遥控器，"
+
+msgid "Press your remote: the bar should jump."
+msgstr "按下遥控器：柱状图应有反应。"
+
+msgid "Probes"
+msgstr "探测"
+
+#, python-brace-format
+msgid "Probes ({value_0}):"
+msgstr "探测 ({value_0})："
+
+msgid "Product"
+msgstr "型号"
+
+#, python-brace-format
+msgid "Progress: {pct}%"
+msgstr "进度: {pct}%"
+
+msgid "Projectors"
+msgstr "投影仪"
+
+msgid "Promiscuous"
+msgstr "混杂模式"
+
+#, python-brace-format
+msgid "Protocol not supported yet: {protocol}"
+msgstr "暂不支持协议：{protocol}"
+
+msgid "Pwnd"
+msgstr "已入侵"
+
+#, python-brace-format
+msgid "Pwr: {value_0} dBm   Pkts: {value_1}"
+msgstr "功率: {value_0} dBm   数据包: {value_1}"
+
+msgid "Queries/Hop"
+msgstr "查询数/跳"
+
+msgid "Query Type"
+msgstr "查询类型"
+
+msgid "Quiet"
+msgstr "安静模式"
+
+msgid "RADIO"
+msgstr "无线电"
+
+msgid "RADIO IS OFF"
+msgstr "无线电已关闭"
+
+msgid "RADIO OFF"
+msgstr "无线电已关闭"
+
+msgid "RADIO UPDATING..."
+msgstr "无线电更新中…"
+
+#, python-brace-format
+msgid "RAM  {used}/{total}"
+msgstr "内存  {used}/{total}"
+
+#, python-brace-format
+msgid "RAM  {used}MB"
+msgstr "内存  {used}MB"
+
+msgid "RATE"
+msgstr "速率"
+
+msgid "RAW"
+msgstr "原始"
+
+msgid "RAW file has no RAW_Data."
+msgstr "RAW 文件没有 RAW_Data。"
+
+msgid "RAW recording"
+msgstr "RAW 录制"
+
+#, python-brace-format
+msgid "RAW {n} pulses"
+msgstr "RAW {n} 个脉冲"
+
+#, python-brace-format
+msgid "REC {elapsed:4.1f}s"
+msgstr "录制 {elapsed:4.1f}s"
+
+msgid "RECEIVED SIGNAL:"
+msgstr "收到信号："
+
+msgid "RECENT"
+msgstr "最近"
+
+msgid "RED"
+msgstr "红"
+
+msgid "RENAME"
+msgstr "重命名"
+
+msgid "REPEAT with no previous line to repeat"
+msgstr "无前一行可重复时的 REPEAT"
+
+msgid "RESTORE DEFAULTS"
+msgstr "恢复默认设置"
+
+msgid "REW"
+msgstr "快退"
+
+msgid "RF"
+msgstr "射频"
+
+msgid "RF BRUTEFORCE"
+msgstr "RF 暴力破解"
+
+msgid "RF Bruteforce"
+msgstr "RF 暴力破解"
+
+msgid "RF SCAN & COPY"
+msgstr "RF 扫描与复制"
+
+msgid "RF SIGNAL GEN"
+msgstr "RF 信号发生器"
+
+msgid "RF SPECTRUM"
+msgstr "RF 频谱"
+
+msgid "RF Scan"
+msgstr "RF 扫描"
+
+msgid "RF Signal Gen"
+msgstr "RF 信号发生器"
+
+msgid "RF Spectrum"
+msgstr "RF 频谱"
+
+msgid "RF module not found (CC1101)."
+msgstr "未找到 RF 模块（CC1101）。"
+
+msgid "ROLE"
+msgstr "角色"
+
+msgid "RSSI"
+msgstr "RSSI"
+
+#, python-brace-format
+msgid "RSSI {rssi}dBm  SNR {snr}dB"
+msgstr "RSSI {rssi}dBm  SNR {snr}dB"
+
+#, python-brace-format
+msgid "RSSI: {rssi_str}"
+msgstr "RSSI: {rssi_str}"
+
+msgid "RUN"
+msgstr "运行"
+
+msgid "RUNNING"
+msgstr "运行中"
+
+#, python-brace-format
+msgid "RX {rx}  TX {tx}"
+msgstr "RX {rx}  TX {tx}"
+
+msgid "Radar"
+msgstr "雷达"
+
+msgid "Radio"
+msgstr "无线电"
+
+#, python-brace-format
+msgid "Radio error, OK retries: {error}"
+msgstr "无线电错误，按 OK 重试：{error}"
+
+msgid "Radio updating..."
+msgstr "无线电更新中…"
+
+msgid "Rand"
+msgstr "随机"
+
+msgid "Rate (pps)"
+msgstr "速率（包/秒）"
+
+msgid "Re-listen"
+msgstr "重新监听"
+
+msgid "Re-poll"
+msgstr "重新轮询"
+
+msgid "Re-run"
+msgstr "重新运行"
+
+msgid "Read"
+msgstr "读取"
+
+msgid "Read All"
+msgstr "读取全部"
+
+msgid "Read File"
+msgstr "读取文件"
+
+msgid "Read RAW"
+msgstr "原始读取"
+
+msgid "Read all readable characteristics"
+msgstr "读取所有可读特征值"
+
+msgid "Read and replay HCI events from file"
+msgstr "从文件读取并重放 HCI 事件"
+
+msgid "Reading the tag..."
+msgstr "读取标签中…"
+
+msgid "Reading..."
+msgstr "读取中…"
+
+msgid ""
+"Reads public data from a contactless bank card: PAN, expiry, cardholder\n"
+"name, country/currency, CVM list, and a transaction log when the card\n"
+"exposes one. No PIN, no key -- this is the same public data any\n"
+"contactless terminal reads, and EMV cards answer it to any reader.\n"
+"\n"
+"Only ISO 14443-4A (ISO-DEP over NFC-A) cards are reachable with this\n"
+"hardware.\n"
+"\n"
+"# Controls\n"
+"OK      Retry the read; in the details, save the result\n"
+"ESC     Exit; in the details, back to the retry screen\n"
+msgstr ""
+"读取非接触式银行卡的公开数据：PAN、有效期、持卡人姓名、\n"
+"国家/货币、CVM 列表，以及卡片提供时的交易日志。无需 PIN，\n"
+"无需密钥——这与任何非接触式终端能读到的公开数据相同，\n"
+"EMV 卡会对任何读卡器响应这些信息。\n"
+"\n"
+"此硬件只能访问 ISO 14443-4A（基于 NFC-A 的 ISO-DEP）卡片。\n"
+"\n"
+"# 操作\n"
+"OK      重试读取；在详情页中保存结果\n"
+"ESC     退出；在详情页中返回重试界面\n"
+
+msgid "Ready to hack!"
+msgstr "准备就绪，开始行动！"
+
+msgid "Ready. OK=TX  TAB=RX"
+msgstr "就绪。OK=发送  TAB=接收"
+
+msgid "Reboot"
+msgstr "重启"
+
+msgid "Rebooting automatically..."
+msgstr "正在自动重启…"
+
+#, python-brace-format
+msgid "Recognized: {protocol} (serial={serial:X} counter={counter})"
+msgstr "已识别：{protocol}（序列号={serial:X} 计数器={counter}）"
+
+msgid "Recommended: keep eth0 connected."
+msgstr "建议：保持 eth0 连接。"
+
+msgid "Record"
+msgstr "录制"
+
+msgid "Record anything, replay it exactly"
+msgstr "录制任何信号，精确回放"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Region"
+msgstr "地区"
+
+#, python-brace-format
+msgid "Region {region}"
+msgstr "地区 {region}"
+
+msgid "Remote"
+msgstr "遥控器"
+
+msgid "Remote Bluetooth address (e.g. AA:BB:CC:DD:EE:FF)"
+msgstr "远程蓝牙地址（例如 AA:BB:CC:DD:EE:FF）"
+
+#, python-brace-format
+msgid "Remote: {name}"
+msgstr "遥控器: {name}"
+
+msgid "Remotes & sensors"
+msgstr "遥控器与传感器"
+
+msgid "Rename"
+msgstr "重命名"
+
+msgid "Rename file"
+msgstr "重命名文件"
+
+#, python-brace-format
+msgid "Renamed to {name}"
+msgstr "已重命名为 {name}"
+
+msgid "Replace file?"
+msgstr "替换文件？"
+
+msgid "Replay"
+msgstr "回放"
+
+msgid "Reply"
+msgstr "回复"
+
+msgid "Repo"
+msgstr "Repo"
+
+msgid "Rescan"
+msgstr "重新扫描"
+
+msgid "Reset"
+msgstr "重置"
+
+msgid ""
+"Reset layout, connection, manufacturer, product, VID and PID to their "
+"defaults?"
+msgstr "将布局、连接方式、厂商、型号、VID 和 PID 重置为默认值？"
+
+msgid "Resolve"
+msgstr "解析"
+
+msgid ""
+"Responds to DNS queries with a spoofed IP address.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit\n"
+msgstr ""
+"使用伪造 IP 地址响应 DNS 查询。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止\n"
+"ESC     退出\n"
+
+msgid ""
+"Responds to probe requests with a matching AP to lure clients.\n"
+"\n"
+"# Controls\n"
+"OK / 5  Launch the AP for the selected probe\n"
+"4       Watch: start / stop probe monitoring\n"
+"ESC     Exit\n"
+msgstr ""
+"以匹配的 AP 响应探测请求，诱骗客户端连接。\n"
+"\n"
+"# 操作\n"
+"OK / 5  为选中的探测启动 AP\n"
+"4       Watch：开始 / 停止探测监控\n"
+"ESC     退出\n"
+
+msgid "Restart"
+msgstr "重新启动"
+
+msgid "Restore"
+msgstr "恢复"
+
+msgid "Restoring..."
+msgstr "恢复中…"
+
+msgid "Result"
+msgstr "结果"
+
+msgid "Resume"
+msgstr "继续"
+
+msgid "Retransmits"
+msgstr "重传"
+
+msgid "Retries"
+msgstr "重试次数"
+
+msgid "Retry"
+msgstr "重试"
+
+msgid "Revert"
+msgstr "还原"
+
+msgid "Rotate"
+msgstr "旋转"
+
+#, python-brace-format
+msgid "Rounds:  {value_0}"
+msgstr "轮数:  {value_0}"
+
+msgid "Run"
+msgstr "运行"
+
+msgid "Run or manage your scripts"
+msgstr "运行或管理你的脚本"
+
+msgid "Run: pip install quickjs"
+msgstr "执行：pip install quickjs"
+
+msgid ""
+"Runs JavaScript payloads via a Ducky-style HID attack.\n"
+"\n"
+"# Controls\n"
+"OK      Run selected script\n"
+"▲▼      Navigate scripts\n"
+"ESC     Exit\n"
+msgstr ""
+"通过 Ducky 风格的 HID 攻击运行 JavaScript 载荷。\n"
+"\n"
+"# 操作\n"
+"OK      运行选中的脚本\n"
+"▲▼      浏览脚本\n"
+"ESC     退出\n"
+
+msgid "SAMPLES"
+msgstr "样本"
+
+msgid "SAT"
+msgstr "卫星"
+
+msgid "SAVE"
+msgstr "保存"
+
+msgid "SAVED"
+msgstr "已保存"
+
+msgid "SCANNED"
+msgstr "已扫描"
+
+msgid "SCANNING"
+msgstr "扫描中"
+
+msgid "SCANNING 2.4GHz..."
+msgstr "正在扫描 2.4GHz…"
+
+msgid "SCANNING NETWORKS..."
+msgstr "正在扫描网络…"
+
+msgid "SCANNING..."
+msgstr "扫描中…"
+
+msgid "SCN"
+msgstr "SCN"
+
+msgid "SCORE"
+msgstr "得分"
+
+msgid "SD card:"
+msgstr "SD 卡："
+
+msgid "SEC"
+msgstr "秒"
+
+#, python-brace-format
+msgid "SECTOR {sector:02d}"
+msgstr "扇区 {sector:02d}"
+
+msgid "SELECT NETWORK"
+msgstr "选择网络"
+
+msgid "SENDING"
+msgstr "发送中"
+
+msgid "SERIAL"
+msgstr "序列号"
+
+msgid "SERVING"
+msgstr "提供服务中"
+
+msgid "SESSION"
+msgstr "会话"
+
+msgid "SESSIONS"
+msgstr "会话"
+
+msgid "SIZE"
+msgstr "大小"
+
+msgid "SNAKE"
+msgstr "贪吃蛇"
+
+msgid "SNIFFER"
+msgstr "嗅探器"
+
+msgid "SNR"
+msgstr "SNR"
+
+#, python-brace-format
+msgid "SPD {v:.1f}km/h"
+msgstr "速度 {v:.1f}km/h"
+
+msgid "SPD+"
+msgstr "速度+"
+
+msgid "SPD-"
+msgstr "速度-"
+
+msgid "SPEED"
+msgstr "速度"
+
+msgid "SRC"
+msgstr "源"
+
+msgid "SRC→DST"
+msgstr "源→目的"
+
+msgid "SSID"
+msgstr "SSID"
+
+msgid "SSID preset to broadcast"
+msgstr "要广播的预设 SSID"
+
+#, python-brace-format
+msgid "SSID:     {ssid}"
+msgstr "SSID:     {ssid}"
+
+#, python-brace-format
+msgid "SSID:   {ssid_label}"
+msgstr "SSID:   {ssid_label}"
+
+msgid "SSIDs"
+msgstr "SSID 列表"
+
+msgid "STATION SCAN"
+msgstr "站点扫描"
+
+msgid "STATUS"
+msgstr "状态"
+
+msgid "STATUS: RUNNING"
+msgstr "状态：运行中"
+
+msgid "STATUS: STOPPED"
+msgstr "状态：已停止"
+
+msgid "STOP"
+msgstr "停止"
+
+msgid "STOPPED"
+msgstr "已停止"
+
+msgid "STR"
+msgstr "强度"
+
+msgid "STREAK"
+msgstr "连胜"
+
+msgid "SUB-GHZ"
+msgstr "SUB-GHZ"
+
+msgid "SUBGHZ WARDRIVING"
+msgstr "SUBGHZ 巡测"
+
+msgid "SUBS"
+msgstr "字幕"
+
+msgid "SWEEP"
+msgstr "扫频"
+
+msgid "SWING"
+msgstr "摆风"
+
+msgid "SYN"
+msgstr "SYN"
+
+msgid "SYSMON"
+msgstr "系统监视"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Save As"
+msgstr "另存为"
+
+msgid "Save To File"
+msgstr "保存到文件"
+
+msgid "Save captured HCI events to file"
+msgstr "将已捕获的 HCI 事件保存到文件"
+
+msgid "Save failed. Try OK again."
+msgstr "保存失败。再次按 OK 重试。"
+
+#, python-brace-format
+msgid "Save failed: {error}"
+msgstr "保存失败：{error}"
+
+msgid "Save read result"
+msgstr "保存读取结果"
+
+msgid "Save signal"
+msgstr "保存信号"
+
+msgid "Save to file (- for stdout)"
+msgstr "保存到文件（- 表示标准输出）"
+
+msgid "Saved"
+msgstr "已保存"
+
+#, python-brace-format
+msgid "Saved as {name}"
+msgstr "已保存为 {name}"
+
+msgid "Saved remotes"
+msgstr "已保存遥控器"
+
+msgid "Saved tags"
+msgstr "已保存标签"
+
+msgid "Saved to your loot folder."
+msgstr "已保存到你的战果文件夹。"
+
+#, python-brace-format
+msgid "Saved {filename}"
+msgstr "已保存 {filename}"
+
+msgid "Saved."
+msgstr "已保存。"
+
+#, python-brace-format
+msgid "Saved: {filename}"
+msgstr "已保存：{filename}"
+
+#, python-brace-format
+msgid "Saved: {name}. 4 learns another."
+msgstr "已保存：{name}。按 4 学习下一个。"
+
+#, python-brace-format
+msgid "Saved: {value}"
+msgstr "已保存：{value}"
+
+msgid "Scan"
+msgstr "扫描"
+
+msgid "Scan Only"
+msgstr "仅扫描"
+
+msgid "Scan any tag"
+msgstr "扫描任意标签"
+
+msgid "Scan failed"
+msgstr "扫描失败"
+
+msgid "Scanning for networks..."
+msgstr "正在扫描网络…"
+
+msgid "Scanning for threats..."
+msgstr "正在扫描威胁…"
+
+msgid "Scanning probes..."
+msgstr "正在扫描探测请求…"
+
+msgid "Scanning..."
+msgstr "扫描中…"
+
+msgid ""
+"Scans for nearby Wi-Fi access points and displays their details.\n"
+"\n"
+"# Controls\n"
+"OK      Scan\n"
+"▲▼      Scroll results\n"
+"ESC     Exit\n"
+msgstr ""
+"扫描附近的 Wi-Fi 接入点并显示详情。\n"
+"\n"
+"# 操作\n"
+"OK      扫描\n"
+"▲▼      滚动结果\n"
+"ESC     退出\n"
+
+msgid "Screen"
+msgstr "屏幕"
+
+msgid "Screens"
+msgstr "屏幕"
+
+msgid "Script path"
+msgstr "脚本路径"
+
+msgid "Scroll"
+msgstr "滚动"
+
+msgid "Search was cancelled."
+msgstr "搜索已取消。"
+
+msgid "Searching key space..."
+msgstr "搜索密钥空间中…"
+
+msgid "Sec"
+msgstr "秒"
+
+msgid "Sec Level"
+msgstr "安全级别"
+
+msgid "Second socat address (e.g. STDOUT or TCP:host:port)"
+msgstr "第二个 socat 地址（例如 STDOUT 或 TCP:host:port）"
+
+#, python-brace-format
+msgid "Sector {done}/{total}"
+msgstr "扇区 {done}/{total}"
+
+msgid "Select"
+msgstr "选择"
+
+#, python-brace-format
+msgid "Selected {n}x"
+msgstr "已选中 {n} 次"
+
+#, python-brace-format
+msgid "Selected {selected}x · {reads} reads · {writes} writes"
+msgstr "已选中 {selected} 次 · 读取 {reads} 次 · 写入 {writes} 次"
+
+msgid "Send"
+msgstr "发送"
+
+msgid "Send deauth to force re-association"
+msgstr "发送解除认证帧以强制重新关联"
+
+#, python-brace-format
+msgid "Send failed, try again: {error}"
+msgstr "发送失败，请重试：{error}"
+
+msgid "Send failed."
+msgstr "发送失败。"
+
+#, python-brace-format
+msgid "Send failed: {error}"
+msgstr "发送失败：{error}"
+
+msgid "Send it now, or save it for later."
+msgstr "立即发送，或保存以备后用。"
+
+msgid "Send it, or save it for later."
+msgstr "发送它，或保存以备后用。"
+
+#, python-brace-format
+msgid "Sending key {done}/{total}"
+msgstr "正在发送按键 {done}/{total}"
+
+msgid "Sending keystrokes…"
+msgstr "正在发送按键…"
+
+msgid "Sending..."
+msgstr "发送中…"
+
+msgid ""
+"Sends 802.11 deauthentication frames to disconnect clients.\n"
+"\n"
+"# Controls\n"
+"▲▼      Select target\n"
+"OK      Start / stop attack\n"
+"ESC     Exit\n"
+msgstr ""
+"发送 802.11 解除认证帧以断开客户端连接。\n"
+"\n"
+"# 操作\n"
+"▲▼      选择目标\n"
+"OK      开始 / 停止攻击\n"
+"ESC     退出\n"
+
+msgid ""
+"Sends IR power-off codes for hundreds of TV models.\n"
+"Aim the device's IR window at the TV (within a few\n"
+"metres) and press OK. The TV switches off when it\n"
+"hears the code made for its brand.\n"
+"\n"
+"# Controls\n"
+"OK         Start; pause while sending; send the\n"
+"           focused code while paused\n"
+"4          Resume the automatic blast (while paused)\n"
+"◄ ►        Change selection; fine-tune the focused\n"
+"           code one at a time while paused\n"
+"ESC        Cancel a running blast / leave the result screen; exit when "
+"idle\n"
+"▲▼         Switch focus (Region / Brand), when idle\n"
+"\n"
+"# Notes\n"
+"The focused row decides what is sent:\n"
+"Region = every code of the region,\n"
+"Brand = only that brand's codes.\n"
+"A code that fails to send is skipped and\n"
+"counted; the run stops only if the device\n"
+"keeps failing.\n"
+"Pausing lets you step through the list with\n"
+"◄ ► and fire OK on just one code at a time —\n"
+"useful for zeroing in on the right one once\n"
+"you've seen the TV react.\n"
+msgstr ""
+"为数百种电视机型发送红外关机代码。\n"
+"将设备的红外窗口对准电视（几米以内），然后按 OK。\n"
+"电视听到为其品牌制作的代码后就会关闭。\n"
+"\n"
+"# 操作\n"
+"OK         开始；发送中暂停；暂停时发送当前\n"
+"           选中的代码\n"
+"4          恢复自动批量发送（暂停时）\n"
+"◄ ►        更改选择；暂停时逐个微调当前\n"
+"           选中的代码\n"
+"ESC        取消正在进行的批量发送 / 离开结果页；空闲时退出\n"
+"▲▼         切换焦点（地区 / 品牌），空闲时\n"
+"\n"
+"# 说明\n"
+"当前聚焦的行决定发送内容：\n"
+"地区 = 该地区的所有代码，\n"
+"品牌 = 仅该品牌的代码。\n"
+"发送失败的代码会被跳过并计数；只有\n"
+"设备持续失败时运行才会停止。\n"
+"暂停后可用 ◄ ► 逐条浏览列表，并按 OK\n"
+"仅发送当前这一条——在看到电视反应后，\n"
+"用它来精确定位正确的代码。\n"
+
+msgid ""
+"Sends raw ISO 7816 APDU commands to a selected ISO-DEP (14443-4A) tag --\n"
+"DESFire, EMV, MIFARE Plus SL3, NTAG 4xx, and other ISO-DEP-compatible "
+"cards.\n"
+"Manual exploration: no protocol above ISO-DEP is assumed.\n"
+"\n"
+"Only ISO 14443-4A is supported (this HAL's only implemented transport).\n"
+"\n"
+"# Controls\n"
+"OK      Select a tag; once selected, enter and send an APDU (hex)\n"
+"5       Clear the transcript (4 = Send)\n"
+"ESC     Cancel text entry, else close the session and exit\n"
+"\n"
+"APDU input accepts spaces (\"00 A4 04 00 ...\") or a bare hex string.\n"
+msgstr ""
+"向选中的 ISO-DEP (14443-4A) 标签发送原始 ISO 7816 APDU 命令 --\n"
+"适用于 DESFire、EMV、MIFARE Plus SL3、NTAG 4xx 及其他兼容\n"
+"ISO-DEP 的卡片。手动探索：不假定 ISO-DEP 之上有任何协议。\n"
+"\n"
+"仅支持 ISO 14443-4A（此 HAL 唯一实现的传输方式）。\n"
+"\n"
+"# 操作\n"
+"OK      选择标签；选定后输入并发送 APDU（十六进制）\n"
+"5       清空记录（4 = 发送）\n"
+"ESC     取消文本输入，否则关闭会话并退出\n"
+"\n"
+"APDU 输入接受带空格（\"00 A4 04 00 ...\"）或纯十六进制字符串。\n"
+
+msgid "Sent"
+msgstr "已发送"
+
+#, python-brace-format
+msgid "Sent 0x{key:06X}"
+msgstr "已发送 0x{key:06X}"
+
+msgid "Sent!"
+msgstr "已发送！"
+
+msgid "Sent! Check your receiver."
+msgstr "已发送！请检查你的接收器。"
+
+msgid "Sent."
+msgstr "已发送。"
+
+msgid "Serve File"
+msgstr "提供文件服务"
+
+msgid ""
+"Serves a captive portal page to capture credentials.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"ESC     Exit\n"
+msgstr ""
+"提供强制门户页面以捕获凭据。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止\n"
+"ESC     退出\n"
+
+msgid "Sessions"
+msgstr "会话"
+
+#, python-brace-format
+msgid "Set te_long={n}"
+msgstr "设置 te_long={n}"
+
+#, python-brace-format
+msgid "Set te_short={n}"
+msgstr "设置 te_short={n}"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Setup"
+msgstr "设置"
+
+msgid "Shell Tools"
+msgstr "Shell 工具"
+
+msgid "Shellcode template (basic TCP shell, no encoder)"
+msgstr "Shellcode 模板（基础 TCP shell，无编码器）"
+
+msgid "Shift"
+msgstr "Shift"
+
+msgid "Shortcut ▲"
+msgstr "快捷方式 ▲"
+
+msgid "Shortcut ►"
+msgstr "快捷方式 ►"
+
+msgid "Shortcut ▼"
+msgstr "快捷方式 ▼"
+
+msgid "Shortcut ◄"
+msgstr "快捷方式 ◄"
+
+msgid "Show RTT"
+msgstr "显示 RTT"
+
+msgid "Show Stats"
+msgstr "显示统计信息"
+
+msgid "Show only responding hosts"
+msgstr "仅显示有响应的主机"
+
+msgid "Signal found!"
+msgstr "已发现信号！"
+
+msgid "Signal preview (Princeton 24-bit)"
+msgstr "信号预览（Princeton 24 位）"
+
+msgid "Silent"
+msgstr "静默"
+
+msgid "Simple"
+msgstr "简洁"
+
+msgid "Single"
+msgstr "单个"
+
+#, python-brace-format
+msgid "Single: {target}"
+msgstr "单个: {target}"
+
+msgid "Site"
+msgstr "站点"
+
+msgid "Skip TLS Check"
+msgstr "跳过 TLS 检查"
+
+msgid "Skip TLS certificate verification"
+msgstr "跳过 TLS 证书验证"
+
+msgid "Skip ping"
+msgstr "跳过 ping"
+
+msgid "Smart home, alarms"
+msgstr "智能家居、警报器"
+
+msgid "Snake"
+msgstr "贪吃蛇"
+
+msgid "Sniff duration in seconds (0=forever)"
+msgstr "嗅探时长（秒，0=一直嗅探）"
+
+msgid "Sniffing..."
+msgstr "嗅探中…"
+
+msgid "Socat"
+msgstr "Socat"
+
+msgid "Something went wrong"
+msgstr "出了点问题"
+
+msgid "Sort"
+msgstr "排序"
+
+msgid "Source"
+msgstr "来源"
+
+msgid "Speakers, receivers"
+msgstr "音箱、功放"
+
+msgid "Speed"
+msgstr "速度"
+
+#, python-brace-format
+msgid "Speed: {value_0}"
+msgstr "速度: {value_0}"
+
+msgid "Start"
+msgstr "开始"
+
+msgid "Starting aircrack-ng..."
+msgstr "正在启动 aircrack-ng…"
+
+msgid "Starting airodump-ng..."
+msgstr "正在启动 airodump-ng…"
+
+msgid "Starting hostapd..."
+msgstr "正在启动 hostapd…"
+
+msgid "Starting monitor..."
+msgstr "正在启动监听…"
+
+msgid "Starting..."
+msgstr "启动中…"
+
+msgid ""
+"Starts the flint web interface for browser-based control.\n"
+"\n"
+"PORT is saved as soon as you leave the field and applies\n"
+"the next time the server starts (also on autostart).\n"
+"\n"
+"# Controls\n"
+"4       Save credentials\n"
+"5       Start server\n"
+"OK      Stop server (while running)\n"
+"ESC     Exit\n"
+msgstr ""
+"启动 flint 网页界面，以便通过浏览器控制。\n"
+"\n"
+"离开该字段后 PORT 会立即保存，并在服务器下次启动时\n"
+"生效（包括自启动时）。\n"
+"\n"
+"# 操作\n"
+"4       保存凭据\n"
+"5       启动服务器\n"
+"OK      停止服务器（运行中时）\n"
+"ESC     退出\n"
+
+msgid "Station Scan"
+msgstr "站点扫描"
+
+msgid "Stats"
+msgstr "统计"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Status Output"
+msgstr "状态输出"
+
+msgid "Status output verbosity (3 = PMKID + EAPOL events)"
+msgstr "状态输出详细级别（3 = PMKID + EAPOL 事件）"
+
+#, python-brace-format
+msgid "Status:  {status_text}"
+msgstr "状态:  {status_text}"
+
+#, python-brace-format
+msgid "Status: {ap_text}"
+msgstr "状态: {ap_text}"
+
+#, python-brace-format
+msgid "Status: {status_text}"
+msgstr "状态: {status_text}"
+
+#, python-brace-format
+msgid "Status: {status_txt}"
+msgstr "状态: {status_txt}"
+
+msgid "Stay stealthy."
+msgstr "保持隐蔽。"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Stop AP"
+msgstr "停止 AP"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "Stopped. Press OK to sweep."
+msgstr "已停止。按 OK 开始扫频。"
+
+msgid "Storage"
+msgstr "存储"
+
+msgid "Stream ended"
+msgstr "流已结束"
+
+msgid "Sub-GHz"
+msgstr "Sub-GHz"
+
+msgid "Sub-GHz Wardriving"
+msgstr "Sub-GHz 巡测"
+
+msgid "Sub-GHz radio not found."
+msgstr "未找到 Sub-GHz 无线电模块。"
+
+msgid "Sweep"
+msgstr "扫频"
+
+#, python-brace-format
+msgid "Sweeping {band}..."
+msgstr "正在扫描 {band}…"
+
+msgid "Sweeping..."
+msgstr "扫频中…"
+
+msgid "Switch"
+msgstr "切换"
+
+msgid "Sync"
+msgstr "同步"
+
+msgid "Sys Monitor"
+msgstr "系统监视"
+
+msgid "System"
+msgstr "系统"
+
+msgid ""
+"System resource monitor — CPU, memory, temperature.\n"
+"\n"
+"# Controls\n"
+"TAB     Refresh\n"
+"ESC     Exit\n"
+msgstr ""
+"系统资源监视器 — CPU、内存、温度。\n"
+"\n"
+"# 操作\n"
+"TAB     刷新\n"
+"ESC     退出\n"
+
+msgid "TAB: start monitor"
+msgstr "TAB：启动监视"
+
+msgid "TAG DETAILS"
+msgstr "标签详情"
+
+msgid "TAG TYPE"
+msgstr "标签类型"
+
+msgid "TARGETS"
+msgstr "目标"
+
+msgid "TCP"
+msgstr "TCP"
+
+msgid "TCP ERROR:"
+msgstr "TCP 错误："
+
+#, python-brace-format
+msgid "TEMP {celsius:.0f}C"
+msgstr "温度 {celsius:.0f}C"
+
+msgid "TETRIS"
+msgstr "俄罗斯方块"
+
+msgid "TEXT"
+msgstr "文本"
+
+msgid "THR+"
+msgstr "阈值+"
+
+msgid "THR-"
+msgstr "阈值-"
+
+msgid "TIER"
+msgstr "层级"
+
+msgid "TIME"
+msgstr "时间"
+
+msgid "TIMER"
+msgstr "定时器"
+
+msgid "TIMESTAMP"
+msgstr "时间戳"
+
+msgid "TIMING TUNER"
+msgstr "时序校准"
+
+msgid "TOOL"
+msgstr "工具"
+
+msgid "TOP PROTO"
+msgstr "热门协议"
+
+msgid "TRAINED"
+msgstr "已训练"
+
+msgid "TRAINING..."
+msgstr "训练中…"
+
+msgid "TV-B-GONE"
+msgstr "TV-B-GONE"
+
+msgid "TV-B-Gone"
+msgstr "TV-B-Gone"
+
+msgid "TVs"
+msgstr "电视"
+
+msgid "TX LOG"
+msgstr "发送日志"
+
+msgid "TYPE"
+msgstr "类型"
+
+msgid "Tag Type"
+msgstr "标签类型"
+
+msgid "Tag is locked"
+msgstr "标签已锁定"
+
+msgid "Tags"
+msgstr "标签"
+
+#, python-brace-format
+msgid "Takes {eta} on air"
+msgstr "空中传输需 {eta}"
+
+msgid "Tap"
+msgstr "轻触"
+
+msgid "Tap a tag"
+msgstr "轻触标签"
+
+msgid "Tap your card"
+msgstr "轻触你的卡片"
+
+msgid "Target"
+msgstr "目标"
+
+msgid "Target AP BSSID"
+msgstr "目标 AP BSSID"
+
+msgid "Target AP BSSID (empty = broadcast)"
+msgstr "目标 AP BSSID（留空 = 广播）"
+
+msgid "Target AP BSSID (required)"
+msgstr "目标 AP BSSID（必填）"
+
+msgid "Target BLE device MAC address (empty=scan all)"
+msgstr "目标 BLE 设备 MAC 地址（留空=扫描全部）"
+
+msgid "Target BSSID"
+msgstr "目标 BSSID"
+
+msgid "Target Index"
+msgstr "目标索引"
+
+msgid "Target MAC"
+msgstr "目标 MAC"
+
+msgid "Target SSID"
+msgstr "目标 SSID"
+
+msgid "Target access point MAC address"
+msgstr "目标接入点 MAC 地址"
+
+msgid "Target characteristic UUID"
+msgstr "目标特征值 UUID"
+
+msgid "Target client MAC (for deauth)"
+msgstr "目标客户端 MAC（用于解除认证）"
+
+msgid "Target hosts, CIDR, or range (leave empty with --localnet)"
+msgstr "目标主机、CIDR 或范围（与 --localnet 一起使用时留空）"
+
+#, python-brace-format
+msgid "Target: {value_0}"
+msgstr "目标: {value_0}"
+
+#, python-brace-format
+msgid "Targets: {n}"
+msgstr "目标: {n}"
+
+msgid "Teach a button from your real remote"
+msgstr "教学一个真实遥控器的按钮"
+
+msgid "Template"
+msgstr "模板"
+
+#, python-brace-format
+msgid "Template: {template}"
+msgstr "模板: {template}"
+
+msgid "Terminate"
+msgstr "终止"
+
+msgid "Tetris"
+msgstr "俄罗斯方块"
+
+msgid "Text"
+msgstr "文本"
+
+msgid "Text:"
+msgstr "文本："
+
+msgid "That brand has no codes."
+msgstr "该品牌没有可用代码。"
+
+msgid "The IR receiver may be off or not wired."
+msgstr "红外接收器可能未开启或未接线。"
+
+msgid ""
+"The USB connection is stuck (a known Pi USB quirk). Unplug and replug the"
+" cable, then try again."
+msgstr "USB 连接卡住了（这是 Pi 已知的 USB 问题）。请拔下并重新插上线缆后再试。"
+
+msgid "The archive contained no .ir files."
+msgstr "该压缩包中没有 .ir 文件。"
+
+msgid "The device restarts to load the firmware."
+msgstr "设备将重启以加载固件。"
+
+msgid "The file listing contained no .sub files."
+msgstr "该文件列表中没有 .sub 文件。"
+
+msgid "The file listing contained no payload files."
+msgstr "该文件列表中没有载荷文件。"
+
+msgid ""
+"The flint home screen with D-pad shortcuts.\n"
+"\n"
+"# Controls\n"
+"OK      Open menu\n"
+"▲▼◄►    Launch shortcut tool\n"
+"ESC     Exit\n"
+msgstr ""
+"带方向键快捷方式的 flint 主屏幕。\n"
+"\n"
+"# 操作\n"
+"OK      打开菜单\n"
+"▲▼◄►    启动快捷方式工具\n"
+"ESC     退出\n"
+
+msgid "Theme"
+msgstr "主题"
+
+msgid "Then press OK to retry."
+msgstr "然后按 OK 重试。"
+
+msgid "This recording is empty."
+msgstr "此录制为空。"
+
+msgid "This reverts the onboard WiFi chip"
+msgstr "这会将板载 WiFi 芯片还原"
+
+msgid "This swaps the onboard WiFi chip's"
+msgstr "这会替换板载 WiFi 芯片的"
+
+msgid "This tag cannot be written."
+msgstr "此标签无法写入。"
+
+msgid "This tag does not speak EMV."
+msgstr "此标签不支持 EMV。"
+
+msgid "Time"
+msgstr "时间"
+
+#, python-brace-format
+msgid "Time:  {value_0}"
+msgstr "时间:  {value_0}"
+
+msgid "Timeout"
+msgstr "超时"
+
+msgid "Timeout (ms)"
+msgstr "超时（毫秒）"
+
+msgid "Timeout (s)"
+msgstr "超时（秒）"
+
+msgid "Timeout for non-interactive mode"
+msgstr "非交互模式的超时时间"
+
+msgid "Timing"
+msgstr "时序"
+
+msgid "Timing Tuner"
+msgstr "时序校准"
+
+msgid "Timing matches fob! No changes needed."
+msgstr "时序与钥匙扣匹配！无需更改。"
+
+msgid "Tips: press the remote right next to"
+msgstr "提示：将遥控器贴近"
+
+msgid "Tool not initialised"
+msgstr "工具未初始化"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Total"
+msgstr "总计"
+
+msgid "Tracepath"
+msgstr "Tracepath"
+
+msgid "Traceroute"
+msgstr "Traceroute"
+
+msgid ""
+"Tracks clients across multiple SSIDs simultaneously.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop\n"
+"5       Export to CSV\n"
+"▲▼      Scroll\n"
+"ESC     Exit\n"
+msgstr ""
+"同时追踪跨多个 SSID 的客户端。\n"
+"\n"
+"# 操作\n"
+"OK / 4  开始 / 停止\n"
+"5       导出为 CSV\n"
+"▲▼      滚动\n"
+"ESC     退出\n"
+
+msgid ""
+"Tracks device presence by monitoring 802.11 probe frames.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop\n"
+"▲▼      Scroll list\n"
+"ESC     Exit\n"
+msgstr ""
+"通过监控 802.11 探测帧追踪设备存在情况。\n"
+"\n"
+"# 操作\n"
+"OK      开始 / 停止\n"
+"▲▼      滚动列表\n"
+"ESC     退出\n"
+
+msgid "Trail"
+msgstr "轨迹"
+
+msgid "Train"
+msgstr "训练"
+
+#, python-brace-format
+msgid "Training failed: {error}"
+msgstr "训练失败：{error}"
+
+msgid "Transmitting codes..."
+msgstr "正在发送代码…"
+
+msgid "Treat all hosts as online (-Pn)"
+msgstr "将所有主机视为在线（-Pn）"
+
+#, python-brace-format
+msgid "Tried {sent} of {total} codes."
+msgstr "已尝试 {sent}/{total} 个代码。"
+
+msgid "Try a contactless bank card,"
+msgstr "尝试一张非接触式银行卡，"
+
+msgid "Try another button."
+msgstr "尝试其他按钮。"
+
+msgid "Try every known code for a device type"
+msgstr "尝试某设备类型的所有已知代码"
+
+msgid "Trying codes"
+msgstr "正在尝试代码"
+
+msgid "Trying keys against"
+msgstr "正在尝试密钥，针对"
+
+#, python-brace-format
+msgid "Trying {freq:.3f} MHz"
+msgstr "正在尝试 {freq:.3f} MHz"
+
+#, python-brace-format
+msgid "Trying {target}"
+msgstr "正在尝试 {target}"
+
+msgid "Tune"
+msgstr "调谐"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "Type a name, or UP/DOWN to pick letters."
+msgstr "输入名称，或用 UP/DOWN 选择字母。"
+
+msgid "Type, or UP/DOWN to pick letters."
+msgstr "输入，或用 UP/DOWN 选择字母。"
+
+msgid "UDP"
+msgstr "UDP"
+
+msgid "UID"
+msgstr "UID"
+
+msgid "UNAVAILABLE"
+msgstr "不可用"
+
+msgid "UNSAVED"
+msgstr "未保存"
+
+#, python-brace-format
+msgid "UP {uptime}"
+msgstr "运行时长 {uptime}"
+
+msgid "URL"
+msgstr "URL"
+
+msgid "USB DONGLE"
+msgstr "USB 网卡"
+
+msgid "USB Dongle"
+msgstr "USB 网卡"
+
+msgid "USER + PASS REQUIRED"
+msgstr "需要用户名 + 密码"
+
+msgid "USERNAME"
+msgstr "用户名"
+
+msgid "UUID"
+msgstr "UUID"
+
+msgid "UUID filter for discovery"
+msgstr "用于发现的 UUID 过滤器"
+
+msgid "Ubertooth"
+msgstr "Ubertooth"
+
+msgid ""
+"Ubertooth One Bluetooth sniffer.\n"
+"\n"
+"# Controls\n"
+"OK      Start capture\n"
+"ESC     Exit\n"
+msgstr ""
+"Ubertooth One 蓝牙嗅探器。\n"
+"\n"
+"# 操作\n"
+"OK      开始捕获\n"
+"ESC     退出\n"
+
+msgid "Ubertooth device index"
+msgstr "Ubertooth 设备索引"
+
+msgid "Unavailable"
+msgstr "不可用"
+
+msgid "Universal remotes"
+msgstr "通用遥控"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "Unknown (raw)"
+msgstr "未知（原始）"
+
+msgid "Unknown error"
+msgstr "未知错误"
+
+msgid "Unlock"
+msgstr "解锁"
+
+msgid "Unpack"
+msgstr "解压"
+
+msgid "Unpacking..."
+msgstr "解压中…"
+
+msgid "Unreadable"
+msgstr "无法读取"
+
+msgid "Unsendable files are marked later."
+msgstr "不可发送的文件稍后会被标记。"
+
+msgid "Unsupported signal type in this file."
+msgstr "此文件中的信号类型不受支持。"
+
+msgid "Update"
+msgstr "更新"
+
+msgid "Updating radio..."
+msgstr "更新无线电中…"
+
+msgid "Use Port 137"
+msgstr "使用 137 端口"
+
+msgid "Use a blank NTAG/Ultralight tag."
+msgstr "使用一张空白的 NTAG/Ultralight 标签。"
+
+msgid "VALUE"
+msgstr "值"
+
+msgid "VENDOR"
+msgstr "厂商"
+
+msgid "VID"
+msgstr "VID"
+
+msgid "VOL+"
+msgstr "音量+"
+
+msgid "VOL-"
+msgstr "音量-"
+
+#, python-brace-format
+msgid "VOLT {volts:.1f}V"
+msgstr "电压 {volts:.1f}V"
+
+msgid "Value"
+msgstr "值"
+
+msgid "Value to write (hex, e.g. 0100)"
+msgstr "要写入的值（十六进制，例如 0100）"
+
+#, python-brace-format
+msgid "Vendor: {vendor}"
+msgstr "厂商: {vendor}"
+
+msgid "Verbose"
+msgstr "详细输出"
+
+msgid "Version"
+msgstr "版本"
+
+msgid ""
+"Virtual hacking companion — keep it alive and level it up.\n"
+"\n"
+"# Controls\n"
+"OK          Feed / interact\n"
+"ESC         Exit\n"
+msgstr ""
+"虚拟黑客伙伴 — 让它活下去并升级。\n"
+"\n"
+"# 操作\n"
+"OK          喂食 / 互动\n"
+"ESC         退出\n"
+
+msgid "WHITE"
+msgstr "白"
+
+msgid "WHY"
+msgstr "为什么"
+
+msgid "WINDOW"
+msgstr "窗口"
+
+msgid "WORDLIST"
+msgstr "密码字典"
+
+msgid "WPA CRACK"
+msgstr "WPA 破解"
+
+msgid "WPA Crack"
+msgstr "WPA 破解"
+
+msgid "WPS ATTACK"
+msgstr "WPS 攻击"
+
+msgid "WPS Attack"
+msgstr "WPS 攻击"
+
+msgid "Wait"
+msgstr "等待"
+
+msgid "Wait (s)"
+msgstr "等待（秒）"
+
+msgid "Waiting"
+msgstr "等待中"
+
+msgid "Waiting..."
+msgstr "等待中…"
+
+msgid "Watch"
+msgstr "监视"
+
+msgid "Watch the device."
+msgstr "观察设备。"
+
+msgid "Wavemon"
+msgstr "Wavemon"
+
+msgid "Web Server"
+msgstr "网页服务器"
+
+msgid "Wget"
+msgstr "Wget"
+
+msgid "What does this button do?"
+msgstr "这个按钮是做什么的？"
+
+msgid "What will you break today?"
+msgstr "今天要搞定什么？"
+
+msgid "Whois"
+msgstr "Whois"
+
+msgid "WiFi"
+msgstr "WiFi"
+
+msgid "Wireless interface name"
+msgstr "无线接口名称"
+
+msgid "Wireless interface to monitor"
+msgstr "要监听的无线接口"
+
+msgid "Within tolerance. Consider fine-tuning."
+msgstr "在容差范围内。可考虑进一步微调。"
+
+msgid "Wordlist"
+msgstr "密码字典"
+
+msgid "Write"
+msgstr "写入"
+
+msgid "Write Handle"
+msgstr "写入句柄"
+
+msgid "Write Prefix"
+msgstr "写入前缀"
+
+msgid "Write a new tag"
+msgstr "写入新标签"
+
+msgid "Write captured packets to PCAP file"
+msgstr "将已捕获的数据包写入 PCAP 文件"
+
+msgid "Write kind"
+msgstr "写入类型"
+
+msgid "Writing"
+msgstr "写入中"
+
+msgid "Written"
+msgstr "已写入"
+
+msgid "XP"
+msgstr "经验值"
+
+msgid "YES"
+msgstr "是"
+
+msgid "YOU WIN!"
+msgstr "你赢了！"
+
+msgid "Your recordings and keys"
+msgstr "你的录制与密钥"
+
+msgid "Your saved tags"
+msgstr "你保存的标签"
+
+msgid "Your scripts plus the community library"
+msgstr "你的脚本加上社区脚本库"
+
+msgid "Zoom+"
+msgstr "放大"
+
+msgid "Zoom-"
+msgstr "缩小"
+
+#, python-brace-format
+msgid "[ {badge} ]"
+msgstr "[ {badge} ]"
+
+msgid "[BACK] Close"
+msgstr "[BACK] 关闭"
+
+#, python-brace-format
+msgid "[error] {error}"
+msgstr "[错误] {error}"
+
+#, python-brace-format
+msgid "[{sort_label}]"
+msgstr "[{sort_label}]"
+
+msgid "activate in Firm, then reboot"
+msgstr "在 固件 中激活，然后重启"
+
+msgid "active"
+msgstr "活动"
+
+msgid "app selected, no PAN read"
+msgstr "已选择应用，但未读到 PAN"
+
+msgid "back to its stock firmware, then"
+msgstr "恢复到原厂固件，然后"
+
+msgid "bluetoothctl command to run"
+msgstr "要运行的 bluetoothctl 命令"
+
+msgid "browse"
+msgstr "浏览"
+
+msgid "build, then reboots automatically."
+msgstr "构建，然后自动重启。"
+
+msgid "button name must not be empty"
+msgstr "按钮名称不能为空"
+
+msgid "card flat on the reader."
+msgstr "将卡片平放在读卡器上。"
+
+msgid "centered, and hold it still."
+msgstr "居中放置，并保持不动。"
+
+msgid "checking"
+msgstr "检查中"
+
+msgid "dBm"
+msgstr "dBm"
+
+msgid "deauth=-0, fake_auth=-1, arp_replay=-3, injection_test=-9"
+msgstr "deauth=-0，fake_auth=-1，arp_replay=-3，injection_test=-9"
+
+msgid "detected"
+msgstr "已检测到"
+
+msgid "device error"
+msgstr "设备错误"
+
+msgid "device's IR window, press a button once,"
+msgstr "设备的红外窗口，按一次按钮，"
+
+msgid "download"
+msgstr "下载"
+
+msgid "downloaded files can't be renamed"
+msgstr "已下载的文件无法重命名"
+
+msgid "e.g. Living room TV."
+msgstr "例如：客厅电视。"
+
+msgid "e.g. Power, Vol +, Mute"
+msgstr "例如：电源、音量+、静音"
+
+msgid "each sector..."
+msgstr "每个扇区…"
+
+msgid "empty"
+msgstr "空"
+
+msgid "ended"
+msgstr "已结束"
+
+msgid "error"
+msgstr "错误"
+
+#, python-brace-format
+msgid "error: {value}"
+msgstr "错误：{value}"
+
+msgid "firmware copied — reboot to activate"
+msgstr "固件已复制 — 重启以激活"
+
+msgid "firmware for the nexmon-patched"
+msgstr "用于 nexmon 补丁版的固件"
+
+msgid "flat on the reader."
+msgstr "平放在读卡器上。"
+
+msgid "fps"
+msgstr "fps"
+
+msgid "get DB"
+msgstr "获取数据库"
+
+msgid "h:help"
+msgstr "h:帮助"
+
+msgid "into ~/.flint/subghz/Community Database."
+msgstr "到 ~/.flint/subghz/Community Database 中。"
+
+#, python-brace-format
+msgid "invalid hex: {value}"
+msgstr "无效的十六进制值：{value}"
+
+msgid "iw dev <iface> <command>"
+msgstr "iw dev <iface> <command>"
+
+msgid "key not ready"
+msgstr "密钥未就绪"
+
+msgid "known code is tried."
+msgstr "已尝试过的已知代码。"
+
+msgid "list"
+msgstr "列表"
+
+msgid "locked"
+msgstr "已锁定"
+
+msgid "motion"
+msgstr "移动"
+
+msgid "must reach github.com), then press OK."
+msgstr "必须能访问 github.com），然后按 OK。"
+
+msgid "nRF24 hardware not available on this device."
+msgstr "此设备上没有可用的 nRF24 硬件。"
+
+msgid "name must not be empty"
+msgstr "名称不能为空"
+
+msgid "nexmon active"
+msgstr "nexmon 已激活"
+
+msgid "nmap -T1 (slow) to -T5 (insane)"
+msgstr "nmap -T1（慢）到 -T5（极速）"
+
+msgid "nmcli subcommand to run"
+msgstr "要运行的 nmcli 子命令"
+
+msgid "no EMV application found"
+msgstr "未找到 EMV 应用"
+
+msgid "no Filetype"
+msgstr "无文件类型"
+
+msgid "no adapter"
+msgstr "没有适配器"
+
+msgid "no radio"
+msgstr "没有无线电"
+
+msgid "no response (tag lost?)"
+msgstr "无响应（标签丢失？）"
+
+msgid "none"
+msgstr "无"
+
+#, python-brace-format
+msgid "of 0x{code:06X}"
+msgstr "，共 0x{code:06X}"
+
+msgid "off"
+msgstr "关"
+
+msgid "on"
+msgstr "开"
+
+msgid "on the reader."
+msgstr "放在读卡器上。"
+
+msgid "pick a category. Unsupported files are marked."
+msgstr "选择一个分类。不受支持的文件会被标记。"
+
+msgid "pick your device's brand, then the model."
+msgstr "选择设备的品牌，再选择型号。"
+
+msgid "ping=-sn, quick=-F, service=-sV"
+msgstr "ping=-sn，quick=-F，service=-sV"
+
+msgid "pixie=Pixie Dust, brute=online brute-force"
+msgstr "pixie=Pixie Dust，brute=在线暴力破解"
+
+msgid "pkt/s"
+msgstr "包/秒"
+
+msgid "plug in a dongle — detected automatically"
+msgstr "插上一个网卡 — 会自动检测"
+
+msgid "raw capture"
+msgstr "原始捕获"
+
+msgid "reader, flat and centered."
+msgstr "读卡器，平放居中。"
+
+msgid "reboot"
+msgstr "重启"
+
+msgid "reboots automatically."
+msgstr "将自动重启。"
+
+msgid "remote name must not be empty"
+msgstr "遥控器名称不能为空"
+
+msgid "saves them in ~/.flint/ir/Community Database"
+msgstr "保存到 ~/.flint/ir/Community Database"
+
+msgid "scan"
+msgstr "扫描"
+
+msgid "selecting an ISO-DEP tag..."
+msgstr "正在选择 ISO-DEP 标签…"
+
+msgid "signals (UberGuidoZ/Flipper, GPL-3.0)"
+msgstr "信号（UberGuidoZ/Flipper，GPL-3.0）"
+
+msgid "sniffing tools under WiFi."
+msgstr "Wi-Fi 下的嗅探工具。"
+
+#, python-brace-format
+msgid "te_long={n}"
+msgstr "te_long={n}"
+
+#, python-brace-format
+msgid "te_short={n}"
+msgstr "te_short={n}"
+
+msgid "the device and keep it pressed, or"
+msgstr "按住设备上的按钮，或"
+
+msgid "the device; press ONE button."
+msgstr "设备；按下一个按钮。"
+
+msgid "the first signal it hears."
+msgstr "它听到的第一个信号。"
+
+msgid "then OK to stop."
+msgstr "然后按 OK 停止。"
+
+msgid "then press OK to try again."
+msgstr "然后按 OK 重试。"
+
+msgid "then press OK."
+msgstr "然后按 OK。"
+
+msgid "then press OK. Every"
+msgstr "然后按 OK。每个"
+
+msgid "unreadable"
+msgstr "无法读取"
+
+msgid "until the read finishes."
+msgstr "直到读取完成。"
+
+msgid "until the reboot completes."
+msgstr "直到重启完成。"
+
+msgid "use RF Listen to pick a frequency."
+msgstr "使用 RF 监听来选择频率。"
+
+msgid "with GPS. Keep moving."
+msgstr "配合 GPS。保持移动。"
+
+msgid "wlan0 keeps using stock firmware"
+msgstr "wlan0 继续使用原厂固件"
+
+msgid "wlan0 · monitor off"
+msgstr "wlan0 · 监听已关闭"
+
+msgid "wlan0 · monitor on"
+msgstr "wlan0 · 监听已开启"
+
+msgid "wlan0 · monitor status unavailable"
+msgstr "wlan0 · 监听状态不可用"
+
+msgid "wlan0 · no radiotap · no injection"
+msgstr "wlan0 · 无 radiotap · 无注入"
+
+#, python-brace-format
+msgid "x{count} {when}"
+msgstr "x{count} {when}"
+
+#, python-brace-format
+msgid "{age}m"
+msgstr "{age}分钟前"
+
+#, python-brace-format
+msgid "{age}s"
+msgstr "{age}秒前"
+
+#, python-brace-format
+msgid "{current:,} / {total:,} candidates"
+msgstr "{current:,} / {total:,} 候选项"
+
+#, python-brace-format
+msgid "{current} of {total}"
+msgstr "{current} / {total}"
+
+#, python-brace-format
+msgid "{current}/{total}: {ip}"
+msgstr "{current}/{total}: {ip}"
+
+#, python-brace-format
+msgid "{done} files"
+msgstr "{done} 个文件"
+
+#, python-brace-format
+msgid "{done} of {total} files"
+msgstr "{done} / {total} 个文件"
+
+#, python-brace-format
+msgid "{done}/{total} pages"
+msgstr "{done}/{total} 页"
+
+#, python-brace-format
+msgid "{downloaded:.1f} MB"
+msgstr "{downloaded:.1f} MB"
+
+#, python-brace-format
+msgid "{downloaded:.1f} MB of {total:.1f} MB"
+msgstr "{downloaded:.1f} MB / {total:.1f} MB"
+
+#, python-brace-format
+msgid "{found}/{total} sectors cracked"
+msgstr "已破解 {found}/{total} 个扇区"
+
+#, python-brace-format
+msgid "{found}/{total} sectors cracked — stopped early"
+msgstr "已破解 {found}/{total} 个扇区 — 已提前停止"
+
+#, python-brace-format
+msgid "{freq} kHz  {count} pulse  {time} ms"
+msgid_plural "{freq} kHz  {count} pulses  {time} ms"
+msgstr[0] "{freq} kHz  {count} 个脉冲  {time} 毫秒"
+
+#, python-brace-format
+msgid "{indicator}Frames: {total}  Complete: {complete}"
+msgstr "{indicator}帧数: {total}  完成: {complete}"
+
+#, python-brace-format
+msgid "{indicator}{value_1}"
+msgstr "{indicator}{value_1}"
+
+#, python-brace-format
+msgid "{i} of {n} frequencies"
+msgstr "{i} / {n} 个频率"
+
+#, python-brace-format
+msgid "{n:,} pulses"
+msgstr "{n:,} 个脉冲"
+
+#, python-brace-format
+msgid "{n} bits"
+msgstr "{n} 位"
+
+#, python-brace-format
+msgid "{n} calls"
+msgstr "{n} 次调用"
+
+#, python-brace-format
+msgid "{n} codes"
+msgstr "{n} 个代码"
+
+#, python-brace-format
+msgid "{n} day{s}"
+msgstr "{n} 天"
+
+#, python-brace-format
+msgid "{n} entries"
+msgstr "{n} 条"
+
+#, python-brace-format
+msgid "{n} pulses"
+msgstr "{n} 个脉冲"
+
+#, python-brace-format
+msgid "{n}s left"
+msgstr "剩余 {n} 秒"
+
+#, python-brace-format
+msgid "{reads} reads · {writes} writes"
+msgstr "读取 {reads} 次 · 写入 {writes} 次"
+
+#, python-brace-format
+msgid "{seconds}s left"
+msgstr "剩余 {seconds} 秒"
+
+#, python-brace-format
+msgid "{secs:.1f} s · {n:,} pulses"
+msgstr "{secs:.1f} 秒 · {n:,} 个脉冲"
+
+#, python-brace-format
+msgid "{source_label} selected"
+msgstr "已选择 {source_label}"
+
+#, python-brace-format
+msgid "{ssid:<16} {rssi:>4}dBm {sec}"
+msgstr "{ssid:<16} {rssi:>4}dBm {sec}"
+
+#, python-brace-format
+msgid "{ssid_txt:<18} {rssi:>4} ch{ch}"
+msgstr "{ssid_txt:<18} {rssi:>4} 信道{ch}"
+
+#, python-brace-format
+msgid "{stage}: {done}"
+msgstr "{stage}: {done}"
+
+#, python-brace-format
+msgid "{stage}: {done}/{total}"
+msgstr "{stage}: {done}/{total}"
+
+#, python-brace-format
+msgid "{status_text} ({count})"
+msgstr "{status_text} ({count})"
+
+#, python-brace-format
+msgid "{te}us"
+msgstr "{te}us"
+
+#, python-brace-format
+msgid "{value_0}: {truncated}"
+msgstr "{value_0}: {truncated}"
+
+#, python-brace-format
+msgid "{value_0}: {val_str}"
+msgstr "{value_0}: {val_str}"
+
+#, python-brace-format
+msgid "{write_reason} / {emulate_reason}"
+msgstr "{write_reason} / {emulate_reason}"
+
+#, python-brace-format
+msgid "~{n} days"
+msgstr "~{n} 天"
+
+#, python-brace-format
+msgid "~{n} hours"
+msgstr "~{n} 小时"
+
+#, python-brace-format
+msgid "~{n} min"
+msgstr "~{n} 分钟"
+
+#, python-brace-format
+msgid "~{n} sec"
+msgstr "~{n} 秒"
+
+msgid "◄ ► to change"
+msgstr "◄ ► 更改"
+
+msgid "◄► fine-tunes"
+msgstr "◄► 微调"
+
+#, python-brace-format
+msgid "● {status}"
+msgstr "● {status}"
+

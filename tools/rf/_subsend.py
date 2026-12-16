@@ -9,30 +9,31 @@
 """
 from __future__ import annotations
 
+from flint.core.i18n import N_, tr
 from tools.rf import protocols
 from tools.rf._subfile import SubFile
 
 REPEATS = 10
-REASON_FSK = "FSK remote: flint can't send it yet."
-REASON_CUSTOM = "Custom radio preset: can't send it yet."
-REASON_EMPTY = "This recording is empty."
-_REASON_PROTOCOL = "Protocol not supported yet: {}"
+REASON_FSK = N_("FSK remote: flint can't send it yet.")
+REASON_CUSTOM = N_("Custom radio preset: can't send it yet.")
+REASON_EMPTY = N_("This recording is empty.")
+_REASON_PROTOCOL = N_("Protocol not supported yet: {protocol}")
 
 
 def signal_for(sub: SubFile) -> tuple[dict | None, str | None]:
     """(HAL signal dict, None) when sendable, else (None, user-facing reason)."""
     if "Custom" in sub.preset:
-        return None, REASON_CUSTOM
+        return None, tr(REASON_CUSTOM)
     if "Ook" not in sub.preset:
-        return None, REASON_FSK
+        return None, tr(REASON_FSK)
     if sub.is_raw:
         if not sub.raw:
-            return None, REASON_EMPTY
+            return None, tr(REASON_EMPTY)
         data = " ".join(str(d) for d in sub.raw)
     else:
         frame = protocols.encode(sub.protocol, sub.key or 0, sub.bits or 0, sub.te)
         if frame is None:
-            return None, _REASON_PROTOCOL.format(sub.protocol)
+            return None, tr(_REASON_PROTOCOL).format(protocol=sub.protocol)
         data = " ".join([frame] * REPEATS)
     return {
         "freq_hz": sub.frequency,

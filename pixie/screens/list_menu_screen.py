@@ -4,6 +4,7 @@ from typing import Callable, TYPE_CHECKING, Any, Sequence
 
 from pixie.focus import FocusRing
 from pixie.font import load_font, load_bold_font, load_icon_font
+from pixie.i18n import tr
 from pixie.key_hints import render_key_hints, HINT_H
 from pixie.action_bar import ACTION_BAR_H, render_action_bar
 from pixie.tokens import STONE_600, TEXT_ACCENT, TEXT_MUTED, TEXT_SECONDARY, BG_ELEVATED
@@ -58,7 +59,7 @@ class ListMenuScreen:
         self._show_exit = show_exit
         self._exit_index: int | None = None
         if show_exit:
-            self._items = list(items) + [ListItem(label="Exit", icon=_EXIT_ICON)]
+            self._items = list(items) + [ListItem(label=tr("Exit"), icon=_EXIT_ICON)]
             self._exit_index = len(self._items) - 1
         else:
             self._items = list(items)
@@ -266,11 +267,11 @@ class ListMenuScreen:
             return
         focused_item = self._items[self._focus.index] if self._items else None
         if focused_item and focused_item.choices:
-            hints = [("▲▼", "Scroll"), ("◄ ►", "Cycle")]
+            hints = [("▲▼", tr("Scroll")), ("◄ ►", tr("Cycle"))]
         else:
-            hints = [("▲▼", "Scroll"), ("OK", "Open")]
+            hints = [("▲▼", tr("Scroll")), ("OK", tr("Open"))]
         if self._show_exit:
-            hints.append(("ESC 1s", "Exit app"))
+            hints.append(("ESC 1s", tr("Exit app")))
         else:
-            hints.append(("ESC", "Back"))
+            hints.append(("ESC", tr("Back")))
         render_key_hints(draw, img, hints=hints)

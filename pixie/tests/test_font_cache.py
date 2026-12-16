@@ -14,7 +14,7 @@ class _FakeTruetype:
     def __init__(self):
         self.calls = []
 
-    def __call__(self, path, size, layout_engine=None):
+    def __call__(self, path, size, index=0, layout_engine=None):
         self.calls.append((path, size))
         return object()
 

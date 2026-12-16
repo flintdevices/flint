@@ -10,6 +10,7 @@ from pixie.key_hints import HINT_H, render_key_hints
 from pixie.layout import text_row_height
 from pixie.primitives import HEADER_H, draw_tool_header
 from pixie.tokens import STONE_700, TEXT_ACCENT, TEXT_SIZE
+from pixie.i18n import tr
 
 # Fields carry both font_size_xs (label) and font_size_sm (value); height
 # derived from the larger of the two font metrics (ADR-0020).
@@ -99,5 +100,5 @@ class DetailScreen:
             draw.line([(0, y + _ROW_H - 1), (w, y + _ROW_H - 1)], fill=STONE_700, width=1)
             y += _ROW_H
 
-        hints = self._key_hints or [("▲▼", "Scroll"), ("ESC", "Back")]
+        hints = self._key_hints or [("▲▼", tr("Scroll")), ("ESC", tr("Back"))]
         render_key_hints(draw, img, hints, text_color=t.muted)

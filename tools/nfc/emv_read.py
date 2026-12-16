@@ -14,6 +14,7 @@ import threading
 import time
 from typing import Any, Callable
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.ui.theme import Theme
 from pixie.screens.detail_screen import DetailField, DetailScreen
@@ -23,7 +24,7 @@ from tools.nfc._library import Library
 from tools.nfc._nfcfile import build_emv_extension
 from tools.nfc._visuals import STEPS_H, draw_error, draw_waiting
 
-_STEPS = ["Tap", "Read", "Done"]
+_STEPS = (N_("Tap"), N_("Read"), N_("Done"))
 
 _SELECT_TIMEOUT_S = 8.0
 _APDU_TIMEOUT_S = 3.0
@@ -35,48 +36,56 @@ def _result_fields(result: EmvResult, found: "dict | None" = None) -> list[Detai
     if found is not None:
         # Always shown, PAN or not: this is what apdu_select() got regardless
         # of how far the EMV-specific flow made it.
-        rows.append(DetailField(key="uid", label="UID", value=found["uid"], accent=not result.pan))
+        rows.append(DetailField(key="uid", label=tr("UID"), value=found["uid"], accent=not result.pan))
 
     if not result.pan and not result.apps:
-        rows.append(DetailField(key="status", label="STATUS", value="no EMV application found"))
+        rows.append(DetailField(
+            key="status", label=tr("STATUS"), value=tr("no EMV application found")))
         return rows
 
     if result.pan:
-        rows.append(DetailField(key="pan", label="PAN", value=mask_pan(result.pan), accent=True))
+        rows.append(DetailField(key="pan", label=tr("PAN"), value=mask_pan(result.pan), accent=True))
     if result.name:
-        rows.append(DetailField(key="name", label="NAME", value=result.name))
+        rows.append(DetailField(key="name", label=tr("NAME"), value=result.name))
     if result.expiry:
-        rows.append(DetailField(key="expiry", label="EXPIRY", value=result.expiry))
+        rows.append(DetailField(key="expiry", label=tr("EXPIRY"), value=result.expiry))
     if result.effective:
-        rows.append(DetailField(key="effective", label="EFFECTIVE", value=result.effective))
+        rows.append(DetailField(key="effective", label=tr("EFFECTIVE"), value=result.effective))
     if result.country:
-        rows.append(DetailField(key="country", label="COUNTRY", value=result.country))
+        rows.append(DetailField(key="country", label=tr("COUNTRY"), value=result.country))
     if result.currency:
-        rows.append(DetailField(key="currency", label="CURRENCY", value=result.currency))
+        rows.append(DetailField(key="currency", label=tr("CURRENCY"), value=result.currency))
     if result.app_version:
-        rows.append(DetailField(key="version", label="APP VER", value=result.app_version))
+        rows.append(DetailField(key="version", label=tr("APP VER"), value=result.app_version))
     if result.atc:
-        rows.append(DetailField(key="atc", label="ATC", value=result.atc))
+        rows.append(DetailField(key="atc", label=tr("ATC"), value=result.atc))
     if result.pin_tries:
-        rows.append(DetailField(key="pin", label="PIN TRIES", value=result.pin_tries))
+        rows.append(DetailField(key="pin", label=tr("PIN TRIES"), value=result.pin_tries))
     for i, method in enumerate(result.cvm):
-        rows.append(DetailField(key=f"cvm{i}", label="CVM" if i == 0 else "", value=method))
+        rows.append(DetailField(key=f"cvm{i}", label=tr("CVM") if i == 0 else "", value=method))
     for app in result.apps:
         label = app.label or app.name
-        rows.append(DetailField(key=f"app-{app.aid}", label="APP", value=f"{label} ({app.aid})"))
+        rows.append(DetailField(
+            key=f"app-{app.aid}", label=tr("APP"), value=f"{label} ({app.aid})"))
     if not result.pan:
-        rows.append(DetailField(key="status", label="STATUS", value="app selected, no PAN read"))
+        rows.append(DetailField(
+            key="status", label=tr("STATUS"), value=tr("app selected, no PAN read")))
         for i, diag in enumerate(result.diagnostics[-3:]):
-            rows.append(DetailField(key=f"diag{i}", label="WHY" if i == 0 else "", value=diag[:32]))
+            rows.append(DetailField(
+                key=f"diag{i}", label=tr("WHY") if i == 0 else "", value=diag[:32]))
 
     tx_count = len(result.transactions)
     if tx_count:
-        rows.append(DetailField(key="tx-count", label="TX LOG", value=f"{tx_count} entries"))
+        rows.append(DetailField(
+            key="tx-count", label=tr("TX LOG"),
+            value=tr("{n} entries").format(n=tx_count)))
         for i, tx in enumerate(result.transactions[:_MAX_TX_SHOWN]):
             summary = " ".join(f"{k}={v}" for k, v in tx.items())
             rows.append(DetailField(key=f"tx{i}", label=f"{i + 1}", value=summary[:32]))
         if tx_count > _MAX_TX_SHOWN:
-            rows.append(DetailField(key="tx-more", label="", value=f"+{tx_count - _MAX_TX_SHOWN} more"))
+            rows.append(DetailField(
+                key="tx-more", label="",
+                value=tr("+{n} more").format(n=tx_count - _MAX_TX_SHOWN)))
     return rows
 
 
@@ -136,10 +145,10 @@ def _save_result(result: EmvResult, found: "dict | None" = None) -> str:
 @flint_tool
 class EmvReadTool:
     id       = "emv_read"
-    name     = "EMV Read"
-    category = "NFC"
+    name     = N_("EMV Read")
+    category = N_("NFC")
     icon     = None
-    help_text = """\
+    help_text = N_("""\
 Reads public data from a contactless bank card: PAN, expiry, cardholder
 name, country/currency, CVM list, and a transaction log when the card
 exposes one. No PIN, no key -- this is the same public data any
@@ -151,7 +160,7 @@ hardware.
 # Controls
 OK      Retry the read; in the details, save the result
 ESC     Exit; in the details, back to the retry screen
-"""
+""")
 
     cli_params: list[ParamDef] = []
 
@@ -212,8 +221,8 @@ ESC     Exit; in the details, back to the retry screen
                 return
             self._result = result
             self._detail = DetailScreen(
-                "EMV CARD", _result_fields(result, found), module_name="emv_read",
-                key_hints=[("OK", "Save"), ("▲▼", "Scroll"), ("ESC", "Back")],
+                tr("EMV CARD"), _result_fields(result, found), module_name=tr("EMV Read"),
+                key_hints=[("OK", tr("Save")), ("▲▼", tr("Scroll")), ("ESC", tr("Back"))],
             )
         except Exception as exc:
             self._error = str(exc) or type(exc).__name__
@@ -224,9 +233,10 @@ ESC     Exit; in the details, back to the retry screen
         if self._result is None:
             return
         try:
-            self._save_msg = ("SAVED", _save_result(self._result, self._found))
+            self._save_msg = (tr("SAVED"), _save_result(self._result, self._found))
         except Exception as exc:
-            self._save_msg = ("SAVE", f"ERR: {exc}"[:64])
+            err_label = tr("ERR")
+            self._save_msg = (tr("SAVE"), f"{err_label}: {exc}"[:64])
         if self._detail is not None:
             extra = []
             if self._save_msg is not None:
@@ -250,46 +260,49 @@ ESC     Exit; in the details, back to the retry screen
 
         w, h = img.width, img.height
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "EMV READ", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("EMV READ"), title_color=_t.accent, bg_color=_t.status_bg)
         top = HEADER_H + 4
         body = (4, top + STEPS_H, w - 8, h - 13 - 4 - top - STEPS_H)
         tracker = (4, top, w - 8, STEPS_H)
 
         if self._error:
-            StepTracker(_STEPS, 0 if self._found is None else 1).render(c, img, tracker)
+            StepTracker([tr(label) for label in _STEPS],
+                        0 if self._found is None else 1).render(c, img, tracker)
             draw_error(c, img, _t, body, self._error)
-            hints = [("OK", "Retry"), ("ESC", "Exit")]
+            hints = [("OK", tr("Retry")), ("ESC", tr("Exit"))]
         elif self._reading and self._found is None:
-            StepTracker(_STEPS, 0).render(c, img, tracker)
-            draw_waiting(c, img, _t, body, "Tap your card",
-                         ["Place a contactless bank", "card flat on the reader."],
+            StepTracker([tr(label) for label in _STEPS], 0).render(c, img, tracker)
+            draw_waiting(c, img, _t, body, tr("Tap your card"),
+                         [tr("Place a contactless bank"), tr("card flat on the reader.")],
                          elapsed=time.monotonic() - self._started, timeout=_SELECT_TIMEOUT_S)
-            hints = [("ESC", "Exit")]
+            hints = [("ESC", tr("Exit"))]
         elif self._reading:
-            StepTracker(_STEPS, 1).render(c, img, tracker)
-            draw_waiting(c, img, _t, body, "Reading...",
-                         ["Card found. Keep it still", "until the read finishes."], found=True)
-            hints = [("ESC", "Exit")]
+            StepTracker([tr(label) for label in _STEPS], 1).render(c, img, tracker)
+            draw_waiting(c, img, _t, body, tr("Reading..."),
+                         [tr("Card found. Keep it still"), tr("until the read finishes.")],
+                         found=True)
+            hints = [("ESC", tr("Exit"))]
         elif self._result is not None:
-            StepTracker(_STEPS, 3).render(c, img, tracker)
+            StepTracker([tr(label) for label in _STEPS], 3).render(c, img, tracker)
             x, y, bw, _bh = body
             r = self._result
             CardGlyph(found=True, phase=anim_phase()).render(c, img, (x, y + 4, 72, 46))
             big, small = _default_font(_t.font_size_md), _default_font(_t.font_size_xs)
             tx = x + 84
-            c.text((tx, y + 4), mask_pan(r.pan) if r.pan else "No card number", font=big, fill=_t.accent)
-            c.text((tx, y + 22), (r.name or "Name not shared")[:26], font=small, fill=_t.fg)
-            c.text((tx, y + 34), f"Expires {r.expiry}" if r.expiry else "Expiry not shared", font=small, fill=_t.muted)
+            c.text((tx, y + 4), mask_pan(r.pan) if r.pan else tr("No card number"), font=big, fill=_t.accent)
+            c.text((tx, y + 22), (r.name or tr("Name not shared"))[:26], font=small, fill=_t.fg)
+            expiry = tr("Expires {expiry}").format(expiry=r.expiry) if r.expiry else tr("Expiry not shared")
+            c.text((tx, y + 34), expiry, font=small, fill=_t.muted)
             variant = "success" if r.pan else "warning"
-            msg = "Card read. OK saves it." if r.pan else "Card answered, no number read."
+            msg = tr("Card read. OK saves it.") if r.pan else tr("Card answered, no number read.")
             if self._save_msg is not None:
-                saved = self._save_msg[0] == "SAVED"
-                msg = "Saved to your loot folder." if saved else "Save failed. Try OK again."
+                saved = self._save_msg[0] == tr("SAVED")
+                msg = tr("Saved to your loot folder.") if saved else tr("Save failed. Try OK again.")
                 variant = "success" if saved else "error"
             draw_alert(img, (x, y + 58, x + bw, y + 76), msg, draw=c, variant=variant)
-            hints = [("OK", "Save"), ("▼", "Details"), ("ESC", "Back")]
+            hints = [("OK", tr("Save")), ("▼", tr("Details")), ("ESC", tr("Back"))]
         else:
-            hints = [("OK", "Retry"), ("ESC", "Exit")]
+            hints = [("OK", tr("Retry")), ("ESC", tr("Exit"))]
         render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def on_key(self, ctx: Any, key: str) -> "str | None":

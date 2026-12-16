@@ -1,4 +1,5 @@
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 import threading
 import time
 from datetime import datetime
@@ -28,17 +29,10 @@ _ROW_H = ROW_H  # ADR-0020: tracks pixie.widgets.scrollable_table's row height
 @flint_tool
 class MACTracker:
     id = "mac_tracker"
-    name = "MAC TRACKER"
-    category = "WiFi"
+    name = N_('MAC TRACKER')
+    category = N_('WiFi')
     icon = chr(0xF05B)  # fa-crosshairs
-    help_text = """\
-Tracks device presence by monitoring 802.11 probe frames.
-
-# Controls
-OK      Start / stop
-▲▼      Scroll list
-ESC     Exit
-"""
+    help_text = N_('Tracks device presence by monitoring 802.11 probe frames.\n\n# Controls\nOK      Start / stop\n▲▼      Scroll list\nESC     Exit\n')
 
     cli_params: list[ParamDef] = []
 
@@ -62,7 +56,7 @@ ESC     Exit
         mac_w = int(xs_font.getlength(max("MAC", "00:11:22:33:44:55", key=len))) + 8
         seen_w = int(xs_font.getlength(max("Last Seen", "00:00:00", key=len))) + 8
         self._table = ScrollableTable(
-            columns=["MAC", "Last Seen", "RSSI", "Frames"],
+            columns=[tr('MAC'), tr('Last Seen'), tr('RSSI'), tr('Frames')],
             col_widths=[mac_w, seen_w, 40, 40],
         )
 
@@ -175,18 +169,18 @@ ESC     Exit
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
         c.rectangle([(0, 0), (w, _HEADER_H)], fill=_t.status_bg)
-        title = "MAC TRACKER"
+        title = tr('MAC TRACKER')
         with self._lock:
             count = len(self._seen)
         status_color = WARNING if self._running else (SUCCESS if not self._error else ERROR)
-        status_text = "SCANNING" if self._running else ("ERROR" if self._error else "IDLE")
+        status_text = tr('SCANNING') if self._running else (tr('ERROR') if self._error else tr('IDLE'))
         c.text((_PAD_X, 3), title, font=font_sm, fill=_t.fg)
-        c.text((w - 80, 3), f"{status_text} ({count})", font=font_sm, fill=status_color)
+        c.text((w - 80, 3), tr('{status_text} ({count})').format(status_text=status_text, count=count), font=font_sm, fill=status_color)
         c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=_t.muted)
 
         if self._error:
-            c.text((_PAD_X, _HEADER_H + _PAD_Y + 4), f"ERR: {self._error[:42]}", font=font_xs, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, _HEADER_H + _PAD_Y + 4), tr('ERR: {value_0}').format(value_0=self._error[:42]), font=font_xs, fill=ERROR)
+            render_key_hints(c, img, hints=[("OK", tr('Retry')), ("ESC", tr('Exit'))], text_color=_t.muted)
             return
 
         content_top = _HEADER_H + _PAD_Y
@@ -220,10 +214,10 @@ ESC     Exit
 
         hints: list[tuple[str, str]] = []
         if not self._running:
-            hints.append(("OK", "Scan"))
+            hints.append(("OK", tr("Scan")))
         else:
-            hints.append(("OK", "Stop"))
-        hints += [("▲▼", "Scroll"), ("ESC", "Exit")]
+            hints.append(("OK", tr("Stop")))
+        hints += [("▲▼", tr("Scroll")), ("ESC", tr("Exit"))]
         render_key_hints(c, img, hints=hints, text_color=_t.muted)
 
     def on_key(self, ctx: Any, key: str) -> str | None:

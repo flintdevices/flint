@@ -2,6 +2,7 @@ from __future__ import annotations
 import threading
 import time
 from typing import Any, Callable
+from flint.core.i18n import N_, tr
 from flint.core.prefs import PrefsStore
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
@@ -35,11 +36,11 @@ _STATE_UNAVAILABLE = "unavailable"
 @flint_tool
 class Nrf24MousejackTool:
     id       = "nrf24_mousejack"
-    name     = "MouseJack"
-    category = "RF"
+    name     = N_("MouseJack")
+    category = N_("RF")
     icon     = ""  # fa-wifi
 
-    help_text = """\
+    help_text = N_("""\
 Exploits the MouseJack vulnerability in wireless mice (nRF24L01+).
 
 The target you will inject into is always highlighted in cyan in the
@@ -50,11 +51,11 @@ list, and shown in the badge above it.
 OK      Inject keystrokes
 5       Re-scan for devices (4 = Inject)
 ESC     Exit
-"""
+""")
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="payload", label="Payload", type="string", default=""),
-        ParamDef(key="target_index", label="Target Index", type="int", default=0, min=0),
+        ParamDef(key="payload", label=tr('Payload'), type="string", default=""),
+        ParamDef(key="target_index", label=tr('Target Index'), type="int", default=0, min=0),
     ]
 
     def __init__(self) -> None:
@@ -109,7 +110,7 @@ ESC     Exit
             for t in self._targets
         ]
         self._table = ScrollableTable(
-            columns=["TYPE", "ADDRESS", "CH"],
+            columns=[tr("TYPE"), tr("ADDRESS"), tr("CH")],
             rows=rows,
             col_widths=[44, 142, 24],
             selected_index=0,
@@ -130,7 +131,7 @@ ESC     Exit
 
         # Header
         c.rectangle([(0, 0), (w, _HEADER_H)], fill=_t.status_bg)
-        c.text((_PAD_X, 3), "NRF24 MOUSEJACK", font=font_sm, fill=_t.accent)
+        c.text((_PAD_X, 3), tr("NRF24 MOUSEJACK"), font=font_sm, fill=_t.accent)
         c.line([(0, _HEADER_H), (w, _HEADER_H)], fill=_t.muted)
 
         content_top    = _HEADER_H + _PAD_Y
@@ -148,19 +149,19 @@ ESC     Exit
 
         # Footer
         if self._state == _STATE_SCANNING:
-            render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Stop"))], text_color=_t.muted)
         elif self._state == _STATE_TARGETS:
-            render_action_bar(c, img, ["Inject", "Rescan"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+            render_action_bar(c, img, [tr("Inject"), tr("Rescan")], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
         elif self._state == _STATE_INJECT:
-            render_key_hints(c, img, hints=[("OK", "Send"), ("ESC", "Cancel")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("OK", tr("Send")), ("ESC", tr("Cancel"))], text_color=_t.muted)
         else:
-            render_key_hints(c, img, hints=[("ESC", "Exit")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Exit"))], text_color=_t.muted)
 
     def _render_scanning(self, c, w, top, bottom, font_sm, _t) -> None:
         mid_y = top + (bottom - top) // 2 - 6
-        c.text((_PAD_X, mid_y), "SCANNING 2.4GHz...", font=font_sm, fill=WARNING)
+        c.text((_PAD_X, mid_y), tr("SCANNING 2.4GHz..."), font=font_sm, fill=WARNING)
         count_y = mid_y + 14
-        c.text((_PAD_X, count_y), f"Targets: {len(self._targets)}", font=font_sm, fill=_t.muted)
+        c.text((_PAD_X, count_y), tr("Targets: {n}").format(n=len(self._targets)), font=font_sm, fill=_t.muted)
         if self._error:
             c.text((_PAD_X, count_y + 14), self._error[:40], font=font_sm, fill=ERROR)
 
@@ -168,7 +169,7 @@ ESC     Exit
         draw_alert(
             img,
             (_PAD_X, top, w - _PAD_X, top + 36),
-            "nRF24 hardware not available on this device.",
+            tr("nRF24 hardware not available on this device."),
             draw=c,
             variant="warning",
         )
@@ -176,7 +177,7 @@ ESC     Exit
     def _render_targets(self, c, img, w, top, bottom, font_sm, font_xs, _t) -> None:
         if not self._targets:
             mid_y = top + (bottom - top) // 2 - 6
-            c.text((_PAD_X, mid_y), "No targets found.", font=font_sm, fill=_t.muted)
+            c.text((_PAD_X, mid_y), tr("No targets found."), font=font_sm, fill=_t.muted)
             return
 
         if self._table is not None:
@@ -193,7 +194,7 @@ ESC     Exit
         if self._editor is not None:
             # StringEditor is logic-only; render the display string manually
             display = self._editor.display
-            c.text((_PAD_X, top + 16), "Text:", font=font_xs, fill=_t.muted)
+            c.text((_PAD_X, top + 16), tr("Text:"), font=font_xs, fill=_t.muted)
             c.text((_PAD_X, top + 28), display[:40], font=font_sm, fill=_t.fg)
 
     def is_text_editing(self, ctx) -> bool:
@@ -213,7 +214,7 @@ ESC     Exit
             elif key in ("OK", KEY1) and self._targets:   # slot 1 mirrors OK (Inject)
                 self._selected_idx = self._table.scroll_offset if self._table else 0
                 push = open_text_entry(
-                    "Payload", "",
+                    tr("Payload"), "",
                     self._do_inject,
                     ctx.capabilities.has_keyboard,
                     context="MouseJack",

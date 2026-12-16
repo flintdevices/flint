@@ -4,6 +4,8 @@ from __future__ import annotations
 import struct
 import time
 
+from flint.core.i18n import ntr
+
 
 def anim_phase(period_s: float = 1.4) -> float:
     """0..1 animation phase from the wall clock — never from sleep() in render()."""
@@ -23,7 +25,11 @@ def signal_detail(data: bytes, freq: int) -> str:
     """One compact line: carrier · pulse count · total air time."""
     vals = durations_of(data)
     total_ms = sum(abs(v) for v in vals) / 1000
-    return f"{freq / 1000:g} kHz  {len(vals)} pulses  {total_ms:.0f} ms"
+    return ntr(
+        "{freq} kHz  {count} pulse  {time} ms",
+        "{freq} kHz  {count} pulses  {time} ms",
+        len(vals),
+    ).format(freq=f"{freq / 1000:g}", count=len(vals), time=f"{total_ms:.0f}")
 
 
 def clip(text: str, limit: int) -> str:

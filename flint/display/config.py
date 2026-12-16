@@ -1,7 +1,7 @@
 from PIL import ImageDraw, Image, ImageFont
 from flint.display.theme import _load_font_px
 from flint.config import DISPLAY_WIDTH, DISPLAY_HEIGHT
-from pixie.font import BASIC_LAYOUT
+from pixie.font import BASIC_LAYOUT, render_text_with_fallback, resolve_fallback
 
 __all__ = ["DISPLAY_WIDTH", "DISPLAY_HEIGHT", "ScaledDraw"]
 
@@ -63,7 +63,19 @@ class ScaledDraw:
     def text(self, xy, text, fill=None, font=None, **kw):
         if font is None:
             font = _default_font()
-        self._draw.text(self._s(xy), text, fill=fill, font=self._scale_font(font), **kw)
+        # Resolve the fallback at the font's own (unscaled) size, then scale
+        # it the same way as the primary font, so both land at the same
+        # physical pixel size on a HiDPI emulator canvas.
+        fallback = resolve_fallback(font)
+        render_text_with_fallback(
+            self._draw,
+            self._s(xy),
+            text,
+            fill=fill,
+            font=self._scale_font(font),
+            fallback_font=self._scale_font(fallback) if fallback is not None else None,
+            **kw,
+        )
 
     def rectangle(self, xy, fill=None, outline=None, width=1, **kw):
         self._draw.rectangle(

@@ -7,6 +7,7 @@ The hub owns probing; this view receives a snapshot and never calls
 wifi_nexmon_active() itself. See ADR-0033 and ADR-0035.
 """
 from __future__ import annotations
+from flint.core.i18n import tr
 
 import threading
 from typing import Any, Callable
@@ -146,22 +147,22 @@ class MonitorView:
         if self._cursor >= len(ifaces):
             self._cursor = max(0, len(ifaces) - 1)
 
-        header = "ONBOARD (NEXMON)" if source == "onboard" else "USB DONGLE"
+        header = tr('ONBOARD (NEXMON)') if source == "onboard" else tr('USB DONGLE')
         c.text((x, y), header, fill=_t.accent, font=font_xs)
         if not monitor_probed:
-            badge = "checking"
+            badge = tr('checking')
             badge_color = _t.muted
         elif source == "onboard":
-            badge = "active" if fw_active else ("reboot" if pending else "off")
+            badge = tr('active') if fw_active else (tr('reboot') if pending else tr('off'))
             badge_color = SUCCESS if fw_active else (_t.muted if pending else ERROR)
         else:
-            badge = "detected" if ifaces else "no adapter"
+            badge = tr('detected') if ifaces else tr('no adapter')
             badge_color = SUCCESS if ifaces else _t.muted
         try:
             header_w = int(c.textlength(header, font=font_xs))
         except Exception:
             header_w = len(header) * 6
-        c.text((x + header_w + 6, y), f"[ {badge} ]", fill=badge_color, font=font_xs)
+        c.text((x + header_w + 6, y), tr('[ {badge} ]').format(badge=badge), fill=badge_color, font=font_xs)
         y += 12
 
         if self._error:
@@ -171,22 +172,22 @@ class MonitorView:
             c.text((x + 4, y), str(state["error"])[:48], fill=ERROR, font=font_xs)
             y += _ROW_H
         elif state.get("radio_busy"):
-            c.text((x + 4, y), "Radio updating...", fill=_t.muted, font=font_xs)
+            c.text((x + 4, y), tr('Radio updating...'), fill=_t.muted, font=font_xs)
             y += _ROW_H
         elif not monitor_probed:
-            c.text((x + 4, y), "Checking monitor status...", fill=_t.muted, font=font_xs)
+            c.text((x + 4, y), tr('Checking monitor status...'), fill=_t.muted, font=font_xs)
             y += _ROW_H
         elif source == "onboard":
             if fw_active:
                 if monitor_on is None:
-                    detail = "wlan0 · monitor status unavailable"
+                    detail = tr('wlan0 · monitor status unavailable')
                 else:
-                    detail = "wlan0 · monitor on" if monitor_on else "wlan0 · monitor off"
+                    detail = tr('wlan0 · monitor on') if monitor_on else tr('wlan0 · monitor off')
                 c.text((x + 4, y), detail, fill=_t.muted, font=font_xs)
             elif pending:
-                c.text((x + 4, y), "firmware copied — reboot to activate", fill=_t.muted, font=font_xs)
+                c.text((x + 4, y), tr('firmware copied — reboot to activate'), fill=_t.muted, font=font_xs)
             else:
-                c.text((x + 4, y), "activate in Firm, then reboot", fill=_t.muted, font=font_xs)
+                c.text((x + 4, y), tr('activate in Firm, then reboot'), fill=_t.muted, font=font_xs)
             y += _ROW_H
         else:
             y += 1
@@ -197,19 +198,19 @@ class MonitorView:
         if source == "onboard":
             c.text(
                 (x + 4, y),
-                "Monitor mode is per capture tool",
+                tr('Monitor mode is per capture tool'),
                 fill=_t.muted, font=font_xs,
             )
         elif not monitor_probed:
             c.text(
                 (x + 4, y),
-                "Checking USB adapters...",
+                tr('Checking USB adapters...'),
                 fill=_t.muted, font=font_xs,
             )
         elif not ifaces:
             c.text(
                 (x + 4, y),
-                "plug in a dongle — detected automatically",
+                tr('plug in a dongle — detected automatically'),
                 fill=_t.muted, font=font_xs,
             )
         else:
@@ -228,7 +229,7 @@ class MonitorView:
                 y += _ROW_H
 
         render_action_bar(
-            c, img, ["Source", "Detect", "Firm"],
+            c, img, [tr('Source'), tr('Detect'), tr('Firm')],
             base_centers=state.get("slot_centers"),
             key_labels=state.get("slot_key_labels"),
         )

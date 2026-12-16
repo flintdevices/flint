@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Callable, TYPE_CHECKING, Any
 
 from pixie.font import load_font, load_icon_font
+from pixie.i18n import tr
 from pixie.key_hints import render_key_hints, HINT_H
 from pixie.tokens import TEXT_SIZE
 
@@ -34,7 +35,7 @@ class CarouselScreen:
         self._show_exit = show_exit
         self._exit_index: int | None = None
         if show_exit:
-            self._items = list(items) + [CarouselItem(label="Exit", icon=_EXIT_ICON)]
+            self._items = list(items) + [CarouselItem(label=tr("Exit"), icon=_EXIT_ICON)]
             self._exit_index = len(self._items) - 1
         else:
             self._items = list(items)
@@ -141,7 +142,7 @@ class CarouselScreen:
                     font=dot_font,
                 )
 
-        hints = [("◄ ►", "Navigate"), ("OK", "Select")]
+        hints = [("◄ ►", tr("Navigate")), ("OK", tr("Select"))]
         if self._show_exit:
-            hints.append(("ESC 1s", "Exit app"))
+            hints.append(("ESC 1s", tr("Exit app")))
         render_key_hints(draw, img, hints=hints)

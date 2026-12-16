@@ -143,3 +143,79 @@ def test_settings_back_saves_shortcuts():
     saved: Prefs = mock_save.call_args[0][0]
     assert saved.shortcut_up == "settings"
     assert saved.shortcut_right == "sysmon"
+
+
+def test_back_preserves_prefs_that_settings_does_not_edit():
+    """Regression: BACK used to rebuild Prefs from 7 fields and reset the rest."""
+    from flint.core.prefs import Prefs
+
+    stored = Prefs(show_home=False, monitor_source="onboard", language="pt_BR")
+    tool = SettingsTool()
+    with patch("tools.system.settings.PrefsStore.load", return_value=stored):
+        tool.init(MagicMock())
+    with patch("tools.system.settings.PrefsStore.save") as mock_save:
+        tool.on_key(MagicMock(), "BACK")
+    saved = mock_save.call_args.args[0]
+    assert saved.show_home is False
+    assert saved.monitor_source == "onboard"
+    assert saved.language == "pt_BR"
+
+
+def test_class_attributes_stay_plain_english():
+    assert SettingsTool.name == "Settings"
+    assert SettingsTool.category == "System"
+
+
+def test_settings_rows_are_translated(use_language):
+    use_language(
+        "pt_BR",
+        {"Theme": "Tema", "Menu": "Menu", "Beep": "Bipe", "Shortcut ▲": "Atalho ▲"},
+    )
+    tool = _tool()
+    labels = [item.label for item in tool._screen._items]
+    assert labels[:3] == ["Tema", "Menu", "Bipe"]
+    assert labels[4] == "Atalho ▲"
+
+
+def _lang_tool(language="en"):
+    from flint.core.prefs import Prefs
+    tool = SettingsTool()
+    with patch("tools.system.settings.PrefsStore.load", return_value=Prefs(language=language)):
+        tool.init(MagicMock())
+    return tool
+
+
+def _language_item(tool):
+    return next(i for i in tool._screen._items if i.label == "Language")
+
+
+def test_language_row_shows_native_names(use_language):
+    use_language("pt_BR", {})
+    tool = _lang_tool("pt_BR")
+    item = _language_item(tool)
+    assert item.choices == ["English", "Português (BR)"]
+    assert item.value == "Português (BR)"
+
+
+def test_language_row_is_not_translated(use_language):
+    use_language("pt_BR", {})
+    tool = _lang_tool("pt_BR")
+    assert "English" in _language_item(tool).choices
+
+
+def test_back_saves_selected_language_code(use_language):
+    use_language("pt_BR", {})
+    tool = _lang_tool("en")
+    for _ in range(3):
+        tool.on_key(MagicMock(), "DOWN")  # LANGUAGE row
+    tool.on_key(MagicMock(), "RIGHT")
+    with patch("tools.system.settings.PrefsStore.save") as mock_save:
+        assert tool.on_key(MagicMock(), "BACK") == "RELOAD"
+    assert mock_save.call_args.args[0].language == "pt_BR"
+
+
+def test_unavailable_stored_language_is_kept():
+    tool = _lang_tool("xx")
+    with patch("tools.system.settings.PrefsStore.save") as mock_save:
+        tool.on_key(MagicMock(), "BACK")
+    assert mock_save.call_args.args[0].language == "xx"

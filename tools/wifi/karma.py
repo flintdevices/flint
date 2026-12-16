@@ -11,6 +11,7 @@ All subprocess calls go through hal.sys_exec(argv[]) — no shell=True ever.
 Config files written to /tmp/flint_karma/ (cleaned up on deinit).
 """
 from __future__ import annotations
+from flint.core.i18n import N_, tr
 
 import http.server
 import json
@@ -119,29 +120,22 @@ class _PortalHandler(http.server.BaseHTTPRequestHandler):
 @flint_tool
 class KarmaTool(NavigationMixin):
     id = "karma"
-    name = "Karma Attack"
-    category = "WiFi"
+    name = N_('Karma Attack')
+    category = N_('WiFi')
     icon = chr(0xF0E7)  # fa-bolt
-    help_text = """\
-Responds to probe requests with a matching AP to lure clients.
-
-# Controls
-OK / 5  Launch the AP for the selected probe
-4       Watch: start / stop probe monitoring
-ESC     Exit
-"""
+    help_text = N_('Responds to probe requests with a matching AP to lure clients.\n\n# Controls\nOK / 5  Launch the AP for the selected probe\n4       Watch: start / stop probe monitoring\nESC     Exit\n')
     dependencies = [
         Dependency(name="hostapd", required=True),
         Dependency(name="dnsmasq", required=True),
     ]
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="iface", label="Iface", type="string", default="wlan0"),
-        ParamDef(key="template", label="Portal", type="enum",
+        ParamDef(key="iface", label=tr('Iface'), type="string", default="wlan0"),
+        ParamDef(key="template", label=tr('Portal'), type="enum",
                  default=_TEMPLATE_KEYS[0] if _TEMPLATE_KEYS else "default",
                  choices=_TEMPLATE_KEYS or ["default"]),
-        ParamDef(key="ssid", label="Target SSID", type="string", default="",
-                 description="Launch the AP directly for this SSID; leave empty to only monitor probes"),
+        ParamDef(key="ssid", label=tr('Target SSID'), type="string", default="",
+                 description=tr('Launch the AP directly for this SSID; leave empty to only monitor probes')),
     ]
 
     def __init__(self) -> None:
@@ -164,7 +158,7 @@ ESC     Exit
         self._attack_tab = 0       # 0=status, 1=creds table
         self._creds_scroll = 0
         self._table = ScrollableTable(
-            columns=["SSID", "Probes"],
+            columns=[tr('SSID'), tr('Probes')],
             col_widths=[220, 88],
         )
 
@@ -239,11 +233,11 @@ ESC     Exit
         default_iface = self._iface if self._iface in ifaces else ifaces[0]
 
         self._param_screen = ParamScreen(
-            title="Karma Attack",
+            title=tr('Karma Attack'),
             params=[
-                ParamDef(key="iface", label="Iface", type="iface",
+                ParamDef(key="iface", label=tr('Iface'), type="iface",
                          default=default_iface, choices=ifaces),
-                ParamDef(key="template", label="Portal", type="enum",
+                ParamDef(key="template", label=tr('Portal'), type="enum",
                          default=self._template, choices=_TEMPLATE_KEYS or ["default"]),
             ],
         )
@@ -300,10 +294,10 @@ ESC     Exit
     def _render_config(self, c: ScaledDraw, img, _t: Theme) -> None:
         if self._error:
             font = _default_font(_t.font_size_xs)
-            self._render_header(c, img, "KARMA ATTACK", _t)
+            self._render_header(c, img, tr('KARMA ATTACK'), _t)
             y = _HEADER_H + _PAD_Y + 4
-            c.text((_PAD_X, y), f"ERR: {self._error[:44]}", fill=ERROR, font=font)
-            render_key_hints(c, img, [("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, y), tr('ERR: {value_0}').format(value_0=self._error[:44]), fill=ERROR, font=font)
+            render_key_hints(c, img, [("OK", tr('Retry')), ("ESC", tr('Exit'))], text_color=_t.muted)
             return
         if self._param_screen is not None:
             self._param_screen.render(c, img, _t)
@@ -344,13 +338,13 @@ ESC     Exit
         font_sm = _default_font(_t.font_size_sm)
         font_xs = _default_font(_t.font_size_xs)
 
-        self._render_header(c, img, "KARMA — PROBES", _t)
+        self._render_header(c, img, tr('KARMA — PROBES'), _t)
 
         with self._lock:
             monitoring = self._monitoring
 
         status_color = INFO if monitoring else _t.muted
-        status = "MONITORING" if monitoring else "IDLE"
+        status = tr('MONITORING') if monitoring else tr('IDLE')
         c.text((img.width - 80, 4), status, fill=status_color, font=font_sm)
 
         content_top = _HEADER_H + _PAD_Y
@@ -358,7 +352,7 @@ ESC     Exit
 
         ssids = self._sorted_ssids()
         if not ssids:
-            msg = "Scanning..." if monitoring else "TAB: start monitor"
+            msg = tr('Scanning...') if monitoring else tr('TAB: start monitor')
             color = WARNING if monitoring else _t.muted
             c.text((_PAD_X, content_top + 20), msg, fill=color, font=font_xs)
         else:
@@ -370,7 +364,7 @@ ESC     Exit
             rect = (0, content_top, img.width, content_bottom - content_top)
             self._table.render(c, img, rect)
 
-        render_action_bar(c, img, ["Stop" if monitoring else "Watch", "Launch"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+        render_action_bar(c, img, [tr('Stop') if monitoring else tr('Watch'), tr('Launch')], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     # ------------------------------------------------------------------
     # ATTACK
@@ -407,19 +401,19 @@ ESC     Exit
         font_sm = _default_font(_t.font_size_sm)
         font_xs = _default_font(_t.font_size_xs)
         tab_indicator = "●○" if self._attack_tab == 0 else "○●"
-        self._render_header(c, img, f"KARMA — AP {tab_indicator}", _t)
+        self._render_header(c, img, tr('KARMA — AP {tab_indicator}').format(tab_indicator=tab_indicator), _t)
 
         y = _HEADER_H + _PAD_Y + 4
         ap_color = SUCCESS if self._ap_running else ERROR
         ap_text = "RUNNING" if self._ap_running else "STOPPED"
-        c.text((_PAD_X, y), f"Status: {ap_text}", fill=ap_color, font=font_sm)
+        c.text((_PAD_X, y), tr('Status: {ap_text}').format(ap_text=ap_text), fill=ap_color, font=font_sm)
         y += _ROW_H
 
         ssid_label = self._active_ssid or "—"
-        c.text((_PAD_X, y), f"SSID:   {ssid_label}", fill=_t.fg, font=font_xs)
+        c.text((_PAD_X, y), tr('SSID:   {ssid_label}').format(ssid_label=ssid_label), fill=_t.fg, font=font_xs)
         y += _ROW_H
 
-        c.text((_PAD_X, y), f"Portal: {self._template}", fill=_t.muted, font=font_xs)
+        c.text((_PAD_X, y), tr('Portal: {value_0}').format(value_0=self._template), fill=_t.muted, font=font_xs)
         y += _ROW_H
 
         with self._lock:
@@ -427,7 +421,7 @@ ESC     Exit
             last = self._credentials[-1] if self._credentials else None
 
         cred_color = WARNING if cred_count else _t.muted
-        c.text((_PAD_X, y), f"Creds:  {cred_count}", fill=cred_color, font=font_xs)
+        c.text((_PAD_X, y), tr('Creds:  {cred_count}').format(cred_count=cred_count), fill=cred_color, font=font_xs)
         y += _ROW_H
 
         if last:
@@ -435,26 +429,26 @@ ESC     Exit
             y += 4
             first_field = next(iter(last["fields"].items()), ("?", "?"))
             val_str = str(first_field[1])[:28]
-            c.text((_PAD_X, y), f"{first_field[0]}: {val_str}", fill=WARNING, font=font_xs)
+            c.text((_PAD_X, y), tr('{value_0}: {val_str}').format(value_0=first_field[0], val_str=val_str), fill=WARNING, font=font_xs)
 
         if self._error:
             c.text((_PAD_X, img.height - HINT_H - _ROW_H - 2),
-                      f"ERR: {self._error[:40]}", fill=ERROR, font=font_xs)
+                      tr('ERR: {value_0}').format(value_0=self._error[:40]), fill=ERROR, font=font_xs)
 
-        render_key_hints(c, img, [("OK", "Stop AP"), ("◄ ►", "Screens")], text_color=_t.muted)
+        render_key_hints(c, img, [("OK", tr('Stop AP')), ("◄ ►", tr('Screens'))], text_color=_t.muted)
 
     def _render_creds_table(self, c: ScaledDraw, img, _t: Theme) -> None:
         font_xs = _default_font(_t.font_size_xs)
         tab_indicator = "○●"
-        self._render_header(c, img, f"KARMA — CREDS {tab_indicator}", _t)
+        self._render_header(c, img, tr('KARMA — CREDS {tab_indicator}').format(tab_indicator=tab_indicator), _t)
 
         content_y = _HEADER_H
         content_h = img.height - _HEADER_H - HINT_H
 
         c.rectangle([0, content_y, img.width, content_y + _ROW_H], fill=_t.status_bg)
-        c.text((_PAD_X, content_y + 2), "IP", fill=_t.muted, font=font_xs)
-        c.text((84, content_y + 2), "FIELD", fill=_t.muted, font=font_xs)
-        c.text((164, content_y + 2), "VALUE", fill=_t.muted, font=font_xs)
+        c.text((_PAD_X, content_y + 2), tr('IP'), fill=_t.muted, font=font_xs)
+        c.text((84, content_y + 2), tr('FIELD'), fill=_t.muted, font=font_xs)
+        c.text((164, content_y + 2), tr('VALUE'), fill=_t.muted, font=font_xs)
         content_y += _ROW_H
 
         with self._lock:
@@ -479,9 +473,9 @@ ESC     Exit
             c.text((164, ry + 2), val, fill=WARNING, font=font_xs)
 
         if not rows:
-            c.text((_PAD_X, content_y + 6), "No credentials yet.", fill=_t.muted, font=font_xs)
+            c.text((_PAD_X, content_y + 6), tr('No credentials yet.'), fill=_t.muted, font=font_xs)
 
-        render_key_hints(c, img, [("◄ ►", "Screens"), ("▲▼", "Scroll")], text_color=_t.muted)
+        render_key_hints(c, img, [("◄ ►", tr('Screens')), ("▲▼", tr('Scroll'))], text_color=_t.muted)
 
     # ------------------------------------------------------------------
     # Shared header
