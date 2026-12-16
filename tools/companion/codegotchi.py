@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import BG_ELEVATED, EINK_PAPER, ERROR
@@ -20,11 +21,11 @@ from flint.web.runtime import RUNTIME as WEB_RUNTIME
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
-_TIER_NAMES = ["Egg", "Chick", "Claude", "Legend"]
+_TIER_NAMES = [N_("Egg"), N_("Chick"), N_("Claude"), N_("Legend")]
 _TIER_XP_MAX = [100, 500, 2000, 9999]
 
 _SCREENS = 4
-_SCREEN_LABELS = ["Status", "Sessions", "Stats", "Install"]
+_SCREEN_LABELS = [N_("Status"), N_("Sessions"), N_("Stats"), N_("Install")]
 
 _PET_X = 56
 _PAD_X = 12
@@ -34,16 +35,16 @@ _INFO_X = 120
 @flint_tool
 class CodeGotchiTool:
     id = "codegotchi"
-    name = "CodeGotchi"
-    category = "Tools"
+    name = N_("CodeGotchi")
+    category = N_("Tools")
     icon = chr(0xF1AE)
-    help_text = """\
+    help_text = N_("""\
 Virtual hacking companion — keep it alive and level it up.
 
 # Controls
 OK          Feed / interact
 ESC         Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._screen: int = 0
@@ -57,7 +58,7 @@ ESC         Exit
         self._last_tool_time: float = 0.0
         self._approval_modal: Modal | None = None
         self._sessions_table: ScrollableTable = ScrollableTable(
-            columns=["CLIENT", "CALLS", "TIME"],
+            columns=[tr("CLIENT"), tr("CALLS"), tr("TIME")],
             col_widths=[156, 56, 60],
         )
         self._sessions_menu: ContextMenu | None = None
@@ -122,8 +123,8 @@ ESC         Exit
 
         _eink = getattr(_t, "eink", False)
         c.rectangle([0, 0, w, h], fill=_t.bg)
-        draw_tool_header(c, img, self.name, title_color=_t.fg, bg_color=_t.status_bg, eink=_eink)
-        _label = _SCREEN_LABELS[self._screen]
+        draw_tool_header(c, img, tr(self.name), title_color=_t.fg, bg_color=_t.status_bg, eink=_eink)
+        _label = tr(_SCREEN_LABELS[self._screen])
         try:
             _lw = int(c.textlength(_label, font=font_sm))
         except Exception:
@@ -161,30 +162,30 @@ ESC         Exit
         else:
             self._render_install(c, img, font_sm, font_base, _t)
 
-        hints = [("◄ ►", "Screen"), ("ESC", "Exit")]
+        hints = [("◄ ►", tr("Screen")), ("ESC", tr("Exit"))]
         if self._screen == 0 and rt.error:
-            hints.insert(0, ("OK", "Clear"))
+            hints.insert(0, ("OK", tr("Clear")))
         elif self._screen == 1:
-            hints.insert(0, ("▲▼", "Scroll"))
+            hints.insert(0, ("▲▼", tr("Scroll")))
             if rt.sessions_snapshot():
-                hints.insert(0, ("OK", "Actions"))
+                hints.insert(0, ("OK", tr("Actions")))
         elif rt.connected:
-            hints.insert(0, ("OK", "Stop"))
+            hints.insert(0, ("OK", tr("Stop")))
         else:
-            hints.insert(0, ("OK", "Start"))
+            hints.insert(0, ("OK", tr("Start")))
         render_key_hints(c, img, hints, text_color=_t.muted, eink=_eink)
 
     def _render_status(self, c, stats, rt, cy, font_sm, font_base, _t) -> None:
         err = rt.error
         if err:
-            c.text((_INFO_X, cy - 28), "TCP ERROR:", font=font_sm, fill=ERROR)
+            c.text((_INFO_X, cy - 28), tr("TCP ERROR:"), font=font_sm, fill=ERROR)
             c.text((_INFO_X, cy - 16), err[:32], font=font_sm, fill=ERROR)
         rows = [
-            ("STATUS", rt.status),
-            ("TOOL", rt.last_tool or "—"),
-            ("SESSION", f"{rt.session_tool_calls} calls"),
-            ("STREAK", f"{stats.streak} day{'s' if stats.streak != 1 else ''}"),
-            ("CLIENT", "Claude / OpenCode" if rt.connected else "—"),
+            (tr("STATUS"), rt.status),
+            (tr("TOOL"), rt.last_tool or "—"),
+            (tr("SESSION"), tr("{n} calls").format(n=rt.session_tool_calls)),
+            (tr("STREAK"), tr("{n} day{s}").format(n=stats.streak, s="s" if stats.streak != 1 else "")),
+            (tr("CLIENT"), "Claude / OpenCode" if rt.connected else "—"),
         ]
         for i, (label, value) in enumerate(rows):
             y = cy - 24 + i * 14 + (16 if err else 0)
@@ -199,7 +200,7 @@ ESC         Exit
             client_label = f"{s.client}@{host}"
             if len(client_label) > 20:
                 client_label = client_label[:19] + "…"
-            time_label = "ended" if s.status == "ended" else s.elapsed_label()
+            time_label = tr("ended") if s.status == "ended" else s.elapsed_label()
             rows.append([client_label, str(s.tool_calls), time_label])
         self._sessions_table.rows = rows
         self._sessions_table.selected_index = self._sessions_table.scroll_offset
@@ -211,7 +212,7 @@ ESC         Exit
         if not rows:
             c.text(
                 (w // 2 - 30, body_y - 6),
-                "No sessions",
+                tr("No sessions"),
                 font=font_sm,
                 fill=_t.muted,
             )
@@ -223,10 +224,10 @@ ESC         Exit
         xp = stats.lifetime_tool_calls
         xp_max = _TIER_XP_MAX[min(tier, 3)]
         rows = [
-            ("TIER", _TIER_NAMES[tier]),
-            ("XP", f"{xp} / {xp_max}"),
-            ("SESSIONS", str(stats.lifetime_sessions)),
-            ("STREAK", f"{stats.streak} day{'s' if stats.streak != 1 else ''}"),
+            (tr("TIER"), tr(_TIER_NAMES[tier])),
+            (tr("XP"), f"{xp} / {xp_max}"),
+            (tr("SESSIONS"), str(stats.lifetime_sessions)),
+            (tr("STREAK"), tr("{n} day{s}").format(n=stats.streak, s="s" if stats.streak != 1 else "")),
         ]
         for i, (label, value) in enumerate(rows):
             y = cy - 24 + i * 14
@@ -248,15 +249,15 @@ ESC         Exit
             ctx_text = ctx_text[:25] + "..."
         if self._approval_modal is None or not self._approval_modal.active:
             self._approval_modal = Modal(
-                "Permission Request",
+                tr("Permission Request"),
                 ctx_text,
-                confirm="ALLOW",
-                cancel="DENY",
+                confirm=tr("ALLOW"),
+                cancel=tr("DENY"),
                 on_result=lambda approved: rt.respond_approval(approved),
             )
 
     def _render_install(self, c, img, font_sm, font_base, _t) -> None:
-        c.text((_INFO_X, HEADER_H + 8), "Install hooks on PC:", font=font_sm, fill=_t.muted)
+        c.text((_INFO_X, HEADER_H + 8), tr("Install hooks on PC:"), font=font_sm, fill=_t.muted)
         if not self._install_url:
             hostname = _codegotchi.device_hostname()
             port = WEB_RUNTIME.port or 8080
@@ -285,7 +286,7 @@ ESC         Exit
         if self._qr_img is not None:
             img.paste(self._qr_img, (_INFO_X, qr_y))
         else:
-            c.text((_INFO_X, qr_y), "(qrcode unavailable)", font=font_sm, fill=_t.muted)
+            c.text((_INFO_X, qr_y), tr("(qrcode unavailable)"), font=font_sm, fill=_t.muted)
 
     def _make_qr(self, url: str):
         try:
@@ -323,8 +324,8 @@ ESC         Exit
                     title = f"{s.client}@{host}"[:26]
                     self._sessions_menu = ContextMenu(
                         title=title,
-                        items=["Dismiss"],
-                        on_select=self._on_session_action,
+                        items=[tr("Dismiss")],
+                        on_select=lambda label: self._on_session_action("Dismiss"),
                     )
             elif rt.connected:
                 rt.stop()

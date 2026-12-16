@@ -6,6 +6,7 @@ import time
 from typing import TYPE_CHECKING
 
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -93,10 +94,10 @@ def _empty_board() -> list[list]:
 @flint_tool
 class TetrisTool:
     id = "tetris"
-    name = "Tetris"
-    category = "Games"
+    name = N_("Tetris")
+    category = N_("Games")
     icon = chr(0xF11B)  # fa-gamepad
-    help_text = """\
+    help_text = N_("""\
 Classic Tetris block-stacking game.
 
 # Controls
@@ -105,7 +106,7 @@ UP             Rotate
 DOWN           Drop faster
 OK             Pause / resume
 ESC            Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -191,7 +192,7 @@ ESC            Exit
         w, h = img.width, img.height
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "TETRIS", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("TETRIS"), title_color=_t.accent, bg_color=_t.status_bg)
 
         with self._lock:
             board = [row[:] for row in self._board]
@@ -216,7 +217,7 @@ ESC            Exit
             draw, rect, score, level, lines, nidx, nshape, _t
         )).render(c, img, panel_rect)
 
-        render_key_hints(c, img, hints=[("◄ ►", "Move"), ("TAB", "Rotate"), ("▼", "Drop"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("◄ ►", tr("Move")), ("TAB", tr("Rotate")), ("▼", tr("Drop")), ("ESC", tr("Exit"))], text_color=_t.muted)
 
     def _paint_board(self, c, rect, board, piece, px, py, pcolor, game_over, _t) -> None:
         x, y, w, h = rect
@@ -253,28 +254,28 @@ ESC            Exit
             ov_x = 2
             ov_y = h // 2 - 14
             ov_w = w - 4
-            draw_banner(c, (ov_x, ov_y, ov_x + ov_w, ov_y + 28), "GAME OVER", "OK to restart", ERROR)
+            draw_banner(c, (ov_x, ov_y, ov_x + ov_w, ov_y + 28), tr("GAME OVER"), tr("OK to restart"), ERROR)
 
     def _paint_panel(self, c, rect, score, level, lines, nidx, nshape, _t) -> None:
         font_xs = _default_font(_t.font_size_xs)
         font_sm = _default_font(_t.font_size_sm)
         x, y, w, h = rect
         sy = 2
-        c.text((0, sy), "SCORE", font=font_xs, fill=_t.muted)
+        c.text((0, sy), tr("SCORE"), font=font_xs, fill=_t.muted)
         sy += 11
         c.text((0, sy), str(score), font=font_sm, fill=_t.fg)
         sy += 16
-        c.text((0, sy), "LVL", font=font_xs, fill=_t.muted)
+        c.text((0, sy), tr("LVL"), font=font_xs, fill=_t.muted)
         sy += 11
         c.text((0, sy), str(level), font=font_sm, fill=SUCCESS)
         sy += 16
-        c.text((0, sy), "LINES", font=font_xs, fill=_t.muted)
+        c.text((0, sy), tr("LINES"), font=font_xs, fill=_t.muted)
         sy += 11
         c.text((0, sy), str(lines), font=font_sm, fill=INFO)
         sy += 18
         c.line([(0, sy), (w, sy)], fill=_t.muted, width=1)
         sy += 4
-        c.text((0, sy), "NEXT", font=font_xs, fill=_t.muted)
+        c.text((0, sy), tr("NEXT"), font=font_xs, fill=_t.muted)
         sy += 11
         ncolor = _COLORS[nidx]
         for r, row in enumerate(nshape):

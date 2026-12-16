@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-16 10:25-0300\n"
+"POT-Creation-Date: 2026-12-16 10:52-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -136,11 +136,13 @@ msgid ""
 "h        This help\n"
 msgstr ""
 "# BadKB\n"
-"Executa payloads DuckyScript como teclado USB em um computador conectado.\n"
+"Executa payloads DuckyScript como teclado USB em um computador conectado."
+"\n"
 "\n"
 "# Configuração do hardware (obrigatória)\n"
 "Mude a chave Host/Slave na lateral esquerda do dispositivo para Slave e\n"
-"conecte um cabo USB-C à porta do lado DIREITO. As portas do lado esquerdo,\n"
+"conecte um cabo USB-C à porta do lado DIREITO. As portas do lado "
+"esquerdo,\n"
 "USB-A e Ethernet ficarão indisponíveis no modo Slave — isso é esperado.\n"
 "\n"
 "# Controles\n"
@@ -511,6 +513,11 @@ msgstr "(cerca de 100 MB de espaço)."
 msgid "(bank card, DESFire...)"
 msgstr "(cartão bancário, DESFire...)"
 
+# | msgid "Navigate"
+# | msgid "Unavailable"
+msgid "(qrcode unavailable)"
+msgstr "(qrcode indisponível)"
+
 #, python-brace-format
 msgid "+{n} more"
 msgstr "+{n} a mais"
@@ -648,6 +655,10 @@ msgstr "ATIVO"
 msgid "ADDRESS"
 msgstr "ENDEREÇO"
 
+# | msgid "Evil Twin"
+msgid "AI WINS"
+msgstr "IA VENCEU"
+
 msgid ""
 "AI-driven WPA handshake harvester companion integration.\n"
 "\n"
@@ -661,9 +672,17 @@ msgstr ""
 "OK      Iniciar / parar\n"
 "ESC     Sair\n"
 
+# | msgid "Follow"
+msgid "ALLOW"
+msgstr "PERMITIR"
+
 # | msgid "Run"
 msgid "ALREADY RUNNING"
 msgstr "JÁ EM EXECUÇÃO"
+
+# | msgid "Caplet"
+msgid "ALT"
+msgstr "ALT"
 
 # | msgid "Analyze"
 msgid "ANALYSIS:"
@@ -751,9 +770,18 @@ msgstr "Sobre"
 msgid "Accept"
 msgstr "Aceitar"
 
+# | msgid "Capturing..."
+msgid "Acquiring..."
+msgstr "Adquirindo..."
+
 # | msgid "Open"
 msgid "Action"
 msgstr "Action"
+
+# | msgid "Open"
+# | msgid "ACTIONS"
+msgid "Actions"
+msgstr "Ações"
 
 # | msgid "Navigate"
 msgid "Activate"
@@ -885,8 +913,33 @@ msgid "BEACON SPAM"
 msgstr "SPAM DE BEACONS"
 
 # | msgid "scan"
+# | msgid "BLE Scan"
+msgid "BLE SPAM"
+msgstr "BLE SPAM"
+
+# | msgid "scan"
 msgid "BLE Scan"
 msgstr "BLE Scan"
+
+# | msgid "scan"
+# | msgid "BLE Scan"
+msgid "BLE Spam"
+msgstr "BLE Spam"
+
+# | msgid "" "Discovers hosts on the LAN using ARP requests.\n" "\n" "#
+# | Controls\n" "OK      Run scan\n" "ESC     Exit\n"
+msgid ""
+"BLE scanner and enumerator wrapping the bleah tool.\n"
+"\n"
+"# Controls\n"
+"OK      Run / stop scan\n"
+"ESC     Exit\n"
+msgstr ""
+"Scanner e enumerador BLE usando a ferramenta bleah.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar busca\n"
+"ESC     Sair\n"
 
 msgid "BLE security level"
 msgstr "Nível de segurança BLE"
@@ -972,11 +1025,52 @@ msgstr "Bluetooth"
 msgid "Bluetooth adapter index"
 msgstr "Índice do adaptador Bluetooth"
 
+# | msgid "nRF24 hardware not available on this device."
+msgid "Bluetooth hardware not available on this board."
+msgstr "Hardware Bluetooth não disponível nesta placa."
+
+# | msgid "" "Live capture and display of 802.11 packets in monitor mode.\n"
+# | "\n" "# Controls\n" "OK      Start / stop\n" "▲▼      Scroll\n" "ESC
+# | Exit\n"
+msgid ""
+"Bluetooth monitor — captures and displays HCI packets.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop capture\n"
+"ESC     Exit\n"
+msgstr ""
+"Monitor Bluetooth — captura e exibe pacotes HCI.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar / parar captura\n"
+"ESC     Sair\n"
+
 msgid "Bluetoothctl"
 msgstr "Bluetoothctl"
 
 msgid "Brand"
 msgstr "Marca"
+
+msgid ""
+"Broadcasts an Apple FindMy advertisement packet to appear as a lost "
+"device.\n"
+"\n"
+"# Controls\n"
+"OK / 4     Start / stop the beacon\n"
+"5          New ID: generate a new MAC / key\n"
+"◄ ►        Change setting\n"
+"▲▼         Navigate rows\n"
+"ESC        Exit\n"
+msgstr ""
+"Transmite um pacote de anúncio Apple FindMy para parecer um dispositivo "
+"perdido.\n"
+"\n"
+"# Controles\n"
+"OK / 4     Iniciar / parar o beacon\n"
+"5          Nova ID: gerar um novo MAC / chave\n"
+"◄ ►        Alterar ajuste\n"
+"▲▼         Navegar pelas linhas\n"
+"ESC        Sair\n"
 
 msgid ""
 "Broadcasts hundreds of fake Wi-Fi network names.\n"
@@ -1052,6 +1146,11 @@ msgstr "Botão {count}"
 msgid "CALIBRATING..."
 msgstr "CALIBRANDO..."
 
+# | msgid "Nmcli"
+# | msgid "Calib"
+msgid "CALLS"
+msgstr "CHAMADAS"
+
 msgid "CAM"
 msgstr "CÂM."
 
@@ -1087,6 +1186,11 @@ msgstr "LIMPO"
 # | msgid "Cycle"
 msgid "CLEAR"
 msgstr "LIVRE"
+
+# | msgid "Client MAC"
+# | msgid "Client"
+msgid "CLIENT"
+msgstr "CLIENTE"
 
 # | msgid "Client MAC"
 msgid "CLIENTS"
@@ -1366,6 +1470,10 @@ msgstr "Verificando rádio..."
 msgid "Checks 315 / 433 MHz and records"
 msgstr "Testa 315 / 433 MHz e grava"
 
+# | msgid "Pick"
+msgid "Chick"
+msgstr "Pintinho"
+
 msgid ""
 "Choose Onboard, Custom or None for the IR transceiver.\n"
 "\n"
@@ -1397,6 +1505,60 @@ msgstr ""
 
 msgid "Classic"
 msgstr "Classic"
+
+msgid ""
+"Classic Snake game.\n"
+"\n"
+"# Controls\n"
+"UP / DOWN / LEFT / RIGHT   Steer\n"
+"OK                         Pause / resume\n"
+"ESC                        Exit\n"
+msgstr ""
+"Jogo clássico da Cobrinha.\n"
+"\n"
+"# Controles\n"
+"UP / DOWN / LEFT / RIGHT   Direcionar\n"
+"OK                         Pausar / retomar\n"
+"ESC                        Sair\n"
+
+msgid ""
+"Classic Tetris block-stacking game.\n"
+"\n"
+"# Controls\n"
+"LEFT / RIGHT   Move piece\n"
+"UP             Rotate\n"
+"DOWN           Drop faster\n"
+"OK             Pause / resume\n"
+"ESC            Exit\n"
+msgstr ""
+"Jogo clássico de empilhar blocos Tetris.\n"
+"\n"
+"# Controles\n"
+"LEFT / RIGHT   Mover peça\n"
+"UP             Girar\n"
+"DOWN           Acelerar queda\n"
+"OK             Pausar / retomar\n"
+"ESC            Sair\n"
+
+msgid ""
+"Classic two-paddle Pong game.\n"
+"\n"
+"# Controls\n"
+"UP / DOWN   Move paddle\n"
+"OK          Pause / resume\n"
+"ESC         Exit\n"
+msgstr ""
+"Jogo clássico de Pong com duas raquetes.\n"
+"\n"
+"# Controles\n"
+"UP / DOWN   Mover raquete\n"
+"OK          Pausar / retomar\n"
+"ESC         Sair\n"
+
+# | msgid "PMKID Capture"
+# | msgid "Capture"
+msgid "Claude"
+msgstr "Claude"
 
 # | msgid "Cycle"
 msgid "Clear"
@@ -1431,6 +1593,10 @@ msgstr "Código {current} de {total}"
 msgid "Code {current}/{total}"
 msgstr "Código {current}/{total}"
 
+# | msgid "Code length"
+msgid "CodeGotchi"
+msgstr "CodeGotchi"
+
 msgid "Command"
 msgstr "Comando"
 
@@ -1459,6 +1625,53 @@ msgstr ""
 "\n"
 "# Controles\n"
 "▲▼      Navegar\n"
+"◄ ►     Alterar valor\n"
+"OK      Salvar\n"
+"ESC     Sair\n"
+
+# | msgid "" "Configure NFC module pins and protocol options.\n" "\n" "#
+# | Controls\n" "▲▼      Navigate\n" "◄ ►     Change value\n" "OK      Save\n"
+# | "ESC     Exit\n"
+# | msgid "" "Configure CC1101 RF module pins and frequency.\n" "\n" "#
+# | Controls\n" "▲▼      Navigate\n" "◄ ►     Change value\n" "OK      Save\n"
+# | "ESC     Exit\n"
+msgid ""
+"Configure GPS module pins and baud rate.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"Configure os pinos do módulo GPS e a taxa de transmissão.\n"
+"\n"
+"# Controles\n"
+"▲▼      Navegar\n"
+"◄ ►     Alterar valor\n"
+"OK      Salvar\n"
+"ESC     Sair\n"
+
+# | msgid "" "Configure NFC module pins and protocol options.\n" "\n" "#
+# | Controls\n" "▲▼      Navigate\n" "◄ ►     Change value\n" "OK      Save\n"
+# | "ESC     Exit\n"
+# | msgid "" "Configure CC1101 RF module pins and frequency.\n" "\n" "#
+# | Controls\n" "▲▼      Navigate\n" "◄ ►     Change value\n" "OK      Save\n"
+# | "ESC     Exit\n"
+msgid ""
+"Configure LoRa module frequency, spreading factor, and bandwidth.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate rows\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+"Configure a frequência, o spreading factor e a largura de banda do módulo"
+" LoRa.\n"
+"\n"
+"# Controles\n"
+"▲▼      Navegar pelas linhas\n"
 "◄ ►     Alterar valor\n"
 "OK      Salvar\n"
 "ESC     Sair\n"
@@ -1698,6 +1911,9 @@ msgstr "DEAUTH"
 msgid "DELETE"
 msgstr "EXCLUIR"
 
+msgid "DENY"
+msgstr "NEGAR"
+
 # | msgid "Eval"
 msgid "DETAILS"
 msgstr "DETALHES"
@@ -1885,6 +2101,9 @@ msgstr ""
 "OK      Executar busca\n"
 "ESC     Sair\n"
 
+msgid "Dismiss"
+msgstr "Dispensar"
+
 msgid ""
 "Displays flint firmware version, hardware info, and license.\n"
 "\n"
@@ -1894,6 +2113,19 @@ msgstr ""
 "Exibe a versão do firmware flint, informações do hardware e licença.\n"
 "\n"
 "# Controles\n"
+"ESC     Sair\n"
+
+msgid ""
+"Displays live GPS coordinates, altitude, and fix quality.\n"
+"\n"
+"# Controls\n"
+"OK      Refresh fix\n"
+"ESC     Exit\n"
+msgstr ""
+"Exibe coordenadas GPS, altitude e qualidade do fix em tempo real.\n"
+"\n"
+"# Controles\n"
+"OK      Atualizar fix\n"
 "ESC     Sair\n"
 
 msgid "Domain"
@@ -1943,6 +2175,19 @@ msgstr "Controles baixados não podem ser apagados."
 # | msgid "Reading..."
 msgid "Downloading..."
 msgstr "Baixando..."
+
+msgid "Drop"
+msgstr "Queda"
+
+msgid "Dummy"
+msgstr "Dummy"
+
+msgid ""
+"Dummy tool\n"
+"Press BACK to exit"
+msgstr ""
+"Ferramenta de teste\n"
+"Pressione BACK para sair"
 
 msgid "Dump Mode"
 msgstr "Modo dump"
@@ -2011,6 +2256,10 @@ msgstr "ERRO:"
 msgid "ERROR: AUTH NOT READY"
 msgstr "ERRO: AUTENTICAÇÃO INDISP."
 
+# | msgid "ERROR: AUTH NOT READY"
+msgid "ERROR: quickjs not installed"
+msgstr "ERRO: quickjs não instalado"
+
 #, python-brace-format
 msgid "ERROR: {value_0}"
 msgstr "ERRO: {value_0}"
@@ -2054,6 +2303,9 @@ msgstr "Cada sinal ouvido aparece aqui."
 
 msgid "Edit"
 msgstr "Editar"
+
+msgid "Egg"
+msgstr "Ovo"
 
 msgid "Empty directory"
 msgstr "Diretório vazio"
@@ -2170,8 +2422,16 @@ msgstr "ARQUIVO"
 msgid "FILE MANAGER"
 msgstr "ARQUIVOS"
 
+# | msgid "No Colors"
+# | msgid "No beacons"
+msgid "FINDMY BEACON"
+msgstr "FINDMY BEACON"
+
 msgid "FIRMWARE"
 msgstr "FIRMWARE"
+
+msgid "FIX OK"
+msgstr "FIX OK"
 
 #, python-brace-format
 msgid "FOUND {n} NETWORK:"
@@ -2261,6 +2521,11 @@ msgstr ""
 "▲▼      Rolar\n"
 "ESC     Sair\n"
 
+# | msgid "No Colors"
+# | msgid "No beacons"
+msgid "FindMy Beacon"
+msgstr "FindMy Beacon"
+
 msgid "Finished"
 msgstr "Concluído"
 
@@ -2280,6 +2545,24 @@ msgstr "Primeiro TTL"
 
 msgid "First socat address (e.g. TCP-LISTEN:4444,reuseaddr)"
 msgstr "Primeiro endereço socat (ex.: TCP-LISTEN:4444,reuseaddr)"
+
+msgid ""
+"Floods nearby devices with Bluetooth Low Energy advertisement packets.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop spam\n"
+"◄ ►     Change setting\n"
+"▲▼      Navigate rows\n"
+"ESC     Exit\n"
+msgstr ""
+"Inunda dispositivos próximos com pacotes de anúncio Bluetooth Low Energy."
+"\n"
+"\n"
+"# Controles\n"
+"OK / 4  Iniciar / parar o spam\n"
+"◄ ►     Alterar ajuste\n"
+"▲▼      Navegar pelas linhas\n"
+"ESC     Sair\n"
 
 msgid "Focus"
 msgstr "Foco"
@@ -2338,15 +2621,50 @@ msgstr "Freq Analyzer"
 msgid "Frequency: {freq:.2f} MHz"
 msgstr "Frequência: {freq:.2f} MHz"
 
+# | msgid "APP VER"
+msgid "GAME OVER"
+msgstr "FIM DE JOGO"
+
+# | msgid "" "Serves a captive portal page to capture credentials.\n" "\n" "#
+# | Controls\n" "OK      Start / stop\n" "ESC     Exit\n"
+msgid ""
+"GATT attribute protocol tool for BLE devices.\n"
+"\n"
+"# Controls\n"
+"OK      Run\n"
+"ESC     Exit\n"
+msgstr ""
+"Ferramenta de protocolo de atributos GATT para dispositivos BLE.\n"
+"\n"
+"# Controles\n"
+"OK      Executar\n"
+"ESC     Sair\n"
+
 msgid "GATT operation to perform"
 msgstr "Operação GATT a executar"
+
+# | msgid "Waiting..."
+msgid "GENERATING..."
+msgstr "GERANDO..."
 
 # | msgid "fps"
 msgid "GPS"
 msgstr "GPS"
 
+# | msgid "INFO"
+msgid "GPS INFO"
+msgstr "GPS INFO"
+
+# | msgid "INFO"
+msgid "GPS Info"
+msgstr "GPS Info"
+
 msgid "GREEN"
 msgstr "VERDE"
+
+# | msgid "Frames"
+msgid "Games"
+msgstr "Jogos"
 
 msgid "Gatttool"
 msgstr "Gatttool"
@@ -2390,6 +2708,11 @@ msgstr "Capturar banners"
 # | msgid "PMKID Capture"
 msgid "HANDSHAKE CAPTURE"
 msgstr "CAPTURA DE HANDSHAKE"
+
+# | msgid "VOLT {volts:.1f}V"
+#, python-brace-format
+msgid "HDOP {v:.1f}"
+msgstr "HDOP {v:.1f}"
 
 msgid "HEAT+"
 msgstr "CALOR+"
@@ -2533,6 +2856,11 @@ msgstr "INFO"
 msgid "INPUT"
 msgstr "ENTR."
 
+# | msgid "Interface"
+# | msgid "Internal:"
+msgid "INTERVAL"
+msgstr "INTERVALO"
+
 msgid "INVALID SETTINGS"
 msgstr "CONFIGURAÇÕES INVÁLIDAS"
 
@@ -2612,8 +2940,34 @@ msgstr ""
 "5       Trocar modo\n"
 "ESC     Sair\n"
 
+msgid "Inline script"
+msgstr "Script embutido"
+
 msgid "Insecure"
 msgstr "Inseguro"
+
+# | msgid "Interface"
+# | msgid "Internal:"
+msgid "Install"
+msgstr "Instalar"
+
+msgid "Install hooks on PC:"
+msgstr "Instalar hooks no PC:"
+
+# | msgid "" "Serves a captive portal page to capture credentials.\n" "\n" "#
+# | Controls\n" "OK      Start / stop\n" "ESC     Exit\n"
+msgid ""
+"Interactive Bluetooth controller shell.\n"
+"\n"
+"# Controls\n"
+"OK      Run\n"
+"ESC     Exit\n"
+msgstr ""
+"Shell interativo de controle Bluetooth.\n"
+"\n"
+"# Controles\n"
+"OK      Executar\n"
+"ESC     Sair\n"
 
 msgid "Interface"
 msgstr "Interface"
@@ -2632,6 +2986,11 @@ msgstr "Interno:"
 msgid "Internet"
 msgstr "Internet"
 
+# | msgid "Interface"
+# | msgid "Internal:"
+msgid "Interval"
+msgstr "Intervalo"
+
 msgid "Interval (ms)"
 msgstr "Intervalo (ms)"
 
@@ -2643,6 +3002,21 @@ msgstr "É um arquivo .sub Sub-GHz do Flipper?"
 
 msgid "Iw"
 msgstr "Iw"
+
+# | msgid "Interface"
+# | msgid "Internet"
+msgid "JS Interpreter"
+msgstr "Interpretador JS"
+
+# | msgid "Output"
+msgid "JS OUTPUT"
+msgstr "SAÍDA JS"
+
+msgid "JS RUNNER"
+msgstr "JS RUNNER"
+
+msgid "JS Runner"
+msgstr "JS Runner"
 
 # | msgid "Domain"
 msgid "Join"
@@ -2750,6 +3124,14 @@ msgstr "LAN"
 msgid "LAN: {count} hosts"
 msgstr "LAN: {count} dispositivos"
 
+# | msgid "Blast"
+msgid "LAST"
+msgstr "ÚLTIMO"
+
+# | msgid "Blast"
+msgid "LAT"
+msgstr "LAT"
+
 msgid "LED lights"
 msgstr "Luzes LED"
 
@@ -2758,6 +3140,11 @@ msgstr "TAM."
 
 msgid "LHOST"
 msgstr "LHOST"
+
+# | msgid "Netcat"
+# | msgid "Nets"
+msgid "LINES"
+msgstr "LINHAS"
 
 msgid "LISTEN"
 msgstr "OUVIR"
@@ -2768,8 +3155,21 @@ msgstr "OUVINTE"
 msgid "LIVE"
 msgstr "AO VIVO"
 
+# | msgid "Open"
+# | msgid "on"
+msgid "LON"
+msgstr "LON"
+
+# | msgid "Radio"
+# | msgid "no radio"
+msgid "LORA RADIO"
+msgstr "LORA RADIO"
+
 msgid "LPORT"
 msgstr "LPORT"
+
+msgid "LVL"
+msgstr "NÍV."
 
 msgid "Language"
 msgstr "Idioma"
@@ -2797,6 +3197,10 @@ msgstr "Captar"
 
 msgid "Learn new remote"
 msgstr "Aprender controle"
+
+# | msgid "LEN"
+msgid "Legend"
+msgstr "Lenda"
 
 msgid "License"
 msgstr "Licença"
@@ -2869,6 +3273,15 @@ msgstr ""
 
 msgid "Live signal strength across the band"
 msgstr "Força do sinal ao vivo em toda a faixa"
+
+# | msgid "LPORT"
+msgid "LoRa"
+msgstr "LoRa"
+
+# | msgid "Radio"
+# | msgid "no radio"
+msgid "LoRa Radio"
+msgstr "LoRa Radio"
 
 # | msgid "Reading..."
 msgid "Loading…"
@@ -2978,6 +3391,9 @@ msgstr "Fab."
 
 msgid "Mimic: not supported on this hardware"
 msgstr "Mimic não é compatível com este hardware."
+
+msgid "Missing dep: pip install cryptography"
+msgstr "Dependência ausente: pip install cryptography"
 
 msgid "Missing or bad Frequency."
 msgstr "Frequência ausente ou inválida."
@@ -3196,6 +3612,11 @@ msgstr "Nova"
 msgid "New Folder"
 msgstr "Nova pasta"
 
+# | msgid "Netcat"
+# | msgid "New"
+msgid "New ID"
+msgstr "Nova"
+
 msgid "New Search"
 msgstr "Nova Busca"
 
@@ -3232,6 +3653,10 @@ msgstr "Sem falha"
 # | msgid "No Dups"
 msgid "No Hop"
 msgstr "Fixar"
+
+# | msgid "No NFC hardware detected"
+msgid "No LoRa hardware"
+msgstr "Hardware LoRa não disponível"
 
 msgid "No Logging"
 msgstr "Sem log"
@@ -3292,6 +3717,9 @@ msgstr "Sem interfaces"
 msgid "No known protocol matched this recording."
 msgstr "Nenhum protocolo conhecido correspondeu a esta gravação."
 
+msgid "No messages."
+msgstr "Nenhuma mensagem."
+
 msgid "No networks found"
 msgstr "Nenhuma rede encontrada"
 
@@ -3314,6 +3742,11 @@ msgstr "Nenhum protocolo correspondeu"
 
 msgid "No remote heard on any frequency."
 msgstr "Nenhum controle ouvido em nenhuma frequência."
+
+# | msgid "No Colors"
+# | msgid "No beacons"
+msgid "No sessions"
+msgstr "Nenhuma sessão"
 
 # | msgid "Event Count"
 msgid "No tag found"
@@ -3401,12 +3834,26 @@ msgstr "OK envia este código."
 msgid "OK sends this code. ◄► fine-tunes."
 msgstr "OK envia este código. ◄► ajusta a seleção."
 
+# | msgid "Retry"
+# | msgid "Restart"
+msgid "OK to restart"
+msgstr "OK para reiniciar"
+
+# | msgid "Autostart"
+msgid "OK to start"
+msgstr "OK para iniciar"
+
 msgid "OK tries all again."
 msgstr "OK tenta todos de novo."
 
 # | msgid "PMKID Capture"
 msgid "OK: start capture"
 msgstr "OK: iniciar captura"
+
+# | msgid "Retry"
+# | msgid "Restart"
+msgid "OK=restart"
+msgstr "OK=reiniciar"
 
 # | msgid "Open"
 msgid "ON"
@@ -3516,6 +3963,10 @@ msgstr "PAUSA"
 msgid "PAUSED"
 msgstr "PAUSADO"
 
+# | msgid "Payload"
+msgid "PAYLOAD"
+msgstr "PAYLOAD"
+
 msgid "PAYLOAD READY"
 msgstr "PAYLOAD PRONTO"
 
@@ -3544,6 +3995,14 @@ msgstr "TOCAR"
 
 msgid "PMKID Capture"
 msgstr "PMKID Capture"
+
+# | msgid "Ping"
+msgid "POLLING"
+msgstr "CONSULTANDO"
+
+# | msgid "Ping"
+msgid "PONG"
+msgstr "PONG"
 
 msgid "PORT"
 msgstr "PORTA"
@@ -3619,6 +4078,25 @@ msgid "Parsable"
 msgstr "Parseável"
 
 msgid ""
+"Passive BLE device scanner (hcitool lescan --duplicates).\n"
+"\n"
+"Discovers nearby BLE devices by address and advertised name.\n"
+"\n"
+"# Controls\n"
+"OK      Start scan / stop scan (resume with OK again)\n"
+"4       Clear list\n"
+"ESC     Exit (stops the scan)\n"
+msgstr ""
+"Scanner passivo de dispositivos BLE (hcitool lescan --duplicates).\n"
+"\n"
+"Descobre dispositivos BLE próximos pelo endereço e nome anunciado.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar busca / parar busca (retomar com OK novamente)\n"
+"4       Limpar lista\n"
+"ESC     Sair (interrompe a busca)\n"
+
+msgid ""
 "Passively monitors 802.11 beacon frames and lists nearby APs.\n"
 "\n"
 "# Controls\n"
@@ -3681,6 +4159,9 @@ msgstr "Pico {freq:.3f} MHz"
 msgid "Peak {freq:.3f} MHz  {rssi:.0f} dBm"
 msgstr "Pico {freq:.3f} MHz  {rssi:.0f} dBm"
 
+msgid "Permission Request"
+msgstr "Solicitação de Permissão"
+
 msgid "Phone"
 msgstr "Telefone"
 
@@ -3716,6 +4197,19 @@ msgstr "Aproxime um cartão ISO-DEP"
 msgid "Place the tag flat on the reader,"
 msgstr "Posicione a tag plana sobre o leitor,"
 
+msgid ""
+"Placeholder tool for testing and development.\n"
+"\n"
+"# Controls\n"
+"OK      No-op\n"
+"ESC     Exit\n"
+msgstr ""
+"Ferramenta de teste e desenvolvimento, sem função real.\n"
+"\n"
+"# Controles\n"
+"OK      Sem ação\n"
+"ESC     Sair\n"
+
 msgid "Plain"
 msgstr "Simples"
 
@@ -3727,6 +4221,25 @@ msgstr "Aponte para o aparelho,"
 
 msgid "Point your real remote at"
 msgstr "Aponte seu controle real para"
+
+msgid ""
+"Point-to-point LoRa transceiver using the SX1262 module.\n"
+"\n"
+"# Controls\n"
+"OK      Transmit a test packet\n"
+"5       Listen: start receiving (4 = Send)\n"
+"ESC     Exit\n"
+msgstr ""
+"Transceptor LoRa ponto a ponto usando o módulo SX1262.\n"
+"\n"
+"# Controles\n"
+"OK      Transmitir um pacote de teste\n"
+"5       Escutar: iniciar recepção (4 = Enviar)\n"
+"ESC     Sair\n"
+
+# | msgid "Ping"
+msgid "Pong"
+msgstr "Pong"
 
 msgid "Port"
 msgstr "Porta"
@@ -3946,6 +4459,11 @@ msgstr "PAPEL"
 msgid "RSSI"
 msgstr "RSSI"
 
+# | msgid "{ssid:<16} {rssi:>4}dBm {sec}"
+#, python-brace-format
+msgid "RSSI {rssi}dBm  SNR {snr}dB"
+msgstr "RSSI {rssi}dBm  SNR {snr}dB"
+
 #, python-brace-format
 msgid "RSSI: {rssi_str}"
 msgstr "RSSI: {rssi_str}"
@@ -3985,6 +4503,14 @@ msgstr "Taxa (pps)"
 
 msgid "Re-listen"
 msgstr "Ouvir de novo"
+
+# | msgid "Repo"
+msgid "Re-poll"
+msgstr "Nova consulta"
+
+# | msgid "Run"
+msgid "Re-run"
+msgstr "Executar de novo"
 
 msgid "Read"
 msgstr "Ler"
@@ -4038,6 +4564,9 @@ msgstr ""
 
 msgid "Ready to hack!"
 msgstr "Pronto para testar!"
+
+msgid "Ready. OK=TX  TAB=RX"
+msgstr "Pronto. OK=TX  TAB=RX"
 
 msgid "Reboot"
 msgstr "Rein."
@@ -4121,8 +4650,9 @@ msgstr "Zerar"
 msgid ""
 "Reset layout, connection, manufacturer, product, VID and PID to their "
 "defaults?"
-msgstr "Redefinir layout, conexão, fabricante, produto, VID e PID para os "
-"valores padrão?"
+msgstr ""
+"Redefinir layout, conexão, fabricante, produto, VID e PID para os valores"
+" padrão?"
 
 msgid "Resolve"
 msgstr "Resolver"
@@ -4187,6 +4717,11 @@ msgstr "Tentar"
 msgid "Revert"
 msgstr "Padrão"
 
+# | msgid "Terminate"
+# | msgid "RATE"
+msgid "Rotate"
+msgstr "Girar"
+
 #, python-brace-format
 msgid "Rounds:  {value_0}"
 msgstr "Rodadas: {value_0}"
@@ -4197,8 +4732,30 @@ msgstr "Rodar"
 msgid "Run or manage your scripts"
 msgstr "Executar ou gerenciar seus scripts"
 
+msgid "Run: pip install quickjs"
+msgstr "Execute: pip install quickjs"
+
+msgid ""
+"Runs JavaScript payloads via a Ducky-style HID attack.\n"
+"\n"
+"# Controls\n"
+"OK      Run selected script\n"
+"▲▼      Navigate scripts\n"
+"ESC     Exit\n"
+msgstr ""
+"Executa payloads JavaScript via ataque HID no estilo Ducky.\n"
+"\n"
+"# Controles\n"
+"OK      Executar script selecionado\n"
+"▲▼      Navegar pelos scripts\n"
+"ESC     Sair\n"
+
 msgid "SAMPLES"
 msgstr "AMOSTRAS"
+
+# | msgid "Stats"
+msgid "SAT"
+msgstr "SAT"
 
 msgid "SAVE"
 msgstr "SALVAR"
@@ -4254,19 +4811,46 @@ msgstr "SERIAL"
 msgid "SERVING"
 msgstr "SERVINDO"
 
+# | msgid "Open"
+# | msgid "Version"
+msgid "SESSION"
+msgstr "SESSÃO"
+
+# | msgid "Open"
+# | msgid "Version"
+msgid "SESSIONS"
+msgstr "SESSÕES"
+
 # | msgid "Select"
 # | msgid "Silent"
 msgid "SIZE"
 msgstr "TAM."
 
+# | msgid "Save"
+msgid "SNAKE"
+msgstr "SNAKE"
+
 msgid "SNIFFER"
 msgstr "SNIFFER"
+
+# | msgid "SYN"
+msgid "SNR"
+msgstr "SNR"
+
+#, python-brace-format
+msgid "SPD {v:.1f}km/h"
+msgstr "SPD {v:.1f}km/h"
 
 msgid "SPD+"
 msgstr "VEL+"
 
 msgid "SPD-"
 msgstr "VEL-"
+
+# | msgid "Stop"
+# | msgid "Stopped"
+msgid "SPEED"
+msgstr "VELOCIDADE"
 
 msgid "SRC"
 msgstr "SRC"
@@ -4317,6 +4901,10 @@ msgstr "PARADO"
 
 msgid "STR"
 msgstr "FLUX."
+
+# | msgid "STR"
+msgid "STREAK"
+msgstr "SEQUÊNCIA"
 
 msgid "SUB-GHZ"
 msgstr "SUB-GHZ"
@@ -4450,8 +5038,15 @@ msgstr ""
 "▲▼      Rolar resultados\n"
 "ESC     Sair\n"
 
+# | msgid "Screens"
+msgid "Screen"
+msgstr "Tela"
+
 msgid "Screens"
 msgstr "Telas"
+
+msgid "Script path"
+msgstr "Caminho do script"
 
 msgid "Scroll"
 msgstr "Rolar"
@@ -4632,6 +5227,10 @@ msgstr "Enviado!"
 msgid "Sent! Check your receiver."
 msgstr "Enviado! Verifique seu receptor."
 
+# | msgid "Sent"
+msgid "Sent."
+msgstr "Enviado."
+
 msgid "Serve File"
 msgstr "Disponibilizar arquivo"
 
@@ -4647,6 +5246,11 @@ msgstr ""
 "# Controles\n"
 "OK      Iniciar / parar\n"
 "ESC     Sair\n"
+
+# | msgid "Open"
+# | msgid "Version"
+msgid "Sessions"
+msgstr "Sessões"
 
 #, python-brace-format
 msgid "Set te_long={n}"
@@ -4733,6 +5337,10 @@ msgstr "Pular ping"
 msgid "Smart home, alarms"
 msgstr "Casa inteligente, alarmes"
 
+# | msgid "Save"
+msgid "Snake"
+msgstr "Snake"
+
 msgid "Sniff duration in seconds (0=forever)"
 msgstr "Duração da captura em segundos (0 = sem fim)"
 
@@ -4755,6 +5363,11 @@ msgstr "Origem"
 
 msgid "Speakers, receivers"
 msgstr "Caixas de som, receivers"
+
+# | msgid "Stop"
+# | msgid "Stopped"
+msgid "Speed"
+msgstr "Velocidade"
 
 #, python-brace-format
 msgid "Speed: {value_0}"
@@ -4922,12 +5535,24 @@ msgstr "DETALHES DA TAG"
 msgid "TAG TYPE"
 msgstr "TIPO TAG"
 
+# | msgid "Target"
+msgid "TARGETS"
+msgstr "ALVOS"
+
 msgid "TCP"
 msgstr "TCP"
+
+# | msgid "ERROR:"
+msgid "TCP ERROR:"
+msgstr "ERRO TCP:"
 
 #, python-brace-format
 msgid "TEMP {celsius:.0f}C"
 msgstr "TEMP {celsius:.0f}C"
+
+# | msgid "Retries"
+msgid "TETRIS"
+msgstr "TETRIS"
 
 msgid "TEXT"
 msgstr "TEXTO"
@@ -4937,6 +5562,10 @@ msgstr "LIM+"
 
 msgid "THR-"
 msgstr "LIM-"
+
+# | msgid "TIMER"
+msgid "TIER"
+msgstr "NÍVEL"
 
 msgid "TIME"
 msgstr "HORA"
@@ -4950,6 +5579,10 @@ msgstr "DATA/HORA"
 # | msgid "Timing"
 msgid "TIMING TUNER"
 msgstr "TIMING TUNER"
+
+# | msgid "Total"
+msgid "TOOL"
+msgstr "FERRAMENTA"
 
 # | msgid "Port"
 msgid "TOP PROTO"
@@ -4976,6 +5609,10 @@ msgstr "TX LOG"
 # | msgid "Type"
 msgid "TYPE"
 msgstr "TIPO"
+
+# | msgid "TAG TYPE"
+msgid "Tag Type"
+msgstr "Tipo de Tag"
 
 msgid "Tag is locked"
 msgstr "Tag bloqueada"
@@ -5064,6 +5701,10 @@ msgstr "Modelo: {template}"
 msgid "Terminate"
 msgstr "Encerrar"
 
+# | msgid "Retries"
+msgid "Tetris"
+msgstr "Tetris"
+
 msgid "Text"
 msgstr "Texto"
 
@@ -5080,7 +5721,8 @@ msgstr "O receptor IR pode estar desligado ou desconectado."
 msgid ""
 "The USB connection is stuck (a known Pi USB quirk). Unplug and replug the"
 " cable, then try again."
-msgstr "A conexão USB travou (problema conhecido de USB no Raspberry Pi). "
+msgstr ""
+"A conexão USB travou (problema conhecido de USB no Raspberry Pi). "
 "Desconecte e reconecte o cabo e tente novamente."
 
 msgid "The archive contained no .ir files."
@@ -5165,6 +5807,10 @@ msgstr "Dicas: aperte o controle bem perto"
 
 msgid "Tool not initialised"
 msgstr "Ferramenta não inicializada"
+
+# | msgid "Shell Tools"
+msgid "Tools"
+msgstr "Ferramentas"
 
 msgid "Total"
 msgstr "Total"
@@ -5307,6 +5953,21 @@ msgstr "Filtro de UUID para descoberta"
 msgid "Ubertooth"
 msgstr "Ubertooth"
 
+# | msgid "" "Responds to DNS queries with a spoofed IP address.\n" "\n" "#
+# | Controls\n" "OK      Start / stop\n" "ESC     Exit\n"
+msgid ""
+"Ubertooth One Bluetooth sniffer.\n"
+"\n"
+"# Controls\n"
+"OK      Start capture\n"
+"ESC     Exit\n"
+msgstr ""
+"Sniffer Bluetooth Ubertooth One.\n"
+"\n"
+"# Controles\n"
+"OK      Iniciar captura\n"
+"ESC     Sair\n"
+
 msgid "Ubertooth device index"
 msgstr "Índice do dispositivo Ubertooth"
 
@@ -5398,6 +6059,19 @@ msgstr "Detalhado"
 # | msgid "Open"
 msgid "Version"
 msgstr "Versão"
+
+msgid ""
+"Virtual hacking companion — keep it alive and level it up.\n"
+"\n"
+"# Controls\n"
+"OK          Feed / interact\n"
+"ESC         Exit\n"
+msgstr ""
+"Companheiro virtual de hacking — mantenha-o vivo e evolua seu nível.\n"
+"\n"
+"# Controles\n"
+"OK          Alimentar / interagir\n"
+"ESC         Sair\n"
 
 msgid "WHITE"
 msgstr "BRANCO"
@@ -5507,8 +6181,14 @@ msgstr "Gravando"
 msgid "Written"
 msgstr "Gravada"
 
+msgid "XP"
+msgstr "XP"
+
 msgid "YES"
 msgstr "SIM"
+
+msgid "YOU WIN!"
+msgstr "VOCÊ VENCEU!"
 
 msgid "Your recordings and keys"
 msgstr "Suas gravações e chaves"
@@ -5608,6 +6288,11 @@ msgstr "cada setor..."
 msgid "empty"
 msgstr "vazia"
 
+# | msgid "Encoder"
+# | msgid "Send"
+msgid "ended"
+msgstr "encerrada"
+
 msgid "error"
 msgstr "erro"
 
@@ -5642,6 +6327,11 @@ msgstr "hexadecimal inválido: {value}"
 
 msgid "iw dev <iface> <command>"
 msgstr "iw dev <iface> <comando>"
+
+# | msgid "Event Count"
+# | msgid "Key not found"
+msgid "key not ready"
+msgstr "chave não pronta"
 
 msgid "known code is tried."
 msgstr "código conhecido será testado."
@@ -5903,10 +6593,20 @@ msgstr "{n:,} pulsos"
 msgid "{n} bits"
 msgstr "{n} bits"
 
+# | msgid "~{n} days"
+#, python-brace-format
+msgid "{n} calls"
+msgstr "{n} chamadas"
+
 # | msgid "+{n} more"
 #, python-brace-format
 msgid "{n} codes"
 msgstr "{n} códigos"
+
+# | msgid "~{n} days"
+#, python-brace-format
+msgid "{n} day{s}"
+msgstr "{n} dia{s}"
 
 #, python-brace-format
 msgid "{n} entries"
@@ -5999,3 +6699,4 @@ msgstr "◄► ajusta a seleção"
 #, python-brace-format
 msgid "● {status}"
 msgstr "● {status}"
+

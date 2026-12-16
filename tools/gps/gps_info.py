@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from flint.core.context import FlintContext
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import (
@@ -25,16 +26,16 @@ _GPS_TIMEOUT_S   = 5.0
 @flint_tool
 class GpsInfoTool:
     id       = "gps_info"
-    name     = "GPS Info"
-    category = "GPS"
+    name     = N_("GPS Info")
+    category = N_("GPS")
     icon     = None
-    help_text = """\
+    help_text = N_("""\
 Displays live GPS coordinates, altitude, and fix quality.
 
 # Controls
 OK      Refresh fix
 ESC     Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._fix: dict | None = None
@@ -67,15 +68,15 @@ ESC     Exit
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
 
-        draw_tool_header(c, img, "GPS INFO", title_color=_t.fg, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("GPS INFO"), title_color=_t.fg, bg_color=_t.status_bg)
         if self._polling:
-            status_label = "POLLING"
+            status_label = tr("POLLING")
             status_color = WARNING
         elif self._fix:
-            status_label = "FIX OK"
+            status_label = tr("FIX OK")
             status_color = SUCCESS
         else:
-            status_label = "NO FIX"
+            status_label = tr("NO FIX")
             status_color = _t.muted
         c.text((w - 60, 4), status_label, font=font_sm, fill=status_color)
 
@@ -83,15 +84,15 @@ ESC     Exit
         content_bottom = h - HINT_H - _PAD_Y
 
         if self._error:
-            c.text((_PAD_X, content_top + 4), f"ERR: {self._error[:42]}", font=font_base, fill=ERROR)
-            render_key_hints(c, img, hints=[("OK", "Retry"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, content_top + 4), tr("ERR: {err}").format(err=self._error[:42]), font=font_base, fill=ERROR)
+            render_key_hints(c, img, hints=[("OK", tr("Retry")), ("ESC", tr("Exit"))], text_color=_t.muted)
             return
 
         if self._fix is None:
             # Acquiring state
             acq_y = content_top + (content_bottom - content_top) // 2 - 6
-            c.text((_PAD_X, acq_y), "Acquiring...", font=font_base, fill=_t.muted)
-            render_key_hints(c, img, hints=[("OK", "Re-poll"), ("ESC", "Exit")], text_color=_t.muted)
+            c.text((_PAD_X, acq_y), tr("Acquiring..."), font=font_base, fill=_t.muted)
+            render_key_hints(c, img, hints=[("OK", tr("Re-poll")), ("ESC", tr("Exit"))], text_color=_t.muted)
             return
 
         fix = self._fix
@@ -99,21 +100,21 @@ ESC     Exit
         # StatsGrid: LAT, LON, ALT, SAT — 4 cards in 2×2 grid
         grid_h = (content_bottom - content_top) - 20  # leave room for HDOP+SPEED row
         grid = StatsGrid(cards=[
-            StatCard(label="LAT",  value=f"{fix['lat']:.4f}",     color=_t.accent),
-            StatCard(label="LON",  value=f"{fix['lon']:.4f}",     color=_t.accent),
-            StatCard(label="ALT",  value=f"{fix['alt_m']:.0f}m",  color=_t.fg),
-            StatCard(label="SAT",  value=str(fix["satellites"]),   color=SUCCESS),
+            StatCard(label=tr("LAT"),  value=f"{fix['lat']:.4f}",     color=_t.accent),
+            StatCard(label=tr("LON"),  value=f"{fix['lon']:.4f}",     color=_t.accent),
+            StatCard(label=tr("ALT"),  value=f"{fix['alt_m']:.0f}m",  color=_t.fg),
+            StatCard(label=tr("SAT"),  value=str(fix["satellites"]),   color=SUCCESS),
         ])
         grid.render(c, img, (0, content_top, w, grid_h))
 
         # Second row: HDOP + SPEED as inline text
         row2_y = content_top + grid_h + _PAD_Y
-        hdop_str  = f"HDOP {fix['hdop']:.1f}"
-        speed_str = f"SPD {fix['speed_kmh']:.1f}km/h"
+        hdop_str  = tr("HDOP {v:.1f}").format(v=fix['hdop'])
+        speed_str = tr("SPD {v:.1f}km/h").format(v=fix['speed_kmh'])
         c.text((_PAD_X, row2_y), hdop_str,  font=font_base, fill=_t.muted)
         c.text((_PAD_X + 90, row2_y), speed_str, font=font_base, fill=_t.muted)
 
-        render_key_hints(c, img, hints=[("OK", "Re-poll"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("OK", tr("Re-poll")), ("ESC", tr("Exit"))], text_color=_t.muted)
 
     def on_key(self, ctx, key: str) -> str | None:
         if key == "OK":

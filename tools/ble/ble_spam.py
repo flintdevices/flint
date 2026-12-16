@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 
 from flint.core.dependency import Dependency
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.ui.primitives import HEADER_H, draw_badge
@@ -153,10 +154,10 @@ _STATUS_ROW_Y = HEADER_H + SPACE[1]
 @flint_tool
 class BleSpamTool(FormScreenBase):
     id = "ble_spam"
-    name = "BLE Spam"
-    category = "Bluetooth"
+    name = N_("BLE Spam")
+    category = N_("Bluetooth")
     icon = None
-    help_text = """\
+    help_text = N_("""\
 Floods nearby devices with Bluetooth Low Energy advertisement packets.
 
 # Controls
@@ -164,12 +165,12 @@ OK / 4  Start / stop spam
 ◄ ►     Change setting
 ▲▼      Navigate rows
 ESC     Exit
-"""
+""")
     dependencies = [Dependency(name="hcitool", required=True)]
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="mode", label="Mode", type="enum", default=MODES[0], choices=list(MODES)),
-        ParamDef(key="speed", label="Speed", type="enum",
+        ParamDef(key="mode", label=tr("Mode"), type="enum", default=MODES[0], choices=list(MODES)),
+        ParamDef(key="speed", label=tr("Speed"), type="enum",
                   default=SPEED_LABELS[2], choices=list(SPEED_LABELS)),
     ]
 
@@ -178,16 +179,16 @@ ESC     Exit
             # Value left blank — the ACTIVE/IDLE badge is painted over this
             # row by _draw_status_overlay() instead of plain text, since it
             # needs color and (while running) the live radar pulse.
-            FormRow("status",  "STATUS",  "readonly", ""),
-            FormRow("mode",    "MODE",    "enum",     MODES[0],
+            FormRow("status",  tr("STATUS"),  "readonly", ""),
+            FormRow("mode",    tr("MODE"),    "enum",     MODES[0],
                      choices=list(MODES)),
-            FormRow("speed",   "SPEED",   "enum",     SPEED_LABELS[2],
+            FormRow("speed",   tr("SPEED"),   "enum",     SPEED_LABELS[2],
                      choices=list(SPEED_LABELS)),
-            FormRow("target",  "TARGETS", "readonly", _MODE_TARGETS.get(MODES[0], "")),
-            FormRow("packets", "PACKETS", "readonly", "0"),
-            FormRow("last",    "LAST",    "readonly", "--"),
+            FormRow("target",  tr("TARGETS"), "readonly", _MODE_TARGETS.get(MODES[0], "")),
+            FormRow("packets", tr("PACKETS"), "readonly", "0"),
+            FormRow("last",    tr("LAST"),    "readonly", "--"),
         ]
-        super().__init__("BLE SPAM", rows, button_label=None)
+        super().__init__(tr("BLE SPAM"), rows, button_label=None)
         self._index = 1  # default focus on MODE — STATUS (row 0) is read-only display
         self._running = False
         self._lock = threading.Lock()
@@ -270,7 +271,7 @@ ESC     Exit
         return result
 
     def _action_labels(self) -> list[str] | None:
-        return ["Stop" if self._running else "Start"]   # key 4
+        return [tr("Stop") if self._running else tr("Start")]   # key 4
 
     def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
         _t = theme or Theme()
@@ -291,7 +292,7 @@ ESC     Exit
 
     def _draw_status_overlay(self, c: ScaledDraw, img, _t: Theme) -> None:
         active = self._running
-        label = "ACTIVE" if active else "IDLE"
+        label = tr("ACTIVE") if active else tr("IDLE")
         variant = "success" if active else "muted"
         # draw_badge defaults to font_size_xs internally — measure with the
         # same font instead of a flat "6px per char" guess (ADR-0020).
@@ -355,7 +356,7 @@ ESC     Exit
                     time.sleep(delay)
             except Exception:
                 with self._lock:
-                    self._last_device = "ERROR"
+                    self._last_device = tr("ERROR")
                 if self._running:
                     time.sleep(0.5)
 

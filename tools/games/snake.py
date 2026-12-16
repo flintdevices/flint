@@ -6,6 +6,7 @@ import time
 from typing import TYPE_CHECKING
 
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -57,17 +58,17 @@ def _random_empty(snake: list[tuple[int, int]]) -> tuple[int, int]:
 @flint_tool
 class SnakeTool:
     id = "snake"
-    name = "Snake"
-    category = "Games"
+    name = N_("Snake")
+    category = N_("Games")
     icon = chr(0xF11B)  # fa-gamepad
-    help_text = """\
+    help_text = N_("""\
 Classic Snake game.
 
 # Controls
 UP / DOWN / LEFT / RIGHT   Steer
 OK                         Pause / resume
 ESC                        Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -134,7 +135,7 @@ ESC                        Exit
         w, h = img.width, img.height
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "SNAKE", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("SNAKE"), title_color=_t.accent, bg_color=_t.status_bg)
 
         with self._lock:
             snake = list(self._snake)
@@ -153,7 +154,7 @@ ESC                        Exit
             draw, rect, score, game_over, _t
         )).render(c, img, panel_rect)
 
-        render_key_hints(c, img, hints=[("▲▼◄ ►", "Move"), ("OK", "Restart"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("▲▼◄ ►", tr("Move")), ("OK", tr("Restart")), ("ESC", tr("Exit"))], text_color=_t.muted)
 
     def _paint_board(self, c, rect, snake, food, game_over, _t) -> None:
         x, y, w, h = rect
@@ -173,14 +174,14 @@ ESC                        Exit
             ov_x1 = 8
             ov_y1 = h // 2 - 16
             ov_x2 = w - 8
-            draw_banner(c, (ov_x1, ov_y1, ov_x2, ov_y1 + 32), "GAME OVER", "OK to restart", ERROR)
+            draw_banner(c, (ov_x1, ov_y1, ov_x2, ov_y1 + 32), tr("GAME OVER"), tr("OK to restart"), ERROR)
 
     def _paint_panel(self, c, rect, score, game_over, _t) -> None:
         font_xs = _default_font(_t.font_size_xs)
         font_sm = _default_font(_t.font_size_sm)
         x, y, w, h = rect
         py = 4
-        c.text((0, py), "SCORE", font=font_xs, fill=_t.muted)
+        c.text((0, py), tr("SCORE"), font=font_xs, fill=_t.muted)
         py += 12
         c.text((0, py), str(score), font=font_sm, fill=_t.fg)
         py += 20
@@ -188,11 +189,11 @@ ESC                        Exit
         py += 4
         c.text((0, py), "▲▼◄ ►", font=font_xs, fill=_t.muted)
         py += 12
-        c.text((0, py), "Move", font=font_xs, fill=_t.muted)
+        c.text((0, py), tr("Move"), font=font_xs, fill=_t.muted)
         py += 14
         c.text((0, py), "OK", font=font_xs, fill=_t.muted)
         py += 12
-        c.text((0, py), "Restart", font=font_xs, fill=_t.muted)
+        c.text((0, py), tr("Restart"), font=font_xs, fill=_t.muted)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":

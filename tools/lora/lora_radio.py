@@ -3,6 +3,7 @@ import threading
 import time
 from typing import Any, Callable
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import _default_font
 from flint.display.theme import (
@@ -30,20 +31,20 @@ _DEFAULT_PWR   = 14
 @flint_tool
 class LoraRadioTool:
     id       = "lora_radio"
-    name     = "LoRa Radio"
-    category = "LoRa"
+    name     = N_("LoRa Radio")
+    category = N_("LoRa")
     icon     = None
-    help_text = """\
+    help_text = N_("""\
 Point-to-point LoRa transceiver using the SX1262 module.
 
 # Controls
 OK      Transmit a test packet
 5       Listen: start receiving (4 = Send)
 ESC     Exit
-"""
+""")
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="mode", label="Mode", type="enum", default="receive",
+        ParamDef(key="mode", label=tr("Mode"), type="enum", default="receive",
                   choices=["receive", "send"]),
     ]
 
@@ -90,7 +91,7 @@ ESC     Exit
             last_rssi  = self._last_rssi
             last_snr   = self._last_snr
 
-        draw_tool_header(c, img, "LORA RADIO", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("LORA RADIO"), title_color=_t.accent, bg_color=_t.status_bg)
         freq_label = f"{self._freq_mhz:.1f}MHz  SF{self._sf}  BW{int(self._bw_khz)}"
         c.text((w - 110, 4), freq_label, font=font_sm, fill=_t.accent)
 
@@ -101,20 +102,20 @@ ESC     Exit
         # Status row
         status_y = content_top + 2
         if error:
-            c.text((_PAD_X, status_y), f"ERR: {error[:42]}", font=font_base, fill=ERROR)
+            c.text((_PAD_X, status_y), tr("ERR: {err}").format(err=error[:42]), font=font_base, fill=ERROR)
         elif receiving:
-            c.text((_PAD_X, status_y), "Listening...", font=font_base, fill=WARNING)
+            c.text((_PAD_X, status_y), tr("Listening..."), font=font_base, fill=WARNING)
         elif tx_sent:
-            c.text((_PAD_X, status_y), "Sent.", font=font_base, fill=SUCCESS)
+            c.text((_PAD_X, status_y), tr("Sent."), font=font_base, fill=SUCCESS)
         elif last_rssi is not None:
             snr_str = f"{last_snr:.1f}" if last_snr is not None else "?"
             c.text(
                 (_PAD_X, status_y),
-                f"RSSI {last_rssi}dBm  SNR {snr_str}dB",
+                tr("RSSI {rssi}dBm  SNR {snr}dB").format(rssi=last_rssi, snr=snr_str),
                 font=font_base, fill=SUCCESS,
             )
         else:
-            c.text((_PAD_X, status_y), "Ready. OK=TX  TAB=RX", font=font_base, fill=_t.muted)
+            c.text((_PAD_X, status_y), tr("Ready. OK=TX  TAB=RX"), font=font_base, fill=_t.muted)
 
         # Message history table
         table_top = status_y + _ROW_H + 2
@@ -125,7 +126,7 @@ ESC     Exit
             end   = min(len(history), start + rows_visible)
             visible = history[start:end]
 
-            col_headers = ["PAYLOAD",          "RSSI", "SNR"]
+            col_headers = [tr("PAYLOAD"),       tr("RSSI"), tr("SNR")]
             col_widths  = [w - 4 - 52 - 40,    52,      40]
             rows_data: list[list[str]] = []
             for pkt in visible:
@@ -135,13 +136,13 @@ ESC     Exit
             table = ScrollableTable(columns=col_headers, col_widths=col_widths, rows=rows_data)
             table.render(c, img, (0, table_top, w, content_bottom - table_top))
         else:
-            c.text((_PAD_X, table_top + 4), "No messages.", font=font_base, fill=_t.muted)
+            c.text((_PAD_X, table_top + 4), tr("No messages."), font=font_base, fill=_t.muted)
 
         # Key hints
         if self._receiving:
-            render_key_hints(c, img, hints=[("ESC", "Stop")], text_color=_t.muted)
+            render_key_hints(c, img, hints=[("ESC", tr("Stop"))], text_color=_t.muted)
         else:
-            render_action_bar(c, img, ["Send", "Listen"], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
+            render_action_bar(c, img, [tr("Send"), tr("Listen")], base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)   # keys 4, 5
 
     def on_key(self, ctx, key: str) -> str | None:
         if key == KEY1:                 # slot 1 mirrors OK (Send) — ADR-0022
@@ -177,7 +178,7 @@ ESC     Exit
         try:
             caps = self._ctx.hal.lora_capabilities()
             if not caps.get("has_lora"):
-                self._error = "No LoRa hardware"
+                self._error = tr("No LoRa hardware")
                 return
 
             self._ctx.hal.lora_configure(
@@ -207,7 +208,7 @@ ESC     Exit
         try:
             caps = self._ctx.hal.lora_capabilities()
             if not caps.get("has_lora"):
-                self._error = "No LoRa hardware"
+                self._error = tr("No LoRa hardware")
                 return
             self._ctx.hal.lora_configure(
                 self._freq_mhz, sf=self._sf, bw_khz=self._bw_khz,

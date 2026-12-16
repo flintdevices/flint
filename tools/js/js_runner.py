@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -47,21 +48,21 @@ function storageWrite(key, val) { __storageWrite_raw(String(key), String(val)); 
 @flint_tool
 class JsRunnerTool:
     id = "js_runner"
-    name = "JS Runner"
-    category = "JS Interpreter"
+    name = N_("JS Runner")
+    category = N_("JS Interpreter")
     icon = chr(0xF121)  # fa-code
-    help_text = """\
+    help_text = N_("""\
 Runs JavaScript payloads via a Ducky-style HID attack.
 
 # Controls
 OK      Run selected script
 ▲▼      Navigate scripts
 ESC     Exit
-"""
+""")
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="path", label="Script path", type="string", default=""),
-        ParamDef(key="script", label="Inline script", type="string", default=""),
+        ParamDef(key="path", label=tr("Script path"), type="string", default=""),
+        ParamDef(key="script", label=tr("Inline script"), type="string", default=""),
     ]
 
     def __init__(self) -> None:
@@ -157,7 +158,7 @@ ESC     Exit
                 on_select=self._on_script_selected,
                 mode="file",
                 filter=".js",
-                title="JS RUNNER",
+                title=tr("JS RUNNER"),
             )
         return self._browser
 
@@ -236,8 +237,8 @@ ESC     Exit
         try:
             import quickjs  # type: ignore[import]
         except ImportError:
-            self._output_lines.append("ERROR: quickjs not installed")
-            self._output_lines.append("Run: pip install quickjs")
+            self._output_lines.append(tr("ERROR: quickjs not installed"))
+            self._output_lines.append(tr("Run: pip install quickjs"))
             self._running = False
             return
 
@@ -287,9 +288,9 @@ ESC     Exit
         self._render_output(c, img, w, h, font, _t)
 
     def _render_output(self, c: ScaledDraw, img, w: int, h: int, font, _t: Theme) -> None:
-        title = self._current_script or "JS OUTPUT"
+        title = self._current_script or tr("JS OUTPUT")
         status_color = WARNING if self._running else (ERROR if self._error else SUCCESS)
-        status = "RUN" if self._running else ("ERR" if self._error else "OK")
+        status = tr("RUN") if self._running else (tr("ERR") if self._error else tr("OK"))
         draw_tool_header(c, img, title[:28])
         # Measured against the live font instead of a flat "6px per char"
         # guess (ADR-0020).
@@ -315,5 +316,5 @@ ESC     Exit
             color = ERROR if line.startswith("ERROR") else _t.fg
             c.text((_PAD_X, y + 1), line[:52], font=font, fill=color)
 
-        hints: list[tuple[str, str]] = [("▲▼", "Scroll"), ("OK", "Re-run"), ("ESC", "Exit")]
+        hints: list[tuple[str, str]] = [("▲▼", tr("Scroll")), ("OK", tr("Re-run")), ("ESC", tr("Exit"))]
         render_key_hints(c, img, hints=hints, text_color=_t.muted)

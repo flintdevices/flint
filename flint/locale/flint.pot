@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flint VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-16 10:25-0300\n"
+"POT-Creation-Date: 2026-12-16 10:52-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -338,6 +338,9 @@ msgstr ""
 msgid "(bank card, DESFire...)"
 msgstr ""
 
+msgid "(qrcode unavailable)"
+msgstr ""
+
 #, python-brace-format
 msgid "+{n} more"
 msgstr ""
@@ -456,6 +459,9 @@ msgstr ""
 msgid "ADDRESS"
 msgstr ""
 
+msgid "AI WINS"
+msgstr ""
+
 msgid ""
 "AI-driven WPA handshake harvester companion integration.\n"
 "\n"
@@ -464,7 +470,13 @@ msgid ""
 "ESC     Exit\n"
 msgstr ""
 
+msgid "ALLOW"
+msgstr ""
+
 msgid "ALREADY RUNNING"
+msgstr ""
+
+msgid "ALT"
 msgstr ""
 
 msgid "ANALYSIS:"
@@ -541,7 +553,13 @@ msgstr ""
 msgid "Accept"
 msgstr ""
 
+msgid "Acquiring..."
+msgstr ""
+
 msgid "Action"
+msgstr ""
+
+msgid "Actions"
 msgstr ""
 
 msgid "Activate"
@@ -666,7 +684,21 @@ msgstr ""
 msgid "BEACON SPAM"
 msgstr ""
 
+msgid "BLE SPAM"
+msgstr ""
+
 msgid "BLE Scan"
+msgstr ""
+
+msgid "BLE Spam"
+msgstr ""
+
+msgid ""
+"BLE scanner and enumerator wrapping the bleah tool.\n"
+"\n"
+"# Controls\n"
+"OK      Run / stop scan\n"
+"ESC     Exit\n"
 msgstr ""
 
 msgid "BLE security level"
@@ -749,10 +781,33 @@ msgstr ""
 msgid "Bluetooth adapter index"
 msgstr ""
 
+msgid "Bluetooth hardware not available on this board."
+msgstr ""
+
+msgid ""
+"Bluetooth monitor — captures and displays HCI packets.\n"
+"\n"
+"# Controls\n"
+"OK      Start / stop capture\n"
+"ESC     Exit\n"
+msgstr ""
+
 msgid "Bluetoothctl"
 msgstr ""
 
 msgid "Brand"
+msgstr ""
+
+msgid ""
+"Broadcasts an Apple FindMy advertisement packet to appear as a lost "
+"device.\n"
+"\n"
+"# Controls\n"
+"OK / 4     Start / stop the beacon\n"
+"5          New ID: generate a new MAC / key\n"
+"◄ ►        Change setting\n"
+"▲▼         Navigate rows\n"
+"ESC        Exit\n"
 msgstr ""
 
 msgid ""
@@ -804,6 +859,9 @@ msgstr ""
 msgid "CALIBRATING..."
 msgstr ""
 
+msgid "CALLS"
+msgstr ""
+
 msgid "CAM"
 msgstr ""
 
@@ -835,6 +893,9 @@ msgid "CLEAN"
 msgstr ""
 
 msgid "CLEAR"
+msgstr ""
+
+msgid "CLIENT"
 msgstr ""
 
 msgid "CLIENTS"
@@ -1070,6 +1131,9 @@ msgstr ""
 msgid "Checks 315 / 433 MHz and records"
 msgstr ""
 
+msgid "Chick"
+msgstr ""
+
 msgid ""
 "Choose Onboard, Custom or None for the IR transceiver.\n"
 "\n"
@@ -1087,6 +1151,38 @@ msgid ""
 msgstr ""
 
 msgid "Classic"
+msgstr ""
+
+msgid ""
+"Classic Snake game.\n"
+"\n"
+"# Controls\n"
+"UP / DOWN / LEFT / RIGHT   Steer\n"
+"OK                         Pause / resume\n"
+"ESC                        Exit\n"
+msgstr ""
+
+msgid ""
+"Classic Tetris block-stacking game.\n"
+"\n"
+"# Controls\n"
+"LEFT / RIGHT   Move piece\n"
+"UP             Rotate\n"
+"DOWN           Drop faster\n"
+"OK             Pause / resume\n"
+"ESC            Exit\n"
+msgstr ""
+
+msgid ""
+"Classic two-paddle Pong game.\n"
+"\n"
+"# Controls\n"
+"UP / DOWN   Move paddle\n"
+"OK          Pause / resume\n"
+"ESC         Exit\n"
+msgstr ""
+
+msgid "Claude"
 msgstr ""
 
 msgid "Clear"
@@ -1119,6 +1215,9 @@ msgstr ""
 msgid "Code {current}/{total}"
 msgstr ""
 
+msgid "CodeGotchi"
+msgstr ""
+
 msgid "Command"
 msgstr ""
 
@@ -1136,6 +1235,26 @@ msgid ""
 "\n"
 "# Controls\n"
 "▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Configure GPS module pins and baud rate.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Save\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Configure LoRa module frequency, spreading factor, and bandwidth.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate rows\n"
 "◄ ►     Change value\n"
 "OK      Save\n"
 "ESC     Exit\n"
@@ -1303,6 +1422,9 @@ msgstr ""
 msgid "DELETE"
 msgstr ""
 
+msgid "DENY"
+msgstr ""
+
 msgid "DETAILS"
 msgstr ""
 
@@ -1455,10 +1577,21 @@ msgid ""
 "ESC     Exit\n"
 msgstr ""
 
+msgid "Dismiss"
+msgstr ""
+
 msgid ""
 "Displays flint firmware version, hardware info, and license.\n"
 "\n"
 "# Controls\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
+"Displays live GPS coordinates, altitude, and fix quality.\n"
+"\n"
+"# Controls\n"
+"OK      Refresh fix\n"
 "ESC     Exit\n"
 msgstr ""
 
@@ -1505,6 +1638,17 @@ msgid "Downloaded remotes can't be deleted."
 msgstr ""
 
 msgid "Downloading..."
+msgstr ""
+
+msgid "Drop"
+msgstr ""
+
+msgid "Dummy"
+msgstr ""
+
+msgid ""
+"Dummy tool\n"
+"Press BACK to exit"
 msgstr ""
 
 msgid "Dump Mode"
@@ -1571,6 +1715,9 @@ msgstr ""
 msgid "ERROR: AUTH NOT READY"
 msgstr ""
 
+msgid "ERROR: quickjs not installed"
+msgstr ""
+
 #, python-brace-format
 msgid "ERROR: {value_0}"
 msgstr ""
@@ -1609,6 +1756,9 @@ msgid "Each signal it hears shows up here."
 msgstr ""
 
 msgid "Edit"
+msgstr ""
+
+msgid "Egg"
 msgstr ""
 
 msgid "Empty directory"
@@ -1711,7 +1861,13 @@ msgstr ""
 msgid "FILE MANAGER"
 msgstr ""
 
+msgid "FINDMY BEACON"
+msgstr ""
+
 msgid "FIRMWARE"
+msgstr ""
+
+msgid "FIX OK"
 msgstr ""
 
 #, python-brace-format
@@ -1787,6 +1943,9 @@ msgid ""
 "ESC     Exit\n"
 msgstr ""
 
+msgid "FindMy Beacon"
+msgstr ""
+
 msgid "Finished"
 msgstr ""
 
@@ -1802,6 +1961,16 @@ msgid "First TTL"
 msgstr ""
 
 msgid "First socat address (e.g. TCP-LISTEN:4444,reuseaddr)"
+msgstr ""
+
+msgid ""
+"Floods nearby devices with Bluetooth Low Energy advertisement packets.\n"
+"\n"
+"# Controls\n"
+"OK / 4  Start / stop spam\n"
+"◄ ►     Change setting\n"
+"▲▼      Navigate rows\n"
+"ESC     Exit\n"
 msgstr ""
 
 msgid "Focus"
@@ -1859,13 +2028,36 @@ msgstr ""
 msgid "Frequency: {freq:.2f} MHz"
 msgstr ""
 
+msgid "GAME OVER"
+msgstr ""
+
+msgid ""
+"GATT attribute protocol tool for BLE devices.\n"
+"\n"
+"# Controls\n"
+"OK      Run\n"
+"ESC     Exit\n"
+msgstr ""
+
 msgid "GATT operation to perform"
+msgstr ""
+
+msgid "GENERATING..."
 msgstr ""
 
 msgid "GPS"
 msgstr ""
 
+msgid "GPS INFO"
+msgstr ""
+
+msgid "GPS Info"
+msgstr ""
+
 msgid "GREEN"
+msgstr ""
+
+msgid "Games"
 msgstr ""
 
 msgid "Gatttool"
@@ -1900,6 +2092,10 @@ msgid "Grab Banners"
 msgstr ""
 
 msgid "HANDSHAKE CAPTURE"
+msgstr ""
+
+#, python-brace-format
+msgid "HDOP {v:.1f}"
 msgstr ""
 
 msgid "HEAT+"
@@ -2018,6 +2214,9 @@ msgstr ""
 msgid "INPUT"
 msgstr ""
 
+msgid "INTERVAL"
+msgstr ""
+
 msgid "INVALID SETTINGS"
 msgstr ""
 
@@ -2086,7 +2285,24 @@ msgid ""
 "ESC     Exit\n"
 msgstr ""
 
+msgid "Inline script"
+msgstr ""
+
 msgid "Insecure"
+msgstr ""
+
+msgid "Install"
+msgstr ""
+
+msgid "Install hooks on PC:"
+msgstr ""
+
+msgid ""
+"Interactive Bluetooth controller shell.\n"
+"\n"
+"# Controls\n"
+"OK      Run\n"
+"ESC     Exit\n"
 msgstr ""
 
 msgid "Interface"
@@ -2104,6 +2320,9 @@ msgstr ""
 msgid "Internet"
 msgstr ""
 
+msgid "Interval"
+msgstr ""
+
 msgid "Interval (ms)"
 msgstr ""
 
@@ -2114,6 +2333,18 @@ msgid "Is it a Flipper Sub-GHz .sub file?"
 msgstr ""
 
 msgid "Iw"
+msgstr ""
+
+msgid "JS Interpreter"
+msgstr ""
+
+msgid "JS OUTPUT"
+msgstr ""
+
+msgid "JS RUNNER"
+msgstr ""
+
+msgid "JS Runner"
 msgstr ""
 
 msgid "Join"
@@ -2210,6 +2441,12 @@ msgstr ""
 msgid "LAN: {count} hosts"
 msgstr ""
 
+msgid "LAST"
+msgstr ""
+
+msgid "LAT"
+msgstr ""
+
 msgid "LED lights"
 msgstr ""
 
@@ -2217,6 +2454,9 @@ msgid "LEN"
 msgstr ""
 
 msgid "LHOST"
+msgstr ""
+
+msgid "LINES"
 msgstr ""
 
 msgid "LISTEN"
@@ -2228,7 +2468,16 @@ msgstr ""
 msgid "LIVE"
 msgstr ""
 
+msgid "LON"
+msgstr ""
+
+msgid "LORA RADIO"
+msgstr ""
+
 msgid "LPORT"
+msgstr ""
+
+msgid "LVL"
 msgstr ""
 
 msgid "Language"
@@ -2254,6 +2503,9 @@ msgid "Learn"
 msgstr ""
 
 msgid "Learn new remote"
+msgstr ""
+
+msgid "Legend"
 msgstr ""
 
 msgid "License"
@@ -2306,6 +2558,12 @@ msgid ""
 msgstr ""
 
 msgid "Live signal strength across the band"
+msgstr ""
+
+msgid "LoRa"
+msgstr ""
+
+msgid "LoRa Radio"
 msgstr ""
 
 msgid "Loading…"
@@ -2407,6 +2665,9 @@ msgid "Mfg"
 msgstr ""
 
 msgid "Mimic: not supported on this hardware"
+msgstr ""
+
+msgid "Missing dep: pip install cryptography"
 msgstr ""
 
 msgid "Missing or bad Frequency."
@@ -2601,6 +2862,9 @@ msgstr ""
 msgid "New Folder"
 msgstr ""
 
+msgid "New ID"
+msgstr ""
+
 msgid "New Search"
 msgstr ""
 
@@ -2635,6 +2899,9 @@ msgid "No Fail"
 msgstr ""
 
 msgid "No Hop"
+msgstr ""
+
+msgid "No LoRa hardware"
 msgstr ""
 
 msgid "No Logging"
@@ -2694,6 +2961,9 @@ msgstr ""
 msgid "No known protocol matched this recording."
 msgstr ""
 
+msgid "No messages."
+msgstr ""
+
 msgid "No networks found"
 msgstr ""
 
@@ -2712,6 +2982,9 @@ msgid "No protocol matched"
 msgstr ""
 
 msgid "No remote heard on any frequency."
+msgstr ""
+
+msgid "No sessions"
 msgstr ""
 
 msgid "No tag found"
@@ -2794,10 +3067,19 @@ msgstr ""
 msgid "OK sends this code. ◄► fine-tunes."
 msgstr ""
 
+msgid "OK to restart"
+msgstr ""
+
+msgid "OK to start"
+msgstr ""
+
 msgid "OK tries all again."
 msgstr ""
 
 msgid "OK: start capture"
+msgstr ""
+
+msgid "OK=restart"
 msgstr ""
 
 msgid "ON"
@@ -2897,6 +3179,9 @@ msgstr ""
 msgid "PAUSED"
 msgstr ""
 
+msgid "PAYLOAD"
+msgstr ""
+
 msgid "PAYLOAD READY"
 msgstr ""
 
@@ -2923,6 +3208,12 @@ msgid "PLAY"
 msgstr ""
 
 msgid "PMKID Capture"
+msgstr ""
+
+msgid "POLLING"
+msgstr ""
+
+msgid "PONG"
 msgstr ""
 
 msgid "PORT"
@@ -2995,6 +3286,17 @@ msgid "Parsable"
 msgstr ""
 
 msgid ""
+"Passive BLE device scanner (hcitool lescan --duplicates).\n"
+"\n"
+"Discovers nearby BLE devices by address and advertised name.\n"
+"\n"
+"# Controls\n"
+"OK      Start scan / stop scan (resume with OK again)\n"
+"4       Clear list\n"
+"ESC     Exit (stops the scan)\n"
+msgstr ""
+
+msgid ""
 "Passively monitors 802.11 beacon frames and lists nearby APs.\n"
 "\n"
 "# Controls\n"
@@ -3050,6 +3352,9 @@ msgstr ""
 msgid "Peak {freq:.3f} MHz  {rssi:.0f} dBm"
 msgstr ""
 
+msgid "Permission Request"
+msgstr ""
+
 msgid "Phone"
 msgstr ""
 
@@ -3084,6 +3389,14 @@ msgstr ""
 msgid "Place the tag flat on the reader,"
 msgstr ""
 
+msgid ""
+"Placeholder tool for testing and development.\n"
+"\n"
+"# Controls\n"
+"OK      No-op\n"
+"ESC     Exit\n"
+msgstr ""
+
 msgid "Plain"
 msgstr ""
 
@@ -3094,6 +3407,18 @@ msgid "Point at the device,"
 msgstr ""
 
 msgid "Point your real remote at"
+msgstr ""
+
+msgid ""
+"Point-to-point LoRa transceiver using the SX1262 module.\n"
+"\n"
+"# Controls\n"
+"OK      Transmit a test packet\n"
+"5       Listen: start receiving (4 = Send)\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid "Pong"
 msgstr ""
 
 msgid "Port"
@@ -3307,6 +3632,10 @@ msgid "RSSI"
 msgstr ""
 
 #, python-brace-format
+msgid "RSSI {rssi}dBm  SNR {snr}dB"
+msgstr ""
+
+#, python-brace-format
 msgid "RSSI: {rssi_str}"
 msgstr ""
 
@@ -3340,6 +3669,12 @@ msgid "Rate (pps)"
 msgstr ""
 
 msgid "Re-listen"
+msgstr ""
+
+msgid "Re-poll"
+msgstr ""
+
+msgid "Re-run"
 msgstr ""
 
 msgid "Read"
@@ -3381,6 +3716,9 @@ msgid ""
 msgstr ""
 
 msgid "Ready to hack!"
+msgstr ""
+
+msgid "Ready. OK=TX  TAB=RX"
 msgstr ""
 
 msgid "Reboot"
@@ -3505,6 +3843,9 @@ msgstr ""
 msgid "Revert"
 msgstr ""
 
+msgid "Rotate"
+msgstr ""
+
 #, python-brace-format
 msgid "Rounds:  {value_0}"
 msgstr ""
@@ -3515,7 +3856,22 @@ msgstr ""
 msgid "Run or manage your scripts"
 msgstr ""
 
+msgid "Run: pip install quickjs"
+msgstr ""
+
+msgid ""
+"Runs JavaScript payloads via a Ducky-style HID attack.\n"
+"\n"
+"# Controls\n"
+"OK      Run selected script\n"
+"▲▼      Navigate scripts\n"
+"ESC     Exit\n"
+msgstr ""
+
 msgid "SAMPLES"
+msgstr ""
+
+msgid "SAT"
 msgstr ""
 
 msgid "SAVE"
@@ -3567,16 +3923,35 @@ msgstr ""
 msgid "SERVING"
 msgstr ""
 
+msgid "SESSION"
+msgstr ""
+
+msgid "SESSIONS"
+msgstr ""
+
 msgid "SIZE"
 msgstr ""
 
+msgid "SNAKE"
+msgstr ""
+
 msgid "SNIFFER"
+msgstr ""
+
+msgid "SNR"
+msgstr ""
+
+#, python-brace-format
+msgid "SPD {v:.1f}km/h"
 msgstr ""
 
 msgid "SPD+"
 msgstr ""
 
 msgid "SPD-"
+msgstr ""
+
+msgid "SPEED"
 msgstr ""
 
 msgid "SRC"
@@ -3621,6 +3996,9 @@ msgid "STOPPED"
 msgstr ""
 
 msgid "STR"
+msgstr ""
+
+msgid "STREAK"
 msgstr ""
 
 msgid "SUB-GHZ"
@@ -3740,7 +4118,13 @@ msgid ""
 "ESC     Exit\n"
 msgstr ""
 
+msgid "Screen"
+msgstr ""
+
 msgid "Screens"
+msgstr ""
+
+msgid "Script path"
 msgstr ""
 
 msgid "Scroll"
@@ -3876,6 +4260,9 @@ msgstr ""
 msgid "Sent! Check your receiver."
 msgstr ""
 
+msgid "Sent."
+msgstr ""
+
 msgid "Serve File"
 msgstr ""
 
@@ -3885,6 +4272,9 @@ msgid ""
 "# Controls\n"
 "OK      Start / stop\n"
 "ESC     Exit\n"
+msgstr ""
+
+msgid "Sessions"
 msgstr ""
 
 #, python-brace-format
@@ -3965,6 +4355,9 @@ msgstr ""
 msgid "Smart home, alarms"
 msgstr ""
 
+msgid "Snake"
+msgstr ""
+
 msgid "Sniff duration in seconds (0=forever)"
 msgstr ""
 
@@ -3984,6 +4377,9 @@ msgid "Source"
 msgstr ""
 
 msgid "Speakers, receivers"
+msgstr ""
+
+msgid "Speed"
 msgstr ""
 
 #, python-brace-format
@@ -4121,11 +4517,20 @@ msgstr ""
 msgid "TAG TYPE"
 msgstr ""
 
+msgid "TARGETS"
+msgstr ""
+
 msgid "TCP"
+msgstr ""
+
+msgid "TCP ERROR:"
 msgstr ""
 
 #, python-brace-format
 msgid "TEMP {celsius:.0f}C"
+msgstr ""
+
+msgid "TETRIS"
 msgstr ""
 
 msgid "TEXT"
@@ -4135,6 +4540,9 @@ msgid "THR+"
 msgstr ""
 
 msgid "THR-"
+msgstr ""
+
+msgid "TIER"
 msgstr ""
 
 msgid "TIME"
@@ -4147,6 +4555,9 @@ msgid "TIMESTAMP"
 msgstr ""
 
 msgid "TIMING TUNER"
+msgstr ""
+
+msgid "TOOL"
 msgstr ""
 
 msgid "TOP PROTO"
@@ -4171,6 +4582,9 @@ msgid "TX LOG"
 msgstr ""
 
 msgid "TYPE"
+msgstr ""
+
+msgid "Tag Type"
 msgstr ""
 
 msgid "Tag is locked"
@@ -4250,6 +4664,9 @@ msgid "Template: {template}"
 msgstr ""
 
 msgid "Terminate"
+msgstr ""
+
+msgid "Tetris"
 msgstr ""
 
 msgid "Text"
@@ -4343,6 +4760,9 @@ msgid "Tips: press the remote right next to"
 msgstr ""
 
 msgid "Tool not initialised"
+msgstr ""
+
+msgid "Tools"
 msgstr ""
 
 msgid "Total"
@@ -4468,6 +4888,14 @@ msgstr ""
 msgid "Ubertooth"
 msgstr ""
 
+msgid ""
+"Ubertooth One Bluetooth sniffer.\n"
+"\n"
+"# Controls\n"
+"OK      Start capture\n"
+"ESC     Exit\n"
+msgstr ""
+
 msgid "Ubertooth device index"
 msgstr ""
 
@@ -4549,6 +4977,14 @@ msgid "Verbose"
 msgstr ""
 
 msgid "Version"
+msgstr ""
+
+msgid ""
+"Virtual hacking companion — keep it alive and level it up.\n"
+"\n"
+"# Controls\n"
+"OK          Feed / interact\n"
+"ESC         Exit\n"
 msgstr ""
 
 msgid "WHITE"
@@ -4650,7 +5086,13 @@ msgstr ""
 msgid "Written"
 msgstr ""
 
+msgid "XP"
+msgstr ""
+
 msgid "YES"
+msgstr ""
+
+msgid "YOU WIN!"
 msgstr ""
 
 msgid "Your recordings and keys"
@@ -4749,6 +5191,9 @@ msgstr ""
 msgid "empty"
 msgstr ""
 
+msgid "ended"
+msgstr ""
+
 msgid "error"
 msgstr ""
 
@@ -4782,6 +5227,9 @@ msgid "invalid hex: {value}"
 msgstr ""
 
 msgid "iw dev <iface> <command>"
+msgstr ""
+
+msgid "key not ready"
 msgstr ""
 
 msgid "known code is tried."
@@ -5031,7 +5479,15 @@ msgid "{n} bits"
 msgstr ""
 
 #, python-brace-format
+msgid "{n} calls"
+msgstr ""
+
+#, python-brace-format
 msgid "{n} codes"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} day{s}"
 msgstr ""
 
 #, python-brace-format

@@ -6,6 +6,7 @@ import time
 from typing import TYPE_CHECKING
 
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -139,17 +140,17 @@ def _step_ai(s: dict) -> dict:
 @flint_tool
 class PongTool:
     id = "pong"
-    name = "Pong"
-    category = "Games"
+    name = N_("Pong")
+    category = N_("Games")
     icon = chr(0xF11B)  # fa-gamepad
-    help_text = """\
+    help_text = N_("""\
 Classic two-paddle Pong game.
 
 # Controls
 UP / DOWN   Move paddle
 OK          Pause / resume
 ESC         Exit
-"""
+""")
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -184,7 +185,7 @@ ESC         Exit
         font_sm = _default_font(_t.font_size_sm)
 
         c.rectangle([(0, 0), (w, h)], fill=_t.bg)
-        draw_tool_header(c, img, "PONG", title_color=_t.accent, bg_color=_t.status_bg)
+        draw_tool_header(c, img, tr("PONG"), title_color=_t.accent, bg_color=_t.status_bg)
 
         with self._lock:
             s = dict(self._state)
@@ -197,7 +198,7 @@ ESC         Exit
             c, img, (_GX, _GY, _GW, _GH)
         )
 
-        render_key_hints(c, img, hints=[("▲▼", "Move"), ("OK", "Start"), ("TAB", "Reset"), ("ESC", "Exit")], text_color=_t.muted)
+        render_key_hints(c, img, hints=[("▲▼", tr("Move")), ("OK", tr("Start")), ("TAB", tr("Reset")), ("ESC", tr("Exit"))], text_color=_t.muted)
 
     def _paint_game(self, c, rect, s, _t) -> None:
         x, y, w, h = rect
@@ -226,15 +227,15 @@ ESC         Exit
         font_xs = _default_font(_t.font_size_xs)
         if s["paused"] and not s["game_over"]:
             mid_x = w // 2
-            c.text((mid_x - 20, h // 2 - 8), "PAUSED", font=font_sm, fill=_t.muted)
-            c.text((mid_x - 28, h // 2 + 4), "OK to start", font=font_xs, fill=_t.muted)
+            c.text((mid_x - 20, h // 2 - 8), tr("PAUSED"), font=font_sm, fill=_t.muted)
+            c.text((mid_x - 28, h // 2 + 4), tr("OK to start"), font=font_xs, fill=_t.muted)
 
         if s["game_over"]:
-            winner = "YOU WIN!" if s["p_score"] >= _WIN_SCORE else "AI WINS"
+            winner = tr("YOU WIN!") if s["p_score"] >= _WIN_SCORE else tr("AI WINS")
             ov_x = w // 2 - 40
             ov_y = h // 2 - 14
             color = SUCCESS if s["p_score"] >= _WIN_SCORE else ERROR
-            draw_banner(c, (ov_x, ov_y, ov_x + 80, ov_y + 28), winner, "OK=restart", color)
+            draw_banner(c, (ov_x, ov_y, ov_x + 80, ov_y + 28), winner, tr("OK=restart"), color)
 
     def on_key(self, ctx: FlintContext, key: str) -> str | None:
         if key == "BACK":

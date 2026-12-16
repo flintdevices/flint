@@ -5,6 +5,7 @@ import time
 from typing import Any, Callable
 
 
+from flint.core.i18n import N_, tr
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import ERROR
@@ -90,10 +91,10 @@ _STATUS_ROW_Y = HEADER_H + SPACE[1]
 @flint_tool
 class FindMyBeaconTool(FormScreenBase):
     id       = "findmy_beacon"
-    name     = "FindMy Beacon"
-    category = "Bluetooth"
+    name     = N_("FindMy Beacon")
+    category = N_("Bluetooth")
     icon     = chr(0xF3C5)
-    help_text = """\
+    help_text = N_("""\
 Broadcasts an Apple FindMy advertisement packet to appear as a lost device.
 
 # Controls
@@ -102,26 +103,26 @@ OK / 4     Start / stop the beacon
 ◄ ►        Change setting
 ▲▼         Navigate rows
 ESC        Exit
-"""
+""")
 
     cli_params: list[ParamDef] = [
-        ParamDef(key="tag_type", label="Tag Type", type="enum",
+        ParamDef(key="tag_type", label=tr("Tag Type"), type="enum",
                   default=_TAG_APPLE, choices=list(_TAG_TYPES)),
-        ParamDef(key="interval_idx", label="Interval", type="enum",
+        ParamDef(key="interval_idx", label=tr("Interval"), type="enum",
                   default="2s", choices=["1s", "2s", "5s", "10s"]),
     ]
 
     def __init__(self) -> None:
         rows = [
-            FormRow("tag_type",     "TAG TYPE", "enum",     _TAG_APPLE,  choices=list(_TAG_TYPES)),
-            FormRow("interval_idx", "INTERVAL", "enum",     "2s",        choices=["1s", "2s", "5s", "10s"]),
-            FormRow("mac",          "MAC",       "readonly", "GENERATING..."),
+            FormRow("tag_type",     tr("TAG TYPE"), "enum",     _TAG_APPLE,  choices=list(_TAG_TYPES)),
+            FormRow("interval_idx", tr("INTERVAL"), "enum",     "2s",        choices=["1s", "2s", "5s", "10s"]),
+            FormRow("mac",          tr("MAC"),       "readonly", tr("GENERATING...")),
             # Value left blank — the ACTIVE/IDLE badge is painted over this
             # row by _draw_status_badge() instead of plain text, so it can
             # use color (and live in the content area, not the header).
-            FormRow("status",       "STATUS",    "readonly", ""),
+            FormRow("status",       tr("STATUS"),    "readonly", ""),
         ]
-        super().__init__("FINDMY BEACON", rows, button_label=None)
+        super().__init__(tr("FINDMY BEACON"), rows, button_label=None)
         self._lock = threading.Lock()
         self._pub_key_x: bytes | None = None
         self._error: str | None = None
@@ -183,7 +184,7 @@ ESC        Exit
             # instance) — show the MAC that's actually broadcasting instead of
             # fabricating a new, unbroadcast one. The freshly generated key here
             # becomes the *next* identity, applied only once the beacon stops.
-            self.set_value("mac", FINDMY_RUNTIME.mac or "ACTIVE")
+            self.set_value("mac", FINDMY_RUNTIME.mac or tr("ACTIVE"))
             threading.Thread(target=self._generate_next_key, daemon=True).start()
         elif was_active:
             threading.Thread(target=self._generate_key_and_resume, args=(ctx,), daemon=True).start()
@@ -224,13 +225,13 @@ ESC        Exit
     # --- footer --------------------------------------------------------------
 
     def _action_labels(self) -> list[str] | None:
-        return ["Stop" if FINDMY_RUNTIME.active else "Start", "New ID"]   # keys 4, 5
+        return [tr("Stop") if FINDMY_RUNTIME.active else tr("Start"), tr("New ID")]   # keys 4, 5
 
     # --- internals -----------------------------------------------------------
 
     def _draw_status_badge(self, c: ScaledDraw, img) -> None:
         active = FINDMY_RUNTIME.active
-        label = "ACTIVE" if active else "IDLE"
+        label = tr("ACTIVE") if active else tr("IDLE")
         variant = "success" if active else "muted"
         _t = Theme()
         # draw_badge defaults to font_size_xs internally — measure with the
@@ -264,11 +265,11 @@ ESC        Exit
                 self.set_value("mac", _mac_from_key(pub_x))
             self._error = None
         except ImportError:
-            self._error = "Missing dep: pip install cryptography"
-            self.set_value("mac", "UNAVAILABLE")
+            self._error = tr("Missing dep: pip install cryptography")
+            self.set_value("mac", tr("UNAVAILABLE"))
         except Exception as e:
             self._error = f"keygen: {e}"
-            self.set_value("mac", "ERROR")
+            self.set_value("mac", tr("ERROR"))
 
     def _generate_next_key(self) -> None:
         """Prepare the next identity in the background without touching the MAC row.
@@ -283,7 +284,7 @@ ESC        Exit
                 self._pub_key_x = pub_x
             self._error = None
         except ImportError:
-            self._error = "Missing dep: pip install cryptography"
+            self._error = tr("Missing dep: pip install cryptography")
         except Exception as e:
             self._error = f"keygen: {e}"
 
@@ -301,8 +302,8 @@ ESC        Exit
                     ctx.status_icons.append(self.icon)
             self._error = None
         except ImportError:
-            self._error = "Missing dep: pip install cryptography"
-            self.set_value("mac", "UNAVAILABLE")
+            self._error = tr("Missing dep: pip install cryptography")
+            self.set_value("mac", tr("UNAVAILABLE"))
         except Exception as e:
             self._error = str(e)
 
@@ -336,7 +337,7 @@ ESC        Exit
         else:
             with self._lock:
                 if self._pub_key_x is None:
-                    self._error = "key not ready"
+                    self._error = tr("key not ready")
                     return
             try:
                 mac, payload = self._build_beacon_for_tag(self._tag_type_idx)
