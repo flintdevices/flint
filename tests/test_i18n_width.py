@@ -8,12 +8,17 @@ from fontTools.ttLib import TTFont
 
 from flint.core import i18n
 from flint.core.pseudo_locale import PSEUDO_LANGUAGE, pseudolocalize
-from flint.display.theme import _REGULAR_TTF
+from flint.display.theme import _CJK_FALLBACK_TTF, _REGULAR_TTF
+from pixie.font import CJK_FACE_INDEX, cjk_face_index
 from tests.test_action_bar_labels import _calls, _literals, label_width
 from pixie.action_bar import LABEL_TEXT_MAX_W
 
 _ROOT = Path(__file__).resolve().parent.parent
 _PO_FILES = sorted((_ROOT / "flint" / "locale").glob("*/LC_MESSAGES/flint.po"))
+
+
+def _is_cjk_catalog(po: Path) -> bool:
+    return po.parent.parent.name in CJK_FACE_INDEX
 
 
 def _po_strings(po: Path) -> list[str]:
@@ -37,13 +42,34 @@ def test_catalogs_exist():
     assert _PO_FILES
 
 
-@pytest.mark.parametrize("po", _PO_FILES, ids=lambda p: p.parent.parent.name)
+@pytest.mark.parametrize(
+    "po", [p for p in _PO_FILES if not _is_cjk_catalog(p)], ids=lambda p: p.parent.parent.name
+)
 def test_every_translated_glyph_exists_in_the_font(po):
     cmap = _covered()
     missing = sorted(
         {ch for s in _po_strings(po) for ch in s if ch.isprintable() and ord(ch) not in cmap}
     )
     assert not missing, f"{po.parent.parent.name}: glyphs missing from JetBrains Mono: {missing}"
+
+
+@pytest.mark.parametrize(
+    "po", [p for p in _PO_FILES if _is_cjk_catalog(p)], ids=lambda p: p.parent.parent.name
+)
+def test_every_translated_cjk_glyph_exists_in_the_fallback_font(po):
+    """CJK catalogs route through pixie's fallback font (ADR: per-glyph CJK
+    fallback, #202), not JetBrains Mono — check coverage there instead.
+    """
+    if _CJK_FALLBACK_TTF is None:
+        pytest.skip("fonts-noto-cjk not installed on this host")
+    language = po.parent.parent.name
+    cmap = _covered() | set(
+        TTFont(_CJK_FALLBACK_TTF, fontNumber=cjk_face_index(language)).getBestCmap()
+    )
+    missing = sorted(
+        {ch for s in _po_strings(po) for ch in s if ch.isprintable() and ord(ch) not in cmap}
+    )
+    assert not missing, f"{language}: glyphs missing from JetBrains Mono + CJK fallback: {missing}"
 
 
 def test_pseudo_locale_glyphs_exist_in_the_font():

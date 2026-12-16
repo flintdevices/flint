@@ -12,7 +12,12 @@ _THEME_CHOICES = ["dark-cyan", "dark-green", "light", "flipper"]
 _MENU_CHOICES = ["carousel", "list"]
 _BEEP_CHOICES = ["on", "off"]
 # Native names, never translated. Unknown codes are shown as the raw code.
-_LANGUAGE_NAMES = {"en": "English", "pt_BR": "Português (BR)"}
+_LANGUAGE_NAMES = {
+    "en": "English",
+    "pt_BR": "Português (BR)",
+    "zh_CN": "简体中文",
+    "ko_KR": "한국어",
+}
 _DIR_LABELS = [
     ("shortcut_up",    N_("Shortcut ▲")),
     ("shortcut_down",  N_("Shortcut ▼")),
