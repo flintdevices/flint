@@ -24,6 +24,19 @@ def test_unknown_language_falls_back_to_english():
     assert i18n.tr("Scan") == "Scan"
 
 
+def test_on_language_changed_listener_runs_after_set_language():
+    """flint.display.theme relies on this to re-point the CJK fallback font
+    (issue #204) without flint.core importing flint.display."""
+    seen: list[str] = []
+    i18n.on_language_changed(seen.append)
+    try:
+        i18n.set_language("pt_BR")
+        i18n.set_language("en")
+    finally:
+        i18n._language_listeners.remove(seen.append)
+    assert seen == ["pt_BR", "en"]
+
+
 def test_empty_msgid_is_not_the_catalog_header(use_language):
     use_language("pt_BR", {"Scan": "Escanear"})
     assert i18n.tr("") == ""

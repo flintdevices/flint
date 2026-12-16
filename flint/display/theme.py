@@ -123,6 +123,47 @@ _pf.configure(
 # Expose resolved path for tests and diagnostics
 _TTF_PATH: str | None = _REGULAR_TTF
 
+# ---------------------------------------------------------------------------
+# CJK fallback: re-point the Noto Sans CJK TTC face on language switch, and
+# pre-warm it off the render thread (issue #204).
+#
+# load_fallback_font() already opens lazily (first draw that needs it), but
+# that still means the very first CJK frame pays the cold-open cost (~165 ms
+# on cpz — see #204) on the main render thread. Pre-warming in a worker
+# thread right after a CJK language is selected moves that cost off the
+# critical path; by the time a screen actually draws CJK text the font is
+# already cached.
+# ---------------------------------------------------------------------------
+import threading  # noqa: E402
+
+from flint.core.i18n import on_language_changed  # noqa: E402
+
+_FALLBACK_PREWARM_SIZES = (TEXT_SIZE["xs"], TEXT_SIZE["sm"], TEXT_SIZE["md"], TEXT_SIZE["lg"])
+
+
+def _prewarm_fallback_font() -> None:
+    for size in _FALLBACK_PREWARM_SIZES:
+        _pf.load_fallback_font(size)
+
+
+def _on_language_changed(language: str) -> None:
+    if not _CJK_FALLBACK_TTF:
+        return  # nothing to re-point or pre-warm on this host
+    index = _pf.cjk_face_index(language) if language in _pf.CJK_FACE_INDEX else 0
+    _pf.configure(
+        ttf=_REGULAR_TTF,
+        bold_ttf=_BOLD_TTF,
+        display_ttf=_BOLD_TTF,
+        icon_ttf=_ICON_TTF_PATH,
+        fallback_ttf=_CJK_FALLBACK_TTF,
+        fallback_ttf_index=index,
+    )
+    if language in _pf.CJK_FACE_INDEX:
+        threading.Thread(target=_prewarm_fallback_font, daemon=True).start()
+
+
+on_language_changed(_on_language_changed)
+
 
 def _load_font_px(px: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
     candidates = ([_REGULAR_TTF] if _REGULAR_TTF else []) + _SYSTEM_FONTS

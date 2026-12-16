@@ -22,6 +22,7 @@ _icon_ttf_path: str | None = None
 _bold_ttf_path: str | None = None
 _display_ttf_path: str | None = None
 _fallback_ttf_path: str | None = None
+_fallback_ttf_index: int = 0
 
 # Unicode blocks the primary font (JetBrains Mono) has no coverage for —
 # CJK ideographs, Hiragana/Katakana and Hangul. Classifying by codepoint
@@ -81,27 +82,33 @@ def configure(
     bold_ttf: str | None = None,
     display_ttf: str | None = None,
     fallback_ttf: str | None = None,
+    fallback_ttf_index: int = 0,
 ) -> None:
     """Set TTF paths for all font roles. Pass None to reset a role to fallback.
 
     ``fallback_ttf`` is opened lazily (on first draw that needs it, never
-    here) — see ``load_fallback_font``.
+    here) — see ``load_fallback_font``. ``fallback_ttf_index`` selects a face
+    inside a TrueType Collection (``.ttc``) such as Noto Sans CJK, which
+    bundles one face per script variant (SC/TC/JP/KR/HK) in a single file —
+    see ``pixie.font.cjk_face_index()`` for the per-language mapping.
     """
-    global _ttf_path, _icon_ttf_path, _bold_ttf_path, _display_ttf_path, _fallback_ttf_path
+    global _ttf_path, _icon_ttf_path, _bold_ttf_path, _display_ttf_path
+    global _fallback_ttf_path, _fallback_ttf_index
     _ttf_path = ttf
     _icon_ttf_path = icon_ttf
     _bold_ttf_path = bold_ttf
     _display_ttf_path = display_ttf
     _fallback_ttf_path = fallback_ttf
+    _fallback_ttf_index = fallback_ttf_index
     _cache.clear()
     _fallback_cache.clear()
 
 
-def _open(path: str | None, size: int) -> ImageFont.FreeTypeFont | None:
+def _open(path: str | None, size: int, index: int = 0) -> ImageFont.FreeTypeFont | None:
     if not path:
         return None
     try:
-        return ImageFont.truetype(path, size, layout_engine=BASIC_LAYOUT)
+        return ImageFont.truetype(path, size, index=index, layout_engine=BASIC_LAYOUT)
     except Exception:
         return None
 
@@ -156,8 +163,38 @@ def load_fallback_font(size: int) -> ImageFont.FreeTypeFont | None:
     on every frame.
     """
     if size not in _fallback_cache:
-        _fallback_cache[size] = _open(_fallback_ttf_path, size)
+        _fallback_cache[size] = _open(_fallback_ttf_path, size, index=_fallback_ttf_index)
     return _fallback_cache[size]
+
+
+# Noto Sans CJK ships SC/TC/JP/KR/HK as separate faces inside one .ttc.
+# Measured in the CJK font spike (#200) on a real NotoSansCJK-Regular.ttc:
+# index 1 is the Korean face, index 2 the Simplified Chinese face. TC/HK/JP
+# are not yet confirmed against a real device — mapped to the spike's only
+# verified indices (SC) rather than guessed, until someone checks a real TTC
+# (e.g. `fc-query` or a glyph-shape comparison) and updates this table.
+CJK_FACE_INDEX: dict[str, int] = {
+    "ko": 1,
+    "ko_KR": 1,
+    "zh": 2,
+    "zh_CN": 2,
+    "zh_Hans": 2,
+    # Unverified — placeholder, see docstring above.
+    "zh_TW": 2,
+    "zh_Hant": 2,
+    "ja": 2,
+    "ja_JP": 2,
+}
+
+
+def cjk_face_index(language: str) -> int:
+    """TTC face index for *language* in a Noto Sans CJK collection.
+
+    Falls back to the SC face (index 2) for anything unrecognized — wrong
+    stylistic shapes are a cosmetic risk, not a missing-glyph one, since all
+    CJK faces in the collection share the same Unicode coverage.
+    """
+    return CJK_FACE_INDEX.get(language, 2)
 
 
 def needs_fallback(ch: str) -> bool:

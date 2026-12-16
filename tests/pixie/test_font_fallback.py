@@ -53,7 +53,7 @@ def test_load_fallback_font_degrades_gracefully_when_file_is_missing():
 def test_load_fallback_font_is_cached_per_size(monkeypatch):
     calls = []
 
-    def fake_truetype(path, size, layout_engine=None):
+    def fake_truetype(path, size, index=0, layout_engine=None):
         calls.append((path, size))
         return object()
 
@@ -66,7 +66,7 @@ def test_load_fallback_font_is_cached_per_size(monkeypatch):
 
 
 def test_configure_invalidates_the_fallback_cache(monkeypatch):
-    monkeypatch.setattr(ImageFont, "truetype", lambda path, size, layout_engine=None: object())
+    monkeypatch.setattr(ImageFont, "truetype", lambda path, size, index=0, layout_engine=None: object())
     font.configure(fallback_ttf="/a.ttf")
     before = font.load_fallback_font(12)
     font.configure(fallback_ttf="/b.ttf")
@@ -108,6 +108,30 @@ def test_render_text_with_fallback_draws_once_when_fallback_is_none():
     font.render_text_with_fallback(draw, (0, 0), "无线网络", fill=None, font=primary, fallback_font=None)
     assert len(draw.calls) == 1
     assert draw.calls[0][2] is primary
+
+
+def test_cjk_face_index_known_languages():
+    # Measured on a real NotoSansCJK-Regular.ttc in the CJK font spike (#200).
+    assert font.cjk_face_index("ko") == 1
+    assert font.cjk_face_index("ko_KR") == 1
+    assert font.cjk_face_index("zh") == 2
+    assert font.cjk_face_index("zh_CN") == 2
+
+
+def test_cjk_face_index_falls_back_to_sc_for_unknown_language():
+    assert font.cjk_face_index("fr") == 2
+    assert font.cjk_face_index("") == 2
+
+
+def test_configure_passes_the_index_through_to_truetype(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        ImageFont, "truetype",
+        lambda path, size, index=0, layout_engine=None: calls.append((path, size, index)) or object(),
+    )
+    font.configure(fallback_ttf="/noto-cjk.ttc", fallback_ttf_index=font.cjk_face_index("ko"))
+    font.load_fallback_font(12)
+    assert calls == [("/noto-cjk.ttc", 12, 1)]
 
 
 def test_render_text_with_fallback_splits_runs_and_advances_x():

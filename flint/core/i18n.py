@@ -13,6 +13,7 @@ from __future__ import annotations
 import gettext
 import os
 from pathlib import Path
+from typing import Callable
 
 import pixie.i18n as _pixie_i18n
 from flint.core.pseudo_locale import PSEUDO_LANGUAGE, PseudoTranslations
@@ -23,6 +24,17 @@ LOCALE_DIR = Path(__file__).resolve().parent.parent / "locale"
 
 _catalog: gettext.NullTranslations = gettext.NullTranslations()
 _language: str = DEFAULT_LANGUAGE
+
+# Listeners notified after a language switch — e.g. flint.display.theme uses
+# this to re-point the CJK fallback font's TTC face and pre-warm it, without
+# flint.core (downstream of flint.display in the layer table) importing
+# flint.display itself.
+_language_listeners: list[Callable[[str], None]] = []
+
+
+def on_language_changed(callback: Callable[[str], None]) -> None:
+    """Register *callback* to run with the new language code after each set_language()."""
+    _language_listeners.append(callback)
 
 
 def set_language(code: str, locale_dir: Path | None = None) -> None:
@@ -39,6 +51,8 @@ def set_language(code: str, locale_dir: Path | None = None) -> None:
         )
     _language = code
     _pixie_i18n.set_translator(tr)
+    for callback in _language_listeners:
+        callback(_language)
 
 
 def get_language() -> str:
