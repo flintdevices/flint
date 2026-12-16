@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-16 09:58-0300\n"
+"POT-Creation-Date: 2026-12-16 10:25-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -119,6 +119,35 @@ msgstr "  ouvido x{n}"
 
 msgid "! Tool Error"
 msgstr "! Erro na ferramenta"
+
+msgid ""
+"# BadKB\n"
+"Runs DuckyScript payloads as a USB keyboard against a connected host.\n"
+"\n"
+"# Hardware setup (required)\n"
+"Flip the Host/Slave switch on the left side of the device to Slave, then\n"
+"connect a USB-C cable to the RIGHT-side port. The left ports, USB-A, and\n"
+"Ethernet go offline while in Slave mode — that's expected.\n"
+"\n"
+"# Controls\n"
+"OK       Open a payload / run it\n"
+"4        Saved: Download/Update the community payload library\n"
+"ESC      Back / stop a running payload\n"
+"h        This help\n"
+msgstr ""
+"# BadKB\n"
+"Executa payloads DuckyScript como teclado USB em um computador conectado.\n"
+"\n"
+"# Configuração do hardware (obrigatória)\n"
+"Mude a chave Host/Slave na lateral esquerda do dispositivo para Slave e\n"
+"conecte um cabo USB-C à porta do lado DIREITO. As portas do lado esquerdo,\n"
+"USB-A e Ethernet ficarão indisponíveis no modo Slave — isso é esperado.\n"
+"\n"
+"# Controles\n"
+"OK       Abrir um payload / executá-lo\n"
+"4        Com BD: baixar/atualizar a biblioteca comunitária de payloads\n"
+"ESC      Voltar / parar um payload em execução\n"
+"h        Esta ajuda\n"
 
 msgid ""
 "# IR Remote\n"
@@ -836,6 +865,12 @@ msgstr "Avahi-browse"
 msgid "B/S"
 msgstr "B/S"
 
+msgid "BADKB"
+msgstr "BADKB"
+
+msgid "BADKB SETTINGS"
+msgstr "AJUSTES BADKB"
+
 #, python-brace-format
 msgid "BAT  {percent}%"
 msgstr "BAT  {percent}%"
@@ -892,6 +927,9 @@ msgstr "URL inválida"
 #, python-brace-format
 msgid "Bad {protocol} key data."
 msgstr "Dados de chave {protocol} inválidos."
+
+msgid "BadKB"
+msgstr "BadKB"
 
 msgid "Basic shellcode only — not a msfvenom replacement."
 msgstr "Apenas shellcode básico — não substitui o msfvenom."
@@ -1443,6 +1481,29 @@ msgstr ""
 "ESC     Sair\n"
 
 msgid ""
+"Configure the BadKB keyboard layout, connection and USB identity.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Edit text field\n"
+"4       Save\n"
+"5       Randomize VID/PID\n"
+"6       Restore defaults\n"
+"ESC     Exit\n"
+msgstr ""
+"Configura o layout do teclado, a conexão e a identidade USB do BadKB.\n"
+"\n"
+"# Controles\n"
+"▲▼      Navegar\n"
+"◄ ►     Alterar valor\n"
+"OK      Editar campo de texto\n"
+"4       Salvar\n"
+"5       Aleatorizar VID/PID\n"
+"6       Restaurar padrões\n"
+"ESC     Sair\n"
+
+msgid ""
 "Configure theme, display, and device preferences.\n"
 "\n"
 "# Controls\n"
@@ -1468,6 +1529,13 @@ msgstr "Confirmar"
 
 msgid "Connect Timeout"
 msgstr "Tempo limite de conexão"
+
+msgid ""
+"Connect a cable to the RIGHT USB-C port and flip the USB switch to Slave."
+" Press OK to run."
+msgstr ""
+"Conecte um cabo à porta USB-C da DIREITA e mude a chave USB para Slave. "
+"Pressione OK para executar."
 
 msgid ""
 "Connect to, disconnect from, and manage Wi-Fi networks.\n"
@@ -1540,6 +1608,9 @@ msgstr "Conectado: {peer}"
 
 msgid "Connecting..."
 msgstr "Conectando..."
+
+msgid "Connection"
+msgstr "Conexão"
 
 msgid "Continue"
 msgstr "Continuar"
@@ -1616,6 +1687,9 @@ msgstr "Ciclar"
 # | msgid "Cycle"
 msgid "Cycles"
 msgstr "Ciclos"
+
+msgid "DB"
+msgstr "BD"
 
 # | msgid "Data"
 msgid "DEAUTH"
@@ -1853,8 +1927,15 @@ msgstr "Concluído: {cameras} câmeras, {streams} fluxos"
 msgid "Download"
 msgstr "Baixar"
 
+msgid "Download failed."
+msgstr "Falha no download."
+
 msgid "Downloaded files can't be deleted."
 msgstr "Arquivos baixados não podem ser apagados."
+
+#, python-brace-format
+msgid "Downloaded files: {files}. Press OK."
+msgstr "Arquivos baixados: {files}. Pressione OK."
 
 msgid "Downloaded remotes can't be deleted."
 msgstr "Controles baixados não podem ser apagados."
@@ -2316,6 +2397,10 @@ msgstr "CALOR+"
 msgid "HEAT-"
 msgstr "CALOR-"
 
+#, python-brace-format
+msgid "HID device unavailable: {error}"
+msgstr "Dispositivo HID indisponível: {error}"
+
 msgid "HOSTS"
 msgstr "HOSTS"
 
@@ -2447,6 +2532,9 @@ msgstr "INFO"
 
 msgid "INPUT"
 msgstr "ENTR."
+
+msgid "INVALID SETTINGS"
+msgstr "CONFIGURAÇÕES INVÁLIDAS"
 
 msgid "IP"
 msgstr "IP"
@@ -2701,6 +2789,9 @@ msgstr ""
 "Ativa o AP diretamente para este SSID; deixe vazio para monitorar apenas "
 "probes"
 
+msgid "Layout"
+msgstr "Layout"
+
 msgid "Learn"
 msgstr "Captar"
 
@@ -2856,6 +2947,9 @@ msgstr "MÚLTIPLOS SSIDs"
 
 msgid "MUTE"
 msgstr "MUDO"
+
+msgid "Manufacturer"
+msgstr "Fabricante"
 
 # | msgid "scan"
 msgid "Masscan"
@@ -3207,6 +3301,14 @@ msgstr "Não há pacotes para salvar"
 msgid "No peers found"
 msgstr "Nenhum par encontrado"
 
+msgid ""
+"No permission for the HID device. If BadKB was just installed or updated,"
+" reboot the device once so the new permissions apply."
+msgstr ""
+"Sem permissão para o dispositivo HID. Se o BadKB acabou de ser instalado "
+"ou atualizado, reinicie o dispositivo uma vez para aplicar as novas "
+"permissões."
+
 msgid "No protocol matched"
 msgstr "Nenhum protocolo correspondeu"
 
@@ -3423,6 +3525,9 @@ msgstr "Saída PCAP"
 msgid "PHONE"
 msgstr "TELEFONE"
 
+msgid "PID"
+msgstr "PID"
+
 msgid "PIN TRIES"
 msgstr "TENT. PIN"
 
@@ -3565,6 +3670,9 @@ msgstr "Payload"
 msgid "Payload Gen"
 msgstr "Payload Gen"
 
+msgid "Payloads"
+msgstr "Payloads"
+
 #, python-brace-format
 msgid "Peak {freq:.3f} MHz"
 msgstr "Pico {freq:.3f} MHz"
@@ -3661,6 +3769,9 @@ msgstr "Liga/desliga, volume, reproduzir"
 msgid "Present to a reader."
 msgstr "Aproxime de um leitor."
 
+msgid "Press OK to download the community payload library."
+msgstr "Pressione OK para baixar a biblioteca comunitária de payloads."
+
 msgid "Press OK to serve & catch shell"
 msgstr "Pressione OK para disponibilizar o arquivo e receber o shell"
 
@@ -3698,6 +3809,9 @@ msgstr "Probes"
 #, python-brace-format
 msgid "Probes ({value_0}):"
 msgstr "Probes ({value_0}):"
+
+msgid "Product"
+msgstr "Produto"
 
 #, python-brace-format
 msgid "Progress: {pct}%"
@@ -3783,6 +3897,12 @@ msgstr "VERM."
 msgid "RENAME"
 msgstr "RENOMEAR"
 
+msgid "REPEAT with no previous line to repeat"
+msgstr "REPEAT sem linha anterior para repetir"
+
+msgid "RESTORE DEFAULTS"
+msgstr "RESTAURAR PADRÕES"
+
 msgid "REW"
 msgstr "REBOB."
 
@@ -3856,6 +3976,9 @@ msgstr "Erro de rádio, OK tenta de novo: {error}"
 
 msgid "Radio updating..."
 msgstr "Atualizando rádio..."
+
+msgid "Rand"
+msgstr "Aleat."
 
 msgid "Rate (pps)"
 msgstr "Taxa (pps)"
@@ -3995,6 +4118,12 @@ msgstr "Buscar"
 msgid "Reset"
 msgstr "Zerar"
 
+msgid ""
+"Reset layout, connection, manufacturer, product, VID and PID to their "
+"defaults?"
+msgstr "Redefinir layout, conexão, fabricante, produto, VID e PID para os "
+"valores padrão?"
+
 msgid "Resolve"
 msgstr "Resolver"
 
@@ -4064,6 +4193,9 @@ msgstr "Rodadas: {value_0}"
 
 msgid "Run"
 msgstr "Rodar"
+
+msgid "Run or manage your scripts"
+msgstr "Executar ou gerenciar seus scripts"
 
 msgid "SAMPLES"
 msgstr "AMOSTRAS"
@@ -4380,6 +4512,13 @@ msgstr "Envie agora ou salve para depois."
 
 msgid "Send it, or save it for later."
 msgstr "Envie ou salve para depois."
+
+#, python-brace-format
+msgid "Sending key {done}/{total}"
+msgstr "Teclas enviadas: {done}/{total}"
+
+msgid "Sending keystrokes…"
+msgstr "Enviando teclas…"
 
 # | msgid "Listening..."
 msgid "Sending..."
@@ -4938,6 +5077,12 @@ msgstr "Essa marca não tem códigos."
 msgid "The IR receiver may be off or not wired."
 msgstr "O receptor IR pode estar desligado ou desconectado."
 
+msgid ""
+"The USB connection is stuck (a known Pi USB quirk). Unplug and replug the"
+" cable, then try again."
+msgstr "A conexão USB travou (problema conhecido de USB no Raspberry Pi). "
+"Desconecte e reconecte o cabo e tente novamente."
+
 msgid "The archive contained no .ir files."
 msgstr "O arquivo compactado não continha arquivos .ir."
 
@@ -4946,6 +5091,9 @@ msgstr "O dispositivo reinicia para carregar o firmware."
 
 msgid "The file listing contained no .sub files."
 msgstr "A listagem de arquivos não continha arquivos .sub."
+
+msgid "The file listing contained no payload files."
+msgstr "A listagem de arquivos não contém payloads."
 
 msgid ""
 "The flint home screen with D-pad shortcuts.\n"
@@ -5221,6 +5369,9 @@ msgstr "VALOR"
 msgid "VENDOR"
 msgstr "FABRICANTE"
 
+msgid "VID"
+msgstr "VID"
+
 msgid "VOL+"
 msgstr "VOL+"
 
@@ -5365,6 +5516,9 @@ msgstr "Suas gravações e chaves"
 msgid "Your saved tags"
 msgstr "Suas tags salvas"
 
+msgid "Your scripts plus the community library"
+msgstr "Seus scripts e a biblioteca da comunidade"
+
 msgid "Zoom+"
 msgstr "Zoom+"
 
@@ -5435,6 +5589,9 @@ msgstr "erro do dispositivo"
 msgid "device's IR window, press a button once,"
 msgstr "janela IR do aparelho e pressione um botão uma vez,"
 
+msgid "download"
+msgstr "baixando"
+
 msgid "downloaded files can't be renamed"
 msgstr "arquivos baixados não podem ser renomeados"
 
@@ -5488,6 +5645,9 @@ msgstr "iw dev <iface> <comando>"
 
 msgid "known code is tried."
 msgstr "código conhecido será testado."
+
+msgid "list"
+msgstr "listando"
 
 msgid "locked"
 msgstr "bloqueada"
@@ -5783,6 +5943,14 @@ msgstr "{ssid:<16} {rssi:>4}dBm {sec}"
 #, python-brace-format
 msgid "{ssid_txt:<18} {rssi:>4} ch{ch}"
 msgstr "{ssid_txt:<18} {rssi:>4} ch{ch}"
+
+#, python-brace-format
+msgid "{stage}: {done}"
+msgstr "{stage}: {done}"
+
+#, python-brace-format
+msgid "{stage}: {done}/{total}"
+msgstr "{stage}: {done}/{total}"
 
 #, python-brace-format
 msgid "{status_text} ({count})"

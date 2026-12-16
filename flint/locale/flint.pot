@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flint VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-16 09:58-0300\n"
+"POT-Creation-Date: 2026-12-16 10:25-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -118,6 +118,22 @@ msgid "  heard x{n}"
 msgstr ""
 
 msgid "! Tool Error"
+msgstr ""
+
+msgid ""
+"# BadKB\n"
+"Runs DuckyScript payloads as a USB keyboard against a connected host.\n"
+"\n"
+"# Hardware setup (required)\n"
+"Flip the Host/Slave switch on the left side of the device to Slave, then\n"
+"connect a USB-C cable to the RIGHT-side port. The left ports, USB-A, and\n"
+"Ethernet go offline while in Slave mode — that's expected.\n"
+"\n"
+"# Controls\n"
+"OK       Open a payload / run it\n"
+"4        Saved: Download/Update the community payload library\n"
+"ESC      Back / stop a running payload\n"
+"h        This help\n"
 msgstr ""
 
 msgid ""
@@ -631,6 +647,12 @@ msgstr ""
 msgid "B/S"
 msgstr ""
 
+msgid "BADKB"
+msgstr ""
+
+msgid "BADKB SETTINGS"
+msgstr ""
+
 #, python-brace-format
 msgid "BAT  {percent}%"
 msgstr ""
@@ -683,6 +705,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Bad {protocol} key data."
+msgstr ""
+
+msgid "BadKB"
 msgstr ""
 
 msgid "Basic shellcode only — not a msfvenom replacement."
@@ -1127,6 +1152,19 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Configure the BadKB keyboard layout, connection and USB identity.\n"
+"\n"
+"# Controls\n"
+"▲▼      Navigate\n"
+"◄ ►     Change value\n"
+"OK      Edit text field\n"
+"4       Save\n"
+"5       Randomize VID/PID\n"
+"6       Restore defaults\n"
+"ESC     Exit\n"
+msgstr ""
+
+msgid ""
 "Configure theme, display, and device preferences.\n"
 "\n"
 "# Controls\n"
@@ -1143,6 +1181,11 @@ msgid "Confirm"
 msgstr ""
 
 msgid "Connect Timeout"
+msgstr ""
+
+msgid ""
+"Connect a cable to the RIGHT USB-C port and flip the USB switch to Slave."
+" Press OK to run."
 msgstr ""
 
 msgid ""
@@ -1184,6 +1227,9 @@ msgid "Connected: {peer}"
 msgstr ""
 
 msgid "Connecting..."
+msgstr ""
+
+msgid "Connection"
 msgstr ""
 
 msgid "Continue"
@@ -1246,6 +1292,9 @@ msgid "Cycle"
 msgstr ""
 
 msgid "Cycles"
+msgstr ""
+
+msgid "DB"
 msgstr ""
 
 msgid "DEAUTH"
@@ -1442,7 +1491,14 @@ msgstr ""
 msgid "Download"
 msgstr ""
 
+msgid "Download failed."
+msgstr ""
+
 msgid "Downloaded files can't be deleted."
+msgstr ""
+
+#, python-brace-format
+msgid "Downloaded files: {files}. Press OK."
 msgstr ""
 
 msgid "Downloaded remotes can't be deleted."
@@ -1852,6 +1908,10 @@ msgstr ""
 msgid "HEAT-"
 msgstr ""
 
+#, python-brace-format
+msgid "HID device unavailable: {error}"
+msgstr ""
+
 msgid "HOSTS"
 msgstr ""
 
@@ -1956,6 +2016,9 @@ msgid "INFO"
 msgstr ""
 
 msgid "INPUT"
+msgstr ""
+
+msgid "INVALID SETTINGS"
 msgstr ""
 
 msgid "IP"
@@ -2184,6 +2247,9 @@ msgstr ""
 msgid "Launch the AP directly for this SSID; leave empty to only monitor probes"
 msgstr ""
 
+msgid "Layout"
+msgstr ""
+
 msgid "Learn"
 msgstr ""
 
@@ -2311,6 +2377,9 @@ msgid "MULTI-SSID"
 msgstr ""
 
 msgid "MUTE"
+msgstr ""
+
+msgid "Manufacturer"
 msgstr ""
 
 msgid "Masscan"
@@ -2634,6 +2703,11 @@ msgstr ""
 msgid "No peers found"
 msgstr ""
 
+msgid ""
+"No permission for the HID device. If BadKB was just installed or updated,"
+" reboot the device once so the new permissions apply."
+msgstr ""
+
 msgid "No protocol matched"
 msgstr ""
 
@@ -2832,6 +2906,9 @@ msgstr ""
 msgid "PHONE"
 msgstr ""
 
+msgid "PID"
+msgstr ""
+
 msgid "PIN TRIES"
 msgstr ""
 
@@ -2962,6 +3039,9 @@ msgstr ""
 msgid "Payload Gen"
 msgstr ""
 
+msgid "Payloads"
+msgstr ""
+
 #, python-brace-format
 msgid "Peak {freq:.3f} MHz"
 msgstr ""
@@ -3056,6 +3136,9 @@ msgstr ""
 msgid "Present to a reader."
 msgstr ""
 
+msgid "Press OK to download the community payload library."
+msgstr ""
+
 msgid "Press OK to serve & catch shell"
 msgstr ""
 
@@ -3091,6 +3174,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Probes ({value_0}):"
+msgstr ""
+
+msgid "Product"
 msgstr ""
 
 #, python-brace-format
@@ -3175,6 +3261,12 @@ msgstr ""
 msgid "RENAME"
 msgstr ""
 
+msgid "REPEAT with no previous line to repeat"
+msgstr ""
+
+msgid "RESTORE DEFAULTS"
+msgstr ""
+
 msgid "REW"
 msgstr ""
 
@@ -3239,6 +3331,9 @@ msgid "Radio error, OK retries: {error}"
 msgstr ""
 
 msgid "Radio updating..."
+msgstr ""
+
+msgid "Rand"
 msgstr ""
 
 msgid "Rate (pps)"
@@ -3358,6 +3453,11 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
+msgid ""
+"Reset layout, connection, manufacturer, product, VID and PID to their "
+"defaults?"
+msgstr ""
+
 msgid "Resolve"
 msgstr ""
 
@@ -3410,6 +3510,9 @@ msgid "Rounds:  {value_0}"
 msgstr ""
 
 msgid "Run"
+msgstr ""
+
+msgid "Run or manage your scripts"
 msgstr ""
 
 msgid "SAMPLES"
@@ -3694,6 +3797,13 @@ msgid "Send it now, or save it for later."
 msgstr ""
 
 msgid "Send it, or save it for later."
+msgstr ""
+
+#, python-brace-format
+msgid "Sending key {done}/{total}"
+msgstr ""
+
+msgid "Sending keystrokes…"
 msgstr ""
 
 msgid "Sending..."
@@ -4154,6 +4264,11 @@ msgstr ""
 msgid "The IR receiver may be off or not wired."
 msgstr ""
 
+msgid ""
+"The USB connection is stuck (a known Pi USB quirk). Unplug and replug the"
+" cable, then try again."
+msgstr ""
+
 msgid "The archive contained no .ir files."
 msgstr ""
 
@@ -4161,6 +4276,9 @@ msgid "The device restarts to load the firmware."
 msgstr ""
 
 msgid "The file listing contained no .sub files."
+msgstr ""
+
+msgid "The file listing contained no payload files."
 msgstr ""
 
 msgid ""
@@ -4404,6 +4522,9 @@ msgstr ""
 msgid "VENDOR"
 msgstr ""
 
+msgid "VID"
+msgstr ""
+
 msgid "VOL+"
 msgstr ""
 
@@ -4538,6 +4659,9 @@ msgstr ""
 msgid "Your saved tags"
 msgstr ""
 
+msgid "Your scripts plus the community library"
+msgstr ""
+
 msgid "Zoom+"
 msgstr ""
 
@@ -4607,6 +4731,9 @@ msgstr ""
 msgid "device's IR window, press a button once,"
 msgstr ""
 
+msgid "download"
+msgstr ""
+
 msgid "downloaded files can't be renamed"
 msgstr ""
 
@@ -4658,6 +4785,9 @@ msgid "iw dev <iface> <command>"
 msgstr ""
 
 msgid "known code is tried."
+msgstr ""
+
+msgid "list"
 msgstr ""
 
 msgid "locked"
@@ -4938,6 +5068,14 @@ msgstr ""
 
 #, python-brace-format
 msgid "{ssid_txt:<18} {rssi:>4} ch{ch}"
+msgstr ""
+
+#, python-brace-format
+msgid "{stage}: {done}"
+msgstr ""
+
+#, python-brace-format
+msgid "{stage}: {done}/{total}"
 msgstr ""
 
 #, python-brace-format
