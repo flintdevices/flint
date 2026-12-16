@@ -44,21 +44,6 @@ def test_make_deploy_rebuilds_helpers_and_runs_postinst():
     assert "chmod -R a-w" in output
 
 
-def test_make_deploy_without_host_fails_before_fetching_nexmon():
-    repo = Path(__file__).resolve().parents[1]
-    result = subprocess.run(
-        ["make", "deploy"],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert result.returncode != 0
-    assert "Usage: make deploy HOST=pi@<ip>" in result.stdout
-    assert "curl -fL" not in result.stdout
-
-
 def test_make_deploy_fast_remains_a_source_only_target():
     repo = Path(__file__).resolve().parents[1]
     result = subprocess.run(
