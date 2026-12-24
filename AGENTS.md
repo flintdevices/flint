@@ -6,6 +6,13 @@ tool-specific files (`CLAUDE.md`, `GEMINI.md`) point back here and add only
 what is specific to that tool. **Record every new or changed rule here**, not in
 those files.
 
+## Shared project memory
+
+At the start of a session, read `.claude/memory/MEMORY.md` if it exists.
+It indexes the Claude Code project memory. Read relevant entries and record
+durable project notes through that same directory. Keep project rules in
+`AGENTS.md`. If the local link is absent, continue with `AGENTS.md`.
+
 # flint
 
 Offensive security firmware for the M5Stack CardputerZero, written in Python.

@@ -154,3 +154,7 @@ Thumbs.db
 
 # Third-party Gh0st OS app skills (installed locally, not part of this repo)
 .claude/skills/gh0st-*
+
+# Local symlink to Claude Code project memory
+/.claude/memory
+/.codex/config.toml

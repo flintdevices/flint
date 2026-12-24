@@ -6,6 +6,13 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.82] - 2026-12-24
+
+### Wi-Fi
+- **Fixed:** Wi-Fi attack and monitoring tools now reliably enter monitor mode and clean up properly when exiting
+
+---
+
 ## [0.0.81] - 2026-12-16
 
 ### Internationalization

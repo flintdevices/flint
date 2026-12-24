@@ -19,6 +19,7 @@ from pixie.screens.param_screen import ParamScreen, ParamDef
 from pixie.screens.warning_screen import WarningScreen
 from flint.ui.theme import Theme
 from pixie.layout import text_row_height
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode
 
 _ASSETS = Path(__file__).parent / "assets"
 # Custom flat header (title text at y=3, no gradient chrome); height derived
@@ -53,6 +54,7 @@ class BeaconSpam(NavigationMixin):
         self._worker_thread: threading.Thread | None = None
         self._tmp_ssid_file: str | None = None
         self._warning = WarningScreen()
+        self._mon_iface: str | None = None
 
     def cli_run(
         self,
@@ -99,6 +101,7 @@ class BeaconSpam(NavigationMixin):
         self._param_screen = None
         self._tmp_ssid_file = None
         self._worker_thread = None
+        self._mon_iface = None
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
@@ -107,6 +110,7 @@ class BeaconSpam(NavigationMixin):
             # before the tool is torn down, so mdk4 doesn't outlive the screen.
             self._worker_thread.join(timeout=2.0)
         self._worker_thread = None
+        self._stop_monitor_mode(ctx)
         self._cleanup_tmp_file()
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
@@ -222,6 +226,19 @@ class BeaconSpam(NavigationMixin):
     # Worker thread
     # ------------------------------------------------------------------
 
+    def _stop_monitor_mode(self, ctx: Any) -> None:
+        """Hand the dongle back to managed mode. mdk4 needs an interface
+        already in monitor mode — handing it a managed-mode interface races
+        NetworkManager for ownership (confirmed on hardware for the identical
+        bug in wifi_deauth.py). Mirrors device_finder.py / station_scan.py's
+        enter_monitor_mode() use."""
+        if self._mon_iface is not None and ctx is not None:
+            try:
+                exit_monitor_mode(ctx, self._mon_iface)
+            except Exception:
+                pass
+            self._mon_iface = None
+
     def _attack_worker(self) -> None:
         last_line = ""
         try:
@@ -231,6 +248,14 @@ class BeaconSpam(NavigationMixin):
             mode = str(v.get("mode", "funny"))
             channel = int(v.get("channel", 6))
             iface = str(v.get("iface", "wlan0mon"))
+
+            try:
+                self._mon_iface = enter_monitor_mode(self._ctx, iface)
+            except Exception as e:
+                self._error = str(e)
+                self._running = False
+                return
+            iface = self._mon_iface
 
             ssid_file = self._build_ssid_file(mode)
             argv = self._build_argv(iface=iface, channel=channel, ssid_file=ssid_file)
@@ -256,6 +281,7 @@ class BeaconSpam(NavigationMixin):
             self._error = str(e)
         finally:
             self._running = False
+            self._stop_monitor_mode(self._ctx)
             self._cleanup_tmp_file()
 
     def _cleanup_tmp_file(self) -> None:

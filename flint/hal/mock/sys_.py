@@ -1,18 +1,17 @@
 import random
-import time
 from pathlib import Path
 from typing import Callable
 
 from flint.hal.ports import SysPort
 
-_MOCK_SLEEP_BINARIES = {
-    "aireplay-ng",
-    "mdk4",
-    "airodump-ng",
-    "hcxdumptool",
-    "tshark",
-    "hostapd",
-    "dnsmasq",
+_MOCK_EXEC_FIXTURES: dict[str, tuple[int, str]] = {
+    "aireplay-ng": (0, ""),
+    "mdk4": (0, ""),
+    "airodump-ng": (0, ""),
+    "hcxdumptool": (0, ""),
+    "tshark": (0, ""),
+    "hostapd": (0, ""),
+    "dnsmasq": (0, ""),
 }
 
 # Scripted output for binaries that run real hardware — keeps mock isolated from the host.
@@ -93,10 +92,7 @@ class MockSysHAL(SysPort):
         if not argv:
             return (-1, "")
         binary = Path(argv[0]).name
-        if binary in _MOCK_SLEEP_BINARIES:
-            time.sleep(10)
-            return (0, "")
-        return (-1, f"mock: binary not in fixture table: {binary}")
+        return _MOCK_EXEC_FIXTURES.get(binary, (-1, f"mock: binary not in fixture table: {binary}"))
 
     def spawn(
         self,

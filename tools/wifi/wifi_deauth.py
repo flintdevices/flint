@@ -15,6 +15,7 @@ from pixie.screens.param_screen import ParamScreen, ParamDef
 from flint.ui.key_hints import render_key_hints
 from pixie.screens.warning_screen import WarningScreen
 from pixie.layout import text_row_height
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, resolve_monitor_iface
 
 # Custom flat header (title text at y=3, no gradient chrome); height derived
 # from font metrics instead of a hand-picked literal (ADR-0020). Theme(), not
@@ -47,6 +48,7 @@ class WifiDeauth(NavigationMixin):
         self._param_screen: ParamScreen | None = None
         self._ctx: Any = None
         self._warning = WarningScreen()
+        self._mon_iface: str | None = None
 
     def init(self, ctx: Any) -> None:
         self._gate.check(ctx)
@@ -57,9 +59,11 @@ class WifiDeauth(NavigationMixin):
         self._packets = 0
         self._error = None
         self._param_screen = None
+        self._mon_iface = None
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
+        self._stop_monitor_mode(ctx)
         self._ctx = None
 
     def cli_run(
@@ -140,7 +144,8 @@ class WifiDeauth(NavigationMixin):
 
     def _enter_config(self, ctx: Any) -> None:
         ifaces = ctx.hal.sys_net_interfaces() or ["wlan0mon"]
-        default_iface = ifaces[0] if ifaces else "wlan0mon"
+        fallback_iface = ifaces[0] if ifaces else "wlan0mon"
+        default_iface = resolve_monitor_iface(ctx, fallback_iface)
 
         self._param_screen = ParamScreen(
             title=tr('Deauth'),
@@ -202,7 +207,7 @@ class WifiDeauth(NavigationMixin):
         bssid = str(v.get("bssid", "")).strip() or "FF:FF:FF:FF:FF:FF"
         client = str(v.get("client", "")).strip()
         count = str(v.get("count", 0))
-        iface = str(v.get("iface", "wlan0mon"))
+        iface = self._mon_iface or str(v.get("iface", "wlan0mon"))
 
         argv = ["aireplay-ng", "--deauth", count, "-a", bssid]
         if client:
@@ -210,13 +215,40 @@ class WifiDeauth(NavigationMixin):
         argv.append(iface)
         return argv
 
+    def _stop_monitor_mode(self, ctx: Any) -> None:
+        """Hand the dongle back to managed mode. aireplay-ng needs an
+        interface already in monitor mode — handing it a managed-mode
+        interface makes it fall back to its own raw ioctl(SIOCSIWMODE),
+        which races NetworkManager for ownership and either hangs or fails
+        with "Device or resource busy" (confirmed on hardware). Mirrors
+        device_finder.py / station_scan.py's enter_monitor_mode() use."""
+        if self._mon_iface is not None and ctx is not None:
+            try:
+                exit_monitor_mode(ctx, self._mon_iface)
+            except Exception:
+                pass
+            self._mon_iface = None
+
     # ------------------------------------------------------------------
     # Worker thread
     # ------------------------------------------------------------------
 
     def _attack_worker(self) -> None:
+        if self._param_screen is None:
+            self._running = False
+            return
+        iface = str(self._param_screen.values.get("iface", "wlan0mon"))
+        try:
+            self._mon_iface = enter_monitor_mode(self._ctx, iface)
+        except Exception as e:
+            self._error = str(e)
+            self._running = False
+            return
+
         argv = self._build_argv()
         if not argv:
+            self._running = False
+            self._stop_monitor_mode(self._ctx)
             return
         try:
             def _on_line(line: str) -> None:
@@ -227,6 +259,7 @@ class WifiDeauth(NavigationMixin):
             self._error = str(e)
         finally:
             self._running = False
+            self._stop_monitor_mode(self._ctx)
 
     # ------------------------------------------------------------------
     # Rendering

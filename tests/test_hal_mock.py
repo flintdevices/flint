@@ -1,4 +1,6 @@
 import os
+from unittest.mock import patch
+
 os.environ["FLINT_MOCK_HAL"] = "1"
 
 import pytest
@@ -50,14 +52,19 @@ def test_storage_isolation(hal):
     assert hal.storage_get(None, "tool_b", "key") == "b_value"
 
 
-def test_sys_exec_mock_unknown_binary_returns_error_without_running_it():
-    # MockSysHAL must never fall through to subprocess for unlisted binaries.
-    # If it did, "echo hello" would return 0 and "hello" in output.
-    from flint.hal.mock.sys_ import MockSysHAL
-    mock_sys = MockSysHAL()
-    code, out = mock_sys.exec(["echo", "hello"])
-    assert code != 0, "unknown binary must not succeed via real subprocess"
-    assert "hello" not in out
+def test_sys_exec_mock_known_binary_returns_fixture_without_sleeping(hal):
+    with patch("time.sleep") as sleep, patch("subprocess.Popen", side_effect=AssertionError) as popen:
+        assert hal.sys_exec(["/usr/bin/tshark"]) == (0, "")
+    sleep.assert_not_called()
+    popen.assert_not_called()
+
+
+def test_sys_exec_mock_unknown_binary_returns_error_without_running_it(hal):
+    with patch("subprocess.Popen", side_effect=AssertionError) as popen:
+        code, out = hal.sys_exec(["echo", "hello"])
+    popen.assert_not_called()
+    assert code == -1
+    assert "echo" in out
 
 
 def test_sys_spawn_mock_unknown_binary_returns_error_without_running_it():

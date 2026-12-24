@@ -46,6 +46,7 @@ class MACTracker:
         self._ctx: Any = None
         self._iface: str = ""
         self._mon_iface: str | None = None
+        self._worker_thread: threading.Thread | None = None
         # Column widths derived from the live font instead of flat pixel
         # literals tuned against the old 9px font — at 12px (ADR-0020) a
         # fixed-format MAC ("00:11:22:33:44:55", 17 chars) no longer fit in
@@ -112,7 +113,8 @@ class MACTracker:
         ifaces = ctx.hal.sys_net_interfaces() or []
         self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
         self._running = True
-        threading.Thread(target=self._worker, args=(self._iface,), daemon=True).start()
+        self._worker_thread = threading.Thread(target=self._worker, args=(self._iface,), daemon=True)
+        self._worker_thread.start()
 
     def _worker(self, iface: str) -> None:
         try:
@@ -149,6 +151,9 @@ class MACTracker:
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
+        if self._worker_thread is not None and self._worker_thread.is_alive():
+            self._worker_thread.join(timeout=8.0)
+        self._worker_thread = None
         if self._mon_iface is not None:
             try:
                 exit_monitor_mode(ctx, self._mon_iface)
@@ -227,7 +232,8 @@ class MACTracker:
             if not self._running:
                 self._error = None
                 self._running = True
-                threading.Thread(target=self._worker, args=(self._iface,), daemon=True).start()
+                self._worker_thread = threading.Thread(target=self._worker, args=(self._iface,), daemon=True)
+                self._worker_thread.start()
             else:
                 self._running = False
         elif key in ("UP", "DOWN"):
