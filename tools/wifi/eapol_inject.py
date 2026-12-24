@@ -15,7 +15,7 @@ from flint.ui.theme import Theme
 from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.param_screen import ParamDef
 from pixie.widgets import ScrollableTable
-from tools.wifi._iface import resolve_monitor_iface
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode
 
 _PAD_X    = 4
 _PAD_Y    = 2
@@ -50,6 +50,7 @@ class EapolInjectTool:
         self._lock = threading.Lock()
         self._ctx: Any = None
         self._iface: str = "wlan0mon"
+        self._mon_iface: str | None = None
 
     def cli_run(
         self,
@@ -111,6 +112,7 @@ class EapolInjectTool:
     def deinit(self, ctx: Any) -> None:
         self._stop_flag = True
         self._running = False
+        self._stop_monitor_mode()
         self._ctx = None
 
     def render(self, c: ScaledDraw, img, theme: Any = None) -> None:
@@ -236,7 +238,8 @@ class EapolInjectTool:
 
     def _sniff_worker(self) -> None:
         try:
-            self._iface = resolve_monitor_iface(self._ctx, self._iface)
+            self._mon_iface = enter_monitor_mode(self._ctx, self._iface)
+            self._iface = self._mon_iface
             self._ctx.hal.wifi_sniff_eapol(
                 self._iface,
                 self._on_eapol_frame,
@@ -247,6 +250,21 @@ class EapolInjectTool:
                 self._error = str(e)
         finally:
             self._running = False
+            self._stop_monitor_mode()
+
+    def _stop_monitor_mode(self) -> None:
+        """Hand the dongle back to managed mode. scapy's sniff()/sendp() need
+        an interface already in monitor mode to see/inject raw 802.11 frames
+        — handing them a managed-mode interface silently captures/sends
+        nothing useful (no RadioTap, no raw 802.11 header) rather than
+        failing loudly, same bug class fixed in wifi_deauth.py. Mirrors
+        device_finder.py / station_scan.py's enter_monitor_mode() use."""
+        if self._mon_iface is not None and self._ctx is not None:
+            try:
+                exit_monitor_mode(self._ctx, self._mon_iface)
+            except Exception:
+                pass
+            self._mon_iface = None
 
     def _should_stop(self) -> bool:
         return self._stop_flag

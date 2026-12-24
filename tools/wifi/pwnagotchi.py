@@ -45,6 +45,7 @@ class PwnagotchiDetector:
         self._stop_event = threading.Event()
         self._table: ScrollableTable | None = None
         self._ctx: Any = None
+        self._mon_iface: str | None = None
 
     def cli_run(
         self,
@@ -92,6 +93,19 @@ class PwnagotchiDetector:
     def deinit(self, ctx: Any) -> None:
         self._stop_event.set()
         self._running = False
+        # Tear monitor mode down here, with the ctx this call was given —
+        # not self._ctx, which this method is about to clear and which the
+        # worker thread's own teardown (in its finally block, below) would
+        # otherwise race against: nulling self._ctx first made the worker's
+        # exit_monitor_mode(self._ctx, ...) call silently no-op on a None
+        # ctx, permanently stranding the interface in monitor mode
+        # (confirmed on hardware).
+        if self._mon_iface is not None:
+            try:
+                exit_monitor_mode(ctx, self._mon_iface)
+            except Exception:
+                pass
+            self._mon_iface = None
         self._ctx = None
 
     def on_key(self, ctx: Any, key: str) -> str | None:
@@ -172,16 +186,14 @@ class PwnagotchiDetector:
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _worker(self) -> None:
-        mon_iface = None
-
         def on_peer(peer: dict) -> None:
             key = peer.get("bssid", "")
             self._peers[key] = peer
 
         try:
-            mon_iface = enter_monitor_mode(self._ctx, self._iface)
+            self._mon_iface = enter_monitor_mode(self._ctx, self._iface)
             self._ctx.hal.wifi_sniff_pwnagotchi(
-                mon_iface,
+                self._mon_iface,
                 on_peer,
                 lambda: self._stop_event.is_set(),
             )
@@ -189,8 +201,12 @@ class PwnagotchiDetector:
             self._error = str(e)
         finally:
             self._running = False
-            if mon_iface is not None:
+            # deinit() may already have torn this down (and cleared ctx) —
+            # self._mon_iface being None here means it won — nothing left
+            # for this thread to do.
+            if self._mon_iface is not None and self._ctx is not None:
                 try:
-                    exit_monitor_mode(self._ctx, mon_iface)
+                    exit_monitor_mode(self._ctx, self._mon_iface)
                 except Exception:
                     pass
+                self._mon_iface = None

@@ -19,7 +19,7 @@ from pixie.layout import text_row_height
 from flint.ui.monitor_unavailable import MonitorGate
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from pixie.screens.warning_screen import WarningScreen
-from tools.wifi._iface import resolve_monitor_iface
+from tools.wifi._iface import enter_monitor_mode, exit_monitor_mode, resolve_monitor_iface
 
 # Custom flat header (title text at y=3, no gradient chrome); height derived
 # from font metrics instead of a hand-picked literal (ADR-0020). Theme(), not
@@ -73,6 +73,7 @@ class HandshakeCapture(NavigationMixin):
         self._cap_file: str | None = None
         self._stop_event = threading.Event()
         self._warning = WarningScreen()
+        self._mon_iface: str | None = None
 
     def cli_run(
         self,
@@ -143,10 +144,12 @@ class HandshakeCapture(NavigationMixin):
         self._eapol_count = 0
         self._cap_file = None
         self._stop_event.clear()
+        self._mon_iface = None
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
         self._stop_event.set()
+        self._stop_monitor_mode(ctx)
         self._ctx = None
 
     def render(self, c: ScaledDraw, img, theme=None) -> None:
@@ -186,7 +189,7 @@ class HandshakeCapture(NavigationMixin):
         if self._param_screen is None:
             return []
         v = self._param_screen.values
-        iface = str(v.get("iface", "wlan0mon"))
+        iface = self._mon_iface or str(v.get("iface", "wlan0mon"))
         bssid = str(v.get("bssid", "")).strip()
         channel = v.get("channel", 0)
         prefix = str(v.get("write_prefix", "")).strip()
@@ -205,11 +208,24 @@ class HandshakeCapture(NavigationMixin):
         if self._param_screen is None:
             return []
         v = self._param_screen.values
-        iface = str(v.get("iface", "wlan0mon"))
+        iface = self._mon_iface or str(v.get("iface", "wlan0mon"))
         bssid = str(v.get("bssid", "")).strip()
 
         argv = ["aireplay-ng", "--deauth", "5", "-a", bssid or "FF:FF:FF:FF:FF:FF", iface]
         return argv
+
+    def _stop_monitor_mode(self, ctx: Any) -> None:
+        """Hand the dongle back to managed mode. airodump-ng/aireplay-ng need
+        an interface already in monitor mode — handing them a managed-mode
+        interface races NetworkManager for ownership (confirmed on hardware
+        for the identical bug in wifi_deauth.py). Mirrors device_finder.py /
+        station_scan.py's enter_monitor_mode() use."""
+        if self._mon_iface is not None and ctx is not None:
+            try:
+                exit_monitor_mode(ctx, self._mon_iface)
+            except Exception:
+                pass
+            self._mon_iface = None
 
     # ------------------------------------------------------------------
     # State transitions
@@ -283,6 +299,18 @@ class HandshakeCapture(NavigationMixin):
 
     def _capture_worker(self) -> None:
         try:
+            if self._param_screen is None:
+                self._error = "No parameters set"
+                self._running = False
+                return
+            iface = str(self._param_screen.values.get("iface", "wlan0mon"))
+            try:
+                self._mon_iface = enter_monitor_mode(self._ctx, iface)
+            except Exception as e:
+                self._error = str(e)
+                self._running = False
+                return
+
             argv = self._build_airodump_argv()
             if not argv:
                 self._error = "No parameters set"
@@ -323,6 +351,7 @@ class HandshakeCapture(NavigationMixin):
             self._error = str(e)
         finally:
             self._running = False
+            self._stop_monitor_mode(self._ctx)
 
     def _deauth_worker(self, bssid: str) -> None:
         import time

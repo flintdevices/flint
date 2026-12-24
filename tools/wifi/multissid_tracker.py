@@ -55,6 +55,7 @@ class MultiSSIDTracker(NavigationMixin):
         self._error: str | None = None
         self._ctx: Any = None
         self._mon_iface: str | None = None
+        self._worker_thread: threading.Thread | None = None
         self._iface: str = ""
         self._selected_idx = 0
         self._detail_scroll = 0
@@ -126,6 +127,9 @@ class MultiSSIDTracker(NavigationMixin):
 
     def deinit(self, ctx: Any) -> None:
         self._running = False
+        if self._worker_thread is not None and self._worker_thread.is_alive():
+            self._worker_thread.join(timeout=8.0)
+        self._worker_thread = None
         if self._mon_iface is not None:
             try:
                 exit_monitor_mode(ctx, self._mon_iface)
@@ -192,7 +196,8 @@ class MultiSSIDTracker(NavigationMixin):
                 self._error = "No wlan interface"
                 self._running = False
                 return
-            threading.Thread(target=self._sniff_worker, args=(self._iface,), daemon=True).start()
+            self._worker_thread = threading.Thread(target=self._sniff_worker, args=(self._iface,), daemon=True)
+            self._worker_thread.start()
 
     def _sniff_worker(self, iface: str) -> None:
         self._mon_iface = None
