@@ -6,6 +6,14 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.84] - 2026-12-25
+
+### Wi-Fi
+- **Fixed:** Device Finder now stays locked on your selected network, even when new networks are discovered during scanning
+- **Improved:** Hunt mode is more reliable — requires multiple strong readings before declaring FOUND, and includes a Mute button (KEY2) to toggle audio
+
+---
+
 ## [0.0.83] - 2026-12-25
 
 ### Wi-Fi
