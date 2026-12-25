@@ -109,7 +109,7 @@ def test_kill_by_pidfile_waits_for_process_exit(rt, ctx, tmp_path, monkeypatch):
     shutdown and the new one hits "Address already in use" — confirmed on
     hardware with dnsmasq."""
     monkeypatch.setattr(
-        "flint.wifi.evil_portal_runtime.time.sleep", lambda s: None
+        "flint.wifi.captive_ap.time.sleep", lambda s: None
     )
     pidfile = tmp_path / "test.pid"
     pidfile.write_text("12345")
@@ -132,7 +132,7 @@ def test_kill_by_pidfile_waits_for_process_exit(rt, ctx, tmp_path, monkeypatch):
 
 def test_kill_by_pidfile_escalates_to_sigkill_if_process_never_exits(rt, ctx, tmp_path, monkeypatch):
     monkeypatch.setattr(
-        "flint.wifi.evil_portal_runtime.time.sleep", lambda s: None
+        "flint.wifi.captive_ap.time.sleep", lambda s: None
     )
     pidfile = tmp_path / "test.pid"
     pidfile.write_text("12345")

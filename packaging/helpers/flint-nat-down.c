@@ -23,6 +23,12 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    /* See flint-nat-up.c: iptables' nft backend silently refuses to run
+     * (exit 111, no output) when real uid != effective uid, which is the
+     * normal state for a setuid-root binary. setuid(0) makes this process
+     * genuinely root before exec'ing iptables below. */
+    if (setuid(0) != 0) { perror("setuid(0)"); return 1; }
+
     char *flush[] = {"/sbin/iptables", "-t", "nat", "-F", NULL};
     char *fwd[]   = {"/sbin/sysctl", "-w", "net.ipv4.ip_forward=0", NULL};
 

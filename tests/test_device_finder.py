@@ -201,6 +201,7 @@ def test_hunt_loop_reads_live_rssi_from_aps(tool, ctx, monkeypatch):
     monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
     tool.init(ctx)
     tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -40}}
+    tool._add_reading("AA:BB:CC:DD:EE:01", -40)
     tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
     time.sleep(0.05)
     assert tool._last_rssi == -40
@@ -239,6 +240,49 @@ def test_render_hunt_chart_view_does_not_raise(tool, ctx, monkeypatch):
     img = Image.new("RGB", (320, 170))
     draw = ScaledDraw(img)
     tool.render(draw, img)
+    tool.deinit(ctx)
+
+
+def test_is_found_requires_minimum_fresh_samples(tool):
+    tool._hunt_target = {"mac": _BSSID}
+    tool._add_reading(_BSSID, -20)  # well above _MAX_DBM on its own
+    tool._last_rssi = tool._lookup_rssi()
+    tool._last_sample_count = 1
+    assert not tool.is_found(), "a single strong reading must not trigger FOUND"
+
+    tool._add_reading(_BSSID, -20)
+    tool._add_reading(_BSSID, -20)
+    tool._last_rssi = tool._lookup_rssi()
+    tool._last_sample_count = 3
+    assert tool.is_found()
+
+
+def test_is_found_false_when_weak_even_with_enough_samples(tool):
+    tool._hunt_target = {"mac": _BSSID}
+    for _ in range(5):
+        tool._add_reading(_BSSID, -80)
+    tool._last_rssi = tool._lookup_rssi()
+    tool._last_sample_count = 5
+    assert not tool.is_found()
+
+
+def test_mute_toggle_on_key2_and_silences_pulse(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -40}}
+    tool._add_reading("AA:BB:CC:DD:EE:01", -40)
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
+    assert tool._muted is False
+    _interval, freq = tool._next_pulse()
+    assert freq != 0
+
+    tool.on_key(ctx, "KEY2")
+    assert tool._muted is True
+    _interval, freq = tool._next_pulse()
+    assert freq == 0, "muted pulse must carry no audible tone"
+
+    tool.on_key(ctx, "KEY2")
+    assert tool._muted is False
     tool.deinit(ctx)
 
 
@@ -409,7 +453,7 @@ def test_worker_surfaces_channel_hop_failure(tool, ctx, onboard_prefs, monkeypat
         "nexutil channel 11 timed out after 3 seconds"
     )
 
-    def fail_sweep(_ctx, _interface, _on_beacon, _stop_flag, on_error):
+    def fail_sweep(_ctx, _interface, _on_beacon, _stop_flag, on_error, **_kwargs):
         on_error(RuntimeError(detail))
 
     monkeypatch.setattr("tools.wifi.device_finder.run_onboard_channel_sweep", fail_sweep)
@@ -460,7 +504,88 @@ def test_hunt_loop_reads_live_rssi_onboard(tool, ctx, monkeypatch):
     tool._ctx = ctx
     tool._monitor_source = "onboard"
     tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "?", "power": -40}}
+    tool._add_reading("AA:BB:CC:DD:EE:01", -40)
     tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
     time.sleep(0.05)
     assert tool._last_rssi == -40  # hunt reads self._aps[...]["power"] same as dongle mode
     tool._stop_hunt()
+
+
+# ---------------------------------------------------------------------------
+# Signal quality and channel lock
+# ---------------------------------------------------------------------------
+
+_BSSID = "AA:BB:CC:DD:EE:01"
+
+
+def _ap(power, channel=6, seen="t0", essid="FlintLab"):
+    return {"essid": essid, "channel": channel, "encryption": "WPA2",
+            "power": power, "last_seen": seen}
+
+
+@pytest.mark.parametrize("power", [-1, 0, -100, None])
+def test_unknown_power_never_counts_as_a_reading(tool, power):
+    tool._hunt_target = {"mac": _BSSID}
+    tool._add_reading(_BSSID, power)
+    assert tool._lookup_rssi() is None
+
+
+def test_lookup_uses_median_and_expires_old_readings(tool, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr("tools.wifi.device_finder.time.monotonic", lambda: now[0])
+    tool._hunt_target = {"mac": _BSSID}
+    for power in (-60, -20, -62):
+        tool._add_reading(_BSSID, power)
+    assert tool._lookup_rssi() == -60
+    now[0] += 9.0
+    assert tool._lookup_rssi() is None
+
+
+def test_merge_keeps_networks_and_ignores_unchanged_rows(tool):
+    tool._merge_capture([], {_BSSID: _ap(-50)})
+    tool._merge_capture([], {"AA:BB:CC:DD:EE:02": _ap(-70)})
+    tool._merge_capture([], {_BSSID: _ap(-50, essid="<hidden>")})
+    assert set(tool._aps) == {_BSSID, "AA:BB:CC:DD:EE:02"}
+    assert tool._aps[_BSSID]["essid"] == "FlintLab"
+    assert len(tool._readings[_BSSID]) == 1
+
+
+def test_selection_stays_on_bssid_when_a_new_network_sorts_before_it(tool, ctx):
+    tool.init(ctx)
+    tool._aps = {_BSSID: _ap(-50), "ZZ:ZZ:ZZ:ZZ:ZZ:ZZ": _ap(-60, essid="Second")}
+    tool.on_key(ctx, "DOWN")
+    assert tool._selected_network_bssid() == "ZZ:ZZ:ZZ:ZZ:ZZ:ZZ"
+    # A network discovered later that sorts before both existing ones must not
+    # shift which network a stale integer index would have pointed at.
+    tool._aps["00:00:00:00:00:01"] = _ap(-40, channel=1, essid="New")
+    assert tool._selected_network_bssid() == "ZZ:ZZ:ZZ:ZZ:ZZ:ZZ"
+    tool.on_key(ctx, "OK")
+    assert tool._focus_bssid == "ZZ:ZZ:ZZ:ZZ:ZZ:ZZ"
+    tool.deinit(ctx)
+
+
+def test_open_network_locks_channel_and_back_releases_it(tool, ctx):
+    tool.init(ctx)
+    tool._aps = {_BSSID: _ap(-50)}
+    tool.on_key(ctx, "OK")
+    assert tool._channel_lock == (_BSSID, 6)
+    # A network sorting before the focused one must not change the selection
+    tool._aps["00:00:00:00:00:01"] = _ap(-40, channel=1)
+    tool.on_key(ctx, "DOWN")
+    assert tool._channel_lock == (_BSSID, 6)
+    tool.on_key(ctx, "BACK")
+    assert tool._channel_lock is None
+    tool.deinit(ctx)
+
+
+def test_dongle_capture_restricts_airodump_to_the_locked_ap(tool, ctx, monkeypatch):
+    calls = []
+    monkeypatch.setattr(ctx.hal, "sys_spawn", lambda argv, on_line, stop: calls.append(argv) or 0)
+    monkeypatch.setattr(
+        "tools.wifi.device_finder.time.sleep", lambda s: setattr(tool, "_running", False)
+    )
+    tool._ctx = ctx
+    tool._running = True
+    tool._channel_lock = (_BSSID, 11)
+    tool._capture_until_lock_changes("wlan1", tool._channel_lock)
+    assert calls[0][-4:] == ["--bssid", _BSSID, "--channel", "11"]

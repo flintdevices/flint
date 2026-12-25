@@ -96,6 +96,7 @@ class CompositeHAL(FlintHAL):
     # Sound
     def sound_beep(self, freq_hz=880, duration_ms=300):                     return self._sound.beep(freq_hz, duration_ms)
     def sound_notify(self):                                                 return self._sound.notify()
+    def sound_pulse(self, next_pulse, duration_ms, stop_flag):             return self._sound.pulse(next_pulse, duration_ms, stop_flag)
 
     # Storage
     def storage_get(self, ctx, tool_id, key):                              return self._storage.get(ctx, tool_id, key)

@@ -27,12 +27,14 @@ not the flint process itself.
 │ arp-scan   cap_net_raw+admin │   │ flint-iface-monitor <iface>  │   │ mdk4  (self-drops after open)│
 │ iw         cap_net_raw+admin │   │ flint-iface-managed <iface>  │   └──────────────────────────────┘
 │ nmap       cap_net_raw+admin │   │ flint-hid-gadget <m> <p>...  │
-└──────────────────────────────┘   └──────────────────────────────┘
+│ airodump-ng cap_net_raw+admin│   └──────────────────────────────┘
+└──────────────────────────────┘
 
 ┌──────────────────────────────────────────────────────┐
 │ Python venv interpreter                              │
-│ /opt/flint/.venv/bin/python3   cap_net_raw=eip       │
-│ (for scapy raw socket operations)                    │
+│ /opt/flint/.venv/bin/python3                         │
+│   cap_net_raw=eip             (scapy raw sockets)    │
+│   cap_net_bind_service=eip    (Evil Portal :80)      │
 └──────────────────────────────────────────────────────┘
 ```
 
@@ -43,7 +45,8 @@ not the flint process itself.
 | `/usr/sbin/arp-scan` | `cap_net_raw,cap_net_admin=eip` | Raw Ethernet frames for ARP |
 | `/usr/sbin/iw` | `cap_net_raw,cap_net_admin=eip` | nl80211 channel/mode queries |
 | `/usr/bin/nmap` | `cap_net_raw,cap_net_admin=eip` | SYN scan and raw packet probes |
-| `/opt/flint/.venv/bin/python3` | `cap_net_raw=eip` | scapy raw socket sniffing (probe/beacon/PMKID/deauth) |
+| `/usr/sbin/airodump-ng` | `cap_net_raw,cap_net_admin=eip` | Opens a `PF_PACKET` socket on the monitor-mode interface to capture 802.11 frames (Device Finder's USB-dongle AP/client discovery); without it the process exits immediately with "Operation not permitted" and the caller never sees an error — confirmed on hardware with a ComFast CF-922AC (mt76x2u) |
+| `/opt/flint/.venv/bin/python3` | `cap_net_raw,cap_net_bind_service=eip` | scapy raw socket sniffing (probe/beacon/PMKID/deauth); Evil Portal's embedded HTTP server binding port 80 — without `cap_net_bind_service`, `HTTPServer(("0.0.0.0", 80), ...)` raises `PermissionError` every time (confirmed on hardware) |
 | `/usr/lib/flint/helpers/flint-iface-monitor` | setuid root | `ip link set type monitor` — see wrapper contract |
 | `/usr/lib/flint/helpers/flint-iface-managed` | setuid root | `ip link set type managed` — see wrapper contract |
 | `/usr/lib/flint/helpers/flint-ap-up` | setuid root | `ip link set`, `ip addr add` require CAP_NET_ADMIN |

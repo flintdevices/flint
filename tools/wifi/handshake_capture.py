@@ -74,6 +74,7 @@ class HandshakeCapture(NavigationMixin):
         self._stop_event = threading.Event()
         self._warning = WarningScreen()
         self._mon_iface: str | None = None
+        self._capture_thread: threading.Thread | None = None
 
     def cli_run(
         self,
@@ -149,6 +150,16 @@ class HandshakeCapture(NavigationMixin):
     def deinit(self, ctx: Any) -> None:
         self._running = False
         self._stop_event.set()
+        # Join first: _capture_worker's own finally already calls
+        # _stop_monitor_mode once sys_spawn() actually returns. Calling it
+        # here first (as this used to) could hand the interface back to
+        # managed mode while airodump-ng/aireplay-ng were still using it —
+        # the exact NetworkManager-ownership race _stop_monitor_mode's own
+        # docstring warns about, just reintroduced from this path. No
+        # timeout: that race is worse than deinit() taking a moment longer.
+        if self._capture_thread and self._capture_thread.is_alive():
+            self._capture_thread.join()
+        self._capture_thread = None
         self._stop_monitor_mode(ctx)
         self._ctx = None
 
@@ -295,7 +306,8 @@ class HandshakeCapture(NavigationMixin):
         self._status = tr("Starting airodump-ng...")
         self._eapol_count = 0
         self._stop_event.clear()
-        threading.Thread(target=self._capture_worker, daemon=True).start()
+        self._capture_thread = threading.Thread(target=self._capture_worker, daemon=True)
+        self._capture_thread.start()
 
     def _capture_worker(self) -> None:
         try:

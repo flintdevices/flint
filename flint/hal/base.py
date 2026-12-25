@@ -372,6 +372,20 @@ class FlintHAL(ABC):
         """
         ...
 
+    @abstractmethod
+    def sound_pulse(
+        self,
+        next_pulse: "Callable[[], tuple[float, int]]",
+        duration_ms: int,
+        stop_flag: "Callable[[], bool]",
+    ) -> None:
+        """Plays a repeating beep on one continuous audio stream until
+        stop_flag() is True, so the amp lead-in is paid once. next_pulse()
+        returns (interval_seconds, freq_hz) and is asked before every pulse.
+        Blocking: call from a worker thread.
+        """
+        ...
+
     # Storage -- scoped by tool_id
     @abstractmethod
     def storage_get(self, ctx: "FlintContext | None", tool_id: str, key: str) -> str | None: ...

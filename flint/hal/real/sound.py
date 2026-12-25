@@ -8,15 +8,18 @@ docs/cardputer/device-tree-overlays.md), so playback goes through the
 """
 from __future__ import annotations
 
+import contextlib
 import io
 import math
 import os
 import re
 import struct
+import subprocess
 import tempfile
 import threading
+import time
 import wave
-from typing import Callable
+from typing import Any, Callable
 
 from flint.hal.ports import SoundPort
 
@@ -42,6 +45,11 @@ _AMPLITUDE = 20000  # of a signed 16-bit range (32767) — loud but not clipping
 # determined by the amp's own hardware timing, not by this code.
 _LEAD_IN_MS = 1400
 
+# Pulse stream: how much audio is queued ahead of playback. Small, so a new
+# signal reading is heard quickly; large enough to avoid ALSA underruns.
+_PULSE_AHEAD_S = 0.15
+_PULSE_BUFFER_US = 200_000
+
 # The CardputerZero exposes two ALSA cards: the SoC's built-in HDMI audio
 # (vc4hdmi, `dtparam=audio=on` fallback — nothing physically connected) and
 # the ES8389 codec actually wired to the speaker/headphone amps. `aplay`
@@ -57,16 +65,21 @@ _ES8389_NAME_HINT = "es8389"
 _FALLBACK_DEVICE = "plughw:1,0"  # observed ES8389 card index; used only if the lookup fails
 
 
-def _tone_wav_bytes(freq_hz: int, duration_ms: int) -> bytes:
-    lead_in_frame_count = int(_SAMPLE_RATE_HZ * _LEAD_IN_MS / 1000)
-    tone_frame_count = int(_SAMPLE_RATE_HZ * duration_ms / 1000)
-
-    samples = [0] * lead_in_frame_count
-    samples.extend(
+def _tone_frames(freq_hz: int, duration_ms: int) -> bytes:
+    count = int(_SAMPLE_RATE_HZ * duration_ms / 1000)
+    samples = [
         int(_AMPLITUDE * math.sin(2 * math.pi * freq_hz * i / _SAMPLE_RATE_HZ))
-        for i in range(tone_frame_count)
-    )
-    frames = struct.pack(f"<{len(samples)}h", *samples)
+        for i in range(count)
+    ]
+    return struct.pack(f"<{count}h", *samples)
+
+
+def _silence_frames(seconds: float) -> bytes:
+    return bytes(2 * int(_SAMPLE_RATE_HZ * seconds))
+
+
+def _tone_wav_bytes(freq_hz: int, duration_ms: int) -> bytes:
+    frames = _silence_frames(_LEAD_IN_MS / 1000) + _tone_frames(freq_hz, duration_ms)
 
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav:
@@ -157,8 +170,13 @@ class RealSoundHAL(SoundPort):
     """`exec_fn` matches `RealSysHAL.exec` (argv[] -> (returncode, output)),
     same injection pattern as RealWifiHAL/RealBtHAL/RealRfHAL."""
 
-    def __init__(self, exec_fn: "Callable[[list[str]], tuple[int, str]]") -> None:
+    def __init__(
+        self,
+        exec_fn: "Callable[[list[str]], tuple[int, str]]",
+        popen_fn: "Callable[..., Any]" = subprocess.Popen,
+    ) -> None:
         self._exec = exec_fn
+        self._popen = popen_fn
         self._device: "str | None" = None
         self._lock = threading.Lock()
 
@@ -173,6 +191,41 @@ class RealSoundHAL(SoundPort):
 
     def notify(self) -> None:
         self._play(_notify_wav_bytes())
+
+    def pulse(
+        self,
+        next_pulse: Callable[[], tuple[float, int]],
+        duration_ms: int,
+        stop_flag: Callable[[], bool],
+    ) -> None:
+        argv = [
+            "aplay", "-q", "-t", "raw", "-f", "S16_LE", "-c", "1",
+            "-r", str(_SAMPLE_RATE_HZ), f"--buffer-time={_PULSE_BUFFER_US}",
+            "-D", self._resolve_device(), "-",
+        ]
+        proc = self._popen(argv, stdin=subprocess.PIPE)
+        try:
+            proc.stdin.write(_silence_frames(_LEAD_IN_MS / 1000))
+            queued_until = time.monotonic() + _LEAD_IN_MS / 1000
+            while not stop_flag():
+                if time.monotonic() < queued_until - _PULSE_AHEAD_S:
+                    time.sleep(0.02)
+                    continue
+                interval, freq = next_pulse()
+                period = max(interval, duration_ms / 1000)
+                proc.stdin.write(
+                    _tone_frames(freq, duration_ms)
+                    + _silence_frames(period - duration_ms / 1000)
+                )
+                proc.stdin.flush()
+                queued_until = max(queued_until, time.monotonic()) + period
+        finally:
+            # Kill instead of draining, so leaving the hunt is immediate.
+            proc.kill()
+            proc.wait()
+            # The pipe may already be broken; only the descriptor matters.
+            with contextlib.suppress(OSError):
+                proc.stdin.close()
 
     def _play(self, wav_bytes: bytes) -> None:
         fd, path = tempfile.mkstemp(suffix=".wav")

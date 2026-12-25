@@ -6,6 +6,24 @@ See [docs/releasing.md](docs/releasing.md) for how to generate entries.
 
 ---
 
+## [0.0.84] - 2026-12-25
+
+### Wi-Fi
+- **Fixed:** Device Finder now stays locked on your selected network, even when new networks are discovered during scanning
+- **Improved:** Hunt mode is more reliable — requires multiple strong readings before declaring FOUND, and includes a Mute button (KEY2) to toggle audio
+
+---
+
+## [0.0.83] - 2026-12-25
+
+### Wi-Fi
+- **Fixed:** Device Finder now displays stable signal readings with continuous beeping and keeps the selected network selected when new networks appear
+- **Fixed:** Captive portal tools (Evil Portal, Evil Twin, Karma) now properly initialize with correct privilege escalation and port 80 binding
+- **Fixed:** Wi-Fi capture tools no longer hang on exit (Device Finder, Station Scan, Handshake Capture)
+- **Fixed:** Human Detector no longer shows an inaccurate compass bearing
+
+---
+
 ## [0.0.82] - 2026-12-24
 
 ### Wi-Fi

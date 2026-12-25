@@ -73,6 +73,12 @@ class IrPort(Protocol):
 class SoundPort(Protocol):
     def beep(self, freq_hz: int = 880, duration_ms: int = 300) -> None: ...
     def notify(self) -> None: ...
+    def pulse(
+        self,
+        next_pulse: Callable[[], tuple[float, int]],
+        duration_ms: int,
+        stop_flag: Callable[[], bool],
+    ) -> None: ...
 
 
 @runtime_checkable

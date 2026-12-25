@@ -27,6 +27,7 @@ from typing import Any, Callable
 from flint.core.dependency import Dependency
 from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
+from flint.wifi import captive_ap
 from pixie.screens.param_screen import ParamScreen, ParamDef
 from flint.display.config import ScaledDraw, _default_font
 from flint.display.theme import (
@@ -46,8 +47,11 @@ _ASSETS = Path(__file__).parent / "assets"
 
 _GATEWAY_IP = "10.0.66.1"
 _PORTAL_PORT = 80
-_HOSTAPD_CONF = "/tmp/flint_evil_twin_hostapd.conf"
-_DNSMASQ_CONF = "/tmp/flint_evil_twin_dnsmasq.conf"
+_TMP_DIR = "/tmp/flint_evil_twin"
+_HOSTAPD_CONF = f"{_TMP_DIR}/hostapd.conf"
+_DNSMASQ_CONF = f"{_TMP_DIR}/dnsmasq.conf"
+_HOSTAPD_PID = f"{_TMP_DIR}/hostapd.pid"
+_DNSMASQ_PID = f"{_TMP_DIR}/dnsmasq.pid"
 
 _HEADER_H = HEADER_H  # ADR-0020: tracks the draw_tool_header strip height
 _PAD_X = 4
@@ -522,36 +526,29 @@ class EvilTwinTool(NavigationMixin):
         with self._lock:
             self._status_msg = tr("Configuring rogue AP...")
 
+        hal.sys_exec(["mkdir", "-p", _TMP_DIR])
+
         # Write hostapd config
         hostapd_conf = hostapd_tpl.format(iface=self._ap_iface, ssid=ssid, channel=channel)
         with open(_HOSTAPD_CONF, "w") as fh:
             fh.write(hostapd_conf)
 
         # Write dnsmasq config
-        dnsmasq_conf = dnsmasq_tpl.format(iface=self._ap_iface)
+        dnsmasq_conf = dnsmasq_tpl.format(
+            iface=self._ap_iface
+        ) + captive_ap.writable_leasefile_line(f"{_TMP_DIR}/dnsmasq.leases")
         with open(_DNSMASQ_CONF, "w") as fh:
             fh.write(dnsmasq_conf)
 
-        hal.wifi_ap_up(self._ap_iface, f"{_GATEWAY_IP}/24")
+        captive_ap.stop_network_services(hal)
 
-        # Kill stale instances
-        hal.sys_exec(["pkill", "-f", "hostapd"])
-        hal.sys_exec(["pkill", "-f", "dnsmasq"])
+        hal.wifi_ap_up(self._ap_iface, f"{_GATEWAY_IP}/24")
 
         with self._lock:
             self._status_msg = tr("Starting hostapd...")
 
-        code, out = hal.sys_exec(["hostapd", "-B", _HOSTAPD_CONF])
-        if code != 0:
-            raise RuntimeError(f"hostapd: {out[:80]}")
-
-        code, out = hal.sys_exec([
-            "dnsmasq",
-            f"--conf-file={_DNSMASQ_CONF}",
-            "--pid-file=/tmp/flint_evil_twin_dnsmasq.pid",
-        ])
-        if code != 0:
-            raise RuntimeError(f"dnsmasq: {out[:80]}")
+        captive_ap.start_hostapd(hal, _HOSTAPD_CONF, _HOSTAPD_PID)
+        captive_ap.start_dnsmasq(hal, _DNSMASQ_CONF, _DNSMASQ_PID)
 
         hal.wifi_nat_up(self._ap_iface)
 
@@ -612,9 +609,6 @@ class EvilTwinTool(NavigationMixin):
             return
 
         hal = self._ctx.hal
-        hal.sys_exec(["pkill", "-f", "hostapd"])
-        hal.sys_exec(["pkill", "-f", "dnsmasq"])
-        hal.wifi_nat_down()
 
         if self._deauth_iface:
             try:
@@ -623,7 +617,7 @@ class EvilTwinTool(NavigationMixin):
                 pass
 
         if self._ap_iface:
-            hal.wifi_ap_down(self._ap_iface)
+            captive_ap.teardown_captive_ap(hal, self._ap_iface, _HOSTAPD_PID, _DNSMASQ_PID)
 
         for path in (_HOSTAPD_CONF, _DNSMASQ_CONF):
             try:

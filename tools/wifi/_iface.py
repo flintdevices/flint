@@ -87,6 +87,7 @@ def run_onboard_channel_sweep(
     on_beacon: Callable[[dict], None],
     stop_flag: Callable[[], bool],
     on_error: Callable[[Exception], None],
+    locked_channel: Callable[[], int | None] = lambda: None,
 ) -> None:
     """Capture each onboard channel in a bounded window, never hopping live.
 
@@ -96,12 +97,18 @@ def run_onboard_channel_sweep(
     disable monitor mode immediately after this function returns.
     """
     channel_index = 0
+    current: int | None = None
     while not stop_flag():
-        try:
-            ctx.hal.wifi_nexmon_set_channel(_ONBOARD_CHANNELS[channel_index])
-        except Exception as exc:
-            on_error(exc)
-            return
+        locked = locked_channel()
+        channel = locked or _ONBOARD_CHANNELS[channel_index]
+        # A locked channel is set once; fewer chanspec IOCTLs on this chip.
+        if channel != current:
+            try:
+                ctx.hal.wifi_nexmon_set_channel(channel)
+            except Exception as exc:
+                on_error(exc)
+                return
+            current = channel
         if stop_flag():
             return
 
