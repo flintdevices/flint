@@ -107,7 +107,7 @@ class DeviceFinder(NavigationMixin):
         self._running = False
         self._error: str | None = None
         self._monitor_source: str = "dongle"
-        self._selected_network = 0
+        self._selected_bssid: "str | None" = None
         self._selected_client = 0
         self._net_table: ScrollableTable | None = None
         self._cli_table: ScrollableTable | None = None
@@ -132,7 +132,7 @@ class DeviceFinder(NavigationMixin):
         self._error = None
         self._aps = {}
         self._reset_capture_state()
-        self._selected_network = 0
+        self._selected_bssid = None
         self._selected_client = 0
         self._nav_init("networks")
         mac_w = int(_default_font(Theme().font_size_xs).getlength("00:11:22:33:44:55")) + 8
@@ -408,11 +408,25 @@ class DeviceFinder(NavigationMixin):
         with self._lock:
             return sorted(self._aps.items())
 
+    def _selected_network_index(self, networks: list[tuple[str, dict]]) -> int:
+        """Index of the anchored BSSID in *networks*, defaulting to 0.
+
+        Anchoring the selection to a BSSID (not a raw list position) keeps the
+        highlighted row pinned to the same network while _aps grows and a new
+        discovery reshuffles sorted()'s order — a plain index would otherwise
+        silently point at a different row than the one last rendered.
+        """
+        if self._selected_bssid is not None:
+            for i, (bssid, _ap) in enumerate(networks):
+                if bssid == self._selected_bssid:
+                    return i
+        return 0
+
     def _selected_network_bssid(self) -> "str | None":
         networks = self._networks()
-        if 0 <= self._selected_network < len(networks):
-            return networks[self._selected_network][0]
-        return None
+        if not networks:
+            return None
+        return networks[self._selected_network_index(networks)][0]
 
     def _network_clients(self, bssid: "str | None") -> list[dict]:
         if not bssid:
@@ -486,10 +500,12 @@ class DeviceFinder(NavigationMixin):
                     str(ap.get("channel", 0)),
                     (ap.get("encryption") or "?")[:4],
                 ])
+            idx = self._selected_network_index(networks)
+            self._selected_bssid = networks[idx][0]
             assert self._net_table is not None
             self._net_table.rows = rows
-            self._net_table.selected_index = self._selected_network
-            self._clamp_table_scroll(self._net_table, self._selected_network, content_h)
+            self._net_table.selected_index = idx
+            self._clamp_table_scroll(self._net_table, idx, content_h)
             self._net_table.render(c, img, rect=(0, content_top, w, content_h))
 
         render_action_bar(
@@ -599,20 +615,23 @@ class DeviceFinder(NavigationMixin):
         if key == KEY1:
             key = "OK"
         networks = self._networks()
+        idx = self._selected_network_index(networks)
         if key == "OK":
             if networks:
                 self._selected_client = 0
-                self._focus_bssid = self._selected_network_bssid()
+                self._focus_bssid = networks[idx][0]
                 self._nav_push("clients")
         elif key == KEY2:
             if networks:
-                bssid, ap = networks[self._selected_network]
+                bssid, ap = networks[idx]
                 self._focus_bssid = bssid
                 self._start_hunt("ap", bssid, ap.get("essid") or "<hidden>")
         elif key == "UP":
-            self._selected_network = max(0, self._selected_network - 1)
+            if networks:
+                self._selected_bssid = networks[max(0, idx - 1)][0]
         elif key == "DOWN":
-            self._selected_network = min(max(0, len(networks) - 1), self._selected_network + 1)
+            if networks:
+                self._selected_bssid = networks[min(len(networks) - 1, idx + 1)][0]
         elif key == "BACK":
             return self._nav_pop()
         return None

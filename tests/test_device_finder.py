@@ -550,6 +550,20 @@ def test_merge_keeps_networks_and_ignores_unchanged_rows(tool):
     assert len(tool._readings[_BSSID]) == 1
 
 
+def test_selection_stays_on_bssid_when_a_new_network_sorts_before_it(tool, ctx):
+    tool.init(ctx)
+    tool._aps = {_BSSID: _ap(-50), "ZZ:ZZ:ZZ:ZZ:ZZ:ZZ": _ap(-60, essid="Second")}
+    tool.on_key(ctx, "DOWN")
+    assert tool._selected_network_bssid() == "ZZ:ZZ:ZZ:ZZ:ZZ:ZZ"
+    # A network discovered later that sorts before both existing ones must not
+    # shift which network a stale integer index would have pointed at.
+    tool._aps["00:00:00:00:00:01"] = _ap(-40, channel=1, essid="New")
+    assert tool._selected_network_bssid() == "ZZ:ZZ:ZZ:ZZ:ZZ:ZZ"
+    tool.on_key(ctx, "OK")
+    assert tool._focus_bssid == "ZZ:ZZ:ZZ:ZZ:ZZ:ZZ"
+    tool.deinit(ctx)
+
+
 def test_open_network_locks_channel_and_back_releases_it(tool, ctx):
     tool.init(ctx)
     tool._aps = {_BSSID: _ap(-50)}
