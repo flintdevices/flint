@@ -136,8 +136,11 @@ class StationScanTool(NavigationMixin):
 
     def deinit(self, ctx: "FlintContext") -> None:
         self._running = False
+        # No timeout: wifi_disable_monitor_mode() below must never run
+        # while airodump-ng is still using the interface (see
+        # tools/wifi/device_finder.py's deinit for the same rule).
         if self._spawn_thread and self._spawn_thread.is_alive():
-            self._spawn_thread.join(timeout=5.0)
+            self._spawn_thread.join()
         self._spawn_thread = None
         if self._mon_iface:
             try:
