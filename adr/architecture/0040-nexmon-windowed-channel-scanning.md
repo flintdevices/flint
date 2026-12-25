@@ -161,3 +161,10 @@ On 2026-12-13, the framebuffer-rendering Device Finder ran for 10 minutes on
 networks found, clean monitor teardown, and wlan0 reconnected to `Casita`.
 Beacon Monitor and Evil Twin Detect each ran for 30 seconds in onboard mode
 with no errors. The monitor-status helper returned `0` afterward.
+
+## Amendment — 2026-12-25: optional channel lock
+
+The sweep accepts `locked_channel()`. While it returns a channel, the radio is
+set to it once and no further chanspec IOCTL is issued. Window and settle
+timing are unchanged. Device Finder uses this while a network is open or being
+hunted. Hardware verification is still required.

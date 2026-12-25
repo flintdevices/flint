@@ -162,3 +162,48 @@ def test_find_es8389_device_falls_back_when_card_absent(tmp_path, monkeypatch):
 def test_find_es8389_device_falls_back_when_proc_asound_missing(tmp_path, monkeypatch):
     monkeypatch.setattr("flint.hal.real.sound._CARDS_PATH", str(tmp_path / "missing"))
     assert _find_es8389_device(fallback="plughw:9,0") == "plughw:9,0"
+
+
+def test_pulse_streams_one_process_with_a_single_lead_in():
+    written = []
+    spawned = []
+
+    class FakeProc:
+        killed = False
+
+        def __init__(self):
+            self.stdin = self
+
+        def write(self, data):
+            written.append(len(data))
+
+        def flush(self):
+            pass
+
+        def close(self):
+            pass
+
+        def kill(self):
+            self.killed = True
+
+        def wait(self):
+            pass
+
+    def popen(argv, **kwargs):
+        spawned.append((argv, FakeProc()))
+        return spawned[-1][1]
+
+    hal = RealSoundHAL(exec_fn=lambda argv: (0, ""), popen_fn=popen)
+    pulses = []
+
+    def next_pulse():
+        pulses.append(1)
+        return 0.1, 1000
+
+    hal.pulse(next_pulse, 80, lambda: len(pulses) >= 3)
+
+    assert len(spawned) == 1
+    assert spawned[0][0][0] == "aplay"
+    assert spawned[0][1].killed
+    assert len(written) == 4  # one lead-in plus three pulses
+    assert written[1] < written[0]

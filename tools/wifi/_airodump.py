@@ -91,6 +91,7 @@ def parse_airodump_csv(path: str) -> tuple[list[dict], dict[str, dict]]:
                 "channel": ch,
                 "encryption": enc,
                 "power": power,
+                "last_seen": fields[2],
             }
 
     if len(sections) >= 2:
@@ -116,6 +117,7 @@ def parse_airodump_csv(path: str) -> tuple[list[dict], dict[str, dict]]:
                 "mac": mac,
                 "bssid": assoc,
                 "power": power,
+                "last_seen": fields[2],
                 "packets": packets,
                 "probes": probes,
                 "vendor": oui_lookup(mac),

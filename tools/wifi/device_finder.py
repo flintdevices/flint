@@ -2,6 +2,9 @@ from __future__ import annotations
 from flint.core.i18n import N_, tr
 
 import glob
+import shutil
+import statistics
+import tempfile
 import threading
 import time
 from collections import deque
@@ -37,7 +40,6 @@ _CONTENT_TOP = _HEADER_H + _PAD_Y
 _ACTION_BAR_BOTTOM_OFFSET = ACTION_BAR_H + 1
 _ROW_H = 14
 
-_CSV_PREFIX = "/tmp/flint_devfinder"
 _POLL_INTERVAL = 0.5
 # Each rssi-mac poll forks two nexutil processes against the same SDIO chip.
 # The HAL serializes these calls; keep the poll limited to an active hunt so
@@ -54,6 +56,14 @@ _MIN_FREQ_HZ = 700
 _MAX_FREQ_HZ = 1800
 _BEEP_DURATION_MS = 80
 _MAX_CHART_SAMPLES = 60
+# Readings older than this no longer describe where the target is.
+_STALE_S = 8.0
+_MEDIAN_WINDOW = 5
+
+
+def is_valid_rssi(value: "int | None") -> bool:
+    """airodump-ng reports -1 (and the parser -100) when power is unknown."""
+    return value is not None and -100 < value < -1
 
 
 def rssi_to_beep(rssi: "int | float | None") -> tuple[float, int]:
@@ -87,6 +97,10 @@ class DeviceFinder(NavigationMixin):
         self._lock = threading.Lock()
         self._aps: dict[str, dict] = {}
         self._clients: list[dict] = []
+        self._readings: dict[str, deque[tuple[float, int]]] = {}
+        self._stamps: dict[str, tuple] = {}
+        self._focus_bssid: "str | None" = None
+        self._channel_lock: "tuple[str, int] | None" = None
         self._running = False
         self._error: str | None = None
         self._monitor_source: str = "dongle"
@@ -112,7 +126,7 @@ class DeviceFinder(NavigationMixin):
         self._running = True
         self._error = None
         self._aps = {}
-        self._clients = []
+        self._reset_capture_state()
         self._selected_network = 0
         self._selected_client = 0
         self._nav_init("networks")
@@ -153,29 +167,88 @@ class DeviceFinder(NavigationMixin):
         finally:
             self._running = False
 
+    def _reset_capture_state(self) -> None:
+        self._clients = []
+        self._readings = {}
+        self._stamps = {}
+        self._focus_bssid = None
+        self._channel_lock = None
+
     def _worker_dongle(self, mon_iface: str) -> None:
+        while self._running:
+            self._capture_until_lock_changes(mon_iface, self._channel_lock)
+
+    def _capture_until_lock_changes(
+        self, mon_iface: str, lock: "tuple[str, int] | None"
+    ) -> None:
+        # A private directory per capture: no stale CSV, no predictable /tmp path.
+        workdir = tempfile.mkdtemp(prefix="flint_devfinder_")
+        prefix = f"{workdir}/scan"
         argv = [
             "airodump-ng", mon_iface,
-            "--write", _CSV_PREFIX,
+            "--write", prefix,
             "--output-format", "csv",
             "--write-interval", "1",
             "-a",
         ]
+        if lock is not None:
+            # Staying on the AP's channel is what makes client data frames visible.
+            argv += ["--bssid", lock[0], "--channel", str(lock[1])]
+
+        def stop() -> bool:
+            return not self._running or self._channel_lock != lock
+
         self._spawn_thread = threading.Thread(
             target=self._ctx.hal.sys_spawn,
-            args=(argv, lambda _: None, lambda: not self._running),
+            args=(argv, lambda _: None, stop),
             daemon=True,
         )
         self._spawn_thread.start()
+        try:
+            while not stop():
+                csv_files = sorted(glob.glob(prefix + "*.csv"))
+                if csv_files:
+                    self._merge_capture(*parse_airodump_csv(csv_files[-1]))
+                time.sleep(_POLL_INTERVAL)
+        finally:
+            self._spawn_thread.join(timeout=5.0)
+            shutil.rmtree(workdir, ignore_errors=True)
 
-        while self._running:
-            csv_files = sorted(glob.glob(_CSV_PREFIX + "*.csv"))
-            if csv_files:
-                clients, aps = parse_airodump_csv(csv_files[-1])
-                with self._lock:
-                    self._clients = clients
-                    self._aps = aps
-            time.sleep(_POLL_INTERVAL)
+    def _merge_capture(self, clients: list[dict], aps: dict[str, dict]) -> None:
+        """Keep everything seen so far: a locked capture only reports one AP."""
+        with self._lock:
+            for bssid, ap in aps.items():
+                old = self._aps.get(bssid)
+                if old and ap["essid"] == "<hidden>":
+                    ap["essid"] = old["essid"]
+                self._aps[bssid] = ap
+            merged = {c["mac"]: c for c in self._clients}
+            merged.update({c["mac"]: c for c in clients})
+            self._clients = list(merged.values())
+            for mac, entry in [*aps.items(), *((c["mac"], c) for c in clients)]:
+                stamp = (entry.get("last_seen"), entry["power"])
+                if self._stamps.get(mac) != stamp:
+                    self._stamps[mac] = stamp
+                    self._add_reading(mac, entry["power"])
+
+    def _add_reading(self, mac: str, rssi: int) -> None:
+        """Caller must hold self._lock."""
+        if is_valid_rssi(rssi):
+            history = self._readings.setdefault(mac, deque(maxlen=_MEDIAN_WINDOW))
+            history.append((time.monotonic(), rssi))
+
+    def _locked_channel(self) -> "int | None":
+        lock = self._channel_lock
+        return lock[1] if lock else None
+
+    def _update_channel_lock(self) -> None:
+        lock = None
+        if self.current_view != "networks" and self._focus_bssid:
+            with self._lock:
+                channel = self._aps.get(self._focus_bssid, {}).get("channel", 0)
+            if channel > 0:
+                lock = (self._focus_bssid, channel)
+        self._channel_lock = lock
 
     def _worker_onboard(self, mon_iface: str) -> None:
         """Onboard nexmon has no airodump-ng equivalent: no radiotap means
@@ -207,6 +280,7 @@ class DeviceFinder(NavigationMixin):
                 self._on_onboard_beacon,
                 lambda: not self._running,
                 on_hop_error,
+                locked_channel=self._locked_channel,
             )
         finally:
             poll_thread.join(timeout=2.0)
@@ -216,7 +290,7 @@ class DeviceFinder(NavigationMixin):
         if not bssid:
             return
         with self._lock:
-            entry = self._aps.setdefault(bssid, {"essid": "", "channel": 0, "encryption": "?", "power": 0})
+            entry = self._aps.setdefault(bssid, {"essid": "", "channel": 0, "encryption": "?", "power": None})
             entry["essid"] = beacon.get("ssid") or entry["essid"]
             if beacon.get("channel"):
                 entry["channel"] = beacon["channel"]
@@ -235,6 +309,7 @@ class DeviceFinder(NavigationMixin):
                     for bssid, ap in self._aps.items():
                         if bssid.lower() == mac.lower():
                             ap["power"] = rssi
+                            self._add_reading(bssid, rssi)
                             break
             time.sleep(_ONBOARD_RSSI_POLL_S)
 
@@ -273,7 +348,7 @@ class DeviceFinder(NavigationMixin):
         self._running = True
         self._error = None
         self._aps = {}
-        self._clients = []
+        self._reset_capture_state()
         ifaces = ctx.hal.sys_net_interfaces() or []
         self._iface = next((i for i in ifaces if i.startswith("wlan")), ifaces[0] if ifaces else "wlan0")
         self._worker_thread = threading.Thread(target=self._worker, args=(self._iface,), daemon=True)
@@ -396,7 +471,7 @@ class DeviceFinder(NavigationMixin):
         )
 
     def _render_clients(self, c, img, content_top, content_h, w, font_xs, _t) -> None:
-        bssid = self._selected_network_bssid()
+        bssid = self._focus_bssid or self._selected_network_bssid()
         clients = self._network_clients(bssid)
         if not clients:
             msg = (
@@ -412,7 +487,7 @@ class DeviceFinder(NavigationMixin):
             )
         else:
             rows = [
-                [cl["mac"][-8:], (cl["vendor"] or "Unknown")[:12], str(cl["power"]), str(cl["packets"])]
+                [cl["mac"][-8:], (cl["vendor"] or "Unknown")[:12], str(cl["power"]) if is_valid_rssi(cl["power"]) else "?", str(cl["packets"])]
                 for cl in clients
             ]
             assert self._cli_table is not None
@@ -479,6 +554,11 @@ class DeviceFinder(NavigationMixin):
         if self._gate.blocked:
             return self._gate.on_key(ctx, key)
 
+        result = self._dispatch_key(key)
+        self._update_channel_lock()
+        return result
+
+    def _dispatch_key(self, key: str) -> "str | None":
         view = self.current_view
 
         if view == "networks":
@@ -494,10 +574,12 @@ class DeviceFinder(NavigationMixin):
         if key == "OK":
             if networks:
                 self._selected_client = 0
+                self._focus_bssid = self._selected_network_bssid()
                 self._nav_push("clients")
         elif key == KEY2:
             if networks:
                 bssid, ap = networks[self._selected_network]
+                self._focus_bssid = bssid
                 self._start_hunt("ap", bssid, ap.get("essid") or "<hidden>")
         elif key == "UP":
             self._selected_network = max(0, self._selected_network - 1)
@@ -510,17 +592,16 @@ class DeviceFinder(NavigationMixin):
     def _on_key_clients(self, key: str) -> "str | None":
         if key == KEY1:
             key = "OK"
-        bssid = self._selected_network_bssid()
+        bssid = self._focus_bssid or self._selected_network_bssid()
         clients = self._network_clients(bssid)
         if key == "OK":
             if clients and 0 <= self._selected_client < len(clients):
                 cl = clients[self._selected_client]
                 self._start_hunt("client", cl["mac"], cl["mac"])
         elif key == KEY2:
-            networks = self._networks()
-            if 0 <= self._selected_network < len(networks):
-                nb, ap = networks[self._selected_network]
-                self._start_hunt("ap", nb, ap.get("essid") or "<hidden>")
+            ap = dict(self._networks()).get(bssid or "")
+            if bssid and ap:
+                self._start_hunt("ap", bssid, ap.get("essid") or "<hidden>")
         elif key == "UP":
             self._selected_client = max(0, self._selected_client - 1)
         elif key == "DOWN":
@@ -540,30 +621,36 @@ class DeviceFinder(NavigationMixin):
     # ---- hunt ----
 
     def _lookup_rssi(self) -> "int | None":
+        """Median of the recent readings, or None when the target went quiet."""
         target = self._hunt_target
         if target is None:
             return None
+        oldest = time.monotonic() - _STALE_S
         with self._lock:
-            if target["kind"] == "ap":
-                ap = self._aps.get(target["mac"])
-                return ap["power"] if ap else None
-            return next((c["power"] for c in self._clients if c["mac"] == target["mac"]), None)
+            history = self._readings.get(target["mac"], ())
+            fresh = [rssi for seen, rssi in history if seen >= oldest]
+        return round(statistics.median(fresh)) if fresh else None
+
+    def _next_pulse(self) -> tuple[float, int]:
+        rssi = self._lookup_rssi()
+        interval, freq = rssi_to_beep(rssi)
+        self._last_rssi = rssi
+        self._last_interval = interval
+        with self._lock:
+            self._samples.append(float(rssi) if rssi is not None else -100.0)
+        return interval, freq
 
     def _hunt_loop(self) -> None:
-        while self._hunt_active:
-            rssi = self._lookup_rssi()
-            interval, freq = rssi_to_beep(rssi)
-            self._last_rssi = rssi
-            self._last_interval = interval
-            with self._lock:
-                self._samples.append(float(rssi) if rssi is not None else -100.0)
-            started = time.monotonic()
-            try:
-                self._ctx.hal.sound_beep(freq, _BEEP_DURATION_MS)
-            except Exception:
-                pass
-            elapsed = time.monotonic() - started
-            time.sleep(max(0.0, interval - elapsed))
+        def stop() -> bool:
+            return not self._hunt_active
+
+        try:
+            self._ctx.hal.sound_pulse(self._next_pulse, _BEEP_DURATION_MS, stop)
+        except Exception:
+            pass
+        # Without audio the meter must keep updating.
+        while not stop():
+            time.sleep(self._next_pulse()[0])
 
     def _start_hunt(self, kind: str, mac: str, label: str) -> None:
         self._hunt_target = {"kind": kind, "mac": mac, "label": label}
