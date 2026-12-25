@@ -58,6 +58,10 @@ _MAX_CHART_SAMPLES = 60
 # Readings older than this no longer describe where the target is.
 _STALE_S = 8.0
 _MEDIAN_WINDOW = 5
+# A single stray reading (multipath/reflection can briefly inflate one
+# packet's reported power even far from the real target) must never flip
+# "FOUND!" on its own — require this many fresh samples to agree first.
+_MIN_FOUND_SAMPLES = 3
 
 
 def is_valid_rssi(value: "int | None") -> bool:
@@ -118,6 +122,8 @@ class DeviceFinder(NavigationMixin):
         self._samples: deque[float] = deque(maxlen=_MAX_CHART_SAMPLES)
         self._last_rssi: "int | None" = None
         self._last_interval: float = _MAX_INTERVAL_S
+        self._last_sample_count: int = 0
+        self._muted: bool = False
 
     def init(self, ctx: "FlintContext") -> None:
         self._gate.check(ctx)
@@ -531,7 +537,7 @@ class DeviceFinder(NavigationMixin):
 
         rssi = self._last_rssi
         interval = self._last_interval
-        found = rssi is not None and rssi >= _MAX_DBM
+        found = self.is_found()
 
         area_top = content_top + 16
         area_h = content_h - 16
@@ -565,7 +571,7 @@ class DeviceFinder(NavigationMixin):
                 c.text(((w - found_w) // 2, pulse_top + 2), tr('FOUND!'), font=font_sm, fill=SUCCESS)
 
         render_action_bar(
-            c, img, [tr('Chart')],
+            c, img, [tr('Chart'), tr('Unmute') if self._muted else tr('Mute')],
             base_centers=self._ctx.capabilities.action_slot_centers,
             key_labels=self._ctx.capabilities.action_slot_key_labels,
         )
@@ -635,6 +641,8 @@ class DeviceFinder(NavigationMixin):
     def _on_key_hunt(self, key: str) -> "str | None":
         if key == KEY1:
             self._hunt_view = "chart" if self._hunt_view == "meter" else "meter"
+        elif key == KEY2:
+            self._muted = not self._muted
         elif key == "BACK":
             self._stop_hunt()
             return self._nav_pop()
@@ -642,22 +650,40 @@ class DeviceFinder(NavigationMixin):
 
     # ---- hunt ----
 
-    def _lookup_rssi(self) -> "int | None":
-        """Median of the recent readings, or None when the target went quiet."""
+    def _fresh_readings(self) -> list[int]:
+        """Valid readings for the current hunt target within _STALE_S."""
         target = self._hunt_target
         if target is None:
-            return None
+            return []
         oldest = time.monotonic() - _STALE_S
         with self._lock:
             history = self._readings.get(target["mac"], ())
-            fresh = [rssi for seen, rssi in history if seen >= oldest]
+            return [rssi for seen, rssi in history if seen >= oldest]
+
+    def _lookup_rssi(self) -> "int | None":
+        """Median of the recent readings, or None when the target went quiet."""
+        fresh = self._fresh_readings()
         return round(statistics.median(fresh)) if fresh else None
 
+    def is_found(self) -> bool:
+        """True only once enough fresh readings agree the target is close —
+        a lone reading inflated by multipath/reflection must never trigger
+        this on its own (see _MIN_FOUND_SAMPLES)."""
+        return (
+            self._last_rssi is not None
+            and self._last_rssi >= _MAX_DBM
+            and self._last_sample_count >= _MIN_FOUND_SAMPLES
+        )
+
     def _next_pulse(self) -> tuple[float, int]:
-        rssi = self._lookup_rssi()
+        fresh = self._fresh_readings()
+        rssi = round(statistics.median(fresh)) if fresh else None
         interval, freq = rssi_to_beep(rssi)
+        if self._muted:
+            freq = 0  # silent tone: same cadence/visuals, no sound
         self._last_rssi = rssi
         self._last_interval = interval
+        self._last_sample_count = len(fresh)
         with self._lock:
             self._samples.append(float(rssi) if rssi is not None else -100.0)
         return interval, freq
@@ -680,6 +706,7 @@ class DeviceFinder(NavigationMixin):
             self._samples.clear()
         self._last_rssi = None
         self._last_interval = _MAX_INTERVAL_S
+        self._last_sample_count = 0
         self._hunt_view = "meter"
         self._hunt_active = True
         self._hunt_thread = threading.Thread(target=self._hunt_loop, daemon=True)

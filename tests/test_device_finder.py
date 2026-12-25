@@ -243,6 +243,49 @@ def test_render_hunt_chart_view_does_not_raise(tool, ctx, monkeypatch):
     tool.deinit(ctx)
 
 
+def test_is_found_requires_minimum_fresh_samples(tool):
+    tool._hunt_target = {"mac": _BSSID}
+    tool._add_reading(_BSSID, -20)  # well above _MAX_DBM on its own
+    tool._last_rssi = tool._lookup_rssi()
+    tool._last_sample_count = 1
+    assert not tool.is_found(), "a single strong reading must not trigger FOUND"
+
+    tool._add_reading(_BSSID, -20)
+    tool._add_reading(_BSSID, -20)
+    tool._last_rssi = tool._lookup_rssi()
+    tool._last_sample_count = 3
+    assert tool.is_found()
+
+
+def test_is_found_false_when_weak_even_with_enough_samples(tool):
+    tool._hunt_target = {"mac": _BSSID}
+    for _ in range(5):
+        tool._add_reading(_BSSID, -80)
+    tool._last_rssi = tool._lookup_rssi()
+    tool._last_sample_count = 5
+    assert not tool.is_found()
+
+
+def test_mute_toggle_on_key2_and_silences_pulse(tool, ctx, monkeypatch):
+    monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
+    tool.init(ctx)
+    tool._aps = {"AA:BB:CC:DD:EE:01": {"essid": "FlintLab", "channel": 6, "encryption": "WPA2", "power": -40}}
+    tool._add_reading("AA:BB:CC:DD:EE:01", -40)
+    tool._start_hunt("ap", "AA:BB:CC:DD:EE:01", "FlintLab")
+    assert tool._muted is False
+    _interval, freq = tool._next_pulse()
+    assert freq != 0
+
+    tool.on_key(ctx, "KEY2")
+    assert tool._muted is True
+    _interval, freq = tool._next_pulse()
+    assert freq == 0, "muted pulse must carry no audible tone"
+
+    tool.on_key(ctx, "KEY2")
+    assert tool._muted is False
+    tool.deinit(ctx)
+
+
 def test_on_key_back_from_hunt_stops_beeper_and_returns(tool, ctx, monkeypatch):
     monkeypatch.setattr("tools.wifi.device_finder.time.sleep", lambda s: None)
     tool.init(ctx)
