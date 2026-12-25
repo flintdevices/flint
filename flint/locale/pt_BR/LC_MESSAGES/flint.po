@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  flint\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-16 11:45-0300\n"
+"POT-Creation-Date: 2026-12-25 10:57-0300\n"
 "PO-Revision-Date: 2026-12-15 14:49-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pt_BR\n"
@@ -3473,6 +3473,9 @@ msgstr "Msfvenom"
 msgid "Mtr"
 msgstr "Mtr"
 
+msgid "Mute"
+msgstr "Mudo"
+
 msgid "N/A"
 msgstr "N/A"
 
@@ -5987,6 +5990,9 @@ msgstr "Erro desconhecido"
 # | msgid "locked"
 msgid "Unlock"
 msgstr "Soltar"
+
+msgid "Unmute"
+msgstr "Som"
 
 msgid "Unpack"
 msgstr "Extrair"

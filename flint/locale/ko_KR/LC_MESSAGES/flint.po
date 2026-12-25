@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flint VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-16 11:45-0300\n"
+"POT-Creation-Date: 2026-12-25 10:57-0300\n"
 "PO-Revision-Date: 2026-12-16 11:01-0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: ko_KR\n"
@@ -3213,6 +3213,9 @@ msgstr "Msfvenom"
 msgid "Mtr"
 msgstr "Mtr"
 
+msgid "Mute"
+msgstr "음소거"
+
 msgid "N/A"
 msgstr "N/A"
 
@@ -5544,6 +5547,9 @@ msgstr "알 수 없는 오류"
 
 msgid "Unlock"
 msgstr "잠금 해제"
+
+msgid "Unmute"
+msgstr "소리"
 
 msgid "Unpack"
 msgstr "압축 해제"
