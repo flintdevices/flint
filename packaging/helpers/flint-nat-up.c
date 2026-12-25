@@ -63,6 +63,15 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "Usage: flint-nat-up <iface>\n");
         return 1;
     }
+    /* This binary is setuid root, so it starts with real uid = the caller
+     * (flint, unprivileged) and effective uid = 0. iptables' nft backend
+     * (and nft itself) silently refuses to do anything — including plain
+     * --version, with no stderr output, exit code 111 — when real and
+     * effective uid differ; it only works with genuine root (both uids 0,
+     * e.g. via sudo) or as a fully unprivileged process. setuid(0) here
+     * makes real/effective/saved uid all 0 before exec'ing iptables below,
+     * matching what sudo would give it. Confirmed on hardware. */
+    if (setuid(0) != 0) { perror("setuid(0)"); return 1; }
     const char *iface = argv[1];
     if (!valid_iface(iface)) {
         fprintf(stderr, "Invalid interface name: %s\n", iface);

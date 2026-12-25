@@ -198,17 +198,34 @@ class DeviceFinder(NavigationMixin):
         def stop() -> bool:
             return not self._running or self._channel_lock != lock
 
-        self._spawn_thread = threading.Thread(
-            target=self._ctx.hal.sys_spawn,
-            args=(argv, lambda _: None, stop),
-            daemon=True,
-        )
+        spawn_result: dict[str, int] = {}
+
+        def _run_airodump() -> None:
+            spawn_result["code"] = self._ctx.hal.sys_spawn(argv, lambda _: None, stop)
+
+        self._spawn_thread = threading.Thread(target=_run_airodump, daemon=True)
         self._spawn_thread.start()
         try:
             while not stop():
                 csv_files = sorted(glob.glob(prefix + "*.csv"))
                 if csv_files:
                     self._merge_capture(*parse_airodump_csv(csv_files[-1]))
+                # airodump-ng exiting before it ever wrote a network out
+                # (most often: the binary is missing cap_net_raw/
+                # cap_net_admin and died on socket(PF_PACKET) — see
+                # docs/privilege-model.md) would otherwise poll this empty
+                # glob forever with no visible error.
+                if not self._spawn_thread.is_alive():
+                    with self._lock:
+                        found_any = bool(self._aps)
+                    if not found_any:
+                        code = spawn_result.get("code")
+                        self._error = (
+                            f"airodump-ng exited (code {code}) without finding "
+                            "any networks — it may be missing cap_net_raw/cap_net_admin"
+                        )
+                        self._running = False
+                    return
                 time.sleep(_POLL_INTERVAL)
         finally:
             self._spawn_thread.join(timeout=5.0)

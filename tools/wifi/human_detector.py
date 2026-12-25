@@ -194,11 +194,10 @@ class HumanDetector:
         self._error: str | None = None
         self._sniff_dead: bool = False
         self._mode: str = "simple"
-        # _blips_lock guards _blips, _ripples, and _last_blip_bearing
+        # _blips_lock guards _blips and _ripples
         self._blips_lock = threading.Lock()
         self._blips: dict[str, Blip] = {}
         self._ripples: list[Ripple] = []
-        self._last_blip_bearing: float | None = None
 
     def init(self, ctx: Any) -> None:
         self._gate.check(ctx)
@@ -219,7 +218,6 @@ class HumanDetector:
         with self._blips_lock:
             self._blips = {}
             self._ripples = []
-            self._last_blip_bearing = None
 
         # enter_monitor_mode() blocks on HAL subprocess calls (nmcli, nexutil),
         # so it runs inside the sniff worker — init() must stay under 16 ms.
@@ -312,7 +310,6 @@ class HumanDetector:
                     born=now,
                     last_seen=now,
                 )
-                self._last_blip_bearing = math.degrees(angle) % 360
                 if len(self._blips) > _BLIP_MAX:
                     oldest = min(self._blips, key=lambda k: self._blips[k].last_seen)
                     del self._blips[oldest]
@@ -425,7 +422,6 @@ class HumanDetector:
         with self._blips_lock:
             blips = dict(self._blips)
             ripples = list(self._ripples)
-            last_bearing = self._last_blip_bearing
 
         cx = img.width // 2
         cy = _HEADER_H + content_h // 2 - 8
@@ -441,21 +437,20 @@ class HumanDetector:
             self._draw_ripples(d, new_ripples, now, _t)
             self._draw_blips(d, blips, cx, cy, R, now, _t)
             self._draw_sweep(d, cx, cy, R, sweep, snap["motion_now"], _t)
-            self._draw_radar_status(d, im, snap, last_bearing, _t, rect)
+            self._draw_radar_status(d, im, snap, _t, rect)
 
         content_rect = (0, _HEADER_H, img.width, h - ACTION_BAR_H - 1 - _HEADER_H)  # ADR-0023
         Canvas(painter=_paint_radar).render(c, img, content_rect)
         render_action_bar(c, img, self._slot_labels(), base_centers=self._ctx.capabilities.action_slot_centers, key_labels=self._ctx.capabilities.action_slot_key_labels)
 
     def _draw_grid(self, d: Any, cx: int, cy: int, R: int, _t: Any) -> None:
+        # Rings mark signal-strength distance only — no cardinal labels: a
+        # single omnidirectional antenna cannot measure angle of arrival, so
+        # each blip's angle (_blip_angle) is a stable per-BSSID position for
+        # visual separation, never a real compass bearing.
         for frac in (0.33, 0.66, 1.00):
             r = int(R * frac)
             d.ellipse([(cx - r, cy - r), (cx + r, cy + r)], outline=_t.muted)
-        font = _default_font(_t.font_size_xs)
-        for label, dx, dy in [("N", 0, -1), ("S", 0, 1), ("E", 1, 0), ("W", -1, 0)]:
-            lx = cx + int(dx * (R + 4)) - 2
-            ly = cy + int(dy * (R + 4)) - 4
-            d.text((lx, ly), label, font=font, fill=_t.muted)
 
     def _spawn_ripples_pure(
         self,
@@ -527,7 +522,6 @@ class HumanDetector:
         d: Any,
         img: Any,
         snap: dict,
-        last_bearing: float | None,
         _t: Any,
         rect: tuple[int, int, int, int],
     ) -> None:
@@ -548,10 +542,7 @@ class HumanDetector:
             left_color = SUCCESS
         d.text((_PAD_X, sy), left, font=font, fill=left_color)
 
-        if last_bearing is not None:
-            center = f"BRG:{int(last_bearing):03d}"
-        else:
-            center = f"T:{int(snap['threshold'] * 100):02d}%"
+        center = f"T:{int(snap['threshold'] * 100):02d}%"
         w = img.width if hasattr(img, "width") else 320
         try:
             cw = int(font.getlength(center))

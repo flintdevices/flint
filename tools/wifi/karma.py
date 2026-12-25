@@ -28,6 +28,7 @@ from flint.core.nav_mixin import NavigationMixin
 from flint.core.tool import flint_tool
 from flint.display.config import ScaledDraw
 from flint.display.config import _default_font
+from flint.wifi import captive_ap
 from flint.display.theme import (
     ERROR,
     INFO,
@@ -67,6 +68,8 @@ _DHCP_END = "10.0.88.250"
 _TMP_DIR = "/tmp/flint_karma"
 _HOSTAPD_CONF = f"{_TMP_DIR}/hostapd.conf"
 _DNSMASQ_CONF = f"{_TMP_DIR}/dnsmasq.conf"
+_HOSTAPD_PID = f"{_TMP_DIR}/hostapd.pid"
+_DNSMASQ_PID = f"{_TMP_DIR}/dnsmasq.pid"
 
 # Custom flat header (title text at y=3, no gradient chrome); height derived
 # from font metrics instead of a hand-picked literal (ADR-0020). Theme(), not
@@ -566,22 +569,17 @@ class KarmaTool(NavigationMixin):
             f"dhcp-option=6,{_GATEWAY_IP}\n"
             f"address=/#/{_GATEWAY_IP}\n"
             "no-resolv\nno-poll\n"
+            + captive_ap.writable_leasefile_line(f"{_TMP_DIR}/dnsmasq.leases")
         )
         with open(_DNSMASQ_CONF, "w") as fh:
             fh.write(dnsmasq_conf)
 
+        captive_ap.stop_network_services(hal)
+
         hal.wifi_ap_up(self._iface, f"{_GATEWAY_IP}/24")
 
-        code, out = hal.sys_exec(["hostapd", "-B", _HOSTAPD_CONF])
-        if code != 0:
-            raise RuntimeError(f"hostapd failed: {out[:80]}")
-
-        code, out = hal.sys_exec([
-            "dnsmasq", f"--conf-file={_DNSMASQ_CONF}",
-            f"--pid-file={_TMP_DIR}/dnsmasq.pid",
-        ])
-        if code != 0:
-            raise RuntimeError(f"dnsmasq failed: {out[:80]}")
+        captive_ap.start_hostapd(hal, _HOSTAPD_CONF, _HOSTAPD_PID)
+        captive_ap.start_dnsmasq(hal, _DNSMASQ_CONF, _DNSMASQ_PID)
 
         hal.wifi_nat_up(self._iface)
 
@@ -619,10 +617,7 @@ class KarmaTool(NavigationMixin):
             return
 
         hal = self._ctx.hal
-        hal.sys_exec(["pkill", "-f", "hostapd"])
-        hal.sys_exec(["pkill", "-f", "dnsmasq"])
-        hal.wifi_nat_down()
-        hal.wifi_ap_down(self._iface)
+        captive_ap.teardown_captive_ap(hal, self._iface, _HOSTAPD_PID, _DNSMASQ_PID)
 
         try:
             import os

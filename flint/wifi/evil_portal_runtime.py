@@ -4,14 +4,13 @@ from __future__ import annotations
 import http.server
 import json
 import threading
-import time
 import urllib.parse
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 from flint.core.background_service import BackgroundServiceRuntime
 from flint.core.service_registry import flint_background_service
+from flint.wifi import captive_ap
 
 
 _SUCCESS_PAGE = (
@@ -137,42 +136,18 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
 
     def _teardown_network(self, ctx: Any) -> None:
         """Kill hostapd/dnsmasq, release the AP interface, and hand the
-        network stack back to NetworkManager. Used both by stop() and by
-        _start_portal()'s failure path — a partial setup failure (e.g.
-        hostapd succeeds but dnsmasq fails) must not leave hostapd running
-        and NetworkManager stopped with no cleanup, which otherwise leaves
-        the device with no working WiFi until manually recovered."""
-        hal = ctx.hal
-        self._kill_by_pidfile("/tmp/flint_portal/hostapd.pid", ctx)
-        self._kill_by_pidfile("/tmp/flint_portal/dnsmasq.pid", ctx)
-        hal.wifi_nat_down()
-        hal.wifi_ap_down(self._iface)
-        for service in ("NetworkManager", "networking", "dhcpcd"):
-            code, _ = hal.sys_exec(["sudo", "systemctl", "restart", service])
-            if code == 0:
-                break
+        network stack back. Used both by stop() and by _start_portal()'s
+        failure path — a partial setup failure (e.g. hostapd succeeds but
+        dnsmasq fails) must not leave hostapd running and NetworkManager
+        stopped with no cleanup, which otherwise leaves the device with no
+        working WiFi until manually recovered."""
+        captive_ap.teardown_captive_ap(
+            ctx.hal, self._iface,
+            "/tmp/flint_portal/hostapd.pid", "/tmp/flint_portal/dnsmasq.pid",
+        )
 
     def _kill_by_pidfile(self, pidfile: str, ctx: Any) -> None:
-        try:
-            pid = Path(pidfile).read_text().strip()
-            if pid.isdigit():
-                ctx.hal.sys_exec(["kill", pid])
-                # Wait for the process to actually release its sockets
-                # before returning — sending SIGTERM doesn't mean it has
-                # exited yet. A quick stop+restart (e.g. pressing OK to
-                # retry right after a failure) otherwise races the old
-                # dnsmasq/hostapd's shutdown and hits "Address already in
-                # use" — confirmed on hardware.
-                for _ in range(20):  # up to ~2s
-                    code, _ = ctx.hal.sys_exec(["kill", "-0", pid])
-                    if code != 0:
-                        break
-                    time.sleep(0.1)
-                else:
-                    ctx.hal.sys_exec(["kill", "-9", pid])
-            Path(pidfile).unlink(missing_ok=True)
-        except (FileNotFoundError, OSError):
-            pass
+        captive_ap.kill_by_pidfile(pidfile, ctx.hal)
 
     def start(
         self,
@@ -232,11 +207,7 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
             "dhcp-option=3,192.168.4.1\ndhcp-option=6,192.168.4.1\n"
             "address=/#/192.168.4.1\n"
             "no-resolv\nno-poll\n"
-            # Default lease file (/var/lib/misc/dnsmasq.leases) lives in a
-            # root-owned directory the unprivileged flint user can't write
-            # to — confirmed on hardware: "cannot open ... dnsmasq.leases".
-            # Use the portal's own writable tmp dir instead.
-            "dhcp-leasefile=/tmp/flint_portal/dnsmasq.leases\n"
+            + captive_ap.writable_leasefile_line("/tmp/flint_portal/dnsmasq.leases")
         )
         self._write_config("/tmp/flint_portal/dnsmasq.conf", dnsmasq_conf)
 
@@ -249,26 +220,16 @@ class EvilPortalRuntime(BackgroundServiceRuntime):
         # (postinst) for these exact systemctl invocations — plain
         # unprivileged systemctl requires interactive polkit auth and
         # silently fails (nonzero exit) without it.
-        for service in ("NetworkManager", "networking", "dhcpcd"):
-            code, _ = hal.sys_exec(["sudo", "systemctl", "stop", service])
-            if code == 0:
-                break
+        captive_ap.stop_network_services(hal)
 
         ctx.hal.wifi_ap_up(self._iface, "192.168.4.1/24")
 
-        code, out = hal.sys_exec([
-            "hostapd", "-B", "-P", "/tmp/flint_portal/hostapd.pid",
-            "/tmp/flint_portal/hostapd.conf",
-        ])
-        if code != 0:
-            raise RuntimeError(f"hostapd failed: {out[:80]}")
-
-        code, out = hal.sys_exec([
-            "dnsmasq", "--conf-file=/tmp/flint_portal/dnsmasq.conf",
-            "--pid-file=/tmp/flint_portal/dnsmasq.pid",
-        ])
-        if code != 0:
-            raise RuntimeError(f"dnsmasq failed: {out[:80]}")
+        captive_ap.start_hostapd(
+            hal, "/tmp/flint_portal/hostapd.conf", "/tmp/flint_portal/hostapd.pid"
+        )
+        captive_ap.start_dnsmasq(
+            hal, "/tmp/flint_portal/dnsmasq.conf", "/tmp/flint_portal/dnsmasq.pid"
+        )
 
         ctx.hal.wifi_nat_up(self._iface)
 
