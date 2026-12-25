@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import signal
 import subprocess
 import threading
 import time
@@ -36,16 +38,28 @@ class RealSysHAL(SysPort):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
+                start_new_session=True,
             )
         except Exception:
             return -1
+
+        def _kill_group() -> None:
+            # Some captured binaries (airodump-ng's own channel-hopper) fork
+            # a child that keeps our stdout pipe open after proc itself
+            # dies — proc.kill() alone then never produces EOF, hanging the
+            # read loop below forever. start_new_session=True put the whole
+            # tree in its own process group, so signal that instead.
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
 
         done = threading.Event()
 
         def _monitor() -> None:
             while not done.wait(0.05):
                 if stop_flag() and proc.poll() is None:
-                    proc.kill()
+                    _kill_group()
                     return
 
         monitor = threading.Thread(target=_monitor, daemon=True)
@@ -58,7 +72,7 @@ class RealSysHAL(SysPort):
             return proc.returncode
         except Exception:
             if proc.poll() is None:
-                proc.kill()
+                _kill_group()
             proc.wait()
             return -1
         finally:
