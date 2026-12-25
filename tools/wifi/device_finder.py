@@ -21,7 +21,7 @@ from flint.ui.primitives import HEADER_H, draw_alert, draw_tool_header
 from flint.ui.theme import Theme
 from pixie.keys import KEY1, KEY2
 from pixie.screens.param_screen import ParamDef
-from pixie.widgets import LineChart, RadarPulse, ScrollableTable, SignalMeter
+from pixie.widgets import ROW_H, LineChart, RadarPulse, ScrollableTable, SignalMeter
 from tools.wifi._airodump import parse_airodump_csv
 from tools.wifi._iface import (
     enter_monitor_mode,
@@ -38,7 +38,6 @@ _PAD_X = 4
 _PAD_Y = 2
 _CONTENT_TOP = _HEADER_H + _PAD_Y
 _ACTION_BAR_BOTTOM_OFFSET = ACTION_BAR_H + 1
-_ROW_H = 14
 
 _POLL_INTERVAL = 0.5
 # Each rssi-mac poll forks two nexutil processes against the same SDIO chip.
@@ -228,7 +227,11 @@ class DeviceFinder(NavigationMixin):
                     return
                 time.sleep(_POLL_INTERVAL)
         finally:
-            self._spawn_thread.join(timeout=5.0)
+            # No timeout: a new capture must never start while this one's
+            # airodump-ng is still alive, or both fight over the monitor
+            # interface's channel (seen on real hardware as a blank client
+            # list and an RSSI that bounces between 0% and "found").
+            self._spawn_thread.join()
             shutil.rmtree(workdir, ignore_errors=True)
 
     def _merge_capture(self, clients: list[dict], aps: dict[str, dict]) -> None:
@@ -333,11 +336,13 @@ class DeviceFinder(NavigationMixin):
     def deinit(self, ctx: "FlintContext") -> None:
         self._running = False
         self._stop_hunt()
+        # No timeout here either: exit_monitor_mode() below must never run
+        # while airodump-ng is still using the interface.
         if self._spawn_thread and self._spawn_thread.is_alive():
-            self._spawn_thread.join(timeout=5.0)
+            self._spawn_thread.join()
         self._spawn_thread = None
         if self._worker_thread and self._worker_thread.is_alive():
-            self._worker_thread.join(timeout=8.0)
+            self._worker_thread.join()
         self._worker_thread = None
         if self._mon_iface:
             try:
@@ -410,7 +415,7 @@ class DeviceFinder(NavigationMixin):
             return [c for c in self._clients if c["bssid"] == bssid]
 
     def _clamp_table_scroll(self, table: ScrollableTable, selected: int, rect_h: int) -> None:
-        max_rows = max(1, (rect_h - _ROW_H) // _ROW_H)
+        max_rows = max(1, (rect_h - ROW_H) // ROW_H)
         if selected < table.scroll_offset:
             table.scroll_offset = selected
         elif selected >= table.scroll_offset + max_rows:
