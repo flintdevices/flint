@@ -220,12 +220,18 @@ ESC     Exit
         if self._ctx is None:
             return
         table = self._active_table()
+        rssi_by_freq = self._rssi_by_freq
         for i, freq in enumerate(table):
             if not self._running or self._locked:
                 return
             self._probe_idx = i
             rssi = self._ctx.hal.rf_rssi_at(freq)
-            self._rssi_by_freq[i] = rssi
+            # A band toggle (KEY3) during the probe replaces _rssi_by_freq and
+            # resets the peak for the other band's table; this pass is stale,
+            # so stop before writing old-table indices into the new state.
+            if rssi_by_freq is not self._rssi_by_freq:
+                return
+            rssi_by_freq[i] = rssi
             if self._peak_rssi is None or rssi > self._peak_rssi:
                 self._peak_idx = i
                 self._peak_rssi = rssi
