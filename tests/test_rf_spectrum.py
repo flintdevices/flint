@@ -179,6 +179,44 @@ def test_key3_does_nothing_while_locked(tool, ctx):
     tool.deinit(ctx)
 
 
+def test_worker_survives_band_toggle_mid_sweep(tool):
+    """A band toggle while a pass is in flight must not crash the worker.
+
+    Starting on the high band (53 entries) and switching back to the low
+    band (46 entries) mid-pass used to make the stale pass write index 46+
+    into the shorter list, raising IndexError."""
+
+    probes: list[float] = []
+
+    class _StubHAL:
+        def rf_capabilities(self):
+            return {"has_cc1101": True, "has_sdr": False}
+
+        def rf_rssi_at(self, freq_mhz: float) -> float:
+            probes.append(freq_mhz)
+            if len(probes) == 3:
+                tool._toggle_band()  # KEY3 arrives mid-pass: back to low band
+            return -60.0
+
+    class _StubCtx:
+        hal = _StubHAL()
+
+    tool._toggle_band()  # start on the high band (53 entries)
+    assert len(tool._rssi_by_freq) == len(ISM_FREQUENCIES_HIGH_MHZ)
+
+    tool._ctx = _StubCtx()
+    tool._running = True
+    tool._locked = False
+
+    tool._sweep_once()  # must not raise
+
+    assert tool._band == 0
+    assert len(tool._rssi_by_freq) == len(ISM_FREQUENCIES_MHZ)
+    assert all(v is None for v in tool._rssi_by_freq)
+    assert tool._peak_idx is None
+    assert tool._peak_rssi is None
+
+
 def test_lock_refines_toward_the_strongest_frequency(tool):
     """OK ('Lock') stops the live sweep and does a fine pass around the
     current peak, mirroring Momentum's coarse->fine refinement (#116)."""
